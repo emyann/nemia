@@ -21,6 +21,8 @@ import { plantFactory } from '../../testing.ts';
 import type { Env } from '../config/config.store.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { currentOf } from './current.verb.ts';
+import { undoProgram } from './propose.verb.ts';
+import { approveProgram } from '../approval/approve.verb.ts';
 import { saveApprovedFor, saveProgram } from './save.verb.ts';
 import { OWNER, type ProposalCaller } from '../caller/index.ts';
 
@@ -97,6 +99,10 @@ describe('a save files a proposal and approves it in one call', () => {
       filed.map((p) => [p.metadata.name, p.status.phase, p.status.approvedBy?.by]),
       [[answered.metadata.name, 'applied', 'person']],
     );
+    const undo = await run(undoProgram(OWNER, 'ok', answered.metadata.name, PLACE));
+    const back = await run(approveProgram(OWNER, 'ok', undo.metadata.name, PLACE));
+    assert.equal(back.status.phase, 'applied', back.status.message);
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP, 'the undo puts the old bytes back');
   });
 
   test('REFUSED Invalid: a step file with problems is refused with positioned causes, the file left and no proposal filed', async () => {
@@ -123,6 +129,24 @@ describe('a save files a proposal and approves it in one call', () => {
     assert.deepEqual(await proposalsOf('bad'), []);
   });
 
+  test("REFUSED Invalid: a save is checked when filed even where the factory holds an upgrade's resolutions, and nothing is filed", async () => {
+    const file = factory('resolving');
+    fs.writeFileSync(path.join(ROOT, 'factories', 'resolving', 'resolutions.json'), JSON.stringify({ to: '0.2.0', choices: {} }));
+    const refused = await refusalOf(
+      saveProgram(
+        OWNER,
+        'resolving',
+        saved(await versionOf('resolving'), '---\nkind: step\nplace: folder\nbogus: 1\n---\nPlan.\n'),
+        PLACE,
+        false,
+      ),
+    );
+    assert.equal(refused._tag, 'Invalid');
+    assert.equal(refused.causes.length, 1);
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('resolving'), []);
+  });
+
   test('REFUSED Conflict: a stale version writes nothing and files nothing', async () => {
     const file = factory('stale');
     const was = await versionOf('stale');
@@ -143,14 +167,19 @@ describe('a save files a proposal and approves it in one call', () => {
   test('REFUSED Forbidden OwnAgent: an agent saving in its own factory is never its own approver, and nothing is filed', async () => {
     const file = factory('agented');
     const refused = await refusalOf(saveProgram(AGENT, 'agented', saved(await versionOf('agented'), `${STEP}x\n`), PLACE, false));
-    assert.equal(refused._tag, 'Forbidden');
+    assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'OwnAgent']);
     assert.equal(fs.readFileSync(file, 'utf8'), STEP);
     assert.deepEqual(await proposalsOf('agented'), []);
   });
 
   test('a dry run judges everything and writes nothing: the file is as it was and no proposal is filed', async () => {
     const file = factory('dry');
-    await run(saveProgram(OWNER, 'dry', saved(await versionOf('dry'), `${STEP}x\n`), PLACE, true));
+    const answered = await run(saveProgram(OWNER, 'dry', saved(await versionOf('dry'), `${STEP}x\n`), PLACE, true));
+    assert.deepEqual(
+      answered.status.changes.map((c) => [c.resource, c.name, c.verb]),
+      [['workflows', 'dev', 'update']],
+      'the answer is the proposal as it would be filed',
+    );
     assert.equal(fs.readFileSync(file, 'utf8'), STEP);
     assert.deepEqual(await proposalsOf('dry'), []);
   });

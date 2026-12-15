@@ -44,9 +44,9 @@ export type ProposalPlace = { readonly home: string };
 export type Current = { readonly version: string | null; readonly spec?: unknown; readonly specVersion?: number };
 
 /**
- * Whether a proposal read the object at a version a write still follows: the version served now, or one between the revision of
- * its spec's
- * records and the version served now, where only what its status reads moved since; a version past the one served is never one read.
+ * Whether a proposal read the object at a version a write still follows: the version served now, or one between the revision of its
+ * spec's records and the version served now, where only what its status reads moved since; a version past the one served is never
+ * one read.
  * @param now The object as it is now.
  * @param read The `resourceVersion` the proposal read it at, none where it names none.
  */
@@ -126,15 +126,16 @@ export function workflowSpecAt(dir: string) {
 }
 
 /**
- * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the shape
- * `currentOf` reads a folder in (`workflowSpecOf`): each step as the file its write would write (`stepFilesOf`), against the agents the
- * write finds in the places it is judged in (`factoryWriteOf`), its agent's denies and the agent its factory hires into it left to them.
- * So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Where `judged`, first the
- * Workflow door's
- * own write is run as a dry run, the check a write of the library and an apply run, against the folder's version now, the places and the
- * hires of the factory: a step with problems is refused (`Invalid`, a positioned cause for each) before a proposal of it is filed. Where
- * the proposal also writes what the steps are judged against (an agent, a skill, a hire, the factory), they are not: the apply judges
- * each object in order, after those, and a step that does not render is left as it was sent (undefined).
+ * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the
+ * shape `currentOf` reads a folder in (`workflowSpecOf`): each step as the file its write would write (`stepFilesOf`), against the
+ * agents the write finds in the places it is judged in (`factoryWriteOf`), its agent's denies and the agent its factory hires into
+ * it left to them. So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Where `judged`,
+ * first the Workflow door's own write is run as a dry run, the check a write of the library and an apply run, against the folder's
+ * version now, the places and the hires of the factory: a step with problems is refused (`Invalid`, a positioned cause for each)
+ * before a proposal of it is filed. Where the proposal also writes what the steps are judged against (an agent, a skill, a hire,
+ * the factory), or the factory holds an upgrade's resolutions (a proposal that resolves them is applied against the tree the upgrade
+ * composes), they are not, unless it is a save: the apply judges each object in order, after those, and a step that does not render
+ * is left as it was sent (undefined).
  * @param place Where the factory's tree is.
  * @param factory The factory's name.
  * @param name The Workflow's name.

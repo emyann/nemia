@@ -1,11 +1,9 @@
 /**
- * The Workflows, Agents and Skills served as objects (definitions/): each list a `<Kind>List`, each name served once from the
- * first origin
- * that holds it and every origin by `?origin=`, the factory's tree as `factory`; writes of yours taken in `default` alone, a
- * factory's own
- * workflow saved as an applied proposal, any other of a namespace's refused its way and the files left as they were; a stale
- * version a 409; the builder's save round-tripping its spec; and the
- * routes these retire answering 404 — in a scratch store and a scratch repository.
+ * The Workflows, Agents and Skills served as objects (definitions/): each list a `<Kind>List`, each name served once from the first
+ * origin that holds it and every origin by `?origin=`, the factory's tree as `factory`; writes of yours taken in `default` alone, a
+ * factory's own workflow saved as an applied proposal, any other of a namespace's refused its way and the files left as they were;
+ * a stale version a 409; the builder's save round-tripping its spec; and the routes these retire answering 404 — in a scratch store
+ * and a scratch repository.
  */
 import { causeOf, detailsOf, root } from '../../test/harness.ts';
 import { test } from 'vitest';

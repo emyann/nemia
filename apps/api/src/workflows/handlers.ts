@@ -1,31 +1,27 @@
 /**
  * The workflows group's handlers (`objects`' `Api`): a namespace's workflows as objects. `default` is the person's library, and the
- * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's
- * first (origin
- * `factory`) in one made from a template.
+ * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's first
+ * (origin `factory`) in one made from a template.
  *
- * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed` (served.ts), and
- * only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires), into the object
- * (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works out of it — the
- * folder's markdown as written (`sources`), the settings its page declares, the steps resolved in graph order, each with the output it
- * signs off with, the typed graph (`inputGraphOf`), and its revision, which a run started on it pins.
+ * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed`
+ * (served.ts), and only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires),
+ * into the object (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works
+ * out of it — the folder's markdown as written (`sources`), the settings its page declares, the steps resolved in graph order, each
+ * with the output it signs off with, the typed graph (`inputGraphOf`), and its revision, which a run started on it pins.
  *
- * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories
- * that attach
- * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way — but a
- * replace of a
- * factory's own workflow there, which is saved as a proposal its caller approves in one call (`workflowSaved`, `saveProgram`); a
- * builtin's or the
- * person's is written at the library, a checkout's in its repository: made with its steps
- * (the builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
+ * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that
+ * attach it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way — but
+ * a replace of a factory's own workflow there, which is saved as a proposal its caller approves in one call (`workflowSaved`,
+ * `saveProgram`); a builtin's or the person's is written at the library, a checkout's in its repository: made with its steps (the
+ * builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
  * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs`
- * and `body` written into WORKFLOW.md as given, a part left out kept
- * (`workflowPageOf`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
- * the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory attaches it. The builder's
- * refusal of a step is an `Invalid` naming the steps (`steps`).
+ * and `body` written into WORKFLOW.md as given, a part left out kept (`workflowPageOf`, which a proposal's apply writes by too); —
+ * a stale one is a 409 — and removed at the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory
+ * attaches it. The builder's refusal of a step is an `Invalid` naming the steps (`steps`).
  *
- * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that
- * name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's agents.
+ * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of
+ * that name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's
+ * agents.
  */
 import path from 'node:path';
 import { Result, Schema } from 'effect';

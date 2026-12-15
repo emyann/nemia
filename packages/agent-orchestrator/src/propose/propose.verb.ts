@@ -1,13 +1,12 @@
 /**
- * A proposal made (`proposeProgram`), and an undo proposed (`undoProgram`): the objects a caller proposes for a factory, judged whole
- * before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec as
- * that kind's
- * spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects' `WorkflowWriteSpec`, each
- * step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries, `SkillSpec` with the folder's other
- * text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached workflows, rules and instruction), never the
- * person's settings nor an agent's custom instructions; each at the version it was read at, still the one served — then its changes,
- * what each does to access (`accessOf`, `accessChange`) and whether the whole widens it, written as a proposal that waits, named by the
- * machinery and proposed by the caller, never by the body.
+ * A proposal made (`proposeProgram`), and an undo proposed (`undoProgram`): the objects a caller proposes for a factory, judged
+ * whole before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec
+ * as that kind's spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects'
+ * `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries,
+ * `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached
+ * workflows, rules and instruction), never the person's settings nor an agent's custom instructions; each at the version it was
+ * read at, still the one served — then its changes, what each does to access (`accessOf`, `accessChange`) and whether the whole
+ * widens it, written as a proposal that waits, named by the machinery and proposed by the caller, never by the body.
  */
 import { randomBytes } from 'node:crypto';
 import { Effect, Result, Schema } from 'effect';
@@ -354,12 +353,15 @@ export const proposedByOf = (caller: ProposalCaller) =>
  * @param factory The factory the proposal is in.
  * @param body The proposal as the caller sent it: its objects, title and body.
  * @param place Where the definitions are read and judged.
+ * @param saved Whether the proposal is a save (`saveProgram`): its Workflow is always checked when filed, as it is applied against the tree
+ * as it is.
  */
 export const proposalMade = Effect.fn('proposalMade')(function* (
   caller: ProposalCaller,
   factory: string,
   body: unknown,
   place: ProposalPlace,
+  saved = false,
 ) {
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
@@ -378,7 +380,8 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const spec = yield* specRead(body);
   yield* objectsChecked(spec.objects, factory);
   const changes: ProposalChange[] = [];
-  const judged = !spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined;
+  const judged =
+    saved || (!spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined);
   for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object, judged));
   const proposer = proposerOf(caller);
   const proposal: ProposalMade = {

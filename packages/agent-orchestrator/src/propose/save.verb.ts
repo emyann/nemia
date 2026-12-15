@@ -35,11 +35,9 @@ const saveApproved = (caller: ProposalCaller, made: ProposalMade, place: Proposa
 
 /**
  * The Workflow save `body` of `caller` in the factory `factory`, filed, approved by the caller and applied in one call: the
- * proposal, applied
- * and holding who approved it. Judged whole first, so a refusal files nothing: as `proposeProgram` refuses the proposal, a caller
- * that may
- * not approve it (`Forbidden`, with the approval's reason). Where `dryRun`, every judgement is made and nothing is written: the answer is
- * the proposal as it would be filed.
+ * proposal, applied and holding who approved it. Judged whole first, so a refusal files nothing: as `proposeProgram` refuses the
+ * proposal, a caller that may not approve it (`Forbidden`, with the approval's reason). Where `dryRun`, every judgement is made and
+ * nothing is written: the answer is the proposal as it would be filed.
  * @param caller Who saves: a user, or an agent (whose own agent's proposal it never approves).
  * @param factory The factory whose workflow is saved.
  * @param body The proposal as `proposeProgram` takes it: the Workflow object and a title.
@@ -53,7 +51,7 @@ export const saveProgram = Effect.fn('saveProgram')(function* (
   place: ProposalPlace,
   dryRun: boolean,
 ) {
-  const made = yield* proposalMade(caller, factory, body, place);
+  const made = yield* proposalMade(caller, factory, body, place, true);
   const approvedBy = yield* saveApproved(caller, made, place);
   if (dryRun) return made;
   const waiting = yield* (yield* ProposalDoor).proposals.create(made);

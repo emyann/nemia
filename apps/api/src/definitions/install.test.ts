@@ -14,7 +14,7 @@ import { Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { TemplateRenders, type Running } from 'agent-orchestrator';
 import { BuiltinTemplates, definitionsIndexed } from 'agent-orchestrator/testing';
-import type { Agent, FactoryList, ProposalList, Skill, Workflow, WorkflowStepPage } from 'objects';
+import type { Status, Agent, FactoryList, ProposalList, Skill, Workflow, WorkflowStepPage } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ApiConfig } from '../layer.ts';
 import { StoreRoot } from '../store.ts';
@@ -238,9 +238,13 @@ describe('an install with no repository and no factory named: yours is created, 
     for (const kind of ['workflows', 'agents', 'skills']) {
       for (const url of [`${D}/${kind}?origin=repo`, `${D}/${kind}/anything?origin=repo`]) {
         const res = await app.request(url);
-        const body = (await res.json()) as { message?: string };
+        const body = (await res.json()) as Status;
         assert.equal(res.status, 422, `${url}: ${JSON.stringify(body)}`);
-        assert.ok(body.message?.includes('?factory='), `${url} names the factory to pick: ${body.message}`);
+        assert.deepEqual(
+          [body.details?.causes?.[0]?.reason, body.details?.causes?.[0]?.field],
+          ['FieldValueRequired', 'query.factory'],
+          `${url} names the factory to pick`,
+        );
       }
     }
   });

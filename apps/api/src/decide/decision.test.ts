@@ -313,7 +313,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
           ['implement', null],
           ['review', { try: 2, at: '2026-09-20T02:00:00.000Z', message: 'the findings are follow-up work' }],
         ],
-        "the looping step says the try, when and their words, and no other step: the board's gate reads it, the closeout still saying `again: true`",
+        "the looping step alone has its approval: the gate reads it, though the closeout says again: true",
       );
     },
   );

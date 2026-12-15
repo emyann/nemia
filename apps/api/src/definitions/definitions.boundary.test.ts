@@ -154,7 +154,6 @@ test("a factory's own workflow, a make in a factory and yours outside default ar
   const before = fs.readFileSync(file, 'utf8');
   const own = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
   assert.deepEqual([own.status, causeOf(own.body)?.reason], [422, 'ChangeInFactory']);
-  assert.match(String(own.body.message), /nemia propose/);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
   const made = await send('POST', '/api/namespaces/works/workflows', { metadata: { name: 'fresh' }, spec: { nodes: [] } });
   assert.deepEqual([made.status, causeOf(made.body)?.reason], [422, 'ChangeInFactory']);

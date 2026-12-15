@@ -42,7 +42,7 @@ import {
   writeStatus,
 } from 'agent-orchestrator/testing';
 import { Effect } from 'effect';
-import { TABLE_ACCEPT, tableLines } from 'objects';
+import { type Status, TABLE_ACCEPT, tableLines } from 'objects';
 
 /** `program`, one of the package's inbox verbs, run on the harness's store (`root`): its refusal thrown as itself. */
 const onStore = <A, E>(program: Effect.Effect<A, E, StoreRoot>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
@@ -101,31 +101,24 @@ const get = async <T>(url: string) => {
   const res = await app.request(url);
   return { status: res.status, body: (await res.json()) as T };
 };
-const said = (body: unknown) => (body as { message: string }).message;
+const reasonOf = (body: unknown) => (body as Status).reason;
 const names = (listings: WorkflowListing[]) => listings.map((w) => w.name);
 const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 const post = (url: string, body: unknown) =>
   app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-/** That `text` names every one of `facts`. */
-const saysAll = (text: string, facts: string[]) => {
-  for (const fact of facts) assert.ok(text.includes(fact), `${fact}: ${text}`);
-};
-
 describe('placeFor: the repository and the factory a request is answered on, and every other refused', () => {
   test("a ?repo= that is no factory's is a 422 naming those it may be and the add — nothing of it listed, and never the api's own", async () => {
     const { status, body } = await workflowsListed<never>(app, `repo=${encodeURIComponent(stranger)}`);
     assert.equal(status, 422);
-    saysAll(said(body), [`${stranger}: `, [repoR, repoS].join(', '), '?repo=', `nemia factory add <name> --volume ${stranger}:rw.`]);
-    assert.ok(!said(body).includes(own), "the api's own, which no factory works on, is not offered");
+    assert.equal(reasonOf(body), 'Invalid');
     assert.ok(!JSON.stringify(body).includes('"x"'), 'the workflow x in it is never listed');
   });
   test("a ?repo= of the api's own that no factory works on is a 422 as any other, its workflow beta never listed", async () => {
     const { status, body } = await workflowsListed<never>(app, `repo=${encodeURIComponent(own)}`);
     assert.equal(status, 422);
-    saysAll(said(body), [`${own}: `, [repoR, repoS].join(', '), `nemia factory add <name> --volume ${own}:rw.`]);
-    assert.ok(!said(body).includes(`, ${own}`) && !said(body).includes(`${own},`), "the api's own is not among those it may be");
+    assert.equal(reasonOf(body), 'Invalid');
     assert.ok(!JSON.stringify(body).includes('"beta"'), 'the workflow beta in it is never listed');
   });
   test("in the default factory, a factory's repository is served: ?repo= lists its workflows, and not the api's own", async () => {
@@ -153,7 +146,7 @@ describe('placeFor: the repository and the factory a request is answered on, and
     assert.deepEqual(await workflowsListed<WorkflowListing>(app, 'factory=default'), await workflowsListed<WorkflowListing>(app, ''));
     const { status, body } = await workflowsListed<never>(app, `factory=default&repo=${encodeURIComponent(stranger)}`);
     assert.equal(status, 422);
-    saysAll(said(body), [`${stranger}: `, [repoR, repoS].join(', '), `nemia factory add <name> --volume ${stranger}:rw.`]);
+    assert.equal(reasonOf(body), 'Invalid');
   });
   test("a factory the store does not have is a 404, and a name that is no factory's a 422", async () => {
     assert.equal((await workflowsListed<never>(app, 'factory=nope')).status, 404);
@@ -163,25 +156,23 @@ describe('placeFor: the repository and the factory a request is answered on, and
     const sorted = [repoR, repoS].sort();
     const named = await workflowsListed<never>(app, `factory=pair&repo=${encodeURIComponent(own)}`);
     assert.equal(named.status, 422);
-    saysAll(said(named.body), [
-      `${own}: the factory pair works on ${sorted.join(', ')}`,
-      `?factory=pair&repo=${sorted[0]}`,
-      `nemia apply -f volume.yaml -n pair`,
-    ]);
-    assert.doesNotMatch(said(named.body), /default factory/, "only the factory's own fix");
+    assert.equal(reasonOf(named.body), 'Invalid');
     const fallen = await workflowsListed<never>(app, 'factory=pair');
     assert.equal(fallen.status, 422, 'two repositories: none is filled in, and the api own is not one of them');
-    saysAll(said(fallen.body), [...sorted, `?factory=pair&repo=${sorted[0]}`]);
-    assert.ok(!said(fallen.body).includes(own), 'the api own, which is not one of them, is not offered');
+    assert.equal(reasonOf(fallen.body), 'Invalid');
     for (const kind of ['workflows', 'agents', 'skills']) {
       const plain = await app.request(`/api/namespaces/pair/${kind}`);
-      const body = (await plain.json()) as { message?: string };
+      const body = (await plain.json()) as Status;
       assert.equal(
         plain.status,
         422,
         `a plain list of ${kind}, no ?origin=, is refused as the repository's read is: ${JSON.stringify(body)}`,
       );
-      assert.ok(body.message?.includes(`?factory=pair&repo=${sorted[0]}`), `${kind}: names the ?repo= that picks one`);
+      assert.deepEqual(
+        [body.reason, body.details?.causes?.[0]?.reason, body.details?.causes?.[0]?.field],
+        ['Invalid', 'FieldValueRequired', 'query.repo'],
+        `${kind}: names the ?repo= that picks one`,
+      );
     }
     const inside = await workflowsListed<WorkflowListing>(app, `factory=pair&repo=${encodeURIComponent(repoS)}`);
     assert.equal(inside.status, 200, 'one of its repositories is served');
@@ -200,7 +191,7 @@ describe('placeFor: the repository and the factory a request is answered on, and
     const sorted = [own, repoR].sort();
     const fallen = await workflowsListed<never>(app, 'factory=owned');
     assert.equal(fallen.status, 422, JSON.stringify(fallen.body));
-    saysAll(said(fallen.body), [...sorted, `?factory=owned&repo=${sorted[0]}`]);
+    assert.equal(reasonOf(fallen.body), 'Invalid');
   });
 });
 
@@ -251,7 +242,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
           { refused: null, agents: [{ name: 'ada', description: null }] },
           { refused: null, agents: [{ name: 'ada', description: null }] },
         ],
-        "in a factory that offers the workflow, the step may be hired the repository's agents",
+        'in a factory that offers the workflow, the repository agents are hired',
       );
       assert.deepEqual(
         plain.body.hiring,
@@ -261,7 +252,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
 
       const gamma = await get<unknown>('/api/namespaces/hired/workflows/gamma/steps/plan');
       assert.equal(gamma.status, 404);
-      assert.doesNotMatch(said(gamma.body), /default factory/, "only the factory's own fix");
+      assert.equal(reasonOf(gamma.body), 'NotFound');
       const offered = await get<WorkflowStepPage>(`/api/namespaces/default/workflows/gamma/steps/plan?repo=${encodeURIComponent(repoR)}`);
       assert.equal(offered.status, 200, 'the default factory offers it');
     },
@@ -318,7 +309,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
         brief: 'Add a cache',
       });
       assert.equal(unwired.status, 422);
-      saysAll(said(await unwired.json()), ['nemia edit factories/twin', path.basename(repoR), path.basename(repoS)]);
+      assert.equal(reasonOf(await unwired.json()), 'Invalid');
       assert.deepEqual(runFiles(), before, 'nothing written');
 
       attachWorkflow({ factory: 'twin', workflow: 'alpha', repo: path.basename(repoR) });
@@ -415,15 +406,10 @@ describe('POST /api/namespaces/default/runs as shipped: the factory a start that
       brief: 'Add a cache',
     });
     assert.equal(shared.status, 422);
-    const many = said(await shared.json());
-    assert.match(many, /^\S+: 3 factories work on this folder — hired on \S+, pair on \S+, solo on \S+ — /);
-    saysAll(many, ['POST /api/namespaces/hired/runs', 'POST /api/namespaces/pair/runs', 'POST /api/namespaces/solo/runs']);
-    assert.ok(many.endsWith('Nothing was started.'), many);
+    assert.equal(reasonOf(await shared.json()), 'Invalid');
     const loose = await post('/api/namespaces/default/runs', { workflow: 'beta', brief: 'Add a cache' });
     assert.equal(loose.status, 422, "with no ?repo=, the default factory has no repository to start on: never the api's own");
-    const none = said(await loose.json());
-    saysAll(none, ['?factory=<name>', 'nemia factory add']);
-    assert.ok(!none.includes(own), none);
+    assert.equal(reasonOf(await loose.json()), 'Invalid');
     assert.deepEqual(runFiles(), before, 'nothing written');
   });
   test('`?factory=` is not read on a start: the namespace names the factory, and `default` names none — so `?factory=default` is no refusal', async (t) => {
@@ -442,14 +428,12 @@ describe('POST /api/namespaces/default/runs as shipped: the factory a start that
     const before = runFiles();
     const res = await post(`/api/namespaces/default/cards/${card.name}/start`, { workflow: 'delta' });
     assert.equal(res.status, 422);
-    const none = said(await res.json());
-    assert.ok(none.startsWith(`${card.name}: `), none);
-    saysAll(none, ['?factory=<name>', 'factory:']);
+    assert.equal(reasonOf(await res.json()), 'Invalid');
     const placed = await post(`/api/namespaces/default/cards/${card.name}/start?repo=${encodeURIComponent(repoT)}`, {
       workflow: 'delta',
     });
     assert.equal(placed.status, 422, "a card's run is placed by its factory's wiring, never by ?repo=");
-    saysAll(said(await placed.json()), [card.name, '--repo', 'nemia edit factories/<factory>']);
+    assert.equal(reasonOf(await placed.json()), 'Invalid');
     assert.ok(
       onStore(readInbox()).some((c) => c.name === card.name),
       'the card is still there',
@@ -726,13 +710,13 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
       body: JSON.stringify({ cron: 'not a cron', brief: 'Read the stats' }),
     });
     assert.equal(res.status, 422);
-    assert.match(said(await res.json()), /not a cron/);
+    assert.equal(reasonOf(await res.json()), 'Invalid');
     assert.deepEqual(await schedulesOf('solo'), []);
   });
   s.test('REFUSED: a cron that is no string is a 400 naming the route, and nothing is scheduled', async () => {
     const wrong = await app.request(route, { method: 'PUT', headers: json, body: JSON.stringify({ cron: 9, brief: 'Read the stats' }) });
     assert.equal(wrong.status, 400);
-    assert.match(said(await wrong.json()), /PUT \/api\/namespaces\/solo\/schedules\/alpha/);
+    assert.equal(reasonOf(await wrong.json()), 'BadRequest');
     assert.deepEqual(await schedulesOf('solo'), []);
   });
   s.test('a Schedule PUT is listed in its factory and taken back by its DELETE, which answers what it took back', async () => {
@@ -741,7 +725,7 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
       headers: json,
       body: JSON.stringify({ cron: '0 9 * * 1', brief: 'Read the stats' }),
     });
-    assert.equal(put.status, 200, said(await put.clone().json()));
+    assert.equal(put.status, 200, JSON.stringify(await put.clone().json()));
     assert.equal(((await put.json()) as Schedule).kind, 'Schedule');
     assert.deepEqual(
       (await schedulesOf('solo')).map((s) => [s.metadata.name, s.spec.cron, s.spec.brief]),

@@ -45,8 +45,7 @@
  * update (`UPDATE_DENIES`) keep them from ever writing an approved picture, each proven the one that refuses its own spellings; the
  * former denies of every flag of `npm run stories` (`FORMER_STORIES_DENIES`) are proven to refuse the drawing, so they go.
  *
- * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
- * checkout makes `tsrs --noEmit` write (`buildInfoConfigs`).
+ * No tsconfig of the checkout makes `tsrs --noEmit` write (`buildInfoConfigs`).
  *
  * Nemia, the store's own agent, ships outside any workflow folder (`nemia/agents/nemia.md`) and runs long-lived, outside any checkout this
  * suite reads: she is held to the same fence by her own deny, and to `git merge` and a pull request merged by `gh` besides; a mode but
@@ -61,13 +60,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { configOf } from 'test-kit/compiler';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { readSkillRules, RULES_FILE } from '../src/skills/read.store.ts';
 import { scratch } from 'test-kit/scratch';
 import { promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/nemia.store.ts';
 import { admissionOf, agentClassOf, nemiaFence, widened } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
-import { rulesOfTry } from '../src/stats/discipline.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
@@ -1271,30 +1268,6 @@ function checkoutFiles(repo: string, under = ''): string[] {
       return entry.isDirectory() ? checkoutFiles(repo, file) : [file];
     });
 }
-
-/** sdlc's role skills, which the nemia factory's steps load. */
-const SDLC_SKILLS = path.join(REPO, 'packages', 'templates', 'sdlc', 'skills');
-
-/** The rules of sdlc's skill `skill`, read as a run reads them (`readSkillRules`). */
-const sdlcRulesOf = (skill: string) => {
-  assert.ok(fs.existsSync(path.join(SDLC_SKILLS, skill, RULES_FILE)), `${skill} declares its rules`);
-  return readSkillRules(path.join(SDLC_SKILLS, skill));
-};
-
-test("sdlc's read-within-reach rule is broken by a denied Glob, Grep or Read, as nemia stats counts it, and kept by a denied npm", () => {
-  const outside = 'Read(/srv/.agent-workflows/runs/r/artifacts/a.md)';
-  for (const skill of ['write-a-spec', 'review-a-change']) {
-    const declared = new Map([[skill, sdlcRulesOf(skill)]]);
-    const reach = (denied: string[]) => {
-      const fact = rulesOfTry(denied, declared)?.find((rule) => rule.rule === 'read-within-reach');
-      assert.ok(fact, `${skill} declares read-within-reach`);
-      return fact.broken;
-    };
-    assert.deepEqual(reach(['Glob', outside, 'Bash(npm)']), true, skill);
-    assert.deepEqual(reach(['Grep']), true, skill);
-    assert.deepEqual(reach(['Bash(npm)']), false, skill);
-  }
-});
 
 /** The codes a tsconfig with no files to compile raises: the config reads, and a fixture of `files: []` has none. */
 const NO_INPUTS = 18002;

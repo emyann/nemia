@@ -124,9 +124,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
  */
 const hiredRefusal = (steps: readonly ListedStep[]) => {
   const hired = steps.find((s) => s.hired !== null);
-  return hired
-    ? `The step ${hired.name} is listed with ${hired.hired}, the agent its factory hires into it, which its file does not write: the builder drafts a folder as its files write it. Open the builder on the folder as the default namespace serves it, read in no factory (workflowQuery).`
-    : null;
+  return hired ? `Step ${hired.name} has hire ${hired.hired}: build outside any factory.` : null;
 };
 
 /**

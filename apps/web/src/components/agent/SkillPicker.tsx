@@ -59,7 +59,7 @@ export function SkillPicker({
       <p className="text-body-small font-medium">Skills</p>
       <GivenSkills
         rows={rows}
-        none={layer === 'agent' ? 'It gives no skills: its sessions are told its instructions alone.' : 'It adds no skills.'}
+        none="No skills."
         action={(row) => (
           <Button
             variant="outlined"
@@ -95,7 +95,6 @@ export function SkillPicker({
               }}
               onCopied={onCopied}
               added={added}
-              layer={layer}
               body={body}
               onBody={onBody}
             />
@@ -119,7 +118,6 @@ function Sheet({
   onAdd,
   onCopied,
   added,
-  layer,
   body,
   onBody,
 }: {
@@ -129,19 +127,14 @@ function Sheet({
   onAdd: (name: string) => void;
   onCopied?: () => Promise<void>;
   added: readonly string[];
-  layer: 'agent' | 'step';
   body: string;
   onBody: (body: string) => void;
 }) {
   return (
     <div className="space-y-5">
-      <p className="text-body-small text-on-surface-variant">
-        A skill is a folder with a SKILL.md. Named, a session reads its name and description every turn and loads the rest when the work
-        calls for it; one whose SKILL.md says <code className="font-mono text-body-small">preload: true</code> is loaded whole every turn.
-      </p>
       {error && <ReadTrouble what="the skills" error={error} className="text-body-small" />}
       {!places && !error && (
-        <Reading label="Reading the skills…" className="flex flex-col gap-3">
+        <Reading label="Reading skills…" className="flex flex-col gap-3">
           <Skeleton className="w-32 text-title-small" />
           {[0, 1, 2].map((at) => (
             <ReadingLines key={at} widths={['w-40', 'w-5/6']} className="text-body-small" />
@@ -149,17 +142,7 @@ function Sheet({
         </Reading>
       )}
       {places?.map((place) => (
-        <Place
-          key={place.from}
-          place={place}
-          given={given}
-          onAdd={onAdd}
-          onCopied={onCopied}
-          added={added}
-          layer={layer}
-          body={body}
-          onBody={onBody}
-        />
+        <Place key={place.from} place={place} given={given} onAdd={onAdd} onCopied={onCopied} added={added} body={body} onBody={onBody} />
       ))}
     </div>
   );
@@ -172,7 +155,6 @@ function Place({
   onAdd,
   onCopied,
   added,
-  layer,
   body,
   onBody,
 }: {
@@ -181,7 +163,6 @@ function Place({
   onAdd: (name: string) => void;
   onCopied?: () => Promise<void>;
   added: readonly string[];
-  layer: 'agent' | 'step';
   body: string;
   onBody: (body: string) => void;
 }) {
@@ -201,8 +182,7 @@ function Place({
         {place.dir !== null && <p className="font-mono text-body-small break-all text-on-surface-variant">{place.dir}</p>}
         {place.from === 'builtin' && (
           <p data-copy-note className="text-body-small text-on-surface-variant">
-            An agent of yours finds these by name, last, after your library and this repository. Add gives one by name. Copy writes its
-            folder into your library at once — a write of its own, kept there whether or not this agent is saved — so you can change it.
+            Copy writes it to your library now.
           </p>
         )}
       </header>
@@ -216,7 +196,7 @@ function Place({
         </p>
       )}
       {place.skills.length === 0 ? (
-        <p className="text-body-small text-on-surface-variant">None here.</p>
+        <p className="text-body-small text-on-surface-variant">None</p>
       ) : (
         <ul className="divide-y divide-outline-variant border border-outline-variant">
           {place.skills.map((row) => (
@@ -227,7 +207,6 @@ function Place({
               copying={copy.isPending && copy.variables === row.name}
               busy={copy.isPending}
               added={added.includes(row.name)}
-              layer={layer}
               body={body}
               onBody={onBody}
               onAdd={() => onAdd(row.name)}
@@ -247,7 +226,6 @@ function Offered({
   copying,
   busy,
   added,
-  layer,
   body,
   onBody,
   onAdd,
@@ -258,7 +236,6 @@ function Offered({
   copying: boolean;
   busy: boolean;
   added: boolean;
-  layer: 'agent' | 'step';
   body: string;
   onBody: (body: string) => void;
   onAdd: () => void;
@@ -311,7 +288,7 @@ function Offered({
         </div>
       </div>
       {lineShown(added, offer.kind) && (
-        <LineOffer name={row.name} description={row.entry?.description ?? null} layer={layer} body={body} onBody={onBody} />
+        <LineOffer name={row.name} description={row.entry?.description ?? null} body={body} onBody={onBody} />
       )}
     </li>
   );
@@ -327,13 +304,11 @@ const lineShown = (added: boolean, kind: 'add' | 'given' | 'found' | 'refused') 
 function LineOffer({
   name,
   description,
-  layer,
   body,
   onBody,
 }: {
   name: string;
   description: string | null;
-  layer: 'agent' | 'step';
   body: string;
   onBody: (body: string) => void;
 }) {
@@ -342,19 +317,14 @@ function LineOffer({
   if (offer.kind === 'named') {
     return (
       <p data-line-named className="text-body-small text-on-surface-variant">
-        {layer === 'agent' ? 'Its instructions' : "The step's words"} name this skill already.
+        Already named in the instructions.
       </p>
     );
   }
   const line = (typed ?? offer.line).trim();
   return (
     <div data-line-offer className="space-y-2">
-      <TextField
-        label={layer === 'agent' ? 'Line for its instructions' : "Line for the step's words"}
-        value={typed ?? offer.line}
-        onChange={setTyped}
-        supportingText="Optional: a session is offered the skill by its description, and this line says when to load it."
-      />
+      <TextField label="Line to add" value={typed ?? offer.line} onChange={setTyped} supportingText="Optional." />
       <Button
         variant="outlined"
         size="xsmall"

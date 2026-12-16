@@ -62,7 +62,7 @@ function TryForm({ agent }: { agent: AgentListing }) {
     <section aria-label="Try it" data-try-agent className="space-y-3 border-t border-outline-variant pt-4">
       <div className="space-y-1">
         <h2 className="text-title-small">Try it</h2>
-        <p data-try-fence className="text-body-small text-on-surface-variant">
+        <p data-try-fence className="text-body-small text-on-surface-variant" title="Never more than the agent's own permissions.">
           {TRY_FENCE}: {TRY_TERMS}.
         </p>
       </div>
@@ -79,7 +79,7 @@ function TryForm({ agent }: { agent: AgentListing }) {
           multiline
           value={brief}
           onChange={setBrief}
-          placeholder="A short brief to try it on: what it is told, in a folder of its own."
+          placeholder="Summarise README.md in three lines."
           className="w-full"
         />
         <div className="flex flex-wrap items-center gap-3">
@@ -156,7 +156,7 @@ export function TryRun({ id }: { id: string }) {
           )}
         </div>
       ) : (
-        <p className="text-body-small text-on-surface-variant">Not filed yet: nothing is filed until the daemon&apos;s next pass.</p>
+        <p className="text-body-small text-on-surface-variant">Not filed yet.</p>
       )}
     </div>
   );
@@ -190,7 +190,5 @@ function Untried({ untried, yours = false }: { untried: NonNullable<AgentListing
  * What a repository agent's page says in place of the Try panel: only yours are tried, and the copy, from the api, that makes one of yours.
  */
 export function TryYours({ agent }: { agent: AgentListing }) {
-  return (
-    <Untried yours untried={agent.untried ?? { why: 'Only an agent of yours can be tried. Copy it to yours to try it.', copy: null }} />
-  );
+  return <Untried yours untried={agent.untried ?? { why: 'Only your agents can be tried. Copy it first.', copy: null }} />;
 }

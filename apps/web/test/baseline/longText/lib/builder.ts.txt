@@ -1,1 +1,0 @@
-apps/web/src/lib/builder.ts#The step {} is listed with {}, the agent its factory hires into it, which its file does not write: the builder drafts a folder as its files write it. Open the builder on the folder as the default namespace serves it, read in no factory (workflowQuery).

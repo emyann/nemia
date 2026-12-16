@@ -6,10 +6,10 @@ import type { SkillDetail, SkillPlace, SkillUser } from './api/skills.ts';
 
 /** What each place of skills is called on the board. */
 export const PLACE_LABELS: Readonly<Record<SkillSource, string>> = {
-  factory: "The factory's",
-  user: 'The user library',
-  repo: 'This repository',
-  builtin: 'Built into Nemia',
+  factory: 'Factory',
+  user: 'Library',
+  repo: 'Repository',
+  builtin: 'Built in',
 };
 
 /** A given skill's badge: where an agent of yours finds it. */
@@ -27,7 +27,7 @@ export const SOURCE_BADGES: Readonly<Record<SkillSource, string>> = {
  */
 export function costWords(cost: SkillCost) {
   if (cost.preload) return `loaded every turn — about ${cost.perTurn.toLocaleString('en')} tokens (cached)`;
-  return `named — about ${cost.listed.toLocaleString('en')} tokens a turn, and about ${cost.body.toLocaleString('en')} more in a turn that loads it`;
+  return `about ${cost.listed.toLocaleString('en')} tokens a turn, ${cost.body.toLocaleString('en')} more when loaded`;
 }
 
 /**
@@ -45,9 +45,7 @@ export function givenRows(names: readonly string[], given: readonly GivenSkill[]
     if (row) return { name, from: row.from, foundIn: null, entry: row.entry, error: row.error, preload: row.preload, cost: row.cost };
     const read = given.find((skill) => skill.name === name);
     if (read) return read;
-    const error = places
-      ? `Neither your library, this repository nor Nemia's built-in skills has \`${name}\`: add it from the list, or take it off.`
-      : null;
+    const error = places ? `\`${name}\` not found. Add it or remove it.` : null;
     return { name, from: null, foundIn: null, entry: null, error, preload: false, cost: null };
   });
 }
@@ -225,8 +223,8 @@ export function skillEdited(form: SkillForm, was: SkillForm) {
  * @param cost What the skill costs a turn, in tokens, and whether it is preloaded now.
  */
 export function preloadWords(cost: SkillCost) {
-  if (cost.preload) return 'Off, a session is told only its name and what it does, and loads it when it needs it.';
-  return `On, its instructions are loaded every turn too — about ${cost.body.toLocaleString('en')} tokens more a turn, cached.`;
+  if (cost.preload) return 'Off: loaded only when needed.';
+  return `On: about ${cost.body.toLocaleString('en')} more tokens a turn, cached.`;
 }
 
 /**
@@ -234,9 +232,9 @@ export function preloadWords(cost: SkillCost) {
  * @param users The agents that give the skill.
  */
 export function reachWords(users: readonly SkillUser[]) {
-  if (!users.length) return 'No agent gives it yet: a change reaches none.';
+  if (!users.length) return 'No agent gives it.';
   const names = users.map((user) => (user.from === 'repo' ? `${user.name} (this repository)` : user.name));
-  return `A change, this switch included, changes every agent that gives it, from its next run: ${names.join(', ')}.`;
+  return `Changes reach ${names.join(', ')} from their next run.`;
 }
 
 /**

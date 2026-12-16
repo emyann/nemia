@@ -8,7 +8,6 @@ import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { Button } from '@/components/ui/ds';
 import { agentsQuery, factoryAgentsQuery, type LibraryAgent } from '@/lib/api/agents';
 import { skillsQuery, type SkillPlace } from '@/lib/api/skills';
-import { storeQuery } from '@/lib/api/store';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { PLACE_LABELS } from '@/lib/skills';
 import type { PagePlace } from '@/lib/api/workflows';
@@ -37,13 +36,11 @@ const keptPlacesOf = (places: readonly SkillPlace[] | undefined, text: string) =
 /** How many agents the page lists besides the factory's own: the added ones on a factory's page, yours on the store's. */
 const listedCount = (own: unknown, added: readonly unknown[], yours: readonly unknown[]) => (own ? added.length : yours.length);
 
-const code = (text: string) => <code className="font-mono text-body-small">{text}</code>;
-
 /**
  * Your agents, beside the workflows, which the board writes: the default factory works on no repository, so a repository's agents are
  * read on their own pages in the factory that works on it, never listed here. An agent is one kind of thing a workflow's node may have
  * attached — what that node's work is told first and runs with — and each lists the nodes that name it. Then the skills an agent can be
- * given, by place, each linked to its page. Your folders are the api's (`storeQuery`). Both lists are filtered by the address's `query`
+ * given, by place, each linked to its page. Both lists are filtered by the address's `query`
  * (`?q=`) as a person types, each keystroke handed to `onQuery`: while it holds a text, a list it keeps nothing of is not drawn, and
  * where it keeps nothing of any, once the skills are read, the page says nothing matches. On a factory's page, `own` holds the factory's
  * own agents, listed first under its name and filtered the same way; and *From your library*, the agents the factory added, replaces
@@ -59,7 +56,6 @@ export function AgentsPage({
   own?: { factory: string; agents: readonly LibraryAgent[] };
 }) {
   const { data: agents } = useSuspenseQuery(agentsQuery);
-  const { data: store } = useSuspenseQuery(storeQuery);
   const { data: skills } = useQuery(skillsQuery);
   const [text, setText] = useFilterText(query, onQuery);
   const filtering = text.trim() !== '';
@@ -72,43 +68,23 @@ export function AgentsPage({
 
   return (
     <article className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-[1_1_16rem] text-body-medium text-on-surface-variant">
-          An agent is a file in the {code('agents/')} folder beside the workflows: what a node that names it ({code('agent: <name>')}) is
-          told first, and how its sessions run. Yours are under {code(`${store.agents}/`)} and are edited here; a repository's, under its{' '}
-          {code('workflows/agents/')}, are read in the factory that works on it. An edit changes what a run started later freezes, never a
-          run already started.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button href="/agents/new" variant="outlined" icon={Plus}>
-            New agent
-          </Button>
-          <Button href="/agents/skills/new" variant="outlined" icon={Plus}>
-            New skill
-          </Button>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button href="/agents/new" variant="outlined" icon={Plus}>
+          New agent
+        </Button>
+        <Button href="/agents/skills/new" variant="outlined" icon={Plus}>
+          New skill
+        </Button>
       </div>
 
-      <ListFilter label="Filter agents and skills" text={text} onText={setText} />
+      <ListFilter label="Filter" text={text} onText={setText} />
       {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
       {own && (!filtering || factoryOwn.length > 0) && (
-        <Place
-          title={own.factory}
-          agents={factoryOwn}
-          place={{ factory: own.factory }}
-          empty={
-            <>
-              {own.factory} has no agent of its own. A factory's agents come from its template, or from the {code('agents/')} folder of its
-              tree.
-            </>
-          }
-        />
+        <Place title={own.factory} agents={factoryOwn} place={{ factory: own.factory }} empty="No agents." />
       )}
       {own && adds.shown && <FromYourLibrary factory={own.factory} agents={agents} adds={adds.kept} state={adds.read} />}
-      {!own && (!filtering || yours.length > 0) && (
-        <Place title="Yours" agents={yours} empty={<>None yet. New agent makes one in {code(`${store.agents}/`)}.</>} />
-      )}
-      {keptPlaces && keptPlaces.length > 0 && <SkillPlaces places={keptPlaces} library={store.skills} />}
+      {!own && (!filtering || yours.length > 0) && <Place title="Yours" agents={yours} empty="No agents." />}
+      {keptPlaces && keptPlaces.length > 0 && <SkillPlaces places={keptPlaces} />}
     </article>
   );
 }
@@ -145,19 +121,13 @@ function Place({
 
 /**
  * The skills an agent can be given, one list a place in the order an agent of yours finds a name: your library, which the board writes, the
- * repository's and Nemia's, which it reads; `library` is your library's folder. Each is linked to its page, which says who gives it and
+ * repository's and Nemia's, which it reads. Each is linked to its page, which says who gives it and
  * what it costs a turn.
  */
-function SkillPlaces({ places, library }: { places: readonly SkillPlace[]; library: string }) {
+function SkillPlaces({ places }: { places: readonly SkillPlace[] }) {
   return (
     <section id="skills" aria-label="Skills" className="space-y-4">
-      <div className="space-y-1">
-        <h2 className="text-title-small">Skills</h2>
-        <p className="text-body-medium text-on-surface-variant">
-          A skill is a folder with a {code('SKILL.md')}: instructions an agent gives its sessions, by name. Yours are under{' '}
-          {code(`${library}/`)} and are written here.
-        </p>
-      </div>
+      <h2 className="text-title-small">Skills</h2>
       {places.map((place) => (
         <section key={place.from} aria-label={`Skills: ${PLACE_LABELS[place.from]}`} data-skill-place={place.from} className="space-y-2">
           <h3 className="text-label-medium text-on-surface-variant uppercase">{PLACE_LABELS[place.from]}</h3>
@@ -167,7 +137,7 @@ function SkillPlaces({ places, library }: { places: readonly SkillPlace[]; libra
                 <li key={skill.name} data-skill-row={skill.name} className="min-w-0 text-body-small leading-snug">
                   <SkillLink from={skill.from} name={skill.name} className="font-medium text-on-surface" />{' '}
                   {skill.error !== null ? (
-                    <span className="text-failure">does not read</span>
+                    <span className="text-failure">unreadable</span>
                   ) : (
                     <span className="text-on-surface-variant">{skill.entry?.description}</span>
                   )}
@@ -175,9 +145,7 @@ function SkillPlaces({ places, library }: { places: readonly SkillPlace[]; libra
               ))}
             </ul>
           ) : (
-            <p className="text-body-small text-on-surface-variant">
-              {place.from === 'user' ? <>None yet. New skill writes one.</> : 'None.'}
-            </p>
+            <p className="text-body-small text-on-surface-variant">{place.from === 'user' ? 'No skills.' : 'None'}</p>
           )}
         </section>
       ))}

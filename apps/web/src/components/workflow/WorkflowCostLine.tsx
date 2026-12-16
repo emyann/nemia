@@ -49,7 +49,7 @@ export function WorkflowCostLine({ factory, workflow, usd }: { factory: string; 
             {budgetWord(usd)}
           </p>
         )}
-        <p className="text-on-surface-variant">The most one run should cost, every try included. A run keeps the line it started with.</p>
+        <p className="text-on-surface-variant">Per run, all tries. Started runs keep theirs.</p>
       </Body>
       <CostLineForm
         key={usd ?? ''}

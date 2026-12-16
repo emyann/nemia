@@ -38,26 +38,25 @@ export function NoBuilder({ workflow: { from, error }, factory }: { workflow: Wo
   if (from === 'factory')
     return (
       <p data-no-builder data-way="factory" className="text-body-small text-on-surface-variant">
-        No builder: a factory&apos;s own workflows are its tree, and {FACTORY_WAY}.
+        No builder: {FACTORY_WAY}.
       </p>
     );
   if (from === 'repo' && factory !== undefined)
     return (
       <p data-no-builder className="text-body-small text-on-surface-variant">
-        No builder: the board writes only yours, and nothing into a factory&apos;s folder.
+        No builder: only your workflows are built here.
       </p>
     );
   if (from === 'repo')
     return (
       <p data-no-builder className="text-body-small text-on-surface-variant">
-        No builder: the board writes only yours, and nothing into this checkout. To build it, copy the folder into <YoursFolder />, build it
-        there, and copy it back into the repository by hand.
+        No builder: copy it to <YoursFolder /> to build it.
       </p>
     );
   if (!error) return null;
   return (
     <p data-no-builder className="text-body-small text-on-surface-variant">
-      No builder until the folder reads: the builder puts back the steps a folder reads as. Fix its files by hand first.
+      No builder until the folder reads. Fix its files first.
     </p>
   );
 }
@@ -79,14 +78,15 @@ export function Unplaced({
   if (where.kind === 'pick')
     return (
       <p data-pick-repo={where.factory} className="text-body-medium text-on-surface-variant">
-        The factory <span className="font-mono">{where.factory}</span> works on {where.repos.length} repositories, and its workflows are
-        read on one:{' '}
-        {where.repos.map((repo, at) => (
-          <span key={repo} title={repo}>
-            {at > 0 && ', '}
-            {onRepo(repo, repoName(repo))}
-          </span>
-        ))}
+        <span className="font-mono">{where.factory}</span> has {where.repos.length} repositories. Pick one:{' '}
+        <span>
+          {where.repos.map((repo, at) => (
+            <span key={repo} title={repo}>
+              {at > 0 && ', '}
+              {onRepo(repo, repoName(repo))}
+            </span>
+          ))}
+        </span>
         . {back}.
       </p>
     );

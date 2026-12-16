@@ -58,11 +58,9 @@ function NewAgentPage() {
     <article className="space-y-6">
       <DefinitionTrail kind="agent" name="New agent" place={{}} />
       <header className="space-y-1">
-        <h1 className="text-title-medium">New agent</h1>
-        <p className="text-body-medium text-on-surface-variant">
-          Written to <code className="font-mono text-body-small">{store.agents}/&lt;name&gt;.md</code>, beside your workflows. A node of one
-          of them takes it with <code className="font-mono text-body-small">agent: &lt;name&gt;</code>.
-        </p>
+        <h1 className="text-title-medium" title={`Written to ${store.agents}/<name>.md.`}>
+          New agent
+        </h1>
         {hireInto && <HiredInto place={hireInto} />}
       </header>
       {hireInto && unhired && <Unhired place={hireInto} {...unhired} />}
@@ -82,14 +80,14 @@ function NewAgentPage() {
 function HiredInto({ place: { factory, workflow, step } }: { place: HirePlace }) {
   return (
     <p data-hire-into={`${workflow}/${step}`} className="text-body-medium text-on-surface-variant">
-      Once created, {factory} hires it into{' '}
+      Hired into{' '}
       <RouteLink
         {...workflowLink({ factory }, 'user', workflow, step)}
         className="font-mono text-body-small text-on-surface underline underline-offset-2"
       >
         {workflow}/{step}
-      </RouteLink>
-      , and you are taken back there.
+      </RouteLink>{' '}
+      once created.
     </p>
   );
 }

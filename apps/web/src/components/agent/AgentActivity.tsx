@@ -9,7 +9,7 @@ import { useNow } from '@/lib/useNow';
 import { Hovered } from './Hovered';
 
 /** The sentence the working tag says on hover. */
-const WORKING_SAID = 'A session of this agent is at work on a run now.';
+const WORKING_SAID = 'At work on a run now.';
 
 /**
  * What the agent is doing now, read off the runs of its factory that are not finished, and read again on each event of the feed: the

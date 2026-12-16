@@ -85,7 +85,7 @@ export function SkillPage({ from, name, place, range }: { from: string; name: st
       <StatsUnder skill={name} place={place} range={range} />
       {skill.error !== null && (
         <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-          <p className="text-body-medium font-medium text-on-failure-container">Does not read as a skill, so no agent can be given it:</p>
+          <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no agent can use it:</p>
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{skill.error}</p>
         </div>
       )}
@@ -113,7 +113,7 @@ export function SkillPage({ from, name, place, range }: { from: string; name: st
               ) : (
                 readPast && (
                   <p data-skill-read-again className="text-body-small text-on-surface-variant">
-                    It has been read again since: the page shows it as it now reads.
+                    Read again; showing the latest.
                   </p>
                 )
               )}
@@ -158,11 +158,10 @@ function Moved({ file, onReadAgain }: { file: string; onReadAgain: () => void })
   return (
     <div data-skill-moved className="flex flex-wrap items-center gap-3 border border-failure bg-failure-container px-3 py-2">
       <p className="min-w-0 flex-1 text-body-medium text-on-failure-container">
-        {file} has changed since this form was drawn, so a save of it would write over that change and is refused. What you typed stays here
-        until you read it again, which draws the form from the file as it now reads and drops it: copy out what you want to keep first.
+        {file} changed on disk. Copy your edits before reading again.
       </p>
       <Button variant="outlined" onPress={onReadAgain}>
-        Read it again
+        Read again
       </Button>
     </div>
   );
@@ -200,10 +199,12 @@ function Origin({ detail }: { detail: SkillDetail }) {
   const license = installed.license.name ?? installed.license.file;
   return (
     <p data-skill-origin className="text-body-small text-on-surface-variant">
-      Installed from {code(installed.source)}, {installed.ref} at {code(installed.commit.slice(0, 7))}, {installed.path}.{' '}
-      {license === null ? 'No license was found: check you may use it.' : `License: ${license}.`}{' '}
-      {installed.edited && <span data-skill-edited>Edited since it was installed: an update keeps your edit unless told otherwise. </span>}
-      Update it from the command line: the CLI's skills update takes this skill's name.
+      <span>
+        From {code(installed.source)}, {installed.ref} at {code(installed.commit.slice(0, 7))}, {installed.path}.
+      </span>{' '}
+      <span>{license === null ? 'No license found.' : `License: ${license}.`}</span>{' '}
+      {installed.edited && <span data-skill-edited>Edited since installed; updates keep your edit. </span>}
+      <span>Update: {code(`nemia skills update ${detail.skill.name}`)}.</span>
       {installed.catalog !== undefined && (
         <span data-skill-catalog={installed.catalog.name} className="ml-1 inline-flex items-center gap-1.5 align-middle">
           Catalog {code(installed.catalog.name)} <TrustTag trust={installed.catalog.trust} />
@@ -220,25 +221,10 @@ function Elsewhere({ detail }: { detail: SkillDetail }) {
     <>
       <Origin detail={detail} />
       <p data-copy-hint className="text-body-small text-on-surface-variant">
-        {from === 'user' && detail.copyHint && (
-          <>
-            For this repository's agents to be given it, copy it into the repository by hand — the board writes no checkout — and commit it:{' '}
-            {code(detail.copyHint)}.
-          </>
-        )}
-        {from === 'repo' && detail.copyHint && (
-          <>
-            The repository's skills are read here, not written: they change with the repository, in a commit. To make one of yours from it,{' '}
-            {code(detail.copyHint)}.
-          </>
-        )}
-        {from === 'factory' && <span data-way="factory">A factory&apos;s own skills are read here, not written: {FACTORY_WAY}.</span>}
-        {from === 'builtin' && (
-          <>
-            Built into Nemia, and read here. An agent or a step that names it is given it as Nemia has it, unless your library or this
-            repository has a skill of the same name. To change it, copy it into your library with Copy, in an agent&apos;s Add a skill.
-          </>
-        )}
+        {from === 'user' && detail.copyHint && <>To use it in the repository, commit a copy: {code(detail.copyHint)}.</>}
+        {from === 'repo' && detail.copyHint && <>Read-only: change it in the repository. To copy it: {code(detail.copyHint)}.</>}
+        {from === 'factory' && <span data-way="factory">Read-only: {FACTORY_WAY}.</span>}
+        {from === 'builtin' && <>Built in, read-only. Copy it to change it.</>}
       </p>
     </>
   );
@@ -263,10 +249,10 @@ function Preload({
   const mine = skill.from === 'user';
   return (
     <fieldset data-preload className="space-y-2 border border-outline-variant px-3 py-3">
-      <legend className="px-1 text-label-medium text-on-surface-variant uppercase">Every turn, or when needed</legend>
+      <legend className="px-1 text-label-medium text-on-surface-variant uppercase">Loading</legend>
       <Switch isSelected={skill.preload} onChange={onSwitch} isDisabled={!mine || changed || pending}>
         <span>
-          Load it every turn <code className="font-mono text-body-small text-on-surface-variant">(preload: true)</code>
+          Load every turn <code className="font-mono text-body-small text-on-surface-variant">(preload: true)</code>
         </span>
       </Switch>
       {skill.cost && (
@@ -280,9 +266,7 @@ function Preload({
       <p data-skill-reach className="text-body-small text-on-surface-variant">
         {reachWords(detail.users)}
       </p>
-      {mine && changed && (
-        <p className="text-body-small text-yours">Save or discard the changes below first: the switch writes the file as it is on disk.</p>
-      )}
+      {mine && changed && <p className="text-body-small text-yours">Save or discard your changes first.</p>}
     </fieldset>
   );
 }

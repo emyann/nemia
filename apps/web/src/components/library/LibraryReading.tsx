@@ -10,7 +10,7 @@ const KINDS_READ = [3, 2, 2, 1];
  */
 export function LibraryReading() {
   return (
-    <Reading label="Reading the store's library…" at="now" className="flex flex-col gap-8">
+    <Reading label="Reading library…" at="now" className="flex flex-col gap-8">
       <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-medium" />
       {KINDS_READ.map((items, at) => (
         <div key={at} className="flex flex-col gap-2">

@@ -290,7 +290,6 @@ describe('file(): command, niceness, env and projectMcp go to the harnesses that
   for (const harness of ['codex', 'claude', 'remote'])
     test(`command and niceness are refused on ${harness}, a harness that runs no command, naming the one that does`, async () => {
       for (const config of [{ command: ['true'] }, { niceness: 5 }]) {
-        const key = Object.keys(config)[0];
         refusedAs(await filed(harness, config));
       }
     });

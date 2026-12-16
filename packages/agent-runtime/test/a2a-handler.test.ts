@@ -748,13 +748,13 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
   test('REFUSED: a page of a listing whose last page was served, of one dropped, of other filters, or past its end', async () => {
     const h = harness();
     for (let i = 1; i <= 3; i++) h.sessions.set(`ae/t-${i}/1`, { sessionId: `s-${i}`, state: 'working' });
-    const refused = (token: string) => refusedWith(RequestMalformedError);
+    const refused = refusedWith(RequestMalformedError);
 
     const done = await h.handler.listTasks(listing({ pageSize: 2 }), ctx);
     await h.handler.listTasks(listing({ pageSize: 2, pageToken: done.nextPageToken }), ctx);
     await assert.rejects(
       h.handler.listTasks(listing({ pageSize: 2, pageToken: done.nextPageToken }), ctx),
-      refused(done.nextPageToken),
+      refused,
       'served to its end: its pages are gone with it',
     );
 
@@ -762,7 +762,7 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
     for (let i = 0; i <= OPEN_LISTINGS; i++) tokens.push((await h.handler.listTasks(listing({ pageSize: 1 }), ctx)).nextPageToken);
     await assert.rejects(
       h.handler.listTasks(listing({ pageSize: 1, pageToken: tokens[0] }), ctx),
-      refused(tokens[0]),
+      refused,
       'left part-way, then outnumbered: the oldest of more than OPEN_LISTINGS open is dropped',
     );
     assert.equal(
@@ -778,7 +778,7 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
       refusedWith(RequestMalformedError),
     );
     const past = open.nextPageToken.replace(/:[0-9]+$/, ':4');
-    await assert.rejects(h.handler.listTasks(listing({ pageSize: 1, pageToken: past }), ctx), refused(past));
+    await assert.rejects(h.handler.listTasks(listing({ pageSize: 1, pageToken: past }), ctx), refused);
   });
   test('listing 250 sessions: sorted by name, in pages, every sighting whole, and filtered by context and by state', async () => {
     const h = harness();

@@ -404,7 +404,7 @@ describe("the engine's quota: asked of its default harness or the one named, the
       ];
       for (const [asked, reason] of cases) {
         const refused = await Effect.runPromise(Effect.flip(asked()));
-        assert.deepEqual([refused._tag, refused.reason], ['QuotaRefused', reason]);
+        assert.deepEqual([refused._tag, (refused as { reason?: string }).reason], ['QuotaRefused', reason]);
       }
       assert.equal(stand.seen.asks, 0, 'no refused quota asked anything');
     },

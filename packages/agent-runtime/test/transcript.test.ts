@@ -794,7 +794,6 @@ describe('REFUSED: a read of a transcript, each refusal naming what to fix', () 
     });
     writeRollout(thread, jsonl(lines) + jsonl([bad]));
     runFile(root, 'codex', 'ae/c4/1', { nativeId: thread });
-    const offset = Buffer.byteLength(jsonl(lines));
     await assert.rejects(detachedRead(detachedOps(codex, root), 'ae/c4/1'), (e: unknown) => {
       assert.ok(e instanceof RunnerError, String(e));
       assert.equal(e.verb, 'transcript');

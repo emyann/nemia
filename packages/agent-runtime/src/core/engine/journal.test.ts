@@ -875,7 +875,7 @@ describe('a journal changed under its reader other than by an append is read who
 });
 
 test('a last line cut short fails the read as it always has, and once completed is read for its bytes alone', async () => {
-  const { dir, ops, file, cost } = await cursorStore();
+  const { ops, file, cost } = await cursorStore();
   const size = fs.statSync(file).size;
   fs.appendFileSync(file, '{"kind":"spawned","at":"2026-01');
   const error = await Effect.runPromise(Effect.flip(readOf('t1').pipe(Effect.provide(Journal.layer(ops)))));

@@ -42,7 +42,6 @@ const memoryStore = () => {
 };
 
 const NUL = `/srv/a${String.fromCharCode(0)}b`;
-const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 type Row = {
   name: string;

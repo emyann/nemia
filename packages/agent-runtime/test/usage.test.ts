@@ -166,11 +166,11 @@ test('REFUSED: a line usage reads that does not decode is refused by its line an
     response(at, 'msg_1', [{ type: 'tool_use', id: 7 }]),
   ];
   for (const wrong of cases) {
-    assert.throws(() => transcriptUsage([prompt(at), wrong].join('\n'), since, '/t/s.jsonl'), undefined, wrong);
+    assert.throws(() => transcriptUsage([prompt(at), wrong].join('\n'), since, '/t/s.jsonl'), Error, wrong);
   }
   assert.throws(
     () => transcriptUsage(line({ type: 'user', timestamp: 'yesterday', message: { content: 'the prompt' } }), since),
-    undefined,
+
     'a time read to tell whether the attempt began is decoded',
   );
 });
@@ -971,7 +971,7 @@ describe("codexOutput: a Codex run's usage read from its stream, and nothing it 
     assert.deepEqual(codexOutput(codexStream(TURN, completed(), TURN)).usage, { toolCalls: 0 }, 'the first turn of two is not the whole');
     assert.throws(
       () => codexOutput(codexStream(TURN, completed({ output_tokens: 5 }))),
-      undefined,
+      Error,
       'a turn.completed without its counts is refused',
     );
     assert.deepEqual(

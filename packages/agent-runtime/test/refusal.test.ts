@@ -283,7 +283,7 @@ type Doors = ReturnType<typeof harnessDoors>;
  * place for), a knob the harness lacks, Claude Code's own flags off Claude Code, and what a harness brought as a spec or as its
  * own `RunnerOps` says. Each on the engine `door` names, with `spec` beside `ok`.
  */
-const HARNESS_REFUSALS: Array<{ name: string; door: keyof Doors; spec: Record<string, unknown>; reason: 'BadArgument' }> = [
+const HARNESS_REFUSALS: Array<{ name: string; door: keyof Doors; spec: Record<string, unknown>; reason: string }> = [
   {
     name: 'a harness the engine does not have, rather than run the task on the fallback',
     door: 'shipped',

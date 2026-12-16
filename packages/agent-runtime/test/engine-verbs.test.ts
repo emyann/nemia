@@ -773,7 +773,7 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
     const tick: (...args: unknown[]) => ReturnType<typeof engine.tick> = engine.tick;
     for (const args of [[3], [3, { fake: 'fake' }], [undefined]]) {
       const e = await Effect.runPromise(Effect.flip(tick(...args)));
-      assert.deepEqual([e._tag, e.reason], ['TickRefused', 'BadArgument']);
+      assert.deepEqual([e._tag, (e as { reason?: string }).reason], ['TickRefused', 'BadArgument']);
     }
     assert.equal(started.size, 0, 'nothing started');
     assert.equal((await Effect.runPromise(engine.view('waits'))).phase, 'pending');

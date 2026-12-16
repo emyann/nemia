@@ -1015,14 +1015,15 @@ test("Agora's closeout requires what the review read and, on each finding, wheth
   assert.equal(findings?.items?.properties?.missed?.type, 'boolean');
 });
 
-test('review-a-change names what Agora requires a round to say it read and missed, so a review is told what its closeout must say', () => {
+test("Agora's instructions name what a round must say it read, missed and who found, so a review is told what its closeout must say", () => {
   const schema = agoraSchema();
   const findings = schema.properties.findings as { items?: Strict } | undefined;
   const read = schema.properties.read as Strict | undefined;
   assert.ok(findings?.items?.required?.includes('missed') && schema.required.includes('read'), 'missed and read are required');
-  const names = ['read', ...(read?.required ?? []), 'missed'];
-  const skill = fs.readFileSync(path.join(SDLC, 'skills', 'review-a-change', 'SKILL.md'), 'utf8');
-  for (const name of names) assert.ok(skill.includes(`\`${name}\``) || skill.includes(`\`read.${name}\``), `the skill names \`${name}\``);
+  const names = ['read', ...(read?.required ?? []), 'missed', 'by', 'spec-read'];
+  const told = fs.readFileSync(path.join(SDLC, 'agents', 'agora', 'instructions.md'), 'utf8');
+  for (const name of names)
+    assert.ok(told.includes(`\`${name}\``) || told.includes(`\`read.${name}\``), `the instructions name \`${name}\``);
 });
 
 /** The paragraph of a review note that opens with `**Say whether the branch holds the base**`, up to the blank line that ends it. */

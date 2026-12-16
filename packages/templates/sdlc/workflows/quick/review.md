@@ -4,7 +4,7 @@ after: implement
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 12
-tally: findings, findings.kind=placement, findings.missed, findings.rule=*, workedOut.topic=*
+tally: findings, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
 loop: implement
 rounds: 2
 ---

@@ -3,7 +3,8 @@
  * rows, run on the keyspace and on the memory stand-in by `src/role/role.store.test.ts`. An object written is read back whole, listed in
  * its
  * namespace alone (a store-wide kind's across the store), written again over itself, and removed, saying whether one was there. And the
- * door's refusals: a name that is no factory's or no object's, and a spec the model refuses (`Invalid`), nothing written.
+ * door's refusals, and `check`, which makes every refusal of a write and writes nothing:
+ * a name that is no factory's or no object's, and a spec the model refuses (`Invalid`), nothing written.
  */
 import type { RoleSpec } from 'objects';
 import type { AsyncDoorWalk } from './door-walks.ts';
@@ -60,6 +61,83 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return [await acted(door.roles.write(aRole('reader', 'acme', broken))), await settled(door.roles.read('acme', 'reader'))];
       },
       says: [{ refused: 'Invalid' }, undefined],
+    },
+  ],
+  'roles.check': [
+    {
+      name: 'REFUSED: a name the door refuses is Invalid, and nothing is written',
+      walk: async ({ door }) => [await acted(door.roles.check(aRole('reader.md'))), await settled(door.roles.read('acme', 'reader'))],
+      says: [{ refused: 'Invalid' }, undefined],
+    },
+    {
+      name: 'REFUSED: a rule of a resource the api does not serve is Invalid, and nothing is written',
+      walk: async ({ door }) => {
+        const broken = { rules: [{ resources: ['frobnicate'], resourceNames: [], verbs: ['get'] }] } as unknown as RoleSpec;
+        return [await acted(door.roles.check(aRole('reader', 'acme', broken))), await settled(door.roles.read('acme', 'reader'))];
+      },
+      says: [{ refused: 'Invalid' }, undefined],
+    },
+    {
+      name: "REFUSED: a person's check over a template record is Conflict, and the record stands",
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aTemplateRole('reader')));
+        const other: RoleSpec = { rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] };
+        return [await acted(door.roles.check(aRole('reader', 'acme', other))), await settled(door.roles.read('acme', 'reader'))];
+      },
+      says: [{ refused: 'Conflict' }, aTemplateRole('reader')],
+    },
+    {
+      name: 'a good record is answered whole, and none is written',
+      walk: async ({ door }) => [await settled(door.roles.check(aRole('reader'))), await settled(door.roles.read('acme', 'reader'))],
+      says: [aRole('reader'), undefined],
+    },
+    {
+      name: 'over a record written, the record stands',
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aRole('reader')));
+        const other: RoleSpec = { rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] };
+        await settled(door.roles.check(aRole('reader', 'acme', other)));
+        return await settled(door.roles.read('acme', 'reader'));
+      },
+      says: aRole('reader'),
+    },
+  ],
+  'clusterRoles.check': [
+    {
+      name: 'a store-wide role is answered whole, and none is written',
+      walk: async ({ door }) => [
+        await settled(door.clusterRoles.check(aRole('auditor', null))),
+        await settled(door.clusterRoles.read(null, 'auditor')),
+      ],
+      says: [aRole('auditor', null), undefined],
+    },
+  ],
+  'clusterBindings.check': [
+    {
+      name: 'REFUSED: a cluster binding to a Role is Invalid, and nothing is written',
+      walk: async ({ door }) => {
+        const broken = { roleRef: { kind: 'Role', name: 'x' }, subjects: [] } as never;
+        return [
+          await acted(door.clusterBindings.check({ namespace: null, name: 'b', since: 'then', spec: broken })),
+          await settled(door.clusterBindings.read(null, 'b')),
+        ];
+      },
+      says: [{ refused: 'Invalid' }, undefined],
+    },
+  ],
+  'bindings.check': [
+    {
+      name: 'a good binding is answered, and no binding names its subject',
+      walk: async ({ door }) => {
+        const spec = { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'User', name: 'dry-ops' }] } as const;
+        const kept = await settled(door.bindings.check({ namespace: 'acme', name: 'b', since: 'then', spec }));
+        return [kept.spec, await settled(door.bindings.read('acme', 'b')), await settled(door.subjects.naming('User', 'dry-ops'))];
+      },
+      says: [
+        { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'User', name: 'dry-ops' }] },
+        undefined,
+        { bindings: [], clusterBindings: [] },
+      ],
     },
   ],
   'roles.remove': [

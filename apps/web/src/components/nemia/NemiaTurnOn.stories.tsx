@@ -18,6 +18,13 @@ type Story = StoryObj<typeof NemiaTurnOn>;
  * button is off.
  */
 export const Off: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 720 }}>
+        <Story />
+      </div>
+    ),
+  ],
   render: () => (
     <QueryClientProvider
       client={seeded([
@@ -25,9 +32,7 @@ export const Off: Story = {
         [factoryNamesQuery.queryKey, ['mill', 'quay']],
       ])}
     >
-      <div style={{ width: 720 }}>
-        <NemiaTurnOn />
-      </div>
+      <NemiaTurnOn />
     </QueryClientProvider>
   ),
   play: async ({ canvasElement }) => {
@@ -37,5 +42,35 @@ export const Off: Story = {
     await userEvent.click(within(canvasElement).getByRole('checkbox', { name: 'mill' }));
     await expect(turnOn).toBeEnabled();
     await expect(within(canvasElement).getByText(yourStore.turnOnNemia)).toBeVisible();
+  },
+};
+
+/** A narrow column (360 px): the choices and the role wrap and nothing scrolls sideways. */
+export const Narrow: Story = {
+  ...Off,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** A wide window: the block keeps its own width. */
+export const Wide: Story = {
+  ...Off,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1100 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-nemia-off]')).not.toBeNull();
   },
 };

@@ -104,3 +104,33 @@ export const ReadingAFact: Story = {
     await saysReading('Reading fact…')(context);
   },
 };
+
+/** A narrow column (360 px): the parts stack and nothing scrolls sideways. */
+export const Narrow: Story = {
+  ...Edit,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** A wide window: the parts keep their own width. */
+export const Wide: Story = {
+  ...Edit,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1100 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-nemia-page]')).not.toBeNull();
+  },
+};

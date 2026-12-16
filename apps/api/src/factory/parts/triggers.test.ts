@@ -109,3 +109,39 @@ describe('what a trigger write refuses', () => {
     await refusedWith(() => send('DELETE', '/api/namespaces/mill/triggers/none'), 404);
   });
 });
+
+describe('a person checks a trigger or a schedule PUT with ?dryRun=All: the refusals of the write and the object it would leave, the record untouched', () => {
+  const dry = (url: string) => `${url}?dryRun=All`;
+  const statusOf = async (res: Response) => ({ status: res.status, details: ((await res.json()) as { details?: unknown }).details });
+  test('REFUSED: a time trigger named apart, a selector that does not read, a schedule of a workflow not offered: as the write refuses, the record kept', async () => {
+    const time = { when: { kind: 'time', cron: '0 3 * * *', brief: 'b' }, target: { kind: 'Workflow', name: 'tidy' } };
+    const cases: [string, unknown][] = [
+      ['/api/namespaces/mill/triggers/nightly', time],
+      ['/api/namespaces/mill/triggers/dry', onCards('a in (b', 'sort')],
+      ['/api/namespaces/mill/schedules/nowhere', { cron: '0 3 * * *', brief: 'b' }],
+    ];
+    for (const [url, body] of cases) {
+      const before = recordText(root, RECORD) ?? '';
+      const dried = await statusOf(await send('PUT', dry(url), body));
+      assert.equal(recordText(root, RECORD) ?? '', before, 'a dry run leaves the record');
+      const real = await statusOf(await send('PUT', url, body));
+      assert.deepEqual(dried, real);
+      assert.ok(real.status >= 400, `${url} is refused`);
+    }
+  });
+  test('a card trigger, a time trigger and a schedule answer what the write answers next, and write nothing', async () => {
+    const time = { when: { kind: 'time', cron: '0 4 * * *', brief: 'b' }, target: { kind: 'Workflow', name: 'tidy' } };
+    const cases: [string, unknown][] = [
+      ['/api/namespaces/mill/triggers/dryready', onCards('dry=yes', 'sort')],
+      ['/api/namespaces/mill/triggers/tidy', time],
+      ['/api/namespaces/mill/schedules/tidy', { cron: '0 5 * * *', brief: 'b' }],
+    ];
+    for (const [url, body] of cases) {
+      const before = recordText(root, RECORD) ?? '';
+      const dried = await answered<{ spec: unknown; written: { file: string } }>(send('PUT', dry(url), body));
+      assert.equal(recordText(root, RECORD) ?? '', before, `${url}: nothing was written`);
+      const real = await answered<{ spec: unknown; written: { file: string } }>(send('PUT', url, body));
+      assert.deepEqual([dried.spec, dried.written.file], [real.spec, real.written.file], url);
+    }
+  });
+});

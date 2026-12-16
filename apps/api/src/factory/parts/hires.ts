@@ -6,11 +6,12 @@
  * name two steps join to is
  * read and written by neither: `Conflict`, naming both and the fix.
  */
+import { Effect } from 'effect';
 import { FACTORY_FIRE, FACTORY_HIRE, hireList, hireObject, hireTable } from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
 import { Api } from 'objects';
 import type { Served } from '../../layer.ts';
-import { factoryNamed, queryOf } from './parts.ts';
+import { factoryNamed, previewedIf, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
 
@@ -34,13 +35,20 @@ export const hiresHandlers = readsBounded(Api, 'hires', (handlers) =>
         return hireIn(s, namespace, name);
       }),
     )
-    .handle('put', ({ params: { namespace, name }, payload }) =>
+    .handle('put', ({ params: { namespace, name }, payload, query }) =>
       answered(async (s) => {
         factoryNamed(`PUT /api/namespaces/${namespace}/hires/${name}`, namespace, 'params.namespace');
         const { spec } = await hireIn(s, namespace, name);
         const step = `${spec.workflow}/${spec.step}`;
-        const { file, replaced } = await s.inRequest(FACTORY_HIRE.handler({ factory: namespace, agent: payload.agent, step }));
-        return { ...(await hireIn(s, namespace, name)), written: { file, was: replaced } };
+        return s.inRequest(
+          previewedIf(
+            query.dryRun,
+            Effect.gen(function* () {
+              const { file, replaced } = yield* FACTORY_HIRE.handler({ factory: namespace, agent: payload.agent, step });
+              return { ...(yield* hireObject(s.home, namespace, name)), written: { file, was: replaced } };
+            }),
+          ),
+        );
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

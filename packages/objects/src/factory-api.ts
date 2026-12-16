@@ -117,12 +117,13 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   ),
   HttpApiEndpoint.put('put', '/api/factories/:name', {
     params: factoryParams,
+    query: { dryRun: dryRunQuery },
     payload: FactoryWrite,
     success: FactoryObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written.",
+    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the Factory as the write would leave it, with the file it would write.",
   ),
   HttpApiEndpoint.put('setAccess', '/api/factories/:name/access', {
     params: factoryParams,
@@ -308,12 +309,13 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: McpServerWrite,
     success: McpServerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced.',
+    'Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -376,12 +378,13 @@ export class SchedulesGroup extends HttpApiGroup.make('schedules').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/schedules/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: ScheduleWrite,
     success: ScheduleObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's schedule of the workflow named in the path, the cron the body sends. Answers the Schedule as it reads after, with the file written and the cron it replaced.",
+    "Writes a factory's schedule of the workflow named in the path, the cron the body sends. Answers the Schedule as it reads after, with the file written and the cron it replaced. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/schedules/:name', {
     params: cardParams,
@@ -417,12 +420,13 @@ export class TriggersGroup extends HttpApiGroup.make('triggers').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/triggers/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: TriggerWrite,
     success: TriggerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's trigger named in the path: a card labelSelector and its target, or a cron, named by its workflow, which writes the schedule. Answers the Trigger as it reads after, with the file written.",
+    "Writes a factory's trigger named in the path: a card labelSelector and its target, or a cron, named by its workflow, which writes the schedule. Answers the Trigger as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/triggers/:name', {
     params: cardParams,
@@ -455,12 +459,13 @@ export class HiresGroup extends HttpApiGroup.make('hires').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/hires/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: HireWrite,
     success: HireObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Hires the agent the body names into the step. Answers the Hire as it reads after, with the file written and the agent it replaced.',
+    'Hires the agent the body names into the step. Answers the Hire as it reads after, with the file written and the agent it replaced. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/hires/:name', {
     params: cardParams,

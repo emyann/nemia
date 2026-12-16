@@ -27,6 +27,7 @@ export {
   WorkflowNodeText,
   WorkflowStepStatus,
   WorkflowWrite,
+  WorkflowWriteSpec,
 } from './workflow.ts';
 export {
   Agent,

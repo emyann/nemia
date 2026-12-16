@@ -25,14 +25,14 @@ type Story = StoryObj<Args>;
 /** Offered: what forgetting does, and the press. */
 export const Offered: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: "Forget this browser's token" })).toBeEnabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Forget token' })).toBeEnabled();
   },
 };
 
 /** Pressed: off while the api clears the cookie, before the page loads again. */
 export const Forgetting: Story = {
   play: async ({ canvasElement }) => {
-    const press = within(canvasElement).getByRole('button', { name: "Forget this browser's token" });
+    const press = within(canvasElement).getByRole('button', { name: 'Forget token' });
     await userEvent.click(press);
     await expect(press).toBeDisabled();
     await expect(press.querySelector('[data-pending]'), 'the press draws the indicator, its label still its name').not.toBeNull();

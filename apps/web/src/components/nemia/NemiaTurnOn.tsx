@@ -26,7 +26,7 @@ function FactoryChoices({ chosen, onChange }: { chosen: string[]; onChange: (cho
         ))
       ) : (
         <Body size="small" colorRole="on-surface-variant">
-          No factory yet: make one first.
+          No factories. Make one first.
         </Body>
       )}
     </div>
@@ -34,7 +34,7 @@ function FactoryChoices({ chosen, onChange }: { chosen: string[]; onChange: (cho
 }
 
 /**
- * Nemia off, the store's own agent: no binding names her. Choose the factories she works in and the role she holds there, and Turn Nemia on
+ * Nemia off, the store's own agent: no binding names her. Choose the factories she works in and the role she holds there, and Turn on
  * writes a RoleBinding `nemia` in each (`nemiaTurnOn`); with none chosen the button is off and says to choose one. Beside it, the line that
  * does the same from the command line, as the api answers it. A refusal is shown in the api's words.
  */
@@ -51,11 +51,8 @@ export function NemiaTurnOn() {
   return (
     <div data-nemia-off className="flex flex-col gap-2 border px-3 py-3">
       <Title size="small" component="h2">
-        Nemia is off
+        Off
       </Title>
-      <Body size="medium">
-        Bind her in the factories she should work in: she keeps a session of her own that asks you what waits on you.
-      </Body>
       <FactoryChoices chosen={chosen} onChange={setChosen} />
       <div className="flex flex-wrap items-center gap-2">
         <Select
@@ -84,7 +81,7 @@ export function NemiaTurnOn() {
           isDisabled={turnOn.isPending || plan.kind === 'none-chosen'}
           onPress={() => plan.kind === 'write' && turnOn.mutate(plan.bindings)}
         >
-          Turn Nemia on
+          Turn on
         </Button>
         {plan.kind === 'none-chosen' && (
           <Body size="small" component="span" colorRole="on-surface-variant" data-nemia-choose>

@@ -14,7 +14,7 @@ import { clockWord } from '@/lib/quota';
 export function ChatCannotStartBand({ words }: { words: string }) {
   return (
     <ConversationBand role="alert" what="cannot-start" icon={<CircleXIcon />} title="She can't start">
-      {`${words} Your factories still tick; gates still come to you. What you write waits for her.`}
+      {`${words} What you write waits for her.`}
     </ConversationBand>
   );
 }
@@ -25,8 +25,8 @@ export function ChatCannotStartBand({ words }: { words: string }) {
  */
 export function ChatLostBand({ since, now }: { since: string; now: Date }) {
   return (
-    <ConversationBand role="alert" what="lost" icon={<CircleXIcon />} title="No answer from the daemon">
-      {`Since ${clockWord(new Date(since), now)}. The board tries again every few seconds; nothing you wrote is lost.`}
+    <ConversationBand role="alert" what="lost" icon={<CircleXIcon />} title="Daemon not answering">
+      {`Since ${clockWord(new Date(since), now)}. Retrying; nothing you wrote is lost.`}
     </ConversationBand>
   );
 }
@@ -38,8 +38,8 @@ export function ChatLostBand({ since, now }: { since: string; now: Date }) {
  */
 export function ChatUnreadableBand({ why }: { why: string }) {
   return (
-    <ConversationBand role="alert" what="unreadable" icon={<CircleXIcon />} title="The board cannot read her chat">
-      {`${why}. It reads again every few seconds; what you write is kept here until the api takes it.`}
+    <ConversationBand role="alert" what="unreadable" icon={<CircleXIcon />} title="Chat unreadable">
+      {`${why}. Retrying; what you write is kept.`}
     </ConversationBand>
   );
 }
@@ -50,8 +50,8 @@ export function ChatUnreadableBand({ why }: { why: string }) {
  */
 export function ChatRetryingBand({ why }: { why: string }) {
   return (
-    <ConversationBand role="status" what="retrying" icon={<RefreshCwIcon />} title="Reading her chat again">
-      {`${why} Nothing is lost; what she says arrives a moment later.`}
+    <ConversationBand role="status" what="retrying" icon={<RefreshCwIcon />} title="Retrying">
+      {`${why} Nothing is lost.`}
     </ConversationBand>
   );
 }

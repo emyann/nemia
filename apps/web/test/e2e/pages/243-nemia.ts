@@ -21,7 +21,7 @@ async function expectMemory(section: Locator) {
   if ((await text.textContent()) !== FACTS['style.md'])
     throw new Refused(`as she wrote them — it shows ${JSON.stringify(await text.textContent())}`);
   await expectVisible(
-    memory.locator('[data-nemia-prune]', { hasText: 'ask her to in her session' }),
+    memory.locator('[data-nemia-prune]', { hasText: 'Ask her to forget or correct one' }),
     'and says a fact is pruned by asking her',
   );
 }

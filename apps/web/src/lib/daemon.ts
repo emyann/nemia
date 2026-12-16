@@ -28,28 +28,28 @@ export function daemonWords(d: Daemon, now: Date) {
   let why: string;
   switch (d.kind) {
     case 'none':
-      why = 'no daemon has held it';
+      why = 'no daemon yet';
       break;
     case 'unreadable':
-      why = 'its daemon.json does not read as a daemon’s';
+      why = 'daemon.json unreadable';
       break;
     case 'stopped':
       why = `${who} stopped ${heard(d.stoppedAt, now)}`;
       break;
     case 'gone':
-      why = `${who} is gone, last heard from ${heard(d.lastHeardAt, now)}`;
+      why = `${who} is gone, last heard ${heard(d.lastHeardAt, now)}`;
       break;
     case 'stalled':
-      why = `${who} is alive but silent, last heard from ${heard(d.lastHeardAt, now)}`;
+      why = `${who} is silent, last heard ${heard(d.lastHeardAt, now)}`;
       break;
     case 'ticking':
       return null;
   }
   const takesOver = d.kind === 'stalled' || d.kind === 'unreadable';
   return {
-    before: `Nothing ticks this store, so no run moves: ${why}. Start one with `,
+    before: `Not ticking: ${why}. Start one with `,
     command: d.start,
-    after: `${takesOver ? ' — it takes the store over' : ''}.`,
+    after: `${takesOver ? ' (it takes over)' : ''}.`,
   };
 }
 

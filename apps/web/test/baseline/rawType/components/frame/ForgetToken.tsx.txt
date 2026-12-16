@@ -1,3 +1,2 @@
-apps/web/src/components/frame/ForgetToken.tsx#text-body-medium
 apps/web/src/components/frame/ForgetToken.tsx#text-body-small
 apps/web/src/components/frame/ForgetToken.tsx#text-title-medium

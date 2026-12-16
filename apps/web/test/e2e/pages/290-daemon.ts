@@ -58,7 +58,7 @@ export default {
 
     await expectVisible(
       page.locator('[data-daemon="none"]', {
-        hasText: new RegExp(`^Nothing ticks this store, so no run moves: no daemon has held it\\. ${START}\\.$`),
+        hasText: new RegExp(`^Not ticking: no daemon yet\\. ${START}\\.$`),
       }),
       'with no daemon.json, the gauges say nothing ticks the store, and how to start what does',
     );
@@ -76,7 +76,7 @@ export default {
       await reload(page);
       const stalled = page.locator('[data-daemon="stalled"]', {
         hasText: new RegExp(
-          `^Nothing ticks this store, so no run moves: the nemia up of pid ${process.pid} is alive but silent, last heard from 20 minutes ago\\. ${START} — it takes the store over\\.$`,
+          `^Not ticking: the nemia up of pid ${process.pid} is silent, last heard 20 minutes ago\\. ${START} \\(it takes over\\)\\.$`,
         ),
       });
       await expectVisible(
@@ -87,7 +87,7 @@ export default {
       await expectCount(line, 1, 'one line, and no other');
       await dot('stalled', 'warn', "the gauges button's dot warns: the next daemon takes the store over");
       const title = await page.locator('[data-daemon-dot="stalled"] > [title]').getAttribute('title');
-      if (!title?.startsWith(`Nothing ticks this store, so no run moves: the nemia up of pid ${process.pid} is alive but silent`))
+      if (!title?.startsWith(`Not ticking: the nemia up of pid ${process.pid} is silent`))
         throw new Refused(`the dot's hover says the gauges' sentence — its title is ${JSON.stringify(title)}`);
       if (!(await stalled.getAttribute('title'))?.startsWith(`nemia up: stalled, pid ${process.pid}`)) {
         throw new Refused(
@@ -100,7 +100,7 @@ export default {
       fs.writeFileSync(file, daemonFile(20 * MIN + 30_000, API_HOLDER));
       await reload(page);
       const api = page.locator('[data-daemon="stalled"]', {
-        hasText: new RegExp(`^Nothing ticks this store, so no run moves: the api of pid ${process.pid} is alive but silent, last heard `),
+        hasText: new RegExp(`^Not ticking: the api of pid ${process.pid} is silent, last heard `),
       });
       await expectVisible(api, 'an api holder is said by its kind');
       if (!(await api.getAttribute('title'))?.startsWith(`api: stalled, pid ${process.pid} at http://127.0.0.1:8787,`)) {

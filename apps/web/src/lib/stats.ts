@@ -32,12 +32,14 @@ export const RANGE_WORDS = {
 
 /**
  * The UTC day an instant falls on, as whole days since the Unix epoch.
+ * @public tsverify proves it through this export.
  * @param ms The instant, in ms since the epoch.
  */
 export const utcDayOf: UtcDayOf = (ms) => Math.floor(ms / DAY_MS);
 
 /**
  * The days a range holds, today included.
+ * @public tsverify proves it through this export.
  * @param today The UTC day it is.
  * @param range How many days the range holds.
  */

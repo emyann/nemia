@@ -1,5 +1,0 @@
-apps/web/src/components/factory/AutomationTab.tsx#No workflow starts on its own when a card is labelled.
-apps/web/src/components/factory/AutomationTab.tsx#Start a workflow at set times, whatever happens: every weekday at 9 AM, every hour.
-apps/web/src/components/factory/AutomationTab.tsx#Start a workflow when something happens: a card is given its labels.
-apps/web/src/components/factory/AutomationTab.tsx#When a card is labelled
-apps/web/src/components/factory/AutomationTab.tsx#{} waits: triggers {} clash. Change a selector or the card's labels.

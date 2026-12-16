@@ -25,7 +25,7 @@ import {
 } from './pairing.store.ts';
 import { linkClaimed, pairingClaimed } from './commands.verb.ts';
 import { LINK_TTL_MS, PAIRING_TTL_MS, TICKET_EVENTS, TICKET_STANDS, ticketMove, type TicketEvent } from './ticket.ts';
-import type { TicketState } from 'objects';
+import type { StatusDetails, TicketState } from 'objects';
 import { Effect, Layer } from 'effect';
 import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 
@@ -46,12 +46,59 @@ const aStore = () => fs.mkdtempSync(path.join(ROOT, 'store-'));
 const T0 = Date.parse('2026-11-12T09:00:00.000Z');
 
 /** Whether `act` throws the refusal `kind`, exit 2. */
-const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof NotFound | typeof Invalid) =>
-  assert.throws(act, (err: unknown) => err instanceof kind && err.exitCode === 2);
+const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof NotFound | typeof Invalid) => {
+  try {
+    act();
+  } catch (err) {
+    assert.ok(err instanceof kind && err.exitCode === 2, String(err));
+    return err.details;
+  }
+  return assert.fail('no refusal');
+};
 
 /** Every file's text under `dir`, hidden ones included. */
 const textsUnder = (dir: string) =>
   fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')) : [];
+
+test('REFUSED: each entry point of a ticket names the field it was given: id, code, secret, client or base, and the user the ticket knows', () => {
+  const home = aStore();
+  const asked = pairingAsked(home, 'laptop', T0);
+  const field = (details: StatusDetails | undefined) => details?.causes?.[0];
+  assert.deepEqual(field(refusedAs(() => claimedNow(home, 'nosuch', asked.secret, T0), NotFound)), {
+    reason: 'FieldValueNotFound',
+    field: 'id',
+  });
+  assert.deepEqual(field(refusedAs(() => pairingApproved(home, 'AAAA-AAAA', 'owner', T0), NotFound)), {
+    reason: 'FieldValueNotFound',
+    field: 'code',
+  });
+  assert.deepEqual(field(refusedAs(() => linkNow(home, 'nosuch', T0), NotFound)), { reason: 'FieldValueNotFound', field: 'secret' });
+  assert.deepEqual(field(refusedAs(() => pairingAsked(home, 'a b', T0), Invalid)), { reason: 'FieldValueInvalid', field: 'client' });
+  assert.deepEqual(field(refusedAs(() => linkMinted(home, 'ftp://box', 'owner', T0), Invalid)), {
+    reason: 'FieldValueInvalid',
+    field: 'base',
+  });
+  pairingApproved(home, asked.code, 'ops', T0 + 1);
+  claimedNow(home, asked.id, asked.secret, T0 + 2);
+  assert.deepEqual(
+    refusedAs(() => claimedNow(home, asked.id, asked.secret, T0 + 3), Conflict),
+    {
+      kind: 'User',
+      name: 'ops',
+      causes: [{ reason: 'FieldValueInvalid', field: 'id' }],
+    },
+  );
+  const secret = secretOfLink(linkMinted(home, 'http://box:8787', 'owner', T0).url);
+  linkNow(home, secret, T0 + 1);
+  assert.deepEqual(
+    refusedAs(() => linkNow(home, secret, T0 + 2), Conflict),
+    {
+      kind: 'User',
+      name: 'owner',
+      causes: [{ reason: 'FieldValueInvalid', field: 'secret' }],
+    },
+  );
+});
 
 test('a pairing asked, approved by its code and claimed answers a token of the person, named after its client, once', () => {
   const home = aStore();
@@ -210,7 +257,11 @@ describe('the store writes the moves its machine makes and no other: each event 
               : undefined;
         const after = event === 'lapse' ? T0 + PAIRING_TTL_MS : held.readAt;
         if (move.kind === 'refused') {
-          assert.throws(bring, (err: Error & { _tag?: string }) => err._tag === move.as);
+          assert.throws(
+            bring,
+            (err: Error & { _tag?: string; details?: StatusDetails }) =>
+              err._tag === move.as && err.details?.causes?.[0]?.field === (event === 'approve' ? 'code' : 'id'),
+          );
           assert.equal(phaseAt(after), from, 'a refused move writes nothing');
           return;
         }
@@ -239,7 +290,7 @@ describe('a first-visit link is never waiting: a claim of it in each state it re
       if (move.kind === 'refused') {
         assert.throws(
           () => linkMarked(home, secret, readAt),
-          (err: Error & { _tag?: string }) => err._tag === move.as,
+          (err: Error & { _tag?: string; details?: StatusDetails }) => err._tag === move.as && err.details?.causes?.[0]?.field === 'secret',
         );
         assert.equal(marksIn(home), marks, 'a refused claim writes no mark');
         return;

@@ -211,7 +211,7 @@ const startChild = Effect.fnUntraced(function* (
     name: node.workflow ?? '',
     callerRepo: isRepositoryRun(run) ? run.repo : '.',
   });
-  yield* handsWhatIsTaken(node, workflowDir);
+  yield* handsWhatIsTaken(run, node, workflowDir);
   const cardFiles =
     given?.files?.length && sameFactory(run, given)
       ? yield* cardFilesAt(yield* StoreRoot, { factory: given.namespace, files: given.files })
@@ -253,8 +253,14 @@ export function handsRefusal(node: Pick<StepSpec, 'name' | 'workflow' | 'consume
   return refused.kind === 'missing' || refused.kind === 'unwanted' ? handingWords(node.name, node.workflow ?? '', refused) : undefined;
 }
 
-/** Refuse, as the node's `refused`, a start that hands the workflow at `workflowDir` too little or too much (`handsRefusal`). */
-const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDir: string) {
+/**
+ * Refuse, as the node's `refused`, a start that hands the workflow at `workflowDir` too little or too much (`handsRefusal`): an
+ * `Invalid` naming the run and the node's `consumes`, or the workflow's `takes` where its page does not read.
+ * @param run The run whose node starts the workflow.
+ * @param node The workflow node that starts the run.
+ * @param workflowDir The folder of the started workflow.
+ */
+export const handsWhatIsTaken = Effect.fnUntraced(function* (run: Run, node: StepSpec, workflowDir: string) {
   const text = yield* Effect.sync(() => {
     try {
       return fs.readFileSync(path.join(workflowDir, 'WORKFLOW.md'), 'utf8');
@@ -265,9 +271,19 @@ const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDi
   if (text === undefined) return;
   const message = yield* Effect.try({
     try: () => handsRefusal(node, text),
-    catch: (e) => new Invalid({ message: e instanceof Error ? e.message : String(e) }),
+    catch: (e) =>
+      new Invalid({
+        message: e instanceof Error ? e.message : String(e),
+        details: { kind: 'Workflow', name: node.workflow ?? '', causes: [{ reason: 'FieldValueInvalid', field: 'takes' }] },
+      }),
   });
-  if (message !== undefined) return yield* Effect.fail(new Invalid({ message }));
+  if (message !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message,
+        details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueInvalid', field: `steps[${node.name}].consumes` }] },
+      }),
+    );
 });
 
 type Sending = { run: Run; reads: SendReads; notes: string[] };
@@ -357,7 +373,7 @@ const startPart = Effect.fnUntraced(function* (
     name: node.workflow ?? '',
     callerRepo: isRepositoryRun(run) ? run.repo : '.',
   });
-  yield* handsWhatIsTaken(node, workflowDir);
+  yield* handsWhatIsTaken(run, node, workflowDir);
   const started = yield* startRun({
     brief: partBrief(run, node, why, part),
     repo,

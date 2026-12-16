@@ -131,6 +131,9 @@ export const mergeDueNote = (r: Round) =>
 export const mergeAskedLine = (a: MergeAsk, looping: StepSpec) =>
   `asked: merge ${a.merge.onto} at ${a.merge.sha.slice(0, 7)} into ${a.merge.target}'s work — the next tick files it, once; ${roundWord(a.round, capOf(looping))} unchanged`;
 
+/** Why a merge is refused, as the cause code its refusal carries: a word of `objects`' `CAUSE_CODES`. */
+type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld';
+
 /**
  * What `nemia refresh --base` asks — the loop's target merges the base branch at `sha`, on the round the loop is on — or why it will not,
  * in words that say what to do instead. Pure.
@@ -159,25 +162,30 @@ export function mergeAsk(
   tried: (branch: string) => Tried,
   at: string,
 ) {
-  const no = (refusal: string) => ({ refusal });
+  let target = name;
+  const no = (refusal: string, cause: MergeCause = 'NotWaiting') =>
+    ({ refusal, cause, ...(cause === 'NotWaiting' && target !== undefined ? { field: `steps[${target}]` } : {}) }) as const;
   if (run.cancelledAt)
     return no(
       `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a merge would never be honoured. Start a new run for the work with nemia start.`,
+      'RunCancelled',
     );
-  const before = prunedRefusal(run, 'a merge') ?? heldRefusal(run, 'a merge');
-  if (before) return no(before);
+  const pruned = prunedRefusal(run, 'a merge');
+  if (pruned) return no(pruned, 'RunPruned');
+  const holding = heldRefusal(run, 'a merge');
+  if (holding) return no(holding, 'RunHeld');
   if (!isRepositoryRun(run))
     return no(`${run.id} is a folder run: it has no base branch, and there is nothing to merge. See it: nemia get runs ${run.id}.`);
   const looping = loopNamed(steps, run, name);
   if ('refusal' in looping) return looping;
+  target = looping.name;
   const refused =
     askedRefusal(run, looping, asks) ?? loopRefusal(steps, run, looping, reads) ?? followerRefusal(steps, run, looping, reads);
   if (refused) return no(refused);
-  const target = looping.loop;
-  if (target === undefined)
-    return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia get runs ${run.id}.`);
-  const branch = run.steps[target]?.branch;
-  if (!branch) return no(`${target} has no branch to merge into yet. See it: nemia get runs ${run.id}.`);
+  const into = looping.loop;
+  if (into === undefined) return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia get runs ${run.id}.`);
+  const branch = run.steps[into]?.branch;
+  if (!branch) return no(`${into} has no branch to merge into yet. See it: nemia get runs ${run.id}.`);
   const { trial, base } = tried(branch);
   if ('error' in trial)
     return no(
@@ -186,7 +194,7 @@ export function mergeAsk(
   if (!base) return no(`git cannot read ${run.branch} in ${run.repo}. Check the repository, then: nemia refresh ${run.id} --base.`);
   if (trial.clean)
     return no(`${branch} merges cleanly onto ${run.branch}: nothing to merge — see where the run stands: nemia decide ${run.id}.`);
-  const merge = { target, try: tryOf(run, target) + 1, onto: run.branch, sha: base };
+  const merge = { target: into, try: tryOf(run, into) + 1, onto: run.branch, sha: base };
   return { ask: { step: looping.name, round: roundOf(run, looping.name), at, merge } };
 }
 
@@ -194,7 +202,11 @@ export function mergeAsk(
 function loopNamed(steps: readonly StepSpec[], run: Run, name: string | undefined) {
   const loops = steps.filter((s) => s.loop);
   if (name !== undefined && !run.steps[name])
-    return { refusal: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.` };
+    return {
+      refusal: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
+      cause: 'FieldValueNotFound',
+      field: `steps[${name}]`,
+    } as const;
   const named = name === undefined ? undefined : loopOf(steps, name);
   if (named) return named;
   const [only] = loops;
@@ -202,11 +214,14 @@ function loopNamed(steps: readonly StepSpec[], run: Run, name: string | undefine
   if (loops.length > 1 && name === undefined)
     return {
       refusal: `${run.id} has ${loops.length} loops, closing at ${loops.map((s) => s.name).join(', ')}: name the one whose work merges — nemia refresh ${run.id} <step> --base.`,
-    };
+      cause: 'NotWaiting',
+    } as const;
   const result = name ?? resultStep(steps);
   return {
     refusal: `${result} closes no loop, so no review would read a merge of ${run.branch ?? 'the base'} as one. Send it back with the merge to make instead: nemia retry ${run.id} ${result} --message "merge ${run.branch ?? 'the base'}, keeping both meanings".`,
-  };
+    cause: 'NotWaiting',
+    field: `steps[${result}]`,
+  } as const;
 }
 
 /** The step whose work a run ends with: the workflow's last. */

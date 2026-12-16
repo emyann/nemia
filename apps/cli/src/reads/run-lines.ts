@@ -18,11 +18,9 @@ const WORD_WIDTH = 20;
 /** The engine's bare word for a session that waits on its harness, which a step's `waitingFor` words. */
 const NEEDS_HUMAN = 'needs-human';
 
-/** A step's word: a session at `needs-human` says what it waits for, before what its closeout said. */
+/** A step's word as its line shows it: a session that awaits an answer says what it waits for. */
 const stepWordOf = (step: RunStepStatus) =>
-  step.waitingFor && step.message.startsWith(NEEDS_HUMAN)
-    ? `${NEEDS_HUMAN}: ${step.waitingFor.words}${step.message.slice(NEEDS_HUMAN.length)}`
-    : step.message;
+  step.reason === 'AwaitingAnswer' && step.via === 'session' && step.waitingFor ? `${NEEDS_HUMAN}: ${step.waitingFor.words}` : step.message;
 
 /** What a step at work runs on, `on v1.2.0, codex 0.200.0`, off its latest attempt while that has not ended; none else. */
 const ranOnOf = ({ attempts: { latest } }: RunStepStatus) => {

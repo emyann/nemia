@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict';
 import type { DoorSide, DoorWalk } from './door-walks.ts';
-import { act, done } from './door-walks.ts';
+import { act, done, refusal } from './door-walks.ts';
 import { anAgent } from './agent-walks.ts';
 import type { WorkflowDefs, WorkflowDoorShape, WorkflowDraft } from '../src/workflows/workflows.store.ts';
 import type { AgentDoorShape } from '../src/agents/agent-door.store.ts';
@@ -258,24 +258,24 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { write: { refused: 'Invalid' }, there: 'none' },
     },
     {
-      name: 'REFUSED: over a folder with no version is a Conflict, the folder as it was',
+      name: 'REFUSED: over a folder with no version is AlreadyExists, the folder as it was',
       walk: (side) => {
         written(side, 'dev');
         return {
-          write: act(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow([aStep('plan')]))),
+          write: refusal(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow([aStep('plan')]))),
           steps: done(side.door.workflows.read(yoursOn(side, 'dev'))).length,
         };
       },
-      says: { write: { refused: 'Conflict' }, steps: 2 },
+      says: { write: { refused: 'AlreadyExists', details: { kind: 'Workflow', name: 'dev' } }, steps: 2 },
     },
     {
       name: 'REFUSED: at a version it moved on from is a Conflict',
       walk: (side) => {
         const version = written(side, 'dev');
         done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow([aStep('plan')]), version));
-        return act(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(), version));
+        return refusal(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(), version));
       },
-      says: { refused: 'Conflict' },
+      says: { refused: 'Conflict', details: { kind: 'Workflow', name: 'dev' } },
     },
     {
       name: 'REFUSED: given a version where nothing is, NotFound',
@@ -329,11 +329,14 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: (side) => {
         const version = written(side, 'dev');
         return {
-          remove: act(side.door.workflows.remove(yoursOn(side, 'dev'), version, ['run r-1 reads its steps from it.'])),
+          remove: refusal(side.door.workflows.remove(yoursOn(side, 'dev'), version, ['run r-1 reads its steps from it.'])),
           there: done(side.door.workflows.there(yoursOn(side, 'dev'))).kind,
         };
       },
-      says: { remove: { refused: 'Conflict' }, there: 'folder' },
+      says: {
+        remove: { refused: 'Conflict', details: { kind: 'Workflow', name: 'dev', users: ['run r-1 reads its steps from it.'] } },
+        there: 'folder',
+      },
     },
     {
       name: 'REFUSED: not there is NotFound',

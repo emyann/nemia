@@ -34,7 +34,7 @@ export const Blank: Story = {
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
-    await expect(canvasElement.querySelector('[data-add-schedule-refusal]')).toHaveTextContent('Pick the workflow it starts.');
+    await expect(canvasElement.querySelector('[data-add-schedule-refusal]')).toHaveTextContent('Pick a workflow.');
     await expect(args.onAdd).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole('button', { name: /Workflow/ }));
     const options = await within(canvasElement.ownerDocument.body).findAllByRole('option');
@@ -45,7 +45,7 @@ export const Blank: Story = {
 /** A cron typed: the line under it says it in words. */
 export const CronRead: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.type(within(canvasElement).getByRole('textbox', { name: 'When, as a cron' }), '0 9 * * 1-5');
+    await userEvent.type(within(canvasElement).getByRole('textbox', { name: 'When (cron)' }), '0 9 * * 1-5');
     await expect(canvasElement).toHaveTextContent('At 09:00 AM, Monday through Friday');
   },
 };
@@ -54,9 +54,7 @@ export const CronRead: Story = {
 export const AllScheduled: Story = {
   args: { scheduled: WORKFLOWS },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-add-schedule-none]')).toHaveTextContent(
-      'Every workflow of this factory has a schedule.',
-    );
+    await expect(canvasElement.querySelector('[data-add-schedule-none]')).toHaveTextContent('Every workflow has a schedule.');
     await expect(within(canvasElement).queryByRole('button', { name: 'Add' })).toBeNull();
   },
 };
@@ -114,8 +112,8 @@ export const Sent: StoryObj<typeof AddSchedule> = {
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(await screen.findByRole('button', { name: /Workflow/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'quick' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'When, as a cron' }), '0 9 * * 1-5');
-    await userEvent.type(screen.getByRole('textbox', { name: 'What each run is asked' }), ' Read the stats ');
+    await userEvent.type(screen.getByRole('textbox', { name: 'When (cron)' }), '0 9 * * 1-5');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Brief' }), ' Read the stats ');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     await waitFor(() => expect(closed).toHaveBeenCalled());

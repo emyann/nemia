@@ -966,7 +966,6 @@ const PINNED: Record<string, string[]> = {
     'saidLines',
     'saidWord',
     'satisfiesAfter',
-    'sayRefusal',
     'sendBackTo',
     'shownNote',
     'shownStatus',

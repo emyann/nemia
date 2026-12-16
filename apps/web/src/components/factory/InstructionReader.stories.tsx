@@ -40,6 +40,6 @@ export const FromTheFolder: Story = {
   render: over({ ...instructionAnswer(NEMIA_WORDS), store: false, stored: false, file: '/work/nemia/NEMIA.md' }),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('button', { name: 'Edit' })).toBeNull();
-    await expect(within(canvasElement).getByText(/edited in the checkout/)).toBeVisible();
+    await expect(within(canvasElement).getByText(/Edited in the checkout/)).toBeVisible();
   },
 };

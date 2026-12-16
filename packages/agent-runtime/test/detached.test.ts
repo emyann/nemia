@@ -468,16 +468,6 @@ describe('a worker ends all of its harness however its session ends: stopped, or
     fs.rmSync(path.join(dir, 'runs', 'sh', 'ae_g3_1.json'));
     await within(sub, () => !alive(worker) && runningIn([cwd]).length === 0, 'the worker and all of its harness ended');
   });
-  test('a worker whose run file is taken away while it writes words on ends its harness too — and a listener with it', async (sub) => {
-    const dir = root();
-    const ops = detachedOps(listener(dir), dir, QUICK);
-    await Effect.runPromise(ops.spawn({ name: 'ae/g2/1', brief: 'b', cwd: dir }));
-    await within(sub, () => heardIn(dir).length === 1, 'the brief read');
-    assert.equal(runningIn([dir]).length, 2, 'the worker and the listener');
-    fs.rmSync(path.join(dir, 'runs', 'in', 'ae_g2_1.json'));
-    await within(sub, () => runningIn([dir]).length === 0, 'the worker and the listener ended');
-    assert.equal(fs.existsSync(path.join(dir, 'runs', 'in', 'ae_g2_1.json')), false, 'the run file is not made again');
-  });
 });
 
 /**

@@ -4,13 +4,13 @@
  * read asks it once through `asked`, which answers the decoded object, or throws a `Refused` the bin prints and exits with.
  *
  * A refusal of the `Api`'s, any object of its Status shape (`kind: 'Status'`: `NotFound`, `Invalid`, `InternalError`, …), is the api's
- * own words and reason, exit 2, but a `Conflict`, a stale version, exit 1. Every request carries the token this client calls with
- * (`callerToken`). A 404 whose body is no refusal is a daemon older than this client, refused naming the restart; another status the
- * `Api` declares no error for is said in the api's words where it gave some (`Answered`); an answer that does not decode as the `Api`
- * says is one too, the daemon and this client being of two builds, exit 2, naming both releases as known and `nemia version`
- * (`undecoded`): a release check that let the call through as `unsaid` leaves the decode to guard what is read back. A call the api
- * takes and does not answer within `READ_BOUND_MS` gives up, refused naming the service's status and its restart: it starts no daemon,
- * since one holds the port and took the request.
+ * own words and reason, exit 2, but a `Conflict` of the reason `Conflict`, a stale version, exit 1. Every request carries the token
+ * this client calls with (`callerToken`). A 404 whose body is no refusal is a daemon older than this client, refused naming the
+ * restart; another status the `Api` declares no error for is said in the api's words where it gave some (`Answered`); an answer that
+ * does not decode as the `Api` says is one too, the daemon and this client being of two builds, exit 2, naming both releases as known
+ * and `nemia version` (`undecoded`): a release check that let the call through as `unsaid` leaves the decode to guard what is read
+ * back. A call the api takes and does not answer within `READ_BOUND_MS` gives up, refused naming the service's status and its restart:
+ * it starts no daemon, since one holds the port and took the request.
  */
 import { Cause, Effect, Exit, Option } from 'effect';
 import { FetchHttpClient, HttpClientError } from 'effect/http';
@@ -128,7 +128,7 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   const failed = failureOf(exit);
   if (failed === undefined) throw Cause.squash(exit.cause);
   if (timedOut(failed)) throw notInTime(verb, base, boundMs);
-  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict ? 1 : 2);
+  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict && failed.reason === 'Conflict' ? 1 : 2);
   if (failed instanceof Answered) {
     if (failed.status === 404) throw olderThanThis(verb, base, failed.path);
     throw new Refused(
@@ -140,7 +140,10 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   throw undecoded(verb, base, failed, releases);
 }
 
-/** A refusal in the api's own words, exited with `code`: 1 for a `Conflict` (a stale version), as the old path exits; else 2. */
+/**
+ * A refusal in the api's own words, exited with `code`: 1 for a `Conflict` that is a stale version, as the old path exits; 2 for any
+ * other, a name taken (`AlreadyExists`) among them.
+ */
 const thrown = (status: Status, code: number): never => {
   throw new Refused(statusWords(status), code, status);
 };

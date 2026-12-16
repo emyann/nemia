@@ -301,6 +301,16 @@ function stopWords(run: Run, stop: HoldStop, until: readonly string[]) {
   return `${id} is already ${holdWord(held.until.map((u) => ({ run: u })))} (nemia hold, at ${held.at || 'a time its file no longer says'}). A hold is put once, whole: lift it, and hold the run again on every run it waits on — nemia hold ${id} --off, then ${holdAgain(id, all, held.why)}.`;
 }
 
+/** A hold refused: its cause code, the key of the request it is about where it has one, and the words that name the fix. */
+export type HoldRefused = {
+  readonly cause: 'RunCancelled' | 'RunPruned' | 'RunSucceeded' | 'RunHeld' | 'FieldValueInvalid';
+  readonly field?: string;
+  readonly message: string;
+};
+
+/** The cause code of each stop `holdStop` decides. */
+const STOP_CAUSES = { cancelled: 'RunCancelled', pruned: 'RunPruned', succeeded: 'RunSucceeded', held: 'RunHeld' } as const;
+
 /**
  * Why `nemia hold <run> [--until <run>…]` will not hold this run, in words that name the fix — or null. Pure: handed the run, each run
  * named as `parentOf` reads it — its record and where a wait on it stands — every run in the store, for the circle, and whether the run
@@ -332,28 +342,33 @@ export function holdRefusal(
     succeeded,
     held: Boolean(holdOf(run)),
   });
-  if (stop) return stopWords(run, stop, until);
+  if (stop) return { cause: STOP_CAUSES[stop], message: stopWords(run, stop, until) } satisfies HoldRefused;
+  const said = (message: string) => ({ cause: 'FieldValueInvalid', field: 'payload.until', message }) satisfies HoldRefused;
   const seen = new Set<string>();
   for (const u of until) {
     const drop = `hold it without --until ${u}`;
     const Drop = `Hold it without --until ${u}`;
-    if (seen.has(u)) return `--until ${u} is given twice, and a run waits on another once. Give each run one --until.`;
+    if (seen.has(u)) return said(`--until ${u} is given twice, and a run waits on another once. Give each run one --until.`);
     seen.add(u);
     if (u === id)
-      return `--until ${u}: that is ${id} itself, and a run that waits on itself to succeed never does. Name the runs it waits on.`;
+      return said(`--until ${u}: that is ${id} itself, and a run that waits on itself to succeed never does. Name the runs it waits on.`);
     const { record, standing } = parentOf(u);
     if (!record)
-      return `--until ${u}: the store has no run ${u}. --until takes a run ${id} waits on, by its id — nemia get runs lists them.`;
+      return said(`--until ${u}: the store has no run ${u}. --until takes a run ${id} waits on, by its id — nemia get runs lists them.`);
     if (record.cancelledAt)
-      return `--until ${u}: ${u} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so ${id} would wait for ever. ${Drop}.`;
+      return said(
+        `--until ${u}: ${u} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so ${id} would wait for ever. ${Drop}.`,
+      );
     if (standing.kind === 'released')
-      return `--until ${u}: ${u} has already succeeded or been released, so there is nothing to wait for: ${drop}.`;
+      return said(`--until ${u}: ${u} has already succeeded or been released, so there is nothing to wait for: ${drop}.`);
   }
   const byId = new Map(others.map((r) => [r.id, r]));
   for (const u of until) {
     const route = routeTo(u, id, byId);
     if (route)
-      return `--until ${u}: ${u} already waits on ${id} to succeed (${route.join(', ')}), so each would wait on the other for ever. Hold it without --until ${u}.`;
+      return said(
+        `--until ${u}: ${u} already waits on ${id} to succeed (${route.join(', ')}), so each would wait on the other for ever. Hold it without --until ${u}.`,
+      );
   }
   return null;
 }
@@ -371,13 +386,26 @@ export function holdRefusal(
 export function afterRefusal(after: readonly string[], parentOf: (runId: string) => Pick<ParentRun, 'record'>) {
   const seen = new Set<string>();
   for (const id of after) {
-    if (seen.has(id)) return `--after ${id} is given twice, and a run waits on another once. Give each run one --after.`;
+    if (seen.has(id))
+      return {
+        cause: 'FieldValueDuplicate',
+        run: id,
+        message: `--after ${id} is given twice, and a run waits on another once. Give each run one --after.`,
+      } as const;
     seen.add(id);
     const { record } = parentOf(id);
     if (!record)
-      return `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`;
+      return {
+        cause: 'FieldValueNotFound',
+        run: id,
+        message: `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`,
+      } as const;
     if (record.cancelledAt)
-      return `--after ${id}: ${id} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${id}.`;
+      return {
+        cause: 'RunCancelled',
+        run: id,
+        message: `--after ${id}: ${id} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${id}.`,
+      } as const;
   }
   return null;
 }

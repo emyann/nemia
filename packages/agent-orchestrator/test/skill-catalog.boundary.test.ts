@@ -152,14 +152,27 @@ describe('a catalog read from a repository: its items listed, its trust label se
   });
 
   test('REFUSED: the same repository twice, a name held, a folder URL and a repository of neither shape', async () => {
-    await refusedAs(add({ source: skills }), 'Conflict', 'skillbox', 'nemia catalogs update');
+    await refusedAs(add({ source: skills }), 'AlreadyExists', 'skillbox', 'nemia catalogs update');
+    await assert.rejects(add({ source: skills }), (err: { details?: unknown }) => {
+      assert.deepEqual(err.details, { kind: 'Catalog', name: 'skillbox' });
+      return true;
+    });
     const other = repository('fixture-market', (repo) => put(repo, 'README.md', 'nothing\n'));
     await refusedAs(add({ source: other }), 'Invalid', 'no catalog');
     const same = repository('skillbox', (repo) => put(repo, 'x/SKILL.md', '---\nname: x\ndescription: X.\n---\n'));
-    await refusedAs(add({ source: same }), 'Conflict', '--name');
+    await refusedAs(add({ source: same }), 'AlreadyExists', '--name');
     await refusedAs(add({ source: 'https://github.com/o/r/tree/main/folder' }), 'Invalid', 'owner/repo');
     const broken = repository('broken', (repo) => put(repo, '.claude-plugin/marketplace.json', '{"name":"b","plugins":[{"name":"p"}]}'));
     await refusedAs(add({ source: broken }), 'Invalid', 'source');
+    await assert.rejects(
+      add({ source: path.join(ROOT, 'no-such-repository') }),
+      (err: { _tag?: string; details?: { kind?: string; causes?: { reason?: string; field?: string }[] } }) => {
+        assert.equal(err._tag, 'Invalid');
+        assert.equal(err.details?.kind, 'Catalog');
+        assert.deepEqual(err.details?.causes?.[0], { reason: 'FieldValueInvalid', field: 'source' });
+        return true;
+      },
+    );
   });
 
   test('an update reads the new commit, listing a skill added, and keeps the label and when it was added', async () => {
@@ -174,7 +187,7 @@ describe('a catalog read from a repository: its items listed, its trust label se
     assert.equal(after.metadata.creationTimestamp, before.metadata.creationTimestamp);
   });
 
-  test("REFUSED: a write over another's, and an add where the name is held, are Conflicts, and the label set while a read was made is not lost", async () => {
+  test("REFUSED: a write over another's, and an add where the name is held, are a Conflict and AlreadyExists, and the label set while a read was made is not lost", async () => {
     const doors = await runWith(
       e,
       Effect.map(CatalogDoor, (d) => d.catalogs),
@@ -189,7 +202,7 @@ describe('a catalog read from a repository: its items listed, its trust label se
     );
     assert.equal((await runWith(e, catalogGet('skillbox'))).spec.trust, 'trusted', 'the stale write changed nothing');
     const { revision: _held, ...fresh } = read;
-    await refusedAs(runWith(e, doors.write(fresh)), 'Conflict', '--name');
+    await refusedAs(runWith(e, doors.write(fresh)), 'AlreadyExists', '--name');
     const updated = await runWith(e, CATALOGS_UPDATE.handler({ name: 'skillbox' }));
     assert.equal(updated.spec.trust, 'trusted', 'an update keeps the label held when it writes');
     await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'official' }));

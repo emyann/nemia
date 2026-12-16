@@ -1,2 +1,0 @@
-apps/web/src/routes/factories.$factory_.mcp.tsx#No factory is named {} : every factory is listed on Home.
-apps/web/src/routes/factories.$factory_.mcp.tsx#The default factory has no file, so it keeps no MCP servers: they are kept by the factories a person makes.

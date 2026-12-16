@@ -2,7 +2,7 @@
  * A gate, from a person's side: the words refused with an approval (`approvalWordsRefusal`), why `nemia approve` will not approve a step
  * (`approvalRefusal`), and whether a step's task, held open, waits for a person's word on this pass (`holdsOpen`). Pure.
  */
-import { producerOf, thingOf, type StepSpec } from '../step/step.ts';
+import { producerOf, stepField, thingOf, type StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type Run, type StepStatus } from '../record/record.ts';
 import { heard, modeWord, retryable } from '../retry/index.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
@@ -45,6 +45,9 @@ function handedOnWords(steps: readonly StepSpec[], name: string, run: Run, appro
   return `${approved}, and it has handed on: ${after ? 'what waits on it has been filed' : 'nothing waits on it, and its run goes on without it'}, ${so}. See where the run stands: nemia get runs ${run.id}.`;
 }
 
+/** An approval refused because the step is not waiting at its gate: by its name, with the words that say why. */
+const notWaiting = (name: string, message: string) => ({ cause: 'NotWaiting', field: stepField(name, undefined), message }) as const;
+
 /**
  * Why `nemia approve` will not approve this step, in words that name the fix — or null, when it may: the step waits at its gate. Pure.
  *
@@ -85,33 +88,48 @@ export const approvalRefusal: ApprovalRefusal = (
 ) => {
   const command = `nemia approve ${run.id} ${name}`;
   const words = approvalWordsRefusal(message, command);
-  if (words) return words;
+  if (words) return { cause: 'FieldValueRequired', field: 'payload.message', message: words };
   const step = steps.find((s) => s.name === name);
-  if (!step || !run.steps[name]) return `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`;
+  if (!step || !run.steps[name])
+    return {
+      cause: 'FieldValueNotFound',
+      field: stepField(name, undefined),
+      message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
+    };
   if (run.cancelledAt) {
-    return `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so an approval would never be honoured. Start a new run for the work with nemia start.`;
+    return {
+      cause: 'RunCancelled',
+      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so an approval would never be honoured. Start a new run for the work with nemia start.`,
+    };
   }
   const pruned = prunedRefusal(run, 'an approval');
-  if (pruned) return pruned;
+  if (pruned) return { cause: 'RunPruned', message: pruned };
   const holding = heldRefusal(run, 'an approval');
-  if (holding) return holding;
+  if (holding) return { cause: 'RunHeld', message: holding };
   if (!hasGate(step, run)) {
     const gates = gatesOf(steps, run);
-    return (
+    return notWaiting(
+      name,
       `${name} has no gate: what waits on it is filed once it has ${step.check ? 'passed its check' : 'signed off'}, with nobody's approval, so there is nothing to approve. ` +
-      `${gates.length ? `${run.id} is gated at ${gates.join(', ')}.` : `${run.id} is gated at no step.`} A gate is set on a step, \`gate: true\`, or at start: nemia start --gate <step>.`
+        `${gates.length ? `${run.id} is gated at ${gates.join(', ')}.` : `${run.id} is gated at no step.`} A gate is set on a step, \`gate: true\`, or at start: nemia start --gate <step>.`,
     );
   }
   const n = tryOf(run, name);
   const given = approvalOf(run, name);
   const { sendsBack } = retryable(step, run, phaseOf, closeoutOf, askedCloseout, steps, () => false, spendOf, verdictOf, undefined);
-  if (given) return approvedRefusal(steps, step, run, given, sendsBack);
+  if (given) return notWaiting(name, approvedRefusal(steps, step, run, given, sendsBack));
   const pending = asks.find((a) => a.step === name && a.try === n + 1);
   if (pending && !heard(pending, sendsBack)) {
-    return `try ${n + 1} of ${name} is asked for (${modeWord(pending)}, at ${pending.at}) with no words, and ${name} is at its gate, so no tick honours it: a send-back says what to change. Take that ask back — nemia retry ${run.id} ${name} --off — then approve it, or send it back with words: nemia retry ${run.id} ${name} --message "<objection>".`;
+    return notWaiting(
+      name,
+      `try ${n + 1} of ${name} is asked for (${modeWord(pending)}, at ${pending.at}) with no words, and ${name} is at its gate, so no tick honours it: a send-back says what to change. Take that ask back — nemia retry ${run.id} ${name} --off — then approve it, or send it back with words: nemia retry ${run.id} ${name} --message "<objection>".`,
+    );
   }
   if (pending) {
-    return `try ${n + 1} of ${name} is already asked for (${modeWord(pending)}, at ${pending.at}): the next tick sends it back, and an approval of try ${n} would be spent by it at once. Approve try ${n + 1} once it has signed off — or, to approve this one, take that ask back first: nemia retry ${run.id} ${name} --off.`;
+    return notWaiting(
+      name,
+      `try ${n + 1} of ${name} is already asked for (${modeWord(pending)}, at ${pending.at}): the next tick sends it back, and an approval of try ${n} would be spent by it at once. Approve try ${n + 1} once it has signed off — or, to approve this one, take that ask back first: nemia retry ${run.id} ${name} --off.`,
+    );
   }
   const filed = Boolean(run.steps[name].taskId);
   const status = gateWord(
@@ -120,7 +138,7 @@ export const approvalRefusal: ApprovalRefusal = (
     () => standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status,
   );
   if (stepMeaningOf(status).atGate) return null;
-  return notAtItsGate(step, run, filed, status, steps);
+  return notWaiting(name, notAtItsGate(step, run, filed, status, steps));
 };
 
 /**
@@ -201,7 +219,7 @@ export const takeBackStop: TakeBackStopOf = ({ known, approved, filed }) =>
   !known ? 'unknown' : !approved ? 'unapproved' : filed ? 'handed-on' : null;
 
 /** What taking an approval back answers: the approval taken, or why it is refused. */
-type TakenBack = { approval: Approval } | { refused: string };
+type TakenBack = { approval: Approval } | { refused: string; stop: 'unknown' | 'unapproved' | 'handed-on' };
 
 /**
  * Whether `nemia approve <run> <name> --off` may take back the approval of step `name`: the approval it takes back, where the step stands
@@ -223,11 +241,15 @@ export function takeBackJudged(steps: readonly StepSpec[], run: Run, name: strin
     filed: Boolean(record?.taskId || record?.check),
   });
   if (stop === 'unknown') {
-    const unknown: TakenBack = { refused: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.` };
+    const unknown: TakenBack = {
+      stop: 'unknown',
+      refused: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
+    };
     return unknown;
   }
   if (stop === 'unapproved' || !given) {
     const unapproved: TakenBack = {
+      stop: 'unapproved',
       refused: `try ${tryOf(run, name)} of ${name} is not approved, so there is nothing to take back. To approve it once it waits at its gate: nemia approve ${run.id} ${name}. See where it stands: nemia get runs ${run.id}.`,
     };
     return unapproved;
@@ -237,6 +259,9 @@ export function takeBackJudged(steps: readonly StepSpec[], run: Run, name: strin
     return taken;
   }
   const approved = `try ${given.try} of ${name} was approved at ${given.at}${given.message !== undefined ? ', with words' : ''}`;
-  const handedOn: TakenBack = { refused: handedOnWords(steps, name, run, approved, 'and its approval cannot be taken back') };
+  const handedOn: TakenBack = {
+    stop: 'handed-on',
+    refused: handedOnWords(steps, name, run, approved, 'and its approval cannot be taken back'),
+  };
   return handedOn;
 }

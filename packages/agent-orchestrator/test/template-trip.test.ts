@@ -17,6 +17,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { Clock, Effect } from 'effect';
 import { parse, stringify } from 'yaml';
 import { setKey } from './step-key.ts';
@@ -226,7 +227,8 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     );
     await assert.rejects(
       stage.main(['factory', 'add', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7']),
-      (err: Error & { exitCode?: number; _tag?: string }) => err._tag === 'Conflict' && err.exitCode === 2,
+      (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) =>
+        err._tag === 'AlreadyExists' && err.exitCode === 2 && isDeepStrictEqual(err.details, { kind: 'Factory', name: 'trip' }),
     );
     assert.deepEqual(trusted(), [repo]);
     assert.ok(

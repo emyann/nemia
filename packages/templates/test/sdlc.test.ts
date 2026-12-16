@@ -275,7 +275,7 @@ test('applied with no --set, each setting takes its default', () => {
   assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
   assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
   const build = checkOf(tree, 'build', 'implement');
-  assert.ok(build.includes('{ npm run --if-present lint && npm run --if-present typecheck; }'), build);
+  assert.ok(build.includes('{ npm run --if-present check; }'), build);
   for (const workflow of ['build', 'quick'])
     assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels ""; fi && '), `${workflow}/implement labels nothing by default`);
   for (const [workflow, step] of WAYS) {
@@ -354,6 +354,7 @@ test("the factory's landing refresh and local check reach the landing program as
     'unset, each is given empty, which the program takes as no refresh and no install',
   );
   assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\''), plain);
+  assert.ok(plain.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${plain}`);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {

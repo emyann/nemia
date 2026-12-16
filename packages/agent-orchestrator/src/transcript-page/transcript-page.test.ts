@@ -51,6 +51,17 @@ test('a limit, a last that is no whole number from 1, both asked, or a kind unkn
   const read = { events: said(4), cursor: 'end' };
   for (const asked of [{ limit: '0' }, { limit: 'x' }, { last: '-2' }, { last: '1.5' }, { limit: '1', last: '1' }, { kinds: 'frobs' }])
     assert.ok(transcriptPaged(read, at(undefined), asked, BOUNDS) instanceof Invalid, JSON.stringify(asked));
+  const both = transcriptPaged(read, at(undefined), { limit: '1', last: '1' }, BOUNDS);
+  assert.ok(both instanceof Invalid);
+  assert.deepEqual(both.details, {
+    causes: [
+      { reason: 'FieldValueInvalid', field: 'query.limit' },
+      { reason: 'FieldValueInvalid', field: 'query.last' },
+    ],
+  });
+  const kinds = transcriptKindsOf('tool_use,frobs');
+  assert.ok(kinds instanceof Invalid);
+  assert.deepEqual(kinds.details, { causes: [{ reason: 'FieldValueNotSupported', field: 'query.kinds' }] });
 });
 
 test('with kinds=tool_use the next cursor counts every event, so a read without kinds from it misses none', () => {

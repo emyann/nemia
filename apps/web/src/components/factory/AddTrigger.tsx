@@ -51,7 +51,7 @@ export function AddTriggerForm({
     return (
       <div data-add-trigger className="flex min-w-0 flex-col gap-4">
         <Body size="medium" colorRole="on-surface-variant" data-add-trigger-none>
-          This factory offers no workflow yet.
+          No workflows
         </Body>
         <div>
           <Button variant="outlined" data-add-trigger-cancel onPress={onCancel}>
@@ -73,7 +73,7 @@ export function AddTriggerForm({
     >
       <CutTextField
         label="Labels"
-        description="A card given all of these starts it, as key=value, separated by commas."
+        description="key=value, separated by commas; a card needs all."
         placeholder="area=cli, work=fix"
         value={labels}
         onChange={setLabels}

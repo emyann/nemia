@@ -17,11 +17,11 @@ type Drawn = { readonly hue: Hue; readonly title: string };
 
 /** Each of `objects`' `McpState` drawn, the harness's words. */
 const STATES: Readonly<Record<McpState, Drawn>> = {
-  connected: { hue: 'alive', title: 'Connected: the harness reached it and listed its tools' },
-  'needs-auth': { hue: 'yours', title: 'Needs a sign-in: a session of it would reach no tool until the server is signed in' },
-  failed: { hue: 'failure', title: 'Failed: the harness could not reach it' },
-  pending: { hue: 'grey', title: 'Pending: the harness has not finished connecting' },
-  disabled: { hue: 'grey', title: 'Disabled: the harness loads it for no session' },
+  connected: { hue: 'alive', title: 'Reached; its tools are listed.' },
+  'needs-auth': { hue: 'yours', title: 'Sign in to reach its tools.' },
+  failed: { hue: 'failure', title: 'The harness could not reach it.' },
+  pending: { hue: 'grey', title: 'Still connecting.' },
+  disabled: { hue: 'grey', title: 'Loaded for no session.' },
 };
 
 /** `STATES` looked up by any word the harness says, which may be none of them. */
@@ -38,9 +38,6 @@ export const stateDrawn = (state: string | null) => {
   return {
     word: state ?? UNREAD_STATE,
     hue: 'grey',
-    title:
-      state === null
-        ? 'Unread: the state could not be read, which is not an absence — press Check again'
-        : `The harness says "${state}", which this board does not know: it is shown as read and nothing is concluded from it`,
+    title: state === null ? 'Could not be read. Press Check again.' : `The harness says "${state}".`,
   } satisfies { word: string } & Drawn;
 };

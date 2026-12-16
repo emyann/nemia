@@ -9,7 +9,7 @@ import { cancelRun } from '../cancel/cancel.verb.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { unattachedRefusal } from '../factory/factory.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { EngineService } from '../runtime-client.ts';
 import { WorkflowError } from '../step/step.ts';
 import { cardRuns, runPhaseOf, type SummaryHow } from '../summary/summary.verb.ts';
@@ -38,9 +38,20 @@ export type Resent = {
   cancelLeft?: string;
 };
 
-/** The refusal `resendRefusal`'s word is answered as: an unstarted card is no conflict, only a card to queue or start. */
-const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string) =>
-  why === 'unstarted' ? new Invalid({ message }) : new Conflict({ message });
+/**
+ * The refusal `resendRefusal`'s word is answered as: an unstarted card is no conflict, only a card to queue or start; a card sent on
+ * already is the name taken.
+ * @param why What `resendRefusal` says.
+ * @param message The words of the refusal.
+ * @param asked The card or the run asked to be sent on.
+ * @param sent The name the card would be filed again under.
+ */
+const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string, asked: { kind: 'Card' | 'Run'; name: string }, sent: string) =>
+  why === 'unstarted'
+    ? new Invalid({ details: asked, message })
+    : why === 'sent'
+      ? new AlreadyExists({ details: { kind: 'Card', name: sent }, message })
+      : new Conflict({ details: asked, message });
 
 /**
  * Send the card `asked.name` on: its runs judged now through the engine (`cardRuns`, over `how`), refused as `resendRefusal` says
@@ -57,14 +68,27 @@ const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string) =>
 export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked, how: SummaryHow) {
   const { name, workflow, actor } = asked;
   const wrongName = inboxNameRefusal(name);
-  if (wrongName) return yield* Effect.fail(new Invalid({ message: wrongName }));
+  if (wrongName)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+        message: wrongName,
+      }),
+    );
   const wrongWorkflow = workflow === undefined ? undefined : cardWorkflowRefusal('--workflow', workflow, 'Nothing was filed.');
-  if (wrongWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: wrongWorkflow }));
+  if (wrongWorkflow !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflow' }] },
+        message: wrongWorkflow,
+      }),
+    );
   const door = yield* CardDoor;
   const text = yield* door.cards.read(CardName.read(name));
   if (text === null) {
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Card', name },
         message: `${noCardLine(name, yield* inboxCards())} Name one of those: nemia inbox resend <name> [--workflow <name>]. Nothing was filed.`,
       }),
     );
@@ -73,11 +97,12 @@ export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked,
   const all = yield* cardRuns(yield* EngineService, how);
   const claims = yield* (yield* RunDoor).runs.claims();
   const runs = cardWork(card.name, workRuns(all, claims)).flatMap((id) => all.find((r) => r.id === id) ?? []);
-  return yield* sentOn({ name, card, runs, workflow, actor });
+  return yield* sentOn({ of: 'Card', name, card, runs, workflow, actor });
 });
 
 /** What `sentOn` sends on: the name asked (a card's or a run's), its card as read, its runs as read now in the order they were started. */
 type SendOn = {
+  readonly of: 'Card' | 'Run';
   readonly name: string;
   readonly card: InboxCard;
   readonly runs: readonly { readonly id: string; readonly phase: RunPhase }[];
@@ -89,7 +114,7 @@ type SendOn = {
  * File `card` again as `<run>-resent` from the run its state reads (`resentFrom`), refused as `resendRefusal` says, then cancel that run
  * where it waits on a person.
  */
-const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor }: SendOn) {
+const sentOn = Effect.fnUntraced(function* ({ of, name, card, runs, workflow, actor }: SendOn) {
   const door = yield* CardDoor;
   const run = resentFrom(runs);
   const state = cardState({ queued: false, refused: false, phases: runs.map((r) => r.phase) });
@@ -97,12 +122,19 @@ const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor 
   const why = resendRefusal({ state, taken });
   if (why !== null || run === undefined) {
     const said = why ?? 'unstarted';
-    return yield* Effect.fail(refusalOf(said, resendRefusalMessage(said, name, run?.id, CARD_IN_PLAY[state])));
+    return yield* Effect.fail(
+      refusalOf(said, resendRefusalMessage(said, name, run?.id, CARD_IN_PLAY[state]), { kind: of, name }, resentCardName(run?.id ?? name)),
+    );
   }
   const factory = yield* factoryOrNone(card.factory);
   const unattached = workflow === undefined || factory === undefined ? undefined : unattachedRefusal(factory, workflow);
   if (unattached !== undefined)
-    return yield* Effect.fail(new Invalid({ message: unattached.replace('Nothing was started.', 'Nothing was filed.') }));
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: of, name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }] },
+        message: unattached.replace('Nothing was started.', 'Nothing was filed.'),
+      }),
+    );
   const sent = resentCardName(run.id);
   const written = resentText(
     card,
@@ -138,13 +170,25 @@ export type ResendRunAsked = { readonly run: string; readonly workflow?: string;
 export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked, how: SummaryHow) {
   const { run: id, workflow, actor } = asked;
   const wrongWorkflow = workflow === undefined ? undefined : cardWorkflowRefusal('--workflow', workflow, 'Nothing was filed.');
-  if (wrongWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: wrongWorkflow }));
+  if (wrongWorkflow !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflow' }] },
+        message: wrongWorkflow,
+      }),
+    );
   const run = yield* (yield* RunDoor).runs.find(RunId.read(id), () => {});
   if (run === undefined)
-    return yield* Effect.fail(new NotFound({ message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.` }));
+    return yield* Effect.fail(
+      new NotFound({
+        details: { kind: 'Run', name: id },
+        message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.`,
+      }),
+    );
   if (run.from !== undefined)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'spec.from' }] },
         message: `${id} was started from the card ${run.from.inbox}: send the card on, nemia inbox resend ${run.from.inbox}. Nothing was filed.`,
       }),
     );
@@ -157,5 +201,5 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
     ...(run.factory !== undefined ? { factory: run.factory } : {}),
     ...(labels !== undefined && Object.keys(labels).length ? { labels } : {}),
   };
-  return yield* sentOn({ name: id, card, runs: phase === undefined ? [] : [{ id, phase }], workflow, actor });
+  return yield* sentOn({ of: 'Run', name: id, card, runs: phase === undefined ? [] : [{ id, phase }], workflow, actor });
 });

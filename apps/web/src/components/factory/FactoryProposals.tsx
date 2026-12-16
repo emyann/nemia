@@ -112,7 +112,7 @@ export function FactoryProposals({
   if (data.length === 0)
     return (
       <Body size="medium" component="p" data-no-proposals={factory} className="text-on-surface-variant">
-        {factory} has no proposals: an agent's proposal to change its definitions is listed here.
+        No proposals. Changes to this factory that its agents propose.
       </Body>
     );
   const facts = data.map((proposal) => ({ proposal, facts: proposalFactsOf(proposal) }));
@@ -133,8 +133,9 @@ export function FactoryProposals({
   return (
     <section aria-label="Proposals" data-factory-proposals={factory} className="flex flex-col gap-5">
       <Body size="medium" component="p" data-proposals-summary className="text-on-surface-variant">
-        {counted(data.length, 'proposal')} to change {factory}'s definitions · {waitingAll} {waitingAll === 1 ? 'waits' : 'wait'} on you ·{' '}
-        {widensAll} widened access
+        Changes to this factory that its agents propose.
+        <br />
+        {counted(data.length, 'proposal')} · {waitingAll} waiting · {widensAll} {widensAll === 1 ? 'widens' : 'widen'} access
       </Body>
       <div className="grid grid-cols-[220px_minmax(0,1fr)] items-start gap-8">
         <ProposalFilters factory={factory} counts={counts} choice={held} />
@@ -142,7 +143,7 @@ export function FactoryProposals({
           {filtered && (
             <Body size="medium" component="div" data-proposals-filtered className="flex items-center justify-between gap-4">
               <p>
-                {shown.length === 0 ? 'No proposal matches' : `Showing ${counted(shown.length, 'proposal')}`} of {data.length}
+                {shown.length === 0 ? `None of ${data.length} match` : `Showing ${counted(shown.length, 'proposal')} of ${data.length}`}
               </p>
               <ShowAll />
             </Body>

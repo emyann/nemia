@@ -21,7 +21,7 @@ const ASK: HerAsk = {
 
 /** What the person writes instead of either choice, and what the composer invites with the question waiting and once it is answered. */
 const WORDS = 'Neither: cut it on write, and keep the whole line';
-const [ASKING_WORDS, HER_TURN] = ['Or answer in your own words', 'She is answering. Write the next one, or stop her'];
+const [ASKING_WORDS, HER_TURN] = ['Or answer in your own words', 'Write the next one, or stop her'];
 
 export default {
   /**

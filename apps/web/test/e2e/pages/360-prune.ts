@@ -64,7 +64,7 @@ export default {
         'the third choice is the prune --unmerged',
       );
       await expectVisible(
-        third.filter({ hasText: `once pruned, ${branch} is the only copy of it. No branch is ever deleted` }),
+        third.filter({ hasText: `Never merged: ${branch} is the only copy. Branches stay` }),
         'said plainly as leaving its branch the only copy of its work',
       );
       await expectCount(third.and(page.locator('[data-selected]')), 1, 'and it is chosen: the one choice the api takes');

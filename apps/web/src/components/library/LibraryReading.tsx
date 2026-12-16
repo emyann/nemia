@@ -1,17 +1,16 @@
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 
 /** The items each kind of the library is drawn with while it is read: skills, agents, MCP servers, workflows. */
 const KINDS_READ = [3, 2, 2, 1];
 
 /**
- * The Library page while the store's library is read: its opening lines, then each kind's heading over its items, an item its name, where
+ * The Library page while the store's library is read: each kind's heading over its items, an item its name, where
  * it is from and the factories that use it. Shown at once: the router holds a pending page back a second already.
  */
 export function LibraryReading() {
   return (
     <Reading label="Reading library…" at="now" className="flex flex-col gap-8">
-      <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-medium" />
       {KINDS_READ.map((items, at) => (
         <div key={at} className="flex flex-col gap-2">
           <Skeleton className="w-28 text-title-medium" />

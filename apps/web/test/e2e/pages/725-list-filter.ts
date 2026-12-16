@@ -35,7 +35,7 @@ export default {
     const { seeded, made } = AGENTS;
     const theme = await themeOf(page);
 
-    const field = page.getByRole('searchbox', { name: 'Filter the library' });
+    const field = page.getByRole('searchbox', { name: 'Filter' });
     await expectVisible(field, "the Library's filter");
     await field.pressSequentially('NOTES');
     await addressHolds(page, 'NOTES', 'what is typed is kept in the address');

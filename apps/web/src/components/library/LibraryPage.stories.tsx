@@ -79,7 +79,7 @@ const fits = () => expect(document.documentElement.scrollWidth).toBeLessThanOrEq
 export const Every: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByRole('searchbox', { name: 'Filter the library' })).toHaveValue('');
+    await expect(await page.findByRole('searchbox', { name: 'Filter' })).toHaveValue('');
     const groups = [...canvasElement.querySelectorAll('[data-library-group]')].map((one) => one.getAttribute('data-library-group'));
     await expect(groups).toEqual(['user', 'builtin']);
     for (const name of ['Skills, your library', 'Agents, your library', 'MCP servers, your library'])
@@ -143,7 +143,7 @@ export const Filtered: Story = {
     await expect(page.getByRole('region', { name: 'Agents, your library' })).toBeVisible();
     await expect(page.queryByRole('region', { name: 'MCP servers, your library' })).toBeNull();
     await expect(page.queryByRole('region', { name: 'Workflows, built in' })).toBeNull();
-    const field = page.getByRole('searchbox', { name: 'Filter the library' });
+    const field = page.getByRole('searchbox', { name: 'Filter' });
     await userEvent.clear(field);
     await userEvent.type(field, 'GIT');
     await expect(args.onQuery).toHaveBeenLastCalledWith('GIT');

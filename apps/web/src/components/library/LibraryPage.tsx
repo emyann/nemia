@@ -41,7 +41,7 @@ export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query
   const nothing = filtering && kept('user').length === 0 && kept('builtin').length === 0;
   return (
     <article className="flex flex-col gap-8" data-library-page>
-      <ListFilter label="Filter the library" text={text} onText={setText} />
+      <ListFilter label="Filter" text={text} onText={setText} />
       {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
       {!nothing &&
         GROUPS.map(({ group, heading, none }) => (

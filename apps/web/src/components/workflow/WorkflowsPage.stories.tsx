@@ -4,9 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
-import { storeQuery } from '@/lib/api/store';
 import { workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
-import { yourStore } from '../../../.storybook/fixtures/agents';
 import { offering } from '../../../.storybook/fixtures/factories';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { BUILD, NIGHTLY, QUICK, TRIGGERS } from '../../../.storybook/fixtures/workflows';
@@ -71,7 +69,6 @@ const meta: Meta<typeof WorkflowsPage> = {
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, []],
-        [storeQuery.queryKey, yourStore],
         [workflowsQuery.queryKey, YOURS],
       ])}
     >
@@ -104,7 +101,6 @@ export const InAFactory: Story = {
       <QueryClientProvider
         client={seeded([
           [factoriesQuery.queryKey, [offering()]],
-          [storeQuery.queryKey, yourStore],
           [workflowsInQuery(place).queryKey, [BUILD, QUICK, NIGHTLY]],
           [factoryTriggersQuery(FACTORY).queryKey, TRIGGERS],
         ])}
@@ -137,7 +133,6 @@ const withBuiltin = (width: number) => (args: React.ComponentProps<typeof Workfl
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, [offering()]],
-        [storeQuery.queryKey, yourStore],
         [workflowsInQuery(place).queryKey, [NIGHTLY, BUILT_IN_CARD]],
         [factoryTriggersQuery(FACTORY).queryKey, []],
       ])}
@@ -177,7 +172,6 @@ export const ThreeToARow: Story = {
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, []],
-        [storeQuery.queryKey, yourStore],
         [workflowsQuery.queryKey, SMALL],
       ])}
     >
@@ -203,7 +197,6 @@ export const VeryWide: Story = {
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, []],
-        [storeQuery.queryKey, yourStore],
         [workflowsQuery.queryKey, SMALL],
       ])}
     >
@@ -223,7 +216,6 @@ export const TwoToARow: Story = {
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, []],
-        [storeQuery.queryKey, yourStore],
         [workflowsQuery.queryKey, SMALL],
       ])}
     >
@@ -242,7 +234,6 @@ export const Narrow: Story = {
     <QueryClientProvider
       client={seeded([
         [factoriesQuery.queryKey, []],
-        [storeQuery.queryKey, yourStore],
         [workflowsQuery.queryKey, YOURS],
       ])}
     >

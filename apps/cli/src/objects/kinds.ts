@@ -40,7 +40,9 @@ import {
   SubscriptionSpec,
   VolumeSpec,
   WorkflowSpec,
+  WorkflowWriteSpec,
 } from 'objects';
+import { Refused } from '../refused.ts';
 import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
 
 /** What every kind's metadata carries: a Run served before it had one carries no `resourceVersion`. */
@@ -383,15 +385,24 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
           }),
         ),
     },
-    writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
+    writes: writable(Schema.decodeUnknownSync(WorkflowWriteSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
-          : c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          : Effect.flatMap(
+              Effect.try({
+                try: () => Schema.decodeUnknownSync(WorkflowSpec)(spec),
+                catch: () =>
+                  new Refused(
+                    `nemia apply: a workflow is not made in a factory's namespace, and a step sent as its file is no step of a new one: propose it, nemia propose -f <file> -n ${a.namespace} --title '<one line>'`,
+                  ),
+              }),
+              (plain) => c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec: plain } }),
+            ),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
-          : c.workflows.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          : c.workflows.replace({ ...params(a), query: {}, payload: { metadata: versioned(a), spec } }),
     })),
   },
   Agent: {

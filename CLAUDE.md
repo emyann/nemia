@@ -62,6 +62,8 @@ holds what every change needs.
   `@returns` is asked, since the checker gives the type. Its settings, and the allowlists of `no-fixed-sleep` and `no-flake-masking`
   with a count for each file, are in `.oxlintrc.json`'s top-level rules, and a count only shrinks. A commit formats and checks its
   staged files (husky and lint-staged, `.husky/pre-commit`). Vitest is Vite+'s too (`vp test`, which each package's `test` script runs).
+  `npm run typecheck` and `npm run lint` stay only as aliases of it for the runs started before the move, whose checks froze them:
+  they go once those runs have landed.
 - `npm run rules` — the repository-wide rule tests, in about two and a half minutes (`tools/guards/rules.ts`: the guards but their
   boundary tests, and the structure and rule tests each package keeps, each a whole folder read). A change breaks one without touching it, and the tests of the files
   a change touched never run them: CI runs them, and a person runs them before a push.

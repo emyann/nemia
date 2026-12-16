@@ -204,7 +204,7 @@ function Origin({ detail }: { detail: SkillDetail }) {
       </span>{' '}
       <span>{license === null ? 'No license found.' : `License: ${license}.`}</span>{' '}
       {installed.edited && <span data-skill-edited>Edited since installed; updates keep your edit. </span>}
-      <span>Update: {code(`nemia skills update ${detail.skill.name}`)}.</span>
+      <span>Update from the CLI.</span>
       {installed.catalog !== undefined && (
         <span data-skill-catalog={installed.catalog.name} className="ml-1 inline-flex items-center gap-1.5 align-middle">
           Catalog {code(installed.catalog.name)} <TrustTag trust={installed.catalog.trust} />

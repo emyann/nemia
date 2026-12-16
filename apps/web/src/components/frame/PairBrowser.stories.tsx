@@ -68,7 +68,7 @@ const pressed = async (canvasElement: HTMLElement) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
 };
 
-/** The claim failed after the ask: the browser is not signed in, the api's words, and the press to pair again. */
+/** The claim failed after the ask: the browser cannot sign in, the api's words, and the press to pair again. */
 export const ClaimFailed: Story = {
   tags: ['network'],
   parameters: {
@@ -80,7 +80,7 @@ export const ClaimFailed: Story = {
   play: async ({ canvasElement }) => {
     await pressed(canvasElement);
     const view = within(canvasElement);
-    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Not signed in; pair again'));
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Could not sign in; pair again'));
     await expect(view.queryByText('Waiting for approval…')).toBeNull();
     await expect(view.getByRole('button', { name: 'Pair browser' })).toBeEnabled();
   },
@@ -99,7 +99,7 @@ export const NotKept: Story = {
   play: async ({ canvasElement }) => {
     await pressed(canvasElement);
     const view = within(canvasElement);
-    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Not signed in; pair again'));
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Could not sign in; pair again'));
     await expect(view.queryByText(/Approved/)).toBeNull();
     await expect(view.getByRole('button', { name: 'Pair browser' })).toBeEnabled();
   },

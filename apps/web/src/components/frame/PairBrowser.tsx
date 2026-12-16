@@ -85,7 +85,7 @@ export function PairBrowser() {
     <div data-pair-browser={failed ? 'failed' : lapsed ? 'lapsed' : 'idle'} className="flex flex-col gap-2">
       {failed && (
         <p role="alert" data-pair-failed className="text-body-small break-words text-failure">
-          Not signed in; pair again. The api said: {failure}
+          Could not sign in; pair again. The api said: {failure}
         </p>
       )}
       {lapsed && (

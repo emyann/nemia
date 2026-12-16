@@ -65,10 +65,7 @@ export default {
       if ((await words.inputValue()) !== INSTRUCTION)
         throw new Refused(`as you wrote it — it reads ${JSON.stringify(await words.inputValue())}`);
       const inForce = part.locator('[data-auto-in-force]');
-      await expectVisible(
-        inForce.getByText('In force: the default, since you confirmed none'),
-        'the default is in force, nothing confirmed',
-      );
+      await expectVisible(inForce.getByText('In force'), 'the default is in force, nothing confirmed');
       await expectVisible(inForce.locator('[data-auto-rule="default"] [data-auto-default]'), 'marked Default');
       await expectVisible(
         inForce.locator('[data-auto-rule="default"]', { hasText: 'its check passed' }),
@@ -102,9 +99,6 @@ export default {
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);
-    await expectVisible(
-      page.locator('[data-auto-in-force]').getByText('In force: the default, since you confirmed none'),
-      'taken back, the default is in force again',
-    );
+    await expectVisible(page.locator('[data-auto-in-force]').getByText('In force'), 'taken back, the default is in force again');
   },
 } satisfies PageSpec;

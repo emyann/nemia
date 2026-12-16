@@ -51,17 +51,11 @@ export const pauseNowQuery = queryOptions({
 export const putPause = (why?: string, now?: boolean) =>
   call(
     (c) => c.server.pause({ payload: { ...(why ? { why } : {}), ...(now ? { now: true } : {}) } }),
-    write(
-      PauseAnswer,
-      now
-        ? 'The store may be paused and what ran asked to stop: read the board again before pausing it again.'
-        : 'The store may be paused: read the board again before pausing it again.',
-    ),
+    write(PauseAnswer, now ? 'May be paused and stopping. Read the board first.' : 'May be paused already. Read the board first.'),
   );
 
 /**
  * Resumes the store, as the package's `resume` does: the next pass files what waits. Rejects as `putPause` does, for a store none stands
  * on.
  */
-export const resumePause = () =>
-  call((c) => c.server.resume(), write(Resumed, 'The store may be resumed: read the board again before resuming it again.'));
+export const resumePause = () => call((c) => c.server.resume(), write(Resumed, 'May be resumed already. Read the board first.'));

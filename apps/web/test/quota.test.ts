@@ -55,14 +55,11 @@ describe("clockWord, windowWords, quotaTitle and lastWords: the quota's words", 
       markAt: 80,
       said: null,
     };
-    assert.equal(
-      quotaTitle(fresh, NOW, 'UTC'),
-      'Asked of Claude Code (get_usage, max plan) at 9:58 AM; asked again at most every 3m while a board is open. A window 80% used or more is marked.',
-    );
+    assert.equal(quotaTitle(fresh, NOW, 'UTC'), 'Read at 9:58 AM (max plan); marked at 80%.');
     assert.equal(readingAge(fresh, NOW), 'read 2 minutes ago', "an ask's answer is as old as the ask");
     const heard: Quota = { ...fresh, subscription: null, heard: { at: '2026-09-19T09:53:00Z', ageMs: 420_000 } };
     assert.equal(readingAge(heard, NOW), "as of a session's turn 7 minutes ago", 'windows a session heard are as old as its turn');
-    assert.match(quotaTitle(heard, NOW, 'UTC'), /rate_limit_event\), at 9:53 AM;/, 'and the hover says where they came from, and when');
+    assert.match(quotaTitle(heard, NOW, 'UTC'), /^Heard from a session at 9:53 AM;/, 'and the hover says where they came from, and when');
     assert.equal(readingAge({ ...fresh, askedAt: null }, NOW), null);
     const failed: Quota = {
       ...fresh,
@@ -73,15 +70,8 @@ describe("clockWord, windowWords, quotaTitle and lastWords: the quota's words", 
       said: 'late',
       last: { askedAt: '2026-09-19T09:40:00Z', windows },
     };
-    assert.equal(
-      quotaTitle(failed, NOW, 'UTC'),
-      'Asked of Claude Code (get_usage); asked again at most every 3m while a board is open. A window 80% used or more is marked. The dimmed numbers are the last reading, not now.',
-    );
-    assert.match(
-      quotaTitle({ ...failed, keepMs: 0, last: null }, NOW, 'UTC'),
-      /^Asked of Claude Code \(get_usage\); asked again on every read\. A window 80% used or more is marked\.$/,
-    );
-    assert.match(quotaTitle({ ...fresh, keepMs: 90_000 }, NOW, 'UTC'), /at most every 1m 30s /);
+    assert.equal(quotaTitle(failed, NOW, 'UTC'), 'Not read yet; marked at 80%. Dimmed: the last reading.');
+    assert.equal(quotaTitle({ ...failed, last: null }, NOW, 'UTC'), 'Not read yet; marked at 80%.');
   });
   test('the last good reading beside a state with none: its windows, and as of when — in the header itself, never beside a fresh one', () => {
     const windows = [win(), win({ key: 'seven_day', label: 'week', usedPercentage: 86, marked: true, resetsAt: '2026-09-22T11:00:00Z' })];
@@ -108,9 +98,6 @@ describe("clockWord, windowWords, quotaTitle and lastWords: the quota's words", 
     );
     assert.equal(lastWords({ ...unanswered, last: null }, NOW, 'UTC'), null, "none past the api's bound");
     assert.equal(lastWords({ ...unanswered, state: 'fresh', windows }, NOW, 'UTC'), null);
-    assert.equal(
-      quotaTitle(unanswered, NOW, 'UTC'),
-      'Asked of Claude Code (get_usage); asked again at 10:19 AM at the soonest, and less often each time the usage service gives nothing. A window 80% used or more is marked. The dimmed numbers are the last reading, not now.',
-    );
+    assert.equal(quotaTitle(unanswered, NOW, 'UTC'), 'Next ask at 10:19 AM; marked at 80%. Dimmed: the last reading.');
   });
 });

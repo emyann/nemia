@@ -12,17 +12,16 @@ import { PairBrowser } from './PairBrowser';
 
 /** Why the token is asked for, by the refusal that asked it. */
 const WHY: Record<TokenAsk, string> = {
-  TokenRequired: 'This Nemia asks every browser for a token of yours before it shows anything, on its own machine as from beyond it.',
-  UnknownToken:
-    'The token this browser sent is no token this Nemia keeps: it was retired since, or is of another Nemia, and this browser no longer sends it.',
-  TokenExpired: 'The token this browser sent has expired: paste a new token, created on the Tokens page.',
+  TokenRequired: 'Nemia asks every browser for a token.',
+  UnknownToken: 'This token is retired or from another Nemia.',
+  TokenExpired: 'This token expired. Paste a new one.',
 };
 
 /** Why a browser is asked to sign in on a store served on this machine alone, by the refusal that asked it: no token is asked of it. */
-const WHY_HERE: Record<TokenAsk, string> = {
-  TokenRequired: 'This Nemia runs on this machine, and lets in a browser it signed in itself.',
-  UnknownToken: 'This browser’s sign-in is no longer one this Nemia keeps: it was retired, or is of another Nemia.',
-  TokenExpired: 'This browser’s sign-in has expired.',
+const WHY_HERE: Record<TokenAsk, string | null> = {
+  TokenRequired: null,
+  UnknownToken: 'This sign-in is retired or from another Nemia.',
+  TokenExpired: 'This sign-in expired.',
 };
 
 /** The command, typed on the machine the store is on, that prints a first-visit link signing a browser in with no token to copy. */
@@ -92,7 +91,7 @@ function TokenField({ sent }: { sent: ReturnType<typeof useTokenSent> }) {
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <CutPress pending={send.isPending} type="submit" isDisabled={pending || token.trim() === ''}>
-          {send.isPending ? 'Sending…' : 'Use this token'}
+          {send.isPending ? 'Sending…' : 'Sign in'}
         </CutPress>
       </div>
     </>
@@ -109,25 +108,21 @@ function OpenHerePage({ asked }: { asked: TokenAsked }) {
         <form
           data-token-page={asked.reason}
           data-token-here
-          aria-label="Open Nemia from your terminal"
+          aria-label="Sign in"
           className="flex flex-col gap-4 p-6"
           onSubmit={sent.submit}
         >
           <h1 className="flex items-center gap-2 text-title-large">
             <SquareTerminal aria-hidden className="size-5" />
-            Open Nemia from your terminal
+            Sign in
           </h1>
           <LinkRefusal />
-          <p className="text-body-medium text-on-surface-variant">{WHY_HERE[asked.reason]}</p>
+          {WHY_HERE[asked.reason] && <p className="text-body-medium text-on-surface-variant">{WHY_HERE[asked.reason]}</p>}
           <div data-token-way className="flex flex-col gap-2">
-            <p className="text-body-medium text-on-surface-variant">Type this in a terminal on this machine:</p>
+            <p className="text-body-medium text-on-surface-variant">On this machine, run:</p>
             <p className="flex items-center gap-2 bg-surface-container px-3 py-2">
               <code className="min-w-0 flex-1 font-mono text-body-medium break-all text-on-surface">{OPEN}</code>
               <CopyButton text={OPEN} />
-            </p>
-            <p className="text-body-medium text-on-surface-variant">
-              It opens the board at localhost in your browser, signed in, with nothing to copy or paste. It stays signed in while you use
-              it.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
@@ -136,7 +131,7 @@ function OpenHerePage({ asked }: { asked: TokenAsked }) {
             </Button>
           </div>
           <Disclosure isExpanded={pasting} onExpandedChange={setPasting}>
-            <DisclosureTrigger>I was given a token</DisclosureTrigger>
+            <DisclosureTrigger>Use a token</DisclosureTrigger>
             <DisclosurePanel isUnstyled>
               {pasting && (
                 <div className="flex flex-col gap-4 pt-2">
@@ -163,32 +158,26 @@ function TokenAskedPage({ asked }: { asked: TokenAsked }) {
   return (
     <ScanLines className="flex min-h-svh items-center justify-center p-6">
       <CutFrame className="w-full max-w-lg">
-        <form data-token-page={ask} aria-label="A token for this Nemia" className="flex flex-col gap-4 p-6" onSubmit={sent.submit}>
+        <form data-token-page={ask} aria-label="Sign in" className="flex flex-col gap-4 p-6" onSubmit={sent.submit}>
           <h1 className="flex items-center gap-2 text-title-large">
             <KeyRound aria-hidden className="size-5" />
-            Paste a token
+            Sign in
           </h1>
           <LinkRefusal />
           <p className="text-body-medium text-on-surface-variant">{WHY[ask]}</p>
           <p data-token-way className="text-body-medium text-on-surface-variant">
-            To sign this browser in, type <code className="font-mono text-on-surface">{BOARD_LINK}</code> on the machine the store is on and
-            open the link it prints; or paste a token of yours here.
+            On the store's machine, run <code className="font-mono text-on-surface">{BOARD_LINK}</code> and open its link.
           </p>
           {asked.message && (
             <p data-token-said className="font-mono text-body-small break-words text-on-surface-variant">
               {asked.message}
             </p>
           )}
-          <p className="text-body-medium text-on-surface-variant">
-            This browser keeps the token you paste while you use it, until thirty days after your last visit, or until you forget it in
-            Settings.
-          </p>
+          <p className="text-body-medium text-on-surface-variant">Kept for 30 days after your last visit.</p>
           <TokenField sent={sent} />
         </form>
-        <section aria-label="Pair this browser" className="flex flex-col gap-3 border-t border-outline-variant p-6">
-          <p className="text-body-medium text-on-surface-variant">
-            Or pair this browser: it shows a code, and you approve it at the server, with no token to copy.
-          </p>
+        <section aria-label="Pair browser" className="flex flex-col gap-3 border-t border-outline-variant p-6">
+          <p className="text-body-medium text-on-surface-variant">Or pair with a code.</p>
           <PairBrowser />
         </section>
       </CutFrame>

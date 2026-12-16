@@ -60,7 +60,7 @@ export default {
       }
       const third = choice('unmerged');
       await expectVisible(
-        third.filter({ hasText: 'Its worktrees and its files, though nobody merged it' }),
+        third.filter({ hasText: 'Its worktrees and its files, though unmerged' }),
         'the third choice is the prune --unmerged',
       );
       await expectVisible(
@@ -76,7 +76,7 @@ export default {
       const question = dialog.locator('[data-prune-question]');
       await expectVisible(
         question.filter({
-          hasText: `Prune ${id}: its worktrees and its files, though nobody merged it? This cannot be undone. Its work was never merged: once pruned, ${branch} is the only copy of it.`,
+          hasText: `Prune ${id}: its worktrees and its files, though unmerged? This cannot be undone. Never merged: ${branch} is the only copy.`,
         }),
         'the second ask says what goes, and the warning again',
       );

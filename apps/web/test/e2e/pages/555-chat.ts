@@ -124,7 +124,7 @@ async function expectEmpty(panel: ReturnType<typeof chatPanelOf>) {
   await expectVisible(empty.getByText('ask before what is yours to decide', { exact: false }), 'what she is for');
   await expectVisible(empty.locator('[data-chat-tag]', { hasText: 'Off' }), 'her role: no binding names her');
   const tags = await empty.locator('[data-chat-tag]').allTextContents();
-  if (!tags.some((tag) => /^bound in \d+ (?:factory|factories)$/.test(tag)))
+  if (!tags.some((tag) => /^\d+ (?:factory|factories)$/.test(tag)))
     throw new Refused(`the tags say how many factories — ${tags.join(', ')}`);
   if (!tags.some((tag) => /^\d+ runs? at work$/.test(tag))) throw new Refused(`and how many runs are at work — ${tags.join(', ')}`);
   await expectVisible(empty.getByText('Start with', { exact: true }), 'the things to start with');
@@ -172,7 +172,7 @@ export default {
       await expectBarWhole(page, 'beside her sheet at 1280 the machine bar holds whole');
       await expectHomeWhole(page, 'beside her sheet at 1280, Home reads whole');
       await expectVisible(panel.getByRole('heading', { name: 'Nemia' }), 'her name in the header');
-      await expectVisible(panel.locator('[data-chat-where]', { hasText: 'Up: her session runs' }), 'where she is');
+      await expectVisible(panel.locator('[data-chat-where]', { hasText: 'Up' }), 'where she is');
       await expectCount(
         panel.getByRole('button', { name: 'Grow to the whole space' }),
         0,

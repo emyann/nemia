@@ -37,7 +37,7 @@ export const policyQuery = (agent: string) =>
 export const confirmRule = (agent: string, id: string, words: string) =>
   call(
     (c) => c.nemia.confirmRule({ params: { name: agent, id }, payload: { words } }),
-    write(PolicyListAnswer, 'The rule may be in force, or read otherwise: read the rules again before confirming it again.'),
+    write(PolicyListAnswer, 'May be in force already. Read the rules first.'),
   );
 
 /**
@@ -48,5 +48,5 @@ export const confirmRule = (agent: string, id: string, words: string) =>
 export const dropRule = (agent: string, id: string) =>
   call(
     (c) => c.nemia.dropRule({ params: { name: agent, id } }),
-    write(PolicyListAnswer, 'The rule may be out of force: read the rules again before dropping it again.'),
+    write(PolicyListAnswer, 'May be out of force already. Read the rules first.'),
   );

@@ -63,5 +63,5 @@ export const ReadingHerRules: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading her rules…'),
+  play: saysReading('Reading rules…'),
 };

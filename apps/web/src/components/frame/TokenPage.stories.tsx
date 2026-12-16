@@ -21,15 +21,15 @@ type Story = StoryObj<typeof TokenPage>;
 /** The command the page names on a store served on this machine alone, as `objects` says it. */
 const OPEN = commandLine(OPEN_WORDS, {});
 
-/** No token sent: the kit's field asks for one, and Use this token waits on a token typed. */
+/** No token sent: the kit's field asks for one, and Sign in waits on a token typed. */
 export const TokenRequired: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const field = page.getByLabelText('Token');
     await expect(field).toHaveAttribute('type', 'password');
-    await expect(page.getByRole('button', { name: 'Use this token' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeDisabled();
     await userEvent.type(field, 'nmt_k3p9q');
-    await expect(page.getByRole('button', { name: 'Use this token' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   },
 };
 
@@ -69,11 +69,11 @@ export const OpenHere: Story = {
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(page.getByRole('heading', { name: 'Open Nemia from your terminal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-token-way] code')).toHaveTextContent(OPEN);
     await expect(page.queryByLabelText('Token')).toBeNull();
-    await expect(page.queryByRole('region', { name: 'Pair this browser' })).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: 'I was given a token' }));
+    await expect(page.queryByRole('region', { name: 'Pair browser' })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Use a token' }));
     await expect(page.getByLabelText('Token')).toHaveAttribute('type', 'password');
   },
 };

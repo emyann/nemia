@@ -31,7 +31,7 @@ export const Off: Story = {
     </QueryClientProvider>
   ),
   play: async ({ canvasElement }) => {
-    const turnOn = within(canvasElement).getByRole('button', { name: 'Turn Nemia on' });
+    const turnOn = within(canvasElement).getByRole('button', { name: 'Turn on' });
     await expect(turnOn).toBeVisible();
     await expect(turnOn).toBeDisabled();
     await userEvent.click(within(canvasElement).getByRole('checkbox', { name: 'mill' }));

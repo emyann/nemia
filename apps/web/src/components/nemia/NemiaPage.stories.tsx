@@ -63,11 +63,11 @@ export const Outdated: Story = {
     </QueryClientProvider>
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/older definition/)).toBeVisible();
+    await expect(within(canvasElement).getByText(/Outdated/)).toBeVisible();
   },
 };
 
-/** No binding names her, her session stopped from outside: Turn Nemia on, and the way to a fresh session. */
+/** No binding names her, her session stopped from outside: Turn on, and the stopped state. */
 export const Stopped: Story = {
   parameters: { a11y: { test: 'todo' } },
   ...at({ ...nemiaStatus(null), state: 'stopped', task: null, phase: null, sessionId: null, reach: [] }),
@@ -85,10 +85,10 @@ const unread: Story = {
 };
 
 /** Where she is still read: the shape of her page. */
-export const ReadingWhereSheIs: Story = { ...unread, play: saysReading('Reading where she is…') };
+export const ReadingWhereSheIs: Story = { ...unread, play: saysReading('Reading Nemia…') };
 
 /** Her memory still read: the shape of its facts. */
-export const ReadingHerMemory: Story = { ...unread, play: saysReading('Reading her memory…') };
+export const ReadingHerMemory: Story = { ...unread, play: saysReading('Reading memory…') };
 
 /** Her memory read, one fact opened while its words are read: the shape of the fact's lines. */
 export const ReadingAFact: Story = {
@@ -101,6 +101,6 @@ export const ReadingAFact: Story = {
   ),
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole('button', { name: /team/ }));
-    await saysReading('Reading the fact…')(context);
+    await saysReading('Reading fact…')(context);
   },
 };

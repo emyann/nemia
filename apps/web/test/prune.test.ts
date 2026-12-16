@@ -42,21 +42,18 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     );
     const third = firstChoice(offer);
     assert.equal(third.key, 'unmerged', 'neither refused choice is chosen first');
-    assert.equal(third.label, 'Its worktrees and its files, though nobody merged it');
+    assert.equal(third.label, 'Its worktrees and its files, though unmerged');
     assert.deepEqual(third.how, { artifacts: true, unmerged: true });
-    assert.match(
-      third.says,
-      /^Its work was never merged: once pruned, wf\/r-1\/implement is the only copy of it\. No branch is ever deleted/,
-    );
+    assert.match(third.says, /^Never merged: wf\/r-1\/implement is the only copy\. Branches stay/);
     const asked = pruneQuestion('r-1', third, offer);
     assert.match(
       asked,
-      /^Prune r-1: its worktrees and its files, though nobody merged it\? This cannot be undone\. Its work was never merged/,
+      /^Prune r-1: its worktrees and its files, though unmerged\? This cannot be undone\. Never merged/,
       'asked twice: the second question says it again',
     );
     assert.match(
       pruneOffer(finished, { branches: ['wf/r-1/a', 'wf/r-1/b'], direct: false })!.warning!,
-      /once pruned, wf\/r-1\/a, wf\/r-1\/b are the only copy of it/,
+      /wf\/r-1\/a, wf\/r-1\/b are the only copy/,
       'two result branches are both named',
     );
   });
@@ -65,14 +62,14 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     assert.deepEqual(
       offer.choices.map((c) => [c.key, c.label, c.unavailable]),
       [
-        ['files', 'Its files', 'It waits on your decision: only the last choice prunes it.'],
-        ['unmerged', 'Its files, though nobody decided it', null],
+        ['files', 'Its files', 'Undecided: only the last choice prunes it.'],
+        ['unmerged', 'Its files, though undecided', null],
       ],
       'the list never says `toDecide` of such a run: its decision says it waits, as `wf prune` reads it',
     );
     assert.equal(firstChoice(offer).key, 'unmerged');
     assert.deepEqual(firstChoice(offer).how, { artifacts: true, unmerged: true });
-    assert.match(offer.warning!, /^It worked on main itself and nobody has decided it/);
+    assert.match(offer.warning!, /^Undecided work on main/);
     assert.doesNotMatch(offer.warning!, /only copy/);
   });
   test('a failed run whose branch a person merged by hand merged, as the package reads it: both choices open, and no branch is said to be the only copy', () => {
@@ -121,13 +118,13 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     ]);
     assert.deepEqual(keys({ ...finished, onDisk: { worktrees: false, files: true } }, unmerged), [
       ['files', 'Its files', { artifacts: true, unmerged: false }],
-      ['unmerged', 'Its files, though nobody merged it', { artifacts: true, unmerged: true }],
+      ['unmerged', 'Its files, though unmerged', { artifacts: true, unmerged: true }],
     ]);
     assert.deepEqual(
       keys({ ...finished, onDisk: { worktrees: true, files: false } }, unmerged),
       [
         ['worktrees', 'Its worktrees', { artifacts: false, unmerged: false }],
-        ['unmerged', 'Its worktrees, though nobody merged it', { artifacts: false, unmerged: true }],
+        ['unmerged', 'Its worktrees, though unmerged', { artifacts: false, unmerged: true }],
       ],
       'with no files, the third choice asks none: `--unmerged` alone',
     );

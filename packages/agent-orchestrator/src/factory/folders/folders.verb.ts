@@ -69,12 +69,16 @@ const reached = Effect.fnUntraced(function* (typed: string, real: string) {
   const reach = folderReach(real, roots, stores);
   if (reach === 'store')
     return yield* Effect.fail(
-      new Invalid({ message: `${typed} is inside Nemia's store, which no listing reads: name a folder of your own work outside it.` }),
+      new Invalid({
+        message: `${typed} is inside Nemia's store, which no listing reads: name a folder of your own work outside it.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'path' }] },
+      }),
     );
   if (reach === 'outside')
     return yield* Effect.fail(
       new Invalid({
         message: `${typed} is under none of the folders Nemia lists (${configured.join(', ')}): type its whole path, or set WF_FOLDER_ROOTS on the daemon to the folders to list.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'path' }] },
       }),
     );
 });
@@ -83,7 +87,12 @@ const reached = Effect.fnUntraced(function* (typed: string, real: string) {
 const absolute = (typed: string) =>
   path.isAbsolute(typed)
     ? Effect.void
-    : Effect.fail(new Invalid({ message: `${typed} is not an absolute path: type the folder from the root, /home/me/code say.` }));
+    : Effect.fail(
+        new Invalid({
+          message: `${typed} is not an absolute path: type the folder from the root, /home/me/code say.`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'path' }] },
+        }),
+      );
 
 /**
  * The names of the folders under what the person typed, the folder listed, and whether what they typed is itself a folder, and one in a
@@ -115,7 +124,9 @@ export const foldersNamed = Effect.fn('foldersNamed')(function* (typed: string) 
 const initialized = Effect.fnUntraced(function* (dir: string) {
   const outcome = yield* (yield* PlaceService).ask('init', { dir });
   if ('answer' in outcome) return { path: dir, made: outcome.answer.made } satisfies RepositoryMadeRead;
-  return yield* Effect.fail(new Invalid({ message: unansweredWords(outcome) }));
+  return yield* Effect.fail(
+    new Invalid({ message: unansweredWords(outcome), details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] } }),
+  );
 });
 
 /**
@@ -137,6 +148,7 @@ export const repositoryMade = Effect.fn('repositoryMade')(function* (at: string)
  */
 export const repositoryNew = Effect.fn('repositoryNew')(function* (name: string) {
   const bad = repositoryNameRefusal(name);
-  if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: bad }));
+  if (bad !== undefined)
+    return yield* Effect.fail(new Invalid({ message: bad, details: { causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } }));
   return yield* initialized(path.join(yield* StoreRoot, REPOSITORIES, name));
 });

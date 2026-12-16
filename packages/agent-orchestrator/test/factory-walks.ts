@@ -11,12 +11,20 @@
  */
 import type { Status } from '../src/factory/applied/applied.store.ts';
 import assert from 'node:assert/strict';
+import { Cause, Effect, Exit } from 'effect';
 import type { DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
 import type { FactoryDoorShape } from '../src/factory/door/factories.store.ts';
 import { FactoryName, isDefaultFactory } from '../src/factory/factory.model.ts';
 import type { Factory } from '../src/factory/factory.ts';
 import { FOLDER_WALKS } from './factory-folder-walks.ts';
+
+/** The `details` of the refusal an act of a door fails with, which a walk of a refusal says beside its kind. */
+const detailsOf = (effect: Effect.Effect<unknown, { readonly details?: unknown }>) => {
+  const exit = Effect.runSyncExit(effect);
+  const failed = Exit.isFailure(exit) ? exit.cause.reasons.find(Cause.isFailReason) : undefined;
+  return failed === undefined ? assert.fail('it was not refused') : failed.error.details;
+};
 
 type Walk = DoorWalk<FactoryDoorShape>;
 type Door = FactoryDoorShape;
@@ -109,13 +117,27 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'factories.create': [
     { name: 'filed at its name', walk: ({ door }) => filed(door, 'acme'), says: '/registry/factories/acme' },
     {
-      name: 'REFUSED: a name taken is a Conflict, the first left as it was',
+      name: 'REFUSED: a name taken is AlreadyExists, the first left as it was',
       walk: ({ door }) => {
         filed(door, 'acme');
         const again = act(door.factories.create(aFactory('acme', { volumes: [{ path: '/other', readOnly: false }] })));
         return { again, volumes: readFiled(door, 'acme').volumes };
       },
-      says: { again: { refused: 'Conflict' }, volumes: [{ path: '/repo', readOnly: false }] },
+      says: { again: { refused: 'AlreadyExists' }, volumes: [{ path: '/repo', readOnly: false }] },
+    },
+    {
+      name: 'REFUSED: a name taken names the Factory it is taken by, and the default factory is held under its own name',
+      walk: ({ door }) => {
+        filed(door, 'acme');
+        return {
+          taken: detailsOf(door.factories.create(aFactory('acme'))),
+          held: detailsOf(door.factories.create(aFactory('default'))),
+        };
+      },
+      says: {
+        taken: { kind: 'Factory', name: 'acme' },
+        held: { kind: 'Factory', name: 'default' },
+      },
     },
     {
       name: 'REFUSED: a name that is no slug is Invalid, nothing filed',

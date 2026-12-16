@@ -67,6 +67,28 @@ const cardLabelsSpec = spec<(labels: readonly CardLabel[], rules: FactoryLabels)
       condition: ({ input: [labels, rules], output }) =>
         rules.required.length > 0 || rules.values.length > 0 || (output.kind === 'labelled') === (labels.length === 0),
     },
+    missingOnlyOverSoundLabels: {
+      description: 'A missing required key is the refusal only where every label given is sound, and it names no label',
+      condition: ({ input: [labels, rules], output }) =>
+        !refusedAs(output, 'missing') ||
+        (output.kind === 'refused' && output.label === -1 && allSound(labels, rules) && missing(labels, rules)),
+    },
+    firstFaultIsRefused: {
+      description: 'A refusal at a label is the first label that is not sound: every label before it is',
+      condition: ({ input: [labels, rules], output }) =>
+        output.kind === 'labelled' || output.label < 0 || labels.slice(0, output.label).every((_, i) => sound(labels, rules, i)),
+    },
+  },
+});
+
+/**
+ * The laws of `cardLabelsVerdict` that name the label of a refusal, held by a test (test/stats-review-cards.test.ts) and not by the
+ * verifier: tsverify 0.10.3 leaves each `bounded` (out of work, 20 to 40 s), the label read back by its index, its key's values and its
+ * repeats. No function takes an `Implementation` of it; the test runs it on the real function.
+ */
+export const cardLabelsTestedSpec = spec<(labels: readonly CardLabel[], rules: FactoryLabels) => CardLabelsVerdict>({
+  requires: ({ input: [, rules] }) => rules.values.every((v, i) => !rules.values.slice(0, i).some((w) => w.key === v.key)),
+  ensures: {
     twiceNamesARepeat: {
       description: 'A refusal for a key given twice names a label whose key an earlier label gave',
       condition: ({ input: [labels], output }) =>
@@ -88,17 +110,6 @@ const cardLabelsSpec = spec<(labels: readonly CardLabel[], rules: FactoryLabels)
         const label = at(labels, output.label);
         return inRange(labels, output.label) && label !== undefined && !repeats(labels, output.label) && badValue(rules, label);
       },
-    },
-    missingOnlyOverSoundLabels: {
-      description: 'A missing required key is the refusal only where every label given is sound, and it names no label',
-      condition: ({ input: [labels, rules], output }) =>
-        !refusedAs(output, 'missing') ||
-        (output.kind === 'refused' && output.label === -1 && allSound(labels, rules) && missing(labels, rules)),
-    },
-    firstFaultIsRefused: {
-      description: 'A refusal at a label is the first label that is not sound: every label before it is',
-      condition: ({ input: [labels, rules], output }) =>
-        output.kind === 'labelled' || output.label < 0 || labels.slice(0, output.label).every((_, i) => sound(labels, rules, i)),
     },
   },
 });

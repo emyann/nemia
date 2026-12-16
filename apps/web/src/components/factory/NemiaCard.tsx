@@ -25,7 +25,7 @@ function Reads({ name }: { name: string }) {
   return (
     <div data-nemia-reads className="flex flex-col gap-1 border-t border-outline-variant pt-3">
       <Label component="span" size="medium" className="text-on-surface-variant">
-        What Nemia reads here
+        Instruction
       </Label>
       <Body component="span" size="medium">
         {words === null ? 'Nothing yet' : (title ?? 'NEMIA.md')}
@@ -75,9 +75,6 @@ function Unbound({
 }) {
   return (
     <div data-nemia-unbound className="flex flex-col gap-2">
-      <Body component="span" size="medium">
-        Nemia does not operate this factory.
-      </Body>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           aria-label="Her role here"
@@ -148,7 +145,7 @@ export function NemiaCard({ name, reads = true }: { name: string; reads?: boolea
       ) : error instanceof Error ? (
         <ReadTrouble what="her bindings" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading her bindings…">
+        <Reading label="Reading bindings…">
           <ReadingLines widths={['w-full', 'w-2/3']} />
         </Reading>
       )}

@@ -2,7 +2,7 @@
  * The Proposal door's contract (`ProposalDoor`, `src/proposal/proposal.store.ts`), as walks (`door-walks.ts`, awaited by `walkedOn`):
  * every method's rows, run on the rooted keyspace and on the memory stand-in by `src/proposal/proposal.store.test.ts`. A proposal made
  * is read back at the revision of its record, listed by name in its factory alone, and its factory listed; one written back is at a
- * greater revision, and a list's revision is at least each of its items'. And the door's refusals: a name taken (`Conflict`), one
+ * greater revision, and a list's revision is at least each of its items'. And the door's refusals: a name taken (`AlreadyExists`), one
  * moved that is not there (`NotFound`), one moved from a revision it is no longer at (`Conflict`), one moved by an event its phase refuses
  * (`Conflict`), one moved with no revision (`Invalid`), a name that is no
  * proposal's or no factory's and a proposal that names no namespace (`Invalid`), one the model's `Proposal` refuses (`Invalid`), and one
@@ -217,12 +217,12 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { name: 'implementer-aaaaa', namespace: 'acme', phase: 'waiting', revised: true },
     },
     {
-      name: 'REFUSED: a name taken is Conflict',
+      name: 'REFUSED: a name taken is AlreadyExists',
       walk: async ({ door }) => {
         await settled(door.proposals.create(aProposal('implementer-aaaaa')));
         return acted(door.proposals.create(aProposal('implementer-aaaaa')));
       },
-      says: { refused: 'Conflict' },
+      says: { refused: 'AlreadyExists' },
     },
     {
       name: 'REFUSED: one that names no namespace is Invalid',

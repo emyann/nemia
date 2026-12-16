@@ -23,11 +23,13 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const home = yield* StoreRoot;
   const factory = yield* factoryOrNone(name);
   const fix = `GET /api/factories lists the factories`;
-  if (factory === undefined) return yield* Effect.fail(new NotFound({ message: `There is no factory named ${name}: ${fix}.` }));
+  if (factory === undefined)
+    return yield* Effect.fail(new NotFound({ message: `There is no factory named ${name}: ${fix}.`, details: { kind: 'Factory', name } }));
   if (factory.template === undefined)
     return yield* Effect.fail(
       new NotFound({
         message: `The factory ${name} was not made from a template, so it has none applied: nemia factory adopt ${name} --template <template> takes it over.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'template' }] },
       }),
     );
   const status = yield* (yield* FactoryDoor).status.read(FactoryName.read(name));
@@ -36,6 +38,7 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
     return yield* Effect.fail(
       new NotFound({
         message: `The factory ${name} has no base yet: its template is applied on the next pass of the controller; ask again then.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueNotFound', field: 'template.base' }] },
       }),
     );
   const kept = appliedSourceDir(home, name);
@@ -45,6 +48,7 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
     return yield* Effect.fail(
       new NotFound({
         message: `The template of ${name}, applied at ${status.version}, is not kept, since the template Nemia reads is at another version: nemia factory upgrade ${name} --to <the version the template is at now>, and the next pass keeps it.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueNotFound', field: 'template.source' }] },
       }),
     );
   return { home, name, template: named, version: status.version, digest: status.digest, params: status.params, source, base };
@@ -62,6 +66,7 @@ const appliedChecked = Effect.fn('appliedChecked')(function* (name: string) {
     return yield* Effect.fail(
       new Conflict({
         message: `The source kept for ${name} is at ${object.spec.version ?? 'no version'}, and its base at ${applied.version}: the next pass of the controller, or nemia factory upgrade ${name} --to <version>, puts them back in step.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template.version' }] },
       }),
     );
   return { applied, object };
@@ -88,6 +93,7 @@ export const appliedTemplateTree = Effect.fn('appliedTemplateTree')(function* (n
     return yield* Effect.fail(
       new NotFound({
         message: `The base of ${name} holds no wiring that reads: nemia factory upgrade ${name} --to <version> renders it again.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template.base' }] },
       }),
     );
   return {
@@ -122,6 +128,7 @@ export const appliedTemplateProgram = Effect.fn('appliedTemplateProgram')(functi
     return yield* Effect.fail(
       new NotFound({
         message: `The template of ${name} declares no program named ${program}: GET /api/factories/${name}/template/programs lists them.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueNotFound', field: `template.programs[${program}]` }] },
       }),
     );
   return found;

@@ -1,6 +1,6 @@
 {
   "name": "nemia",
-  "version": "1.81.0",
+  "version": "1.82.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -22,7 +22,11 @@
   "overrides": {
     "recharts": {
       "react-is": "19.3.1"
-    }
+    },
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2",
+    "oxlint": "1.98.0",
+    "@oxlint/plugins": "1.98.0"
   },
   "nemia": {
     "daemon": "apps/api/src/main.ts"
@@ -31,20 +35,20 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test --continue",
-    "typecheck": "turbo run typecheck",
-    "lint": "oxlint && oxfmt --check",
-    "lint:fast": "oxlint -c .oxlintrc.fast.json && oxfmt --check",
+    "check": "vp check",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "lint": "vp check",
     "rules": "node tools/guards/rules.ts",
     "touched": "node tools/touched/touched.ts",
     "api": "node apps/api/src/openapi/overview.ts",
     "api:page": "node apps/api/bin/page.ts",
     "contracts": "node tools/contracts/prove.ts",
-    "format": "oxfmt",
+    "format": "vp check --fix",
     "e2e": "npm run e2e --workspace web --",
     "board:serve": "npm run board:serve --workspace web",
     "board:stop": "npm run board:stop --workspace web",
     "storybook": "npm run storybook --workspace web",
-    "release:check": "npm run typecheck && npm test",
+    "release:check": "npm run check && npm test",
     "prepare": "husky || true",
     "design-system": "npm run produce --workspace design-system --"
   },
@@ -54,21 +58,21 @@
     "@playwright/mcp": "0.0.80",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint-plugin-sonarjs": "4.2.2",
     "husky": "9.1.7",
     "js-yaml": "^4.3.2",
     "knip": "6.48.0",
     "lint-staged": "17.6.0",
-    "oxfmt": "^0.71.0",
-    "oxlint": "^1.86.0",
-    "oxlint-tsgolint": "^7.0.2003",
     "playwright": "1.64.1",
-    "tsrs": "0.20.1-ts7.1.0-beta",
-    "turbo": "^2.10.12"
+    "tsrs": "7.1.0-rc.1",
+    "turbo": "^2.10.12",
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2",
+    "jsonc-parser": "3.3.1"
   },
   "lint-staged": {
-    "*": "oxfmt --no-error-on-unmatched-pattern",
-    "*.{ts,tsx,mts,cts,js,mjs,cjs}": "oxlint -c .oxlintrc.fast.json"
+    "*": "vp fmt --no-error-on-unmatched-pattern",
+    "*.{ts,tsx,mts,cts,js,mjs,cjs}": "vp lint"
   }
 }

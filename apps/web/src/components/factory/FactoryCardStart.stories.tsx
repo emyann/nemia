@@ -65,7 +65,7 @@ export const ReadingTheFactory: Story = {
       <FactoryCardStart entry={entry} onStarted={() => {}} onRefused={() => {}} />
     </Unread>
   ),
-  play: saysReading('Reading the factory…'),
+  play: saysReading('Reading factory…'),
 };
 
 /** A card that names none, the factories it may start in still read. */
@@ -76,7 +76,7 @@ export const ReadingTheFactories: Story = {
       <UnassignedStart entry={entry} onStarted={() => {}} onRefused={() => {}} />
     </Unread>
   ),
-  play: saysReading('Reading the factories…'),
+  play: saysReading('Reading factories…'),
 };
 
 /**
@@ -93,5 +93,5 @@ export const ReadingTheWorkflow: Story = {
       <FactoryCardStart entry={entry} onStarted={() => {}} onRefused={() => {}} />
     </QueryClientProvider>
   ),
-  play: saysReading('Reading the workflow…'),
+  play: saysReading('Reading workflow…'),
 };

@@ -7,8 +7,7 @@
     "test": "test"
   },
   "scripts": {
-    "typecheck": "tsrs --noEmit && tsrs --noEmit -p test",
-    "test": "vitest run ${WF_TEST_SHARD:+--shard=$WF_TEST_SHARD}"
+    "test": "vp test run ${WF_TEST_SHARD:+--shard=$WF_TEST_SHARD}"
   },
   "keywords": [],
   "author": "",
@@ -30,7 +29,7 @@
     "express": "^5.2.1",
     "js-yaml": "^4.3.2",
     "test-kit": "*",
-    "vitest": "5.1.0"
+    "vite-plus": "1.10.0"
   },
   "exports": {
     ".": "./src/runner.ts",

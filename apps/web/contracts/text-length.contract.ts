@@ -45,6 +45,10 @@ const lengthVerdictSpec = spec<(measure: TextMeasure) => TextFit>({
       description: 'A text over its place’s words is said to have too many words, whatever its sentences',
       condition: ({ input: [measure], output }) => measure.words <= (measure.place === 'label' ? 3 : 10) || output === 'tooManyWords',
     },
+    wordsOnlyWhenOver: {
+      description: 'A text is said to have too many words only when it holds more than its place’s words',
+      condition: ({ input: [measure], output }) => output !== 'tooManyWords' || measure.words > (measure.place === 'label' ? 3 : 10),
+    },
   },
 });
 export type LengthVerdict = Implementation<typeof lengthVerdictSpec>;

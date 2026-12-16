@@ -1,13 +1,13 @@
 /**
- * The root's `npm test` runs every package to its end, and `npm run typecheck` checks every package's tests.
+ * The root's `npm test` runs every package to its end, and `npm run check` type-checks every package's tests.
  *
  * Turbo's default, `--continue=never`, interrupts every task still running when one fails, and the runner
  * reports each file it was in the middle of as failed, with no failing test inside it. The package that failed is named
  * only on the summary's `Failed:` line, so without `--continue` a person reads the longest file of another package as
  * the failure.
  *
- * Each file under a package's `test/`, and each `*.test.ts` beside the code in its `src/`, is among the files of a
- * tsconfig its `typecheck` script runs, and a package's Vitest config runs the tests beside its code. A tsconfig that
+ * Each file under a package's `test/`, and each `*.test.ts` beside the code in its `src/`, is among the files of one of the package's
+ * tsconfigs, which `vp check` type-checks it under, and a package's Vitest config runs the tests beside its code. A tsconfig that
  * includes `src` alone typechecks none of its tests: a test that reads a field moved under `config` asserts `undefined`
  * and passes, a harness's refusal handed a fence at a place it no longer reads passes as accepting it, and a test file
  * that declares one type twice goes unseen.
@@ -51,20 +51,20 @@ test("the root's test script lets every package finish when one fails, so a fail
   );
 });
 
-test("every file under each package's test/, and every test beside its code in src/, is in a tsconfig the package's typecheck script runs", () => {
+test("every file under each package's test/, and every test beside its code in src/, is in one of the package's tsconfigs", () => {
   const packages = workspaces().map((dir) => path.join(REPO, dir));
   let seen = 0;
   for (const dir of packages) {
     const testDir = path.join(dir, 'test');
     if (!fs.existsSync(testDir)) continue;
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as { name: string; scripts: Record<string, string> };
-    const checked = new Set(typecheckedBy(dir, pkg.scripts.typecheck ?? ''));
+    const checked = new Set(typecheckedBy(dir));
     const tests = [
       ...(fs.readdirSync(testDir, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(testDir, f)),
       ...testsBeside(dir),
     ];
     const unchecked = tests.filter((f) => !checked.has(f)).map((f) => path.relative(REPO, f));
-    assert.deepEqual(unchecked, [], `${pkg.name}'s typecheck (${pkg.scripts.typecheck}) leaves these out: include them in its tsconfig`);
+    assert.deepEqual(unchecked, [], `${pkg.name}'s tsconfigs leave these out: include them in one, so \`vp check\` type-checks them`);
     seen += tests.length;
   }
   assert.ok(seen > 100, `read ${seen} test files, far fewer than the workspace has`);
@@ -168,13 +168,13 @@ test("every package's Vitest config bounds how many test files run at once, the 
   assert.deepEqual(unbounded(suites), []);
 });
 
-/** Every file the tsconfigs named by a `typecheck` script (`tsrs --noEmit`, `tsrs --noEmit -p <dir or file>`, joined by `&&`) check. */
-function typecheckedBy(dir: string, script: string) {
-  return script.split('&&').flatMap((command) => {
-    const words = command.trim().split(/\s+/);
-    if (words[0] !== 'tsrs') return [];
-    const project = words.includes('-p') ? words[words.indexOf('-p') + 1] : '.';
-    const file = project.endsWith('.json') ? path.join(dir, project) : path.join(dir, project, 'tsconfig.json');
+/** Every file the package's tsconfigs (each `tsconfig.json` under it, outside `node_modules`) hold. */
+function typecheckedBy(dir: string) {
+  const tsconfigs = (fs.readdirSync(dir, { recursive: true }) as string[]).filter(
+    (f) => path.basename(f) === 'tsconfig.json' && !f.split(path.sep).includes('node_modules'),
+  );
+  return tsconfigs.flatMap((name) => {
+    const file = path.join(dir, name);
     const read = configOf(file);
     assert.deepEqual(read.errors, [], `${file} does not parse`);
     return read.fileNames.map((f) => path.resolve(f));

@@ -10,7 +10,7 @@ spec:
   settings:
     localCheck:
       type: string
-      description: "The command that judges the work where github is false, from the workspace's root: the implement step's check runs it on each round's tree, and the landing program on the merged tree. It is the only judge there, so it runs the tests. Where github is true, it judges a round where neither the head nor the base branch declares a CI workflow. The default, carried local-check.ts, runs the repository's lint, typecheck and test scripts by the package manager its --runner names, each where its package.json declares it, leaving out the placeholder test a package manager's init writes, and runs nothing and passes where there is no package.json: it refuses nothing a repository of any kind does not refuse itself. The landing program is handed it inside a single-quoted shell word, so it holds no single quote."
+      description: "The command that judges the work where github is false, from the workspace's root: the implement step's check runs it on each round's tree, and the landing program on the merged tree. It is the only judge there, so it runs the tests. Where github is true, it judges a round where neither the head nor the base branch declares a CI workflow. The default, carried local-check.ts, runs the repository's check (its format, lint and types in one script) and test scripts by the package manager its --runner names, each where its package.json declares it, leaving out the placeholder test a package manager's init writes, and runs nothing and passes where there is no package.json: it refuses nothing a repository of any kind does not refuse itself. The landing program is handed it inside a single-quoted shell word, so it holds no single quote."
       default: node "$WF_CARRIED_FILES/local-check.ts" --runner npm
       group: Checks
     ciCheck:
@@ -43,6 +43,11 @@ spec:
       type: string
       description: "A command of the factory's own that installs the repository's dependencies as the merged tree names them, which the landing program and the ci-watch program run where it refreshes a branch that lacks the base: from the worktree's root, with the merge of the base in progress, after the merge and before landingRefresh, on every refresh, the two sharing one time bound. Without it the refresh runs on what the worktree had installed, the branch's dependencies, or none at all in a scratch worktree where no worktree has the branch checked out. It changes no tracked file, and exits non-zero naming the fix where it cannot: a failed install is refused and the merge taken back, nothing pushed. Read only where github is true and landingRefresh is set. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) installs nothing."
       default: ""
+      group: Landing
+    landingParallel:
+      type: boolean
+      description: "Where the base has no merge queue, whether the landing lands a run whose branch changes no path landingDerives names as soon as its pull request is mergeable and green, without waiting for the landing's one slot and without bringing it up to the base first: runs land side by side, and GitHub's own test of the pull request merged with its base, at the time CI ran, is what judged it. A run that changes a derived path still lands one at a time and is brought up to the base. The risk it takes: two pull requests that each pass alone and break together land both, and base-ci, main's own ci at the merge, fails the second land step after the merge. A pull request GitHub says conflicts is still brought up to the base, which refuses the conflict to a person. Read only where github is true; set it where branch protection does not require a branch to be up to date before merging, since GitHub refuses the merge otherwise. false (the default) lands every run one at a time, each brought up to the base."
+      default: false
       group: Landing
     labelValues:
       type: string

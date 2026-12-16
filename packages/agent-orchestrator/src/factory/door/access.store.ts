@@ -27,11 +27,18 @@ export function accessOf(text: string | undefined, name: string) {
   const where = accessKey(name);
   const fix = `set its mode again with nemia access ${name} record`;
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.` });
+  if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.`, details: { kind: 'Factory', name } });
   const read = Schema.decodeUnknownResult(AccessSchema)(json.value);
   if (Result.isFailure(read)) {
     const { path: at, words } = firstRefusal(AccessSchema, json.value);
-    throw new Invalid({ message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+    throw new Invalid({
+      message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+      details: {
+        kind: 'Factory',
+        name,
+        ...(at.length ? { causes: [{ reason: 'FieldValueInvalid', field: at.join('.') }] } : {}),
+      },
+    });
   }
   return read.success.mode;
 }

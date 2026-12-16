@@ -60,6 +60,7 @@ const keptLine = (factory: string, owner: ResolutionOwner) =>
 const unremovable = (factory: string, owner: ResolutionOwner, what: string) =>
   new Invalid({
     message: `nemia factory resolve: your choices remove ${what}, which no proposal removes: keep it, --ours or --file <path> on its conflict. ${keptLine(factory, owner)}`,
+    details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
   });
 
 /** `read()`, or `Invalid` saying the owner as the choices compose it does not read. */
@@ -69,6 +70,7 @@ function readOrRefused<A>(factory: string, owner: ResolutionOwner, read: () => A
   } catch (err) {
     throw new Invalid({
       message: `nemia factory resolve: the ${owner.kind} ${owner.name} as your choices compose it does not read: ${err instanceof Error ? err.message : String(err)} ${keptLine(factory, owner)}`,
+      details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
     });
   }
 }
@@ -81,6 +83,7 @@ function workflowOf(factory: string, owner: ResolutionOwner, texts: Texts) {
   if (spec.nodes.length === 0)
     throw new Invalid({
       message: `nemia factory resolve: your choices leave the workflow ${owner.name} with no step, and a workflow has one at least: keep a step's file, --ours or --theirs on its conflict. ${keptLine(factory, owner)}`,
+      details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
     });
   return spec;
 }
@@ -191,6 +194,7 @@ export function ownerObjects(
       if ('stillHired' in removed)
         throw new Invalid({
           message: `nemia factory resolve: your choices remove the agent ${owner.name}, which the upgraded wiring still hires into ${removed.stillHired.join(', ')}: keep the agent, --ours or --file <path> on its conflict, or fire its hires, nemia delete hires/<workflow>.<step> -n <workflow>.<step>. ${keptLine(factory, owner)}`,
+          details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
         });
       return [...removed.fire.map(fired), object(undefined)];
     }

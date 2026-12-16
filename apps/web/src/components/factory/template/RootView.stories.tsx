@@ -21,7 +21,7 @@ export const RootUpgrading: Story = {
       width,
     ),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-upgrade="waiting"]')?.textContent).toContain('1 conflict waits'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-upgrade="waiting"]')?.textContent).toContain('1 conflict'));
   },
 };
 

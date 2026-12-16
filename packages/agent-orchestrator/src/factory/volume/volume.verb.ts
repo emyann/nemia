@@ -95,6 +95,7 @@ export const writableRooted = Effect.fn('writableRooted')(function* (volumes: re
       return yield* Effect.fail(
         new Invalid({
           message: `${v.path} is in no git repository, and a writable volume is a repository the factory works on: give it read-only — ${v.path}:ro — or make it a repository first (git init). ${notDone}`,
+          details: { kind: 'Volume', name: v.name ?? v.path, causes: [{ reason: 'FieldValueInvalid', field: 'spec.path' }] },
         }),
       );
   }
@@ -129,6 +130,7 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
     return yield* Effect.fail(
       new Conflict({
         message: `${at} is the repository the factory ${factory.name}'s wiring names for ${wired.join(', ')}: place ${wired.length > 1 ? 'each' : 'it'} on another first — nemia edit factories/${factory.name}, with workflowRepos.${wired[0]} set to another repository. Nothing was ${done}.`,
+        details: { kind: 'Volume', name: at, users: wired },
       }),
     );
   const runs = yield* runsWorkingOn(yield* EngineService, yield* howOf(kept), factory.name, at);
@@ -136,6 +138,7 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
     return yield* Effect.fail(
       new Conflict({
         message: `${at} is the repository ${runs.length > 1 ? 'runs' : 'the run'} ${runs.join(', ')} of the factory ${factory.name} ${runs.length > 1 ? 'work' : 'works'} on, not ended: wait for ${runs.length > 1 ? 'them' : 'it'} to end, or stop ${runs.length > 1 ? 'each' : 'it'} — ${runs.map((r) => `nemia cancel ${r}`).join(', ')} — then again. Nothing was ${done}.`,
+        details: { kind: 'Volume', name: at, users: runs },
       }),
     );
 });
@@ -156,13 +159,38 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
     return Effect.gen(function* () {
       const home = yield* StoreRoot;
       const spelled = volumeOf(textOf(args, 'volume'), process.cwd(), home);
-      if (typeof spelled === 'string') return yield* Effect.fail(new Invalid({ message: spelled }));
+      const given = textOf(args, 'volume');
+      if (typeof spelled === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: spelled,
+            details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.path' }] },
+          }),
+        );
       const claudeMd = switchOf(args, 'claudeMd', 'claudeMd');
-      if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
+      if (typeof claudeMd === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: claudeMd,
+            details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.claudeMd' }] },
+          }),
+        );
       const skills = switchOf(args, 'skills', 'skills');
-      if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
+      if (typeof skills === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: skills,
+            details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.skills' }] },
+          }),
+        );
       const dependencySkills = pathsOf(args);
-      if (typeof dependencySkills === 'string') return yield* Effect.fail(new Invalid({ message: dependencySkills }));
+      if (typeof dependencySkills === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: dependencySkills,
+            details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.dependencySkills' }] },
+          }),
+        );
       const volume: Volume = {
         ...spelled,
         ...(claudeMd === undefined ? {} : { claudeMd }),
@@ -175,8 +203,14 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       const over = factory.volumes.find((v) => path.resolve(v.path) === volume.path);
       if (volume.readOnly && over !== undefined && !over.readOnly) yield* workedOnStill(factory, volume.path, kept, 'changed');
       const refused = volumeRefusal(factory, volume, home, isDirectory);
-      if (refused) return yield* Effect.fail(new Invalid({ message: refused }));
-      yield* cloned(clonesOf([volume]));
+      if (refused)
+        return yield* Effect.fail(
+          new Invalid({
+            message: refused,
+            details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.path' }] },
+          }),
+        );
+      yield* cloned(clonesOf([volume]), name);
       yield* writableRooted([volume], 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
       const { volumes, was } = withVolume(factory, volume);
@@ -225,6 +259,7 @@ export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
         return yield* Effect.fail(
           new NotFound({
             message: `${name} reaches no volume ${at}: ${named.length ? `its volumes are ${named.join(', ')}` : 'it has none'}. Nothing was removed.`,
+            details: { kind: 'Volume', name: spelled },
           }),
         );
       }
@@ -264,11 +299,29 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
     const { factory: name, volume } = args;
     return Effect.gen(function* () {
       const claudeMd = switchOf(args, 'claudeMd', 'claudeMd');
-      if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
+      if (typeof claudeMd === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: claudeMd,
+            details: { kind: 'Volume', name: volume, causes: [{ reason: 'FieldValueInvalid', field: 'spec.claudeMd' }] },
+          }),
+        );
       const skills = switchOf(args, 'skills', 'skills');
-      if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
+      if (typeof skills === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: skills,
+            details: { kind: 'Volume', name: volume, causes: [{ reason: 'FieldValueInvalid', field: 'spec.skills' }] },
+          }),
+        );
       const dependencySkills = pathsOf(args);
-      if (typeof dependencySkills === 'string') return yield* Effect.fail(new Invalid({ message: dependencySkills }));
+      if (typeof dependencySkills === 'string')
+        return yield* Effect.fail(
+          new Invalid({
+            message: dependencySkills,
+            details: { kind: 'Volume', name: volume, causes: [{ reason: 'FieldValueInvalid', field: 'spec.dependencySkills' }] },
+          }),
+        );
       yield* tried(() => refuseName(name, 'volume'));
       const door = yield* FactoryDoor;
       const factory = yield* filedFactory(name, 'volume');
@@ -282,12 +335,14 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
         return yield* Effect.fail(
           new Invalid({
             message: `a write of the volume ${volume} of ${name} sets a switch, and was given neither: claudeMd on|off, skills on|off or dependencySkills, in nemia apply -f volume.yaml -n ${name}. Nothing was changed.`,
+            details: { kind: 'Volume', name: volume, causes: [{ reason: 'FieldValueRequired', field: 'spec.claudeMd' }] },
           }),
         );
       if (switched.kind === 'missing')
         return yield* Effect.fail(
           new NotFound({
             message: `${name} holds no volume named ${volume}: ${named.length ? `its volumes are ${named.map((v) => `${v.name} (${v.path})`).join(', ')}` : 'it has none, and nemia apply of a Volume gives it one'}; nemia get volumes -n ${name} lists them. Nothing was changed.`,
+            details: { kind: 'Volume', name: volume },
           }),
         );
       const { name: _named, ...given } = switched.volume;

@@ -82,6 +82,14 @@ const refusedWith =
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && named.every((n) => (typeof n === 'string' ? err.message.includes(n) : n.test(err.message)));
 
+/** Refused by kind, exit 2, with exactly these `details`: what a client reads, in none of the message's words. */
+const refusedDetails =
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', details: unknown) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+    assert.deepEqual([err._tag, err.exitCode, err.details], [tag, 2, details]);
+    return true;
+  };
+
 /** A repository holding the tests' team as its `workflows/`: `dev`, its agents and skills. */
 function repoWithTeam() {
   const repo = scratch('wf-template-repo-');
@@ -407,7 +415,11 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     assert.equal(fs.existsSync(dir), false);
     assert.throws(
       () => exportTemplate({ dir, from: repoWithTeam(), factory: 'gaps' }),
-      refusedWith('Invalid', /the factory gaps works on [^]*--from /),
+      (err: Error & { details?: unknown }) => {
+        assert.ok(refusedWith('Invalid', /the factory gaps works on [^]*--from /)(err));
+        assert.deepEqual(err.details, { kind: 'Factory', name: 'gaps', causes: [{ reason: 'FieldValueInvalid', field: 'from' }] });
+        return true;
+      },
     );
     assert.equal(fs.existsSync(dir), false);
   });
@@ -426,10 +438,17 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const manifest = path.join(dir, 'nemia.yaml');
     const text = fs.readFileSync(manifest, 'utf8');
     fs.writeFileSync(manifest, text.replace('v1alpha1', 'v2'));
-    assert.throws(() => packTemplate({ dir, cwd }), refusedWith('Invalid', 'was not packed', /\n {2}nemia\.yaml:1:\d+: apiVersion/));
+    assert.throws(() => packTemplate({ dir, cwd }), refusedDetails('Invalid', { kind: 'Template', name: path.basename(dir) }));
     assert.deepEqual(fs.readdirSync(cwd), []);
     fs.writeFileSync(path.join(cwd, 'mine.tgz'), 'mine');
-    assert.throws(() => packTemplate({ dir: path.join(cwd, 'mine.tgz'), cwd }), refusedWith('NotFound', /is no folder/));
+    assert.throws(
+      () => packTemplate({ dir: path.join(cwd, 'mine.tgz'), cwd }),
+      refusedDetails('NotFound', {
+        kind: 'Template',
+        name: 'mine.tgz',
+        causes: [{ reason: 'FieldValueNotFound', field: 'dir' }],
+      }),
+    );
   });
   test('pack refuses a version that names no file where --out names none, and writes nothing in its folder or outside it', () => {
     const dir = exported();
@@ -443,7 +462,11 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
       assert.deepEqual(checkTemplateAt(dir), [], `${version} passes the check`);
       assert.throws(
         () => packTemplate({ dir, cwd }),
-        refusedWith('Invalid', 'names no file', '<name>-<version>.tgz', 'with --out'),
+        refusedDetails('Invalid', {
+          kind: 'Template',
+          name: path.basename(dir),
+          causes: [{ reason: 'FieldValueInvalid', field: 'version' }],
+        }),
         version,
       );
       assert.deepEqual(fs.readdirSync(cwd), [], version);
@@ -454,7 +477,10 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
   });
   test('unpack refuses an archive that is no file, and writes nothing', () => {
     const beside = scratch('wf-template-unpack-');
-    assert.throws(() => unpackTemplate({ archive: path.join(beside, 'none.tgz'), dir: beside }), refusedWith('NotFound', /is no file/));
+    assert.throws(
+      () => unpackTemplate({ archive: path.join(beside, 'none.tgz'), dir: beside }),
+      refusedDetails('NotFound', { kind: 'Template', causes: [{ reason: 'FieldValueNotFound', field: 'archive' }] }),
+    );
     assert.deepEqual(fs.readdirSync(beside), []);
   });
   test('unpack refuses an archive whose entry climbs out of its folder, and writes nothing at all', () => {

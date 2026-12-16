@@ -33,7 +33,7 @@ const GITHUB = {
 const refusal = (p: Promise<unknown>) =>
   p.then(
     (v) => assert.fail(`resolved with ${JSON.stringify(v)}`),
-    (e: { _tag?: string; message: string }) => e,
+    (e: { _tag?: string; message: string; details?: unknown }) => e,
   );
 
 test('a sign-in is asked of the engine with the server alone, and answers a code where the server names no callback port', async () => {
@@ -60,7 +60,7 @@ test('REFUSED: a server the record does not hold is NotFound, and a port another
   writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { github: GITHUB, twin: { ...GITHUB, url: 'https://twin.example/mcp' } });
   const missing = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'gitlab', ROOT)));
   assert.equal(missing._tag, 'NotFound');
-  assert.match(missing.message, /nemia apply -f server\.yaml -n default/);
+  assert.deepEqual(missing.details, { kind: 'McpServer', name: 'gitlab' });
   await runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', ROOT));
   const held = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'twin', ROOT)));
   assert.equal(held._tag, 'Conflict');

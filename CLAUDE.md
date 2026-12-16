@@ -36,7 +36,7 @@ holds what every change needs.
   skill or a workflow file are found by grepping the tests for its path. One package runs by
   `npx turbo run test --force --continue --filter=<package>`, the package by its `name`
   (`agent-orchestrator`, `agent-runtime`, `objects`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
-  declarations, the typecheck and the lint, and pushes the round's commit and waits on the condition `ci`, which sdlc's `ci-watch` program writes from GitHub's `ci` context, which runs on it every
+  declarations and the check (`npm run check`), and pushes the round's commit and waits on the condition `ci`, which sdlc's `ci-watch` program writes from GitHub's `ci` context, which runs on it every
   job the change reaches (`packages/templates/sdlc/workflows/build/implement.md`); the landing runs no suite on GitHub at all: the land step is a wait node (no session, no
   command) that waits on four conditions — `turn`, the landing's one slot, and `landed`, the merge of the pull request `ci` judged, which sdlc's
   `land` program writes (`packages/templates/sdlc/carried/land.ts`); `ci`, which the `ci-watch` program writes from GitHub's `ci` context at the head that
@@ -44,24 +44,26 @@ holds what every change needs.
   still fails its land step — so no step's suite reads the merged tree, and main's own `ci`
   is the last word on it. A failing test is the check's refusal, answered in the next try. Outside a run no check
   follows you: run the whole suite before you commit.
-- `npm run typecheck` — `tsrs --noEmit` per package, over its `src` and its `test/` (the web's `test/e2e/` under its own tsconfig, and the
-  tests of the runtime, the orchestrator and the api each under their package's `test/tsconfig.json`, which leaves the source's
-  `noUncheckedIndexedAccess` off), every tsconfig extending the root `tsconfig.base.json` (`noImplicitReturns`, which asks a value on
-  every path of a function whose type is inferred);
-  `tools/guards/test/suite.test.ts` refuses a test file no typecheck reads. tsrs, the Rust port of TypeScript 7.1's compiler, pinned
-  exactly at the root, is the repository's one compiler, in about a third of the memory tsc 6 took (the seven packages' peaks ~2.3 GB against ~8.3
-  GB, measured 2026-11-02), so runs reaching their checks together no longer run the machine out of it. No file imports `typescript`
-  and no `package.json` lists it (`tools/guards/test/no-typescript.test.ts`): source is read through `tsrs/ast`, `tsrs/sync` or
-  `test-kit/compiler`, and the steps measure with `npx tsrs --noEmit`, the compiler `ci` judges with. The editor's setup is `docs/working-on-nemia.md`, *Editor*.
-- `npm run lint` — oxlint (`.oxlintrc.json`) and `oxfmt --check` (`.oxfmtrc.json`); `npm run format` writes the layout. Every shipped
-  `check:` runs it after the types. A rule turned off, or a line allowed with `oxlint-disable-next-line`, says why beside it. It extends
+- `npm run check` — Vite+'s `vp check` (`vite-plus`, pinned exactly at the root, `vite.config.ts`), the one static check: the format
+  (oxfmt, `.oxfmtrc.json`), the lint (oxlint, `.oxlintrc.json`, which `vite.config.ts` hands it) and the types, in one pass, about
+  10 s and 2 GB for the whole repository. The types are tsrs's, the Rust port of TypeScript 7.1's compiler, through oxlint's type-aware
+  path (`tsrs-lint`, `typeAware` and `typeCheck` in `.oxlintrc.json`): each file it lints is type-checked under its package's tsconfig,
+  the web's `test/e2e/` under its own, and the tests of the runtime, the orchestrator and the api under their package's
+  `test/tsconfig.json`, which leaves the source's `noUncheckedIndexedAccess` off; every tsconfig extends the root `tsconfig.base.json`
+  (`noImplicitReturns`, which asks a value on every path of a function whose type is inferred). A file the lint ignores (the kit, the
+  route tree) is type-checked only where code that is linted uses it. `tools/guards/test/suite.test.ts` refuses a test file no
+  tsconfig holds. No file imports `typescript` and no `package.json` lists it (`tools/guards/test/no-typescript.test.ts`): source is
+  read through `tsrs/ast`, `tsrs/sync` or `test-kit/compiler`, and a step measures one package with `npx tsrs --noEmit`. The editor's
+  setup is `docs/working-on-nemia.md`, *Editor*. `npm run format` (`vp check --fix`) writes the layout and the lint's fixes. Every
+  shipped `check:` runs it. A rule turned off, or a line allowed with `oxlint-disable-next-line`, says why beside it. The lint extends
   `@interfere/landmines`' recommended config, pinned exactly, which holds how a test is written (no double but a watching spy, MSW for
   the network, no fixed sleep, no retry or raised timeout) and refuses a declared return type in source and tests alike: pin a value
   with a typed variable or `satisfies` at its return, and keep a recursive function's type under a disable that says why; no
   `@returns` is asked, since the checker gives the type. Its settings, and the allowlists of `no-fixed-sleep` and `no-flake-masking`
-  with a count for each file, are in `.oxlintrc.json`'s top-level rules, and a count only shrinks.
-  `check:` runs it after the types. A rule turned off, or a line allowed with `oxlint-disable-next-line`, says why beside it. A commit
-  formats and lints its staged files (husky and lint-staged, `.husky/pre-commit`), and `npm run lint:fast` checks the whole tree.
+  with a count for each file, are in `.oxlintrc.json`'s top-level rules, and a count only shrinks. A commit formats and checks its
+  staged files (husky and lint-staged, `.husky/pre-commit`). Vitest is Vite+'s too (`vp test`, which each package's `test` script runs).
+  `npm run typecheck` and `npm run lint` stay only as aliases of it for the runs started before the move, whose checks froze them:
+  they go once those runs have landed.
 - `npm run rules` — the repository-wide rule tests, in about two and a half minutes (`tools/guards/rules.ts`: the guards but their
   boundary tests, and the structure and rule tests each package keeps, each a whole folder read). A change breaks one without touching it, and the tests of the files
   a change touched never run them: CI runs them, and a person runs them before a push.
@@ -122,7 +124,7 @@ Rules. This file and each folder's `CLAUDE.md` hold the facts.
   (`mergeable`, `ci` green at the head, the head holding the base, no result branch left out) with a merge commit whose message is the pull request's title and description, and
   fast-forwarding the checkout where it is clean on the base; with no remote, by merging the result in the repository's own checkout once the local check passes
   on the merged tree (the subject is the first line of the run's brief, the body the result's commit subjects). A person who wants to approve before a landing gates
-  the review (`--gate review`). Where the base has a merge queue (read from GitHub each pass), the program instead adds the run's green pull request to it and writes `landed` Unknown with the entry's place as its `reason` (`Queued`, `Testing`, `Merging`) until GitHub merges it, or False `Ejected` with GitHub's words where it removes the entry; the merge commit and its message are the queue's own, by its merge method (Merge). There `turn` is the slot only for a run whose branch changes a `landingDerives` path; every other run gets it at once (`Parallel`), takes no slot and is not brought up to the base. The factory is upgraded to this sdlc before the queue is turned on in branch protection, since an older land program reads `gh pr merge`'s exit 0 as merged. The program is level-triggered: a pull request already merged reads as landed, and a restart lands nothing twice
+  the review (`--gate review`). Where the base has a merge queue (read from GitHub each pass), the program instead adds the run's green pull request to it and writes `landed` Unknown with the entry's place as its `reason` (`Queued`, `Testing`, `Merging`) until GitHub merges it, or False `Ejected` with GitHub's words where it removes the entry; the merge commit and its message are the queue's own, by its merge method (Merge). There `turn` is the slot only for a run whose branch changes a `landingDerives` path; every other run gets it at once (`Parallel`), takes no slot and is not brought up to the base. With no queue, sdlc's `landingParallel` does the same: a run that changes no derived path and does not conflict is merged once green, behind the base or not, side by side with the others, and `base-ci` judges main after it (the nemia factory sets it, since this repository's protection does not require a branch to be up to date). The factory is upgraded to this sdlc before the queue is turned on in branch protection, since an older land program reads `gh pr merge`'s exit 0 as merged. The program is level-triggered: a pull request already merged reads as landed, and a restart lands nothing twice
   (`packages/templates/test/check-scripts.test.ts` still holds every check to the folder its variable names). Where the branch lacks the base, the program first brings the base into the run's branch, derives the factory's files
   again where it names a refresh (sdlc's `landingRefresh` and `landingDerives`; `packages/templates/sdlc/carried/refresh.ts`) and pushes, before it writes `turn`, even where the merge changed nothing; `ci` then judges that head, which costs one CI run for each such landing, and the merge needs the head to hold the base after a fetch. The landed commit differs from git's plain
   merge of the reviewed head and the base only in the paths `landingDerives` names. This repository's command is `node packages/templates/released.ts
@@ -156,8 +158,9 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   allow reaches (`npx shadcn@latest`, `pnpm dlx`, `bunx --bun`), its one read being the board's pinned `npx shadcn view` the settings
   allow, and `npm test`; intake, which runs no test, `node --test` and `npx turbo run test` besides, while design and
   review keep the checks their notes name and are refused a build on that line (`npx turbo run test *build*`) and a file of the e2e's
-  (`node --test *e2e/*`, the folder: the board's `test/e2e-*.test.ts` stay open). Design and review measure by the compiler and the
-  linter, which the settings allow (`npx tsrs --noEmit`, the compiler `ci` judges with, `npx oxlint`), and deny on that line what would write or watch, the
+  (`node --test *e2e/*`, the folder: the board's `test/e2e-*.test.ts` stay open). Design and review measure by the one check
+  (`npm run check`, `npx vp check`, which the settings allow; `--fix` and `--fix-dangerously`, which write, denied), and by the compiler
+  and the linter alone (`npx tsrs --noEmit`, `npx oxlint`), and deny on that line what would write or watch, the
   compiler's options by their first letters in each case, and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`);
   intake denies both whole.
   The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)

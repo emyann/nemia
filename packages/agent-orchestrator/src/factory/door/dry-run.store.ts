@@ -32,7 +32,7 @@ export function dryRunDoor(door: FactoryDoorShape) {
           listing.map((entry) => {
             const held = factories.get(entry.name);
             if (held === undefined) return entry;
-            return { ...held, file: entry.file, ...('status' in entry ? { status: entry.status } : {}) } as typeof entry;
+            return { ...held, file: entry.file, ...('status' in entry ? { status: entry.status } : {}) };
           }),
         ),
       read: (name) => {

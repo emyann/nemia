@@ -275,7 +275,7 @@ test('applied with no --set, each setting takes its default', () => {
   assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
   assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
   const build = checkOf(tree, 'build', 'implement');
-  assert.ok(build.includes('{ npm run --if-present lint && npm run --if-present typecheck; }'), build);
+  assert.ok(build.includes('{ npm run --if-present check; }'), build);
   for (const workflow of ['build', 'quick'])
     assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels ""; fi && '), `${workflow}/implement labels nothing by default`);
   for (const [workflow, step] of WAYS) {
@@ -354,6 +354,7 @@ test("the factory's landing refresh and local check reach the landing program as
     'unset, each is given empty, which the program takes as no refresh and no install',
   );
   assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\''), plain);
+  assert.ok(plain.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${plain}`);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {
@@ -1015,14 +1016,15 @@ test("Agora's closeout requires what the review read and, on each finding, wheth
   assert.equal(findings?.items?.properties?.missed?.type, 'boolean');
 });
 
-test('review-a-change names what Agora requires a round to say it read and missed, so a review is told what its closeout must say', () => {
+test("Agora's instructions name what a round must say it read, missed and who found, so a review is told what its closeout must say", () => {
   const schema = agoraSchema();
   const findings = schema.properties.findings as { items?: Strict } | undefined;
   const read = schema.properties.read as Strict | undefined;
   assert.ok(findings?.items?.required?.includes('missed') && schema.required.includes('read'), 'missed and read are required');
-  const names = ['read', ...(read?.required ?? []), 'missed'];
-  const skill = fs.readFileSync(path.join(SDLC, 'skills', 'review-a-change', 'SKILL.md'), 'utf8');
-  for (const name of names) assert.ok(skill.includes(`\`${name}\``) || skill.includes(`\`read.${name}\``), `the skill names \`${name}\``);
+  const names = ['read', ...(read?.required ?? []), 'missed', 'by', 'spec-read'];
+  const told = fs.readFileSync(path.join(SDLC, 'agents', 'agora', 'instructions.md'), 'utf8');
+  for (const name of names)
+    assert.ok(told.includes(`\`${name}\``) || told.includes(`\`read.${name}\``), `the instructions name \`${name}\``);
 });
 
 /** The paragraph of a review note that opens with `**Say whether the branch holds the base**`, up to the blank line that ends it. */

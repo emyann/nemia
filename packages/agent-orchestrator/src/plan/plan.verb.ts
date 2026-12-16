@@ -67,7 +67,10 @@ export const startPlan = Effect.fn('startPlan')(function* (opts: { dir: string; 
       Effect.catchCause((cause) => {
         const err = Cause.squash(cause);
         return Effect.fail(
-          new Invalid({ message: `${card.file}: \`workflow: ${card.workflow}\` — ${err instanceof Error ? err.message : String(err)}` }),
+          new Invalid({
+            details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'workflow' }] },
+            message: `${card.file}: \`workflow: ${card.workflow}\` — ${err instanceof Error ? err.message : String(err)}`,
+          }),
         );
       }),
     );

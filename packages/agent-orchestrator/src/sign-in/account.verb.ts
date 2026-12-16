@@ -41,6 +41,7 @@ export const harnessSignIn = Effect.fn('harnessSignIn')(function* (harness: stri
   if (harness === DEFAULT_HARNESS && tokenOriginOf(env, home) === 'given')
     return yield* Effect.fail(
       new Invalid({
+        details: { causes: [{ reason: 'FieldValueInvalid', field: TOKEN_VARIABLE }] },
         message: `the daemon's own environment sets ${TOKEN_VARIABLE}, which ${harness} reads before a sign-in, so a sign-in here would take no effect, and the board does not change the daemon's environment: take it out of the service's environment (its unit or shell), then nemia service restart, then sign in again. A token kept with nemia ${TOKEN_NAME} set is taken away by the sign-in itself.`,
       }),
     );

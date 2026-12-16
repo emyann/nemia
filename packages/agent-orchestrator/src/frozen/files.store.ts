@@ -30,6 +30,7 @@ export function workflowFilesOf(dir: string) {
           message:
             `${full}: ${st.isSymbolicLink() ? 'a symbolic link' : 'neither a file nor a folder'} in ${dir}, a folder a run ` +
             `copies whole for its checks and sessions to read. ${st.isSymbolicLink() ? 'Copy what it points at here in its place' : 'Remove it'}, then start the run again.`,
+          details: { kind: 'Workflow', name: path.basename(dir), causes: [{ reason: 'FieldValueInvalid', field: `files[${relPath}]` }] },
         });
     }
   };

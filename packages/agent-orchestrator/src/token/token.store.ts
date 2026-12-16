@@ -33,12 +33,12 @@ import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
-import { OWNER_USER } from 'objects';
+import { OWNER_USER, type StatusDetails } from 'objects';
 import { SESSION_PAGE_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
 import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import type { TokenRecord } from './token.ts';
 
 /**
@@ -158,24 +158,34 @@ export const sessionSecrets = (home: string) => (name: string, task: string) =>
 function personRefusal(name: string, user: string) {
   if (!PERSON_TOKEN_NAME.test(name))
     return new Invalid({
+      details: {
+        kind: 'User',
+        ...(PERSON_TOKEN_NAME.test(user) ? { name: user } : {}),
+        causes: [{ reason: 'FieldValueInvalid', field: 'name' }],
+      },
       message: `nemia token add takes a name of letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, 63 at most, and \`${name}\` is not one: name it for where it is used, as nemia token add laptop --user owner.`,
     });
   if (!PERSON_TOKEN_NAME.test(user))
     return new Invalid({
+      details: { kind: 'User', causes: [{ reason: 'FieldValueInvalid', field: 'user' }] },
       message: `nemia token add --user takes the user's name, of letters, digits, \`.\`, \`_\` or \`-\` (a user takes no \`:\`), and \`${user}\` is not one: nemia token add <name> --user <user>, as nemia token add ops --user operator.`,
     });
   return undefined;
 }
 
-/** The refusal of a standing token minted under a name taken. */
-const nameTaken = (name: string) =>
-  new Conflict({
+/** The refusal of a standing token minted under a name taken, by the user it was to sign in. */
+const nameTaken = (name: string, user: string) =>
+  new AlreadyExists({
+    details: { kind: 'User', name: user, causes: [{ reason: 'FieldValueDuplicate', field: `tokens[${name}]` }] },
     message: `a token named ${name} is already kept: name this one otherwise, or nemia token rm ${name} first, which refuses the old one from then on.`,
   });
 
-/** A write raced by another, as a refusal. */
-const raced = (err: KeyRefused) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+/** A write raced by another, as a refusal: `details` name the User a standing token's write is about, and are empty for a session token. */
+const raced = (details: StatusDetails) => (err: KeyRefused) =>
+  new Conflict({
+    message: `${err.key} was written by another while it was written here: run again.`,
+    details,
+  }) satisfies Refusal as Refusal;
 
 /** A session token's row as a read selects it. */
 type SessionRow = {
@@ -316,7 +326,7 @@ const mintedUnder = (
           return { token, name };
         }),
       )
-      .pipe(Effect.mapError(raced));
+      .pipe(Effect.mapError(raced({ kind: 'User', name: user })));
   });
 
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
@@ -326,7 +336,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
       Effect.gen(function* () {
         const keyspace = yield* open;
         const token = yield* fromThrow(() => derivedToken(home, record.task));
-        yield* keyspace.within((tx) => sessionInserted(tx, tokenDigest(token), record)).pipe(Effect.mapError(raced));
+        yield* keyspace.within((tx) => sessionInserted(tx, tokenDigest(token), record)).pipe(Effect.mapError(raced({})));
         return token;
       }),
     read: (token) =>
@@ -359,7 +369,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
               return removed;
             }),
           )
-          .pipe(Effect.mapError(raced));
+          .pipe(Effect.mapError(raced({})));
       }),
   }) satisfies TokenDoorShape['tokens'];
 
@@ -379,7 +389,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
           const bad = personRefusal(name, user);
           if (bad !== undefined) return yield* bad;
           const minted = yield* mintedUnder(open, (taken) => (taken.has(name) ? undefined : name), user, mintedBy, now, expiresAt);
-          if ('taken' in minted) return yield* nameTaken(name);
+          if ('taken' in minted) return yield* nameTaken(name, user);
           return minted.token;
         }),
       mintFree: (name, user, mintedBy, now = new Date()) =>
@@ -398,7 +408,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
             mintedBy,
             now,
           );
-          if ('taken' in minted) return yield* nameTaken(name);
+          if ('taken' in minted) return yield* nameTaken(name, user);
           return minted;
         }),
       read: (digest) =>
@@ -419,7 +429,10 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
         }),
       revoke: (name) =>
         Effect.gen(function* () {
-          const missing = new NotFound({ message: `no token named ${name} is kept: nemia token ls lists the names of those that are.` });
+          const missing = new NotFound({
+            message: `no token named ${name} is kept: nemia token ls lists the names of those that are.`,
+            details: { kind: 'User', causes: [{ reason: 'FieldValueNotFound', field: `tokens[${name}]` }] },
+          });
           const keyspace = yield* held;
           if (keyspace === undefined) return yield* missing;
           const found = yield* keyspace
@@ -433,7 +446,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
                 return one;
               }),
             )
-            .pipe(Effect.mapError(raced));
+            .pipe(Effect.mapError(raced({ kind: 'User' })));
           if (found === undefined) return yield* missing;
           return standingFrom(found);
         }),

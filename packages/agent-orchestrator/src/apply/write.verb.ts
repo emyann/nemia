@@ -19,7 +19,7 @@ import {
   type RoleBindingSpec,
   type RoleSpec,
   type SkillSpec,
-  type WorkflowSpec,
+  type WorkflowWriteSpec,
 } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -31,7 +31,7 @@ import { AgentDoor, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { workflowDirAt, workflowPageOf } from '../folder/folder.store.ts';
-import { stepDraftOf } from '../propose/index.ts';
+import { nodeDraftOf } from '../propose/index.ts';
 import { definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { FactoryDoor, filedFactory } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
@@ -146,14 +146,14 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
       yield* door.remove(dir, yield* digestNow(place, factory, object), [], places);
       return uncounted(object);
     }
-    const spec = object.spec as WorkflowSpec;
+    const spec = object.spec as WorkflowWriteSpec;
     const page = workflowPageOf(dir, spec);
     yield* agentsFoundIn(
       against,
       door.write(
         dir,
         {
-          steps: spec.nodes.map(stepDraftOf),
+          steps: spec.nodes.map(nodeDraftOf),
           ...(page !== undefined && { page }),
           ...(spec.files !== undefined && { files: spec.files, whole: true }),
         },
@@ -235,7 +235,10 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
     const ref = spec ?? refOf(object.metadata.name);
     if (ref === undefined)
       return yield* Effect.fail(
-        new Invalid({ message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.` }),
+        new Invalid({
+          details: { kind: 'LibraryAdd', name: object.metadata.name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+          message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.`,
+        }),
       );
     yield* writeLibraryAdd(home, factory, verbOf(object) === 'delete' ? 'remove' : 'add', ref);
     return uncounted(object);

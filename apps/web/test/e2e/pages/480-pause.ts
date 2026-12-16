@@ -137,9 +137,7 @@ export default {
       await opened(page, 'running');
       await headed(page, 'Running');
       await expectVisible(
-        popover
-          .locator('[data-pause-line]')
-          .getByText(/^Pause all factories: nothing new starts, and each working session stops when its current tool call ends/),
+        popover.locator('[data-pause-line]').getByText(/^Pause all factories: nothing new starts; sessions stop after their tool call/),
         "its popover says what pausing does, to all factories: each session stops at its tool call's end",
       );
       await expectTexts(
@@ -149,7 +147,7 @@ export default {
       );
 
       await popover.getByRole('button', { name: 'Pause…' }).click();
-      await expectVisible(popover.getByText('Pause all factories', { exact: true }), 'Pause… asks why first');
+      await expectVisible(popover.getByRole('heading', { name: 'Pause', exact: true }), 'Pause… asks why first');
       if (fs.existsSync(file)) throw new Refused(`nothing is put while it asks why — ${file} is there`);
       await popover.locator('[data-pause-why] input').fill(WHY);
       await settled(page);
@@ -178,7 +176,7 @@ export default {
           .locator('[data-pause-line]')
           .getByText(
             new RegExp(
-              `^Pausing: ${sessions} sessions? finishing a tool call, cut in (?:8|9|10)m — paused since .+ by ${put.by}: ${WHY}\\. Nothing new starts, and each working session stops when its current tool call ends`,
+              `^Pausing: ${sessions} sessions? finishing a tool call, cut in (?:8|9|10)m — paused since .+ by ${put.by}: ${WHY}\\. Nothing new starts; sessions stop after their tool call`,
             ),
           ),
         'its popover says how many sessions finish a tool call, when they are cut, since when, by whom and why',
@@ -229,10 +227,7 @@ export default {
       );
       await expectTexts(
         popover.locator('[data-pause-held] li'),
-        [
-          `${GATED.id}'s ship has signed off, and its check waits on the resume`,
-          `${FAKE.id}'s ${FAKE.refused} has signed off, and its check waits on the resume`,
-        ],
+        [`${GATED.id}'s ship: check held until resume`, `${FAKE.id}'s ${FAKE.refused}: check held until resume`],
         'and each check it holds',
       );
       await page.keyboard.press('Escape');

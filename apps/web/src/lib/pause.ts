@@ -11,17 +11,16 @@
 import type { Finishing, Interrupt, Parked, Pause, Paused, PauseHeld } from './api/pause.ts';
 import { durationWords } from './duration.ts';
 import { clockWord } from './quota.ts';
-import { troubleOf } from './api/read.ts';
+import { troubleLine } from './api/read.ts';
 
 /** What a timed pause does, the package's words: each working session stops at its call's end, cut once the timeout passes. */
-export const PAUSE_PARKS =
-  'nothing new starts, and each working session stops when its current tool call ends, cut once the timeout passes';
+export const PAUSE_PARKS = 'nothing new starts; sessions stop after their tool call';
 
 /** What a pause at once does (its timeout 0, the board's Stop now), the package's words: each working session is cut at once and parks. */
-const PAUSE_CUTS = 'nothing new starts, and each working session is cut at once and parks';
+const PAUSE_CUTS = 'nothing new starts; sessions are cut now and park';
 
 /** What a pause with no timeout does (a restart's take-over), the package's words: each working session runs on. */
-const PAUSE_RUNS_ON = 'nothing new starts, and each working session runs on to its end';
+const PAUSE_RUNS_ON = 'nothing new starts; sessions run to their end';
 
 /**
  * What `pause` does, as the package says it: `PAUSE_CUTS` under a timeout of 0, `PAUSE_PARKS` under another,
@@ -117,7 +116,7 @@ const pausingHead = ({ pause, finishing }: Paused & { pause: Pause }, now: Date)
 export const interruptSentence = ({ run, step, kind }: Interrupt) => `${run}: ${step}'s ${kind}`;
 
 /** A check the pause holds, in a sentence: whose, and that its check waits on the resume. */
-const heldSentence = ({ run, step }: PauseHeld) => `${run}'s ${step} has signed off, and its check waits on the resume`;
+const heldSentence = ({ run, step }: PauseHeld) => `${run}'s ${step}: check held until resume`;
 
 /** How many checks the pause holds back: `, 2 checks held`, or nothing for none. */
 const heldCount = ({ held }: Paused) => {
@@ -140,9 +139,7 @@ export function pauseWords(paused: Paused | undefined, error: Error | null, now:
     held: (paused?.held ?? []).map(heldSentence),
   };
   if (!paused) {
-    const line = error
-      ? `Whether all factories are paused could not be read: ${troubleOf(error).words}`
-      : 'Reading whether all factories are paused.';
+    const line = error ? troubleLine('the pause', error) : 'Reading pause…';
     return { state: 'reading', text: null, label: 'The pause of all factories, not read', line, ...lists } satisfies PauseWords;
   }
   if (!paused.pause) {

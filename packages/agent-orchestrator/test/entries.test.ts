@@ -95,6 +95,8 @@ const PINNED: Record<string, string[]> = {
     'proposalsList',
     'proposalsListed',
     'proposeProgram',
+    'saveApprovedFor',
+    'saveProgram',
     'undoProgram',
     'SESSION_TOKEN',
     'TokenDoor',

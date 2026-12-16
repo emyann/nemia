@@ -5,7 +5,7 @@ consumes: spec
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 24
-tally: findings, findings.kind=placement, findings.missed, findings.rule=*, workedOut.topic=*
+tally: findings, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
 loop: implement
 rounds: 5
 ---

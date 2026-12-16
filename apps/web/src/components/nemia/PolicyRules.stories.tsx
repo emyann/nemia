@@ -63,5 +63,35 @@ export const ReadingHerRules: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading her rules…'),
+  play: saysReading('Reading rules…'),
+};
+
+/** A narrow column (360 px): the rules stack and nothing scrolls sideways. */
+export const Narrow: Story = {
+  ...Proposed,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** A wide window: the rules keep their own width. */
+export const Wide: Story = {
+  ...Proposed,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1100 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-auto-rules]')).not.toBeNull();
+  },
 };

@@ -21,7 +21,7 @@ import {
   retriesDue,
   retryable,
   retryLines,
-  retryRefusal,
+  retryRefusal as retryRefused,
   retrySection,
   roundAsk,
   runReady,
@@ -38,6 +38,9 @@ import type { Closeout } from '../src/closeout/closeout.ts';
 import type { OutputSchema, StepSpec } from '../src/workflow.ts';
 import { aRead, listing, names, phases, run, step, STEPS } from './assessed.ts';
 import type { RetryAsk, RetryHow } from '../src/retry/retry-ask.ts';
+
+/** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
+const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
 
 /** `plan → implement → review`, as dev-planned is. */
 const PLANNED: StepSpec[] = [step('plan'), step('implement', ['plan']), step('review', ['implement'])];
@@ -606,7 +609,7 @@ describe('REFUSED at a gate, pass after pass: a wordless ask for the next try is
 describe("roundAsk at a gate: a round of a loop at its gate is a person's word, not `nemia retry --round`'s", () => {
   const r = run({ implement: 't1', review: 't2', ship: null }, { gates: ['review'] });
   let both!: (id: string) => TaskPhase;
-  let answer!: { step: string; round: number; budget?: number } | { refusal: string };
+  let answer!: { step: string; round: number; budget?: number } | { refusal: string; cause: string; field?: string };
   beforeAll(() => {
     both = phases({ t1: 'succeeded', t2: 'succeeded' });
     answer = roundAsk(looped, r, 'review', both, handed, asked);
@@ -625,9 +628,11 @@ describe("roundAsk at a gate: a round of a loop at its gate is a person's word, 
   const handed = (name: string) =>
     name === 'review' ? { outcome: 'done' as const, summary: 's', artifacts: [], output: { again: false } } : signedDone();
   test('REFUSED: the round has ended, and waits at its gate for an approval or a send-back', () => {
-    assert.deepEqual(Object.keys(answer), ['refusal']);
+    assert.ok('refusal' in answer);
+    assert.equal(answer.cause, 'NotWaiting');
+    assert.equal(answer.field, 'steps[review]');
     names(
-      (answer as { refusal: string }).refusal,
+      answer.refusal,
       '(`again: false`)',
       'waits at its gate',
       'nemia approve r-1 review',

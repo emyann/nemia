@@ -5,10 +5,10 @@ import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
 /** The composer's words while she is down. */
-const WAITING = 'Write now; she reads it when she is up';
+const WAITING = 'Write now; she reads it later';
 
 /** The composer's words while she rests. */
-const WAKES = 'Write to her; your message wakes her';
+const WAKES = 'Write to wake her';
 
 /** Her session cannot start: the band says why in the keeper's words, and what the person writes waits for her in the outbox. */
 async function expectDown(page: Parameters<PageSpec['expect']>[0], words: string) {
@@ -17,7 +17,7 @@ async function expectDown(page: Parameters<PageSpec['expect']>[0], words: string
   await expectVisible(band, 'the panel says she cannot start');
   if ((await band.getAttribute('role')) !== 'alert') throw new Refused('and says it as an alarm: the keeper failed');
   const said = (await band.textContent()) ?? '';
-  if (!said.includes('Your factories still tick; gates still come to you. What you write waits for her.'))
+  if (!said.includes('What you write waits for her.'))
     throw new Refused(`it says what still runs without her — it says ${JSON.stringify(said)}`);
   if (!said.includes(words)) throw new Refused(`and why she cannot start (${words}) — it says ${JSON.stringify(said)}`);
   const placeholder = await chatFieldOf(page).getAttribute('placeholder');

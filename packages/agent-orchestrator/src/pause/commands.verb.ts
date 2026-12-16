@@ -30,7 +30,7 @@ type PauseAnswer = { pause: Pause } | PausedNow;
 const pauseBy = Effect.fnUntraced(function* (input: PauseInput, home: string) {
   const { actor, ...written } = input;
   const wrong = pauseRefusal(written);
-  if (wrong !== null) return yield* Effect.fail(new Invalid({ message: wrong }));
+  if (wrong !== null) return yield* Effect.fail(new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid' }] } }));
   const said = { why: saidOf(written, 'why'), by: saidOf(written, 'by'), ...(actor ? { actor } : {}) };
   if (input.now !== true) return { pause: yield* pauseParked(said, input.timeout, home) } satisfies PauseAnswer;
   return (yield* pauseNow(said)) satisfies PauseAnswer;

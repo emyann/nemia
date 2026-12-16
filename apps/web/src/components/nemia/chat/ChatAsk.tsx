@@ -43,7 +43,7 @@ export const askTag = (ask: Ask) => {
     state === 'answered'
       ? { words: ask.kind === 'proposal' ? 'Proposed' : 'Answered', hue: 'grey' }
       : state === 'cut'
-        ? { words: 'Closed', hue: 'grey', title: 'She stopped waiting for this answer. Write to her if it still matters.' }
+        ? { words: 'Closed', hue: 'grey', title: 'She stopped waiting. Write to her if it matters.' }
         : ask.kind === 'proposal'
           ? { words: 'Proposes', hue: 'yours' }
           : { words: ask.kind === 'permission' ? 'Asks to run' : ASKING, hue: 'yours' }

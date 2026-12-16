@@ -79,6 +79,10 @@ const run = <A, E>(program: Effect.Effect<A, E, Needs>) =>
     ENV,
   )(engineOf(engine().layer), program);
 
+/** The first cause a refusal's details give: why, and the key it is about. */
+const causeOf = (refusal: { details?: unknown }) =>
+  (refusal.details as { causes?: { reason: string; field?: string }[] } | undefined)?.causes?.[0];
+
 /** What `program` was refused with, which must be a refusal. */
 const refusedBy = async (program: Effect.Effect<unknown, unknown, Needs>) => {
   try {
@@ -121,12 +125,16 @@ test('a fix is refused, nothing filed, where an answer is left out, no place dec
   const left = await refusedBy(startFix({ need: 'identity', answers: { name: 'Lin' } }));
   assert.ok(left instanceof Invalid);
   assert.equal(left.exitCode, 2);
+  assert.equal(causeOf(left)?.reason, 'FieldValueInvalid');
   const none = await refusedBy(startFix({ need: 'nothing' }));
   assert.ok(none instanceof NotFound);
+  assert.deepEqual(causeOf(none), { reason: 'FieldValueNotFound', field: 'need' });
   const index = await refusedBy(startFix({ need: 'identity', index: 3, answers: { name: 'Lin', email: 'a@b' } }));
   assert.ok(index instanceof Invalid);
+  assert.deepEqual(causeOf(index), { reason: 'FieldValueInvalid', field: 'index' });
   const halfNamed = await refusedBy(startFix({ need: 'identity', factory: 'acme' }));
   assert.ok(halfNamed instanceof Invalid);
+  assert.deepEqual(causeOf(halfNamed), { reason: 'FieldValueNotFound', field: 'need' });
   assert.ok((await refusedBy(fixOf('fix-none'))) instanceof NotFound);
   assert.deepEqual(engine().filings, []);
 });

@@ -7,7 +7,7 @@ import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
 
 /** What the mark means, on hover. */
-const WIDENS_TITLE = 'An object it changes reaches further than it did: read each change before approving it.';
+const WIDENS_TITLE = 'Widens access. Read each change before approving.';
 
 /**
  * The mark of a change that widens access: a shield and WIDENS after a hairline, yellow while the proposal waits on the person and

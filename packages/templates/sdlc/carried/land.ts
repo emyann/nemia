@@ -1,6 +1,7 @@
 /**
  * `node land.ts --github <true|false> --check <name> [--refresh <cmd>] [--derives <paths>] [--install <cmd>] [--local-check <cmd>]
- * [--once]` — sdlc's landing program, the long-lived process (`programs/land/program.yaml`) that lands the factory's runs one at a time,
+ * [--parallel <true|false>] [--once]` — sdlc's landing program, the long-lived process (`programs/land/program.yaml`) that lands
+ * the factory's runs one at a time,
  * outside any session, and writes the conditions the land steps of `build` and `quick` wait on. A land step is a wait node: it runs no
  * session, and passes once `turn`, `ci`, `landed` and `base-ci` are each written True for its try (`landed` alone with no remote).
  *
@@ -10,7 +11,9 @@
  *   the base is merged into the head first (`refresh.ts`, the factory's `--install` and command run where it names them) and pushed, so
  *   `ci` judges the very tree that lands. Where the base has a merge queue, only a run whose branch changes a path `--derives` names takes
  *   the slot, since GitHub builds the merge group itself and nothing can derive a file inside it; every other run is given the turn at
- *   once, True with the reason `Parallel`, takes no slot and is not brought up to the base.
+ *   once, True with the reason `Parallel`, takes no slot and is not brought up to the base. Where the factory lands side by side
+ *   (`--parallel true`, its `landingParallel`) on a base with no queue, the same holds for a run whose branch changes no derived path and
+ *   whose pull request GitHub does not say conflicts: it takes no slot and is not brought up to the base.
  * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `mergeQueue`), the
  *   run's own green pull request is added to it (`enqueuePullRequest`, at its head, once for the try), and `landed` waits, Unknown, with
  *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it; an entry GitHub removes unmerged is False,
@@ -18,7 +21,9 @@
  *   Where the base has no queue, the run's own pull request is merged with a merge commit at its head, `gh pr merge --merge
  *   --match-head-commit`, its title and description the message, then the repository's checkout fast-forwarded where it is clean on the
  *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, holding the base after a fetch and leaving
- *   no result branch out is merged. A base that moved after the turn is merged into the head again, as at the turn, and pushed; `landed`
+ *   no result branch out is merged; under `--parallel true`, one that changes no derived path and does not conflict is merged whether it
+ *   holds the base or not, as GitHub tested it merged with the base when ci ran, and `base-ci` judges main after it. A base that moved
+ *   after the turn is merged into the head again, as at the turn, and pushed; `landed`
  *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, and is False only on a red `ci` there,
  *   a refresh that refuses, or what a person answers.
  * - **`landed`** with no remote (`localWrite`): the repository's own checkout, clean on the base, takes every result branch of the run in
@@ -146,7 +151,15 @@ const QUEUED_REASONS: readonly string[] = ['Queued', 'Testing', 'Merging', 'Unme
 const personal = (message: string, reason: Reason) => ({ status: 'False' as const, message, unblock: 'person' as const, reason });
 
 /** What the program was started with. */
-type Given = { github: boolean; check: string; refresh: string; derives: string; install: string; localCheck: string };
+type Given = {
+  github: boolean;
+  check: string;
+  refresh: string;
+  derives: string;
+  install: string;
+  localCheck: string;
+  parallel: boolean;
+};
 
 /** The most seconds between two full passes; `WF_LAND_SECONDS` sets it. */
 const BACKSTOP_SECONDS = 30;
@@ -301,16 +314,49 @@ function readGithub(served: ServedRun, given: Given, holder: string | undefined)
 /**
  * What the program reads of the run's pull request for `turn` beyond `readGithub`: whether the base has a merge queue, whether the
  * run's branch changes a path the factory derives (asked only where it has one), and whether a head that takes the slot lacks the base.
+ * Under `landingParallel` a run that derives nothing takes no slot, as under a merge queue, but a conflicting head still takes it, so its
+ * refresh refuses the conflict to a person rather than leave it waiting on a merge GitHub cannot make.
  * @param r What the pass read of the run's pull request.
  * @param given What the program was started with.
  */
 function turnFacts(r: ReturnType<typeof readGithub>, given: Given) {
   const open = r.pr !== undefined && (r.found.pull === 'open' || r.found.pull === 'conflicting');
-  const queue = open ? queueOf(r.pr!.number).queue !== 'none' : false;
-  const mine = r.pr && r.named.find((it) => it.branch === r.pr!.headRefName);
-  const derives = queue && mine !== undefined && derivesOf(r.onto, mine.tip, given.derives);
+  const merging = open ? queueOf(r.pr!.number).queue !== 'none' : false;
+  const queue = merging || (given.parallel && open && r.found.pull !== 'conflicting');
+  const derives = queue && derivesNamed(r, given);
   const lacks = (!queue || derives) && r.ours && r.pr !== undefined && lacksBase(r.onto, r.pr.headRefOid, retryLine(r.id));
-  return { queue, derives, lacks };
+  return { queue, merging, derives, lacks };
+}
+
+/**
+ * Whether the run's head lands as it is, never brought up to the base: a base with a merge queue tests it there, a run that lands side by
+ * side was tested merged with the base, and any other head holds the base after a fetch.
+ * @param r What the pass read of the run's pull request, its own open one.
+ * @param given What the program was started with.
+ * @param queued The base has a merge queue.
+ */
+function landsAsIs(r: ReturnType<typeof readGithub>, given: Given, queued: boolean) {
+  return queued || besideOthers(r, given) || !lacksBase(r.onto, r.pr!.headRefOid, retryLine(r.id));
+}
+
+/**
+ * Whether the run lands side by side (`landingParallel`): its pull request open, not conflicting, and its branch changing no derived
+ * path, so it is merged as GitHub tested it merged with the base, behind the base or not.
+ * @param r What the pass read of the run's pull request.
+ * @param given What the program was started with.
+ */
+function besideOthers(r: ReturnType<typeof readGithub>, given: Given) {
+  return given.parallel && r.found.pull === 'open' && !derivesNamed(r, given);
+}
+
+/**
+ * Whether the run's branch changes a path the factory derives, since it forked from the base.
+ * @param r What the pass read of the run's pull request.
+ * @param given What the program was started with.
+ */
+function derivesNamed(r: ReturnType<typeof readGithub>, given: Given) {
+  const mine = r.pr && r.named.find((it) => it.branch === r.pr!.headRefName);
+  return mine !== undefined && derivesOf(r.onto, mine.tip, given.derives);
 }
 
 /**
@@ -319,12 +365,14 @@ function turnFacts(r: ReturnType<typeof readGithub>, given: Given) {
  * @param r What the pass read of the run's pull request.
  * @param queue The base has a merge queue.
  */
-function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGithub>, queue: boolean) {
+function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGithub>, queue: boolean, merging = queue) {
   if (act === 'parallel')
     return {
       status: 'True' as const,
       reason: 'Parallel' as const,
-      message: `the landing's turn, with no slot: \`${r.onto}\` has a merge queue, which tests #${r.pr?.number} on \`${r.onto}\` and the pull requests ahead of it, and its branch changes no path the factory derives`,
+      message: merging
+        ? `the landing's turn, with no slot: \`${r.onto}\` has a merge queue, which tests #${r.pr?.number} on \`${r.onto}\` and the pull requests ahead of it, and its branch changes no path the factory derives`
+        : `the landing's turn, with no slot: the factory lands side by side (\`landingParallel\`), #${r.pr?.number} is merged once it is mergeable and green, and its branch changes no path the factory derives`,
     };
   if (act === 'wait')
     return {
@@ -347,7 +395,7 @@ function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGi
 /** The turn: what the program does for `turn`, and the condition it writes for it. */
 function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: string | undefined, due: boolean) {
   const r = readGithub(served, given, holder);
-  const { queue, derives, lacks } = turnFacts(r, given);
+  const { queue, merging, derives, lacks } = turnFacts(r, given);
   const act = turnWrite({
     due,
     decided: decidedIn(waiting),
@@ -359,7 +407,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     derives,
   });
   if (act === 'nothing') return undefined;
-  if (act === 'pass' || act === 'parallel' || act === 'wait') return turnSaid(act, r, queue);
+  if (act === 'pass' || act === 'parallel' || act === 'wait') return turnSaid(act, r, queue, merging);
   if (act === 'refuse')
     return personal(
       `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
@@ -558,7 +606,7 @@ function readLanded(served: ServedRun, given: Given, waiting: ServedCheck) {
   const judge = pr !== undefined && !merged && r.ours && left.length === 0;
   const q = queueOfOpen(r);
   const enqueued = waiting.condition?.status === 'Unknown' && QUEUED_REASONS.includes(waiting.condition.reason ?? '');
-  const current = !judge || q.queue !== 'none' || !lacksBase(r.onto, pr.headRefOid, retryLine(r.id));
+  const current = !judge || landsAsIs(r, given, q.queue !== 'none');
   const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge', cancelled: false };
   return { r, head, left, mergeable, pushing, ci, current, q, enqueued };
 }
@@ -842,6 +890,7 @@ function givenOf(argv: readonly string[]) {
       derives: { type: 'string' },
       install: { type: 'string' },
       'local-check': { type: 'string' },
+      parallel: { type: 'string' },
       once: { type: 'boolean' },
     },
     strict: true,
@@ -850,6 +899,8 @@ function givenOf(argv: readonly string[]) {
     throw new Refusal("give `--github true` or `--github false` (the factory's `github`)");
   if (values.github === 'true' && !values.check)
     throw new Refusal("give the CI context branch protection requires, `--check <name>` (the factory's `ciCheck`)");
+  if (values.parallel !== undefined && values.parallel !== 'true' && values.parallel !== 'false')
+    throw new Refusal("give `--parallel true` or `--parallel false` (the factory's `landingParallel`), or leave it out for false");
   return {
     given: {
       github: values.github === 'true',
@@ -858,6 +909,7 @@ function givenOf(argv: readonly string[]) {
       derives: (values.derives ?? '').trim(),
       install: (values.install ?? '').trim(),
       localCheck: (values['local-check'] ?? '').trim(),
+      parallel: values.parallel === 'true',
     } satisfies Given,
     once: values.once === true,
   };

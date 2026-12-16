@@ -32,34 +32,37 @@ const forgot = (more: Partial<Forgot> & Pick<Forgot, 'kind'>) => ({
   ...more,
 });
 
-/** The kind and the words of what the api throws of `data`, or null. */
-const thrown = (refusal: { _tag: string; message: string } | null | undefined) =>
-  refusal && { tag: refusal._tag, message: refusal.message };
+/** The class and the details of what the api throws of `data`, or null: the run it names and why, never the words. */
+const thrown = (refusal: { _tag: string; details?: unknown } | null | undefined) =>
+  refusal && { tag: refusal._tag, details: refusal.details };
 
-test('REFUSED on the api (`refuses`): a removal that removed nothing is thrown in forget’s words — refused and held a Conflict, missing a NotFound', () => {
+test('REFUSED on the api (`refuses`): a removal that removed nothing is thrown naming its run and why — refused and held a Conflict, missing a NotFound', () => {
   const rmRefusal = (f: Forgot) => thrown(forgetRefusal(f));
   const refused = forgot({ kind: 'refused', refusal: 'r-1 has a task in flight: nemia cancel r-1 first.' });
-  assert.deepEqual(rmRefusal(refused), { tag: 'Conflict', message: 'r-1 has a task in flight: nemia cancel r-1 first.' });
+  assert.deepEqual(rmRefusal(refused), { tag: 'Conflict', details: { kind: 'Run', name: 'r-1', causes: [{ reason: 'InFlight' }] } });
   const held = forgot({ kind: 'held', left: [{ path: '/w/r-1/implement', heldBy: 'in use' }], removed: ['/w/r-1/plan'] });
-  assert.deepEqual(rmRefusal(held), { tag: 'Conflict', message: notForgottenLine({ ...held, kind: 'held' }) });
+  assert.deepEqual(rmRefusal(held), {
+    tag: 'Conflict',
+    details: { kind: 'Run', name: 'r-1', causes: [{ reason: 'InUse' }], users: ['in use'] },
+  });
   assert.match(notForgottenLine({ ...held, kind: 'held' }), /^r-1 {2}not forgotten:.*nemia delete runs\/r-1 again then\.$/);
   const missing = forgot({ kind: 'missing', files: ['runs/r-1.asks'] });
-  assert.deepEqual(rmRefusal(missing), { tag: 'NotFound', message: notForgottenLine({ ...missing, kind: 'missing' }) });
+  assert.deepEqual(rmRefusal(missing), { tag: 'NotFound', details: { kind: 'Run', name: 'r-1' } });
   assert.equal(rmRefusal(forgot({ kind: 'forgotten' })), null);
 });
 
 /** What `prune` answers of one run, with nothing found but what `more` says. */
 const pruning = (more: Partial<Pruning> & Pick<Pruning, 'kind'>) => ({ id: 'r-1', worktrees: [], left: [], ...more });
 
-test('REFUSED on the api (`refuses`): a prune that removed nothing is thrown as a Conflict, in nemia prune’s words', () => {
+test('REFUSED on the api (`refuses`): a prune that removed nothing is thrown as a Conflict, naming its run and why', () => {
   const refusalOf = (p: Pruning) => thrown(pruneRefusal(p));
   assert.deepEqual(refusalOf(pruning({ kind: 'refused', refusal: 'r-1 is not over: nemia cancel r-1 first.' })), {
     tag: 'Conflict',
-    message: 'r-1 is not over: nemia cancel r-1 first.',
+    details: { kind: 'Run', name: 'r-1', causes: [{ reason: 'NotPrunable' }] },
   });
   assert.deepEqual(refusalOf(pruning({ kind: 'nothing', nothing: 'no worktree of it is left' })), {
     tag: 'Conflict',
-    message: 'Nothing to prune: no worktree of it is left.',
+    details: { kind: 'Run', name: 'r-1', causes: [{ reason: 'NothingToPrune' }] },
   });
   assert.equal(refusalOf(pruning({ kind: 'pruned', worktrees: [{ path: '/w/r-1/plan', bytes: 10 }] })), null);
 });

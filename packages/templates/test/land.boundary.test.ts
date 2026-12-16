@@ -100,6 +100,75 @@ test('two runs are landed one at a time: the older takes the turn, the other wai
 /** A refresh that derives the file as the branch has it, whatever the base's other files: a base moved elsewhere changes nothing of it. */
 const STEADY = { refresh: `printf '{ "v": 1 }\\n' > ${DERIVED} && git add ${DERIVED}`, derives: DERIVED };
 
+test('with landingParallel, runs that change no derived path take no slot and are merged at the heads ci judged, behind the base, side by side', () => {
+  const w = world('clean', ['r-1', 'r-2']);
+  const [a, b] = [tipOf(w, 'r-1'), tipOf(w, 'r-2')];
+  const rules = [
+    BASE_RULE,
+    ...VIEWS,
+    { when: 'pr list', out: JSON.stringify([listed('r-1', a, 'MERGEABLE', { number: 7 }), listed('r-2', b, 'MERGEABLE', { number: 8 })]) },
+  ];
+  const one = pass([run(w, 'r-1', '00'), run(w, 'r-2', '05')], rules, { parallel: true });
+  assert.equal(one.code, 0, one.err);
+  assert.deepEqual(
+    one.written.map((it) => [it.run, it.name, it.status]),
+    [
+      ['r-1', 'turn', 'True'],
+      ['r-2', 'turn', 'True'],
+    ],
+  );
+  assert.ok(
+    one.written.every((it) => it.message.includes('landingParallel')),
+    JSON.stringify(one.written),
+  );
+  assert.deepEqual([tipOf(w, 'r-1'), tipOf(w, 'r-2')], [a, b], 'neither head is brought up to the base');
+
+  const parallel = { status: 'True' as const, message: one.written[0].message, reason: 'Parallel' };
+  const turned = { ...TURNED, turn: parallel };
+  const two = pass([run(w, 'r-1', '00', turned), run(w, 'r-2', '05', turned)], rules, { parallel: true });
+  assert.deepEqual(
+    two.written.map((it) => [it.run, it.name, it.status]),
+    [
+      ['r-1', 'landed', 'True'],
+      ['r-2', 'landed', 'True'],
+    ],
+    two.err,
+  );
+  assert.deepEqual(
+    asked(two.calls, 'pr', 'merge').map((it) => [it.argv[2], it.argv[5]]),
+    [
+      ['7', a],
+      ['8', b],
+    ],
+    'each merged at its own head, which lacks the base',
+  );
+});
+
+test('with landingParallel, a run that changes a derived path still takes the one slot and is brought up to the base first', () => {
+  const w = world('clean', ['r-1', 'r-2']);
+  const rules = [
+    BASE_RULE,
+    ...VIEWS,
+    {
+      when: 'pr list',
+      out: JSON.stringify([
+        listed('r-1', tipOf(w, 'r-1'), 'MERGEABLE', { number: 7 }),
+        listed('r-2', tipOf(w, 'r-2'), 'MERGEABLE', { number: 8 }),
+      ]),
+    },
+  ];
+  const one = pass([run(w, 'r-1', '00'), run(w, 'r-2', '05')], rules, { ...STEADY, parallel: true });
+  assert.equal(one.code, 0, one.err);
+  assert.deepEqual(
+    one.written.map((it) => [it.run, it.name, it.status]),
+    [
+      ['r-1', 'turn', 'True'],
+      ['r-2', 'turn', 'Unknown'],
+    ],
+  );
+  assert.notEqual(tipOf(w, 'r-1'), w.runs['r-1'].tip, 'r-1 is brought up to the base at its turn');
+});
+
 test('a head that lacks a base moved outside the derived paths is brought up and pushed at its turn, and landed merges the pushed head', () => {
   const w = world('clean');
   const tip = w.runs['r-1'].tip;

@@ -463,7 +463,7 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
     const { version } = writeAgent(ROOT, AGENTS, scribe, v);
     refused(
       () => writeAgent(ROOT, AGENTS, { ...scribe, name: 'reviewer' }, { version, from: 'scribe' }),
-      'Conflict',
+      'AlreadyExists',
       'agents/reviewer.md is there already',
       'renaming scribe to it',
     );

@@ -1021,7 +1021,7 @@ export const roles = {
     everyPage((asked) => call((c) => c.roles.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(RoleList))),
   /** The Role `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
   put: (namespace: string, name: string, spec: RoleSpec) =>
-    call((c) => c.roles.put({ params: { namespace, name }, payload: spec }), write(Role, ROLE_WRITTEN)),
+    call((c) => c.roles.put({ params: { namespace, name }, query: {}, payload: spec }), write(Role, ROLE_WRITTEN)),
 };
 
 /**
@@ -1034,7 +1034,7 @@ export const clusterRoles = {
     everyPage((asked) => call((c) => c.clusterroles.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleList))),
   /** The ClusterRole `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: RoleSpec) =>
-    call((c) => c.clusterroles.put({ params: { name }, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
+    call((c) => c.clusterroles.put({ params: { name }, query: {}, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
 };
 
 /** The catalogs Nemia reads for items, added and labelled by a caller whose roles grant it. */
@@ -1058,7 +1058,7 @@ export const roleBindings = {
     ),
   /** The RoleBinding `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
   put: (namespace: string, name: string, spec: RoleBindingSpec) =>
-    call((c) => c.rolebindings.put({ params: { namespace, name }, payload: spec }), write(RoleBinding, ROLE_WRITTEN)),
+    call((c) => c.rolebindings.put({ params: { namespace, name }, query: {}, payload: spec }), write(RoleBinding, ROLE_WRITTEN)),
   /** The RoleBinding `name` of the factory `namespace` removed: answers it as it was. */
   remove: (namespace: string, name: string) =>
     call((c) => c.rolebindings.delete({ params: { namespace, name } }), write(RoleBinding, ROLE_WRITTEN)),
@@ -1073,7 +1073,7 @@ export const clusterRoleBindings = {
     ),
   /** The ClusterRoleBinding `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: ClusterRoleBindingSpec) =>
-    call((c) => c.clusterrolebindings.put({ params: { name }, payload: spec }), write(ClusterRoleBinding, ROLE_WRITTEN)),
+    call((c) => c.clusterrolebindings.put({ params: { name }, query: {}, payload: spec }), write(ClusterRoleBinding, ROLE_WRITTEN)),
 };
 
 /**

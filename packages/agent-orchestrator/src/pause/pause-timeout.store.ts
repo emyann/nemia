@@ -40,6 +40,7 @@ export function timeoutAt(home: string) {
   const ms = isTimeoutFile(read) ? timeoutOf(read.timeout) : undefined;
   if (!isTimeoutFile(read) || ms === undefined)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'timeout' }] },
       message: `${file} does not hold a timeout (${isTimeoutFile(read) ? timeoutRefusal(read.timeout) : 'expected {"timeout": "10m"}'}): set it again with nemia pause-timeout <d>, as nemia pause-timeout 10m, or remove the file for the default`,
     });
   return { ms, set: true, ...(read.at ? { at: read.at } : {}) };
@@ -53,7 +54,11 @@ export function timeoutAt(home: string) {
  */
 export function putTimeout(home: string, text: string, now: Date = new Date()) {
   const ms = timeoutOf(text);
-  if (ms === undefined) throw new Invalid({ message: `${timeoutRefusal(text)}: type nemia pause-timeout <d>, as nemia pause-timeout 10m` });
+  if (ms === undefined)
+    throw new Invalid({
+      message: `${timeoutRefusal(text)}: type nemia pause-timeout <d>, as nemia pause-timeout 10m`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'timeout' }] },
+    });
   const file = timeoutFile(home);
   fs.mkdirSync(home, { recursive: true });
   writeWhole(file, `${JSON.stringify({ timeout: text.trim(), at: now.toISOString() })}\n`);

@@ -117,12 +117,18 @@ const claimedAt = (file: string) => {
  * Marks the ticket kept in `file` claimed at `nowMs`, by a write that fails where the mark is there already: only one claim of a ticket
  * gets past it. Refused (`Conflict`) where another claim got there first.
  */
-function marked(file: string, nowMs: number) {
+function marked(file: string, nowMs: number, field: string, user?: string) {
   try {
     fs.writeFileSync(markOf(file), `${JSON.stringify({ claimedAtMs: nowMs })}\n`, { flag: 'wx', mode: 0o600 });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'EEXIST')
-      throw new Conflict({ message: 'this ticket was claimed already, and is claimed once: ask for a new one.' });
+      throw new Conflict({
+        message: 'this ticket was claimed already, and is claimed once: ask for a new one.',
+        details: {
+          ...(user === undefined ? {} : { kind: 'User', name: user }),
+          causes: [{ reason: 'FieldValueInvalid', field }],
+        },
+      });
     throw err;
   }
 }
@@ -196,6 +202,7 @@ const pairingShown = (p: PairingFiled, claimed: number | undefined, nowMs: numbe
 export function pairingAsked(home: string, client: string, nowMs: number) {
   if (!CLIENT_NAME.test(client))
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'client' }] },
       message: `a pairing takes the client's name in letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, ${CLIENT_NAME_MAX} at most, and \`${client}\` is not one: name it for the machine, as nemia pair <url> --name laptop.`,
     });
   swept(pairingsDir(home), nowMs);
@@ -221,8 +228,8 @@ export function pairingAsked(home: string, client: string, nowMs: number) {
 export type Marked = { readonly name: string; readonly user: string | undefined };
 
 /** The mark of the ticket kept in `file` taken at `nowMs` (`marked`), for a token named `name` of the user `user` who approved it. */
-const markTaken = (file: string, name: string, user: string | undefined, nowMs: number) => {
-  marked(file, nowMs);
+const markTaken = (file: string, name: string, user: string | undefined, nowMs: number, field: string) => {
+  marked(file, nowMs, field, user);
   return { name, user } satisfies Marked;
 };
 
@@ -240,17 +247,27 @@ export function pairingMarked(home: string, id: string, secret: string, nowMs: n
   const text = file === undefined ? undefined : textOf(file);
   const pairing = text === undefined ? undefined : pairingIn(text);
   if (file === undefined || pairing === undefined || !same(pairing.secretDigest, ticketDigest(secret)))
-    throw new NotFound({ message: `no pairing ${id} is kept with that secret: ask for a new one, as nemia pair <url> does.` });
+    throw new NotFound({
+      message: `no pairing ${id} is kept with that secret: ask for a new one, as nemia pair <url> does.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
+    });
   const phase = ticketState(pairingTicket(pairing, claimedAt(file)), nowMs);
   const move = ticketMove(phase, 'claim');
-  if (move.kind === 'refused') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
+  if (move.kind === 'refused')
+    throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does', 'id', pairing.approvedBy);
   if (move.kind === 'stays') return { phase: 'waiting' as const };
-  return markTaken(file, pairing.client, pairing.approvedBy, nowMs);
+  return markTaken(file, pairing.client, pairing.approvedBy, nowMs, 'id');
 }
 
 /** The refusal of a claim of a ticket of `kind` that stands `phase`, naming `next`. */
-const claimRefusal = (phase: TicketState, kind: string, next: string) =>
-  new Conflict({ message: `this ${kind} ${TICKET_STANDS[phase]}: ${next}.` });
+const claimRefusal = (phase: TicketState, kind: string, next: string, field: string, user?: string) =>
+  new Conflict({
+    message: `this ${kind} ${TICKET_STANDS[phase]}: ${next}.`,
+    details: {
+      ...(user === undefined ? {} : { kind: 'User', name: user }),
+      causes: [{ reason: 'FieldValueInvalid', field }],
+    },
+  });
 
 /**
  * The pairings the store keeps at `nowMs`, newest first: each its id, client, phase and times, never its code nor its secret.
@@ -281,12 +298,13 @@ export function pairingApproved(home: string, code: string, user: string, nowMs:
   if (found === undefined)
     throw new NotFound({
       message: `no pairing waits under the code ${code}: read the code the client shows, or nemia pairings ls lists the pairings kept.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'code' }] },
     });
   const { file, pairing, claimed } = found;
   const phase = ticketState(pairingTicket(pairing, claimed), nowMs);
   const move = ticketMove(phase, 'approve');
   if (move.kind === 'refused')
-    throw claimRefusal(phase, 'pairing', 'the client asks for a new one, as nemia pair <url> does, and shows its new code');
+    throw claimRefusal(phase, 'pairing', 'the client asks for a new one, as nemia pair <url> does, and shows its new code', 'code', user);
   if (move.kind === 'stays') return pairingShown(pairing, claimed, nowMs);
   const approved: PairingFiled = { ...pairing, approvedAtMs: nowMs, approvedBy: user };
   filed(file, approved);
@@ -308,6 +326,7 @@ const linkFile = (home: string, digest: string) => path.join(linksDir(home), `${
 export function linkMinted(home: string, base: string, user: string, nowMs: number) {
   if (!/^https?:$/.test(URL.parse(base)?.protocol ?? ''))
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'base' }] },
       message: `a first-visit link is printed under the board's http or https address, and ${base} is none: --base http://<host>:<port>, as --base http://box:8787.`,
     });
   swept(linksDir(home), nowMs);
@@ -333,11 +352,12 @@ export function linkMarked(home: string, secret: string, nowMs: number) {
   if (link === undefined)
     throw new NotFound({
       message: 'no first-visit link is kept under that secret: nemia open --no-browser, at the server, prints a new one.',
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'secret' }] },
     });
   const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);
   if (ticketMove(phase, 'claim').kind !== 'edge')
-    throw claimRefusal(phase, 'first-visit link', 'nemia open --no-browser, at the server, prints a new one');
-  return markTaken(file, boardName(nowMs), link.by, nowMs);
+    throw claimRefusal(phase, 'first-visit link', 'nemia open --no-browser, at the server, prints a new one', 'secret', link.by);
+  return markTaken(file, boardName(nowMs), link.by, nowMs, 'secret');
 }
 
 /** The ticket's claim kept in `file`, as `Ticket` takes it: none where it was not claimed. */

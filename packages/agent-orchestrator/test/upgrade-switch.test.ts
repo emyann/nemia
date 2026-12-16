@@ -215,7 +215,7 @@ describe('a switch onto another template: previewed with no common base, held to
       }
       const resolutions = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8'));
       assert.deepEqual([resolutions.to, resolutions.template], ['1.0.0', 'other'], 'the choices are for other at 1.0.0');
-      const proposals = Object.values(resolutions.proposals ?? {}) as string[];
+      const proposals = Object.values<string>(resolutions.proposals ?? {});
       assert.ok(proposals.length > 0, "a workflow's conflicts are resolved by its proposal");
       for (const name of proposals) {
         const applied = await stage.runWith(stage.board().e, approveProgram(OWNER, 'crew', name, { home: ROOT }));

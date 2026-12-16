@@ -512,7 +512,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.roles.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.roles.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.roles.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.roles.put({ ...params(a), query: {}, payload: spec }),
     })),
   },
   ClusterRole: {
@@ -521,7 +521,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { all: (name) => (c) => c.clusterroles.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.clusterroles.delete({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.clusterroles.put({ params: { name: a.name }, payload: spec }),
+      update: (a) => (c) => c.clusterroles.put({ params: { name: a.name }, query: {}, payload: spec }),
     })),
   },
   RoleBinding: {
@@ -530,7 +530,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.rolebindings.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.rolebindings.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleBindingSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.rolebindings.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.rolebindings.put({ ...params(a), query: {}, payload: spec }),
     })),
   },
   ClusterRoleBinding: {
@@ -542,7 +542,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       Schema.decodeUnknownSync(ClusterRoleBindingSpec),
       { create: false, update: true, upsert: true, labels: false },
       (spec) => ({
-        update: (a) => (c) => c.clusterrolebindings.put({ params: { name: a.name }, payload: spec }),
+        update: (a) => (c) => c.clusterrolebindings.put({ params: { name: a.name }, query: {}, payload: spec }),
       }),
     ),
   },

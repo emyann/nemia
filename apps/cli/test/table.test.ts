@@ -24,7 +24,7 @@ const table: Table = {
   ],
 };
 
-test('REFUSED: a list answered where its table was asked is an api older than this client, exit 2, naming the restart', () => {
+test('REFUSED: a list answered where its table was asked is an api older than this client, exit 2', () => {
   assert.throws(
     () => tableOf('get', { kind: 'RunList', items: [] }),
     (err: unknown) => err instanceof Refused && err.code === 2,

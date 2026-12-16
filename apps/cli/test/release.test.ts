@@ -1,8 +1,8 @@
 /**
  * A client and a daemon of two releases (the api-consumer intent's Q9): the client's release read off its install's `release.json`
  * (`releaseAt`: the `tag` at the first folder whose `package.json` names the daemon, null for a checkout); the daemon's off its health
- * (`Health.release`). A daemon whose health says `v9`, asked by a client whose `release.json` says `v8`, is refused, exit 2, naming
- * `nemia version`; one whose health says none is asked. Which meet is `releaseMet`'s, proved by its contract
+ * (`Health.release`). A daemon whose health says `v9`, asked by a client whose `release.json` says `v8`, is refused, exit 2, reason
+ * `ReleaseDiffers`; one whose health says none is asked. Which meet is `releaseMet`'s, proved by its contract
  * (`contracts/release.contract.ts`). A daemon let through whose answer does not decode by the `Api`'s Schema is refused all the same,
  * exit 2, naming its release and `nemia version` (`undecoded`, `src/objects.ts`): the decode guards what an unsaid release lets through.
  */
@@ -67,7 +67,7 @@ test("the client's release is its install's release.json tag; a checkout's, and 
   assert.equal(clientRelease(), null, 'this checkout has no release.json');
 });
 
-test('REFUSED: a daemon whose health says v9, asked by a client whose release.json says v8, exit 2 naming `nemia version`', async () => {
+test('REFUSED: a daemon whose health says v9, asked by a client whose release.json says v8, exit 2, reason ReleaseDiffers', async () => {
   const mine = releaseAt(install(path.join(scratch('nemia-release-v8-'), 'installed'), 'v8'));
   await assert.rejects(served('ls', storeAt(urlOf(v9)), mine), (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));

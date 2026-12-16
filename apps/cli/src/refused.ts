@@ -3,13 +3,16 @@ import { Status, type StatusReason } from 'objects';
 import { stringify } from 'yaml';
 
 /** The reasons this client gives a refusal of its own, which the api never answers: a read's bound passed, no daemon, two releases. */
-export const CLIENT_REASONS = ['Timeout', 'Unserved', 'ReleaseDiffers'] as const;
+const CLIENT_REASONS = ['Timeout', 'Unserved', 'ReleaseDiffers'] as const;
 
-/** One of `CLIENT_REASONS`. */
+/**
+ * One of `CLIENT_REASONS`.
+ * @public
+ */
 export type ClientReason = (typeof CLIENT_REASONS)[number];
 
 /** Why a refusal: the api's Status reason where it refused, or the client's own. */
-export type RefusedReason = StatusReason | ClientReason;
+type RefusedReason = StatusReason | ClientReason;
 
 /**
  * A refusal this client says and exits with: its words name what to type next, and `code` is the exit code (2, a usage refusal).

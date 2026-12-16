@@ -31,7 +31,7 @@ afterAll(() => {
   silent.close();
 });
 
-test('REFUSED: a moved read the api never answers gives up at its bound, exit 2, naming the status and the restart', async () => {
+test('REFUSED: a moved read the api never answers gives up at its bound, exit 2, reason Timeout', async () => {
   const root = path.join(scratch('nemia-bound-'), 'store');
   fs.mkdirSync(root, { recursive: true });
   const { port } = silent.address() as AddressInfo;

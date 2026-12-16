@@ -59,7 +59,7 @@ test('a start is waited for by its readiness: polled until the daemon at its url
   assert.equal(await readyAt(() => undefined, 200), undefined, 'no url yet is no daemon yet');
 });
 
-test('a lease whose daemon listens is served as it is; one whose port takes no connection, the start off, is refused naming nemia up', async () => {
+test('a lease whose daemon listens is served as it is; one whose port takes no connection, the start off, is refused, reason Unserved', async () => {
   const root = path.join(scratch('nemia-ready-'), 'store');
   fs.mkdirSync(root, { recursive: true });
   const lease = (url: string) => fs.writeFileSync(path.join(root, 'daemon.json'), JSON.stringify({ url }));

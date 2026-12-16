@@ -122,6 +122,16 @@ function parsed(args: readonly string[]) {
   return { file, namespace, noTrust };
 }
 
+/**
+ * The proposal a write was recorded as, where its answer says one (`status.savedAs`: a factory's workflow, saved as an applied proposal).
+ * @param answered What the write answered.
+ */
+const savedAs = (answered: unknown) => {
+  const status = typeof answered === 'object' && answered !== null && 'status' in answered ? answered.status : undefined;
+  const filed = typeof status === 'object' && status !== null && 'savedAs' in status ? status.savedAs : undefined;
+  return typeof filed === 'string' ? filed : undefined;
+};
+
 /** What happened to one object, as apply prints it. */
 type Said = 'created' | 'configured' | 'unchanged';
 
@@ -277,8 +287,10 @@ async function applied(
   const said = (word: Said) => `${resource.name}/${name} ${word}`;
   if (action === 'no-create' || action === 'no-update') throw refusal(read, action, writes?.madeBy);
   if (action === 'create' && create !== undefined) await asked('apply', create(at), undefined, undefined, MINIMAL);
-  if (action === 'update' && update !== undefined) await asked('apply', update(at), undefined, undefined, MINIMAL);
-  return said(action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created');
+  const written = action === 'update' && update !== undefined ? await asked('apply', update(at), undefined, undefined, MINIMAL) : undefined;
+  const filed = savedAs(written);
+  const word = action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created';
+  return filed === undefined ? said(word) : `${said(word)} (proposal ${filed})`;
 }
 
 /**

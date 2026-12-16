@@ -12,7 +12,8 @@
  * the two proved helpers is unknown).
  *
  * `definitionWriteRefusal`: the api writes the person's library alone, at the store's level alone (`/api/skills`, `/api/agents`,
- * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way. Its laws are
+ * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way, and a checkout's in
+ * its repository; a replace of a factory's own Workflow in its namespace is saved as an approved proposal (`saveProgram`). Its laws are
  * `contracts/definition-write.contract.ts`'s.
  */
 import type { DefinitionOrigin, DefinitionServedOf, DefinitionFound, HeldOriginsOf } from '../../contracts/definition-served.contract.ts';
@@ -69,6 +70,10 @@ const FACTORYS_WAY =
 const LIBRARYS_WAY =
   "The person's definitions are written at the store's library, in no namespace: send the write to `/api/skills`, `/api/agents` or `/api/workflows`, and use a skill in a factory with `nemia skills use <name> --gets named --factory <factory>`, or add an agent or a server with `nemia library add <Agent|McpServer> <name> --factory <factory>`.";
 
+/** A checkout's definition is changed in its repository. */
+const REPOSITORYS_WAY =
+  "A checkout's definitions are changed in its repository, by a commit there, never through this path: edit the file in the checkout and commit it.";
+
 /** Nothing of that name to change. */
 const NONE = 'Nothing is at that name in the library: list it (`GET /api/<kind>`) for the names it holds, or make it with a POST there.';
 
@@ -89,10 +94,13 @@ const inUse = (users: readonly string[]) =>
  * @param does What the write does: create, replace, remove or act.
  * @param there The origin that holds the name served now, or `none` where nothing does.
  * @param users The factories that use the definition: each that has added it or fills a step with it.
+ * @param kind The kind of the definition written: a replace of a factory's own Workflow in its namespace goes on, saved as a proposal.
  */
-export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, users) => {
+export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, users, kind) => {
   if (at === 'factory') {
+    if (does === 'replace' && there === 'factory' && kind === 'Workflow') return null;
     if (does === 'create' || there === 'factory') return { kind: 'Invalid', way: 'factory', message: FACTORYS_WAY };
+    if (there === 'repo') return { kind: 'Invalid', way: 'repository', message: REPOSITORYS_WAY };
     return { kind: 'Invalid', way: 'library', message: LIBRARYS_WAY };
   }
   if (does === 'create') return null;

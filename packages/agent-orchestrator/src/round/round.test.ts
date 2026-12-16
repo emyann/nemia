@@ -242,7 +242,7 @@ describe('roundAsk: what `nemia retry --round` takes and refuses', () => {
       { ...step('proof', ['docs']), output: { file: 'proof.json', schema: LOOPING }, loop: 'docs', rounds: 2 },
     ];
     const answer = roundAsk(two, run({ implement: 'i1', review: 'r1', docs: null, proof: null }), undefined, ALL_SUCCEEDED);
-    assert.deepEqual(Object.keys(answer), ['refusal']);
+    assert.ok('refusal' in answer);
     names(refusalOf(answer), 'r-1 has 2 loops, closing at review, proof', 'nemia retry r-1 <step> --round');
   });
   test('REFUSED: an accepted loop, naming the acceptance rather than an unasked sign-off', () => {
@@ -259,7 +259,7 @@ describe('roundAsk past a budget: once more only with `--budget` above what the 
     const ask = (budget?: number, asks: RoundAsk[] = []) =>
       roundAsk(BUDGETED_LOOP, r, undefined, ALL_SUCCEEDED, saidIn(1, true), asked, asks, spends({ i1: 4.25, r1: 0.5 }), budget);
     const bare = ask();
-    assert.deepEqual(Object.keys(bare), ['refusal']);
+    assert.ok('refusal' in bare);
     names(
       refusalOf(bare),
       'review asked for round 2',
@@ -294,7 +294,7 @@ describe('roundAsk past a budget: once more only with `--budget` above what the 
   test('REFUSED: `--budget` on a loop with no step over its budget; without it, as before', () => {
     const spent = spends({ i1: 1, i2: 1, i3: 1.5 });
     const unraised = roundAsk(LOOP, inRound(3), 'review', ALL_SUCCEEDED, saidIn(3, true), asked, [], spent, 5);
-    assert.deepEqual(Object.keys(unraised), ['refusal']);
+    assert.ok('refusal' in unraised);
     names(refusalOf(unraised), '--budget', "no step of review's loop is", 'nemia retry r-1 review --round.');
     assert.deepEqual(roundAsk(LOOP, inRound(3), 'review', ALL_SUCCEEDED, saidIn(3, true), asked, [], spent), { step: 'review', round: 4 });
   });
@@ -402,4 +402,33 @@ test('roundOffers: a loop out of rounds is offered its round, and never on a run
     { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } },
   ] as Array<Partial<RepositoryRun>>)
     assert.deepEqual(roundOffers(LOOP, inRound(3, marks), d), [], JSON.stringify(marks));
+});
+
+describe('roundAsk and acceptAsk: each refusal carries its cause and the step it is about, beside its words', () => {
+  const causeOf = (a: { refusal: string; cause: string; field?: string } | object) =>
+    'cause' in a && typeof a.cause === 'string' ? { cause: a.cause, field: 'field' in a ? a.field : undefined } : assert.fail('taken');
+  const pruned = { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } } satisfies Partial<RepositoryRun>;
+  const held = { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } } satisfies Partial<RepositoryRun>;
+  const round = (r: Run, name?: string, budget?: number) =>
+    roundAsk(LOOP, r, name, ALL_SUCCEEDED, saidIn(3, true), asked, [], () => undefined, budget);
+  const accept = (r: Run, name: string | undefined, message: string | undefined) =>
+    acceptAsk(LOOP, r, name, message, ALL_SUCCEEDED, saidIn(3, true), asked);
+  test('the run cancelled, pruned or held is said so, with no step', () => {
+    assert.deepEqual(causeOf(round(inRound(3, CANCELLED))), { cause: 'RunCancelled', field: undefined });
+    assert.deepEqual(causeOf(round(inRound(3, pruned))), { cause: 'RunPruned', field: undefined });
+    assert.deepEqual(causeOf(round(inRound(3, held))), { cause: 'RunHeld', field: undefined });
+    assert.deepEqual(causeOf(accept(inRound(3, held), 'review', ENOUGH)), { cause: 'RunHeld', field: undefined });
+  });
+  test('a step the run does not have is not found, by its name', () => {
+    assert.deepEqual(causeOf(round(inRound(3), 'reviewer')), { cause: 'FieldValueNotFound', field: 'steps[reviewer]' });
+    assert.deepEqual(causeOf(accept(inRound(3), 'reviewer', ENOUGH)), { cause: 'FieldValueNotFound', field: 'steps[reviewer]' });
+  });
+  test('a budget that is no amount, and an acceptance with no words, name their keys', () => {
+    assert.deepEqual(causeOf(round(inRound(3), 'review', -1)), { cause: 'FieldValueInvalid', field: 'payload.budget' });
+    assert.deepEqual(causeOf(accept(inRound(3), 'review', undefined)), { cause: 'FieldValueRequired', field: 'payload.message' });
+  });
+  test('a loop that cannot take the round or the acceptance is NotWaiting, on the loop', () => {
+    assert.deepEqual(causeOf(round(inRound(1), 'review')), { cause: 'NotWaiting', field: 'steps[review]' });
+    assert.deepEqual(causeOf(accept(inRound(3, acceptedTry(3)), undefined, ENOUGH)), { cause: 'NotWaiting', field: 'steps[review]' });
+  });
 });

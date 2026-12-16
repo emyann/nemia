@@ -9,8 +9,7 @@
   "scripts": {
     "dev": "node --watch --watch-path=src --watch-path=contracts --watch-path=../../packages/agent-orchestrator/src --watch-path=../../packages/agent-orchestrator/place/git --watch-path=../../packages/agent-runtime/src --watch-path=../../packages/agent-orchestrator/contracts --watch-path=../../packages/agent-runtime/contracts --watch-path=../../packages/objects/src --watch-path=../../packages/objects/contracts src/main.ts --no-tick",
     "start": "node src/main.ts",
-    "test": "vitest run",
-    "typecheck": "tsrs --noEmit && tsrs --noEmit -p test"
+    "test": "vp test run"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",
@@ -28,6 +27,6 @@
     "@types/node": "^24.19.2",
     "agent-runtime": "*",
     "test-kit": "*",
-    "vitest": "5.1.0"
+    "vite-plus": "1.10.0"
   }
 }

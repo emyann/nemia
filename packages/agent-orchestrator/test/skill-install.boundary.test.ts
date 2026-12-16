@@ -115,8 +115,12 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
     assert.deepEqual(fs.readdirSync(path.join(ROOT, 'installing')), [], 'the work folder is removed');
   });
 
-  test('REFUSED: the name again is a conflict that names the update, and a name the repository lacks lists what it holds', async () => {
-    await refusedAs(install(), 'Conflict', 'nemia skills update');
+  test('REFUSED: the name again is taken, and names the update, and a name the repository lacks lists what it holds', async () => {
+    await refusedAs(install(), 'AlreadyExists', 'nemia skills update');
+    await assert.rejects(install(), (err: { details?: unknown }) => {
+      assert.equal((err.details as { kind?: string } | undefined)?.kind, 'Skill');
+      return true;
+    });
     await refusedAs(runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'nope' })), 'Invalid', 'tidy', 'other');
     await refusedAs(runWith(e, SKILLS_INSTALL.handler({ source: 'not a source' })), 'Invalid', 'owner/repo');
   });

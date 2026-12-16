@@ -18,7 +18,7 @@ import type { VersionRefused } from '../folder/folder.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { definitionVersionRefusal, type DefinitionThere } from '../agents/agents.ts';
-import { Conflict, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /** One skill folder read now: its card entry, or null with `error` saying why no agent can be given it; and what it costs a turn. */
@@ -246,34 +246,37 @@ export function copySkill(
   const linkWhy = 'a copy follows a link, and would bring in whatever it points at, outside the skill.';
   judgeSkillPlace(home, at, name, anywhere, known, 'Copy it', linkWhy);
   const source = path.join(path.resolve(from), name);
-  if (fs.lstatSync(source, { throwIfNoEntry: false })?.isSymbolicLink()) refuse(linkRefusal(source, linkWhy));
+  if (fs.lstatSync(source, { throwIfNoEntry: false })?.isSymbolicLink()) refuse(name, linkRefusal(source, linkWhy));
   const skillFile = path.join(source, 'SKILL.md');
   if (!fs.lstatSync(skillFile, { throwIfNoEntry: false })?.isFile()) {
     refuse(
+      name,
       `${path.resolve(from)} has no skill named ${name}: a skill is a folder holding a SKILL.md, and ${skillFile} is not there.`,
       NotFound,
     );
   }
   const files = (fs.readdirSync(source, { recursive: true }) as string[]).sort();
   const linked = files.find((file) => fs.lstatSync(path.join(source, file)).isSymbolicLink());
-  if (linked !== undefined) refuse(linkRefusal(path.join(source, linked), linkWhy));
+  if (linked !== undefined) refuse(name, linkRefusal(path.join(source, linked), linkWhy));
   try {
     skillEntryOf(skillFile, name, fs.readFileSync(skillFile, 'utf8'));
   } catch (err) {
-    refuse(err instanceof Error ? err.message : String(err));
+    refuse(name, err instanceof Error ? err.message : String(err));
   }
   const target = path.join(at, name);
   const there = fs.lstatSync(target, { throwIfNoEntry: false });
   if (there && over !== undefined && skillVersion(target) !== over) {
     refuse(
+      name,
       `${SKILLS_FOLDER}/${name} changed since it was read, in ${at}: read it again, and update it from the version it holds now.`,
       Conflict,
     );
   }
   if (there && over === undefined) {
     refuse(
+      name,
       `${SKILLS_FOLDER}/${name} is there already, in ${at}, and a copy would write over it. Give it as it is, remove that folder first, or, for a skill installed from a source, nemia skills update ${name}.`,
-      Conflict,
+      AlreadyExists,
     );
   }
 
@@ -301,14 +304,13 @@ export function copySkill(
 }
 
 /**
- * A copy or a write of a skill refused, in the package's words: `words` thrown as `NotFound` for a skill not there, as `Conflict`
- * for a name
- * already taken or a skill that changed since it was read, and as a `WorkflowError`, an `Invalid`, for anything else judged. Nothing is
- * thrown for no words.
+ * A copy or a write of a skill refused, in the package's words: `words` thrown as `NotFound` for a skill not there, as `AlreadyExists`
+ * for a name already taken, as `Conflict` for a skill that changed since it was read, and as a `WorkflowError`, an `Invalid`, for
+ * anything else judged. Nothing is thrown for no words.
  */
-const refuseSkill = (words: string | undefined, kind?: typeof NotFound | typeof Conflict) => {
+const refuseSkill = (name: string, words: string | undefined, kind?: typeof NotFound | typeof AlreadyExists | typeof Conflict) => {
   if (!words) return;
-  if (kind) throw new kind({ message: words });
+  if (kind) throw new kind({ message: words, details: { kind: 'Skill', name } });
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 };
 
@@ -320,16 +322,18 @@ const refuseSkill = (words: string | undefined, kind?: typeof NotFound | typeof 
 function judgeSkillPlace(home: string, at: string, name: string, anywhere: boolean, known: Known, verb: string, linkWhy: string) {
   if (path.basename(at) !== SKILLS_FOLDER)
     refuseSkill(
+      name,
       `${at} is not a folder of skills: the skills agents give are in the ${SKILLS_FOLDER}/ beside ${AGENTS_FOLDER}/. Name <workflows>/${SKILLS_FOLDER}.`,
     );
   if (!anywhere && !isWorkflowsHolderAt(home, path.dirname(at), known)) {
     refuseSkill(
+      name,
       `${at} is not the store's ${SKILLS_FOLDER}/ (${path.join(path.resolve(home, 'workflows'), SKILLS_FOLDER)}) nor a repository's the store knows (<repo>/workflows/${SKILLS_FOLDER}, for a factory's repo). ${verb} to one of the two, give its repository to a factory (nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)), or pass { anywhere: true } to write ${at} all the same.`,
     );
   }
-  refuseSkill(skillNameRefusal(name));
+  refuseSkill(name, skillNameRefusal(name));
   for (const place of [at, path.dirname(at)])
-    if (fs.lstatSync(place, { throwIfNoEntry: false })?.isSymbolicLink()) refuseSkill(linkRefusal(place, linkWhy));
+    if (fs.lstatSync(place, { throwIfNoEntry: false })?.isSymbolicLink()) refuseSkill(name, linkRefusal(place, linkWhy));
 }
 
 /**
@@ -345,7 +349,11 @@ export type SkillWritten = { dir: string; name: string; version: string; written
  * is gone. */
 function versionWritten(dir: string, notThere: string) {
   const version = skillVersion(dir);
-  if (version === null) throw new NotFound({ message: `${notThere}: it was removed as it was written. Write it again.` });
+  if (version === null)
+    throw new NotFound({
+      message: `${notThere}: it was removed as it was written. Write it again.`,
+      details: { kind: 'Skill', name: path.basename(dir) },
+    });
   return version;
 }
 
@@ -361,9 +369,19 @@ export function skillThere(dir: string) {
 }
 
 /** A version judged refused (`definitionVersionRefusal`), thrown as the refusal of its kind; nothing for none. */
-const refuseVersion = (refused: VersionRefused | null) => {
+const refuseVersion = (name: string, refused: VersionRefused | null) => {
   if (refused !== null)
-    refuseSkill(refused.message, refused.kind === 'NotFound' ? NotFound : refused.kind === 'Conflict' ? Conflict : undefined);
+    refuseSkill(
+      name,
+      refused.message,
+      refused.kind === 'NotFound'
+        ? NotFound
+        : refused.kind === 'AlreadyExists'
+          ? AlreadyExists
+          : refused.kind === 'Conflict'
+            ? Conflict
+            : undefined,
+    );
 };
 
 /**
@@ -406,11 +424,11 @@ export function writeSkill(
   const named = `${SKILLS_FOLDER}/${name}`;
   const whole = 'body' in change;
   const files = whole ? change.files : undefined;
-  refuseSkill(skillFilesRefusal(files));
+  refuseSkill(name, skillFilesRefusal(files));
   let others: string[];
   for (const place of [target, file]) {
     if (fs.lstatSync(place, { throwIfNoEntry: false })?.isSymbolicLink())
-      refuseSkill(linkRefusal(place, "a skill's files are its own, and a write would follow the link. Remove it by hand."));
+      refuseSkill(name, linkRefusal(place, "a skill's files are its own, and a write would follow the link. Remove it by hand."));
   }
   const rendered = (was?: string) => {
     try {
@@ -423,9 +441,10 @@ export function writeSkill(
   if (version === null) {
     if (!whole)
       refuseSkill(
+        name,
         `${named} is a change of \`preload:\` alone, and there is no skill to change: write the whole skill — its description and instructions — to make it.`,
       );
-    refuseVersion(definitionVersionRefusal('skill', name, 'write', skillThere(target), undefined));
+    refuseVersion(name, definitionVersionRefusal('skill', name, 'write', skillThere(target), undefined));
     const text = rendered();
     fs.mkdirSync(at, { recursive: true });
     const staging = path.join(at, `.${name}.writing-${process.pid}-${Date.now()}`);
@@ -439,8 +458,8 @@ export function writeSkill(
       throw err;
     }
   } else {
-    refuseVersion(definitionVersionRefusal('skill', name, 'write', skillThere(target), version));
-    refuseSkill(filesPlaceRefusal(target, files));
+    refuseVersion(name, definitionVersionRefusal('skill', name, 'write', skillThere(target), version));
+    refuseSkill(name, filesPlaceRefusal(target, files));
     const text = rendered(fs.readFileSync(file, 'utf8'));
     writeWhole(file, text);
     others = filesWritten(target, files);

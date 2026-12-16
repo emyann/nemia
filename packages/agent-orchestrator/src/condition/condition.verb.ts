@@ -67,6 +67,7 @@ const unblockAllowed = ({
   unblock !== undefined && status !== 'False'
     ? Effect.fail(
         new Invalid({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueInvalid', field: 'payload.unblock' }] },
           message: `--unblock says who unblocks a False, and here the status is ${status}. Write --status False, or leave --unblock out: nemia condition ${runId} ${step} ${condition} --status False --unblock ${unblock}.`,
         }),
       )
@@ -115,6 +116,7 @@ export const CONDITION: Served<
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
         new NotFound({
+          details: { kind: 'Run', name: runId },
           message: `no such run: ${runId}. nemia condition takes a run by its id, as nemia get runs lists it: nemia condition <runId> <step> <name>.`,
         }),
       );
@@ -122,7 +124,10 @@ export const CONDITION: Served<
     const spec = (yield* stepsOf(run)).find((s) => s.name === step);
     if (!spec)
       return yield* Effect.fail(
-        new NotFound({ message: `${runId} has no step ${step}. Name one of its steps: nemia condition ${runId} <step> ${condition}.` }),
+        new NotFound({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}]` }] },
+          message: `${runId} has no step ${step}. Name one of its steps: nemia condition ${runId} <step> ${condition}.`,
+        }),
       );
     const waitsOn = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
     const currentTry = tryOf(run, step);
@@ -136,26 +141,28 @@ export const CONDITION: Served<
     if (refused === 'OwnStep')
       return yield* Effect.fail(
         new Forbidden({
-          details: { causes: [{ reason: 'OwnStep' }] },
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'OwnStep', field: `steps[${step}]` }] },
           message: `${step}'s own session, and its checks, cannot write ${step}'s conditions: a step never vouches for its own work. The template's program or a person writes ${condition}: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
     if (refused === 'Unwritten')
       return yield* Effect.fail(
         new Forbidden({
-          details: { causes: [{ reason: 'Unwritten' }] },
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'Unwritten', field: `steps[${step}]` }] },
           message: `The program ${caller.kind === 'agent' ? caller.agent : ''} writes ${writes?.length ? writes.join(', ') : 'no condition'} (its \`writes:\`), not ${condition}. Add ${condition} to its \`writes:\` in programs/<name>/program.yaml and apply the template (nemia factory upgrade), or a person writes it: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
     if (refused === 'Undeclared')
       return yield* Effect.fail(
         new Invalid({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'Undeclared', field: `steps[${step}]` }] },
           message: `${step} waits on no condition named ${condition}${waitsOn.length ? `: it waits on ${waitsOn.join(', ')}` : ' (none of its checks has a condition:)'}. Write one of those, or name ${condition} in a check of ${step}: checks: [{ name: wait, condition: ${condition} }].`,
         }),
       );
     if (refused === 'OtherTry')
       return yield* Effect.fail(
         new Conflict({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'OtherTry', field: `steps[${step}]` }] },
           message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a status is written for the try the step is on. Write it again for try ${currentTry}: nemia condition ${runId} ${step} ${condition} --status ${status} --try ${currentTry}.`,
         }),
       );

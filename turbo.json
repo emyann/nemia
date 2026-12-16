@@ -5,10 +5,6 @@
     "transit": {
       "dependsOn": ["^transit"]
     },
-    "typecheck": {
-      "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
-    },
     "test": {
       "dependsOn": ["^transit"]
     },
@@ -67,8 +63,10 @@
         "$TURBO_ROOT$/packages/*/bin/**",
         "$TURBO_ROOT$/packages/*/place/**",
         "$TURBO_ROOT$/packages/*/contracts/**",
+        "$TURBO_ROOT$/packages/templates/sdlc/carried/**",
+        "$TURBO_ROOT$/packages/agent-orchestrator/workflows/**",
         "$TURBO_ROOT$/.oxlintrc.json",
-        "$TURBO_ROOT$/.oxlintrc.fast.json",
+        "$TURBO_ROOT$/vite.config.ts",
         "$TURBO_ROOT$/.oxfmtrc.json",
         "$TURBO_ROOT$/lint/**",
         "$TURBO_ROOT$/packages/agent-runtime/test/remote-agent.test.ts",

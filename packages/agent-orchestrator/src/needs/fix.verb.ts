@@ -93,13 +93,17 @@ function factoryNamed(all: readonly FactoryListing[], name: string) {
   const found = all.find((f) => f.name === name);
   if (found === undefined)
     throw new NotFound({
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueNotFound', field: 'payload.factory' }] },
       message: `${noFactoryLine(
         name,
         all.map((f) => f.name),
       )} Name a factory nemia get factories lists with --factory.`,
     });
   if ('error' in found)
-    throw new NotFound({ message: `${found.file} ${found.error}: fix or remove the file (nemia delete factories/${name}).` });
+    throw new NotFound({
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid' }] },
+      message: `${found.file} ${found.error}: fix or remove the file (nemia delete factories/${name}).`,
+    });
   return found;
 }
 
@@ -122,6 +126,7 @@ function workflowDeclaring(
   const workflow = factoryWorkflows([listing]).find((w) => w.workflow === start.workflow);
   if (workflow === undefined)
     throw new NotFound({
+      details: { kind: 'Factory', name: start.factory, causes: [{ reason: 'FieldValueNotFound', field: 'payload.workflow' }] },
       message: `the factory ${start.factory} offers no workflow ${start.workflow}: name one of ${listing.workflows.join(', ') || 'its workflows (it offers none)'} with --workflow.`,
     });
   const folders = { workflowFiles: workflow.dir, carriedFiles: carriedDirOf(workflow.dir) };
@@ -148,6 +153,7 @@ export function ownRepository(need: Need, workflow: FactoryWorkflow) {
   if (!isRepositoryNeed(need)) return {};
   if (workflow.repository === undefined)
     throw new Invalid({
+      details: { kind: 'Factory', name: workflow.factory, causes: [{ reason: 'NoRepository' }] },
       message: `${need.name} is fixed in the factory ${workflow.factory}'s repository, and it has none: file the factory on a repository, then start the fix again.`,
     });
   return { repository: workflow.repository };
@@ -162,6 +168,7 @@ function repositoryDeclaring(all: readonly FactoryListing[], placeNeeds: readonl
   const need = placeNeeds.find((p) => p.name === start.need && isRepositoryNeed(p));
   if (need === undefined)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'need' }] },
       message: `${start.need} is no need of a factory's repository: name a workflow's need with --factory ${start.factory} --workflow <workflow>, or a place's or a harness's with neither (nemia doctor lists each with the command that fixes it).`,
     });
   const listing = factoryNamed(all, start.factory);
@@ -220,16 +227,19 @@ function fixFound(
   const { factory, workflow } = start;
   if (factory === undefined && workflow !== undefined)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.factory' }] },
       message: `nemia doctor fix ${start.need}: a workflow's need is named by its factory and its workflow together: give both, --factory <factory> --workflow <workflow>, or neither for a place's or a harness's need.`,
     });
   const { need, declared, listing, folders, repository } = declaringOf(home, all, placeNeeds, harnessNeeds, start);
   if (need === undefined)
     throw new NotFound({
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'need' }] },
       message: `no need ${start.need} is declared ${workflow === undefined ? 'by a builtin place nor a harness' : `by ${factory}'s workflow ${workflow} nor its place`}: nemia doctor lists every need with the command that fixes it.`,
     });
   const chosen = declared[index];
   if (chosen === undefined || !Number.isInteger(index))
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'index' }] },
       message: declared.length
         ? `${need.name} has ${declared.length} fix${declared.length === 1 ? '' : 'es'}: give --index from 0 to ${declared.length - 1}, or leave it out for the first.`
         : `${need.name} declares no fix the server can start: ${need.message}. Put it in place by hand, then nemia doctor reads it again.`,
@@ -253,6 +263,7 @@ function answersOf(found: FixFound, start: FixStart) {
   const unasked = Object.keys(given).filter((name) => !asks.some((a) => a.name === name));
   if (left.length || unasked.length)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'answer' }] },
       message: `${found.need.name}'s fix ${unasked.length ? `asks no ${unasked.join(', ')}` : `asks ${left.map((a) => `${a.name} (${a.message})`).join(', ')}`}: give ${asks.length ? asks.map((a) => `--answer ${a.name}=<value>`).join(' ') : 'no --answer'}.`,
     });
   return Object.fromEntries(asks.map((a) => [answerVariable(a.name), given[a.name] ?? '']));
@@ -352,12 +363,14 @@ const refusedStart = Effect.fnUntraced(function* (
   if (found.fix.kind === 'signs-in')
     return yield* Effect.fail(
       new Invalid({
+        details: { causes: [{ reason: 'ByPerson', field: 'fix' }] },
         message: `${found.need.name}'s fix is a sign-in a person makes from the Setup page of the board, with the account they approve in their browser, so no fix the server starts does it: press Sign in there.`,
       }),
     );
   if (found.fix.kind === 'typed')
     return yield* Effect.fail(
       new Invalid({
+        details: { causes: [{ reason: 'ByPerson', field: 'fix' }] },
         message: `${found.need.name}'s fix is typed by a person on the server, as the user the daemon runs as, since it asks what no fix the server starts can read: type ${found.fix.command} there, then nemia doctor reads the need again.`,
       }),
     );
@@ -368,6 +381,7 @@ const refusedStart = Effect.fnUntraced(function* (
     if (fixRefusal(origin) === 'untrusted')
       return yield* Effect.fail(
         new Invalid({
+          details: { kind: 'Factory', name: factory, causes: [{ reason: 'Untrusted' }] },
           message: `${found.need.name}'s fix is declared ${found.origin === 'workflow' ? `by the factory ${factory}'s workflow` : `for the factory ${factory}'s repository`}, and its places are not trusted (${untrusted.map((u) => u.place).join(', ')}): ${trustCommandOf(factory)} trusts them, then start the fix again.`,
         }),
       );
@@ -378,7 +392,7 @@ const refusedStart = Effect.fnUntraced(function* (
     return yield* Effect.fail(
       new Conflict({
         message: `${found.need.name} is needed by ${holding.length === 1 ? 'a run that has not finished' : `${holding.length} runs that have not finished`}: let ${holding.length === 1 ? 'it' : 'them'} finish, or stop each (${holding.map((id) => `nemia cancel ${id}`).join(', ')}), then nemia doctor fix ${found.need.name} --index ${found.index} again.`,
-        details: { users: holding },
+        details: { causes: [{ reason: 'InUse' }], users: holding },
       }),
     );
 });
@@ -428,13 +442,19 @@ const fixRead = (record: FixRecord, phase: FixPhase, view: TaskView | undefined,
 const recordOf = (home: string, id: string) => {
   const record = readFixRecord(home, id);
   return record === undefined
-    ? Effect.fail(new NotFound({ message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.` }))
+    ? Effect.fail(
+        new NotFound({
+          details: { causes: [{ reason: 'FieldValueNotFound', field: 'fix' }] },
+          message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.`,
+        }),
+      )
     : Effect.succeed(record);
 };
 
 /** The refusal for a fix whose task the engine holds no filing of: it is no fix, and the person starts it again. */
 const lostFix = (record: FixRecord) =>
   new NotFound({
+    details: { causes: [{ reason: 'UnknownTask', field: 'fix' }] },
     message: `the fix ${record.id} is not at the runtime, which holds no filing of its task: nemia doctor fix ${record.need} starts it again.`,
   });
 

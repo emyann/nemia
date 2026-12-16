@@ -13,6 +13,24 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { askTakeBackJudged, askTakenAt, takeBackCommand, type AskTakenOf } from './take-back.ts';
 
+const ASK_CAUSES = { unknown: 'FieldValueNotFound', loopless: 'NoLoop', unasked: 'NotAsked', 'handed-on': 'HandedOn' } as const;
+
+/**
+ * The refusal of a take-back, by the stop `askTakeBackJudged` decided.
+ * @param id The run.
+ * @param stepName The step named, or undefined where none was.
+ * @param judged What `askTakeBackJudged` refused: the stop and its words.
+ */
+const askRefused = (id: string, stepName: string | undefined, judged: { refused: string; stop: keyof typeof ASK_CAUSES }) =>
+  new Conflict({
+    message: judged.refused,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: ASK_CAUSES[judged.stop], ...(stepName === undefined ? {} : { field: `steps[${stepName}]` }) }],
+    },
+  });
+
 /**
  * What a take-back did: the run as it was read, the key set aside and the step it is of, where it was set aside, whether it was a stray,
  * when and by whom; and the ask as it was read before it was moved, a try's or a round's (a merge is a round's), where one was.
@@ -46,6 +64,7 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. A take-back takes a run by its id, as nemia get runs lists it: ${takeBackCommand(of, '<runId>', '<step>')}.`,
       }),
     );
@@ -54,7 +73,7 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
   const at = askTakenAt(of, steps, run, stepName);
   const held = at === undefined ? 'none' : yield* door.asks.held(RunId.read(id), at.key);
   const judged = askTakeBackJudged(of, steps, run, stepName, held);
-  if ('refused' in judged) return yield* Effect.fail(new Conflict({ message: judged.refused }));
+  if ('refused' in judged) return yield* Effect.fail(askRefused(id, stepName, judged));
   const { key, step } = judged;
   const read = yield* door.asks.read(RunId.read(id));
   const ask = key.of === 'try' ? read.asks.find((a) => a.step === key.step && a.try === key.n) : undefined;
@@ -70,12 +89,12 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
     const now = yield* door.runs.read(RunId.read(id));
     const again = askTakeBackJudged(of, steps, now, stepName, 'none');
     return yield* Effect.fail(
-      new Conflict({
-        message:
-          'refused' in again
-            ? again.refused
-            : `the ask of ${step} was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
-      }),
+      'refused' in again
+        ? askRefused(id, stepName, again)
+        : new Conflict({
+            details: { kind: 'Run', name: id, causes: [{ reason: 'Raced', field: `steps[${step}]` }] },
+            message: `the ask of ${step} was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
+          }),
     );
   }
   return {

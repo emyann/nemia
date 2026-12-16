@@ -99,6 +99,9 @@ export default {
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);
-    await expectVisible(page.locator('[data-auto-in-force]').getByText('In force'), 'taken back, the default is in force again');
+    await expectVisible(
+      page.locator('[data-auto-in-force] [data-auto-rule="default"] [data-auto-default]'),
+      'taken back, the default is in force again',
+    );
   },
 } satisfies PageSpec;

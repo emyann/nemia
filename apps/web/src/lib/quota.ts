@@ -82,7 +82,7 @@ export function quotaTitle(q: Quota, now: Date, timeZone?: string) {
       ? `Read at ${clockWord(new Date(q.askedAt), now, timeZone)}${q.subscription ? ` (${q.subscription} plan)` : ''}`
       : q.state === 'unanswered' && q.againAt
         ? `Next ask at ${clockWord(new Date(q.againAt), now, timeZone)}`
-        : 'Not read yet';
+        : 'No reading now';
   const last = lastWords(q, now, timeZone) ? ' Dimmed: the last reading.' : '';
   return `${from}; marked at ${q.markAt}%.${last}`;
 }

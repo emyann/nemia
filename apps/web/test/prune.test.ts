@@ -42,13 +42,13 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     );
     const third = firstChoice(offer);
     assert.equal(third.key, 'unmerged', 'neither refused choice is chosen first');
-    assert.equal(third.label, 'Its worktrees and its files, though unmerged');
+    assert.equal(third.label, 'Its worktrees and its files, unmerged');
     assert.deepEqual(third.how, { artifacts: true, unmerged: true });
     assert.match(third.says, /^Never merged: wf\/r-1\/implement is the only copy\. Branches stay/);
     const asked = pruneQuestion('r-1', third, offer);
     assert.match(
       asked,
-      /^Prune r-1: its worktrees and its files, though unmerged\? This cannot be undone\. Never merged/,
+      /^Prune r-1: its worktrees and its files, unmerged\? This cannot be undone\. Never merged/,
       'asked twice: the second question says it again',
     );
     assert.match(
@@ -63,7 +63,7 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
       offer.choices.map((c) => [c.key, c.label, c.unavailable]),
       [
         ['files', 'Its files', 'Undecided: only the last choice prunes it.'],
-        ['unmerged', 'Its files, though undecided', null],
+        ['unmerged', 'Its files, undecided', null],
       ],
       'the list never says `toDecide` of such a run: its decision says it waits, as `wf prune` reads it',
     );
@@ -118,13 +118,13 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     ]);
     assert.deepEqual(keys({ ...finished, onDisk: { worktrees: false, files: true } }, unmerged), [
       ['files', 'Its files', { artifacts: true, unmerged: false }],
-      ['unmerged', 'Its files, though unmerged', { artifacts: true, unmerged: true }],
+      ['unmerged', 'Its files, unmerged', { artifacts: true, unmerged: true }],
     ]);
     assert.deepEqual(
       keys({ ...finished, onDisk: { worktrees: true, files: false } }, unmerged),
       [
         ['worktrees', 'Its worktrees', { artifacts: false, unmerged: false }],
-        ['unmerged', 'Its worktrees, though unmerged', { artifacts: false, unmerged: true }],
+        ['unmerged', 'Its worktrees, unmerged', { artifacts: false, unmerged: true }],
       ],
       'with no files, the third choice asks none: `--unmerged` alone',
     );

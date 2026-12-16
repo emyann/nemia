@@ -70,8 +70,8 @@ describe("clockWord, windowWords, quotaTitle and lastWords: the quota's words", 
       said: 'late',
       last: { askedAt: '2026-09-19T09:40:00Z', windows },
     };
-    assert.equal(quotaTitle(failed, NOW, 'UTC'), 'Not read yet; marked at 80%. Dimmed: the last reading.');
-    assert.equal(quotaTitle({ ...failed, last: null }, NOW, 'UTC'), 'Not read yet; marked at 80%.');
+    assert.equal(quotaTitle(failed, NOW, 'UTC'), 'No reading now; marked at 80%. Dimmed: the last reading.');
+    assert.equal(quotaTitle({ ...failed, last: null }, NOW, 'UTC'), 'No reading now; marked at 80%.');
   });
   test('the last good reading beside a state with none: its windows, and as of when — in the header itself, never beside a fresh one', () => {
     const windows = [win(), win({ key: 'seven_day', label: 'week', usedPercentage: 86, marked: true, resetsAt: '2026-09-22T11:00:00Z' })];

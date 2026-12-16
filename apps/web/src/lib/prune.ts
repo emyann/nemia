@@ -91,7 +91,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
       ? [
           {
             key: 'unmerged' as const,
-            label: `${most}, though ${awaiting.direct ? 'undecided' : 'unmerged'}`,
+            label: `${most}, ${awaiting.direct ? 'undecided' : 'unmerged'}`,
             says: warning,
             how: { artifacts: files, unmerged: true },
             unavailable: null,

@@ -460,9 +460,7 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
     assert.throws(
       () => draftOf(hiredIn('ada')),
       (err: Error) =>
-        err.message.includes('The step implement') &&
-        err.message.includes('with ada') &&
-        err.message.includes('read in no factory (workflowQuery)'),
+        err.message.includes('Step implement') && err.message.includes('hire ada') && err.message.includes('build outside any factory'),
     );
     const unhired = toPut(draftOf(hiredIn(null)));
     assert.equal('hired' in unhired[0], false, 'a step put carries no hire');

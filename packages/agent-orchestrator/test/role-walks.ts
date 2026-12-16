@@ -66,8 +66,8 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'roles.check': [
     {
       name: 'REFUSED: a name the door refuses is Invalid, and nothing is written',
-      walk: async ({ door }) => [await acted(door.roles.check(aRole('reader.md'))), await settled(door.roles.read('acme', 'reader'))],
-      says: [{ refused: 'Invalid' }, undefined],
+      walk: async ({ door }) => [await acted(door.roles.check(aRole('reader.md'))), await settled(door.roles.every())],
+      says: [{ refused: 'Invalid' }, []],
     },
     {
       name: 'REFUSED: a rule of a resource the api does not serve is Invalid, and nothing is written',

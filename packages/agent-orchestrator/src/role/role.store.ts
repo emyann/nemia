@@ -6,7 +6,8 @@
  * through the subject index (`naming`) and no binding that names no one of the kind is read. An Effect service, `RoleDoor`, its default
  * rooted (`rootedDoor`); a test gives it `roleDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. Both are built by
  * `roleDoorOver` over `roleRecords`, so a write is checked one way on both: the names, and the spec as objects' Schemas decode it, a rule
- * naming a resource or verb the api does not serve refused. Every function here takes the store's root as a required `home: string`.
+ * naming a resource or verb the api does not serve refused; `check` makes the write's refusals and writes nothing.
+ * Every function here takes the store's root as a required `home: string`.
  */
 import fs from 'node:fs';
 import { Context, Effect, Result, Schema } from 'effect';

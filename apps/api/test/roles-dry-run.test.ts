@@ -45,18 +45,25 @@ const answered = async (res: Response) => {
 
 /** Sends the request dry and then for real: the two answers, which a broken object makes the same, and the store between them read. */
 const both = async (url: string, bearer: string, body: unknown) => {
+  const before = await answered(await send('GET', url, PERSON_TOKEN));
   const dry = await send('PUT', `${url}?dryRun=All`, bearer, body);
-  const afterDry = (await send('GET', url, PERSON_TOKEN)).status;
+  const afterDry = await answered(await send('GET', url, PERSON_TOKEN));
   const real = await send('PUT', url, bearer, body);
-  return { dry: await answered(dry), real: await answered(real), afterDry };
+  return { dry: await answered(dry), real: await answered(real), before, afterDry };
 };
 
-const refusedAlike = async (url: string, bearer: string, body: unknown, status: number) => {
-  const { dry, real, afterDry } = await both(url, bearer, body);
+const refusedAs = async (url: string, bearer: string, body: unknown, status: number, reason?: string) => {
+  const { dry, real, before, afterDry } = await both(url, bearer, body);
   assert.equal(real.status, status, url);
+  if (reason !== undefined) assert.equal(real.reason, reason, url);
   assert.deepEqual(dry, real, url);
-  assert.notEqual(afterDry, 200, url);
-  assert.notEqual((await send('GET', url, PERSON_TOKEN)).status, 200, url);
+  assert.deepEqual(afterDry, before, url);
+};
+
+const refusedAlike = async (url: string, bearer: string, body: unknown, status: number, reason?: string) => {
+  await refusedAs(url, bearer, body, status, reason);
+  const read = (await send('GET', url, PERSON_TOKEN)).status;
+  assert.ok(read === 404 || (status === 422 && read === 422), url);
 };
 
 const BINDER_ROLE = {
@@ -83,28 +90,22 @@ test("a Role dry-run of an object the door or the escalation rule refuses answer
     ).status,
     200,
   );
-  await refusedAlike('/api/namespaces/default/roles/dry-wide', binder, DELETE_RUNS, 403);
+  await refusedAlike('/api/namespaces/default/roles/dry-wide', binder, DELETE_RUNS, 403, 'Escalates');
 });
 
 test('a ClusterRole dry-run over a built-in name is refused as the write is, and writes nothing', async () => {
-  const { dry, real } = await both('/api/clusterroles/view', PERSON_TOKEN, GET_RUNS);
-  assert.equal(real.status, 422);
-  assert.deepEqual(dry, real);
+  await refusedAs('/api/clusterroles/view', PERSON_TOKEN, GET_RUNS, 422);
 });
 
 test('a RoleBinding dry-run to a role not written, or of a built-in name, is refused as the write is', async () => {
   await refusedAlike('/api/namespaces/default/rolebindings/dry-to-absent', PERSON_TOKEN, toRole('Role', 'dry-absent'), 422);
-  const builtin = await both('/api/namespaces/default/rolebindings/system:stats-review', PERSON_TOKEN, toRole('ClusterRole', 'view'));
-  assert.equal(builtin.real.status, 422);
-  assert.deepEqual(builtin.dry, builtin.real);
+  await refusedAs('/api/namespaces/default/rolebindings/system:stats-review', PERSON_TOKEN, toRole('ClusterRole', 'view'), 422);
 });
 
 test("a ClusterRoleBinding dry-run of a built-in name, past the binder's rules, or to a role not written is refused as the write is", async () => {
-  const owner = await both('/api/clusterrolebindings/system:owner', PERSON_TOKEN, toRole('ClusterRole', 'admin'));
-  assert.equal(owner.real.status, 422);
-  assert.deepEqual(owner.dry, owner.real);
+  await refusedAs('/api/clusterrolebindings/system:owner', PERSON_TOKEN, toRole('ClusterRole', 'admin'), 422);
   const binder = await binderToken('dry-cluster-binder');
-  await refusedAlike('/api/clusterrolebindings/dry-grab', binder, toRole('ClusterRole', 'admin'), 403);
+  await refusedAlike('/api/clusterrolebindings/dry-grab', binder, toRole('ClusterRole', 'admin'), 403, 'Escalates');
   await refusedAlike('/api/clusterrolebindings/dry-to-absent', PERSON_TOKEN, toRole('ClusterRole', 'dry-absent'), 422);
 });
 

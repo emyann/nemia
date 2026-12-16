@@ -186,13 +186,13 @@ describe('a long brief is kept once by the tasks that share it, read back key fo
     for (const text of [orphan, SHARED]) age(dir, text, BODY_GRACE_MS + 60_000);
     const error = await failure(layer, removeBody(ref));
     assert.equal(error._tag, 'BodyRefused');
-    assert.equal((error as BodyRefused).reason, 'Held');
+    assert.equal(error.reason, 'Held');
     assert.ok(fs.existsSync(path.join(dir, 'bodies', ref)));
   });
   s.test('a body put within the grace is not removed, and the refusal says when it may be', async () => {
     const error = await failure(layer, removeBody(refOf(young)));
     assert.equal(error._tag, 'BodyRefused');
-    assert.equal((error as BodyRefused).reason, 'Held');
+    assert.equal(error.reason, 'Held');
     assert.ok(fs.existsSync(path.join(dir, 'bodies', refOf(young))));
   });
   s.test(
@@ -364,17 +364,17 @@ describe('removeBody: what is no body, or a store that keeps none, is refused, s
   test('a reference that is no sha256', async () => {
     const error = await failure(Journal.files(root()), removeBody('nope'));
     assert.equal(error._tag, 'BodyRefused');
-    assert.equal((error as BodyRefused).reason, 'BadArgument');
+    assert.equal(error.reason, 'BadArgument');
   });
   test('a body this store does not have', async () => {
     const error = await failure(Journal.files(root()), removeBody(refOf('x')));
     assert.equal(error._tag, 'BodyRefused');
-    assert.equal((error as BodyRefused).reason, 'UnknownBody');
+    assert.equal(error.reason, 'UnknownBody');
   });
   test('a store that keeps no bodies', async () => {
     const error = await failure(Journal.test({ bodies: false }), removeBody(refOf('x')));
     assert.equal(error._tag, 'BodyRefused');
-    assert.equal((error as BodyRefused).reason, 'UnknownBody');
+    assert.equal(error.reason, 'UnknownBody');
   });
 });
 
@@ -409,7 +409,7 @@ test('a body put again between the listing and its removal stays: removeBody ref
 
   const error = await failure(racing, removeBody(refOf(orphan)));
   assert.equal(error._tag, 'BodyRefused');
-  assert.equal((error as BodyRefused).reason, 'Held');
+  assert.equal(error.reason, 'Held');
   assert.ok(fs.existsSync(file));
 
   age(dir, orphan, BODY_GRACE_MS + 60_000);

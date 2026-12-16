@@ -37,4 +37,4 @@ const meta: Meta<typeof WorkflowBuilder> = {
 export default meta;
 
 /** The keys still read. */
-export const ReadingTheKeys: StoryObj<typeof meta> = { play: saysReading('Reading the keys a step may set…') };
+export const ReadingTheKeys: StoryObj<typeof meta> = { play: saysReading('Reading keys…') };

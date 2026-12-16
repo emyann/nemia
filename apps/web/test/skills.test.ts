@@ -62,10 +62,7 @@ const detail = (fields: Partial<SkillDetail> = {}) =>
 
 describe('givenRows, costWords, reachWords: skills listed, given, offered, and what a change reaches', () => {
   test("a turn's cost is said in words: named, its listing and the body only when loaded; preloaded, all of it every turn", () => {
-    assert.equal(
-      costWords({ preload: false, listed: 12, body: 1500, perTurn: 12 }),
-      'about 12 tokens a turn, 1,500 more when loaded',
-    );
+    assert.equal(costWords({ preload: false, listed: 12, body: 1500, perTurn: 12 }), 'about 12 tokens a turn, 1,500 more when loaded');
     assert.equal(costWords({ preload: true, listed: 12, body: 1500, perTurn: 1512 }), 'loaded every turn — about 1,512 tokens (cached)');
   });
   test('a skill named with its folder, which no place lists, keeps its read row whole: where it was found, and never said missing', () => {
@@ -178,14 +175,8 @@ describe("skillFormOf, draftOfForm, skillEdited, preloadWords, drawnSkill: a ski
     assert.equal(skillEdited({ ...was, body: 'Write it well.\n' }, was), true);
   });
   test('the switch says what the other position would carry: on, the body every turn at four characters a token, cached', () => {
-    assert.equal(
-      preloadWords({ preload: false, listed: 12, body: 1500, perTurn: 12 }),
-      'On: about 1,500 more tokens a turn, cached.',
-    );
-    assert.equal(
-      preloadWords({ preload: true, listed: 12, body: 1500, perTurn: 1512 }),
-      'Off: loaded only when needed.',
-    );
+    assert.equal(preloadWords({ preload: false, listed: 12, body: 1500, perTurn: 12 }), 'On: about 1,500 more tokens a turn, cached.');
+    assert.equal(preloadWords({ preload: true, listed: 12, body: 1500, perTurn: 1512 }), 'Off: loaded only when needed.');
   });
   test('the form follows the file read again while it holds nothing unsaved, and holds what it was drawn from while it does', () => {
     const was = detail();

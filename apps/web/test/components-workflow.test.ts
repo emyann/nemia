@@ -74,18 +74,14 @@ test('a save refused for two steps names both in its head, and each is told its 
 
 test('REFUSED at shipped defaults: a save the api broke off — a 500 — does not say nothing was written; it says the folder may have been, and offers to read it again', async () => {
   const broke = await refusedMarkup("EACCES: permission denied, open '/w/plan.md'", [], 500);
-  assert.equal(
-    broke.head,
-    'Not saved. The folder may have changed: error 500.',
-  );
+  assert.equal(broke.head, 'Not saved. The folder may have changed: error 500.');
   assert.doesNotMatch(broke.head, /nothing written/, 'a 500 is a write that broke off partway, and the api cannot say what it wrote');
   assert.equal(broke.said, "EACCES: permission denied, open '/w/plan.md'");
   assert.equal(broke.reread, true);
 });
 
 test('REFUSED at shipped defaults: a save with no status — a fetch that never landed, and an answer without what it wrote — does not say nothing was written; it says the folder may have been, names no status, and offers to read it again', async () => {
-  const said =
-    'Not saved. The folder may have changed: no answer.';
+  const said = 'Not saved. The folder may have changed: no answer.';
   const lost = await refusedMarkup('Failed to fetch', [], null);
   assert.equal(lost.head, said);
   assert.doesNotMatch(lost.head, /nothing written/, 'the api may have carried the write out and died before answering');

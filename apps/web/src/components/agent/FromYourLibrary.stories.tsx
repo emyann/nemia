@@ -42,7 +42,7 @@ export const Empty: Story = {
 export const Reading: Story = {
   args: { state: { data: undefined, error: null } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Reading the agents you added…')).toBeVisible();
+    await expect(within(canvasElement).getByText('Reading agents…')).toBeVisible();
   },
 };
 

@@ -76,7 +76,7 @@ export const ReadingTheRuns: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the runs…'),
+  play: saysReading('Reading runs…'),
 };
 
 /** A run picked, what it concluded still read: the shape of its section. */
@@ -88,5 +88,5 @@ export const ReadingWhatItConcluded: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading what it concluded…'),
+  play: saysReading('Reading results…'),
 };

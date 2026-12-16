@@ -387,12 +387,7 @@ test('an agent of yours is tried from its page: the fence said in one line, and 
   const { TryAgent } = await import('../src/components/agent/TryAgent.tsx');
   const html = await routedWith(createElement(TryAgent, { agent: composing as never }), triesRead([]));
   const texts = textsOf(html);
-  assert.ok(
-    texts.includes(
-      'Fenced to its own folder: dontAsk, Edit(**), $1 at most.',
-    ),
-    texts.join(' | '),
-  );
+  assert.ok(texts.includes('Fenced to its own folder: dontAsk, Edit(**), $1 at most.'), texts.join(' | '));
   assert.match(html, /<button(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>(?:<[^>]*>)*Try it</, 'no brief, no try');
   assert.match(html, /data-try-held[^>]*>Write a brief to try it on\./);
   assert.doesNotMatch(html, /data-try=/, 'an agent never tried shows no try');

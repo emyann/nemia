@@ -753,7 +753,7 @@ export const factories = {
    * then reads.
    */
   put: (name: string, body: FactoryWrite) =>
-    call((c) => c.factories.put({ params: { name }, payload: body }), write(Factory, SETTINGS_WRITTEN)),
+    call((c) => c.factories.put({ params: { name }, query: {}, payload: body }), write(Factory, SETTINGS_WRITTEN)),
   /**
    * The access mode of the factory `name` switched to `mode`, which a caller whose roles grant it writes; with `dryRun` nothing
    * is written and the answer
@@ -783,7 +783,7 @@ export const mcpServers = {
     ),
   /** The server `name` recorded as `server`; a header sent as the mask keeps the value stored. */
   put: (namespace: string, name: string, server: McpServerWrite) =>
-    call((c) => c.mcpservers.put({ params: { namespace, name }, payload: server }), write(McpServer, SERVER_WRITTEN)),
+    call((c) => c.mcpservers.put({ params: { namespace, name }, query: {}, payload: server }), write(McpServer, SERVER_WRITTEN)),
   /** The server `name` taken off the record: answers it as it was. */
   delete: (namespace: string, name: string) =>
     call((c) => c.mcpservers.delete({ params: { namespace, name } }), write(McpServer, SERVER_WRITTEN)),
@@ -869,7 +869,7 @@ export const schedules = {
   /** The schedule of the workflow `name` written whole as `schedule`: replaces the one of that name, and answers it as it then reads. */
   put: (namespace: string, name: string, schedule: ScheduleWrite) =>
     call(
-      (c) => c.schedules.put({ params: { namespace, name }, payload: schedule }),
+      (c) => c.schedules.put({ params: { namespace, name }, query: {}, payload: schedule }),
       write(Schedule, "The schedule may be changed: read the factory's schedules again before writing it again."),
     ),
   /** The schedule of the workflow `name` removed: answers it as it was. */
@@ -900,7 +900,7 @@ export const triggers = {
       call((c) => c.triggers.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(TriggerList)),
     ).then((l) => [...l.items]),
   put: (namespace: string, name: string, trigger: TriggerWrite) =>
-    call((c) => c.triggers.put({ params: { namespace, name }, payload: trigger }), write(Trigger, TRIGGER_WRITTEN)),
+    call((c) => c.triggers.put({ params: { namespace, name }, query: {}, payload: trigger }), write(Trigger, TRIGGER_WRITTEN)),
   delete: (namespace: string, name: string) =>
     call((c) => c.triggers.delete({ params: { namespace, name } }), write(Trigger, TRIGGER_WRITTEN)),
 };
@@ -923,7 +923,7 @@ export const hires = {
   get: (namespace: string, name: string) => call((c) => c.hires.get({ params: { namespace, name } }), read(Hire)),
   /** The agent `agent` hired into the step the hire `name` is of: answers the hire as it then reads. */
   put: (namespace: string, name: string, agent: string) =>
-    call((c) => c.hires.put({ params: { namespace, name }, payload: { agent } }), write(Hire, HIRE_WRITTEN)),
+    call((c) => c.hires.put({ params: { namespace, name }, query: {}, payload: { agent } }), write(Hire, HIRE_WRITTEN)),
   /** The agent hired into the step the hire `name` is of fired: answers the hire as it then reads. */
   delete: (namespace: string, name: string) => call((c) => c.hires.delete({ params: { namespace, name } }), write(Hire, HIRE_WRITTEN)),
 };

@@ -756,6 +756,8 @@ const PINNED: Record<string, string[]> = {
     'builtinServerList',
     'mcpServerList',
     'mcpServerMetadata',
+    'mcpServerUnread',
+    'inDryRun',
     'mcpServerObject',
     'scheduleList',
     'scheduleObject',

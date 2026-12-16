@@ -21,6 +21,8 @@ import { accessKey, appliedKey, serversKey } from './factory-keys.ts';
 import { FactoryName } from '../factory.model.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { generationOf } from './generation.ts';
+import { inDryRun } from './dry-run.store.ts';
+import type { Factory } from '../factory.ts';
 
 const PKG = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -34,6 +36,12 @@ for (const [name, body] of walksOn(FACTORY_WALKS, () => {
 const store = () => {
   const root = scratch('wf-factory-door-');
   return { root, door: doorFrom(FactoryDoor, factoryDoorAt(root)) };
+};
+
+/** The factory as a real write of `change` leaves it, read back. */
+const readFiledAfter = (_root: string, door: ReturnType<typeof store>['door'], change: Factory) => {
+  done(door.factories.rewrite(change));
+  return readFiled(door, change.name);
 };
 
 /** The record of the factory `acme` in `root`, parsed. */
@@ -75,6 +83,34 @@ test("a templated factory's workflows and hires are written into its tree, and r
     { ...(JSON.parse(before) as object), generation: 2 },
     "the factory's own record is left as it was but for its generation, counted for the hire its tree took",
   );
+});
+
+test("a templated factory's wiring change in a dry run leaves its tree and record as they were, and reads back as the write leaves it", () => {
+  const { root, door } = store();
+  const template = { source: '/templates/shop', version: '1', params: {} };
+  done(door.factories.create(aFactory('acme', { template })));
+  const tree = path.join(root, 'factories', 'acme', 'tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const wiring = `${JSON.stringify({ workflows: [], hires: {} })}\n`;
+  fs.writeFileSync(path.join(tree, 'factory.json'), wiring);
+  const before = factoryText(root, 'acme');
+  const change = aFactory('acme', { template, workflows: ['build'] });
+  const read = act(
+    Effect.provideService(
+      inDryRun(
+        Effect.gen(function* () {
+          const d = yield* FactoryDoor;
+          yield* d.factories.rewrite(change);
+          return yield* d.factories.read(FactoryName.read('acme'));
+        }),
+      ),
+      FactoryDoor,
+      door,
+    ),
+  );
+  assert.equal(fs.readFileSync(path.join(tree, 'factory.json'), 'utf8'), wiring, 'the tree is as it was');
+  assert.equal(factoryText(root, 'acme'), before, 'and so is the record');
+  assert.deepEqual(read, readFiledAfter(root, door, change));
 });
 
 test('the default door reads the records at the store root the program is given, and refuses Invalid where it was given none', () => {

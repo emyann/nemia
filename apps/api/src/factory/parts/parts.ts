@@ -3,7 +3,9 @@
  * `?selector=` read the same, each given again for another (OR); and a name that is no factory's refused `Invalid` before anything is
  * read. Their writes are guarded as every write is, before their body is read (`writeGuard`, guard.ts).
  */
-import { factoryNameRefusal, Invalid as Refused, type ObjectQuery } from 'agent-orchestrator';
+import { factoryNameRefusal, inDryRun, Invalid as Refused, type ObjectQuery } from 'agent-orchestrator';
+import type { Effect } from 'effect';
+import { DRY_RUN_ALL } from 'objects';
 
 /** One selector, several, or none, as a list. */
 const listOf = (given: string | readonly string[] | undefined) =>
@@ -27,6 +29,14 @@ export const queryOf = (query: ListQuery) =>
     continue: query.continue,
     labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
   }) satisfies ObjectQuery as ObjectQuery;
+
+/**
+ * `program` as it is run: in a dry run (`inDryRun`) where the request asks `?dryRun=All`, as it is otherwise.
+ * @param dryRun The request's `dryRun` query, where it gives one.
+ * @param program The write and the read of what it wrote, as one program.
+ */
+export const previewedIf = <A, E, R>(dryRun: typeof DRY_RUN_ALL | undefined, program: Effect.Effect<A, E, R>) =>
+  dryRun === DRY_RUN_ALL ? inDryRun(program) : program;
 
 /**
  * `name` as a factory's, or `Invalid` in the package's words, the route named, before anything is read.

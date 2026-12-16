@@ -273,7 +273,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       Schema.decodeUnknownSync(FactorySpec),
       { create: false, update: true, upsert: false, labels: false, madeBy: 'nemia factory add <name>' },
       (spec) => ({
-        update: (a) => (c) => c.factories.put({ params: { name: a.name }, payload: { metadata: versioned(a), spec } }),
+        update: (a) => (c) => c.factories.put({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } }),
       }),
     ),
   },
@@ -297,7 +297,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
           : c.mcpservers.delete({ params: { namespace, name } }),
     },
     writes: writable(Schema.decodeUnknownSync(McpServerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.mcpservers.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.mcpservers.put({ ...params(a), query: {}, payload: spec }),
     })),
   },
   Schedule: {
@@ -306,7 +306,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.schedules.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.schedules.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(ScheduleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.schedules.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.schedules.put({ ...params(a), query: {}, payload: spec }),
     })),
   },
   Trigger: {
@@ -315,7 +315,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.triggers.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.triggers.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(TriggerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.triggers.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.triggers.put({ ...params(a), query: {}, payload: spec }),
     })),
   },
   Hire: {
@@ -324,7 +324,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.hires.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.hires.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(HireSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.hires.put({ ...params(a), payload: { agent: spec.agent ?? '' } }),
+      update: (a) => (c) => c.hires.put({ ...params(a), query: {}, payload: { agent: spec.agent ?? '' } }),
     })),
   },
   LibraryAdd: {

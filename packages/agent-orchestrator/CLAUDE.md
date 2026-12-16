@@ -173,7 +173,8 @@ of its kind, never from an older file that looks alike:
   with `StoreRoot` given where its program is composed (`storeConfigLayer`). A test that only needs a factory to exist gives its program one
   `factoryDoorMemory()` (`src/factory/door/memory.store.ts`) and plants the factory through it (`aFactory`, `test/factory-walks.ts`); no file
   of `src` but the door's calls the stores it is over (`src/factory/door/factories.store.test.ts`, with no baseline); a caller with no door
-  given opens one at its root (`doorAt`). A change of a factory's wiring is judged by `wiringRefusal` (`src/factory/wiring/wiring.ts`), whose contract a new rule of the wiring
+  given opens one at its root (`doorAt`). A dry run gives its program `inDryRun` (`src/factory/door/dry-run.store.ts`), which judges the door's
+  rewrite and servers write as a write does, holds them and writes none; any other write dies. A change of a factory's wiring is judged by `wiringRefusal` (`src/factory/wiring/wiring.ts`), whose contract a new rule of the wiring
   is a law of, not a row of a test.
 - **A card is read and written through the Card door (`CardDoor`, `src/cards/cards.store.ts`), rooted as the Factory door is**: the
   inbox's verbs are programs that yield it, so a test runs one with its root given (`Effect.provideService(program, StoreRoot, root)`;

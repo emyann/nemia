@@ -158,7 +158,7 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
   assert.equal(refused.code, 2);
   assert.equal(refused.reason, 'InternalError');
   assert.deepEqual(refused.status?.details?.causes, [{ reason: 'FieldValueInvalid', field: 'spec.harness' }]);
-  const lines = statusWords(refused.status as Status).split('\n');
+  const lines = statusWords(refused.status).split('\n');
   assert.ok(lines[0]?.endsWith('(InternalError)'), 'the reason ends the first line');
   assert.deepEqual(lines.slice(1), ['  FieldValueInvalid spec.harness']);
   const printed = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(refusedAs(refused, 'json').message);

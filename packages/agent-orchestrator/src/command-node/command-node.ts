@@ -6,7 +6,8 @@
  * answer, a command's exit. Pure.
  */
 import { attemptVerdict } from '../check/index.ts';
-import type { Closeout } from '../closeout/index.ts';
+import { summaryLine, type Closeout } from '../closeout/index.ts';
+import type { CommandLine, CommandPrinted, CommandSaid } from '../../contracts/command-said.contract.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { TERMINATION_MESSAGE_BYTES } from 'agent-runtime/vocabulary';
@@ -60,7 +61,52 @@ export function commandCloseout(
 ) {
   const taskId = run.steps[step.name]?.taskId;
   if (!taskId || taskId !== stepTaskId(run, step.name, tryOf(run, step.name))) return undefined;
-  const attempt = attemptOf(taskId);
+  return commandSignedOff(taskId, attemptOf(taskId), answerOf, undefined);
+}
+
+/**
+ * Which words a command says it did (the contract `command-said.contract.ts` proves it): its answer's own words where it gives them, else
+ * its exit and the last line it printed on the stream its exit reads first (stdout on a clean exit, stderr on a failure), the other where
+ * that one is silent.
+ * @param exit The exit code its try ended with.
+ * @param own The words its answer gave (`ownWords`), or undefined where it gave none.
+ * @param printed The last line it printed on each stream.
+ */
+export const commandSaid: CommandSaid = (exit, own, printed) => {
+  if (own !== undefined && own !== '') return { by: 'answer', line: own };
+  const first = exit === 0 ? printed.stdout : printed.stderr;
+  const other = exit === 0 ? printed.stderr : printed.stdout;
+  return { by: 'exit', exit, printed: first !== undefined && first !== '' ? first : other !== undefined && other !== '' ? other : null };
+};
+
+/**
+ * What a command said as the one line of its closeout's summary: its answer's own words, or `exit <code>` and, where it printed a line,
+ * `: <that line>`; cut to a line (`summaryLine`).
+ * @param line What the command said (`commandSaid`).
+ */
+export const commandWords = (line: CommandLine) =>
+  summaryLine(line.by === 'answer' ? line.line : line.printed === null ? `exit ${line.exit}` : `exit ${line.exit}: ${line.printed}`);
+
+/** The `summary` string an answer gives as its own words, cut to a line; undefined where it gives none. */
+const ownWords = (answer: Readonly<Record<string, unknown>> | undefined) => {
+  const given = answer?.summary;
+  return typeof given === 'string' ? summaryLine(given) : undefined;
+};
+
+/**
+ * The closeout a command try signed off with, off the last attempt of its task, whichever try it was: `commandCloseout`'s judgement of its
+ * current try without the check that it is the current one.
+ * @param taskId The try's task, which its body points at.
+ * @param attempt The task's last attempt on the turn.
+ * @param answerOf The answer a script wrote, read from its text (`commandCloseout`).
+ * @param printed What it printed last on each stream, where that was read; the pass reads none.
+ */
+export function commandSignedOff(
+  taskId: string,
+  attempt: ReturnType<AttemptOf>,
+  answerOf: (text: string) => Readonly<Record<string, unknown>> | undefined,
+  printed: CommandPrinted | undefined,
+) {
   if (attemptVerdict(attempt) !== 0) return undefined;
   const text = attempt?.terminationMessage;
   const blank = text === undefined || text.trim() === '';
@@ -69,7 +115,7 @@ export function commandCloseout(
   const output = answer === undefined ? undefined : { ...answer };
   const closeout: Closeout = {
     outcome: 'done',
-    summary: `${step.name} exited 0`,
+    summary: commandWords(commandSaid(0, ownWords(answer), printed ?? { stdout: undefined, stderr: undefined })),
     body: `What it printed: \`ae logs ${taskId}\`; its stderr: \`ae output ${taskId} stderr\`.`,
     artifacts: [],
     ...(output === undefined || Object.keys(output).length === 0 ? {} : { output }),

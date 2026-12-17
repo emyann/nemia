@@ -35,7 +35,7 @@ const validatorOf = (schema: object) => {
  * output is held to it; undefined where its text is no JSON object or the schema refuses it, which leaves the node unsigned.
  * @param step The command node, whose `output:` schema the answer is held to where it declares one.
  */
-const commandAnswer = (step: StepSpec) => (text: string) => {
+export const commandAnswer = (step: StepSpec) => (text: string) => {
   const answer = Result.getOrUndefined(Schema.decodeUnknownResult(CommandAnswer)(text));
   if (answer === undefined || step.output === undefined) return answer;
   return validatorOf(step.output.schema)(answer) ? answer : undefined;

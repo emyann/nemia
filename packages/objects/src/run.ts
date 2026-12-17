@@ -400,7 +400,10 @@ export const RunStepStatus = Schema.Struct({
     description:
       "Why the step's current task, its session or else its check, waits to start, as the engine last judged it; null where none waits.",
   }),
-  lastLine: NullString.annotate({ description: "What the step's session said last, on a run read alone; null where nothing was read." }),
+  lastLine: NullString.annotate({
+    description:
+      "What the step's session said last, on a run read alone, or, for a command step whose try exited non-zero, its exit and the last line it printed; null where nothing was read.",
+  }),
   gate: Schema.NullOr(StepGate).annotate({
     description: 'Its gate, awaiting approval or approved, with the budgets it proposes; null for a step that is no gate.',
   }),

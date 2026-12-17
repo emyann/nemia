@@ -24,7 +24,7 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
 import { commitHere, copyEnvOf, machineNow, statsRecordsOf } from './report.ts';
-import { buildSteps, ROUNDS_RUN, roundsJournaled, roundsRead, roundsRecord } from './rounds.ts';
+import { buildSteps, ROUNDS_RUN, roundsJournaled, roundsRead, roundsRecord, roundsRefusal } from './rounds.ts';
 import { passOf, recordingOf, serving } from './served.ts';
 
 /** What the seed was asked. */
@@ -367,7 +367,7 @@ async function roundsSeeded(c: Writing, progress: (line: string) => void) {
   const at = c.now - 300_000;
   const files = c.keepSteps(wf, buildSteps(asked.rounds, NODE_TEXT));
   await c.create(roundsRecord(asked.rounds, at, wf, c.volume, files, path.join(c.volume, 'workflows', SEED_WORKFLOW)));
-  roundsJournaled(
+  const written = roundsJournaled(
     (task, events) => c.taskEntriesWritten(wf, task, events),
     (task, step, when, closeout, cwd) => taskEvents(ROUNDS_RUN, task, step, when, false, cwd, closeout),
     wf,
@@ -378,12 +378,9 @@ async function roundsSeeded(c: Writing, progress: (line: string) => void) {
   await closed(c.orch, c.rootLayer, ROUNDS_RUN);
   await c.recordedStats();
   const read = await roundsRead(c.served.built.app, c.served.token, asked.rounds);
-  const { state, current, pictures } = read;
-  if (state !== 'succeeded' || current.implement !== asked.rounds || current.review !== asked.rounds || pictures.served !== pictures.count)
-    throw new Error(
-      `the run ${ROUNDS_RUN} does not read as a finished build run of ${asked.rounds} rounds (${JSON.stringify(read)}): read rounds.ts against what the api serves for a run`,
-    );
-  progress(`rounds ${asked.rounds}: ${state}`);
+  const refusal = roundsRefusal(read, asked.rounds, written.pictures);
+  if (refusal) throw new Error(refusal);
+  progress(`rounds ${asked.rounds}: ${read.state}`);
   return read;
 }
 

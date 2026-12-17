@@ -17,7 +17,7 @@ export type Observed = {
 
 /** Where a request went: the board's own files, the api, a step's file (a picture), an event stream, or another origin. */
 const CLASSES = ['board', 'api', 'picture', 'stream', 'other'] as const;
-export type RequestClass = (typeof CLASSES)[number];
+type RequestClass = (typeof CLASSES)[number];
 
 /** The times of one visit, in ms from the navigation: the first contentful paint, the run's title in the page, and quiet. */
 export type Times = { firstDrawMs: number | null; readyMs: number; settledMs: number | null };
@@ -31,7 +31,7 @@ export type VisitFigures = {
 } & Times;
 
 /** An api or picture route and what it cost over every visit's first. */
-export type RouteFigures = { route: string; count: number; bytes: number };
+type RouteFigures = { route: string; count: number; bytes: number };
 
 /** What the page measure reports. */
 export type PageMeasure = {
@@ -154,8 +154,7 @@ const ms = (n: number) => `${n.toFixed(0)} ms`;
 /** Each row of the report: its name, its figure in words and the number a ratio is read from; a figure the report lacks is left out. */
 function rowsOf(m: PageMeasure) {
   const rows: [string, string, number][] = [];
-  const p50 = (spread: Spread | undefined) => spread?.p50 ?? 0;
-  const total = (field: 'requests' | 'bytes') => CLASSES.reduce((sum, kind) => sum + p50(m.figures[field][kind]), 0);
+  const total = (field: 'requests' | 'bytes') => spreadOf(m.visits.map((v) => CLASSES.reduce((sum, kind) => sum + v[field][kind], 0))).p50;
   rows.push(['requests, all', String(total('requests')), total('requests')]);
   for (const kind of CLASSES) {
     const spread = m.figures.requests[kind];
@@ -171,7 +170,7 @@ function rowsOf(m: PageMeasure) {
     ['title in the page', m.figures.readyMs],
     ['settled', m.figures.settledMs],
   ] as const)
-    rows.push([`${name}, p50`, ms(spread.p50), spread.p50]);
+    if (spread.count > 0) rows.push([`${name}, p50`, ms(spread.p50), spread.p50]);
   return rows satisfies [string, string, number][];
 }
 

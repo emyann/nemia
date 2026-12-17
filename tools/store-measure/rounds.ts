@@ -194,6 +194,25 @@ type RoundsRead = {
   pictures: { count: number; bytes: number; served: number };
 };
 
+/**
+ * Why a read-back is not a finished build run of `rounds` rounds with every picture `written` served, or nothing where it is one.
+ * @param read What the api served of the run.
+ * @param rounds How many rounds were written.
+ * @param written How many pictures were written.
+ */
+export function roundsRefusal(read: RoundsRead, rounds: number, written: number) {
+  const { state, current, pictures } = read;
+  const wrong = [
+    state !== 'succeeded' && `state ${state}`,
+    (current.implement !== rounds || current.review !== rounds) && `rounds ${current.implement}/${current.review}`,
+    pictures.count !== written && `${pictures.count} pictures listed of ${written} written`,
+    pictures.served !== pictures.count && `${pictures.served} of ${pictures.count} pictures served as PNG`,
+  ].filter(Boolean);
+  return wrong.length === 0
+    ? undefined
+    : `the run ${ROUNDS_RUN} does not read as a finished build run of ${rounds} rounds (${wrong.join(', ')}): read rounds.ts against what the api serves for a run`;
+}
+
 /** The slice of the run the api serves that the read-back looks at. */
 type ServedRun = {
   status: {

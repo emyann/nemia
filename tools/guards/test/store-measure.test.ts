@@ -38,6 +38,7 @@ import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
 import { daemonReportOf, figuresOf, recordBytesOf, runKeptOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
+import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
 import {
   classOf,
@@ -1195,7 +1196,7 @@ test('the page figures class each request by where it went and sum its bytes on 
 });
 
 /** A page measure whose every figure is `n` but the api's requests, which are `api`. */
-const measureOf = (api: number, n = 2) => {
+const measureOf = (api: number, n = 2, settled = 1) => {
   const spread = (p50: number) => ({ p50, p95: p50, p99: p50, max: p50, count: 1 });
   const per = (p50: number) => ({ board: spread(p50), api: spread(p50), picture: spread(p50), stream: spread(0), other: spread(0) });
   return {
@@ -1205,13 +1206,23 @@ const measureOf = (api: number, n = 2) => {
     board: { indexDigest: 'x' },
     seed: { run: RUN, rounds: 5, pictures: { count: 17, bytes: 1 } },
     viewport: { width: 1440, height: 900 },
-    visits: [],
+    visits: [
+      {
+        requests: { board: n, api, picture: n, stream: 0, other: 0 },
+        bytes: { board: 2048, api: 2048, picture: 2048, stream: 0, other: 0 },
+        open: 0,
+        failed: 0,
+        firstDrawMs: 100,
+        readyMs: 120,
+        settledMs: 200,
+      },
+    ],
     figures: {
       requests: { ...per(n), api: spread(api) },
       bytes: per(2048),
       firstDrawMs: spread(100),
       readyMs: spread(120),
-      settledMs: spread(200),
+      settledMs: { ...spread(settled === 0 ? 0 : 200), count: settled },
     },
     routes: [],
   } satisfies PageMeasure;
@@ -1222,6 +1233,14 @@ test('a page measure beside a baseline says each figure, the baseline and their 
   const compared = comparedWith(now, measureOf(2));
   const row = compared.split('\n').find((line) => line.startsWith('| requests, api'));
   assert.ok(row?.endsWith('| 2.00x |'), 'the api requests doubled');
+  assert.ok(
+    compared
+      .split('\n')
+      .find((line) => line.startsWith('| requests, all'))
+      ?.endsWith('| 1.33x |'),
+    'a visit total, not a sum of class medians',
+  );
+  assert.ok(!comparedWith(measureOf(4, 2, 0), measureOf(2)).includes('settled'), 'a time no visit reached is no row, not 0 ms');
   const lacking: PageMeasure = measureOf(2);
   delete (lacking.figures.requests as Partial<typeof lacking.figures.requests>).picture;
   const dash = comparedWith(now, lacking)
@@ -1252,4 +1271,22 @@ test('a seed of rounds writes a build run the api reads as finished, its loop on
   assert.deepEqual([...first.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   assert.equal(first.readUInt32BE(16), 320);
   assert.equal(first.readUInt32BE(20), 200);
+});
+
+test('a rounds read-back that is not a finished run of every round and picture written is refused, naming what read otherwise', () => {
+  const ok = {
+    run: 'measure-rounds-01',
+    rounds: 2,
+    state: 'succeeded',
+    current: { implement: 2, review: 2 },
+    pictures: { count: 8, bytes: 1, served: 8 },
+  };
+  assert.equal(roundsRefusal(ok, 2, 8), undefined);
+  for (const bad of [
+    { ...ok, state: 'running' },
+    { ...ok, current: { implement: 2, review: 1 } },
+    { ...ok, pictures: { count: 8, bytes: 1, served: 7 } },
+    { ...ok, pictures: { count: 0, bytes: 0, served: 0 } },
+  ])
+    assert.equal(typeof roundsRefusal(bad, 2, 8), 'string', JSON.stringify(bad));
 });

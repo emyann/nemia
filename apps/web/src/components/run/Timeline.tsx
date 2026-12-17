@@ -1,15 +1,16 @@
 import type { RunDetail, StepView } from '../../lib/runView';
 import { spentTitle } from '../../lib/cost';
 
+import { instantWhole } from '../../lib/instant';
+import { timeToTheSecond } from '../../lib/timeOfDay';
+import { Body, Title } from '@/components/ui/ds';
+
 /** What a column measures, on its heading's hover: the headings are a word each. */
 const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {
   queued: 'Filed to spawned: the wait for a slot.',
   ran: 'Spawned to ended.',
   cost: 'Priced per session once it ends; checks are free.',
 };
-import { instantWhole } from '../../lib/instant';
-import { timeToTheSecond } from '../../lib/timeOfDay';
-import { Body, Title } from '@/components/ui/ds';
 
 /** One try of a step on the clock, as its object's status holds it. */
 type StepTimelineTry = StepView['timeline'][number];

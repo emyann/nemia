@@ -401,7 +401,7 @@ export const OFFERS = {
     button: 'Try again',
     recheck: {
       placeholder: 'A recheck tells nobody.',
-      note: 'Not sent with a recheck.',
+      note: 'Not sent. Pick a session to send it.',
     },
   },
   denied: {

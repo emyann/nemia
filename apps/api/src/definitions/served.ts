@@ -6,7 +6,17 @@
 import { Effect, Result } from 'effect';
 import { addedOf, objectsListed, type ObjectQuery } from 'agent-orchestrator';
 import { definitionsServed, definitionWriteRefusal, type DefinitionWrite, type WriteAt } from 'agent-orchestrator/workflow';
-import { Conflict, DEFAULT_NAMESPACE, DEFINITION_ORIGINS, Invalid, type Kind, NotFound, type DefinitionOrigin } from 'objects';
+import {
+  Conflict,
+  DEFAULT_NAMESPACE,
+  DEFINITION_ORIGINS,
+  Invalid,
+  type Kind,
+  NotFound,
+  type DefinitionOrigin,
+  type WRITE_WAY_CAUSES,
+  type WriteWay,
+} from 'objects';
 import { repoNeeded, type Place } from '../factory/place.ts';
 export { writtenAt } from '../workflows/builder.ts';
 
@@ -103,6 +113,12 @@ export function thereOf<T>(held: readonly Held<T>[], name: string) {
   return servedOf(at, undefined).at(0)?.origin ?? 'none';
 }
 
+/** The cause each way a write is refused carries. */
+const WAY_CAUSES = { library: 'ChangeInLibrary', factory: 'ChangeInFactory', repository: 'ChangeInRepository' } as const satisfies Record<
+  WriteWay,
+  (typeof WRITE_WAY_CAUSES)[number]
+>;
+
 /**
  * Thrown as the `Api`'s error where `definitionWriteRefusal` refuses `does` sent `at` the library or a namespace on what is `there`;
  * nothing if it goes on. A Conflict carries the factories that use the definition.
@@ -120,7 +136,7 @@ export function writeGoes(
   users: readonly string[] = [],
 ) {
   const { kind, name } = of;
-  const refused = definitionWriteRefusal(at, does, there, users);
+  const refused = definitionWriteRefusal(at, does, there, users, kind);
   if (refused === null) return;
   const about = { kind, name } as const;
   if (refused.kind === 'NotFound') throw new NotFound({ message: refused.message, details: about });
@@ -130,7 +146,7 @@ export function writeGoes(
     message: refused.message,
     details: {
       ...about,
-      ...(refused.way !== undefined && { causes: [{ reason: refused.way === 'library' ? 'ChangeInLibrary' : 'ChangeInFactory' }] }),
+      ...(refused.way !== undefined && { causes: [{ reason: WAY_CAUSES[refused.way] }] }),
     },
   });
 }

@@ -13,6 +13,9 @@
  * `FactoryName.OnCreate` checks it. A factory already at a new one's name is `AlreadyExists`. The walks of `test/factory-walks.ts`
  * hold both to one table.
  *
+ * A dry run is the door over this door (`inDryRun`, `dry-run.store.ts`): `factories.preview` judges a rewrite as `rewrite` does, the
+ * tree's wiring and the record's text included, and writes none.
+ *
  * The default factory is the door's too, the same on both: it is no record, and the door serves it as one (`DefaultFactory`), listed first
  * and read under its name; every write of it — filed, written back, removed, its rules, its instruction, its level, which is the
  * store's — is refused `Conflict`. Its servers alone are its own record, since every run and card that names no factory runs in it.
@@ -57,7 +60,7 @@ const factoryChecked = checked(FactoryModel, (factory: Factory) => ({
 }));
 
 /** A name a factory, or a file beside one, is written under, as `FactoryName.OnCreate` checks it. */
-const nameChecked = checked(FactoryName.OnCreate, (name: string) => ({
+export const nameChecked = checked(FactoryName.OnCreate, (name: string) => ({
   words: `a factory under ${JSON.stringify(name)}`,
   kind: 'Factory',
   name,
@@ -108,6 +111,15 @@ export function factoryDoorOver(layer: FactoryLayer) {
           Effect.gen(function* () {
             yield* factoryChecked(factory);
             return yield* layer.factories.rewrite(factory);
+          }),
+        ),
+      preview: (factory) =>
+        notDefault(
+          factory.name,
+          defaultWriteRefusal(),
+          Effect.gen(function* () {
+            yield* factoryChecked(factory);
+            return yield* layer.factories.preview(factory);
           }),
         ),
       remove: (name) => notDefaultBy(name, 'rm', layer.factories.remove(name)),

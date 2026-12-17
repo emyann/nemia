@@ -1061,6 +1061,11 @@
       "type": "CauseCode"
     },
     {
+      "term": "ChangeInRepository",
+      "meaning": "a write refused in a namespace because the definition is a repository's, changed there by a commit.",
+      "type": "CauseCode"
+    },
+    {
       "term": "UnknownToken",
       "meaning": "a token the store never minted.",
       "type": "CauseCode",

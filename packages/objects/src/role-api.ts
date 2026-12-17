@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
+import { Conflict, dryRunQuery, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { cardParams, namespaceParams } from './api-params.ts';
 import {
   ClusterRole,
@@ -55,12 +55,13 @@ export class RolesGroup extends HttpApiGroup.make('roles').add(
   }).annotate(OpenApi.Description, "Reads one of a factory's roles by its name: the rules it grants. Answers the Role."),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/roles/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: RoleSpec,
     success: RoleObject,
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's role whole, by the person alone; an agent's session is Forbidden. Answers the Role as it is now.",
+    "Writes a factory's role whole, by the person alone; an agent's session is Forbidden. Answers the Role as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the Role as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/roles/:name', {
     params: cardParams,
@@ -88,12 +89,13 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
   ),
   HttpApiEndpoint.put('put', '/api/clusterroles/:name', {
     params: libraryParams,
+    query: { dryRun: dryRunQuery },
     payload: RoleSpec,
     success: ClusterRoleObject,
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a store-wide role whole, by the person alone; an agent's session is Forbidden, and the built-in view, edit and admin are refused. Answers the ClusterRole as it is now.",
+    "Writes a store-wide role whole, by the person alone; an agent's session is Forbidden, and the built-in view, edit and admin are refused. Answers the ClusterRole as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the ClusterRole as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/clusterroles/:name', {
     params: libraryParams,
@@ -126,12 +128,13 @@ export class RoleBindingsGroup extends HttpApiGroup.make('rolebindings').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/rolebindings/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: RoleBindingSpec,
     success: RoleBindingObject,
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's role binding whole, by the person alone; an agent's session is Forbidden. Answers the RoleBinding as it is now.",
+    "Writes a factory's role binding whole, by the person alone; an agent's session is Forbidden. Answers the RoleBinding as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the RoleBinding as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/rolebindings/:name', {
     params: cardParams,
@@ -163,12 +166,13 @@ export class ClusterRoleBindingsGroup extends HttpApiGroup.make('clusterrolebind
   ),
   HttpApiEndpoint.put('put', '/api/clusterrolebindings/:name', {
     params: libraryParams,
+    query: { dryRun: dryRunQuery },
     payload: ClusterRoleBindingSpec,
     success: ClusterRoleBindingObject,
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a store-wide role binding whole, by the person alone; an agent's session is Forbidden. Answers the ClusterRoleBinding as it is now.",
+    "Writes a store-wide role binding whole, by the person alone; an agent's session is Forbidden. Answers the ClusterRoleBinding as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the ClusterRoleBinding as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/clusterrolebindings/:name', {
     params: libraryParams,

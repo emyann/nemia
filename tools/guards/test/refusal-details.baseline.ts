@@ -6,5 +6,4 @@
  * It only shrinks: the area that gives a file's refusals their `details` lowers or removes its entry in the same commit, and an entry is
  * never added or raised.
  */
-export const UNDETAILED: Readonly<Record<string, number>> = {
-};
+export const UNDETAILED: Readonly<Record<string, number>> = {};

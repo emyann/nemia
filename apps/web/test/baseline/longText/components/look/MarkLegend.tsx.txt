@@ -1,1 +1,0 @@
-apps/web/src/components/look/MarkLegend.tsx#Goes back to an earlier step, up to a number of rounds.

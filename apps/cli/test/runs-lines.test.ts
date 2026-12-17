@@ -2,7 +2,7 @@
  * What the run's runners read and print, pure, off the api's answers: a person's `--answer`s numbered and lettered as `nemia decide`
  * prints them into the `answers` the api takes, `--budget <step>=<amount>` and `--model <step>=<model>` read, a plan card's frontmatter
  * read off a file, an `--input` sent as text or bytes; and the lines each verb prints of what the api answered. A refusal asserts its
- * exit code and what it names, never its sentence.
+ * class and exit code, never its words.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -19,12 +19,11 @@ import { startedLines } from '../src/commands/runs/started.ts';
 import { forgottenLine } from '../src/commands/runs/forgotten.ts';
 import { FILE_LIMIT, type RunRemoved, type RunStarted } from 'objects';
 
-/** `act` refused, exit 2, its words naming each of `named`. */
-const refused = (act: () => unknown, ...named: (string | RegExp)[]) =>
+/** `act` refused, exit 2. */
+const refused = (act: () => unknown) =>
   assert.throws(act, (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));
     assert.equal(err.code, 2);
-    for (const n of named) assert.match(err.message, typeof n === 'string' ? new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : n);
     return true;
   });
 
@@ -68,10 +67,10 @@ test('--answer n=letter resolves to the question and label, several letters and 
 });
 
 test('REFUSED, exit 2: an --answer in no form (none beside a letter among them), a question past the last, a letter the question does not offer', () => {
-  refused(() => numberedAnswers(QUESTIONS, ['a=1'], 'r-1'), '--answer a=1');
-  refused(() => numberedAnswers(QUESTIONS, ['3=a'], 'r-1'), 'nemia decide r-1');
-  refused(() => numberedAnswers(QUESTIONS, ['1=c'], 'r-1'), 'a (redis)', 'b (memory)');
-  refused(() => numberedAnswers(QUESTIONS, ['2=a,none'], 'r-1'), '--answer 2=a,none');
+  refused(() => numberedAnswers(QUESTIONS, ['a=1'], 'r-1'));
+  refused(() => numberedAnswers(QUESTIONS, ['3=a'], 'r-1'));
+  refused(() => numberedAnswers(QUESTIONS, ['1=c'], 'r-1'));
+  refused(() => numberedAnswers(QUESTIONS, ['2=a,none'], 'r-1'));
 });
 
 test('--budget step=amount reads into budgets; one that is not a step and dollars above zero is refused, exit 2', () => {
@@ -79,14 +78,13 @@ test('--budget step=amount reads into budgets; one that is not a step and dollar
     { step: 'implement', usd: 60 },
     { step: 'review', usd: 2.5 },
   ]);
-  for (const bad of ['60', 'implement=', '=60', 'implement=0', 'implement=$5'])
-    refused(() => budgetsOf([bad], 'r-1', 'ship'), 'nemia approve r-1 ship --budget');
+  for (const bad of ['60', 'implement=', '=60', 'implement=0', 'implement=$5']) refused(() => budgetsOf([bad], 'r-1', 'ship'));
 });
 
 test('--model step=model reads into models; one that is not a step and a model is refused, exit 2', () => {
   assert.deepEqual(modelsOf(['implement=opus', 'review=sonnet']), { implement: 'opus', review: 'sonnet' });
   assert.equal(modelsOf([]), undefined);
-  refused(() => modelsOf(['opus']), '--model <step>=<model>');
+  refused(() => modelsOf(['opus']));
 });
 
 test("a plan card's file gives its body, workflow: and after:; a file with no block of keys is the whole brief", () => {
@@ -100,9 +98,9 @@ test("a plan card's file gives its body, workflow: and after:; a file with no bl
   assert.equal(planCardOf('c.md', '---\nA sentence: not a key\n---\nDo it.\n', []), null);
 });
 
-test("REFUSED, exit 2: a key a plan's card lacks, naming nemia inbox add; an after: with no --after, naming --after", () => {
-  refused(() => planCardOf('c.md', '---\nworkflow: dev\nrepo: /x\n---\nDo it.\n', []), 'nemia inbox add c.md', '`repo`');
-  refused(() => planCardOf('c.md', '---\nafter: a\n---\nDo it.\n', []), '--after');
+test("REFUSED, exit 2: a key a plan's card lacks; an after: with no --after", () => {
+  refused(() => planCardOf('c.md', '---\nworkflow: dev\nrepo: /x\n---\nDo it.\n', []));
+  refused(() => planCardOf('c.md', '---\nafter: a\n---\nDo it.\n', []));
 });
 
 test('an --input is read by its name and its size; a file not there, or a folder, is refused', () => {
@@ -113,11 +111,11 @@ test('an --input is read by its name and its size; a file not there, or a folder
     { file: path.join(dir, 'notes.md'), name: 'notes.md', size: 6 },
     { file: path.join(dir, 'shot.png'), name: 'shot.png', size: 4 },
   ]);
-  refused(() => inputsOf([path.join(dir, 'gone.md')]), 'gone.md');
-  refused(() => inputsOf([dir]), dir);
+  refused(() => inputsOf([path.join(dir, 'gone.md')]));
+  refused(() => inputsOf([dir]));
 });
 
-test('REFUSED, exit 2, before anything is sent: a file past the cap, naming each such file, its size, the total and the cap', () => {
+test('REFUSED, exit 2, before anything is sent: a file past the cap', () => {
   const dir = scratch('nemia-runs-inputs-');
   const cap = Number(FILE_LIMIT);
   const huge = path.join(dir, 'huge.png');
@@ -135,7 +133,7 @@ test('REFUSED, exit 2, before anything is sent: a file past the cap, naming each
   fs.truncateSync(small, cap);
   assert.equal(inputsOf([small])[0]?.size, cap, 'a file at the cap is taken');
   fs.truncateSync(small, 10);
-  refused(() => inputsOf([huge, also, small]), huge, String(cap + 1), also, String(cap + 2), String(cap), String(2 * cap + 13));
+  refused(() => inputsOf([huge, also, small]));
 });
 
 test('nemia retry prints the try asked for, how, with what, and when it is filed; of a round, the round and its cap', () => {

@@ -1,6 +1,6 @@
 /**
  * What contracts/step-edit.contract.ts leaves to a test: the sort `problemsPlaced` leans on, held on real problems (`brokenOn`), and the
- * law the solver leaves `bounded` (`eachDrawnOnce`), held on an example with two problems of one line.
+ * law the solver runs out of work on (each problem drawn once, none twice), held on an example with two problems of one line.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

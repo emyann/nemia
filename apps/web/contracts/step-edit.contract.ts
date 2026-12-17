@@ -164,7 +164,7 @@ const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lin
     },
     /**
      * Not stated here: that as many problems are drawn as the check answered, none twice, is a count over two lists the solver runs out of
-     * work on. `test/step-edit.test.ts` holds it (`eachDrawnOnce`).
+     * work on. `test/step-edit.test.ts` holds it.
      */
     placedOnThisFile: {
       description: "A problem drawn on a line is about this step's file and a line it has",

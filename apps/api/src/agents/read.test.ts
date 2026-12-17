@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Agent, AgentDrafted } from 'objects';
+import type { Agent, AgentDrafted, Status } from 'objects';
 import { app } from '../app.ts';
 
 const AGENTS = path.join(root, 'workflows', 'agents');
@@ -50,15 +50,15 @@ test("an agent's file and the schema beside it read as the spec a GET of the sam
 
 test('REFUSED: a schema output: names and not sent, naming it; a file that does not read, naming the file; no file at all', async () => {
   for (const [what, body, names] of [
-    ['a schema named and not sent', { files: [{ path: 'scribe.md', text: SCRIBE }] }, 'scribe.schema.json'],
-    ['a file that does not read', { files: [{ path: 'broken.md', text: '---\ndescription: [Use this\n---\nBroken.\n' }] }, 'broken.md'],
-    ['no file', { files: [] }, 'files'],
+    ['a schema named and not sent', { files: [{ path: 'scribe.md', text: SCRIBE }] }, 'payload.files'],
+    ['a file that does not read', { files: [{ path: 'broken.md', text: '---\ndescription: [Use this\n---\nBroken.\n' }] }, 'payload.files'],
+    ['no file', { files: [] }, 'payload.files'],
   ] as const) {
     const before = storeNow();
     const res = await read(body);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
-    assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names ${names}`);
+    const refused = (await res.json()) as Status;
+    assert.ok([400, 422].includes(res.status), what);
+    assert.equal(refused.details?.causes?.[0]?.field, names, what);
     assert.deepEqual(storeNow(), before, `${what}: a refused read writes nothing`);
   }
 });

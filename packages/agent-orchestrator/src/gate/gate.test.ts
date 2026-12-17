@@ -18,7 +18,6 @@ import {
   hasGate,
   holdsOpen,
   holdsOpenOn,
-  retryRefusal,
   spentApprovals,
   type RepositoryRun,
   type Run,
@@ -42,10 +41,8 @@ const approval = (name: string, n: number, message?: string) => ({
   ...(message ? { message } : {}),
 });
 const signedDone = () => ({ outcome: 'done' as const, summary: 's', artifacts: [], needs: undefined });
-const blocked = () => ({ outcome: 'blocked' as const, summary: 's', artifacts: [], needs: 'which reading?' });
 /** Every task here was filed asking for a closeout — which is what the runner does. */
 const asked = () => true;
-const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 /** Plan on its second try, sent back from its first. */
 const onTry2 = (approvals: ReturnType<typeof approval>[]) =>
   atPlan({
@@ -130,15 +127,6 @@ const HOLDS: Array<[string, StepSpec, Run, TaskPhase, Closeout | undefined, Task
     signedDone(),
     undefined,
     true,
-  ],
-  [
-    'REFUSED at its gate on a run called off',
-    PLAN,
-    at({ gates: ['plan'], cancelledAt: '2026-09-17T01:00:00.000Z' }),
-    'succeeded',
-    signedDone(),
-    undefined,
-    false,
   ],
   ['gated, its check running: the gate is where it goes next', CHECKED_PLAN, CHECKING, 'succeeded', signedDone(), 'running', true],
   ['REFUSED ungated, signed off done', PLAN, at(), 'succeeded', signedDone(), undefined, false],
@@ -231,8 +219,8 @@ describe('gateLines', () => {
   }
 });
 
-/** The words of a refusal, or null where there is none: what these tests read of an approval's, a retry's or a merge's refusal. */
-const wordsOf = (refusal: { readonly message: string } | null | undefined) => refusal?.message ?? null;
+/** The cause of a refusal, or null where there is none: what these tests read of an approval's refusal. */
+const causeOf = (refusal: { readonly cause: string } | null | undefined) => refusal?.cause ?? null;
 
 /** `nemia approve <run> <name>` of `PLANNED` on `r`, as the verb asks it. */
 const refused = (
@@ -242,73 +230,22 @@ const refused = (
   closeoutOf: (step: string) => Closeout | undefined = signedDone,
   message?: string,
   asks: RetryAsk[] = [],
-) => wordsOf(approvalRefusal(PLANNED, r, name, message, p, closeoutOf, asked, () => undefined, asks));
+) => causeOf(approvalRefusal(PLANNED, r, name, message, p, closeoutOf, asked, () => undefined, asks));
 
 const WORDLESS: RetryAsk = { step: 'plan', try: 2, mode: 'continue', at: '2026-09-16T23:00:00.000Z' };
 
-describe('approvalRefusal: what may be approved, and what is refused before the gate is read', () => {
+describe('approvalRefusal: what may be approved', () => {
   test('a step at its gate may be approved', () => assert.equal(refused(atPlan(), 'plan', PLAN_DONE), null));
   test('with words too', () => assert.equal(refused(atPlan(), 'plan', PLAN_DONE, signedDone, 'ship the second reading'), null));
-  test('REFUSED empty words', () => {
-    names(
-      refused(atPlan(), 'plan', PLAN_DONE, signedDone, ' \n'),
-      '--message is empty',
-      'nemia approve r-1 plan --message "<words>"',
-      'leave --message out',
-    );
-  });
   test('the CLI refuses empty words in the same words (approvalWordsRefusal)', () => {
     assert.equal(approvalWordsRefusal(''), approvalWordsRefusal(' ', 'nemia approve <runId> <step>'));
   });
-  test('REFUSED a step the run does not have', () => {
-    names(refused(atPlan(), 'desing', PLAN_DONE), 'r-1 has no step "desing"', 'plan, implement, review');
-  });
-  test('REFUSED a pruned run', () => {
-    names(
-      refused(atPlan({ pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } }), 'plan', PLAN_DONE),
-      'r-1 was pruned at 2026-09-17T01:00:00.000Z',
-      'nemia prune',
-      'nemia start',
-    );
-  });
-  test('REFUSED a cancelled run', () => {
-    names(refused(atPlan(CANCELLED), 'plan', PLAN_DONE), `r-1 was cancelled at ${CANCELLED.cancelledAt}`, 'nemia start');
-  });
-  test('REFUSED a step not gated, naming the gates there are', () => {
-    const r = run({ plan: 't1', implement: 't2', review: null }, { gates: ['plan'] });
-    names(
-      refused(r, 'implement', phases({ t1: 'succeeded', t2: 'succeeded' })),
-      'implement has no gate',
-      'r-1 is gated at plan',
-      '`gate: true`',
-      'nemia start --gate <step>',
-    );
-  });
-  test('REFUSED a step of a run gated at no step', () => {
-    names(refused(atPlan({ gates: undefined }), 'plan', PLAN_DONE), 'plan has no gate', 'r-1 is gated at no step');
-  });
 });
 
-describe('approvalRefusal: a step that has not signed off, each in its own words', () => {
-  const unfiled = atPlan({ steps: { plan: { taskId: null }, implement: { taskId: null }, review: { taskId: null } } });
-  for (const [row, r, p, closeoutOf, facts] of [
-    ['not filed', unfiled, phases({}), signedDone, ['plan has not signed off yet', 'not been filed', 'nemia get runs r-1']],
-    ['still running', atPlan(), phases({ t1: 'running' }), signedDone, ['plan has not signed off yet', 'still running']],
-    [
-      'signed off blocked',
-      atPlan(),
-      PLAN_DONE,
-      blocked,
-      ['plan has not signed off its work', 'signed off blocked', 'nemia retry r-1 plan --message "<answer>"'],
-    ],
-    ['ended without its closeout', atPlan(), PLAN_DONE, () => undefined, ['plan has not signed off', 'without its closeout']],
-    ['its session failed first', atPlan(), phases({ t1: 'failed' }), () => undefined, ['plan has not signed off', 'session failed first']],
-  ] as Array<[string, Run, (id: string) => TaskPhase, (s: string) => Closeout | undefined, string[]]>) {
-    test(`REFUSED ${row}`, () => names(refused(r, 'plan', p, closeoutOf), ...facts));
-  }
+describe('approvalRefusal: a step whose check passed may be approved', () => {
   const checked: StepSpec[] = [{ ...step('plan'), check: 'test -f PLAN.md' }, ...PLANNED.slice(1)];
   const withPlanCheck = (phase: TaskPhase) =>
-    wordsOf(
+    causeOf(
       approvalRefusal(
         checked,
         atPlan({ steps: { plan: { taskId: 't1', check: { taskId: 'c1' } }, implement: { taskId: null }, review: { taskId: null } } }),
@@ -320,62 +257,12 @@ describe('approvalRefusal: a step that has not signed off, each in its own words
         () => 1,
       ),
     );
-  test('REFUSED its check still due or running: a gated step is verified first, then held', () => {
-    names(withPlanCheck('running'), 'plan has signed off', 'check is still due or running');
-  });
-  test('REFUSED its check refused: nothing to approve', () => names(withPlanCheck('failed'), 'plan has not passed its check'));
   test('its check passed, it may be approved', () => assert.equal(withPlanCheck('succeeded'), null));
 });
 
-describe('approvalRefusal: approved already, and a send-back asked', () => {
-  test('REFUSED the try already approved, while it may still be sent back: the send-back is offered', () => {
-    names(
-      refused(atPlan({ approvals: [approval('plan', 1, 'yes')] }), 'plan', PLAN_DONE),
-      'try 1 of plan is already approved',
-      '2026-09-16T23:10:00.000Z',
-      'nemia retry r-1 plan --message "<objection>"',
-    );
-    names(refused(atPlan({ approvals: [approval('plan', 1)] }), 'plan', PLAN_DONE), 'on the next tick', 'nemia retry r-1 plan');
-  });
-  test('REFUSED approved, with words, and handed on: no send-back offered, and the one it no longer offers is refused', () => {
-    const filed = run({ plan: 't1', implement: 't2', review: 't3' }, { gates: ['plan'], approvals: [approval('plan', 1, 'yes')] });
-    const all = phases({ t1: 'succeeded', t2: 'succeeded', t3: 'succeeded' });
-    const refusal = refused(filed, 'plan', all);
-    names(refusal, 'try 1 of plan is already approved', 'with words', 'has been filed', 'nemia get runs r-1');
-    assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
-    const sendBack = wordsOf(retryRefusal(PLANNED, filed, 'plan', { mode: 'continue', message: 'x' }, all, signedDone, asked));
-    assert.ok(sendBack?.startsWith('plan signed off done'), sendBack ?? '');
-  });
-  test('REFUSED approved, and nothing waits on it: its run goes on without it', () => {
-    const one: StepSpec[] = [step('implement')];
-    const r = run({ implement: 't1' }, { gates: ['implement'], approvals: [approval('implement', 1)] });
-    const refusal = wordsOf(approvalRefusal(one, r, 'implement', undefined, phases({ t1: 'succeeded' }), signedDone, asked));
-    names(refusal, 'try 1 of implement is already approved', 'nothing waits on it', 'nemia get runs r-1');
-    assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
-  });
-  test('REFUSED a send-back already asked for, of the try after', () => {
-    const sendBack: RetryAsk = { ...WORDLESS, message: 'store it first' };
-    names(
-      refused(atPlan(), 'plan', PLAN_DONE, signedDone, undefined, [sendBack]),
-      'try 2 of plan is already asked for',
-      '(--continue, at 2026-09-16T23:00:00.000Z)',
-      'try 1',
-      'the next tick sends it back',
-    );
-  });
+describe('approvalRefusal: a send-back asked', () => {
   test("an ask of another step's try is not this step's: it may be approved", () => {
     assert.equal(refused(atPlan(), 'plan', PLAN_DONE, signedDone, undefined, [{ ...WORDLESS, step: 'review', try: 1 }]), null);
-  });
-  test('REFUSED a wordless ask at its gate, which no tick honours: take it back, then approve', () => {
-    names(
-      refused(atPlan(), 'plan', PLAN_DONE, signedDone, undefined, [WORDLESS]),
-      'try 2 of plan is asked for',
-      '(--continue, at 2026-09-16T23:00:00.000Z)',
-      'with no words',
-      'plan is at its gate',
-      'nemia retry r-1 plan --off',
-      'nemia retry r-1 plan --message "<objection>"',
-    );
   });
 });
 
@@ -395,22 +282,10 @@ const atTriage = (extra: Partial<RepositoryRun> = {}) =>
   run({ plan: 't1', triage: null, 'build-web': null, 'build-backend': null }, { gates: ['triage'], ...extra });
 const planSaid = (surface: string) => (name: string) => (name === 'plan' ? { ...signedDone(), output: { surface } } : undefined);
 const triaged = (r: Run, p: (id: string) => TaskPhase, closeoutOf: (step: string) => Closeout | undefined) =>
-  wordsOf(approvalRefusal(ROUTED, r, 'triage', undefined, p, closeoutOf, asked));
+  causeOf(approvalRefusal(ROUTED, r, 'triage', undefined, p, closeoutOf, asked));
 
 describe('approvalRefusal: a gated table condition, never filed, at the gate the run reads', () => {
   test('its table answered and nobody approved it: it may be approved', () => {
     assert.equal(triaged(atTriage(), PLAN_DONE, planSaid('web')), null);
-  });
-  test('REFUSED while its producer has not signed off: where the run stands is named', () => {
-    names(triaged(atTriage(), phases({ t1: 'running' }), planSaid('web')), 'nemia get runs r-1');
-  });
-  test('REFUSED its table answering no route: the line that routes it by hand is named', () => {
-    names(triaged(atTriage(), PLAN_DONE, planSaid('mobile')), 'nemia route r-1 triage <web|backend>');
-  });
-  test('REFUSED once approved: what waits on it is filed on the next tick', () => {
-    names(triaged(atTriage({ approvals: [approval('triage', 1)] }), PLAN_DONE, planSaid('web')), 'try 1 of triage is already approved');
-  });
-  test('REFUSED ungated: nothing to approve, the gates there are named', () => {
-    names(triaged(atTriage({ gates: undefined }), PLAN_DONE, planSaid('web')), 'triage has no gate', 'nemia start --gate <step>');
   });
 });

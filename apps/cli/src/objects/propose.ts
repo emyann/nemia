@@ -247,7 +247,7 @@ function printed(made: Pick<Proposal, 'metadata' | 'status'>, namespace: string)
  */
 async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
   return printed(
-    await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL),
+    await asked(verb, (c) => c.proposals.create({ params: { namespace }, query: {}, payload }), undefined, undefined, MINIMAL),
     namespace,
   );
 }

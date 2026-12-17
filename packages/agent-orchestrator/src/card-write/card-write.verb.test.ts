@@ -15,6 +15,7 @@ import { runDoorMemory } from '../runs/memory.store.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { cardDoorMemory } from '../cards/memory.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
+import { parseInboxCard } from '../inbox/index.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { aFactory } from '../../test/factory-walks.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -114,6 +115,25 @@ test('a card written whole: workflow, gate, from, body and labels written, queue
   );
 });
 
+test('a dry run of a good write answers what the write would make and writes nothing', () => {
+  const write: CardWrite = {
+    metadata: { labels: { team: 'infra', area: 'web' } },
+    spec: { workflow: 'ship', gate: 'review', from: ['r-2', 'r-1'], queued: QUEUED, body: 'Cache the views, and the lists.' },
+  };
+  const real = over(replaceCard('cache-a1', 'alpha', write));
+  const dry = over(
+    Effect.gen(function* () {
+      return yield* replaceCard('cache-a1', 'alpha', write, true);
+    }),
+  );
+  assert.equal(Exit.isSuccess(dry.exit), true, String(dry.exit));
+  if (!Exit.isSuccess(dry.exit)) return;
+  assert.equal(dry.exit.value.text, real.text, 'the text the write would make');
+  assert.deepEqual(dry.exit.value.card, parseInboxCard('cache-a1.md', real.text ?? ''));
+  assert.equal(dry.exit.value.written, true);
+  assert.equal(dry.text, PLANTED, 'nothing written');
+});
+
 test('labels left out are kept; an empty map takes them all off; a key left out of the spec is taken off', () => {
   const kept = over(replaceCard('cache-a1', 'alpha', { metadata: {}, spec: { workflow: 'build', queued: QUEUED, body: 'B' } }));
   assert.match(kept.text ?? '', /team: core/);
@@ -206,14 +226,16 @@ describe('each refusal by its kind, and the file left as it was', () => {
     },
   ];
   for (const row of rows) {
-    test(row.name, () => {
-      const { exit, text } = over(replaceCard(row.name$ ?? 'cache-a1', row.namespace ?? 'alpha', row.write), {
-        started: row.started ?? false,
+    for (const dryRun of [false, true]) {
+      test(`${row.name}${dryRun ? ', as a dry run' : ''}`, () => {
+        const { exit, text } = over(replaceCard(row.name$ ?? 'cache-a1', row.namespace ?? 'alpha', row.write, dryRun), {
+          started: row.started ?? false,
+        });
+        assert.deepEqual(refusal(exit), row.says);
+        if (row.details !== undefined) assert.deepEqual(detailsOf(exit), row.details);
+        assert.equal(text, PLANTED, 'nothing written');
       });
-      assert.deepEqual(refusal(exit), row.says);
-      if (row.details !== undefined) assert.deepEqual(detailsOf(exit), row.details);
-      assert.equal(text, PLANTED, 'nothing written');
-    });
+    }
   }
 });
 

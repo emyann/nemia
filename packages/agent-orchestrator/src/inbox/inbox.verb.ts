@@ -224,7 +224,14 @@ const cardFactory = Effect.fn('cardFactory')(function* (
  */
 export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: InboxStart) {
   const refused = inboxNameRefusal(opts.name);
-  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
+  if (refused) {
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name: opts.name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+        message: refused,
+      }),
+    );
+  }
   const door = yield* CardDoor;
   const runs = yield* RunDoor;
   const name = CardName.read(opts.name);

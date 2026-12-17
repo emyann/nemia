@@ -447,10 +447,32 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
-    assert.ok(((await res.json()) as { message: string }).message.includes('nemia get workflows dev'), 'the fix names the read');
+    assert.deepEqual(((await res.json()) as { reason: string; details?: unknown }).details, {
+      kind: 'Workflow',
+      name: 'dev',
+      causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+    });
   } finally {
     fs.writeFileSync(plan, was);
   }
+});
+
+test('a proposal asked with ?dryRun=All is judged whole and files nothing: 201 with the proposal, 422 for a step file with a problem, and the list stays empty', async () => {
+  const before = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  const object = await devChanged('Plan it again.');
+  const dry = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [object] });
+  assert.equal(dry.status, 201);
+  assert.equal(((await dry.json()) as Proposal).kind, 'Proposal');
+  const broken = {
+    ...object,
+    spec: { ...object.spec, nodes: object.spec.nodes.map((s) => ({ name: s.name, file: '---\nkind: step\nnoSuchKey: 1\n---\nPlan.\n' })) },
+  };
+  const refused = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [broken] });
+  assert.equal(refused.status, 422);
+  const causes = ((await refused.json()) as { details?: { causes?: unknown[] } }).details?.causes ?? [];
+  assert.ok(causes.length > 0, 'one cause for each problem');
+  const after = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  assert.equal(after, before, 'a dry run files nothing');
 });
 
 test("roles and their bindings are the person's: written, read, listed and removed by them, refused a session's token 403, and Nemia's built-in roles read-only", async () => {

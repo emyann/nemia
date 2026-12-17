@@ -6,22 +6,9 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { timeoutAt, timeoutFile, putTimeout } from './pause-timeout.store.ts';
 import { DEFAULT_TIMEOUT_MS } from './pause.ts';
-
-/** Whether `fn` refuses `Invalid` with exit 2, its message naming each of `facts`. */
-function invalid(fn: () => unknown, ...facts: string[]) {
-  try {
-    fn();
-  } catch (err) {
-    const e = err as Error & { exitCode?: number; _tag?: string };
-    assert.deepEqual([e._tag, e.exitCode], ['Invalid', 2], e.message);
-    names(e.message, ...facts);
-    return;
-  }
-  assert.fail('expected a refusal');
-}
 
 describe("the store's pause timeout: the default with no file, a timeout written and read back, a bad file and a bad timeout refused", () => {
   test('with no file the timeout is ten minutes, not set', () => {
@@ -39,12 +26,12 @@ describe("the store's pause timeout: the default with no file, a timeout written
     for (const text of ['not json', '{"timeout": 600}', '{"timeout": "ten"}', '{"timeout": "24h"}']) {
       const home = scratch('wf-timeout-');
       fs.writeFileSync(timeoutFile(home), text);
-      invalid(() => timeoutAt(home), timeoutFile(home), 'nemia pause-timeout <d>');
+      assert.throws(() => timeoutAt(home), refusedFor('Invalid', 'FieldValueInvalid', { field: 'timeout' }));
     }
   });
   test('REFUSED: a timeout out of its form is not written', () => {
     const home = scratch('wf-timeout-');
-    invalid(() => putTimeout(home, '0s'), 'nemia pause-timeout');
+    assert.throws(() => putTimeout(home, '0s'), refusedFor('Invalid', 'FieldValueInvalid', { field: 'timeout' }));
     assert.equal(fs.existsSync(timeoutFile(home)), false);
   });
 });

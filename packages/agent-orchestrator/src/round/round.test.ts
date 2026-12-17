@@ -380,6 +380,21 @@ describe('roundFiled: a round moves every step of the loop behind it', () => {
     const ids = [roundOf(next, 'review'), stepTaskId(next, 'test', 2), checkTaskId(next, 'implement')];
     assert.deepEqual(ids, [2, 'r-1-test-try2', 'r-1-implement-try2-check']);
   });
+  test('a step past the loop is left as it is by a round, and moved behind by a merge, which the round of the loop does not count', () => {
+    const chain: StepSpec[] = [IMPLEMENT, LOOPING_REVIEW, step('approve', ['review'])];
+    const where = { workspace: '/wt', branch: 'wf/r-1/implement' };
+    const steps = {
+      implement: { taskId: 'r-1-implement', ...where },
+      review: { taskId: 'r-1-review', ...where },
+      approve: { taskId: 'r-1-approve', ...where },
+    };
+    const r = run({}, { steps });
+    const due = { step: 'review', target: 'implement', round: 1 };
+    const round = roundFiled(chain, r, { ...due, by: 'again' }, 'i2');
+    const merged = roundFiled(chain, r, { ...due, by: 'merge' }, 'i2');
+    assert.deepEqual(round.approve, steps.approve);
+    assert.deepEqual(merged.approve, { taskId: null, ...where, tries: [{ taskId: 'r-1-approve', cause: 'merge' }] });
+  });
   test('a round raised past a budget keeps the cap on the raised step, in force from that round', () => {
     const due = { step: 'review', target: 'implement', round: 2, by: 'ask' as const, budget: 10, raise: ['implement'] };
     const filed = roundFiled(BUDGETED_LOOP, inRound(1), due, 'i2');

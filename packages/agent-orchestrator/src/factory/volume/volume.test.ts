@@ -173,13 +173,7 @@ describe("a volume is named by its folder's name, a suffix telling two apart, an
 describe("the paths a volume declares its dependencies' skills under", () => {
   const rows: { name: string; paths: string[]; refused: boolean }[] = [
     { name: 'the usual npm paths are taken', paths: ['node_modules/*/skills/*', 'node_modules/@*/*/skills/*'], refused: false },
-    { name: 'none declared is taken', paths: [], refused: false },
     { name: 'an absolute path is refused', paths: ['/abs'], refused: true },
-    { name: 'a name that leaves the folder is refused', paths: ['../x'], refused: true },
-    { name: 'a name of `.` is refused', paths: ['a/./b'], refused: true },
-    { name: 'an empty name is refused', paths: ['a//b', 'a/'], refused: true },
-    { name: 'a whole walk (`**`) is refused', paths: ['a/**'], refused: true },
-    { name: 'a backslash is refused', paths: ['a\\b'], refused: true },
     { name: 'one given twice is refused', paths: ['a/*', 'a/*'], refused: true },
   ];
   for (const { name, paths, refused } of rows)

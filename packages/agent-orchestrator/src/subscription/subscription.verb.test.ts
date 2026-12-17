@@ -143,6 +143,21 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
 });
 
 describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
+  test('a dry run answers what the put would and puts nothing; the engine refuses a task as without it', async () => {
+    appendFeed(ROOT, [{ at: '2026-10-05T10:00:00.000Z', run: 'r-1', word: 'running' }]);
+    const dry = await handed<{ name: string; subscription: object }>({ name: 'dry', task: 'nemia', dryRun: true });
+    assert.equal(dry.name, 'dry');
+    assert.deepEqual(dry.subscription, { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fromEnd() });
+    assert.equal(
+      listSubscriptions(ROOT).some((s) => s.name === 'dry'),
+      false,
+    );
+    for (const task of ['job', 'ended']) {
+      const real = await refusedBy(() => handed({ name: 'dry', task }));
+      assert.deepEqual(await refusedBy(() => handed({ name: 'dry', task, dryRun: true })), real);
+    }
+  });
+
   test('REFUSED: a task never filed, one not long-lived and one settled, each naming how a long-lived task is filed', async () => {
     const subscription = (reason: string, field: string) => ({ kind: 'Subscription', name: 'a', causes: [{ reason, field }] });
     assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['a', 'nowhere'])), {

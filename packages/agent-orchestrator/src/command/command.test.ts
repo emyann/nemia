@@ -31,18 +31,6 @@ const SPEC: Spec = {
   apart: (flag) => `APART ${flag}`,
 };
 
-/** The refusal's words `parseArgv` throws on `argv`, or none. */
-function refusalOf(argv: readonly string[], spec: Spec = SPEC) {
-  try {
-    parseArgv(spec, argv);
-    return undefined satisfies string | undefined;
-  } catch (err) {
-    assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    assert.equal((err as { exitCode?: number }).exitCode, 2);
-    return (err as Error).message satisfies string | undefined;
-  }
-}
-
 /** That `words` are a refusal, and name each of `fixes`: the command, the flag, the value or the form its fix turns on. */
 function names(words: string | null | undefined, ...fixes: string[]) {
   assert.ok(words, 'refused');
@@ -54,22 +42,26 @@ const handler = () => undefined;
 
 const entry = (name: string) => TABLE.find((c) => c.name === name)!;
 
-/** What `command` refuses of `argv` before anything is read, its parser's words or its check's; null where it takes it. */
+/** What `command`'s check refuses of `argv`, once its parser takes it, in words; null where it takes it. */
 function refusedBy(command: (typeof TABLE)[number], argv: readonly string[]) {
+  const args = parseArgv(command.spec, argv);
+  assert.ok(args, `nemia ${command.name} ${argv.join(' ')} is given too little`);
+  return (command.check?.(args) ?? null) satisfies string | null;
+}
+
+/** What the parser of `command` refuses of `argv`, as a caller reads it: its class, exit code and causes. */
+function parseRefused(command: (typeof TABLE)[number], argv: readonly string[]) {
   try {
-    const args = parseArgv(command.spec, argv);
-    assert.ok(args, `nemia ${command.name} ${argv.join(' ')} is given too little`);
-    return (command.check?.(args) ?? null) satisfies string | null;
+    parseArgv(command.spec, argv);
   } catch (err) {
-    assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    assert.equal((err as { exitCode?: number }).exitCode, 2);
-    return (err as Error).message satisfies string | null;
+    const { _tag, exitCode, details } = err as { _tag?: string; exitCode?: number; details?: unknown };
+    return { _tag, exitCode, details };
   }
+  return null;
 }
 
 test("objects' refusal of a command line is the package's own: Invalid, exit 2", () => {
   assert.throws(() => parseArgvOf(SPEC, ['r-1', '--fast', '--slow']), CommandRefused);
-  assert.equal(refusalOf(['r-1', '--fast', '--slow']), 'ONE WAY', 'parseArgv: throw asInvalid(err)');
   assert.throws(
     () => amountOf('0', 'the cap', 'x'),
     (err) => (err as { _tag?: string })._tag === 'Invalid',
@@ -78,6 +70,7 @@ test("objects' refusal of a command line is the package's own: Invalid, exit 2",
   assert.throws(
     () => parseArgv(SPEC, ['r-1', '--fast', '--slow']),
     (err) => {
+      assert.equal((err as { exitCode?: number }).exitCode, 2);
       assert.deepEqual((err as { details?: unknown }).details, { causes: [{ reason: 'FieldValueInvalid' }] });
       return true;
     },
@@ -477,7 +470,6 @@ test('REFUSED: a store verb the CLI still serves, whose words the client does no
 type Refused = readonly [row: string, command: string, argv: readonly string[], said: readonly string[] | null, not?: readonly string[]];
 
 const REFUSALS: readonly Refused[] = [
-  ['tick, a flag it does not take', 'tick', ['--bogus'], ['nemia tick takes no --bogus', 'nemia tick --stats']],
   ['tick, --stats', 'tick', ['--stats'], null],
   ...[
     ['--stats', '20'],
@@ -491,7 +483,7 @@ const REFUSALS: readonly Refused[] = [
         ['nemia up --stats', 'takes no 20', 'nemia up --stats alone', 'nemia up 20 to tick'],
       ] satisfies Refused,
   ),
-  ...['soon', '--x'].map(
+  ...['soon'].map(
     (given) =>
       [
         `up, an interval that is none: ${given}`,
@@ -500,11 +492,25 @@ const REFUSALS: readonly Refused[] = [
         ['nemia up takes', 'whole milliseconds', `"${given}" is not one`, 'from 1 to '],
       ] satisfies Refused,
   ),
-  ['up, two intervals', 'up', ['10', '20'], ['one lease beat at most', 'given 20', 'nemia up [ms]']],
   ['up, an interval', 'up', ['10'], null],
 ];
 
 describe('REFUSED at shipped defaults: what each command refuses of its command line, before anything is read, Invalid with exit 2', () => {
+  test('up, a flag it does not take or a second interval: the parser refuses it, by its cause', () => {
+    for (const argv of [['--x'], ['10', '20']])
+      assert.deepEqual(parseRefused(entry('up'), argv), {
+        _tag: 'Invalid',
+        exitCode: 2,
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: argv[0] === '--x' ? '--x' : '20' }] },
+      });
+  });
+  test('tick, a flag it does not take: the parser refuses it, by its cause', () => {
+    assert.deepEqual(parseRefused(entry('tick'), ['--bogus']), {
+      _tag: 'Invalid',
+      exitCode: 2,
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: '--bogus' }] },
+    });
+  });
   for (const [row, command, argv, said, not = []] of REFUSALS)
     test(row, () => {
       const words = refusedBy(entry(command), argv);

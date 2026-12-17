@@ -123,7 +123,7 @@ const engineList = (ids?: readonly string[]) => Effect.flatMap(EngineService, (e
 const flagged = (
   message: string,
   field: string,
-  reason: 'FieldValueInvalid' | 'FieldValueRequired' | 'FieldValueDuplicate' | 'FieldValueNotSupported' = 'FieldValueInvalid',
+  reason: 'FieldValueInvalid' | 'FieldValueRequired' | 'FieldValueDuplicate' | 'FieldValueNotSupported' | 'Reserved' = 'FieldValueInvalid',
 ) => new Invalid({ message, details: { causes: [{ reason, field }] } });
 
 /**
@@ -194,7 +194,8 @@ function placed(args: Args, host: ServiceHost) {
   const name = typeof args.name === 'string' ? args.name : undefined;
   const { root, defaultRoot } = host.roots();
   const wrong = nameRefusal(name, root, defaultRoot);
-  if (wrong !== null) throw flagged(wrong, 'name');
+  if (wrong !== null)
+    throw flagged(wrong, 'name', name === undefined ? 'FieldValueRequired' : name === DEFAULT_NAME ? 'Reserved' : 'FieldValueInvalid');
   const named = name ?? DEFAULT_NAME;
   return {
     name: named,

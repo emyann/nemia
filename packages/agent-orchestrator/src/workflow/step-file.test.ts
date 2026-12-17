@@ -53,20 +53,245 @@ const LOOPING = {
 };
 const readLooping = (file: string) => (file === 'review.schema.json' ? JSON.stringify(LOOPING) : undefined);
 
-/** A row: what it does, and, for a refusal, the text its message opens on and what else it names. */
-type Row = { row: string; run: () => unknown; naming?: [at: string, ...named: string[]] };
+/** A row: what it does; a refusal's causes are `CAUSES`' entry of its name. */
+type Row = { row: string; run: () => unknown };
+
+/** What each refusal row carries: the reason, and the key it is about where it is one, of each of its causes. */
+const CAUSES: Record<string, [reason: string, field?: string][]> = {
+  'REFUSED: a step with nothing to say': [['FieldValueRequired']],
+  'REFUSED: a key no step has, with the keys it has': [['FieldValueNotSupported', 'colour']],
+  'REFUSED: input:, which consumes: replaces': [['FieldValueNotSupported', 'input']],
+  'REFUSED: a produces: that is not one name': [['FieldValueInvalid', 'produces']],
+  'REFUSED: a consumes: that names a field': [['FieldValueInvalid', 'consumes']],
+  'REFUSED: a key in another case': [['FieldValueNotSupported', 'Harness']],
+  'REFUSED: a key of the prototype': [['FieldValueNotSupported', 'constructor']],
+  "REFUSED: the agent's own line": [['FieldValueNotSupported', 'role']],
+  'REFUSED: `afer`, which would make a root': [['FieldValueNotSupported', 'afer']],
+  'REFUSED: guide': [['FieldValueNotSupported', 'guide']],
+  'REFUSED: maxAttempts: 1': [['FieldValueNotSupported', 'maxAttempts']],
+  'REFUSED: maxAttempts: 2': [['FieldValueNotSupported', 'maxAttempts']],
+  'REFUSED: background: true': [['FieldValueNotSupported', 'background']],
+  'REFUSED: background: false': [['FieldValueNotSupported', 'background']],
+  'REFUSED: a key set twice': [['FieldValueDuplicate', 'harness']],
+  'REFUSED: after set twice, saying how to list': [['FieldValueDuplicate', 'after']],
+  'REFUSED: a key with no value': [['FieldValueRequired', 'model']],
+  'REFUSED: check: a flow list, the shell the former line form wrote, at its line, with the YAML to write': [['FieldValueInvalid']],
+  'REFUSED: check: blank': [['FieldValueRequired', 'check']],
+  'REFUSED: check: only spaces': [['FieldValueRequired', 'check']],
+  'REFUSED: check: none, which runs as a command': [['FieldValueInvalid', 'check']],
+  'REFUSED: check: "", YAML\'s empty text': [['FieldValueRequired', 'check']],
+  "REFUSED: check: '', YAML's empty text": [['FieldValueRequired', 'check']],
+  'REFUSED: check: a list on a key of one value': [['FieldValueInvalid', 'check']],
+  'REFUSED: check: twice': [['FieldValueDuplicate', 'check']],
+  'REFUSED: retries: -1': [['FieldValueInvalid', 'retries']],
+  'REFUSED: retries: 1.5': [['FieldValueInvalid', 'retries']],
+  'REFUSED: retries: once': [['FieldValueInvalid', 'retries']],
+  'REFUSED: deadlineSeconds: 5m, with the seconds': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: 2h, with the seconds': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: 0': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: -5': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: 1.5': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: 9e2': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: NaN': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: Infinity': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: ninety': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: deadlineSeconds: 0x10': [['FieldValueInvalid', 'deadlineSeconds']],
+  "REFUSED: memory: user, Claude Code's subagent memory": [['FieldValueInvalid', 'memory']],
+  "REFUSED: memory: project, Claude Code's subagent memory": [['FieldValueInvalid', 'memory']],
+  "REFUSED: memory: local, Claude Code's subagent memory": [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 8 GB, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 8gb, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 129e6, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 100m, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 1.5Gi, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: 0, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: memory: lots, which the runtime does not read': [['FieldValueInvalid', 'memory']],
+  'REFUSED: checkMemory: lots, which the runtime does not read': [['FieldValueInvalid', 'checkMemory']],
+  'REFUSED: checkMemory: 0, which the runtime does not read': [['FieldValueInvalid', 'checkMemory']],
+  'REFUSED: checkMemory: 1.5Gi, which the runtime does not read': [['FieldValueInvalid', 'checkMemory']],
+  'REFUSED: checkMemory: 100m, which the runtime does not read': [['FieldValueInvalid', 'checkMemory']],
+  'REFUSED: checkMemory: with no check to ask it for': [['FieldValueInvalid', 'checkMemory']],
+  'REFUSED: memoryRequest: 1 GB, which the runtime does not read': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: memoryRequest: lots, which the runtime does not read': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: memoryRequest: 0, which the runtime does not read': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: memoryRequest: 1.5Gi, which the runtime does not read': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: memoryRequest: 100m, which the runtime does not read': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: memoryRequest: above its own memory:': [['FieldValueInvalid', 'memoryRequest']],
+  'REFUSED: budget: 0': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: 0.00': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: -1': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: -2.50': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: five': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: lots': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: 1e3': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: .5': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: 2.': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: Infinity': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: NaN': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: 5 5': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: $5, a unit': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: 2.50 USD, a unit': [['FieldValueInvalid', 'budget']],
+  'REFUSED: budget: blank': [['FieldValueRequired', 'budget']],
+  'REFUSED: budget: only spaces': [['FieldValueRequired', 'budget']],
+  'REFUSED: harness: a word that is none': [['FieldValueNotSupported', 'harness']],
+  "REFUSED: harness: check, the run's own": [['FieldValueInvalid', 'harness']],
+  'REFUSED: harness: in another case': [['FieldValueNotSupported', 'harness']],
+  'REFUSED: harness: the retired one': [['FieldValueNotSupported', 'harness']],
+  'REFUSED: context: lots': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 200 k': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 1.5M': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 200,000': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 0': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: -1': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 200kb': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: 0k': [['FieldValueInvalid', 'context']],
+  'REFUSED: context: blank': [['FieldValueRequired', 'context']],
+  'REFUSED: sandbox: read-only on claude, the default harness': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: sandbox: workspace-write on claude, the default harness': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: sandbox: danger-full-access on claude, the default harness': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: sandbox: read-only on claude': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: sandbox: workspace-write on claude': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: sandbox: danger-full-access on claude': [['FieldValueInvalid', 'sandbox']],
+  'REFUSED: gate: false': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: yes': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: True': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: plan': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: 1': [['FieldValueInvalid', 'gate']],
+  'REFUSED: gate: blank': [['FieldValueRequired', 'gate']],
+  'REFUSED: gate: twice': [['FieldValueDuplicate', 'gate']],
+  'REFUSED: workspace: base': [['FieldValueNotSupported', 'workspace']],
+  'REFUSED: workspace: main': [['FieldValueNotSupported', 'workspace']],
+  'REFUSED: workspace: worktree': [['FieldValueNotSupported', 'workspace']],
+  'REFUSED: place: Folder': [['FieldValueNotSupported', 'place']],
+  'REFUSED: place: folders': [['FieldValueNotSupported', 'place']],
+  'REFUSED: place: cloud': [['FieldValueNotSupported', 'place']],
+  'REFUSED: place: none in the frontmatter': [['FieldValueRequired', 'place']],
+  'REFUSED: place: none, a bare body': [['FieldValueRequired', 'place']],
+  'REFUSED: place: none, which an agent cannot give': [['FieldValueRequired', 'place']],
+  'REFUSED: place: none, which a hired agent cannot give': [['FieldValueRequired', 'place']],
+  'REFUSED: place: none, beside a step that says one — for the missing line': [['FieldValueRequired', 'steps[review].place']],
+  'REFUSED: place: on an agent, which is wiring': [['FieldValueNotSupported', 'place']],
+  'REFUSED: slot: None': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: false': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: 0': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: off': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: one': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: true': [['FieldValueInvalid', 'slot']],
+  'REFUSED: slot: blank': [['FieldValueRequired', 'slot']],
+  'REFUSED: slot: twice': [['FieldValueDuplicate', 'slot']],
+  'REFUSED: remote: yes': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: no': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: on': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: True': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: 1': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: claude': [['FieldValueInvalid', 'remote']],
+  'REFUSED: remote: blank': [['FieldValueRequired', 'remote']],
+  'REFUSED: remote: twice': [['FieldValueDuplicate', 'remote']],
+  'REFUSED: tracing: maybe': [['FieldValueInvalid', 'tracing']],
+  'REFUSED: tracing: twice': [['FieldValueDuplicate', 'tracing']],
+  'REFUSED: tracing: false on codex, which has none': [['FieldValueInvalid', 'tracing']],
+  'REFUSED: codeMode: yes': [['FieldValueInvalid', 'codeMode']],
+  'REFUSED: codeMode: on': [['FieldValueInvalid', 'codeMode']],
+  'REFUSED: codeMode: True': [['FieldValueInvalid', 'codeMode']],
+  'REFUSED: codeMode: twice': [['FieldValueDuplicate', 'codeMode']],
+  'REFUSED: denials: true': [['FieldValueInvalid', 'denials']],
+  'REFUSED: denials: stop': [['FieldValueInvalid', 'denials']],
+  'REFUSED: denials: Fail': [['FieldValueInvalid', 'denials']],
+  'REFUSED: denials: record': [['FieldValueInvalid', 'denials']],
+  'REFUSED: denials: blank': [['FieldValueRequired', 'denials']],
+  'REFUSED: denials: twice': [['FieldValueDuplicate', 'denials']],
+  'REFUSED: denials: on codex': [['FieldValueInvalid', 'denials']],
+  'REFUSED: reads: runs': [['FieldValueNotSupported', 'reads']],
+  'REFUSED: reads: /home/me/.agent-workflows/inbox': [['FieldValueNotSupported', 'reads']],
+  'REFUSED: reads: cost': [['FieldValueNotSupported', 'reads']],
+  'REFUSED: reads: inbox twice': [['FieldValueDuplicate', 'reads']],
+  'REFUSED: reads: costs twice': [['FieldValueDuplicate', 'reads']],
+  'REFUSED: reads: no name': [['FieldValueRequired', 'reads']],
+  'REFUSED: reads: on a remote agent': [['FieldValueInvalid', 'reads']],
+  'REFUSED: tools: blank': [['FieldValueRequired', 'tools']],
+  'REFUSED: tools: only a comma': [['FieldValueRequired', 'tools']],
+  'REFUSED: tools: only commas': [['FieldValueRequired', 'tools']],
+  'REFUSED: tools: no commas': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: a comma inside an entry': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: an item of a YAML list holding a comma': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: a rule': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: a rule with no space': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: on codex': [['FieldValueInvalid', 'tools']],
+  'REFUSED: tools: on codex, the harness after it': [['FieldValueInvalid', 'tools']],
+  'REFUSED: disallowedTools: blank': [['FieldValueRequired', 'disallowedTools']],
+  'REFUSED: disallowedTools: only a comma': [['FieldValueRequired', 'disallowedTools']],
+  'REFUSED: disallowedTools: only commas': [['FieldValueRequired', 'disallowedTools']],
+  'REFUSED: disallowedTools: a comma inside the parentheses': [['FieldValueInvalid', 'disallowedTools']],
+  'REFUSED: disallowedTools: a comma in quotes inside them': [['FieldValueInvalid', 'disallowedTools']],
+  'REFUSED: disallowedTools: a space outside them': [['FieldValueInvalid', 'disallowedTools']],
+  'REFUSED: disallowedTools: unclosed': [['FieldValueInvalid', 'disallowedTools']],
+  'REFUSED: disallowedTools: a space before them': [['FieldValueInvalid', 'disallowedTools']],
+  'REFUSED: allowedTools: blank': [['FieldValueRequired', 'allowedTools']],
+  'REFUSED: allowedTools: only a comma': [['FieldValueRequired', 'allowedTools']],
+  'REFUSED: allowedTools: a comma inside an entry': [['FieldValueInvalid', 'allowedTools']],
+  'REFUSED: allowedTools: a space outside': [['FieldValueInvalid', 'allowedTools']],
+  'REFUSED: allowedTools: unclosed': [['FieldValueInvalid', 'allowedTools']],
+  'REFUSED: allowedTools: a Write rule, never matched': [['FieldValueInvalid']],
+  'REFUSED: allowedTools: a NotebookEdit rule, anywhere in the list': [['FieldValueInvalid']],
+  'REFUSED: allowedTools: a Write rule on claude': [['FieldValueInvalid']],
+  'REFUSED: disallowedTools: a Write rule, never matched': [['FieldValueInvalid']],
+  'REFUSED: disallowedTools: a NotebookEdit rule, anywhere in the list': [['FieldValueInvalid']],
+  'REFUSED: renderStep handed disallow': [['FieldValueNotSupported', 'disallow']],
+  'REFUSED: renderAgent handed allow': [['FieldValueNotSupported', 'allow']],
+  'REFUSED: allow beside allowedTools': [['FieldValueDuplicate', 'allowedTools']],
+  'REFUSED: disallowedTools beside disallow, whichever first': [['FieldValueDuplicate', 'disallowedTools']],
+  'REFUSED: allow beside allowedTools in an agent, even with one value': [['FieldValueDuplicate', 'allowedTools']],
+  'REFUSED: allow twice': [['FieldValueDuplicate', 'allowedTools']],
+  'REFUSED: allow: blank': [['FieldValueRequired', 'allowedTools']],
+  'REFUSED: disallow: blank': [['FieldValueRequired', 'disallowedTools']],
+  'REFUSED: allow: a Write rule': [['FieldValueInvalid']],
+  'REFUSED: disallow: a NotebookEdit rule': [['FieldValueInvalid']],
+  'REFUSED: allow: a comma inside an entry': [['FieldValueInvalid', 'allowedTools']],
+  'REFUSED: codex permissionMode: read-only beside sandbox: read-only': [['FieldValueDuplicate']],
+  'REFUSED: codex permissionMode: workspace-write beside sandbox: read-only': [['FieldValueDuplicate']],
+  'REFUSED: codex permissionMode: bypassPermissions beside sandbox: danger-full-access': [['FieldValueDuplicate']],
+  'REFUSED: workspace: folder beside place: folder': [['FieldValueDuplicate', 'workspace']],
+  'REFUSED: workspace: folder beside place: git': [['FieldValueDuplicate', 'workspace']],
+  'REFUSED: a codex draft sending permissionMode: read-only': [['FieldValueNotSupported']],
+  'REFUSED: a codex draft sending permissionMode: bypassPermissions': [['FieldValueNotSupported']],
+  'REFUSED: a codex draft sending permissionMode: dontAsk': [['FieldValueNotSupported']],
+  'REFUSED: a codex agent draft sending permissionMode: read-only': [['FieldValueNotSupported']],
+  'REFUSED: a codex agent draft sending permissionMode: dontAsk': [['FieldValueNotSupported']],
+  "REFUSED: a key no step has, in the parser's words — afer": [['FieldValueNotSupported', 'afer']],
+  "REFUSED: a key no step has, in the parser's words — guide": [['FieldValueNotSupported', 'guide']],
+  "REFUSED: a key no step has, in the parser's words — maxAttempts": [['FieldValueNotSupported', 'maxAttempts']],
+  "REFUSED: a key no step has, in the parser's words — colour": [['FieldValueNotSupported', 'colour']],
+  'REFUSED: a key sent as an object': [['FieldValueInvalid', 'model']],
+  "REFUSED: a comma in a step's name in after": [['FieldValueNotSupported', 'after']],
+  "REFUSED: a comma in a step's name in consumes": [['FieldValueNotSupported', 'consumes']],
+  'REFUSED: written as given for the parser to refuse —     tools:': [['FieldValueRequired', 'tools']],
+  'REFUSED: written as given for the parser to refuse — model:': [['FieldValueRequired', 'model']],
+  'REFUSED: written as given for the parser to refuse — deadlineSeconds: 5m': [['FieldValueInvalid', 'deadlineSeconds']],
+  'REFUSED: written as given for the parser to refuse — gate: false': [['FieldValueInvalid', 'gate']],
+  'REFUSED: written as given for the parser to refuse — harness: banana': [['FieldValueNotSupported', 'harness']],
+  'REFUSED: written as given for the parser to refuse —     disallowedTools: Bash(git push, git reset)': [
+    ['FieldValueInvalid', 'disallowedTools'],
+  ],
+  'REFUSED: written as given for the parser to refuse — output:': [['FieldValueRequired', 'output']],
+  'REFUSED: frontmatter that never closes': [['FieldValueInvalid']],
+  'REFUSED: an empty block before a body that opens on ---': [['FieldValueInvalid']],
+  'REFUSED: a line that is not key: value': [['FieldValueInvalid']],
+  'REFUSED: a line with no key': [['FieldValueInvalid']],
+};
 
 /** Each row of `rows` as a subtest of `t`: a refusal read as a `WorkflowError` with exit 2 naming what it says; any other, run. */
 function table(rows: readonly Row[]) {
-  for (const { row, run, naming } of rows)
+  for (const { row, run } of rows)
     test(row, () => {
-      if (!naming) return void run();
-      const [at, ...named] = naming;
+      const causes = CAUSES[row];
+      if (!causes) return void run();
       assert.throws(run, (e: unknown) => {
         assert.ok(e instanceof WorkflowError, String(e));
         assert.equal(e.exitCode, 2, e.message);
-        assert.ok(e.message.startsWith(at), e.message);
-        for (const name of named) assert.ok(e.message.includes(name), `names ${name}: ${e.message}`);
+        assert.deepEqual(
+          e.causes.map(({ reason, field }) => (field === undefined ? [reason] : [reason, field])),
+          causes,
+        );
         return true;
       });
     });
@@ -81,11 +306,10 @@ const reads = (row: string, name: string, lines: string, is: Partial<Record<keyo
   },
 });
 
-/** A row refusing step `name` with `lines`, its message opening on the step and naming each of `named`. */
-const refuses = (row: string, name: string, lines: string, ...named: string[]) => ({
+/** A row refusing step `name` with `lines`, its causes `CAUSES`' entry of `row`. */
+const refuses = (row: string, name: string, lines: string) => ({
   row: `REFUSED: ${row}`,
   run: () => fm(name, lines),
-  naming: [`${name}: `, ...named],
 });
 
 describe('each key a step has: read as written, and refused blank, twice or with a word it does not take', () => {
@@ -116,38 +340,18 @@ describe('each key a step has: read as written, and refused blank, twice or with
     {
       row: 'REFUSED: a step with nothing to say',
       run: () => parseWorkflow('empty', '---\nkind: step\nplace: git\nharness: claude\n---\n'),
-      naming: ['empty'],
     },
-    refuses(
-      'a key no step has, with the keys it has',
-      'review',
-      'colour: red',
-      '`colour` is not a key a node has',
-      'after, resume, consumes',
-      'rounds',
-    ),
-    refuses('input:, which consumes: replaces', 'review', 'input: design', '`input`', '`consumes:`'),
-    refuses('a produces: that is not one name', 'review', 'produces: a.b', '`produces: a.b`', 'one name'),
-    refuses('a consumes: that names a field', 'review', 'consumes: a.b', '`consumes: a.b`', '`consumes: a`'),
-    refuses('a key in another case', 'review', 'Harness: codex', '`Harness` is not a key a node has'),
-    refuses('a key of the prototype', 'review', 'constructor: x', '`constructor` is not a key a node has'),
-    refuses("the agent's own line", 'review', 'role: Reviewer', '`role` is not a key a node has'),
-    refuses('`afer`, which would make a root', 'review', 'afer: implement', '`afer`', 'after, resume'),
-    refuses('guide', 'implement', 'guide: CLAUDE.md', '`guide`', 'CLAUDE.md'),
-    ...['1', '2'].map((v) =>
-      refuses(
-        `maxAttempts: ${v}`,
-        'implement',
-        `maxAttempts: ${v}`,
-        '`maxAttempts`',
-        '`retries: N`',
-        '`nemia retry <run> <step>`',
-        'Delete the line',
-      ),
-    ),
-    ...['true', 'false'].map((v) =>
-      refuses(`background: ${v}`, 'implement', `background: ${v}`, '`background`', 'Agent SDK', 'Delete the line'),
-    ),
+    refuses('a key no step has, with the keys it has', 'review', 'colour: red'),
+    refuses('input:, which consumes: replaces', 'review', 'input: design'),
+    refuses('a produces: that is not one name', 'review', 'produces: a.b'),
+    refuses('a consumes: that names a field', 'review', 'consumes: a.b'),
+    refuses('a key in another case', 'review', 'Harness: codex'),
+    refuses('a key of the prototype', 'review', 'constructor: x'),
+    refuses("the agent's own line", 'review', 'role: Reviewer'),
+    refuses('`afer`, which would make a root', 'review', 'afer: implement'),
+    refuses('guide', 'implement', 'guide: CLAUDE.md'),
+    ...['1', '2'].map((v) => refuses(`maxAttempts: ${v}`, 'implement', `maxAttempts: ${v}`)),
+    ...['true', 'false'].map((v) => refuses(`background: ${v}`, 'implement', `background: ${v}`)),
     {
       row: 'the retired keys are no longer keys',
       run: () =>
@@ -156,9 +360,9 @@ describe('each key a step has: read as written, and refused blank, twice or with
           [],
         ),
     },
-    refuses('a key set twice', 'review', 'harness: claude\nharness: codex', '`harness` is set twice'),
-    refuses('after set twice, saying how to list', 'integrate', 'after: docs\nafter: tests', '`after` is set twice', '`after: a, b`'),
-    refuses('a key with no value', 'implement', 'model:', '`model` has no value', 'Delete the line'),
+    refuses('a key set twice', 'review', 'harness: claude\nharness: codex'),
+    refuses('after set twice, saying how to list', 'integrate', 'after: docs\nafter: tests'),
+    refuses('a key with no value', 'implement', 'model:'),
 
     reads('after: a list, trimmed', 'x', 'after: a, b ,c', { after: ['a', 'b', 'c'] }),
     reads('resume: implies after', 'respond', 'resume: implement', { resume: 'implement', after: ['implement'] }),
@@ -177,40 +381,30 @@ describe('each key a step has: read as written, and refused blank, twice or with
     {
       row: 'REFUSED: check: a flow list, the shell the former line form wrote, at its line, with the YAML to write',
       run: () => fm('implement', 'check: [ -f x ]'),
-      naming: ['implement:4:', '`check: "[ -f x ]"`'],
     },
-    refuses('check: blank', 'implement', 'check:', '`check` has no value', 'exit 0'),
-    refuses('check: only spaces', 'implement', 'check:   ', '`check` has no value'),
-    refuses('check: none, which runs as a command', 'implement', 'check: none', 'exits 127'),
+    refuses('check: blank', 'implement', 'check:'),
+    refuses('check: only spaces', 'implement', 'check:   '),
+    refuses('check: none, which runs as a command', 'implement', 'check: none'),
     ...['""', "''"].map((none) => refuses(`check: ${none}, YAML's empty text`, 'implement', `check: ${none}`)),
-    { row: 'REFUSED: check: a list on a key of one value', run: () => fm('implement', 'check:\n  - npm test'), naming: ['implement:4: '] },
+    { row: 'REFUSED: check: a list on a key of one value', run: () => fm('implement', 'check:\n  - npm test') },
     refuses('check: twice', 'implement', 'check: npm test\ncheck: npm run lint'),
 
     reads('retries: 0, what absent means', 'x', 'retries: 0', { retries: 0 }),
-    ...['-1', '1.5', 'once'].map((bad) =>
-      refuses(`retries: ${bad}`, 'x', `retries: ${bad}`, `\`retries: ${bad}\` is not a count`, 'zero or more'),
-    ),
+    ...['-1', '1.5', 'once'].map((bad) => refuses(`retries: ${bad}`, 'x', `retries: ${bad}`)),
 
     reads('deadlineSeconds: a count', 'review', 'deadlineSeconds: 900', { deadlineSeconds: 900 }),
-    refuses(
-      'deadlineSeconds: 5m, with the seconds',
-      'review',
-      'deadlineSeconds: 5m',
-      '`deadlineSeconds: 5m`',
-      'not a count',
-      '`deadlineSeconds: 300`',
-    ),
-    refuses('deadlineSeconds: 2h, with the seconds', 'review', 'deadlineSeconds: 2h', '`deadlineSeconds: 7200`'),
+    refuses('deadlineSeconds: 5m, with the seconds', 'review', 'deadlineSeconds: 5m'),
+    refuses('deadlineSeconds: 2h, with the seconds', 'review', 'deadlineSeconds: 2h'),
     ...['0', '-5', '1.5', '9e2', 'NaN', 'Infinity', 'ninety', '0x10'].map((bad) =>
-      refuses(`deadlineSeconds: ${bad}`, 'review', `deadlineSeconds: ${bad}`, 'is not a count', 'above zero'),
+      refuses(`deadlineSeconds: ${bad}`, 'review', `deadlineSeconds: ${bad}`),
     ),
 
     ...['4Gi', '512Mi', '8G', '1073741824'].map((q) => reads(`memory: ${q}, as written`, 'implement', `memory: ${q}`, { memory: q })),
     ...['user', 'project', 'local'].map((scope) =>
-      refuses(`memory: ${scope}, Claude Code's subagent memory`, 'implement', `memory: ${scope}`, 'subagent', '`memory: 4Gi`'),
+      refuses(`memory: ${scope}, Claude Code's subagent memory`, 'implement', `memory: ${scope}`),
     ),
     ...['8 GB', '8gb', '129e6', '100m', '1.5Gi', '0', 'lots'].map((bad) =>
-      refuses(`memory: ${bad}, which the runtime does not read`, 'implement', `memory: ${bad}`, `implement: \`memory: ${bad}\``),
+      refuses(`memory: ${bad}, which the runtime does not read`, 'implement', `memory: ${bad}`),
     ),
 
     ...['256Mi', '64Mi', '1G'].map((q) =>
@@ -218,24 +412,18 @@ describe('each key a step has: read as written, and refused blank, twice or with
     ),
     reads("checkMemory: none, the daemon's default", 'land', 'check: npm test', { checkMemory: undefined }),
     ...['lots', '0', '1.5Gi', '100m'].map((bad) =>
-      refuses(
-        `checkMemory: ${bad}, which the runtime does not read`,
-        'land',
-        `check: npm test\ncheckMemory: ${bad}`,
-        `\`checkMemory: ${bad}\``,
-        '`checkMemory: 256Mi`',
-      ),
+      refuses(`checkMemory: ${bad}, which the runtime does not read`, 'land', `check: npm test\ncheckMemory: ${bad}`),
     ),
-    refuses('checkMemory: with no check to ask it for', 'land', 'checkMemory: 256Mi', '`check: <command>`'),
+    refuses('checkMemory: with no check to ask it for', 'land', 'checkMemory: 256Mi'),
 
     ...['1Gi', '768Mi', '1G'].map((q) => reads(`memoryRequest: ${q}, as written`, 'intake', `memoryRequest: ${q}`, { memoryRequest: q })),
     reads('memoryRequest: at its own memory:', 'intake', 'memory: 2Gi\nmemoryRequest: 2Gi', { memoryRequest: '2Gi', memory: '2Gi' }),
     reads('memoryRequest: under its own memory:', 'intake', 'memory: 4Gi\nmemoryRequest: 1Gi', { memoryRequest: '1Gi', memory: '4Gi' }),
     reads("memoryRequest: none, the daemon's default", 'intake', 'memory: 4Gi', { memoryRequest: undefined }),
     ...['1 GB', 'lots', '0', '1.5Gi', '100m'].map((bad) =>
-      refuses(`memoryRequest: ${bad}, which the runtime does not read`, 'intake', `memoryRequest: ${bad}`, `\`memoryRequest: ${bad}\``),
+      refuses(`memoryRequest: ${bad}, which the runtime does not read`, 'intake', `memoryRequest: ${bad}`),
     ),
-    refuses('memoryRequest: above its own memory:', 'intake', 'memory: 2Gi\nmemoryRequest: 4Gi', '`memoryRequest: 4Gi`', '`memory: 2Gi`'),
+    refuses('memoryRequest: above its own memory:', 'intake', 'memory: 2Gi\nmemoryRequest: 4Gi'),
 
     ...(
       [
@@ -245,30 +433,20 @@ describe('each key a step has: read as written, and refused blank, twice or with
       ] as const
     ).map(([v, n]) => reads(`budget: ${v}`, 'implement', `budget: ${v}`, { budget: n })),
     reads('budget: on claude', 'implement', 'harness: claude\nbudget: 3', { budget: 3 }),
-    ...['0', '0.00'].map((zero) =>
-      refuses(`budget: ${zero}`, 'implement', `budget: ${zero}`, `\`budget: ${zero}\` is not an amount`, 'a number above zero'),
-    ),
+    ...['0', '0.00'].map((zero) => refuses(`budget: ${zero}`, 'implement', `budget: ${zero}`)),
     ...['-1', '-2.50', 'five', 'lots', '1e3', '.5', '2.', 'Infinity', 'NaN', '5 5'].map((bad) =>
-      refuses(`budget: ${bad}`, 'implement', `budget: ${bad}`, 'is not an amount', 'for example `budget: 5`'),
+      refuses(`budget: ${bad}`, 'implement', `budget: ${bad}`),
     ),
-    refuses('budget: $5, a unit', 'implement', 'budget: $5', '`budget: $5` is not an amount', 'with no unit — `budget: 5`'),
-    refuses('budget: 2.50 USD, a unit', 'implement', 'budget: 2.50 USD', 'with no unit — `budget: 2.50`'),
-    refuses('budget: blank', 'implement', 'budget:', '`budget` has no value', 'or delete the line'),
-    refuses('budget: only spaces', 'implement', 'budget:   ', '`budget` has no value'),
+    refuses('budget: $5, a unit', 'implement', 'budget: $5'),
+    refuses('budget: 2.50 USD, a unit', 'implement', 'budget: 2.50 USD'),
+    refuses('budget: blank', 'implement', 'budget:'),
+    refuses('budget: only spaces', 'implement', 'budget:   '),
 
     ...['claude', 'codex'].map((h) => reads(`harness: ${h}`, 'x', `harness: ${h}`, { harness: h })),
-    refuses(
-      'harness: a word that is none',
-      'review',
-      'harness: banana',
-      '`harness: banana`',
-      'claude, codex',
-      '`a2a:<name>`',
-      '`a2a-agents.json`',
-    ),
-    refuses("harness: check, the run's own", 'review', 'harness: check', '`harness: check`', '`check:`'),
-    refuses('harness: in another case', 'review', 'harness: Codex', 'not a harness a step can run on'),
-    refuses('harness: the retired one', 'review', 'harness: claude-detached', '`harness: claude-detached`', 'Delete the line', 'Agent SDK'),
+    refuses('harness: a word that is none', 'review', 'harness: banana'),
+    refuses("harness: check, the run's own", 'review', 'harness: check'),
+    refuses('harness: in another case', 'review', 'harness: Codex'),
+    refuses('harness: the retired one', 'review', 'harness: claude-detached'),
 
     ...(
       [
@@ -294,9 +472,9 @@ describe('each key a step has: read as written, and refused blank, twice or with
     reads('context: on claude', 'x', 'harness: claude\ncontext: 2M', { context: 2_000_000 }),
     reads('context: on codex', 'x', 'harness: codex\ncontext: 200k', { context: 200_000 }),
     ...['lots', '200 k', '1.5M', '200,000', '0', '-1', '200kb', '0k'].map((bad) =>
-      refuses(`context: ${bad}`, 'implement', `context: ${bad}`, `\`context: ${bad}\` is not a number of tokens`, '`context: 200k`'),
+      refuses(`context: ${bad}`, 'implement', `context: ${bad}`),
     ),
-    refuses('context: blank', 'implement', 'context:', '`context` has no value'),
+    refuses('context: blank', 'implement', 'context:'),
 
     ...['yolo', 'read-only', 'auto', 'manual'].map((mode) =>
       reads(`permissionMode: ${mode}, as written`, 'x', `permissionMode: ${mode}`, { permissionMode: mode }),
@@ -307,61 +485,30 @@ describe('each key a step has: read as written, and refused blank, twice or with
     ),
     ...(['', 'harness: claude\n'] as const).flatMap((line) =>
       CODEX_SANDBOXES.map((sandbox) =>
-        refuses(
-          `sandbox: ${sandbox} on claude${line ? '' : ', the default harness'}`,
-          'implement',
-          `${line}sandbox: ${sandbox}`,
-          `\`sandbox: ${sandbox}\` is a codex step's sandbox`,
-          'runs on claude',
-          ...(line ? [] : ['there is no `harness:` line']),
-          'Write `permissionMode:` instead',
-        ),
+        refuses(`sandbox: ${sandbox} on claude${line ? '' : ', the default harness'}`, 'implement', `${line}sandbox: ${sandbox}`),
       ),
     ),
 
     reads('gate: true', 'plan', 'gate: true', { gate: true }),
-    refuses('gate: false', 'plan', 'gate: false', '`gate: false` is what a step without the line already is', '--gate plan'),
-    ...['yes', 'True', 'plan', '1'].map((word) =>
-      refuses(`gate: ${word}`, 'plan', `gate: ${word}`, `\`gate: ${word}\` is not \`true\``, '--gate plan'),
-    ),
-    refuses('gate: blank', 'plan', 'gate:', '`gate` has no value'),
-    refuses('gate: twice', 'plan', 'gate: true\ngate: true', '`gate` is set twice'),
+    refuses('gate: false', 'plan', 'gate: false'),
+    ...['yes', 'True', 'plan', '1'].map((word) => refuses(`gate: ${word}`, 'plan', `gate: ${word}`)),
+    refuses('gate: blank', 'plan', 'gate:'),
+    refuses('gate: twice', 'plan', 'gate: true\ngate: true'),
 
-    ...['base', 'main', 'worktree'].map((word) =>
-      refuses(
-        `workspace: ${word}`,
-        'ship',
-        `after: review\nworkspace: ${word}`,
-        '`workspace`',
-        '`waitsFor:`',
-        '`nemia decide <run>`',
-        'Delete the line',
-      ),
-    ),
+    ...['base', 'main', 'worktree'].map((word) => refuses(`workspace: ${word}`, 'ship', `after: review\nworkspace: ${word}`)),
 
     reads('place: folder', 'write', 'place: folder', { place: 'folder' }),
     reads('place: git', 'write', 'place: git', { place: 'git' }),
     reads("place: folder, a check run in the step's folder", 'review', 'place: folder\ncheck: test -s note.md', { place: 'folder' }),
     reads('place: folder, a resume in the folder it continues', 'review', 'place: folder\nresume: write', { place: 'folder' }),
-    ...['Folder', 'folders', 'cloud'].map((word) =>
-      refuses(
-        `place: ${word}`,
-        'write',
-        `place: ${word}`,
-        `\`place: ${word}\` is not a place a step works in`,
-        '`place: git`',
-        '`place: folder`',
-      ),
-    ),
+    ...['Folder', 'folders', 'cloud'].map((word) => refuses(`place: ${word}`, 'write', `place: ${word}`)),
     {
       row: 'REFUSED: place: none in the frontmatter',
       run: () => parseWorkflow('write', '---\nkind: step\ncheck: npm test\n---\nDo it.\n'),
-      naming: ['write: ', 'says no `place:`', 'Write `place: git`', '`place: folder`'],
     },
     {
       row: 'REFUSED: place: none, a bare body',
       run: () => parseWorkflow('write', '---\nkind: step\n---\nDo it.\n'),
-      naming: ['write: ', 'says no `place:`'],
     },
     {
       row: 'REFUSED: place: none, which an agent cannot give',
@@ -372,7 +519,6 @@ describe('each key a step has: read as written, and refused blank, twice or with
           undefined,
           new Map([['writer', parseAgent('writer', '---\nharness: claude\n---\nYou write.\n')]]),
         ),
-      naming: ['write: ', 'says no `place:`'],
     },
     {
       row: 'REFUSED: place: none, which a hired agent cannot give',
@@ -389,7 +535,6 @@ describe('each key a step has: read as written, and refused blank, twice or with
             step: 'write',
           },
         ),
-      naming: ['write: ', 'says no `place:`'],
     },
     {
       row: 'REFUSED: place: none, beside a step that says one — for the missing line',
@@ -398,57 +543,39 @@ describe('each key a step has: read as written, and refused blank, twice or with
           ['write', '---\nkind: step\nplace: folder\n---\nWrite.\n'],
           ['review', '---\nkind: step\nafter: write\n---\nReview.\n'],
         ]),
-      naming: ['review: ', 'says no `place:`'],
     },
     {
       row: 'REFUSED: place: on an agent, which is wiring',
       run: () => parseAgent('writer', '---\nplace: folder\n---\nYou write.\n'),
-      naming: ['', '`place` is wiring, and belongs on the step'],
     },
 
     reads('slot: none', 'supervise', 'slot: none', { slot: 'none' }),
-    ...['None', 'false', '0', 'off', 'one', 'true'].map((word) =>
-      refuses(`slot: ${word}`, 'supervise', `slot: ${word}`, `\`slot: ${word}\` is not \`none\``, 'WF_MAX_RUNS'),
-    ),
-    refuses('slot: blank', 'supervise', 'slot:', '`slot` has no value'),
-    refuses('slot: twice', 'supervise', 'slot: none\nslot: none', '`slot` is set twice'),
+    ...['None', 'false', '0', 'off', 'one', 'true'].map((word) => refuses(`slot: ${word}`, 'supervise', `slot: ${word}`)),
+    refuses('slot: blank', 'supervise', 'slot:'),
+    refuses('slot: twice', 'supervise', 'slot: none\nslot: none'),
 
     reads('remote: true', 'implement', 'remote: true', { remote: true }),
     reads('remote: false, kept', 'implement', 'remote: false', { remote: false }),
     reads('remote: on codex, the engine judges at start', 'review', 'harness: codex\nremote: true', { remote: true }),
-    ...['yes', 'no', 'on', 'True', '1', 'claude'].map((word) =>
-      refuses(`remote: ${word}`, 'implement', `remote: ${word}`, `\`remote: ${word}\` is not \`true\` or \`false\``, 'claude.ai'),
-    ),
-    refuses('remote: blank', 'implement', 'remote:', '`remote` has no value'),
-    refuses('remote: twice', 'implement', 'remote: true\nremote: false', '`remote` is set twice'),
+    ...['yes', 'no', 'on', 'True', '1', 'claude'].map((word) => refuses(`remote: ${word}`, 'implement', `remote: ${word}`)),
+    refuses('remote: blank', 'implement', 'remote:'),
+    refuses('remote: twice', 'implement', 'remote: true\nremote: false'),
 
     reads('tracing: false', 'implement', 'tracing: false', { tracing: false }),
     reads('tracing: true, kept', 'implement', 'tracing: true', { tracing: true }),
-    refuses('tracing: maybe', 'implement', 'tracing: maybe', '`tracing: maybe` is not `true` or `false`'),
-    refuses('tracing: twice', 'implement', 'tracing: true\ntracing: false', '`tracing` is set twice'),
-    refuses('tracing: false on codex, which has none', 'review', 'harness: codex\ntracing: false', '`tracing: false` turns off a tracing'),
+    refuses('tracing: maybe', 'implement', 'tracing: maybe'),
+    refuses('tracing: twice', 'implement', 'tracing: true\ntracing: false'),
+    refuses('tracing: false on codex, which has none', 'review', 'harness: codex\ntracing: false'),
     reads('codeMode: true', 'implement', 'codeMode: true', { codeMode: true }),
     reads('codeMode: false, kept', 'implement', 'codeMode: false', { codeMode: false }),
-    ...['yes', 'on', 'True'].map((word) =>
-      refuses(`codeMode: ${word}`, 'implement', `codeMode: ${word}`, `\`codeMode: ${word}\` is not \`true\` or \`false\``),
-    ),
-    refuses('codeMode: twice', 'implement', 'codeMode: true\ncodeMode: false', '`codeMode` is set twice'),
+    ...['yes', 'on', 'True'].map((word) => refuses(`codeMode: ${word}`, 'implement', `codeMode: ${word}`)),
+    refuses('codeMode: twice', 'implement', 'codeMode: true\ncodeMode: false'),
 
     reads('denials: fail, on a claude job', 'review', 'denials: fail', { denials: 'fail' }),
-    ...['true', 'stop', 'Fail', 'record'].map((word) =>
-      refuses(`denials: ${word}`, 'review', `denials: ${word}`, `\`denials: ${word}\` is not \`fail\``, 'Write `denials: fail`'),
-    ),
-    refuses('denials: blank', 'review', 'denials:', '`denials` has no value', 'Delete the line'),
-    refuses('denials: twice', 'review', 'denials: fail\ndenials: fail', '`denials` is set twice'),
-    refuses(
-      'denials: on codex',
-      'review',
-      'harness: codex\ndenials: fail',
-      '`denials: fail`',
-      '`codex exec` records none',
-      'delete `harness: codex`',
-      'delete `denials: fail`',
-    ),
+    ...['true', 'stop', 'Fail', 'record'].map((word) => refuses(`denials: ${word}`, 'review', `denials: ${word}`)),
+    refuses('denials: blank', 'review', 'denials:'),
+    refuses('denials: twice', 'review', 'denials: fail\ndenials: fail'),
+    refuses('denials: on codex', 'review', 'harness: codex\ndenials: fail'),
 
     reads('reads: inbox', 'review', 'reads: inbox', { reads: ['inbox'] }),
     reads('reads: costs', 'review', 'reads: costs', { reads: ['costs'] }),
@@ -463,19 +590,10 @@ describe('each key a step has: read as written, and refused blank, twice or with
         assert.equal(FILED_AS.mounts(fm('review', 'writable: web\nreads: costs')), 'writable: web');
       },
     },
-    ...['runs', '/home/me/.agent-workflows/inbox', 'cost'].map((name) =>
-      refuses(
-        `reads: ${name}`,
-        'review',
-        `reads: ${name}`,
-        `\`reads: ${name}\` has \`${name}\``,
-        'names nothing of the store',
-        'inbox, costs',
-      ),
-    ),
-    ...['inbox', 'costs'].map((name) => refuses(`reads: ${name} twice`, 'review', `reads: ${name}, ${name}`, `names \`${name}\` twice`)),
-    refuses('reads: no name', 'review', 'reads: ", ,"', '`reads: , ,` names nothing'),
-    refuses('reads: on a remote agent', 'review', 'harness: a2a:peer\nreads: inbox', '`reads: inbox` gives a session on this machine'),
+    ...['runs', '/home/me/.agent-workflows/inbox', 'cost'].map((name) => refuses(`reads: ${name}`, 'review', `reads: ${name}`)),
+    ...['inbox', 'costs'].map((name) => refuses(`reads: ${name} twice`, 'review', `reads: ${name}, ${name}`)),
+    refuses('reads: no name', 'review', 'reads: ", ,"'),
+    refuses('reads: on a remote agent', 'review', 'harness: a2a:peer\nreads: inbox'),
   ]);
 });
 
@@ -489,34 +607,19 @@ describe('the list entries of `tools:`, `disallowedTools:` and `allowedTools:`: 
     ),
     reads("tools: quotes are YAML's", 'review', 'tools: "Read"', { tools: ['Read'] }),
     reads('tools: on claude', 'review', 'harness: claude\ntools: Read', { tools: ['Read'] }),
-    refuses('tools: blank', 'review', 'tools:', '`tools` has no value', '`tools: Read, Grep, Glob, Bash`'),
-    refuses('tools: only a comma', 'review', 'tools: ","', '`tools: ,`', 'names no tool', 'Without the line'),
-    refuses('tools: only commas', 'review', 'tools: " , ,"', 'names no tool'),
-    refuses('tools: no commas', 'review', 'tools: Read Grep Glob', '`tools: Read Grep Glob`', '`Read Grep Glob`', 'comma-separated'),
-    refuses(
-      'tools: a comma inside an entry',
-      'review',
-      'tools: Read, Bash(git diff, git log)',
-      'a comma inside an entry',
-      '`Bash(git diff`',
-      '`git log)`',
-    ),
+    refuses('tools: blank', 'review', 'tools:'),
+    refuses('tools: only a comma', 'review', 'tools: ","'),
+    refuses('tools: only commas', 'review', 'tools: " , ,"'),
+    refuses('tools: no commas', 'review', 'tools: Read Grep Glob'),
+    refuses('tools: a comma inside an entry', 'review', 'tools: Read, Bash(git diff, git log)'),
     {
       row: 'REFUSED: tools: an item of a YAML list holding a comma',
       run: () => fm('review', 'tools: [Read, "Bash(a, b)"]'),
-      naming: ['review:4: '],
     },
-    refuses('tools: a rule', 'review', 'tools: Read, Bash(npm test)', '`Bash(npm test)`', 'not a tool name', '`Bash`, whole'),
-    refuses('tools: a rule with no space', 'review', 'tools: Read, Bash(git:*)', '`Bash(git:*)`', 'not a tool name'),
-    refuses(
-      'tools: on codex',
-      'review',
-      'harness: codex\ntools: Read, Grep, Glob',
-      '`tools: Read, Grep, Glob`',
-      'codex has none',
-      '`sandbox: read-only`',
-    ),
-    refuses('tools: on codex, the harness after it', 'review', 'tools: Read\nharness: codex\nsandbox: read-only', 'codex has none'),
+    refuses('tools: a rule', 'review', 'tools: Read, Bash(npm test)'),
+    refuses('tools: a rule with no space', 'review', 'tools: Read, Bash(git:*)'),
+    refuses('tools: on codex', 'review', 'harness: codex\ntools: Read, Grep, Glob'),
+    refuses('tools: on codex, the harness after it', 'review', 'tools: Read\nharness: codex\nsandbox: read-only'),
 
     reads(
       'disallowedTools: a space inside a rule stays, a trailing comma adds none',
@@ -556,55 +659,14 @@ describe('the list entries of `tools:`, `disallowedTools:` and `allowedTools:`: 
     reads('disallowedTools: on codex beside a sandbox', 'review', 'disallowedTools: SendMessage\nharness: codex\nsandbox: read-only', {
       disallowedTools: ['SendMessage'],
     }),
-    refuses(
-      'disallowedTools: blank',
-      'review',
-      'disallowedTools:',
-      '`disallowedTools` has no value',
-      '`disallowedTools: Bash(npm run build), SendMessage`',
-      'delete the line',
-    ),
-    refuses('disallowedTools: only a comma', 'review', 'disallowedTools: ","', '`disallowedTools: ,`', 'names no rule', 'Without the line'),
-    refuses('disallowedTools: only commas', 'review', 'disallowedTools: " , ,"', 'names no rule'),
-    refuses(
-      'disallowedTools: a comma inside the parentheses',
-      'review',
-      'disallowedTools: Bash(git push, git reset)',
-      'a comma inside an entry',
-      '`Bash(git push`',
-      '`git reset)`',
-      '`Bash(git push), Bash(git reset)`',
-    ),
-    refuses(
-      'disallowedTools: a comma in quotes inside them',
-      'review',
-      "disallowedTools: Bash(git commit -m 'a, b'), SendMessage",
-      'has a comma inside an entry',
-    ),
-    refuses(
-      'disallowedTools: a space outside them',
-      'review',
-      'disallowedTools: SendMessage CronCreate',
-      '`SendMessage CronCreate`',
-      'not one rule',
-      'a space outside',
-    ),
-    refuses(
-      'disallowedTools: unclosed',
-      'review',
-      'disallowedTools: Bash(npm run build',
-      '`Bash(npm run build`',
-      'not one rule',
-      'parentheses',
-    ),
-    refuses(
-      'disallowedTools: a space before them',
-      'review',
-      'disallowedTools: Bash (npm run build)',
-      '`Bash (npm run build)`',
-      'not one rule',
-      'parentheses',
-    ),
+    refuses('disallowedTools: blank', 'review', 'disallowedTools:'),
+    refuses('disallowedTools: only a comma', 'review', 'disallowedTools: ","'),
+    refuses('disallowedTools: only commas', 'review', 'disallowedTools: " , ,"'),
+    refuses('disallowedTools: a comma inside the parentheses', 'review', 'disallowedTools: Bash(git push, git reset)'),
+    refuses('disallowedTools: a comma in quotes inside them', 'review', "disallowedTools: Bash(git commit -m 'a, b'), SendMessage"),
+    refuses('disallowedTools: a space outside them', 'review', 'disallowedTools: SendMessage CronCreate'),
+    refuses('disallowedTools: unclosed', 'review', 'disallowedTools: Bash(npm run build'),
+    refuses('disallowedTools: a space before them', 'review', 'disallowedTools: Bash (npm run build)'),
 
     reads(
       'allowedTools: a space inside a rule stays, a trailing comma adds none',
@@ -624,65 +686,17 @@ describe('the list entries of `tools:`, `disallowedTools:` and `allowedTools:`: 
     reads('allowedTools: on codex beside a sandbox', 'write', 'allowedTools: Edit(**)\nharness: codex\nsandbox: workspace-write', {
       allowedTools: ['Edit(**)'],
     }),
-    refuses(
-      'allowedTools: blank',
-      'write',
-      'allowedTools:',
-      '`allowedTools` has no value',
-      '`allowedTools: Edit(**), Bash(npm test)`',
-      'delete the line',
-    ),
-    refuses(
-      'allowedTools: only a comma',
-      'write',
-      'allowedTools: ","',
-      '`allowedTools: ,`',
-      'names no rule',
-      'Without the line',
-      '`permissionMode`',
-    ),
-    refuses(
-      'allowedTools: a comma inside an entry',
-      'write',
-      'allowedTools: Bash(npm test, npm run build)',
-      'a comma inside an entry',
-      '`Bash(npm test`',
-      '`npm run build)`',
-      '`Edit(**), Bash(npm test)`',
-    ),
-    refuses('allowedTools: a space outside', 'write', 'allowedTools: Write Edit', '`Write Edit`', 'not one rule', 'a space outside'),
-    refuses('allowedTools: unclosed', 'write', 'allowedTools: Write(**', '`Write(**`', 'not one rule', 'parentheses'),
+    refuses('allowedTools: blank', 'write', 'allowedTools:'),
+    refuses('allowedTools: only a comma', 'write', 'allowedTools: ","'),
+    refuses('allowedTools: a comma inside an entry', 'write', 'allowedTools: Bash(npm test, npm run build)'),
+    refuses('allowedTools: a space outside', 'write', 'allowedTools: Write Edit'),
+    refuses('allowedTools: unclosed', 'write', 'allowedTools: Write(**'),
 
-    refuses(
-      'allowedTools: a Write rule, never matched',
-      'write',
-      'allowedTools: Write(**)',
-      '`allowedTools: Write(**)`',
-      'denies the write',
-      'Write `Edit(**)` instead',
-    ),
-    refuses(
-      'allowedTools: a NotebookEdit rule, anywhere in the list',
-      'write',
-      'allowedTools: Edit(**), NotebookEdit(notes/**)',
-      '`NotebookEdit(notes/**)`',
-      'Write `Edit(notes/**)` instead',
-    ),
-    refuses('allowedTools: a Write rule on claude', 'write', 'harness: claude\nallowedTools: Write(src/**)', 'against `Edit` rules alone'),
-    refuses(
-      'disallowedTools: a Write rule, never matched',
-      'write',
-      'disallowedTools: Write(**)',
-      '`disallowedTools: Write(**)`',
-      'allows the write',
-      'Write `Edit(**)` instead',
-    ),
-    refuses(
-      'disallowedTools: a NotebookEdit rule, anywhere in the list',
-      'write',
-      'disallowedTools: SendMessage, NotebookEdit(notes/**)',
-      'Write `Edit(notes/**)` instead',
-    ),
+    refuses('allowedTools: a Write rule, never matched', 'write', 'allowedTools: Write(**)'),
+    refuses('allowedTools: a NotebookEdit rule, anywhere in the list', 'write', 'allowedTools: Edit(**), NotebookEdit(notes/**)'),
+    refuses('allowedTools: a Write rule on claude', 'write', 'harness: claude\nallowedTools: Write(src/**)'),
+    refuses('disallowedTools: a Write rule, never matched', 'write', 'disallowedTools: Write(**)'),
+    refuses('disallowedTools: a NotebookEdit rule, anywhere in the list', 'write', 'disallowedTools: SendMessage, NotebookEdit(notes/**)'),
     reads('allowedTools: the Edit rule', 'write', 'allowedTools: Edit(**)', { allowedTools: ['Edit(**)'] }),
     reads('disallowedTools: the Edit rule', 'write', 'disallowedTools: Edit(../**)', { disallowedTools: ['Edit(../**)'] }),
     reads('allowedTools: Write bare, no path to miss', 'write', 'allowedTools: Write', { allowedTools: ['Write'] }),
@@ -741,63 +755,27 @@ describe('the former names a file may still say: read under the names they have 
       row: 'REFUSED: renderStep handed disallow',
       run: () =>
         renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft),
-      naming: ['write: ', '`disallow`', 'former name', 'Send `disallowedTools`', 'reload it'],
     },
     {
       row: 'REFUSED: renderAgent handed allow',
       run: () => renderAgent({ name: 'writer', body: 'Write.', keys: { allow: 'Edit(**)' } } as never),
-      naming: ['agents/writer.md: ', '`allow`', 'former name', 'Send `allowedTools`'],
     },
     {
       row: 'renderStep handed allow: null, nothing to write',
       run: () => renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', allow: null } as unknown as StepDraft),
     },
-    refuses(
-      'allow beside allowedTools',
-      'write',
-      'allow: Edit(**)\nallowedTools: Read',
-      '`allowedTools` is set twice',
-      '`allow:`',
-      'Keep the `allowedTools:` line',
-    ),
-    refuses(
-      'disallowedTools beside disallow, whichever first',
-      'write',
-      'disallowedTools: SendMessage\ndisallow: Bash',
-      '`disallowedTools` is set twice',
-      '`disallow:`',
-      'Keep the `disallowedTools:` line',
-    ),
+    refuses('allow beside allowedTools', 'write', 'allow: Edit(**)\nallowedTools: Read'),
+    refuses('disallowedTools beside disallow, whichever first', 'write', 'disallowedTools: SendMessage\ndisallow: Bash'),
     {
       row: 'REFUSED: allow beside allowedTools in an agent, even with one value',
       run: () => parseAgent('writer', '---\nallow: Edit(**)\nallowedTools: Edit(**)\n---\nWrite.\n'),
-      naming: ['agents/writer.md: ', '`allowedTools` is set twice', '`allow:`'],
     },
-    refuses('allow twice', 'write', 'allow: Edit(**)\nallow: Read', '`allow` is set twice'),
-    refuses('allow: blank', 'write', 'allow:', '`allow` has no value', 'allows nothing'),
-    refuses('disallow: blank', 'write', 'disallow:', '`disallow` has no value', 'denies nothing'),
-    refuses(
-      'allow: a Write rule',
-      'write',
-      'allow: Write(**)',
-      '`allow: Write(**)`',
-      "`allowedTools:`'s former name",
-      'Write `Edit(**)` instead',
-    ),
-    refuses(
-      'disallow: a NotebookEdit rule',
-      'write',
-      'disallow: NotebookEdit(notes/**)',
-      '`disallow: NotebookEdit(notes/**)`',
-      "`disallowedTools:`'s former name",
-    ),
-    refuses(
-      'allow: a comma inside an entry',
-      'write',
-      'allow: Bash(npm test, npm run build)',
-      '`allow: Bash(npm test, npm run build)`',
-      "`allowedTools:`'s former name",
-    ),
+    refuses('allow twice', 'write', 'allow: Edit(**)\nallow: Read'),
+    refuses('allow: blank', 'write', 'allow:'),
+    refuses('disallow: blank', 'write', 'disallow:'),
+    refuses('allow: a Write rule', 'write', 'allow: Write(**)'),
+    refuses('disallow: a NotebookEdit rule', 'write', 'disallow: NotebookEdit(notes/**)'),
+    refuses('allow: a comma inside an entry', 'write', 'allow: Bash(npm test, npm run build)'),
     {
       row: 'asNamed: a frozen step under the former names reads under the new ones',
       run: () => {
@@ -875,13 +853,7 @@ describe('the former names a file may still say: read under the names they have 
         ['bypassPermissions', 'danger-full-access'],
       ] as const
     ).map(([old, now]) =>
-      refuses(
-        `codex permissionMode: ${old} beside sandbox: ${now}`,
-        'review',
-        `harness: codex\npermissionMode: ${old}\nsandbox: ${now}`,
-        `\`permissionMode: ${old}\` and \`sandbox: ${now}\` are both set`,
-        'Keep the `sandbox:` line',
-      ),
+      refuses(`codex permissionMode: ${old} beside sandbox: ${now}`, 'review', `harness: codex\npermissionMode: ${old}\nsandbox: ${now}`),
     ),
     {
       row: 'workspace: folder, read as place: folder and never written',
@@ -903,15 +875,7 @@ describe('the former names a file may still say: read under the names they have 
         assert.equal(isFolderTeam(team), true, 'a team spelled the former way is still a folder team');
       },
     },
-    ...['folder', 'git'].map((place) =>
-      refuses(
-        `workspace: folder beside place: ${place}`,
-        'write',
-        `workspace: folder\nplace: ${place}`,
-        `\`workspace: folder\` and \`place: ${place}\` are both set`,
-        'keep `place:`',
-      ),
-    ),
+    ...['folder', 'git'].map((place) => refuses(`workspace: folder beside place: ${place}`, 'write', `workspace: folder\nplace: ${place}`)),
     {
       row: "systemPrompt: an agent's, read as harnessPrompt",
       run: () => {
@@ -1155,12 +1119,10 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
     ...(['read-only', 'bypassPermissions', 'dontAsk'] as const).map((word) => ({
       row: `REFUSED: a codex draft sending permissionMode: ${word}`,
       run: () => renderStep({ name: 'review', body: 'Review it.', harness: 'codex', permissionMode: word } as StepDraft),
-      naming: ['review: ', `\`permissionMode: ${word}\``, 'former name of `sandbox:`', 'reload it'],
     })),
     ...(['read-only', 'dontAsk'] as const).map((word) => ({
       row: `REFUSED: a codex agent draft sending permissionMode: ${word}`,
       run: () => renderAgent({ name: 'reviewer', keys: { harness: 'codex', permissionMode: word }, body: 'You review.' }),
-      naming: ['agents/reviewer.md: ', `\`permissionMode: ${word}\``, 'former name of `sandbox:`'],
     })),
     {
       row: 'a step that sets nothing is its body; undefined, null and an empty list are no line',
@@ -1270,12 +1232,12 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
     },
     ...(
       [
-        ['afer', { afer: ['implement'] }, '`afer`', 'after, resume'],
-        ['guide', { guide: 'CLAUDE.md' }, '`guide`', 'CLAUDE.md'],
-        ['maxAttempts', { maxAttempts: 2 }, '`maxAttempts`', '`retries: N`'],
-        ['colour', { colour: 'red' }, '`colour` is not a key a node has'],
+        ['afer', { afer: ['implement'] }],
+        ['guide', { guide: 'CLAUDE.md' }],
+        ['maxAttempts', { maxAttempts: 2 }],
+        ['colour', { colour: 'red' }],
       ] as const
-    ).map(([key, more, ...named]) => ({
+    ).map(([key, more]) => ({
       row: `REFUSED: a key no step has, in the parser's words — ${key}`,
       run: () =>
         renderStep({
@@ -1286,7 +1248,6 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
           body: 'Review it.',
           ...more,
         } as unknown as StepDraft),
-      naming: ['review: ', ...named],
     })),
     {
       row: 'a key set to nothing is not set',
@@ -1297,33 +1258,26 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
       row: 'REFUSED: a key sent as an object',
       run: () =>
         renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', model: { name: 'opus' } } as unknown as StepDraft),
-      naming: ['review: ', '`model` is {"name":"opus"}', '`[object Object]`'],
     },
     {
       row: "REFUSED: a comma in a step's name in after",
       run: () => renderStep({ name: 'review', kind: 'step' as const, after: ['implement, docs'], body: 'x' }),
-      naming: ['review: ', '`after` lists `implement, docs`', '`implement`, `docs`', 'an entry of its own'],
     },
     {
       row: "REFUSED: a comma in a step's name in consumes",
       run: () => renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', consumes: ['a,b'] }),
-      naming: ['review: ', '`consumes` lists `a,b`'],
     },
     ...(
       [
-        [{ tools: [] }, 'claude:\n  fence:\n    tools:', '`tools` has no value'],
-        [{ model: '' }, 'model:', '`model` has no value'],
-        [{ deadlineSeconds: '5m' }, 'deadlineSeconds: 5m', '`deadlineSeconds: 5m` is not a count'],
-        [{ gate: false }, 'gate: false', '`gate: false` is what a step without the line already is'],
-        [{ harness: 'banana' }, 'harness: banana', '`harness: banana` is not a harness'],
-        [
-          { disallowedTools: ['Bash(git push, git reset)'] },
-          'claude:\n  fence:\n    disallowedTools: Bash(git push, git reset)',
-          'has a comma inside an entry',
-        ],
-        [{ output: {} }, 'output:', '`output` has no value'],
+        [{ tools: [] }, 'claude:\n  fence:\n    tools:'],
+        [{ model: '' }, 'model:'],
+        [{ deadlineSeconds: '5m' }, 'deadlineSeconds: 5m'],
+        [{ gate: false }, 'gate: false'],
+        [{ harness: 'banana' }, 'harness: banana'],
+        [{ disallowedTools: ['Bash(git push, git reset)'] }, 'claude:\n  fence:\n    disallowedTools: Bash(git push, git reset)'],
+        [{ output: {} }, 'output:'],
       ] as const
-    ).map(([more, lines, named]) => ({
+    ).map(([more, lines]) => ({
       row: `REFUSED: written as given for the parser to refuse — ${lines.split('\n').at(-1)}`,
       run: () => {
         const text = renderStep({
@@ -1337,7 +1291,6 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
         assert.ok(text.includes(`\n${lines}\n`), text);
         return parseWorkflow('review', text);
       },
-      naming: ['review: ', named],
     })),
   ]);
 });
@@ -1347,7 +1300,6 @@ describe("the frontmatter's syntax: closed, `key: value` a line, comments and bl
     {
       row: 'REFUSED: frontmatter that never closes',
       run: () => parseWorkflow('review', '---\nkind: step\nplace: git\nharness: codex\nafter: implement\nReview it.'),
-      naming: ['review: ', 'never closes'],
     },
     {
       row: 'a file saved on Windows, with a byte order mark, keeps its keys',
@@ -1363,10 +1315,9 @@ describe("the frontmatter's syntax: closed, `key: value` a line, comments and bl
     {
       row: 'REFUSED: an empty block before a body that opens on ---',
       run: () => parseWorkflow('implement', '---\n---\n---\nThe brief, below a rule.\n'),
-      naming: ['implement:2:'],
     },
-    { row: 'REFUSED: a line that is not key: value', run: () => fm('review', 'afer implement'), naming: ['review:4: '] },
-    { row: 'REFUSED: a line with no key', run: () => fm('review', ': codex'), naming: ['review:4: '] },
+    { row: 'REFUSED: a line that is not key: value', run: () => fm('review', 'afer implement') },
+    { row: 'REFUSED: a line with no key', run: () => fm('review', ': codex') },
     reads('blank lines and # comments are not keys', 'review', '# a second opinion\nharness: codex\n\nafter: implement', {
       harness: 'codex',
       after: ['implement'],

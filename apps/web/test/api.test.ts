@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { decisionQuery } from '../src/lib/api/decision.ts';
 import { proposalQuery } from '../src/lib/api/proposals.ts';
-import { ReadRefusal, WriteRefusal } from '../src/lib/api/read.ts';
+import { ReadRefusal, UnreadAnswer, WriteRefusal } from '../src/lib/api/read.ts';
 import { readGone, retryUnlessGone } from '../src/lib/api/gone.ts';
 import { runObjectQuery } from '../src/lib/api/run.ts';
 import { sayToStep } from '../src/lib/api/asks.ts';
@@ -37,7 +37,24 @@ const answered = (status: number, body: object, statusText = '') =>
 
 const asked = { workflow: 'dev', from: 'repo' as const, brief: 'Give the board a legend' };
 
-describe("startRun: posted as JSON, refused in the api's words, and an answer with nothing to say said for what came back", () => {
+/** Asserts `run` rejects with a `WriteRefusal` of `status` and Status `reason`: what a caller tells a refusal by, never its words. */
+const refusedAs = (run: Promise<unknown>, status: number, reason: string | null) =>
+  assert.rejects(run, (err: unknown) => {
+    assert.ok(err instanceof WriteRefusal);
+    assert.deepEqual([err.status, err.reason], [status, reason]);
+    return true;
+  });
+
+/** Asserts `run` rejects with an `UnreadAnswer` of `route` whose decode refused at `path` for a missing key. */
+const unreadAt = (run: Promise<unknown>, route: string, path: string[]) =>
+  assert.rejects(run, (err: unknown) => {
+    assert.ok(err instanceof UnreadAnswer);
+    assert.equal(err.route, route);
+    assert.deepEqual([err.place?._tag, err.place?.path], ['MissingKey', path]);
+    return true;
+  });
+
+describe("startRun: posted as JSON, refused with the api's status and reason, and an answer with nothing to say said for what came back", () => {
   test("a start is posted as JSON, the one body the api takes, and resolves with the new run's id", async (t) => {
     const sent = starting(t, () => answered(201, { id: 'give-the-board-a-legend-ab12' }, 'Created'));
     assert.deepEqual(await startRun(asked), { id: 'give-the-board-a-legend-ab12' });
@@ -75,9 +92,17 @@ describe("startRun: posted as JSON, refused in the api's words, and an answer wi
         "build-check: a step may not be named for another step's check. build has a `check:`, and the run files it as build-check. Rename build-check.md.",
       ],
     ];
+    const reasons = {
+      400: 'BadRequest',
+      403: 'Forbidden',
+      404: 'NotFound',
+      409: 'Conflict',
+      415: 'UnsupportedMediaType',
+      422: 'Invalid',
+    } as const;
     for (const [status, error] of refusals) {
       answer = answered(status, statusOf(status, error));
-      await assert.rejects(startRun(asked), (err: Error) => err.message === error, String(status));
+      await refusedAs(startRun(asked), status, reasons[status as keyof typeof reasons]);
     }
   });
   test('an answer with nothing to say says what came back: the status line of an error that is not JSON, and a warning to look before starting again on a success with no id', async (t) => {
@@ -87,16 +112,11 @@ describe("startRun: posted as JSON, refused in the api's words, and an answer wi
       headers: { 'content-type': 'text/html' },
     });
     starting(t, () => answer);
-    await assert.rejects(startRun(asked), (err: Error) => err.message === 'POST /api/namespaces/default/runs answered 502 Bad Gateway');
+    await refusedAs(startRun(asked), 502, null);
     answer = answered(422, { message: 'not the field the board reads' }, 'Unprocessable Entity');
-    await assert.rejects(startRun(asked), (err: Error) => err instanceof WriteRefusal && err.status === 422);
+    await refusedAs(startRun(asked), 422, null);
     answer = answered(201, { run: 'give-the-board-a-legend-ab12' }, 'Created');
-    await assert.rejects(
-      startRun(asked),
-      (err: Error) =>
-        err.message.startsWith('POST /api/namespaces/default/runs answered what this board does not read: at id, the value is missing.') &&
-        /look on the Runs page before starting it again/.test(err.message),
-    );
+    await unreadAt(startRun(asked), 'POST /api/namespaces/default/runs', ['id']);
   });
 });
 test(
@@ -193,8 +213,8 @@ function asking(
 
 const { askRound } = await import('../src/lib/api/asks.ts');
 
-describe("each ask of a run's page: posted as the api takes it, read back, and refused in the api's words", () => {
-  test("saying something to a step posts the words as JSON and resolves with the engine's entry; a refusal rejects with the api's words, verbatim, and an answer without the entry says so", async () => {
+describe("each ask of a run's page: posted as the api takes it, read back, and refused with the api's status and reason", () => {
+  test("saying something to a step posts the words as JSON and resolves with the engine's entry; a refusal rejects with its status and reason, and an answer without the entry says so", async () => {
     const sent: Array<{ url: string; init: RequestInit }> = [];
     let answer = () =>
       new Response(JSON.stringify({ at: '2026-09-14T16:06:19.851Z', attempt: 1, text: 'Widen it.', after: null }), { status: 202 });
@@ -216,15 +236,11 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
 
     const refusal = "implement is not running: try 1's task settled `succeeded`, so no session of it is there to hear anything.";
     answer = () => new Response(JSON.stringify(statusOf(409, refusal)), { status: 409 });
-    await assert.rejects(sayToStep('default', 'r-1', 'implement', 'Widen it.'), (err: Error) => err.message === refusal);
+    await refusedAs(sayToStep('default', 'r-1', 'implement', 'Widen it.'), 409, 'Conflict');
     answer = () => new Response('{}', { status: 202 });
-    await assert.rejects(
-      sayToStep('default', 'r-1', 'implement', 'Widen it.'),
-      (err: Error) =>
-        err.message.startsWith(
-          'POST /api/namespaces/default/runs/r-1/steps/implement/say answered what this board does not read: at at, the value is missing.',
-        ) && /before saying them again/.test(err.message),
-    );
+    await unreadAt(sayToStep('default', 'r-1', 'implement', 'Widen it.'), 'POST /api/namespaces/default/runs/r-1/steps/implement/say', [
+      'at',
+    ]);
   });
   test("an answer is asked for as the api takes it — POST, JSON, the step by name — and resolves with the try, its ask file and the package's `stopFirst`", async (t) => {
     const sent: Array<{ url: string; init: RequestInit }> = [];
@@ -248,29 +264,24 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     );
     assert.deepEqual(JSON.parse(text(sent[1].init.body)), { mode: 'continue' });
   });
-  test("REFUSED: an ask the api refuses rejects with the api's words, verbatim; an answer without the try it asked for, or without JSON, says so", async (t) => {
+  test('REFUSED: an ask the api refuses rejects with its status and reason; an answer without the try it asked for, or without JSON, says so', async (t) => {
     const refusal =
       'working is still running, so there is nothing to try again until it ends. Wait for it: wf get runs r-1 (or stop the run: wf cancel r-1).';
     const sent: Array<{ url: string; init: RequestInit }> = [];
     asking(t, 409, JSON.stringify(statusOf(409, refusal)), sent);
-    await assert.rejects(askTry('default', 'r-1', 'working', { mode: 'continue' }), (err: Error) => err.message === refusal);
+    await refusedAs(askTry('default', 'r-1', 'working', { mode: 'continue' }), 409, 'Conflict');
 
     apiAnswers(async () => new Response(JSON.stringify({ file: '/f' }), { status: 202 }));
-    await assert.rejects(
+    await unreadAt(
       askTry('default', 'r-1', 'implement', { mode: 'continue' }),
-      (err: Error) =>
-        err.message.startsWith(
-          'POST /api/namespaces/default/runs/r-1/steps/implement/retry answered what this board does not read: at try, the value is missing.',
-        ) && /before asking again/.test(err.message),
+      'POST /api/namespaces/default/runs/r-1/steps/implement/retry',
+      ['try'],
     );
 
     apiAnswers(async () => new Response('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' }));
-    await assert.rejects(
-      askTry('default', 'r-1', 'implement', { mode: 'continue' }),
-      (err: Error) => err.message === 'POST /api/namespaces/default/runs/r-1/steps/implement/retry answered 502 Bad Gateway',
-    );
+    await refusedAs(askTry('default', 'r-1', 'implement', { mode: 'continue' }), 502, null);
   });
-  test("a raise is posted as JSON beside the try's mode, or with the round's step, and resolves with what the api asked for; a refusal rejects with the package's words, verbatim, and an answer without the round says so", async (t) => {
+  test("a raise is posted as JSON beside the try's mode, or with the round's step, and resolves with what the api asked for; a refusal rejects with its status and reason, and an answer without the round says so", async (t) => {
     const refusal =
       "--budget 4 is not above $4.25, what tokens's tries have cost: a try under it would read over budget again as soon as it ended. Give more than $4.25: wf retry r-1 tokens --budget <amount>.";
     let answer = () => answered(202, { try: 3, file: '/store/runs/r-1.asks/retry-tokens-3', stopFirst: false });
@@ -281,7 +292,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
       stopFirst: false,
     });
     answer = () => answered(409, statusOf(409, refusal));
-    await assert.rejects(askTry('default', 'r-1', 'tokens', { mode: 'continue', budget: 4 }), (err: Error) => err.message === refusal);
+    await refusedAs(askTry('default', 'r-1', 'tokens', { mode: 'continue', budget: 4 }), 409, 'Conflict');
 
     answer = () => answered(202, { step: 'review', round: 3, file: '/store/runs/r 1.asks/round-review-3' });
     assert.deepEqual(await askRound('default', 'r 1', 'review', { budget: 3 }), {
@@ -292,15 +303,11 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     const words =
       '--budget 2 is not above $2.10, what implement has cost: the round would be held again as soon as it was asked for. Give more than $2.10: nemia retry r-1 review --round --budget <amount>.';
     answer = () => answered(409, statusOf(409, words));
-    await assert.rejects(askRound('default', 'r-1', 'review', { budget: 2 }), (err: Error) => err.message === words);
+    await refusedAs(askRound('default', 'r-1', 'review', { budget: 2 }), 409, 'Conflict');
     answer = () => answered(202, { file: '/f' });
-    await assert.rejects(
-      askRound('default', 'r-1', 'review', { budget: 3 }),
-      (err: Error) =>
-        err.message.startsWith(
-          'POST /api/namespaces/default/runs/r-1/steps/review/retry answered what this board does not read: at step, the value is missing.',
-        ) && /before asking again/.test(err.message),
-    );
+    await unreadAt(askRound('default', 'r-1', 'review', { budget: 3 }), 'POST /api/namespaces/default/runs/r-1/steps/review/retry', [
+      'step',
+    ]);
 
     assert.deepEqual(
       sent.map(({ url, init }) => [url, init?.method, new Headers(init?.headers).get('content-type'), JSON.parse(text(init?.body))]),

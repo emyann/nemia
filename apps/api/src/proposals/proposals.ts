@@ -50,8 +50,8 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
       ),
     )
     .handle('get', ({ params: { namespace, name } }) => answeredWriteIn(namespace, (s) => s.inRequest(proposalGet(namespace, name))))
-    .handle('create', ({ params: { namespace }, payload }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(proposeProgram(s.caller, namespace, payload, placeOf(s)))),
+    .handle('create', ({ params: { namespace }, payload, query }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(proposeProgram(s.caller, namespace, payload, placeOf(s), query.dryRun === 'All'))),
     )
     .handle('undo', ({ params: { namespace, name }, payload }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(undoProgram(s.caller, namespace, name, placeOf(s), payload))),

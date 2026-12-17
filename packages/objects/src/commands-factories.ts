@@ -4,7 +4,7 @@
  * cut by concept into the files beside it (`commands-factories-<concept>.ts`). Pure.
  */
 import { type CommandWords, type Spec } from './command.ts';
-import { answerSpec, leftOut } from './commands-flags.ts';
+import { answerSpec, leftOut, NO_TRUST } from './commands-flags.ts';
 import { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 import { FACTORY_MANUAL } from './commands-factories-manual.ts';
 import { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
@@ -13,7 +13,6 @@ import {
   FACTORY_ADOPT_WORDS,
   FACTORY_RESOLVE_WORDS,
   FACTORY_UPGRADE_WORDS,
-  NO_TRUST,
   retiredRepo,
   SET,
   VOLUMES,

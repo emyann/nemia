@@ -19,6 +19,7 @@ import {
   libraryServerObjects,
   libraryServerTaken,
   libraryServerThere,
+  libraryServerPreviewed,
   libraryServerWritten,
   libraryUsers,
   FACTORY_SERVER_ADD,
@@ -111,7 +112,7 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name } }) => answered(async (s) => libraryServerIn(s, name)))
-    .handle('putLibrary', ({ params: { name }, payload }) =>
+    .handle('putLibrary', ({ params: { name }, payload, query }) =>
       answered(async (s) => {
         writeGoes(
           { kind: 'McpServer', name },
@@ -119,8 +120,9 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
           libraryServerThere(s.home, name) === 'none' ? 'create' : 'replace',
           libraryServerThere(s.home, name),
         );
-        libraryServerWritten(s.home, name, payload);
-        return libraryServerIn(s, name);
+        const dryRun = query.dryRun === 'All';
+        const record = libraryServerWritten(s.home, name, payload, { dryRun });
+        return dryRun ? s.inRequest(libraryServerPreviewed(s.home, name, record)) : libraryServerIn(s, name);
       }),
     )
     .handle('deleteLibrary', ({ params: { name } }) => answered((s) => libraryRemoved(s, name)))

@@ -219,15 +219,14 @@ test('REFUSED: a run whose status is no word the board knows is an answer unread
   assert.equal(err.route, 'GET /api/runs');
 });
 
-test("a read the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
+test('a read the api refused still rejects with its status and reason, not as an answer unread', async (t) => {
   answering(t, statusOf(404, 'no run x'), 404);
   const err: unknown = await readRuns().then(
     () => assert.fail('a 404 was read'),
     (e: unknown) => e,
   );
   assert.ok(err instanceof ReadRefusal && !(err instanceof UnreadAnswer), String(err));
-  assert.equal(err.status, 404);
-  assert.equal(err.message, 'no run x');
+  assert.deepEqual([err.status, err.reason], [404, 'NotFound']);
 });
 
 test("read.ts hands out the decode the objects' client reads every answer with, its three refusals, the api's ask for a token, a failed read's words, and nothing else", async () => {
@@ -259,7 +258,6 @@ test("a failed read is of the kind it failed by: the api's refusal, an answer th
   for (const [error, kind] of kinds) {
     const failure = failureOf(error);
     assert.equal(failure.kind, kind, String(error));
-    assert.equal(failure.message, error instanceof Error ? error.message : String(error));
     assert.equal(troubleOf(error).kind, kind, String(error));
   }
 });
@@ -272,15 +270,15 @@ test("a failed read's line names what it read and carries the failure's own word
   ]) {
     const line = troubleLine('the agents', error);
     assert.ok(line.includes('the agents'), line);
-    assert.ok(line.includes(error.message), line);
+    assert.ok(line.includes(troubleOf(error).words), line);
     assert.ok(!line.includes('npm run'), line);
   }
 });
 
-test("an answer this board does not read ends on the fix for an install, and names no checkout's command", () => {
+test('an answer this board does not read is refused as unread, naming the place it failed at', () => {
   assert.throws(
     () => decoded('GET /api/runs', Schema.Struct({ name: Schema.String }), { name: 1 }),
-    (err: unknown) => err instanceof UnreadAnswer && err.message.endsWith(BUILT_APART) && !err.message.includes('npm run'),
+    (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'name' && err.place.input === 1,
   );
   assert.ok(!BUILT_APART.includes('npm run'));
 });
@@ -295,5 +293,6 @@ test('a step file at an address the board does not read is an answer unread, nev
   );
   assert.ok(error instanceof UnreadAnswer, String(error));
   assert.equal(troubleOf(error).kind, 'unread');
-  assert.ok(error.message.endsWith(BUILT_APART), error.message);
+  assert.equal(error.route, '/x');
+  assert.equal(error.place, null, 'no decode refused: the address is not one the board reads');
 });

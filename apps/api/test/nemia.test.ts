@@ -92,7 +92,7 @@ describe('Nemia on the api: where she is and each binding that names her, the ke
       assert.deepEqual(one.body.fact, { name: 'feed-cursor', text: '42\n' });
       const none = await asked('GET', '/api/nemia/memory?fact=pending');
       assert.equal(none.status, 404);
-      assert.match(String(none.body.message), /no fact named pending: she keeps feed-cursor/);
+      assert.equal(none.body.reason, 'NotFound');
     },
   );
   s.test(

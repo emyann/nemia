@@ -98,6 +98,9 @@ describe('`admissionOf` of a write that reads under --dry-run: a dry run in word
     'nemia factory adopt made --template /t --dry-run',
     'nemia factory upgrade made --to 0.2.0 --template /srv/t-1.tgz --set github=true --set org=acme,core --dry-run',
     'nemia factory upgrade made --dry-run --to 0.2.0',
+    'nemia apply -f x.yaml --dry-run',
+    'nemia apply --dry-run -f x.yaml -n acme',
+    'nemia apply -f x.yaml --no-trust --dry-run',
   ])
     test(`a dry run is no ask: ${line}`, () => {
       assert.equal(decided(line), undefined, line);
@@ -118,6 +121,12 @@ describe('`admissionOf` of a write that reads under --dry-run: a dry run in word
     'nemia factory upgrade made --to 0.2.0 --dry-run > out',
     'nemia factory add made --template /t',
     'nemia factory add made',
+    'nemia apply -f x.yaml',
+    'nemia apply -f x.yaml --dry-run > out',
+    'nemia apply -f - --dry-run < x.yaml',
+    'cat x.yaml | nemia apply -f - --dry-run',
+    'nemia apply -f "a b.yaml" --dry-run',
+    'nemia apply -f x.yaml --file y --dry-run',
   ])
     test(`REFUSED to run unasked: ${line}`, () => {
       assert.equal(decided(line), 'ask', line);

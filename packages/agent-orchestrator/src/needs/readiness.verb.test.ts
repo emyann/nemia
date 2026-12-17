@@ -594,9 +594,9 @@ test('memory-fit: the sessions at once, each at its request else its limit, agai
   names(uncounted?.message, 'WF_MEMORY_LIMIT', 'WF_MEMORY_REQUEST');
   const unread = await read(facts({ PATH: '/usr/bin', WF_MEMORY_REQUEST: '2560Mi' }), identity('exit 0'));
   assert.equal(unread.pieces.find((p) => p.name === 'memory-fit')?.state, 'unknown', "the machine's memory not read");
-  const refused = await fitOf({ WF_MEMORY_LIMIT: '2Gi', WF_MEMORY_REQUEST: '4Gi' });
-  assert.equal(refused?.state, 'missing', 'a request above the limit is a setting the daemon refuses');
-  names(refused?.message, 'WF_MEMORY_REQUEST=4Gi');
+  const overLimit = await fitOf({ WF_MEMORY_LIMIT: '2Gi', WF_MEMORY_REQUEST: '4Gi' });
+  assert.equal(overLimit?.state, 'missing', 'a request above the limit is a setting the daemon refuses');
+  names(overLimit?.message, 'WF_MEMORY_REQUEST=4Gi');
 });
 
 describe('sessions-slice: the slice the sessions run under, read fresh, has a ceiling at or under what the machine allocates, else the command that sets it', () => {

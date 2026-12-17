@@ -12,6 +12,11 @@
  * and passes, a harness's refusal handed a fence at a place it no longer reads passes as accepting it, and a test file
  * that declares one type twice goes unseen.
  *
+ * A package with tests beside its code has a solution-style `src/tsconfig.json` that references the package's `tsconfig.json` and
+ * `test/tsconfig.json`: the lint of a file named alone, as the pre-commit hook names a staged one, checks it under the project its
+ * nearest tsconfig names, and without it a test beside its source falls to an inferred program with no Node types
+ * (`pre-commit.boundary.test.ts`).
+ *
  * Each package's Vitest config bounds how many test files run at once, the same `maxWorkers: <n>` in each:
  * unbounded, a suite runs about as many processes as the machine has cores in every package, and several suites at once swap.
  *
@@ -68,6 +73,38 @@ test("every file under each package's test/, and every test beside its code in s
     seen += tests.length;
   }
   assert.ok(seen > 100, `read ${seen} test files, far fewer than the workspace has`);
+});
+
+test('a package with tests beside its code names both its tsconfigs in src/tsconfig.json, so a file linted alone is checked under its own', () => {
+  const beside = workspaces()
+    .map((dir) => path.join(REPO, dir))
+    .filter((dir) => testsBeside(dir).length > 0);
+  assert.ok(beside.length >= 3, `read ${beside.length} packages with tests beside their code, fewer than the workspace has`);
+  for (const dir of beside) {
+    const file = path.join(dir, 'src', 'tsconfig.json');
+    assert.ok(
+      fs.existsSync(file),
+      `${path.relative(REPO, file)} is missing: write it extending "../tsconfig.json", with "files": [], "include": [] and a reference to ".." and "../test"`,
+    );
+    const solution = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      extends?: string;
+      files?: string[];
+      include?: string[];
+      references?: { path: string }[];
+    };
+    assert.equal(
+      solution.extends,
+      '../tsconfig.json',
+      `${path.relative(REPO, file)} takes the package's options, which tsverify reads off a source's nearest tsconfig`,
+    );
+    assert.deepEqual(solution.files, [], `${path.relative(REPO, file)} holds no file of its own`);
+    assert.deepEqual(solution.include, [], `${path.relative(REPO, file)} holds no file of its own, not even the include it extends`);
+    assert.deepEqual(
+      (solution.references ?? []).map((r) => path.resolve(path.dirname(file), r.path)).sort(),
+      [dir, path.join(dir, 'test')].sort(),
+      `${path.relative(REPO, file)} references the package's tsconfig and its tests'`,
+    );
+  }
 });
 
 /** The tests beside the code in a package's `src/`, by absolute path. */

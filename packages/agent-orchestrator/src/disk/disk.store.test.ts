@@ -21,7 +21,7 @@ describe("`storeRoots` and `storeFree`: the roots a sweep walks, and the room on
   test('REFUSED: a store whose root does not list has no roots, and says so', () => {
     assert.throws(
       () => storeRoots(ROOT),
-      (err: Error) => err.message.includes('ENOENT') && err.message.includes(ROOT),
+      (err: NodeJS.ErrnoException) => err.code === 'ENOENT' && err.path === ROOT,
     );
   });
   test('the roots are the store itself alone, each name under it by its part, and each name under a part kept by run', () => {

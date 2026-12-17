@@ -57,19 +57,24 @@ test('`parseFolder` reads steps in the order of their files, validated, in the o
     ['a', '---\nkind: step\nafter: b\nplace: git\n---\nx\n'],
     ['b', '---\nkind: step\nafter: a\nplace: git\n---\ny\n'],
   ];
-  const words = (() => {
+  const causesOf = (run: () => unknown) => {
     try {
-      validate([
-        { name: 'a', kind: 'step' as const, after: ['b'], body: 'x', place: 'git' },
-        { name: 'b', kind: 'step' as const, after: ['a'], body: 'y', place: 'git' },
-      ]);
+      run();
     } catch (e) {
-      return (e as Error).message;
+      assert.ok(e instanceof WorkflowError && e.exitCode === 2, String(e));
+      return (e.details as { causes: { reason: string; field?: string }[] }).causes.map(({ reason, field }) => ({ reason, field }));
     }
-    return assert.fail('validate took a cycle');
-  })();
-  assert.throws(
-    () => parseFolder(cycle),
-    (e: Error) => e instanceof WorkflowError && e.exitCode === 2 && e.message === words,
+    return assert.fail('a cycle was taken');
+  };
+  const direct = causesOf(() =>
+    validate([
+      { name: 'a', kind: 'step' as const, after: ['b'], body: 'x', place: 'git' },
+      { name: 'b', kind: 'step' as const, after: ['a'], body: 'y', place: 'git' },
+    ]),
+  );
+  assert.ok(direct.length > 0);
+  assert.deepEqual(
+    causesOf(() => parseFolder(cycle)),
+    direct,
   );
 });

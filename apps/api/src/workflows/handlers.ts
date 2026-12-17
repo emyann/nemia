@@ -24,7 +24,7 @@
  * agents.
  */
 import path from 'node:path';
-import { Result, Schema } from 'effect';
+import { Predicate, Result, Schema } from 'effect';
 import {
   definitionRevisionsNow,
   factoryDraftIn,
@@ -41,6 +41,7 @@ import {
   workflowTable,
   saveApprovedFor,
   saveProgram,
+  workflowStepsWritten,
 } from 'agent-orchestrator';
 import { BUILTIN_WORKFLOWS } from 'agent-orchestrator';
 import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orchestrator/workflow';
@@ -164,6 +165,7 @@ const specAt = (dir: string) => {
     read = workflowSpecAt(dir);
   } catch (err) {
     if (err instanceof WorkflowError || (err instanceof Error && err.name.startsWith('YAML'))) return { nodes: [] };
+    if (Predicate.isError(err) && 'code' in err && err.code === 'ENOENT') return { nodes: [] };
     throw err;
   }
   const spec = Schema.decodeUnknownResult(WorkflowSpec)(read);
@@ -416,7 +418,8 @@ async function previewed(
  * `metadata.resourceVersion` it was read at (a stale one is a Conflict), the caller's approval — and answers the workflow as it
  * is now, its
  * `status.savedAs` naming the applied proposal. `schemas` are folded into `spec.files`, the folder's other files whole, so a file neither
- * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow as it reads now.
+ * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow with its steps as the save
+ * would leave them.
  * @param s The request's services, its caller and the place it is answered in.
  * @param namespace The factory the workflow is in.
  * @param name The workflow's name.
@@ -446,20 +449,17 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
             )),
           ...schemas.map((f) => ({ path: f.file, text: f.text })),
         ];
+  const spec = { ...payload.spec, ...(whole !== undefined && { files: whole }) };
   const body = {
-    objects: [
-      {
-        kind: 'Workflow',
-        verb: 'update',
-        metadata: { name, resourceVersion: given },
-        spec: { ...payload.spec, ...(whole !== undefined && { files: whole }) },
-      },
-    ],
+    objects: [{ kind: 'Workflow', verb: 'update', metadata: { name, resourceVersion: given }, spec }],
     title: `Save ${name}`,
   };
   const saved = await s.inRequest(saveProgram(s.caller, namespace, body, { home: s.home }, dryRun));
   const one = await workflowAt(s, namespace, name, 'factory');
-  if (dryRun) return one;
+  if (dryRun) {
+    const nodes = await s.inRequest(workflowStepsWritten({ home: s.home }, namespace, name, spec, false));
+    return nodes === undefined ? one : ({ ...one, spec: { ...one.spec, nodes } } satisfies Workflow as Workflow);
+  }
   return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Workflow as Workflow;
 }
 

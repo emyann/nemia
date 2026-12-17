@@ -1,0 +1,94 @@
+/**
+ * What `land.ts` and `ci-watch.ts` both do with a conflict at the landing that no refresh of derived files mends: send it back to the
+ * work, once the run was not sent back too often, or leave it to a person. The decision is `land-write.ts`'s `sendBackWrite`, proved by
+ * `contracts/land-write.contract.ts`; the rest is here, the one copy of the two reads and the write both programs make: the land step's
+ * tries from `nemia step <run> <step> --json` (each moved behind by a merge of the base has the cause `merge`), and the merge itself,
+ * `nemia refresh <run> --base`, which files the implementer again with the conflicting files named, and nothing else. The programs
+ * write the condition this returns, `Unknown` with the reason `SentBack` for a merge asked, and ask nothing more for that try: the tick
+ * moves the try behind, and the new try is judged afresh. Imports `exec.ts` and `land-write.ts`, beside it: the run freezes the carried
+ * folder whole.
+ */
+import { Refusal, run } from './exec.ts';
+import { SEND_BACKS, sendBackWrite } from './land-write.ts';
+
+/** What the programs write of a condition they sent back: `Unknown` and this code, which they leave alone until the try is moved behind. */
+export const SENT_BACK = 'SentBack';
+
+/**
+ * The repository's own checkout fast-forwarded onto `origin/<onto>` where it is clean on the base with no merge in progress, and behind
+ * it: what was done, in words. Never merges in a person's checkout, and never refuses: the next run's landing brings it up. A merge asked
+ * of the implementer reads this base, so the landing and `ci-watch.ts` bring it up first.
+ * @param repo The repository's own checkout, or none where the run has none.
+ * @param onto The base branch.
+ */
+export function forwarded(repo: string | null, onto: string) {
+  if (!repo) return 'the repository has no checkout here to fast-forward';
+  const hold = (...args: string[]) => run('git', args, repo);
+  if (hold('fetch', 'origin').status !== 0) return `\`git fetch origin\` failed in ${repo}: the checkout is brought up by the next landing`;
+  const on = hold('symbolic-ref', '--short', 'HEAD').out.trim();
+  const dirty = hold('status', '--porcelain', '--untracked-files=no').out.trim();
+  if (on !== onto || dirty || hold('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0)
+    return `the checkout ${repo} is not clean on \`${onto}\`, so it was not fast-forwarded: the next landing brings it up`;
+  if (hold('merge', '--ff-only', `origin/${onto}`).status !== 0)
+    return `\`${onto}\` in ${repo} was not fast-forwarded to origin/${onto}: it holds commits upstream does not`;
+  return `\`${onto}\` in ${repo} is fast-forwarded to ${hold('rev-parse', 'HEAD').out.trim().slice(0, 12)}`;
+}
+
+/** What a conflict at the landing comes to: a merge asked of the implementer, or a person's refusal with the words it had. */
+export type Sent<R extends string> =
+  | { status: 'Unknown'; message: string; reason: typeof SENT_BACK }
+  | { status: 'False'; message: string; unblock: 'person'; reason: R };
+
+/**
+ * How many times the run was sent back for a conflict at its landing: the tries of `step` moved behind by a merge of the base.
+ * @param id The run.
+ * @param step The land step.
+ */
+function sentSoFar(id: string, step: string) {
+  const ran = run('nemia', ['step', id, step, '--json']);
+  if (ran.status !== 0)
+    throw new Refusal(`\`nemia step ${id} ${step} --json\` failed, so the merges asked of this run are unknown: ${ran.err}`);
+  let said: unknown;
+  try {
+    said = JSON.parse(ran.out);
+  } catch {
+    throw new Refusal(`\`nemia step ${id} ${step} --json\` printed no JSON, so the merges asked of this run are unknown`);
+  }
+  const tries = Array.isArray(said) ? said : ((said as { tries?: unknown } | null)?.tries ?? []);
+  if (!Array.isArray(tries))
+    throw new Refusal(`\`nemia step ${id} ${step} --json\` names no tries, so the merges asked of this run are unknown`);
+  return tries.filter((t) => (t as { cause?: unknown } | null)?.cause === 'merge').length;
+}
+
+/**
+ * A conflict with the base the landing met on `step`'s try, sent back to the implementer or left to a person.
+ * @param id The run.
+ * @param step The land step, whose tries are counted.
+ * @param conflicts The files that conflict, where the program read them; none where GitHub only says the pull request conflicts.
+ * @param refused The refusal as the program would write it for a person: its words, with the line that retries, and its code.
+ *
+ * A merge already asked for the run, as where the pass that asked it died before writing its condition, is refused by the verb as `Raced`:
+ * it reads as sent, so a restart never calls a person for a send-back that is under way.
+ */
+export function sentBack<R extends string>(
+  id: string,
+  step: string,
+  conflicts: readonly string[],
+  refused: { message: string; reason: R },
+) {
+  const sent = sentSoFar(id, step);
+  const person = (message: string) =>
+    ({ status: 'False' as const, message, unblock: 'person' as const, reason: refused.reason }) satisfies Sent<R>;
+  if (sendBackWrite({ conflict: true, sent }) === 'refuse')
+    return person(
+      `${refused.message}\n${sent} merges of the base were asked of the implementer for this run already, the most: a person merges it, \`nemia refresh ${id} --base\` for one more, or resolves it by hand.`,
+    );
+  const ran = run('nemia', ['refresh', id, '--base']);
+  if (ran.status !== 0 && !/^\s*Raced\b/m.test(ran.err))
+    return person(`${refused.message}\nAsking the implementer to merge the base was refused (\`nemia refresh ${id} --base\`): ${ran.err}`);
+  return {
+    status: 'Unknown' as const,
+    reason: SENT_BACK,
+    message: `the work conflicts with the base${conflicts.length ? ` in ${conflicts.join(', ')}` : ''}: the implementer is asked to merge it (merge ${sent + 1} of ${SEND_BACKS}), and review reads the merge, before the landing tries again`,
+  } satisfies Sent<R>;
+}

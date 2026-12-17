@@ -188,19 +188,29 @@ const grid = (head: string[], rows: string[][]) =>
 const codes = (names: string[]) => names.map((n) => `\`${n}\``).join(', ');
 
 /**
+ * The tables of `schema` with no sentence in `TABLE_ABOUT`, and the sentences there for a table the migrations no longer leave.
+ * @param schema The database as `databaseSchema` read it.
+ */
+export const unsaid = (schema: Schema) => {
+  const names = schema.tables.map((t) => t.name);
+  return {
+    missing: names.filter((n) => TABLE_ABOUT[n] === undefined),
+    gone: Object.keys(TABLE_ABOUT).filter((n) => !names.includes(n)),
+  };
+};
+
+/**
  * The document for a schema, in markdown. Throws, naming `TABLE_ABOUT`, for a table with no sentence there and for a sentence whose
  * table the migrations no longer leave.
  * @param schema The database as `databaseSchema` read it.
  */
 export const schemaDocument = (schema: Schema) => {
   const about = TABLE_ABOUT;
-  const names = schema.tables.map((t) => t.name);
-  const missing = names.filter((n) => about[n] === undefined);
+  const { missing, gone } = unsaid(schema);
   if (missing.length > 0)
     throw new Error(
       `no sentence in TABLE_ABOUT (packages/agent-orchestrator/test/database-schema.ts) for ${missing.join(', ')}: add one for each`,
     );
-  const gone = Object.keys(about).filter((n) => !names.includes(n));
   if (gone.length > 0)
     throw new Error(
       `TABLE_ABOUT (packages/agent-orchestrator/test/database-schema.ts) has a sentence for ${gone.join(', ')}, a table the migrations no longer leave: remove it`,

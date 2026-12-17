@@ -31,7 +31,7 @@ import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { names } from './assessed.ts';
+import { refusedFor } from './assessed.ts';
 import { keepBeat, keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { nemiaController } from '../src/controller/nemia.verb.ts';
 import { STATUS } from '../src/nemia/status.verb.ts';
@@ -126,13 +126,14 @@ const writeCustom = (words: string) => {
   fs.writeFileSync(customInstructionsFile(ROOT, 'nemia'), words);
 };
 
-/** The message `f` refuses with, at exit 2. */
+/** The class, first cause's reason and field that `f` refuses with, at exit 2. */
 const refusal = async (f: () => Promise<unknown>) => {
   try {
     await f();
   } catch (err) {
     assert.equal((err as { exitCode?: number }).exitCode, 2, String(err));
-    return (err as Error).message;
+    const { _tag, details } = err as { _tag?: string; details?: { causes?: { reason: string; field?: string }[] } };
+    return { tag: _tag, reason: details?.causes?.[0]?.reason, field: details?.causes?.[0]?.field };
   }
   assert.fail('no refusal');
 };
@@ -481,11 +482,11 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       name: 'feed-cursor',
       text: '1234\n',
     });
-    names(
-      await refusal(() => stage.runWith(viewed(), MEMORY.handler({ fact: '../session.json' }))),
-      'no fact named ../session.json',
-      'feed-cursor',
-    );
+    assert.deepEqual(await refusal(() => stage.runWith(viewed(), MEMORY.handler({ fact: '../session.json' }))), {
+      tag: 'NotFound',
+      reason: 'FieldValueNotFound',
+      field: 'memory[../session.json]',
+    });
   });
 });
 
@@ -581,10 +582,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
       const told = b.said.length;
       writeCustom('Answer in German.\n');
       b.refuseSay(1);
-      await assert.rejects(beat(), (err: Error) => {
-        names(err.message, 'not running yet');
-        return true;
-      });
+      await assert.rejects(beat(), refusedFor('Conflict', 'WrongState'));
       assert.equal(fs.readFileSync(promptFile(ROOT), 'utf8'), filed, 'nothing written of words she was not told');
       assert.equal(fs.readFileSync(toldFile(ROOT), 'utf8'), record, 'nothing recorded of words she was not told');
       assert.equal(b.said.length, told);
@@ -606,25 +604,16 @@ describe("Kept, she is told what changed: the person's custom words once, never 
       const filed = fs.readFileSync(promptFile(ROOT), 'utf8');
       const told = b.said.length;
       writeCustom('---\ntools: Bash\n---\nUse Bash.\n');
-      await assert.rejects(beat(), (err: Error) => {
-        names(err.message, 'nemia agents custom nemia --clear');
-        return true;
-      });
+      await assert.rejects(beat(), refusedFor('Invalid', 'FieldValueInvalid', { field: 'customInstructions' }));
       assert.equal(b.said.length, told, 'told nothing');
       assert.equal(fs.readFileSync(promptFile(ROOT), 'utf8'), filed);
       turnOff();
-      await assert.rejects(beat(), (err: Error) => {
-        names(err.message, 'nemia agents custom nemia --clear');
-        return true;
-      });
+      await assert.rejects(beat(), refusedFor('Invalid', 'FieldValueInvalid', { field: 'customInstructions' }));
       assert.deepEqual(listSubscriptions(ROOT), [], 'her operating ended all the same');
       const task = herTask();
       b.settle(task, 'working');
       appendOutbox(nemiaDir(ROOT), { id: 'unread-o1', at: new Date().toISOString(), text: 'Still with me?' });
-      await assert.rejects(beat(), (err: Error) => {
-        names(err.message, 'nemia agents custom nemia --clear');
-        return true;
-      });
+      await assert.rejects(beat(), refusedFor('Invalid', 'FieldValueInvalid', { field: 'customInstructions' }));
       assert.equal(b.said.length, told + 1, 'the message said to her all the same, and nothing else');
       b.settle(task, 'idle');
       vi.advanceTimersByTime(1_000);

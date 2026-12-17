@@ -119,13 +119,14 @@ test('REFUSED: a file a build rewrote is put back byte for byte, when the build 
     7,
   );
   assert.equal(fs.readFileSync(file, 'utf8'), 'as it was\n');
+  const failure = new Error('the build failed');
   assert.throws(
     () =>
       keeping(file, () => {
         fs.writeFileSync(file, 'half written');
-        throw new Error('the build failed');
+        throw failure;
       }),
-    (err: Error) => err.message === 'the build failed',
+    (err: unknown) => err === failure,
   );
   assert.equal(fs.readFileSync(file, 'utf8'), 'as it was\n');
 });

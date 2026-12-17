@@ -511,7 +511,11 @@ const opened = (file: string, scope: Scope.Scope) =>
         ? Effect.fail(
             new Invalid({
               message: `${file}: ${err.cause instanceof KineNotMoved ? err.cause.message : err.message}. Nothing was read or written.`,
-              details: { causes: [{ reason: 'FieldValueInvalid', field: path.basename(file) }] },
+              details: {
+                causes: [
+                  { reason: 'FieldValueInvalid', field: err.cause instanceof KineNotMoved ? 'legacy_records' : 'effect_sql_migrations' },
+                ],
+              },
             }),
           )
         : Effect.die(err),

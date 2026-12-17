@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { scratch } from 'test-kit/scratch';
 import * as store from './record.store.ts';
 import { routeAsk } from '../route/index.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import {
   dropRun,
   keepSteps,
@@ -18,7 +19,6 @@ import {
   plantMarker,
   plantRun,
   rewriteRun,
-  runKey,
   runRecord,
   runText,
   stepsOfRecord,
@@ -55,19 +55,18 @@ const aRecord = (id: string, steps: readonly unknown[] = twoSteps()) =>
 
 const put = (id: string, record: unknown) => plantRun(ROOT, id, typeof record === 'string' ? record : JSON.stringify(record, null, 2));
 
-/** What `runRecord` is refused with, as its message — exit code 2, and an `UnreadableRecord`. */
-const refusalOf = (id: string) => {
+/** That `runRecord` refuses `id` as an `UnreadableRecord` of exit 2 naming the run, its first cause `reason` on `field` where given. */
+const refusedAsUnreadable = (id: string, reason: string, field?: string) => {
   try {
     runRecord(ROOT, id);
   } catch (err) {
     assert.ok(err instanceof UnreadableRecord, `refused as unreadable, not ${String(err)}`);
-    assert.equal(err.exitCode, 2);
-    return err.message;
+    refusedFor('Invalid', reason, { kind: 'Run', name: id })(err);
+    assert.equal(err.details?.causes?.[0]?.field, field);
+    return;
   }
   assert.fail(`run ${id} read`);
 };
-
-const FIX = 'Only the tick writes a record: if a person or another program edited it, put it back as the tick wrote it';
 
 /** A frozen step with the agent it names, as the parser resolves one. */
 const agentStep = {
@@ -99,43 +98,48 @@ const withTry = (id: string, cause?: string) => {
 
 const { repo: _r, baseRef: _b, branch: _br, isolate: _i, ...folderRun } = aRecord('r-place');
 
-/** Each record a person's edit or a torn write leaves, and the fragment `runRecord`'s refusal says it at. */
-const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, says: string]> = [
-  ['no `id`', 'r-noid', (({ id: _, ...rest }) => rest)(aRecord('r-noid')), 'does not read as a run: its `id` is missing.'],
+/** Each record a person's edit or a torn write leaves, and the cause `runRecord` refuses it with: its reason, and the
+ * record's key it is about. */
+const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, reason: string, field?: string]> = [
+  ['no `id`', 'r-noid', (({ id: _, ...rest }) => rest)(aRecord('r-noid')), 'FieldValueRequired', 'id'],
   [
     'a step record with no task',
     'r-notask',
     { ...aRecord('r-notask'), steps: { implement: {}, review: { taskId: null } } },
-    'its `steps.implement.taskId` is missing',
+    'FieldValueRequired',
+    'steps.implement.taskId',
   ],
   [
     'a folder run with no place kind it knows',
     'r-place',
     { ...folderRun, id: 'r-place', place: { kind: 'shelf' } },
-    'its `place.kind` is "shelf", where nemia writes "folder"',
+    'FieldValueInvalid',
+    'place.kind',
   ],
-  ['a `factory` that is no name', 'r-factory', { ...aRecord('r-factory'), factory: 42 }, 'its `factory` is 42'],
-  ['a `placeSkill` that is no skill', 'r-misplaced', { ...aRecord('r-misplaced'), placeSkill: 'git' }, 'its `placeSkill` is "git"'],
-  ['a try with no cause', 'r-nocause', withTry('r-nocause'), '`steps.implement.tries.0.cause`'],
-  ['a try whose cause is no word nemia writes', 'r-later', withTry('r-later', 'later'), '`steps.implement.tries.0.cause`'],
-  ['no JSON', 'r-half', '{"id": "r-half", "repo"', 'is not JSON ('],
-  ['no object', 'r-list', '[]', 'is no run record: it holds no object'],
+  ['a `factory` that is no name', 'r-factory', { ...aRecord('r-factory'), factory: 42 }, 'FieldValueInvalid', 'factory'],
+  ['a `placeSkill` that is no skill', 'r-misplaced', { ...aRecord('r-misplaced'), placeSkill: 'git' }, 'FieldValueInvalid', 'placeSkill'],
+  ['a try with no cause', 'r-nocause', withTry('r-nocause'), 'FieldValueRequired', 'steps.implement.tries.0.cause'],
+  [
+    'a try whose cause is no word nemia writes',
+    'r-later',
+    withTry('r-later', 'later'),
+    'FieldValueInvalid',
+    'steps.implement.tries.0.cause',
+  ],
+  ['no JSON', 'r-half', '{"id": "r-half", "repo"', 'FieldValueInvalid'],
+  ['no object', 'r-list', '[]', 'FieldValueInvalid'],
 ];
 
-describe("a record the tick did not write is refused by `runRecord` at its field, exit 2, in nemia's words with the fix, and left out of `listRuns`", () => {
-  for (const [row, id, record, says] of REFUSED)
+describe('a record the tick did not write is refused by `runRecord` at its key, exit 2, naming the run, and left out of `listRuns`', () => {
+  for (const [row, id, record, reason, field] of REFUSED)
     test(row, () => {
       put(id, record);
-      const said = refusalOf(id);
-      assert.ok(said.includes(says), said);
-      assert.ok(said.startsWith(`run ${id}: its record, ${runKey(id)}, `), said);
-      assert.ok(said.includes(FIX), said);
-      if (typeof record !== 'string') assert.ok(!said.includes('Expected'), `in wf's words, not the parser's: ${said}`);
+      refusedAsUnreadable(id, reason, field);
     });
   test('a run id with no record is told to try `nemia get runs`, not called unreadable', () => {
     assert.throws(
       () => runRecord(ROOT, 'r-nobody'),
-      (err: Error) => !(err instanceof UnreadableRecord) && err.message === "no such run: r-nobody  (try 'nemia get runs')",
+      (err: Error) => !(err instanceof UnreadableRecord) && refusedFor('NotFound', undefined, { kind: 'Run', name: 'r-nobody' })(err),
     );
   });
   test('the step with every key right reads as it was frozen; a record with no `factory` is in the default one', () => {
@@ -161,7 +165,7 @@ describe("a record the tick did not write is refused by `runRecord` at its field
     for (const [, id] of REFUSED) {
       assert.ok(!listed.includes(id), `${id} left out`);
       assert.ok(
-        said.some((l) => l.startsWith(`left out: run ${id}: its record, `) && l.includes(FIX)),
+        said.some((l) => l.startsWith(`left out: run ${id}: its record, `)),
         `${id} said: ${said.join('\n')}`,
       );
       dropRun(ROOT, id);

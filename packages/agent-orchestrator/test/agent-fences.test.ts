@@ -64,11 +64,25 @@ import { scratch } from 'test-kit/scratch';
 import { promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/nemia.store.ts';
 import { admissionOf, agentClassOf, nemiaFence, widened } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
+import { ADMISSION_TABLE } from '../src/admission/table.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
-import { type Call, deniedPartsOfCall, type Fence, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
+import { refusedFor } from './assessed.ts';
+import {
+  type Call,
+  deniedPartsOfCall,
+  Unmodelled,
+  type Fence,
+  granting,
+  partsOf,
+  partsOfCall,
+  reaches,
+  runsUnder,
+  shown,
+  WORK,
+} from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -189,7 +203,7 @@ test("REFUSED: a rule on an MCP tool's parameter in an allow list is not read as
     ...reviewer,
     allowedTools: [...(reviewer.allowedTools ?? []), 'mcp__playwright__browser_navigate(url:http://127.0.0.1:*)'],
   };
-  const unmodelled = (err: Error) => err.message.includes('in an allow list is not modelled');
+  const unmodelled = (err: Error) => err instanceof Unmodelled && err.kind === 'mcp-allow-parameter';
   assert.throws(() => runs(allowed, call), unmodelled);
   assert.throws(() => unfenced(allowed), unmodelled);
   assert.throws(() => unallowed(allowed, ['npm run lint']), unmodelled);
@@ -1342,11 +1356,7 @@ test('REFUSED: Nemia without her deny of git push is open on each push, and a mo
   for (const mode of ['default', 'dontAsk', 'bypassPermissions', 'acceptEdits']) {
     const file = path.join(dir, `${mode}.md`);
     fs.writeFileSync(file, text.replace('permissionMode: auto', `permissionMode: ${mode}`));
-    assert.throws(
-      () => readNemia(file),
-      (err: Error) => err.message.includes(`her permissionMode is ${mode}`) && err.message.endsWith('permissionMode: auto.'),
-      mode,
-    );
+    assert.throws(() => readNemia(file), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Agent', name: 'nemia' }), mode);
   }
 });
 
@@ -1394,7 +1404,7 @@ function verdictOf(rules: Rules, command: string, admitted = true) {
   const parts = partsOfCall({ tool: 'Bash', command });
   const on = (list: readonly string[]) => (part: Call) => list.some((rule) => reaches(rule, part));
   if (parts.some(on(rules.deny))) return 'deny' as const satisfies Verdict;
-  const asked = admitted && admissionOf({ tool: 'Bash', input: { command }, cwd: '/' }, TABLE, waitOf) !== undefined;
+  const asked = admitted && admissionOf({ tool: 'Bash', input: { command }, cwd: '/' }, ADMISSION_TABLE, waitOf) !== undefined;
   if (asked || parts.some(on(rules.ask))) return 'ask' as const satisfies Verdict;
   return (parts.every(on(rules.allow)) ? ('allow' as const) : ('unmatched' as const)) satisfies Verdict;
 }
@@ -1497,6 +1507,9 @@ test('a write that reads under --dry-run is allowed whole by her fence, and her 
     ['nemia factory adopt f --template t --dry-run', 'allow'],
     ['nemia factory upgrade f --to 1.0.0 --template /srv/t-1.tgz --set github=true --set org=acme,core --dry-run', 'allow'],
     ['nemia factory upgrade f --to 1.0.0', 'ask'],
+    ['nemia apply -f x.yaml --dry-run', 'allow'],
+    ['nemia apply -f x.yaml -n f --no-trust --dry-run', 'allow'],
+    ['nemia apply -f x.yaml', 'ask'],
     ['nemia factory adopt f --template t --plan sha256:ab', 'ask'],
     ['nemia factory upgrade f --to 1.0.0 --template --dry-run', 'ask'],
     ['nemia factory upgrade f --to {1.0.0,--template} --dry-run', 'ask'],

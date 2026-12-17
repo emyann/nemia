@@ -8,6 +8,7 @@
  */
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
+import { DRY_RUN_ALL } from 'objects';
 import type { Args } from '../../command/command.ts';
 import { type Handled } from '../../command/entry.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -57,6 +58,22 @@ const pathsOf = (args: Args | VolumeSetInput) => {
     return `dependencySkills takes a list of paths from the volume's folder, as node_modules/*/skills/*, not ${JSON.stringify(given)}. Nothing was changed.`;
   const refused = dependencyPathsRefusal(given as string[]);
   return refused === undefined ? (given as string[]) : `${refused} Nothing was changed.`;
+};
+
+/**
+ * `Invalid` where `asked` is a name other than the one the volume at `at` would be stored under among `volumes`; undefined where none
+ * is asked, or it is the one.
+ * @param at The volume's whole path.
+ * @param volumes The factory's volumes as they would be written.
+ * @param asked The name the request gives, where it gives one.
+ */
+const nameRefusal = (at: string, volumes: readonly Volume[], asked: unknown) => {
+  const stored = volumes.find((v) => path.resolve(v.path) === at)?.name;
+  if (typeof asked !== 'string' || stored === undefined || asked === stored) return undefined;
+  return new Invalid({
+    message: `a volume is named by its folder, and ${at} is stored as ${stored}, not ${asked}: set metadata.name to ${stored} in the file, and nemia apply it again. Nothing was changed.`,
+    details: { kind: 'Volume', name: asked, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+  });
 };
 
 /**
@@ -149,8 +166,11 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
  * second of one path replacing the first in its place; a writable one is then trusted unless `noTrust`. Refused before anything is
  * written: a spelling with no mark or another, or a URL `cloneTarget` refuses (`volumeOf`), the default factory and a name with no
  * factory, each `Invalid`; a writable one given again read-only while it is still worked on (`workedOnStill`, `Conflict`); a folder that
- * is no directory, a writable one inside another or holding one, or one that reaches the store (`volumeRefusal`, `Invalid`); then a
- * clone the place does not make, and a writable one in no git repository. A templated factory's first writable volume also sets the
+ * is no directory, a writable one inside another or holding one, or one that reaches the store (`volumeRefusal`, `Invalid`); a `name` the
+ * volume would not be stored under, a writable folder in no git repository, and the factory's own refusals of the file it would write
+ * (`factories.preview`): every refusal comes before the clone, the write and the trust, so none is taken back. With `dryRun` (`All`, run
+ * in `inDryRun`) the clone and the trust are skipped too, and the file is held, not written; a clone the place does not make is then not
+ * seen. A templated factory's first writable volume also sets the
  * template's booleans that follow a host (`originSets`), filed as its settings at the same version, which the controller renders.
  */
 export const FACTORY_VOLUME_ADD: Handled<Added> = {
@@ -210,13 +230,18 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
             details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.path' }] },
           }),
         );
-      yield* cloned(clonesOf([volume]), name);
-      yield* writableRooted([volume], 'Nothing was changed.');
-      const sets = yield* originSets(factory, volume);
       const { volumes, was } = withVolume(factory, volume);
+      const named = nameRefusal(volume.path, volumes, args['name']);
+      if (named !== undefined) return yield* Effect.fail(named);
+      const sets = yield* originSets(factory, volume);
+      if (volume.origin === undefined) yield* writableRooted([volume], 'Nothing was changed.');
       const settings = factory.template === undefined || !sets.length ? {} : { settings: withSets(factory.settings, sets) };
-      const file = yield* door.factories.rewrite({ ...factory, volumes, ...settings });
-      const trusts = yield* volumesTrusted([volume], args.noTrust === true, factory.name);
+      const next = { ...factory, volumes, ...settings };
+      yield* door.factories.preview(next);
+      const dry = args.dryRun === DRY_RUN_ALL;
+      if (!dry) yield* cloned(clonesOf([volume]), name);
+      const file = yield* door.factories.rewrite(next);
+      const trusts = yield* volumesTrusted([volume], dry || args.noTrust === true, factory.name);
       const stored = volumes.find((v) => path.resolve(v.path) === volume.path) ?? volume;
       return { file, volume: volumeEntry(stored), was, trusts, ...(sets.length ? { params: sets } : {}) };
     });

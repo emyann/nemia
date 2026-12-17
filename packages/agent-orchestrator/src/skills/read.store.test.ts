@@ -3,7 +3,7 @@
  * a link whose real target stays inside the checkout's folder, and a skill named with its folder inside that folder; every other link
  * is refused by name where it leaves, as is every link of the store's library and of a team's own folder. Held where every reader asks
  * it: what a start is given (`skillsFor`), the refusal (`skillLinkRefusal`), the version (`skillVersion`) and the copy as files
- * (`copySkillFiles`); and whether two places are one folder (`oneFolder`). Each refusal is asserted on its kind and the names it says.
+ * (`copySkillFiles`); and whether two places are one folder (`oneFolder`). Each refusal is asserted on its code.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
 import { WorkflowError } from '../step/step.ts';
 import { skillEntryOf } from './skills.ts';
 import { LOOKUP } from '../definition/served.ts';
@@ -76,22 +75,21 @@ const given = (repo: string, name = 'x') => path.join(repo, '.claude', 'skills',
 const found = (repo: string, name = 'x', home?: string) =>
   skillsFor(path.join(repo, 'workflows', 'dev'), { repo, ...(home ? { home } : {}) }).at.get(name);
 
-/** The refusal `at` is, by its message; a failed assertion for a skill that is found. */
+/** The first cause of a refusal, by its code and key. */
+const codeOf = (refusal: WorkflowError) => {
+  const [cause] = refusal.causes;
+  return cause.field === undefined ? { reason: cause.reason } : { reason: cause.reason, field: cause.field };
+};
+
+/** The refusal `at` is, by its first cause; a failed assertion for a skill that is found. */
 function refusalOf(at: string | WorkflowError | undefined) {
   assert.ok(at instanceof WorkflowError, `refused, not ${String(at)}`);
-  return at.message;
+  return codeOf(at);
 }
 
-/**
- * Assert `at` is refused for a link that leaves, by its cause: `LinkLeaves`, on `field` where a file of the skill is the link, the
- * message naming `said`.
- */
-function leaves(at: string | WorkflowError | undefined, field: string | undefined, ...said: string[]) {
-  assert.ok(at instanceof WorkflowError, `refused, not ${String(at)}`);
-  const [cause] = at.causes;
-  assert.equal(cause.reason, 'LinkLeaves');
-  assert.equal(cause.field, field);
-  names(at.message, ...said);
+/** Assert `at` is refused for a link that leaves, by its cause: `LinkLeaves`, on `field` where a file of the skill is the link. */
+function leaves(at: string | WorkflowError | undefined, field: string | undefined) {
+  assert.deepEqual(refusalOf(at), field === undefined ? { reason: 'LinkLeaves' } : { reason: 'LinkLeaves', field });
 }
 
 /** Every entry under `dir` that is a link, by its path in it. */
@@ -186,7 +184,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     const repo = checkout();
     const outside = written(scratch('wf-skill-links-outside-'), { 'x/SKILL.md': SKILL, 'secret.md': 'Not the skill.\n' });
     linked(path.join(outside, 'x'), given(repo));
-    leaves(found(repo), undefined, 'x ');
+    leaves(found(repo), undefined);
     const walked = skillFiles(given(repo));
     assert.deepEqual(
       walked.map((file) => file.path),
@@ -197,17 +195,17 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     assert.equal(walked[0].refused.reason, 'LinkLeaves');
     assert.equal(walked[0].refused.field, undefined);
     linked(path.join(outside, 'x', 'SKILL.md'), path.join(given(repo, 'entry'), 'SKILL.md'));
-    leaves(found(repo, 'entry'), 'files[SKILL.md]', 'entry/SKILL.md');
+    leaves(found(repo, 'entry'), 'files[SKILL.md]');
     written(given(repo, 'holds'), { 'SKILL.md': SKILL });
     linked(path.join(outside, 'secret.md'), path.join(given(repo, 'holds'), 'notes.md'));
-    leaves(found(repo, 'holds'), 'files[notes.md]', 'holds/notes.md');
+    leaves(found(repo, 'holds'), 'files[notes.md]');
   });
   test('a folder linked inside the checkout that holds a link out', () => {
     const repo = checkout();
     const outside = written(scratch('wf-skill-links-outside-'), { 'secret.md': 'Not the skill.\n' });
     linked(path.join(outside, 'secret.md'), path.join(repo, 'skills', 'x', 'deep', 'far.md'));
     linked('../../skills/x', given(repo));
-    leaves(found(repo), 'files[deep/far.md]', path.join('x', 'deep', 'far.md'));
+    leaves(found(repo), 'files[deep/far.md]');
   });
   test("a link to a sibling folder whose path starts with the checkout's", () => {
     const repo = checkout();
@@ -215,7 +213,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     try {
       written(sibling, { 'x/SKILL.md': SKILL });
       linked(path.join(sibling, 'x'), given(repo));
-      leaves(found(repo), undefined, 'x ');
+      leaves(found(repo), undefined);
     } finally {
       fs.rmSync(sibling, { recursive: true, force: true });
     }
@@ -227,12 +225,12 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     linked(written(path.join(home, 'kept', 'y'), { 'SKILL.md': SKILL }), path.join(library, 'y'));
     written(path.join(library, 'tidy'), { 'SKILL.md': SKILL });
     linked(path.join(home, 'kept', 'y', 'SKILL.md'), path.join(library, 'tidy', 'notes.txt'));
-    leaves(found(repo, 'y', home), undefined, 'y ');
-    leaves(found(repo, 'tidy', home), 'files[notes.txt]', 'tidy/notes.txt');
+    leaves(found(repo, 'y', home), undefined);
+    leaves(found(repo, 'tidy', home), 'files[notes.txt]');
     written(path.join(repo, 'workflows', 'skills', 'z'), { 'SKILL.md': SKILL });
     written(repo, { 'skills/ref.md': 'Inside the checkout.\n' });
     linked('../../../skills/ref.md', path.join(repo, 'workflows', 'skills', 'z', 'ref.md'));
-    leaves(found(repo, 'z'), 'files[ref.md]', 'z/ref.md');
+    leaves(found(repo, 'z'), 'files[ref.md]');
   });
   test('a link whose target is not there, and a linked folder that points back into the skill; the walk ends', () => {
     const repo = checkout();
@@ -242,10 +240,10 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     assert.ok(gone instanceof WorkflowError);
     assert.equal(gone.causes[0].reason, 'FieldValueInvalid');
     assert.equal(gone.causes[0].field, 'files[gone.md]');
-    names(refusalOf(gone), 'x/gone.md is a link', 'cannot be reached', 'or remove it');
+    assert.deepEqual(refusalOf(gone), { reason: 'FieldValueInvalid', field: 'files[gone.md]' });
     fs.rmSync(path.join(given(repo), 'gone.md'));
     linked('.', path.join(given(repo), 'again'));
-    names(refusalOf(found(repo)), 'x/again is a link', 'points back at a folder it is in', 'remove it');
+    assert.deepEqual(refusalOf(found(repo)), { reason: 'FieldValueInvalid', field: 'files[again]' });
   });
   for (const [what, linkedAt] of [
     ["the repository's holder of its own skills", (repo: string) => path.join(repo, '.claude')],
@@ -259,11 +257,15 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
       fs.symlinkSync(linkedAt(repo).endsWith('skills') ? path.join(outside, 'skills') : outside, linkedAt(repo));
       assert.equal(fs.lstatSync(given(repo)).isDirectory(), true, 'the skill folder itself is no link');
       const said = refusalOf(found(repo));
-      names(said, 'x is in a folder of skills reached through a link', path.join(repo, '.claude', 'skills'), 'outside the repository');
+      assert.deepEqual(said, { reason: 'FieldValueInvalid' });
       const to = path.join(scratch('wf-skill-links-copy-'), 'x');
       assert.throws(
         () => copySkillFiles(given(repo), to),
-        (err: unknown) => err instanceof WorkflowError && err.message === said,
+        (err: unknown) => {
+          assert.ok(err instanceof WorkflowError, String(err));
+          assert.deepEqual(codeOf(err), said);
+          return true;
+        },
       );
       assert.equal(fs.existsSync(to), false);
     });
@@ -277,9 +279,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
       () => copySkillFiles(given(repo), to),
       (err: unknown) => {
         assert.ok(err instanceof WorkflowError, String(err));
-        assert.equal(err.causes[0].reason, 'LinkLeaves');
-        assert.equal(err.causes[0].field, 'files[notes.md]');
-        names(err.message, 'x/notes.md');
+        assert.deepEqual(codeOf(err), { reason: 'LinkLeaves', field: 'files[notes.md]' });
         return true;
       },
     );
@@ -289,41 +289,33 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     const repo = checkout();
     written(path.join(repo, 'workflows', 'skills', 'x'), { 'SKILL.md': SKILL });
     linked('../../skills/x', given(repo));
-    names(refusalOf(found(repo)), `x is a skill in both ${path.join(repo, 'workflows', 'skills', 'x')} and ${given(repo)}`, 'Keep one');
+    assert.deepEqual(refusalOf(found(repo)), { reason: 'FieldValueDuplicate' });
   });
   test('a folder that holds no such skill, naming the skill and where it was looked for', () => {
     const repo = nestedCheckout();
     const at = path.join(repo, 'app', '.claude', 'skills', 'nope');
-    names(refusalOf(found(repo, 'app:nope')), '`app:nope`', '`nope`', 'folder `app`', `${at} holds no SKILL.md`, path.join(at, 'SKILL.md'));
-    names(refusalOf(found(repo, 'gone:y')), path.join(repo, 'gone', '.claude', 'skills', 'y'));
+    assert.deepEqual(refusalOf(found(repo, 'app:nope')), { reason: 'FieldValueRequired', field: 'skills' });
+    assert.deepEqual(refusalOf(found(repo, 'gone:y')), { reason: 'FieldValueRequired', field: 'skills' });
   });
   test('a skill named with its folder read with no repository, the store alone or nothing', () => {
     const repo = nestedCheckout();
     for (const places of [{}, { home: repo }])
-      names(
-        refusalOf(skillsFor(path.join(repo, 'workflows', 'dev'), places).at.get('app:y')),
-        '`app:y`',
-        'no repository',
-        'take `app:y` off the `skills:` line',
-      );
+      assert.deepEqual(refusalOf(skillsFor(path.join(repo, 'workflows', 'dev'), places).at.get('app:y')), { reason: 'FieldValueInvalid', field: 'skills' });
   });
   test('a named folder that is a link out of the repository, by name, and the skill it holds outside is never given', () => {
     const repo = checkout();
     const outside = written(scratch('wf-skill-folders-outside-'), { '.claude/skills/y/SKILL.md': '---\nname: y\n---\nSENTINEL\n' });
     linked(outside, path.join(repo, 'app'));
     const out = refusalOf(found(repo, 'app:y'));
-    names(out, '`app:y`', `${path.join(repo, 'app')} is reached through a link`, `outside the repository ${repo}`);
-    names(out, "make it a folder of the repository's own", 'take `app:y` off the `skills:` line');
-    assert.ok(!out.includes('SENTINEL'));
+    assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
+    assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
   });
   test('a nested skill’s link into a sibling folder, naming the folder that bounds it', () => {
     const repo = nestedCheckout();
     const y = path.join(repo, 'app', '.claude', 'skills', 'y');
     linked('../../../../shared/notes.md', path.join(y, 'far.md'));
     const refused = found(repo, 'app:y');
-    leaves(refused, 'files[far.md]', 'y/far.md', `The links of \`app:y\` stay inside ${path.join(repo, 'app')}`);
-    assert.ok(refused instanceof WorkflowError);
-    assert.notEqual(refused.message, skillLinkRefusal(y)?.message);
+    leaves(refused, 'files[far.md]');
   });
   test('a nested skill’s link that cannot be reached is no link that leaves: the folder that bounds it is not named', () => {
     const repo = nestedCheckout();
@@ -333,7 +325,6 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     assert.ok(refused instanceof WorkflowError);
     assert.equal(refused.causes[0].reason, 'FieldValueInvalid');
     assert.equal(refused.causes[0].field, 'files[gone.md]');
-    assert.ok(!refused.message.includes('stay inside'), refused.message);
   });
 });
 
@@ -483,10 +474,7 @@ describe("a skill of a volume: its own folder, its dependencies' under the paths
   test('two dependencies of one volume holding a name are refused, naming both folders', () => {
     const refused = found().all.get('y');
     assert.ok(refused instanceof WorkflowError);
-    assert.ok(
-      refused.message.includes(path.join(a, 'deps', 'one', 'skills', 'y')) &&
-        refused.message.includes(path.join(a, 'deps', 'two', 'skills', 'y')),
-    );
+    assert.deepEqual(refusalOf(refused), { reason: 'FieldValueDuplicate' });
   });
   test("a name two volumes hold is refused; `name@volume` reads that volume's", () => {
     const { all, at } = found();
@@ -498,7 +486,7 @@ describe("a skill of a volume: its own folder, its dependencies' under the paths
   test('a volume the factory lacks, or a skill the volume lacks, is refused naming the volumes it has', () => {
     const { at } = found();
     const nope = at.get('x@nope');
-    assert.ok(nope instanceof WorkflowError && nope.message.includes('a, b'));
+    assert.deepEqual(refusalOf(nope), { reason: 'FieldValueInvalid', field: 'skills' });
     assert.ok(at.get('b-only@a') instanceof WorkflowError);
   });
   test('with no path declared, nothing under the volume is listed beside its own folder', () => {

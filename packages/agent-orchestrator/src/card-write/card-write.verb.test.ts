@@ -15,6 +15,7 @@ import { runDoorMemory } from '../runs/memory.store.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { cardDoorMemory } from '../cards/memory.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
+import { parseInboxCard } from '../inbox/index.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { aFactory } from '../../test/factory-walks.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -128,7 +129,7 @@ test('a dry run of a good write answers what the write would make and writes not
   assert.equal(Exit.isSuccess(dry.exit), true, String(dry.exit));
   if (!Exit.isSuccess(dry.exit)) return;
   assert.equal(dry.exit.value.text, real.text, 'the text the write would make');
-  assert.equal(dry.exit.value.card.workflow, 'ship');
+  assert.deepEqual(dry.exit.value.card, parseInboxCard('cache-a1.md', real.text ?? ''));
   assert.equal(dry.exit.value.written, true);
   assert.equal(dry.text, PLANTED, 'nothing written');
 });

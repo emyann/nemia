@@ -398,7 +398,7 @@ export const cardPreviewed = Effect.fn('cardPreviewed')(function* (
   const read = cardOrWhy(`${name}.md`, text);
   if (!('card' in read)) return yield* Effect.die(new Error(read.why));
   const listed = listing.find((l) => l.name === name && l.file === `${name}.md` && namespaceOf(l) === namespace);
-  if (listed === undefined) return now;
+  if (listed === undefined) return yield* Effect.die(new Error(`the card ${name} is no markdown entry of ${namespace}'s inbox`));
   const { gate: _gate, model: _model, files: _files, ...kept } = listed;
   const l = { ...kept, ...cardKeysListed(read.card) } satisfies InboxListing;
   const revision = Number(now.metadata.resourceVersion ?? 0);

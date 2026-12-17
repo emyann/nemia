@@ -146,7 +146,10 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   return { name, subscription, ...(hints.length ? { hints } : {}) } satisfies Subscribed;
 });
 
-/** `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). */
+/**
+ * `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). With `dryRun` on its input it
+ * checks everything, the engine's view of the task and the door's refusals included, and puts nothing.
+ */
 export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
   input: SubscribeInput,
   handler: (input) => subscribe(input),

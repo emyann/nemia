@@ -238,7 +238,8 @@ test('PUT a card with ?dryRun=All answers the Card as it would read and writes n
       steps: { implement: { taskId: null } },
     }),
   );
-  card('d-1');
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, 'd-1.md'), '---\ngate: design\nlabels: { team: infra }\n---\nDo d-1.\n');
   t.onTestFinished(() => {
     dropCard(root, 'd-1');
     dropRun(root, 'ctx-d1');
@@ -250,12 +251,12 @@ test('PUT a card with ?dryRun=All answers the Card as it would read and writes n
 
   const dry = await put(at, {
     metadata: { resourceVersion: read.metadata.resourceVersion, labels: { team: 'core' } },
-    spec: { ...read.spec, from: ['ctx-d1'], gate: 'review' },
+    spec: { ...read.spec, from: ['ctx-d1'], gate: undefined },
   });
   assert.equal(dry.status, 200);
   const would = (await dry.json()) as typeof Card.Type;
   assert.deepEqual(would.spec.from, ['ctx-d1']);
-  assert.equal(would.spec.gate, 'review');
+  assert.equal(would.spec.gate, undefined, 'the gate taken off reads off');
   assert.deepEqual(would.metadata.labels, { team: 'core' });
   assert.match(would.status.source ?? '', /^from: ctx-d1$/m);
   assert.equal(would.metadata.resourceVersion, read.metadata.resourceVersion);

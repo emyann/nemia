@@ -125,8 +125,11 @@ export const selectorFlag = (command: string) =>
  */
 export const DRY_RUN_ALL = 'All';
 
-/** `--dry-run`, on `nemia factory upgrade` and `adopt`: the call previews itself, prints the plan's digest and writes nothing. */
+/** `--dry-run`, on `nemia factory upgrade`, `adopt` and `nemia apply`: the call checks itself as it would run, and writes nothing. */
 export const DRY_RUN = { flag: '--dry-run', kind: 'switch', sets: { dryRun: DRY_RUN_ALL } } as const satisfies Flag;
+
+/** `--no-trust`, on `nemia factory add` and `nemia apply`: what is filed or written is left untrusted, no place trusted for a harness. */
+export const NO_TRUST = { flag: '--no-trust', kind: 'switch', key: 'noTrust' } as const satisfies Flag;
 
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
 const ANSWER_JSON = {

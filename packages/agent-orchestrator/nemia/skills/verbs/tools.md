@@ -1571,11 +1571,12 @@ Its arguments:
 ## apply
 
 ```text
-  nemia apply -f <file|-> [-n <namespace>]
-    write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
+  nemia apply -f <file|-> [-n <namespace>] [--no-trust] [--dry-run]
+    write the objects a file holds whole, each as the api serves its kind;
+    --dry-run checks the file and writes nothing (nemia apply --help)
 ```
 
-Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is the object's body.
+Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is, and dryRun, is the object's body. With dryRun: true every check runs and nothing is written: the answer is the object as it would be, or the same refusal.
 
 Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
 
@@ -1583,8 +1584,9 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
+- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- dryRun (--dry-run at a shell): Check the write without making it: every check runs, nothing is written, and the answer is the object as it would be, or the refusal the write would get.
 
 ## delete
 

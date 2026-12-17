@@ -390,7 +390,14 @@ const GENERAL_INPUTS = {
   },
   apply: {
     type: 'object',
-    properties: WHERE_KEYS,
+    properties: {
+      ...WHERE_KEYS,
+      dryRun: {
+        type: 'boolean',
+        description:
+          'Check the write without making it: every check runs, nothing is written, and the answer is the object as it would be, or the refusal the write would get.',
+      },
+    },
     required: ['resource', 'name'],
     additionalProperties: true,
   },
@@ -425,7 +432,7 @@ const GENERAL_INPUTS = {
 const GENERAL_SAID: Readonly<Record<GeneralVerb, string>> = {
   get: "Reads the objects of a kind, or one by its name: the kind's own list or read, found through discovery and called as its endpoint, so a list is a page and a line an item.",
   apply:
-    "Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is the object's body.",
+    "Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is, and dryRun, is the object's body. With dryRun: true every check runs and nothing is written: the answer is the object as it would be, or the same refusal.",
   delete: "Removes one object of a kind, by its name: the kind's own delete, found through discovery.",
   label: "Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.",
   copy: "Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.",

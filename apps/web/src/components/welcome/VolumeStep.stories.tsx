@@ -66,7 +66,7 @@ export const Choose: Story = {
   },
 };
 
-/** Skip, set it later: the step leaves for the board. */
+/** Skip leaves the step for the board. */
 export const Skipped: Story = {
   parameters: { msw: volumeStore() },
   play: async ({ canvasElement, userEvent }) => {

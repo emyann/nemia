@@ -56,7 +56,7 @@ export default meta;
 
 type Story = StoryObj<typeof HarnessChecks>;
 
-/** The version passed, the turn not run: Run the check, its cap said, runs it. */
+/** The version passed, the turn not run: Run (max $X) runs it. */
 export const Unrun: Story = {
   args: { turn: { onRun: fn() } },
   play: async ({ args, canvasElement, userEvent }) => {

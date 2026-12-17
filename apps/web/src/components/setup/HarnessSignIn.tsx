@@ -139,7 +139,7 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
 function Connected({ shown, pending, onSignIn }: Place) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Line>Signed in{shown.account ? `: ${shown.account}` : ''}. </Line>
+      <Line>Signed in{shown.account ? `: ${shown.account}` : ''}.</Line>
       <Press label="Sign in again" pending={pending} onPress={onSignIn} />
     </div>
   );

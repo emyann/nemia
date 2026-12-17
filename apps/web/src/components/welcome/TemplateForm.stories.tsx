@@ -27,7 +27,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** sdlc offered and chosen, what it gives said, and Make the factory waiting on a name. */
+/** sdlc offered and chosen, what it gives said, and Make factory waiting on a name. */
 export const Offered: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);

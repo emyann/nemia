@@ -1,5 +1,0 @@
-apps/web/src/components/nemia/PolicyRules.tsx#In a factory where she is bound to Admin, an answer these rules allow in the run's state is given without asking you; anything else is asked, as under Edit. She proposes rules from your custom instruction, and none is in force until you confirm it here.
-apps/web/src/components/nemia/PolicyRules.tsx#Put the default back
-apps/web/src/components/nemia/PolicyRules.tsx#She has proposed none: ask her to, from your custom instruction.
-apps/web/src/components/nemia/PolicyRules.tsx#Words of yours the machinery cannot hold as a rule: she reads them, and nothing enforces them.
-apps/web/src/components/nemia/PolicyRules.tsx#Your custom instruction changed since she proposed these: ask her to propose again.

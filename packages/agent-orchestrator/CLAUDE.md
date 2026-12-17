@@ -127,6 +127,9 @@ of its kind, never from an older file that looks alike:
   `query.<param>` for a list's or a read's query, whose refusal names no object (no `kind`, as Kubernetes answers a bad list option).
   The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
   `details.causes[0].reason`, and its `details` is required. A cause code is added only under `packages/objects/CLAUDE.md`'s rule.
+- **A cause's `field` where no served object is refused** is the flag by its key (`timeout`, `take-over`, `bind`), an environment variable as
+  `env.<NAME>`, a file of the store by its name (`a2a-agents.json`, `standing.json`), and an api body or query key as `payload.<key>` or
+  `query.<key>`. A refusal that is no key's names its cause by `StoreHeld`, `NotTicking`, `ServiceFailed` or `InstalledStore`.
 - **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
   reads `AlreadyExists` in the same change. Only `apps/cli/src/objects.ts`'s `answerOf` reads `reason === 'Conflict'`; these take an `AlreadyExists` (answered as the
   `Conflict` class at 409) as a `Conflict`, and an area that turns a site into `AlreadyExists` fixes the read in the same change:
@@ -174,7 +177,8 @@ of its kind, never from an older file that looks alike:
   with `StoreRoot` given where its program is composed (`storeConfigLayer`). A test that only needs a factory to exist gives its program one
   `factoryDoorMemory()` (`src/factory/door/memory.store.ts`) and plants the factory through it (`aFactory`, `test/factory-walks.ts`); no file
   of `src` but the door's calls the stores it is over (`src/factory/door/factories.store.test.ts`, with no baseline); a caller with no door
-  given opens one at its root (`doorAt`). A change of a factory's wiring is judged by `wiringRefusal` (`src/factory/wiring/wiring.ts`), whose contract a new rule of the wiring
+  given opens one at its root (`doorAt`). A dry run gives its program `inDryRun` (`src/factory/door/dry-run.store.ts`), which judges the door's
+  rewrite and servers write as a write does, holds them and writes none; any other write dies. A change of a factory's wiring is judged by `wiringRefusal` (`src/factory/wiring/wiring.ts`), whose contract a new rule of the wiring
   is a law of, not a row of a test.
 - **A card is read and written through the Card door (`CardDoor`, `src/cards/cards.store.ts`), rooted as the Factory door is**: the
   inbox's verbs are programs that yield it, so a test runs one with its root given (`Effect.provideService(program, StoreRoot, root)`;

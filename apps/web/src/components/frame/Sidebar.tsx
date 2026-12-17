@@ -138,7 +138,7 @@ function StoreLine({ line, lit, count, where }: { line: (typeof STORE_LINES)['to
         href={line.href}
         lit={lit}
         height={HEIGHTS.line[where.inDrawer ? 'drawer' : 'docked']}
-        label={count ? `${line.label}, ${count} ${count === 1 ? 'waits' : 'wait'} on you in every factory` : undefined}
+        label={count ? `${line.label}, ${count}` : undefined}
         data-sidebar-line={line.id}
       >
         <Glyph name={line.glyph} size={20} />
@@ -466,11 +466,7 @@ function FoldedBody({ path }: { path: string }) {
           lit={lit === line.id}
           line={line.id}
           count={line.id === 'waiting' ? waiting : undefined}
-          name={
-            line.id === 'waiting' && waiting > 0
-              ? `Waiting, ${waiting} ${waiting === 1 ? 'waits' : 'wait'} on you in every factory`
-              : line.label
-          }
+          name={line.id === 'waiting' && waiting > 0 ? `Waiting, ${waiting}` : line.label}
         >
           <Glyph name={line.glyph} size={20} />
         </RailMark>

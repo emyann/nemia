@@ -1,4 +1,0 @@
-apps/web/src/lib/footer.ts#The board cannot follow the workflow feed, and reads the runs again every few seconds.
-apps/web/src/lib/footer.ts#The board follows the workflow feed: what moves is read again at once.
-apps/web/src/lib/footer.ts#Whether a daemon ticks this store could not be read: {}
-apps/web/src/lib/footer.ts#{} in flight, and {} working or checking, across every factory.

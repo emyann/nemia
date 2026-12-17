@@ -203,7 +203,8 @@ export const askRunPlace = (run: Pick<RepositoryRun, 'id' | 'repo' | 'branch'>, 
  */
 export function openPlace(place: Place, root: string, isolate: boolean) {
   const outcome = place.askNow('open', { root, isolate });
-  if ('refused' in outcome) throw new Invalid({ message: outcome.refused });
+  if ('refused' in outcome)
+    throw new Invalid({ message: outcome.refused, details: { causes: [{ reason: 'FieldValueInvalid', field: 'place' }] } });
   if ('unread' in outcome) throw new Error(`the place's open was not heard: ${outcome.unread.said}. Nothing was started: start it again`);
   return outcome.answer;
 }

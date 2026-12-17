@@ -584,6 +584,24 @@ export type Waiting = {
 export type CardListing = Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'followedBy' | 'chained'>;
 
 /**
+ * The keys of a listing a card's own text decides: its title, workflow, repo, factory, gate, model, `from:`, `after:`, labels and files,
+ * each as the listing says it where the card sets it.
+ * @param card The card as its text reads.
+ */
+export const cardKeysListed = (card: InboxCard) => ({
+  title: headline(card.body),
+  workflow: card.workflow ?? null,
+  repo: card.repo ?? null,
+  factory: card.factory ?? null,
+  ...(card.gate !== undefined ? { gate: card.gate } : {}),
+  ...(card.model !== undefined ? { model: card.model } : {}),
+  from: card.from ?? [],
+  after: card.after ?? [],
+  labels: card.labels ?? {},
+  ...(card.files !== undefined ? { files: card.files } : {}),
+});
+
+/**
  * What the card triggers read on a pass: every factory's (`everyCardTrigger`), and when a card was filed, by its name, which orders a
  * card a trigger queues among those queued by hand.
  */
@@ -670,18 +688,9 @@ export function cardsListed(
       const listing: CardListing = {
         name,
         file,
-        title: headline(card.body),
-        workflow: card.workflow ?? null,
-        repo: card.repo ?? null,
-        factory: card.factory ?? null,
-        ...(card.gate !== undefined ? { gate: card.gate } : {}),
-        ...(card.model !== undefined ? { model: card.model } : {}),
-        from: card.from ?? [],
-        after: card.after ?? [],
+        ...cardKeysListed(card),
         startedAs,
         ...(sentBackRuns.length ? { sentBackBy: [...sentBackRuns] } : {}),
-        labels: card.labels ?? {},
-        ...(card.files !== undefined ? { files: card.files } : {}),
         factoryRepo: factoryRepoOf({ workflow: card.workflow ?? null, factory: card.factory ?? null }, factories),
         error: null,
         ...missingOf(card.factory, card.labels ?? {}, factories),

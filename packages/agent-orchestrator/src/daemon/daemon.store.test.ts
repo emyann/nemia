@@ -424,6 +424,11 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
             new RegExp(`a pass by hand beside it would be a second writer\\. .*kill ${LIVE} `),
           ),
         );
+        for (const verb of ['up', 'tick'])
+          await assert.rejects(main([verb], e), (err: Error & { _tag?: string; details?: unknown }) => {
+            assert.deepEqual([err._tag, err.details], ['Conflict', { causes: [{ reason: 'StoreHeld' }] }]);
+            return true;
+          });
         assert.equal(e.passes, 0, 'neither ticked');
         assert.equal(fs.readFileSync(FILE, 'utf8'), text, 'nor wrote the file');
       }

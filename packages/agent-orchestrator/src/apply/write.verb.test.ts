@@ -15,7 +15,7 @@ import type { ProposedObject } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { objectWritten } from './write.verb.ts';
-import { currentOf } from '../propose/current.verb.ts';
+import { asSent, currentOf } from '../propose/current.verb.ts';
 import { mergedSpec } from '../propose/propose.verb.ts';
 import { workflowBody, workflowDescription, workflowNeeds } from '../folder/folder.store.ts';
 import { plantFactory } from '../../testing.ts';
@@ -210,4 +210,19 @@ test('REFUSED: a Workflow whose description runs over two lines is not written',
   );
   assert.equal(refused, 'Invalid');
   assert.equal(fs.readFileSync(page, 'utf8'), PAGE, 'nothing was written');
+});
+
+test('a step sent as its whole file is written byte for byte, and read as sent (asSent) the step now is the file as it stands', async () => {
+  const { home, page } = plantedNeeds('wf-apply-file-');
+  const { version, spec } = await servedDev(home);
+  const nodes = spec.nodes as { name: string }[];
+  const name = nodes[0]?.name ?? '';
+  const file = path.join(path.dirname(page), `${name}.md`);
+  const was = fs.readFileSync(file, 'utf8');
+  const sent = `${was}\n# a comment the keys and body would lose\n`;
+  const object = devProposed(version, { ...spec, nodes: nodes.map((n) => (n.name === name ? { name, file: sent } : n)) });
+  const before = await ran(Effect.provideService(asSent({ home }, FACTORY, 'Workflow', 'dev', spec, object.spec), StoreRoot, home));
+  assert.deepEqual((before as { nodes: unknown[] }).nodes[0], { name, file: was }, 'the step as it stood, as its file');
+  await ran(objectWritten({ home }, FACTORY, object));
+  assert.equal(fs.readFileSync(file, 'utf8'), sent);
 });

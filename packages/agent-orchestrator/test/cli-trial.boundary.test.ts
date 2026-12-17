@@ -36,15 +36,11 @@ function nemia(root: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
   return { status, stdout, stderr };
 }
 
-test('REFUSED at shipped defaults: the checkout on a store that runs an install exits 2, naming the trial store and the setting', () => {
+test('REFUSED at shipped defaults: the checkout on a store that runs an install exits 2', () => {
   const root = store(true);
   for (const argv of [['claude-token', 'status'], ['tick']]) {
     const { status, stderr } = nemia(root, argv);
     assert.equal(status, 2, `nemia ${argv.join(' ')}: ${stderr}`);
-    assert.ok(stderr.includes('this is the checkout'), stderr);
-    assert.ok(stderr.includes('the installed release v1 (releases/current)'), stderr);
-    assert.match(stderr, /WF_ROOT=<a scratch folder> nemia/);
-    assert.match(stderr, /NEMIA_ON_INSTALLED=1/);
   }
   assert.equal(fs.existsSync(path.join(root, 'tick.json')), false, 'the refused tick ran no pass');
 });

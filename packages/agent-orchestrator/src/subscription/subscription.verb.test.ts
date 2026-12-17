@@ -63,13 +63,14 @@ const typed = async <D extends object>(command: typeof SUBSCRIBE | typeof UNSUBS
   return (await runWith(e, storeGiven(ROOT, ENV)(handled) as never)) as D;
 };
 
-/** The message `f` refuses with, at exit 2. */
-const refusal = async (f: () => Promise<unknown>) => {
+/** What `f` refuses with, at exit 2: its kind and its `details`, never its words. */
+const refusedBy = async (f: () => Promise<unknown>) => {
   try {
     await f();
   } catch (err) {
     assert.equal((err as { exitCode?: number }).exitCode, 2, String(err));
-    return (err as Error).message;
+    const { _tag, details } = err as { _tag: string; details: unknown };
+    return { _tag, details };
   }
   assert.fail('no refusal');
 };
@@ -122,7 +123,10 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
     await typed(SUBSCRIBE, ['scoped', 'nemia', '--agent', 'nemia']);
     assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'scoped')?.subscription.scope, { agent: 'nemia' });
     await typed(UNSUBSCRIBE, ['scoped']);
-    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--agent', 'not/an-agent']));
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['n', 'nemia', '--agent', 'not/an-agent'])), {
+      _tag: 'Invalid',
+      details: { kind: 'Subscription', name: 'n', causes: [{ reason: 'FieldValueInvalid', field: 'payload.agent' }] },
+    });
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
   test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {
@@ -131,37 +135,72 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
     assert.equal(readDelivery(ROOT, 'gone')?.cursor, 'f0', "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /subscription\.yaml/);
+    assert.deepEqual(await refusedBy(() => typed(UNSUBSCRIBE, ['gone'])), {
+      _tag: 'NotFound',
+      details: { kind: 'Subscription', name: 'gone' },
+    });
   });
 });
 
 describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
+  test('a dry run answers what the put would and puts nothing; the engine refuses a task as without it', async () => {
+    appendFeed(ROOT, [{ at: '2026-10-05T10:00:00.000Z', run: 'r-1', word: 'running' }]);
+    const dry = await handed<{ name: string; subscription: object }>({ name: 'dry', task: 'nemia', dryRun: true });
+    assert.equal(dry.name, 'dry');
+    assert.deepEqual(dry.subscription, { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fromEnd() });
+    assert.equal(
+      listSubscriptions(ROOT).some((s) => s.name === 'dry'),
+      false,
+    );
+    for (const task of ['job', 'ended']) {
+      const real = await refusedBy(() => handed({ name: 'dry', task }));
+      assert.deepEqual(await refusedBy(() => handed({ name: 'dry', task, dryRun: true })), real);
+    }
+  });
+
   test('REFUSED: a task never filed, one not long-lived and one settled, each naming how a long-lived task is filed', async () => {
-    const nowhere = await refusal(() => typed(SUBSCRIBE, ['a', 'nowhere']));
-    assert.match(nowhere, /^no task nowhere is filed on the store's engine/);
-    assert.match(nowhere, /file it long-lived/);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['a', 'job'])), /^the task job is not long-lived.*restartPolicy: Always/);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['a', 'ended'])), /^the task ended has settled \(stopped\)/);
+    const subscription = (reason: string, field: string) => ({ kind: 'Subscription', name: 'a', causes: [{ reason, field }] });
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['a', 'nowhere'])), {
+      _tag: 'NotFound',
+      details: subscription('FieldValueNotFound', 'payload.task'),
+    });
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['a', 'job'])), {
+      _tag: 'Invalid',
+      details: subscription('FieldValueInvalid', 'payload.task'),
+    });
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['a', 'ended'])), {
+      _tag: 'Conflict',
+      details: subscription('SessionEnded', 'payload.task'),
+    });
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
   test('REFUSED: a name taken, a name that is none, a selector the feed has no key for and minutes not above zero, before anything is put', async () => {
     await typed(SUBSCRIBE, ['taken', 'nemia']);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['taken', 'nemia'])), /already named taken: nemia delete subscriptions\/taken/);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['../up', 'nemia'])), /is no subscription's name/);
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['../up'])), /is no subscription's name/);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', 'message=boom'])), /\bmessage\b.*-l <key>=<value>/);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', ' '])), /is no selector: it holds no clause/);
-    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', '0']));
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['taken', 'nemia'])), {
+      _tag: 'AlreadyExists',
+      details: { kind: 'Subscription', name: 'taken' },
+    });
+    const invalid = (name: string, field: string) => ({
+      _tag: 'Invalid',
+      details: { kind: 'Subscription', name, causes: [{ reason: 'FieldValueInvalid', field }] },
+    });
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['../up', 'nemia'])), invalid('../up', 'metadata.name'));
+    assert.deepEqual(await refusedBy(() => typed(UNSUBSCRIBE, ['../up'])), invalid('../up', 'metadata.name'));
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', 'message=boom'])), invalid('n', 'payload.selectors'));
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', ' '])), invalid('n', 'payload.selectors'));
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', '0'])), invalid('n', 'payload.digestEvery'));
     await typed(UNSUBSCRIBE, ['taken']);
   });
   test("REFUSED: the name nemia, Nemia's own, given or taken away by hand, naming the binding that turns her on; her keeper's stays", async () => {
-    const given = await refusal(() => typed(SUBSCRIBE, ['nemia', 'nemia']));
-    assert.match(given, /^the subscription nemia is Nemia's own/);
-    assert.match(given, /nemia apply -f binding\.yaml/);
+    const reserved = {
+      _tag: 'Conflict',
+      details: { kind: 'Subscription', name: 'nemia', causes: [{ reason: 'Reserved', field: 'metadata.name' }] },
+    };
+    assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['nemia', 'nemia'])), reserved);
 
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
     putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 'f0' });
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['nemia'])), /^the subscription nemia is Nemia's own.*RoleBinding/);
+    assert.deepEqual(await refusedBy(() => typed(UNSUBSCRIBE, ['nemia'])), reserved);
     assert.deepEqual(
       listSubscriptions(ROOT).map((s) => s.name),
       ['nemia'],

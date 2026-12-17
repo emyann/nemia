@@ -59,12 +59,9 @@ export default {
         );
       }
       const third = choice('unmerged');
+      await expectVisible(third.filter({ hasText: 'Its worktrees and its files, unmerged' }), 'the third choice is the prune --unmerged');
       await expectVisible(
-        third.filter({ hasText: 'Its worktrees and its files, though nobody merged it' }),
-        'the third choice is the prune --unmerged',
-      );
-      await expectVisible(
-        third.filter({ hasText: `once pruned, ${branch} is the only copy of it. No branch is ever deleted` }),
+        third.filter({ hasText: `Never merged: ${branch} is the only copy. Branches stay` }),
         'said plainly as leaving its branch the only copy of its work',
       );
       await expectCount(third.and(page.locator('[data-selected]')), 1, 'and it is chosen: the one choice the api takes');
@@ -76,7 +73,7 @@ export default {
       const question = dialog.locator('[data-prune-question]');
       await expectVisible(
         question.filter({
-          hasText: `Prune ${id}: its worktrees and its files, though nobody merged it? This cannot be undone. Its work was never merged: once pruned, ${branch} is the only copy of it.`,
+          hasText: `Prune ${id}: its worktrees and its files, unmerged? This cannot be undone. Never merged: ${branch} is the only copy.`,
         }),
         'the second ask says what goes, and the warning again',
       );

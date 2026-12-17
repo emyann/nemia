@@ -7,7 +7,7 @@ import { storeQuery } from '@/lib/api/store';
 
 /**
  * Nemia's own page, at /nemia, which the line under her name in the sidebar opens: her bindings, her rules at Auto, her session, how to
- * reach her, what she spent and was allowed, and her memory. Its loader reads her bindings, her rules, her memory and the store's lines.
+ * reach her, what she spent, what she was allowed, and her memory. Its loader reads her bindings, her rules, her memory and the store.
  */
 export const Route = createFileRoute('/nemia')({
   staticData: { frame: 'reading' },
@@ -31,9 +31,7 @@ function NemiaRoute() {
           Nemia
         </Title>
         <Body size="medium" colorRole="on-surface-variant">
-          The store's own agent, across every factory: where a binding names her she keeps a session of her own, and what waits on you — a
-          gate, a step's question, a loop out of rounds — is asked of you first, as is a write that cannot be undone or changes your
-          settings or a factory. The rest is hers. Bound to Admin, an answer the rules you confirmed allow is hers too.
+          The store's own agent. She asks before what is yours.
         </Body>
       </header>
       <NemiaPage />

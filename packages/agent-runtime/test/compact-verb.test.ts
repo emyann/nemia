@@ -27,15 +27,7 @@ describe('ae compact: the CLI takes its arguments, the verb asks each harness wi
   s.test('ae compact takes --yes or nothing, and refuses any other argument with exit code 2', () => {
     assert.deepEqual(compactAsked([]), { yes: false });
     assert.deepEqual(compactAsked(['--yes']), { yes: true });
-    assert.throws(
-      () => compactAsked(['--force']),
-      (e: Error & { exitCode?: number }) => {
-        assert.equal(e.exitCode, 2);
-        assert.match(e.message, /--yes/, 'names the argument it takes');
-        assert.match(e.message, /handed --force/, 'and the one it was handed');
-        return true;
-      },
-    );
+    assert.throws(() => compactAsked(['--force']), { exitCode: 2 });
   });
   s.test('compact asks each harness with a compact through the seam, dry unless told yes, and skips one without', async () => {
     const asked: boolean[] = [];

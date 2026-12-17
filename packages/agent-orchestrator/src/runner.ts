@@ -440,7 +440,16 @@ export {
 export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runTimelineOf } from './object/timeline.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';
-export { cardList, cardObject, cardTable, cardWriteRefusal, replaceCard, type CardQuery, type CardReplaced } from './object/card.verb.ts';
+export {
+  cardList,
+  cardObject,
+  cardPreviewed,
+  cardTable,
+  cardWriteRefusal,
+  replaceCard,
+  type CardQuery,
+  type CardReplaced,
+} from './object/card.verb.ts';
 export { runIn, runList, runNamespace, type RunQuery } from './run-list/run-list.verb.ts';
 export { RUN_COLUMNS, runCells, runTable } from './run-list/index.ts';
 export {
@@ -481,7 +490,8 @@ export { definitionJudged, definitionRevisionNow, definitionRevisionsNow } from 
 export { runHeld } from './runs/run-held.store.ts';
 export { factoryCommandsAll, factoryCommandsOf, factoryHomeOf, factoryList, factoryObject } from './factory/object/factory.verb.ts';
 export { objectsListed, type ObjectQuery } from './object/listed.verb.ts';
-export { builtinServerList, mcpServerList, mcpServerMetadata, mcpServerObject } from './factory/object/mcp-server.verb.ts';
+export { builtinServerList, mcpServerList, mcpServerMetadata, mcpServerObject, mcpServerUnread } from './factory/object/mcp-server.verb.ts';
+export { inDryRun } from './factory/door/dry-run.store.ts';
 export { scheduleList, scheduleObject } from './factory/object/schedule.verb.ts';
 export { triggerList, triggerObject } from './factory/object/trigger.verb.ts';
 export { hireList, hireObject } from './factory/object/hire.verb.ts';
@@ -672,6 +682,7 @@ export {
 } from './service/index.ts';
 export { OWNER, actorOf, grantCallerOf, type Caller, type ProposalCaller } from './caller/index.ts';
 export { proposeProgram, undoProgram } from './propose/propose.verb.ts';
+export { saveApprovedFor, saveProgram } from './propose/save.verb.ts';
 export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';
 export { approveProgram, declineProgram, proposalGet, proposalsList, proposalsListed } from './approval/approve.verb.ts';

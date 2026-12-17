@@ -354,6 +354,7 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
   if (why === undefined) return undefined;
   return new Invalid({
     message: `${why} The daemon would file every session under WF_MEMORY_LIMIT=${memory}, and each would be refused its start: unset WF_MEMORY_LIMIT${parent === undefined ? '' : ' and WF_CGROUP_PARENT'} to start without a limit, or start the daemon where systemd's user manager runs.`,
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_MEMORY_LIMIT' }] },
   });
 };
 

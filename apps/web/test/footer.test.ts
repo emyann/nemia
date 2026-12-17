@@ -80,7 +80,7 @@ describe('atWork and atWorkWords: the sessions at work', () => {
   test('at work, in words: one and many, short enough for the bar, and the whole sentence in the title', () => {
     assert.equal(atWorkWords({ runs: 1, sessions: 1 }).text, '1 run · 1 session');
     assert.equal(atWorkWords({ runs: 0, sessions: 3 }).text, '0 runs · 3 sessions');
-    assert.match(atWorkWords({ runs: 2, sessions: 3 }).title, /2 runs in flight, and 3 sessions working or checking, across every factory/);
+    assert.match(atWorkWords({ runs: 2, sessions: 3 }).title, /2 in flight; 3 working or checking/);
   });
 });
 
@@ -110,7 +110,7 @@ describe("daemonDot: the daemon's dot and its title", () => {
       kind: 'error',
       tone: 'down',
       word: 'unread',
-      title: 'Whether a daemon ticks this store could not be read: the api answered 500',
+      title: 'Could not read the daemon: the api answered 500',
     });
   });
   test('the daemon’s dot: nothing read yet is neither ok nor down', () => {
@@ -119,11 +119,8 @@ describe("daemonDot: the daemon's dot and its title", () => {
   test('the daemon’s dot: a stalled holder’s title is the floor’s whole sentence, how to start one included', () => {
     const dot = daemonDot(daemon({ kind: 'stalled', ticking: false, lastHeardAt: '2026-09-30T04:40:00.000Z' }), null, NOW);
     assert.equal(dot.word, 'stalled');
-    assert.match(
-      dot.title,
-      /^Nothing ticks this store, so no run moves: the api of pid 4242 is alive but silent, last heard from 30 minutes ago\./,
-    );
-    assert.match(dot.title, /npm start in apps\/api — it takes the store over\.$/);
+    assert.match(dot.title, /^Not ticking: the api of pid 4242 is silent, last heard 30 minutes ago\./);
+    assert.match(dot.title, /npm start in apps\/api \(it takes over\)\.$/);
   });
   test('the daemon’s dot: a ticking daemon’s title is the api’s own line', () => {
     assert.equal(daemonDot(daemon(), null, NOW).title, daemon().line);
@@ -148,7 +145,7 @@ describe('quotaShort: the quota, short', () => {
     assert.equal(short.text, '5-hour 82% · week 82%');
     assert.equal(short.marked, true);
     assert.equal(short.stale, false);
-    assert.match(short.title, /^Asked of Claude Code \(get_usage, max plan\)/);
+    assert.match(short.title, /^Read at .* \(max plan\)/);
   });
   test('the quota, short: REFUSED, a window reset since the reading is not marked', () => {
     const short = quotaShort(quota({ windows: [win({ reset: true })] }), null, NOW);
@@ -159,7 +156,7 @@ describe('quotaShort: the quota, short', () => {
     const short = quotaShort(quota({ state: 'unanswered', windows: [], last, said: 'The usage service gave nothing.' }), null, NOW);
     assert.equal(short.text, '5-hour 40%');
     assert.equal(short.stale, true);
-    assert.match(short.title, /^The usage service gave nothing\. Asked of Claude Code/);
+    assert.match(short.title, /^The usage service gave nothing\. Next ask at /);
   });
   test('the quota, short: the last reading keeps its mark, and a window reset since loses it', () => {
     const last = { askedAt: '2026-09-30T04:00:00.000Z', windows: [win({ key: 'seven_day', label: 'week', usedPercentage: 86 })] };
@@ -177,7 +174,7 @@ describe('quotaShort: the quota, short', () => {
   test('the quota, short: a read that failed is a word, not a throw', () => {
     const short = quotaShort(undefined, new ReadRefusal('the api answered 500', 500), NOW);
     assert.equal(short.text, 'unread');
-    assert.equal(short.title, 'The quota could not be read: the api answered 500');
+    assert.equal(short.title, 'Could not read the quota: the api answered 500');
   });
 });
 

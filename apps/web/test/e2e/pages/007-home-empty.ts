@@ -21,7 +21,7 @@ export default {
     try {
       await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await expectVisible(page.getByText('No factory yet'), 'no factory read: Home says so');
+      await expectVisible(page.getByText('No factories'), 'no factory read: Home says so');
       const answered = (await (await page.request.get(new URL('/api/server?include=store', page.url()).href)).json()) as {
         store: { fileFactory: string };
       };

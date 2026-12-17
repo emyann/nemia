@@ -155,6 +155,19 @@ test('apply of factories, volumes and subscriptions asks the PUT of the kind, th
   );
 });
 
+test("apply of a workflow in a factory's namespace asks the PUT of the namespace's workflow, which saves a factory's own", async () => {
+  const { seen } = await asked('apply', {
+    resource: 'workflows',
+    name: 'dev',
+    namespace: 'acme',
+    spec: { nodes: [{ name: 'plan', file: '---\nkind: step\n---\nPlan.\n' }] },
+  });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path]),
+    [['PUT', '/api/namespaces/acme/workflows/dev']],
+  );
+});
+
 test('copy of agents copies the library agent at its item route, outside a namespace', async () => {
   const { seen } = await asked('copy', { resource: 'agents', name: 'scribe' });
   assert.deepEqual(

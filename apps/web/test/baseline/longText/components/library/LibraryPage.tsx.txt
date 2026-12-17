@@ -1,1 +1,0 @@
-apps/web/src/components/library/LibraryPage.tsx#What the store keeps for every factory: your own library, and what Nemia comes with. A factory uses an item once it has added it, on its Skills, Agents or MCP page; a workflow is attached.

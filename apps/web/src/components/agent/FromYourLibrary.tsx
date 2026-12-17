@@ -123,14 +123,14 @@ function Told({ state }: { state: AddsRead }) {
   }
   if (state.data === undefined) {
     return (
-      <Reading label="Reading the agents you added…">
+      <Reading label="Reading agents…">
         <ReadingLines widths={['w-48', 'w-40', 'w-56']} className="gap-2" />
       </Reading>
     );
   }
   return (
     <Body size="medium" colorRole="on-surface-variant" data-agent-none>
-      Nothing added from your library yet. Add an agent picks one.
+      No agents added.
     </Body>
   );
 }

@@ -313,7 +313,7 @@ function PageFields(props: {
       />
       <PageField
         label="Body"
-        help="Optional, in markdown: what it takes and refuses, what it costs and what it hands on."
+        help="Optional. Markdown."
         multiline
         text={body}
         changed={bodySent(body, base) !== undefined}
@@ -429,7 +429,7 @@ async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; descr
 /** The step's form while the keys a step may set are read: its fields, each a label over its box. */
 function KeysReading() {
   return (
-    <Reading label="Reading the keys a step may set…" className="flex flex-col gap-3">
+    <Reading label="Reading keys…" className="flex flex-col gap-3">
       {[0, 1, 2].map((at) => (
         <div key={at} className="flex flex-col gap-1">
           <Skeleton className="w-20 text-label-medium" />
@@ -462,20 +462,16 @@ export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRe
             {refusal.steps.length > 0 && <>, for {refusal.steps.join(' and ')}</>}:
           </>
         ) : (
-          <>
-            Not saved. The folder may have been written all the same:{' '}
-            {refusal.status === null ? 'the api did not say what it wrote' : `the api broke off (${refusal.status})`}, and what the folder
-            holds is what is on disk:
-          </>
+          <>Not saved. The folder may have changed: {refusal.status === null ? 'no answer' : `error ${refusal.status}`}.</>
         )}
       </p>
       <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{refusal.message}</p>
       {(!nothingWritten || refusal.status === 409) && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button icon={rereading ? Pending : undefined} variant="outlined" size="xsmall" isDisabled={rereading} onPress={onReread}>
-            {rereading ? 'Reading…' : 'Read the folder again'}
+            {rereading ? 'Reading…' : 'Read again'}
           </Button>
-          <span className="text-body-small text-yours">The changes drawn here are let go; copy what you need first.</span>
+          <span className="text-body-small text-yours">Your edits here are lost. Copy them first.</span>
         </div>
       )}
     </div>
@@ -520,7 +516,7 @@ function AddStep({
           <TextField label="Step name" value={name} onChange={setName} placeholder="verify" inputClassName="font-mono" />
           {refused && <p className="text-body-small text-failure">{refused}</p>}
         </div>
-        <TextField label="What it is told" multiline value={body} onChange={setBody} />
+        <TextField label="Instructions" multiline value={body} onChange={setBody} />
       </div>
       <div className="flex gap-2">
         <Button type="submit" variant="outlined" size="xsmall" isDisabled={Boolean(nameRefusal(steps, name)) || !body.trim()}>
@@ -540,9 +536,8 @@ const layersOf = (listing: WorkflowListing, name: string) => listing.steps.find(
 /** The aside while no step is picked: how to pick one, and how to wire two. */
 function NoStepPicked() {
   return (
-    <p className="text-body-small text-on-surface-variant">
-      Click a step to set its keys. Drag from a step&apos;s right-hand dot to another&apos;s left-hand dot to have it wait; from the violet
-      dot underneath, to loop back.
+    <p className="text-body-small text-on-surface-variant" title="Drag from the violet dot to loop back.">
+      Click a step to edit. Drag between dots to connect.
     </p>
   );
 }

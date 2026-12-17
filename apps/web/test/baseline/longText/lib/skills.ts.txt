@@ -1,5 +1,0 @@
-apps/web/src/lib/skills.ts#A change, this switch included, changes every agent that gives it, from its next run: {}.
-apps/web/src/lib/skills.ts#Neither your library, this repository nor Nemia's built-in skills has `{}`: add it from the list, or take it off.
-apps/web/src/lib/skills.ts#Off, a session is told only its name and what it does, and loads it when it needs it.
-apps/web/src/lib/skills.ts#On, its instructions are loaded every turn too — about {} tokens more a turn, cached.
-apps/web/src/lib/skills.ts#named — about {} tokens a turn, and about {} more in a turn that loads it

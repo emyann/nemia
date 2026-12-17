@@ -13,8 +13,8 @@ import { CutFrame, CutPress } from '@/components/look';
 
 /** Where a workflow's steps may work, each with the words a person chooses it by: none is chosen for them. */
 const PLACES: ReadonlyArray<{ place: NonNullable<WorkflowStepSpec['place']>; label: string; hint: string }> = [
-  { place: 'git', label: "On a repository's branches", hint: 'each step on a branch of the repository the run is started in' },
-  { place: 'folder', label: 'In folders the run makes', hint: 'each step in a folder of its own, with no git repository' },
+  { place: 'git', label: 'Git branches', hint: "In the run's repository." },
+  { place: 'folder', label: 'Plain folders', hint: 'No git.' },
 ];
 
 /** The places a person chooses a new workflow's steps to work in, as radios: `place` chosen, none while it is null. */
@@ -27,7 +27,7 @@ function PlaceChoice({
 }) {
   return (
     <RadioGroup
-      label="Where its steps work"
+      label="Workspace"
       value={place}
       onChange={(next) => onChange(next as NonNullable<WorkflowStepSpec['place']>)}
       className="grid gap-2 @md/page:grid-cols-2"
@@ -87,22 +87,18 @@ function NewWorkflowForm({ folder, onCreated, onClose }: { folder: string; onCre
     >
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-0.5">
-          <Title size="medium" component="h2" className="m-0">
+          <Title size="medium" component="h2" className="m-0" title={`Saved under ${folder}/.`}>
             New workflow
           </Title>
-          <p className="text-body-small text-on-surface-variant">
-            A folder of yours, under <code className="font-mono break-all">{folder}/</code>, with its first step and a line saying what it
-            is for. Its page opens in its builder.
-          </p>
         </div>
         <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
       </div>
-      <TextField label="Description" value={description} onChange={setDescription} placeholder="What this workflow is for, in one line" />
+      <TextField label="Description" value={description} onChange={setDescription} placeholder="What it is for" />
       <div className="grid gap-3 @md/page:grid-cols-2">
         <TextField label="Workflow name" value={name} onChange={setName} placeholder="triage" inputClassName="font-mono" />
         <TextField label="First step" value={step} onChange={setStep} placeholder="plan" inputClassName="font-mono" />
       </div>
-      <TextField label="What it is told" multiline value={body} onChange={setBody} />
+      <TextField label="Instructions" multiline value={body} onChange={setBody} />
       <PlaceChoice place={place} onChange={setPlace} />
       <div className="flex flex-wrap items-center gap-2">
         <CutPress pending={create.isPending} type="submit" isDisabled={!name.trim() || !description.trim() || !first || create.isPending}>

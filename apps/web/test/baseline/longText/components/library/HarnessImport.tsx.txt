@@ -1,1 +1,0 @@
-apps/web/src/components/library/HarnessImport.tsx#The agents your harness keeps for you on the api's machine, outside any repository. An import copies one into the user library, with the skills it gives.

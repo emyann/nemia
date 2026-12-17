@@ -14,6 +14,6 @@ export const Reading: StoryObj<typeof LibraryReading> = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent("Reading the store's library…");
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Reading library…');
   },
 };

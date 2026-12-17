@@ -166,7 +166,7 @@ export default {
       await goto(page, new URL(`/agents/user/${seeded.name}`, seat.base).href);
       const panel = page.locator('section[data-try-agent]');
       await expectVisible(
-        panel.locator('[data-try-fence]', { hasText: "A rehearsal fenced to its own folder, not the agent's own permissions" }),
+        panel.locator('[data-try-fence]', { hasText: 'Fenced to its own folder' }),
         'the Try panel says what a try is, in one line',
       );
       const button = panel.getByRole('button', { name: 'Try it' });

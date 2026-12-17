@@ -34,7 +34,7 @@ async function refusedMarkup(message: string, steps: string[], status: number | 
     }),
   );
   const texts = textsOf(html);
-  return { head: texts[0], reread: /Read the folder again/.test(html), said: texts[1] };
+  return { head: texts[0], reread: /<button[^>]*>(?:<[^>]*>)*Read again</.test(html), said: texts[1] };
 }
 
 test('a save the api refused — a 4xx — says nothing was written, and only a 409 offers to read the folder again', async () => {
@@ -74,18 +74,14 @@ test('a save refused for two steps names both in its head, and each is told its 
 
 test('REFUSED at shipped defaults: a save the api broke off — a 500 — does not say nothing was written; it says the folder may have been, and offers to read it again', async () => {
   const broke = await refusedMarkup("EACCES: permission denied, open '/w/plan.md'", [], 500);
-  assert.equal(
-    broke.head,
-    'Not saved. The folder may have been written all the same: the api broke off (500), and what the folder holds is what is on disk:',
-  );
+  assert.equal(broke.head, 'Not saved. The folder may have changed: error 500.');
   assert.doesNotMatch(broke.head, /nothing written/, 'a 500 is a write that broke off partway, and the api cannot say what it wrote');
   assert.equal(broke.said, "EACCES: permission denied, open '/w/plan.md'");
   assert.equal(broke.reread, true);
 });
 
 test('REFUSED at shipped defaults: a save with no status — a fetch that never landed, and an answer without what it wrote — does not say nothing was written; it says the folder may have been, names no status, and offers to read it again', async () => {
-  const said =
-    'Not saved. The folder may have been written all the same: the api did not say what it wrote, and what the folder holds is what is on disk:';
+  const said = 'Not saved. The folder may have changed: no answer.';
   const lost = await refusedMarkup('Failed to fetch', [], null);
   assert.equal(lost.head, said);
   assert.doesNotMatch(lost.head, /nothing written/, 'the api may have carried the write out and died before answering');
@@ -121,7 +117,7 @@ test('REFUSED: a place that lists no workflows is said on the page — a factory
       }),
     );
   const pick = await draw({ kind: 'pick', factory: 'quay', repos: ['/code/a', '/code/b'] });
-  assert.match(pick, /data-pick-repo="quay"[^]*works on 2 repositories/);
+  assert.match(pick, /data-pick-repo="quay"[^]*has 2 repositories/);
   assert.match(
     pick,
     /title="\/code\/a"[^]*<a href="\?repo=\/code\/a">a<\/a>[^]*title="\/code\/b"[^]*<a href="\?repo=\/code\/b">b<\/a>[^]*the way out\./,

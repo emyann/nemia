@@ -42,8 +42,8 @@ export const Named: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(canvasElement.querySelector('[data-skill-stats]')).toBeNull();
-    await expect(await page.findByRole('switch', { name: /Load it every turn/ })).not.toBeChecked();
-    await expect(page.getByRole('switch', { name: /Load it every turn/ })).toBeEnabled();
+    await expect(await page.findByRole('switch', { name: /Load every turn/ })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: /Load every turn/ })).toBeEnabled();
   },
 };
 
@@ -85,7 +85,7 @@ export const Builtin: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await waitFor(() => expect(page.getByRole('heading', { name: 'grill-me' })).toBeVisible());
-    await expect(canvasElement.querySelector('[data-copy-hint]')).toHaveTextContent('as Nemia has it');
+    await expect(canvasElement.querySelector('[data-copy-hint]')).toHaveTextContent('Built in, read-only');
     await expect(page.queryByRole('button', { name: 'Save' })).toBeNull();
   },
 };
@@ -107,7 +107,8 @@ export const Installed: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
-    const origin = await within(canvasElement).findByText(/Installed from/);
+    await within(canvasElement).findByText(/^From /);
+    const origin = canvasElement.querySelector('[data-skill-origin]')!;
     await expect(origin.textContent).toContain('3f42807');
     await expect(origin.textContent).toContain('MIT');
     await expect(canvasElement.querySelector('[data-skill-edited]')).toBeNull();
@@ -132,7 +133,7 @@ export const InstalledFromCatalog: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(/Installed from/);
+    await within(canvasElement).findByText(/^From /);
     const catalog = canvasElement.querySelector('[data-skill-catalog="acme-skills"]');
     await expect(catalog?.textContent).toContain('trusted');
   },
@@ -155,7 +156,7 @@ export const InstalledEdited: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(/Installed from/);
+    await within(canvasElement).findByText(/^From /);
     await expect(canvasElement.querySelector('[data-skill-edited]')).not.toBeNull();
   },
 };

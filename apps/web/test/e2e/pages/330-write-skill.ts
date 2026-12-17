@@ -142,26 +142,26 @@ export default {
       );
       const preload = page.locator('[data-preload]');
       await expectVisible(
-        preload.locator('[data-skill-cost]', { hasText: /^Now: named — about [\d,]+ tokens a turn/ }),
+        preload.locator('[data-skill-cost]', { hasText: /^Now: about [\d,]+ tokens a turn/ }),
         'it says what it costs a turn, named',
       );
       await expectVisible(
-        preload.locator('[data-skill-reach]', { hasText: `changes every agent that gives it, from its next run: ${seeded.name}.` }),
+        preload.locator('[data-skill-reach]', { hasText: `Changes reach ${seeded.name} from their next run.` }),
         'and that a change of it changes every agent that gives it',
       );
       const named = await versionOfScribe();
 
-      const toggle = page.getByRole('switch', { name: /Load it every turn/ });
-      await expectVisible(page.getByRole('switch', { name: /Load it every turn/, checked: false }), 'the switch is off');
+      const toggle = page.getByRole('switch', { name: /Load every turn/ });
+      await expectVisible(page.getByRole('switch', { name: /Load every turn/, checked: false }), 'the switch is off');
       const [switched] = await Promise.all([
         wrote(page, 'PUT', `/api/skills/${SKILL.name}`),
-        preload.locator('label', { hasText: 'Load it every turn' }).click(),
+        preload.locator('label', { hasText: 'Load every turn' }).click(),
       ]);
       if (switched.status() !== 200) throw new Refused(`the api switches it — it answered ${switched.status()}: ${await switched.text()}`);
       if (!fs.readFileSync(skillFile, 'utf8').split('\n').includes('preload: true'))
         throw new Refused(`switched on, its SKILL.md says preload: true — it holds ${JSON.stringify(fs.readFileSync(skillFile, 'utf8'))}`);
       await expectVisible(
-        page.getByRole('switch', { name: /Load it every turn/, checked: true }),
+        page.getByRole('switch', { name: /Load every turn/, checked: true }),
         'the switch reads on, as the file now says',
       );
       await expectVisible(
@@ -188,7 +188,7 @@ export default {
       }
       await expectVisible(edit.getByRole('button', { name: 'Save', disabled: true }), 'saved, Save waits again');
       await expectVisible(
-        page.getByRole('switch', { name: /Load it every turn/, checked: true, disabled: false }),
+        page.getByRole('switch', { name: /Load every turn/, checked: true, disabled: false }),
         'and the switch is free again',
       );
       if ((await versionOfScribe()) === preloaded) throw new Refused(`the edit moves the version of ${seeded.name}, which gives it`);
@@ -219,7 +219,7 @@ export default {
         const moved = form.locator('[data-skill-moved]');
         await expectVisible(moved, 'read again, the page says the file changed since the form was drawn');
         await expectVisible(
-          moved.getByText('What you typed stays here until you read it again'),
+          moved.getByText('Copy your edits before reading again'),
           'and that the unsaved words stay until it is read again',
         );
         if ((await description.inputValue()) !== SKILL.stale)
@@ -228,7 +228,7 @@ export default {
           );
         await settled(stale);
         await photograph(stale, path.join(OUT, `write-skill-moved-${await themeOf(stale)}.png`), { fullPage: true });
-        await moved.getByRole('button', { name: 'Read it again' }).click();
+        await moved.getByRole('button', { name: 'Read again' }).click();
         await expectCount(form.locator('[data-skill-moved]'), 0, 'read again, the notice goes');
         const instructions = await form.getByRole('textbox', { name: 'Instructions', exact: true }).inputValue();
         if (!instructions.includes(SKILL.byHand))
@@ -262,7 +262,7 @@ export default {
       await page.goto(new URL('/agents/skills/builtin/grilling', page.url()).href, { waitUntil: 'load' });
       await idle(page);
       await expectVisible(page.getByRole('heading', { name: 'grilling', level: 1 }), 'the builtin skill has a page');
-      await expectVisible(page.locator('[data-copy-hint]', { hasText: 'as Nemia has it' }), 'it says an agent that names it is given it');
+      await expectVisible(page.locator('[data-copy-hint]', { hasText: 'Built in, read-only' }), 'it says it is built in and read-only');
       await expectCount(page.getByRole('button', { name: 'Save', disabled: false }), 0, 'it is read here, not written');
       await settled(page);
       await photograph(page, path.join(OUT, `write-skill-builtin-${await themeOf(page)}.png`), { fullPage: true });

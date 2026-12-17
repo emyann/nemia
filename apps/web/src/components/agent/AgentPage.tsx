@@ -147,9 +147,9 @@ function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Param
           ),
         }}
       />
-      <section aria-label="What it can do" className="space-y-2">
+      <section aria-label="Capabilities" className="space-y-2">
         <Title size="small" component="h2">
-          What it can do
+          Capabilities
         </Title>
         <GeneratedCard listing={agent} />
       </section>
@@ -167,9 +167,7 @@ function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Param
 function Unread({ error }: { error: string }) {
   return (
     <div data-agent-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">
-        Does not read as an agent, so no run can start a node that names it:
-      </p>
+      <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no step can use it:</p>
       <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
     </div>
   );
@@ -198,8 +196,8 @@ function AgentHeader({ agent, mine }: { agent: AgentListing; mine: boolean }) {
       <UsedBy listing={agent} />
       {!mine && (
         <p data-read-only className="text-body-small text-on-surface-variant">
-          The repository's agents are read here, not written: they change with the repository, in a commit.
-          {agent.untried?.copy && <> To start one of yours from this one, {code(agent.untried.copy)}.</>}
+          Read-only: change it in the repository.
+          {agent.untried?.copy && <> To copy it: {code(agent.untried.copy)}.</>}
         </p>
       )}
     </header>

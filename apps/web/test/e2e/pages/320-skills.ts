@@ -15,7 +15,7 @@ export default {
    * reason and nothing to press, and Nemia's offered by name, each with Copy beside. A skill of your library is added
    * from the sheet's first group, and Nemia's grilling by name: a change of the form alone, nothing written until Save, and the edit kept.
    * Copy grill-me writes it into your library at once and adds it. Its tools, which leave
-   * out Skill, are put right from the note that says so, and Doesn't write code is picked, with Only my instructions behind For experts.
+   * out Skill, are put right from the note that says so, and No code is picked, with Mine only behind For experts.
    * Saved, the file gives the skill and says harnessPrompt: no-coding. The page takes the agent back, so each visit, in either theme, reads
    * the store as seeded.
    */
@@ -59,36 +59,29 @@ export default {
 
       const prompt = form.getByRole('radiogroup', { name: "Claude Code's prompt" });
       await expectVisible(
-        prompt.getByRole('radio', { name: /^Works on code or files/, checked: true }),
-        "unset, Claude Code's prompt reads as keep: Works on code or files",
+        prompt.getByRole('radio', { name: /^Code and files/, checked: true }),
+        "unset, Claude Code's prompt reads as keep: Code and files",
       );
-      await expectCount(
-        prompt.getByRole('radio', { name: /^Only my instructions/ }),
-        0,
-        'Only my instructions is not drawn while For experts is shut',
-      );
+      await expectCount(prompt.getByRole('radio', { name: /^Mine only/ }), 0, 'Mine only is not drawn while For experts is shut');
       await prompt.getByRole('button', { name: /For experts/ }).click();
-      await expectVisible(prompt.getByRole('radio', { name: /^Only my instructions/ }), 'For experts opens on it');
-      await expectVisible(
-        prompt.getByText("Drops Claude Code's own, its safety rules with them — only when a person asks for it."),
-        'and it says what it drops',
-      );
+      await expectVisible(prompt.getByRole('radio', { name: /^Mine only/ }), 'For experts opens on it');
+      await expectVisible(prompt.getByText('Drops its safety rules too. Only when asked.'), 'and it says what it drops');
 
       await form.getByRole('button', { name: 'Add a skill' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a skill' });
       await expectTexts(
         sheet.locator('section[data-skill-place] h3'),
-        ['The user library', 'Built into Nemia'],
+        ['Library', 'Built in'],
         'the sheet lists your library and what is built into Nemia, in the order an agent of yours finds a name, and no repository',
       );
-      await expectCount(sheet.locator('section[aria-label="This repository"]'), 0, "no group of this repository's: the default reads none");
-      const scratch = sheet.locator('section[aria-label="The user library"] [data-offered-skill="scratch-e2e"]');
+      await expectCount(sheet.locator('section[aria-label="Repository"]'), 0, "no group of this repository's: the default reads none");
+      const scratch = sheet.locator('section[aria-label="Library"] [data-offered-skill="scratch-e2e"]');
       await expectVisible(
         scratch.locator('[data-offer-refused]', { hasText: 'has no frontmatter' }),
         'a skill of your library with no frontmatter is listed, refused with its reason',
       );
       await expectCount(scratch.getByRole('button'), 0, 'and nothing to press');
-      const builtIn = sheet.locator('section[aria-label="Built into Nemia"]');
+      const builtIn = sheet.locator('section[aria-label="Built in"]');
       await expectCount(builtIn.locator('[data-offered-skill]'), 4, "Nemia's four builtin skills are listed in their own group");
       for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
         await expectVisible(
@@ -100,7 +93,7 @@ export default {
           builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Copy ${name}` }),
           `${name} can also be copied into your library`,
         );
-      const offered = sheet.locator(`section[aria-label="The user library"] [data-offered-skill="${mine}"]`);
+      const offered = sheet.locator(`section[aria-label="Library"] [data-offered-skill="${mine}"]`);
       await expectVisible(offered.locator('p', { hasText: /tokens/ }), `${mine} says what it costs a turn`);
       await settled(page);
       await photograph(page, path.join(OUT, `skills-sheet-${await themeOf(page)}.png`));
@@ -119,7 +112,7 @@ export default {
         throw new Refused('adding a builtin skill by name copies nothing into your library');
       await builtIn.getByRole('button', { name: 'Copy grill-me' }).click();
       await expectVisible(
-        sheet.locator('section[aria-label="The user library"] [data-offered-skill="grill-me"]'),
+        sheet.locator('section[aria-label="Library"] [data-offered-skill="grill-me"]'),
         'grill-me is in your library once copied',
       );
       if (!fs.existsSync(path.join(library, 'grill-me', 'SKILL.md'))) throw new Refused('Copy writes grill-me into your library');
@@ -145,16 +138,13 @@ export default {
       await form.getByRole('textbox', { name: 'Tools', exact: true }).fill('Read');
       const note = form.locator('[data-skill-tool-note]');
       await expectVisible(note, 'tools that leave out Skill are said before a save is refused for them');
-      await note.getByRole('button', { name: 'Add Skill to its tools' }).click();
+      await note.getByRole('button', { name: 'Add Skill' }).click();
       if ((await form.getByRole('textbox', { name: 'Tools', exact: true }).inputValue()) !== 'Read, Skill')
         throw new Refused('one press adds Skill to its tools');
       await expectCount(note, 0, 'and the note goes');
 
       await prompt.locator('[data-harness-prompt="no-coding"]').click();
-      await expectVisible(
-        prompt.getByRole('radio', { name: /^Doesn't write code/, checked: true }),
-        "Doesn't write code is chosen, pressed by its label",
-      );
+      await expectVisible(prompt.getByRole('radio', { name: /^No code/, checked: true }), 'No code is chosen, pressed by its label');
       await settled(page);
       await photograph(page, path.join(OUT, `skills-composed-${await themeOf(page)}.png`), { fullPage: true });
 

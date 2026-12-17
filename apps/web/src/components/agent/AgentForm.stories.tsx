@@ -26,10 +26,10 @@ export const Yours: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
     await expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue('scribe');
-    await expect(form.getByRole('radio', { name: /^Works on code or files/ })).toBeChecked();
+    await expect(form.getByRole('radio', { name: /^Code and files/ })).toBeChecked();
     await userEvent.click(form.getByRole('button', { name: 'For experts' }));
-    await expect(form.getByRole('radio', { name: /^Only my instructions/ })).toBeVisible();
-    await expect(form.getByRole('button', { name: 'Add Skill to its tools' })).toBeVisible();
+    await expect(form.getByRole('radio', { name: /^Mine only/ })).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Add Skill' })).toBeVisible();
   },
 };
 

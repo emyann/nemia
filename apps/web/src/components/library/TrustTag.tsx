@@ -2,7 +2,7 @@ import type { CatalogTrust } from 'objects';
 import { Tag } from '@/components/ui/ds';
 
 /** What a trust label means, on hover: it is the person's word, and an install is the same at every level. */
-const MEANING = 'Your label for this catalog. Installing a skill works the same whatever the label.';
+const MEANING = 'Your trust label. Installs work the same.';
 
 /**
  * A catalog's trust label (official, trusted or unreviewed) in ink: the one writer of these words, drawn on the catalogs, on a catalog's

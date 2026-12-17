@@ -54,13 +54,9 @@ export function CatalogsPage() {
   const { data } = useSuspenseQuery(catalogsQuery);
   return (
     <article className="flex flex-col gap-8" data-catalogs-page>
-      <Body size="medium" component="p" className="text-on-surface-variant">
-        Repositories Nemia reads for skills and plugins: a plugin marketplace, or a repository of skills. The label is your word on how far
-        you trust one.
-      </Body>
       {data.length === 0 ? (
         <Body size="medium" component="p" data-catalogs-none className="text-on-surface-variant">
-          No catalog added yet.
+          No catalogs.
         </Body>
       ) : (
         <ul className="flex flex-col gap-3">

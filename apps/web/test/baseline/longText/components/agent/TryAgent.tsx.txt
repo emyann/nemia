@@ -1,3 +1,0 @@
-apps/web/src/components/agent/TryAgent.tsx#A short brief to try it on: what it is told, in a folder of its own.
-apps/web/src/components/agent/TryAgent.tsx#Not filed yet: nothing is filed until the daemon's next pass.
-apps/web/src/components/agent/TryAgent.tsx#Only an agent of yours can be tried. Copy it to yours to try it.

@@ -1,7 +1,0 @@
-apps/web/src/components/workflow/WorkflowBuilder.tsx#Click a step to set its keys. Drag from a step's right-hand dot to another's left-hand dot to have it wait; from the violet dot underneath, to loop back.
-apps/web/src/components/workflow/WorkflowBuilder.tsx#Not saved. The folder may have been written all the same: {} , and what the folder holds is what is on disk:
-apps/web/src/components/workflow/WorkflowBuilder.tsx#Optional, in markdown: what it takes and refuses, what it costs and what it hands on.
-apps/web/src/components/workflow/WorkflowBuilder.tsx#Read the folder again
-apps/web/src/components/workflow/WorkflowBuilder.tsx#Reading the keys a step may set…
-apps/web/src/components/workflow/WorkflowBuilder.tsx#The changes drawn here are let go; copy what you need first.
-apps/web/src/components/workflow/WorkflowBuilder.tsx#What it is told

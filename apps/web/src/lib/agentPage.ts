@@ -189,7 +189,7 @@ type TileGroup<T> = { title: string; tiles: T[] };
 const WHERE: Readonly<Record<Exclude<SkillSource, 'factory'>, string>> = {
   user: 'From your library',
   repo: 'From the repository',
-  builtin: 'Built into Nemia',
+  builtin: 'Built in',
 };
 
 /**

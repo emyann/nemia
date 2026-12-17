@@ -120,7 +120,7 @@ function EverywhereWhole({ from, name, address, building, files, factories }: As
       building={building}
       files={files}
       tags={tags}
-      note={<StartsInFactory name={name} factories={tags} />}
+      note={<StartsInFactory factories={tags} />}
       starts={[]}
     />
   );
@@ -130,12 +130,10 @@ function EverywhereWhole({ from, name, address, building, files, factories }: As
  * Why a workflow read with no factory has no start: the default factory reads no repository and the api refuses a start there, so a run
  * starts in a factory that attaches it, on the repository its wiring names; the factories that do, or that none does yet.
  */
-function StartsInFactory({ name, factories }: { name: string; factories: readonly string[] }) {
+function StartsInFactory({ factories }: { factories: readonly string[] }) {
   return (
     <p data-starts-in-factory className="text-body-medium whitespace-pre-wrap break-words text-on-surface-variant">
-      {factories.length
-        ? `A run of ${name} starts in a factory that attaches it: open it in ${factories.join(', ')}.`
-        : `A run of ${name} starts in a factory that attaches it, and none does yet: attach it to one, then open it there.`}
+      {factories.length ? `Runs start in a factory: open it in ${factories.join(', ')}.` : 'Attach it to a factory to run it.'}
     </p>
   );
 }
@@ -481,8 +479,8 @@ function NotOffered({
     <div className="space-y-3">
       <WorkflowTrail from={from} workflow={name} place={address} />
       <p data-not-offered={place.factory} className="text-body-medium text-on-surface-variant">
-        {place.factory} does not offer {name} on <span className="font-mono text-body-small break-all">{place.repo}</span>, so nothing of it
-        is read here and it hires no agent into its steps: attach the workflow to {place.factory} first
+        {place.factory} doesn't offer {name} on <span className="font-mono text-body-small break-all">{place.repo}</span>. Attach it to{' '}
+        {place.factory} first
         {attach ? (
           <>
             {' '}

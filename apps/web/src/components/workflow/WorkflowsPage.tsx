@@ -5,7 +5,7 @@ import { Clock, Zap } from 'lucide-react';
 import { RouteLink } from '../agent/AgentParts';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { FactoryTags } from '../factory/FactoryTag';
-import { FromBadge, Unplaced, YoursFolder } from './WorkflowParts';
+import { FromBadge, Unplaced } from './WorkflowParts';
 import { BuiltinTag } from '../library/BuiltinTag';
 import { CutFrame, Glyph, GraphMark, MarkLegend, markWidthOf } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
@@ -42,16 +42,10 @@ export function WorkflowsPage({ place: address, query, onQuery }: { place: PageP
 
   return (
     <article className="space-y-6">
-      <p className="min-w-0 text-body-medium text-on-surface-variant">
-        A workflow is a series of steps. Agents do the steps; some{' '}
-        <span className="whitespace-nowrap">
-          wait for you.
-          <span className="ml-1 inline-flex align-middle">
-            <MarkLegend />
-          </span>
-        </span>
-      </p>
-      {(where.kind === 'every' || where.kind === 'in') && <ListFilter label="Filter workflows" text={text} onText={setText} />}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {(where.kind === 'every' || where.kind === 'in') && <ListFilter label="Filter workflows" text={text} onText={setText} />}
+        <MarkLegend />
+      </div>
       {where.kind === 'every' && <Every address={address} filter={filter} />}
       {where.kind === 'in' && <InFactory place={where.place} address={address} filter={filter} />}
       <Unplaced
@@ -127,12 +121,7 @@ function Every({ address, filter }: { address: PagePlace; filter: Filter }) {
           />
         ))}
       </Cards>
-      {all.length === 0 && (
-        <p className="text-body-medium text-on-surface-variant">
-          No workflows. Add a folder of steps under <YoursFolder /> — <code className="font-mono text-body-small">dev/implement.md</code>,
-          say — or pick a factory to list its repository&apos;s.
-        </p>
-      )}
+      {all.length === 0 && <p className="text-body-medium text-on-surface-variant">No workflows.</p>}
     </>
   );
 }
@@ -150,7 +139,7 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
     <>
       {listed.length === 0 && (
         <p data-filtered-out className="text-body-medium text-on-surface-variant">
-          No workflow is in the factory <span className="font-mono">{place.factory}</span>. {everyFactory}.
+          No workflows in <span className="font-mono">{place.factory}</span>. {everyFactory}.
         </p>
       )}
       {listed.length > 0 && shown.length === 0 && <NothingMatches {...filter} />}
@@ -273,12 +262,12 @@ function WorkflowCard({
             title={description ?? undefined}
             className={cn('line-clamp-2 h-10 text-body-medium', !description && 'text-on-surface-variant')}
           >
-            {description ?? 'No description: its page says why it cannot start.'}
+            {description ?? 'No description.'}
           </p>
           <div data-card-mark className={cn('flex min-w-0 items-start justify-center', MARK_BAND)}>
             {error ? (
               <p data-refusal className="line-clamp-3 text-body-small text-failure">
-                Does not read as a workflow, so it cannot start: its page says why.
+                Unreadable, so it cannot start.
               </p>
             ) : (
               <GraphMark size="s" workflow={{ graph: workflow.graph, gates: gatesOf(steps) }} starts={kinds} rowAt={MARK_ROW} />

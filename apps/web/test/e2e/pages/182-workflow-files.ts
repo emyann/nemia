@@ -65,7 +65,7 @@ export default {
       await addressHas(page, 'tab', 'files');
       const tree = dev.locator('[data-file-tree]');
       await expectVisible(tree, 'Files shows the folder tree');
-      await expectVisible(dev.getByText('Every node is a file of the folder. Press a node to open its file.'), 'and the map caption');
+      await expectVisible(dev.getByText('Press a node to open its file.'), 'and the map caption');
       await expectVisible(dev.locator('section[aria-label="WORKFLOW.md"]'), 'WORKFLOW.md is open first');
       await expectCount(dev.locator('[data-graph-mark] [data-tile][aria-pressed="true"]'), 0, 'the map marks no node for WORKFLOW.md');
       await expectTexts(

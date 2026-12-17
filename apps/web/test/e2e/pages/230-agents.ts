@@ -33,10 +33,6 @@ export default {
     const { hiring } = FACTORIES;
     const IN = `?factory=${hiring.name}`;
 
-    await expectVisible(
-      page.locator('article > div > p').getByText(`${agentsDir}/`, { exact: true }),
-      `the page says where yours are, as the api reads its store: ${agentsDir}/`,
-    );
     const yours = page.locator('section[aria-label="Yours"]');
     await expectCount(yours.locator('section[data-agent]'), 1, `yours lists one agent, ${seeded.name}`);
     await expectCount(page.locator('section[aria-label="This repository"]'), 0, 'and no section is drawn of this repository');
@@ -154,19 +150,16 @@ export default {
     await expectVisible(scribeForm, `${seeded.name}'s form`);
     if ((await scribeForm.getByRole('textbox', { name: 'Schema file' }).inputValue()) !== seeded.keys.output)
       throw new Refused(`${seeded.name}'s result schema is ${seeded.keys.output}, read from the file its output: names`);
-    if ((await scribeForm.getByRole('textbox', { name: 'Its fields' }).inputValue()) !== `${seeded.schema}\n`)
+    if ((await scribeForm.getByRole('textbox', { name: 'Fields' }).inputValue()) !== `${seeded.schema}\n`)
       throw new Refused(
-        `and its fields are the schema's text — it shows ${JSON.stringify(await scribeForm.getByRole('textbox', { name: 'Its fields' }).inputValue())}`,
+        `and its fields are the schema's text — it shows ${JSON.stringify(await scribeForm.getByRole('textbox', { name: 'Fields' }).inputValue())}`,
       );
     await expectTexts(
       scribeForm.locator('[data-card] [data-agent-skill]'),
       [`${seeded.skill.name} ${seeded.skill.description}${seeded.skill.tags.join('')}`],
       `${seeded.name}'s form shows its card, one entry made from its description, and its tag`,
     );
-    await expectVisible(
-      scribeForm.locator('[data-card]', { hasText: 'Generated from its skills' }),
-      'and says it is generated from its skills',
-    );
+    await expectVisible(scribeForm.locator('[data-card][title^="Generated from its skills"]'), 'and says it is generated from its skills');
     for (const gone of ['Card file', 'Its card'])
       await expectCount(scribeForm.getByRole('textbox', { name: gone }), 0, `and has no ${gone} field`);
     await expectVisible(scribeForm.locator('[data-given-none]'), `${seeded.name} gives its sessions no skills, and its list says so`);
@@ -191,7 +184,7 @@ export default {
       await form.getByRole('button', { name: 'Add a skill' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a skill' });
       await sheet
-        .locator('section[aria-label="The user library"]')
+        .locator('section[aria-label="Library"]')
         .getByRole('button', { name: `Add ${made.skills}`, exact: true })
         .click();
       await expectVisible(
@@ -205,7 +198,7 @@ export default {
         `${made.skills} is given, from your library`,
       );
       await expectVisible(
-        form.locator('[data-card-generated]', { hasText: 'Shown once it is saved.' }),
+        form.locator('[data-card-generated]', { hasText: 'Shown once saved.' }),
         'a new agent has no card to show until it is saved, and no field to write one',
       );
       await expectCount(form.getByRole('textbox', { name: 'Its card' }), 0, 'no card is pasted');

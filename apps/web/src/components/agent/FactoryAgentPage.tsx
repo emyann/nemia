@@ -224,7 +224,7 @@ function Who({
           <Title size="large" component="p" data-agent-role className="m-0 font-sans font-semibold">
             {agent.role ?? 'No role yet'}
           </Title>
-          <Hovered said={`${personOf(name)} belongs to factory ${factory}, so it can't be edited here.`}>
+          <Hovered said={`Belongs to factory ${factory}. Read-only.`}>
             <span data-read-only data-way="factory" className="inline-flex">
               <CutTag edge>
                 <Tag variant="outlined" color="neutral">

@@ -128,7 +128,7 @@ const hiredRefusal = (steps: readonly ListedStep[]) => {
     ? {
         step: hired.name,
         hired: hired.hired!,
-        message: `The step ${hired.name} is listed with ${hired.hired}, the agent its factory hires into it, which its file does not write: the builder drafts a folder as its files write it. Open the builder on the folder as the default namespace serves it, read in no factory (workflowQuery).`,
+        message: `Step ${hired.name} has hire ${hired.hired}: build outside any factory.`,
       }
     : null;
 };

@@ -1,1 +1,0 @@
-apps/web/src/components/library/TrustTag.tsx#Your label for this catalog. Installing a skill works the same whatever the label.

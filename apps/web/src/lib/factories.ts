@@ -240,7 +240,7 @@ export const fromWord = (from: WorkflowListing['from'], factory?: string) => {
  * a write to one names (`way: 'factory'`): the board offers no write for one, and says these words in its place. The command itself is the
  * api's to answer, never the board's to spell (`test/structure.test.ts`).
  */
-export const FACTORY_WAY = "they change the factory's way, its tree written from the command line, never on the board";
+export const FACTORY_WAY = "edit the factory's tree from the CLI";
 
 /** The step a new agent is to be hired into once written: a factory, a workflow of yours, and its step. */
 export type HirePlace = { factory: string; workflow: string; step: string };

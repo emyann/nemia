@@ -70,7 +70,7 @@ function StepFile({ workflow, step, folder }: { workflow: WorkflowListing; step:
               </Body>
             ) : (
               <Body size="medium" component="p" data-no-note>
-                No note of its own: the session is told what its agent&apos;s file says.{' '}
+                No note; it is told its agent&apos;s file.{' '}
                 {agent && (
                   <RouteLink
                     {...workflowLink(folder.place, folder.from, folder.workflow, undefined, undefined, {
@@ -243,7 +243,7 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
     <section aria-label="Files" className="min-w-0 space-y-4">
       <div className="min-w-0 space-y-1">
         <Body size="small" colorRole="on-surface-variant">
-          Every node is a file of the folder. Press a node to open its file.
+          Press a node to open its file.
         </Body>
         <div className="max-w-full overflow-x-auto" data-graph-mark-box>
           <GraphMark

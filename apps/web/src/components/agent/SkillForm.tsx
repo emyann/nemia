@@ -50,11 +50,7 @@ export function SkillForm({
       <div className="grid gap-4 @md/page:grid-cols-2">
         <Field
           label="Name"
-          hint={
-            detail
-              ? 'Its folder, skills/<name>/, and what an agent gives it by. Not renamed here: an agent names it by this.'
-              : 'Its folder, skills/<name>/, and what an agent gives it by: lowercase words joined by dashes, 64 characters at most.'
-          }
+          hint={detail ? 'skills/<name>/. Not renamed here.' : 'skills/<name>/. Lowercase, dashes, 64 characters at most.'}
           value={form.name}
           onChange={set('name')}
           readOnly={readOnly || detail !== null}
@@ -63,7 +59,7 @@ export function SkillForm({
         />
         <Field
           label="Title"
-          hint="The name a caller reads on an agent's card. Empty, the card uses the skill's name."
+          hint="Defaults to the name."
           value={form.title}
           onChange={set('title')}
           readOnly={readOnly}
@@ -72,36 +68,21 @@ export function SkillForm({
         <Field
           className="@md/page:col-span-2"
           label="Description"
-          hint="What it does and when to use it, one line: a session that is only told its name reads this to decide to load it."
+          hint="One line: what it does and when."
           value={form.description}
           onChange={set('description')}
           readOnly={readOnly}
-          placeholder={detail ? undefined : 'Writes the notes of a change. Use when a change is done and needs its notes.'}
+          placeholder={detail ? undefined : 'Writes change notes. Use when a change is done.'}
         />
-        <Field
-          label="Tags"
-          hint="One a line: the words on an agent's card for it."
-          value={form.tags}
-          onChange={set('tags')}
-          readOnly={readOnly}
-          mono
-          area="min-h-16"
-        />
-        <Field
-          label="Examples"
-          hint="One a line: what a person would ask an agent that gives it."
-          value={form.examples}
-          onChange={set('examples')}
-          readOnly={readOnly}
-          area="min-h-16"
-        />
+        <Field label="Tags" hint="One a line." value={form.tags} onChange={set('tags')} readOnly={readOnly} mono area="min-h-16" />
+        <Field label="Examples" hint="One a line." value={form.examples} onChange={set('examples')} readOnly={readOnly} area="min-h-16" />
       </div>
 
       {between?.(changed)}
 
       <Field
         label="Instructions"
-        hint="The body of its SKILL.md, in markdown: what a session that loads it is told."
+        hint="Markdown."
         value={form.body}
         onChange={set('body')}
         readOnly={readOnly}
@@ -120,9 +101,7 @@ export function SkillForm({
               Discard changes
             </Button>
           )}
-          <p className="text-body-small text-on-surface-variant">
-            A save changes every agent that gives it, from what a run started later freezes. A run already started keeps what it froze.
-          </p>
+          <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
         </div>
       )}
     </form>

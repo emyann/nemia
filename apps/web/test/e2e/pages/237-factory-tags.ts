@@ -95,7 +95,7 @@ export default {
       await expectCount(cards, every, 'with the default factory picked, every workflow, which it offers');
       await open(page, `/workflows?factory=${empty}`);
       await expectCount(cards, 0, `with ${empty} picked, which offers none, Workflows lists none`);
-      await expectVisible(page.locator('[data-filtered-out]', { hasText: `No workflow is in the factory ${empty}.` }), 'and says so');
+      await expectVisible(page.locator('[data-filtered-out]', { hasText: `No workflows in ${empty}.` }), 'and says so');
       await page.locator('[data-filtered-out]').getByRole('link', { name: "Show every factory's" }).click();
       await page.waitForURL((url) => url.pathname === '/workflows' && !url.searchParams.has('factory'));
       await expectCount(cards, every, 'which shows every workflow again');

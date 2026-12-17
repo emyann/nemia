@@ -118,7 +118,7 @@ export const Idle: Story = {
     const heights = ['review-a-change', 'react-aria', 'ds-build'].map((name) => frameOf(name)?.getBoundingClientRect().height);
     await expect(heights[0]).toBeGreaterThan(0);
     await expect(new Set(heights).size).toBe(1);
-    await expect(frameOf('git')?.textContent).toContain('Built into Nemia');
+    await expect(frameOf('git')?.textContent).toContain('Built in');
     await expect(frameOf('ds-build')?.textContent).toContain(`From the repository, ${APP_FOLDER}`);
     await expect(frameOf('shadcn')?.textContent).toContain(`From the repository, ${ROOT_FOLDER}`);
     await expect(frameOf('review-a-change')?.textContent).toContain(`Factory ${FACTORY}`);

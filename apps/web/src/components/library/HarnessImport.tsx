@@ -25,20 +25,16 @@ export function HarnessImport({ items }: { items: readonly LibraryItem[] }) {
   });
   const offered = sources.data ? importablesOf(sources.data, items) : [];
   return (
-    <section aria-label="Import your own agents" data-harness-import className="flex flex-col gap-2">
-      <h2 className="text-title-medium">Import your own agents</h2>
-      <p className="text-body-medium text-on-surface-variant">
-        The agents your harness keeps for you on the api's machine, outside any repository. An import copies one into the user library, with
-        the skills it gives.
-      </p>
+    <section aria-label="Import agents" data-harness-import className="flex flex-col gap-2">
+      <h2 className="text-title-medium" title="From your harness, with their skills.">
+        Import agents
+      </h2>
       {sources.error && (
         <div data-harness-import-unread>
           <ReadTrouble what="the agents your harness keeps" error={sources.error} />
         </div>
       )}
-      {sources.data && offered.length === 0 && (
-        <p className="text-body-medium text-on-surface-variant">No agent of your own outside the library.</p>
-      )}
+      {sources.data && offered.length === 0 && <p className="text-body-medium text-on-surface-variant">No agents to import.</p>}
       {offered.length > 0 && (
         <ul className="flex flex-col gap-2">
           {offered.map((one) => (

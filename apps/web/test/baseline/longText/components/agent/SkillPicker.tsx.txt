@@ -1,6 +1,0 @@
-apps/web/src/components/agent/SkillPicker.tsx#A skill is a folder with a SKILL.md. Named, a session reads its name and description every turn and loads the rest when the work calls for it; one whose SKILL.md says
-apps/web/src/components/agent/SkillPicker.tsx#An agent of yours finds these by name, last, after your library and this repository. Add gives one by name. Copy writes its folder into your library at once — a write of its own, kept there whether or not this agent is saved — so you can change it.
-apps/web/src/components/agent/SkillPicker.tsx#It gives no skills: its sessions are told its instructions alone.
-apps/web/src/components/agent/SkillPicker.tsx#Line for its instructions
-apps/web/src/components/agent/SkillPicker.tsx#Line for the step's words
-apps/web/src/components/agent/SkillPicker.tsx#Optional: a session is offered the skill by its description, and this line says when to load it.

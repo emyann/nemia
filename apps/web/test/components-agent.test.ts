@@ -61,7 +61,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
   );
   assert.ok(textsOf(html).includes('Write a note') && textsOf(html).includes('Files a note where it belongs.'));
   assert.doesNotMatch(html, /Card file|Its card|skills\.json/, 'no field edits it, and no card file is named');
-  assert.match(html, /Generated from its skills/);
+  assert.match(html, /title="Generated from its skills&#x27; SKILL\.md files\."/);
   const refused = form({
     ...agent,
     card: null,
@@ -70,7 +70,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
   assert.match(refused, /data-card-error/);
   assert.ok(textsOf(refused).some((t) => t.startsWith('agents/scribe.md gives the skill `file-it`, and no skills folder has it')));
   assert.doesNotMatch(refused, /data-agent-skill/);
-  assert.match(form(null), /data-card-generated[^>]*>[^<]*Shown once it is saved\./, 'a new agent has no card until it is saved');
+  assert.match(form(null), /data-card-generated[^>]*>[^<]*Shown once saved\./, 'a new agent has no card until it is saved');
 });
 
 const PLACES = [
@@ -219,7 +219,7 @@ test('an agent of yours lists the skills it gives, each with where it is found a
     'each found skill links to its page, where it is found; the one found nowhere has no page',
   );
   const texts = textsOf(html);
-  assert.ok(texts.includes('named — about 12 tokens a turn, and about 340 more in a turn that loads it'), texts.join(' | '));
+  assert.ok(texts.includes('about 12 tokens a turn, 340 more when loaded'), texts.join(' | '));
   assert.ok(texts.includes('loaded every turn — about 1,208 tokens (cached)'), 'a preloaded skill costs its body every turn');
   assert.ok(
     texts.some((t) => t.startsWith('No skills folder has `gone`')),
@@ -231,14 +231,14 @@ test('an agent of yours lists the skills it gives, each with where it is found a
 });
 
 test('an agent whose tools leave out Skill is told so before a save is refused, with the one press that puts it right; one with no tools set is not', async () => {
-  assert.match(await agentFormWith(composing), /data-skill-tool-note[\s\S]*Add Skill to its tools/);
+  assert.match(await agentFormWith(composing), /data-skill-tool-note[\s\S]*Add Skill/);
   assert.doesNotMatch(await agentFormWith({ ...composing, keys: { tools: 'Read, Skill' } }), /data-skill-tool-note/);
   assert.doesNotMatch(
     await agentFormWith({ ...composing, keys: {} }),
     /data-skill-tool-note/,
     'unset, the harness decides, and Skill is among what it allows',
   );
-  assert.match(await agentFormWith({ ...composing, keys: { disallowedTools: 'Skill' } }), /Take Skill off its denied tools/);
+  assert.match(await agentFormWith({ ...composing, keys: { disallowedTools: 'Skill' } }), /Allow Skill/);
   assert.doesNotMatch(
     await agentFormWith({ ...composing, skills: null, given: [] }),
     /data-skill-tool-note/,
@@ -259,15 +259,11 @@ test("Claude Code's prompt is a choice of what the agent does, keep drawn chosen
     "the choice is labelled Claude Code's prompt, never System prompt",
   );
   assert.doesNotMatch(unset, /System prompt/);
-  assert.match(
-    unset,
-    /harnessPrompt:<\/code> — how much of Claude Code&#x27;s own prompt its sessions keep, before the instructions\s+below\./,
-    'the help line names the key and what it shapes',
-  );
-  assert.match(unset, /Works on code or files/);
-  assert.match(unset, /Doesn&#x27;t write code/);
+  assert.doesNotMatch(unset, /harnessPrompt:<\/code> —/, 'the label says it: no help line');
+  assert.match(unset, /Code and files/);
+  assert.match(unset, /No code/);
   assert.match(unset, /For experts/);
-  assert.doesNotMatch(unset, /Only my instructions/, 'the expert choice is not drawn while its fold is shut');
+  assert.doesNotMatch(unset, /Mine only/, 'the expert choice is not drawn while its fold is shut');
   const replace = await agentFormWith({ ...composing, harnessPrompt: 'replace' });
   assert.match(
     replace,
@@ -391,12 +387,7 @@ test('an agent of yours is tried from its page: the fence said in one line, and 
   const { TryAgent } = await import('../src/components/agent/TryAgent.tsx');
   const html = await routedWith(createElement(TryAgent, { agent: composing as never }), triesRead([]));
   const texts = textsOf(html);
-  assert.ok(
-    texts.includes(
-      "A rehearsal fenced to its own folder, not the agent's own permissions: dontAsk, allowed Edit(**) in its folder and never more than the agent is, $1 to spend.",
-    ),
-    texts.join(' | '),
-  );
+  assert.ok(texts.includes('Fenced to its own folder: dontAsk, Edit(**), $1 at most.'), texts.join(' | '));
   assert.match(html, /<button(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>(?:<[^>]*>)*Try it</, 'no brief, no try');
   assert.match(html, /data-try-held[^>]*>Write a brief to try it on\./);
   assert.doesNotMatch(html, /data-try=/, 'an agent never tried shows no try');

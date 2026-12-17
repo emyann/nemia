@@ -76,7 +76,7 @@ export const ReadingTheSkills: Story = {
   ),
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole('button', { name: 'Add a skill' }));
-    await saysReading('Reading the skills…')(context);
+    await saysReading('Reading skills…')(context);
   },
 };
 
@@ -88,7 +88,7 @@ export const LineOffered: Story = {
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
-    const line = within(sheet).getByRole('textbox', { name: 'Line for its instructions' });
+    const line = within(sheet).getByRole('textbox', { name: 'Line to add' });
     await expect(line).toHaveValue('Load the `ask-first` skill when the work calls for it: What ask-first does, as its SKILL.md says it.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Write the line' }));
     await expect(args.onBody).toHaveBeenCalledWith(
@@ -106,7 +106,7 @@ export const NamedAlready: Story = {
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
-    await expect(within(sheet).queryByRole('textbox', { name: 'Line for its instructions' })).toBeNull();
-    await expect(within(sheet).getByText('Its instructions name this skill already.')).toBeVisible();
+    await expect(within(sheet).queryByRole('textbox', { name: 'Line to add' })).toBeNull();
+    await expect(within(sheet).getByText('Already named in the instructions.')).toBeVisible();
   },
 };

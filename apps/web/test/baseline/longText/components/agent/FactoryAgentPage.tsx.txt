@@ -1,1 +1,0 @@
-apps/web/src/components/agent/FactoryAgentPage.tsx#{} belongs to factory {}, so it can't be edited here.

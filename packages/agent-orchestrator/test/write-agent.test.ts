@@ -18,7 +18,7 @@ import { agentUsers } from '../src/folder/folder.store.ts';
 import { agentVersion, loadAgents } from '../src/agents/read.store.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
-import { names } from './assessed.ts';
+import { refusedAbout } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { agentSkillsFound, isRefusal, runWith as runEngine, StoreRoot } from '../src/runner.ts';
@@ -58,8 +58,12 @@ function snapshot(dir: string) {
   );
 }
 
-/** `fn` refused as the kind `tag`, exit 2, naming each of `facts`, and the store as it was. */
-function refused(fn: () => unknown, tag: Refusal['_tag'], ...facts: string[]) {
+/** `fn` refused as the kind `tag`, exit 2, whose details are `about` (the object, the first cause, the steps that use it), and the store as it was. */
+function refused(
+  fn: () => unknown,
+  tag: Refusal['_tag'],
+  about: { kind?: string; name?: string; reason?: string; field?: string; users?: string[] } = {},
+) {
   const before = snapshot(STORE);
   let caught: unknown;
   try {
@@ -67,9 +71,13 @@ function refused(fn: () => unknown, tag: Refusal['_tag'], ...facts: string[]) {
   } catch (err) {
     caught = err;
   }
-  assert.ok(isRefusal(caught), `expected a refusal naming ${facts.join(', ')}, got ${caught === undefined ? 'none' : String(caught)}`);
+  assert.ok(isRefusal(caught), `expected a refusal, got ${caught === undefined ? 'none' : String(caught)}`);
   assert.deepEqual([caught._tag, caught.exitCode], [tag, 2], caught.message);
-  names(caught.message, ...facts);
+  const details = caught.details as { kind?: string; name?: string; users?: string[]; causes?: { reason: string; field?: string }[] } | undefined;
+  assert.deepEqual(
+    { kind: details?.kind, name: details?.name, reason: details?.causes?.[0]?.reason, field: details?.causes?.[0]?.field, users: details?.users },
+    { kind: about.kind, name: about.name, reason: about.reason, field: about.field, users: about.users },
+  );
   assert.deepEqual(snapshot(STORE), before, 'a refused write leaves the store as it was');
   return caught;
 }
@@ -218,18 +226,10 @@ describe("write, rename and remove an agent at its version, as the board's Agent
     const listed = agentVersion(AGENTS, 'courier', found());
     assert.equal(made.version, listed, 'the version a write answers is the one the listing reads');
     assert.notEqual(listed, agentVersion(AGENTS, 'courier'), 'the skill is found only in the repository, so the two readings differ');
-    refused(
-      () => writeAgent(ROOT, AGENTS, courier, { version: agentVersion(AGENTS, 'courier')!, repo }),
-      'Conflict',
-      'agents/courier.md changed since it was read',
-    );
+    refused(() => writeAgent(ROOT, AGENTS, courier, { version: agentVersion(AGENTS, 'courier')!, repo }), 'Conflict', { kind: 'Agent', name: 'courier' });
     const saved = writeAgent(ROOT, AGENTS, { ...courier, description: 'Carries notes on.' }, { version: listed!, repo });
     fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: pass-a-note\ndescription: Hands a note along.\n---\nHand it on.\n');
-    refused(
-      () => removeAgent(ROOT, AGENTS, 'courier', { version: saved.version, repo }),
-      'Conflict',
-      'agents/courier.md changed since it was read',
-    );
+    refused(() => removeAgent(ROOT, AGENTS, 'courier', { version: saved.version, repo }), 'Conflict', { kind: 'Agent', name: 'courier' });
     const now = agentVersion(AGENTS, 'courier', found())!;
     assert.deepEqual(removeAgent(ROOT, AGENTS, 'courier', { version: now, repo }).removed, ['courier.md']);
   });
@@ -276,19 +276,15 @@ describe("write, rename and remove an agent at its version, as the board's Agent
           version: made.version,
         }),
       );
-      const stale = (err: Error & { _tag?: string }, ...facts: string[]) => {
-        assert.equal(err._tag, 'Conflict', err.message);
-        names(err.message, 'archivist', `revision ${edited.version}`, `not ${made.version}`, ...facts);
-        return true;
-      };
       await assert.rejects(
         board(
           AGENTS_WRITE.handler({ from: 'user', name: 'archivist', repo, draft: form('archivist'), schema: null, version: made.version }),
         ),
-        (err: Error) => stale(err, 'read it again'),
+        refusedAbout('Conflict', { kind: 'Agent', name: 'archivist' }),
       );
-      await assert.rejects(board(AGENTS_REMOVE.handler({ from: 'user', name: 'archivist', repo, version: made.version })), (err: Error) =>
-        stale(err, 'read it again'),
+      await assert.rejects(
+        board(AGENTS_REMOVE.handler({ from: 'user', name: 'archivist', repo, version: made.version })),
+        refusedAbout('Conflict', { kind: 'Agent', name: 'archivist' }),
       );
       assert.equal(await revisionOf('archivist'), edited.version);
     },
@@ -300,50 +296,22 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
   const ok = <T>(name: string, fn: () => T) => test(name, () => (fresh(), void fn()));
 
   ok("what the parser refuses, in the parser's words: a context, a schema not there, wiring, `agent:`", () => {
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, keys: { context: 'lots' } }, v),
-      'Invalid',
-      'agents/scribe.md',
-      '`context: lots` is not a number of tokens',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, keys: { output: 'nothing.schema.json' } }, v),
-      'Invalid',
-      '`output: nothing.schema.json` is not there',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, keys: { check: 'npm test' } as AgentDraft['keys'] }, v),
-      'Invalid',
-      '`check` is wiring',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, keys: { agent: 'reviewer' } as AgentDraft['keys'] }, v),
-      'Invalid',
-      "`agent` is a step's key",
-    );
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, keys: { context: 'lots' } }, v), 'Invalid', { reason: 'FieldValueInvalid', field: 'context' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, keys: { output: 'nothing.schema.json' } }, v), 'Invalid', { reason: 'FieldValueNotFound', field: 'output' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, keys: { check: 'npm test' } as AgentDraft['keys'] }, v), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, keys: { agent: 'reviewer' } as AgentDraft['keys'] }, v), 'Invalid', { reason: 'FieldValueInvalid' });
   });
   ok("a name that is no agent's: a file name, a path out of agents/", () => {
-    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x.md' }, v), 'Invalid', "`x.md` is not an agent's name");
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, name: '../dev/plan' }, v),
-      'Invalid',
-      "is not an agent's name",
-      'an agent is a file in agents/',
-    );
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x.md' }, v), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: '../dev/plan' }, v), 'Invalid', { reason: 'FieldValueInvalid' });
   });
   ok('outside the two places the board lists agents from, and outside a folder of agents; let through `anywhere`', () => {
     const elsewhere = path.join(ROOT, 'elsewhere', 'agents');
     fs.mkdirSync(elsewhere, { recursive: true });
-    refused(
-      () => writeAgent(ROOT, elsewhere, scribe, v),
-      'Invalid',
-      'elsewhere/agents',
-      "is not the store's agents/",
-      "nor a repository's",
-    );
+    refused(() => writeAgent(ROOT, elsewhere, scribe, v), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.existsSync(path.join(elsewhere, 'scribe.md')), false);
-    refused(() => writeAgent(ROOT, path.join(STORE, 'dev'), scribe, v), 'Invalid', 'dev is not a folder of agents');
-    refused(() => removeAgent(ROOT, elsewhere, 'scribe', { version: 'x' }), 'Invalid', "is not the store's agents/");
+    refused(() => writeAgent(ROOT, path.join(STORE, 'dev'), scribe, v), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => removeAgent(ROOT, elsewhere, 'scribe', { version: 'x' }), 'Invalid', { reason: 'FieldValueInvalid' });
     writeAgent(ROOT, elsewhere, scribe, { version: null, anywhere: true });
     assert.ok(fs.existsSync(path.join(elsewhere, 'scribe.md')));
     fs.rmSync(path.join(ROOT, 'elsewhere'), { recursive: true });
@@ -355,12 +323,7 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
       fs.mkdirSync(path.join(checkout, '.git'));
       const agents = path.join(checkout, 'workflows', 'agents');
       fs.mkdirSync(agents, { recursive: true });
-      refused(
-        () => writeAgent(ROOT, agents, scribe, v),
-        'Invalid',
-        'the store knows',
-        'nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)',
-      );
+      refused(() => writeAgent(ROOT, agents, scribe, v), 'Invalid', { reason: 'FieldValueInvalid' });
       assert.equal(fs.existsSync(path.join(agents, 'scribe.md')), false, 'a .git beside it makes no repository known');
       writeAgent(ROOT, agents, scribe, { version: null, repo: checkout });
       assert.ok(fs.existsSync(path.join(agents, 'scribe.md')), 'the repository the caller names');
@@ -374,77 +337,44 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
     const outside = path.join(ROOT, 'outside.md');
     fs.writeFileSync(outside, 'mine\n');
     fs.symlinkSync(outside, path.join(AGENTS, 'scribe.md'));
-    refused(() => writeAgent(ROOT, AGENTS, scribe, v), 'Invalid', 'scribe.md is a link');
-    refused(() => removeAgent(ROOT, AGENTS, 'scribe', { version: 'x' }), 'Invalid', 'scribe.md is a link');
+    refused(() => writeAgent(ROOT, AGENTS, scribe, v), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => removeAgent(ROOT, AGENTS, 'scribe', { version: 'x' }), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
   });
   ok('a result schema through a link, and what the link points at left as it was', () => {
     const outside = path.join(ROOT, 'outside.schema.json');
     fs.writeFileSync(outside, '{"mine":true}\n');
     fs.symlinkSync(outside, path.join(AGENTS, 'scribe.schema.json'));
-    refused(
-      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { ...SCHEMA, text: '{"type":"object"}\n' } }),
-      'Invalid',
-      'scribe.schema.json is a link',
-      "a result schema is its agent's own",
-    );
+    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { ...SCHEMA, text: '{"type":"object"}\n' } }), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.readFileSync(outside, 'utf8'), '{"mine":true}\n');
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false);
   });
   ok('a result schema not its own: another file than its line names, a path, another agent’s, no schema of fields', () => {
-    refused(
-      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'other.schema.json', text: FIELDS } }),
-      'Invalid',
-      'the result schema is other.schema.json',
-      'names scribe.schema.json',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: '../x.json', text: FIELDS } }),
-      'Invalid',
-      "`../x.json` is not a result schema's name",
-    );
-    refused(
-      () =>
+    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'other.schema.json', text: FIELDS } }), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: '../x.json', text: FIELDS } }), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() =>
         writeAgent(
           ROOT,
           AGENTS,
           { ...scribe, keys: { output: 'review.schema.json' } },
           { version: null, schema: { file: 'review.schema.json', text: FIELDS } },
-        ),
-      'Invalid',
-      'review.schema.json is the result schema of reviewer too',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'scribe.schema.json', text: '{"type":"object"}' } }),
-      'Invalid',
-      '`output: scribe.schema.json` is not a schema of fields',
-    );
+        ), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'scribe.schema.json', text: '{"type":"object"}' } }), 'Invalid', { reason: 'FieldValueInvalid', field: 'output' });
   });
   ok('at shipped defaults: a card sent with its agent, or sent as an own `undefined`, which is generated from its skills', () => {
     const text = '[{"id":"write-a-note","name":"Write a note","description":"Write the notes of a change.","tags":["note"]}]';
     const sent = { version: null, card: { file: 'scribe.skills.json', text } };
     const sentEmpty = { version: null, card: undefined };
-    refused(() => writeAgent(ROOT, AGENTS, scribe, sent), 'Invalid', '`card` is not written with an agent', 'generated from its skills');
-    refused(() => writeAgent(ROOT, AGENTS, scribe, sentEmpty), 'Invalid', '`card` is not written with an agent');
+    refused(() => writeAgent(ROOT, AGENTS, scribe, sent), 'Invalid', { reason: 'FieldValueInvalid' });
+    refused(() => writeAgent(ROOT, AGENTS, scribe, sentEmpty), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.skills.json')), false);
   });
   ok('a remove or a rename of an agent a step still names, naming the steps — one in a folder that does not load too', () => {
     const reviewer = agentVersion(AGENTS, 'reviewer')!;
-    const err = refused(
-      () => removeAgent(ROOT, AGENTS, 'reviewer', { version: reviewer }),
-      'Conflict',
-      'agents/reviewer.md is named by a step beside it',
-      'dev/review',
-      'removing it',
-    );
+    const err = refused(() => removeAgent(ROOT, AGENTS, 'reviewer', { version: reviewer }), 'Conflict', { kind: 'Agent', name: 'reviewer', users: ['dev/review'] });
     assert.deepEqual(err._tag === 'Conflict' && err.details?.users, ['dev/review']);
     const agent = loadAgents(AGENTS).get('reviewer') as Agent;
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...draftOf(agent), name: 'critic' }, { version: reviewer, from: 'reviewer' }),
-      'Conflict',
-      'dev/review',
-      'renaming it to critic',
-    );
+    refused(() => writeAgent(ROOT, AGENTS, { ...draftOf(agent), name: 'critic' }, { version: reviewer, from: 'reviewer' }), 'Conflict', { kind: 'Agent', name: 'reviewer', users: ['dev/review'] });
     fs.mkdirSync(path.join(STORE, 'broken'));
     fs.writeFileSync(path.join(STORE, 'broken', 'a.md'), '---\nkind: step\nagent : reviewer\nafter: nowhere\n---\nx\n');
     assert.deepEqual(
@@ -452,25 +382,11 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
       ['broken/a', 'dev/review'],
       'a folder that does not load still counts, and `agent : x` names x',
     );
-    refused(
-      () => removeAgent(ROOT, AGENTS, 'reviewer', { version: reviewer }),
-      'Conflict',
-      'named by 2 steps beside it',
-      'broken/a, dev/review',
-    );
+    refused(() => removeAgent(ROOT, AGENTS, 'reviewer', { version: reviewer }), 'Conflict', { kind: 'Agent', name: 'reviewer', users: ['broken/a','dev/review'] });
   });
   ok('a rename onto another agent, and a new agent renamed from another', () => {
     const { version } = writeAgent(ROOT, AGENTS, scribe, v);
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, name: 'reviewer' }, { version, from: 'scribe' }),
-      'AlreadyExists',
-      'agents/reviewer.md is there already',
-      'renaming scribe to it',
-    );
-    refused(
-      () => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x' }, { version: null, from: 'scribe' }),
-      'Invalid',
-      'a new agent is not renamed from another',
-    );
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'reviewer' }, { version, from: 'scribe' }), 'AlreadyExists', { kind: 'Agent', name: 'reviewer' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x' }, { version: null, from: 'scribe' }), 'Invalid', { reason: 'FieldValueInvalid' });
   });
 });

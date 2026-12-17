@@ -50,8 +50,8 @@ const callWords = (row: CallRow) =>
 /** What a new role and binding are written as, and where they reach, said before the press. */
 const createWords = (offer: Create) =>
   offer.role.namespace === null
-    ? `Writes the ClusterRole and ClusterRoleBinding ${offer.role.name}, store-wide: it grants the call in every factory, to ${subjectWords(offer.subject)}.`
-    : `Writes the Role and RoleBinding ${offer.role.name} in ${offer.role.namespace}, to ${subjectWords(offer.subject)}.`;
+    ? `Writes ${offer.role.name} for ${subjectWords(offer.subject)}, in every factory.`
+    : `Writes ${offer.role.name} for ${subjectWords(offer.subject)}, in ${offer.role.namespace}.`;
 
 /** What a row offers, said and pressed: the role that grants it, the roles to add it to, the new role, or the name in the way. */
 function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: UngrantedCall; busy: boolean; onPress: (press: Press) => void }) {
@@ -64,7 +64,7 @@ function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: Ungran
   if (offer.kind === 'taken')
     return (
       <span data-offer-taken>
-        A role or binding named <span className="font-mono">{offer.name}</span> is already written: add the rule to it, or rename it.
+        <span className="font-mono">{offer.name}</span> exists. Add the rule to it, or rename it.
       </span>
     );
   if (offer.kind === 'add')
@@ -87,7 +87,7 @@ function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: Ungran
   return (
     <div className="flex flex-col items-start gap-1">
       <Button variant="outlined" size="xsmall" data-offer-create isDisabled={busy} onPress={() => onPress({ call, create: offer })}>
-        Grant in a new role
+        New role
       </Button>
       <span data-offer-words className="text-on-surface-variant">
         {createWords(offer)}
@@ -147,7 +147,7 @@ function CallLine({
         <Body size="small" component="div">
           {offer === undefined ? (
             <TextLink to="/factories/$factory/roles" params={{ factory: row.request.factory ?? '' }}>
-              Offered on {row.request.factory}'s roles
+              {row.request.factory}'s roles
             </TextLink>
           ) : (
             <Offer offer={offer} call={ungrantedCallOf(row)} busy={busy} onPress={onPress} />
@@ -184,7 +184,7 @@ function CallsHead() {
       </Column>
       <Column id="offer" className={HEAD}>
         <Label size="small" component="span">
-          Rule to add
+          Grant
         </Label>
       </Column>
     </TableHeader>
@@ -231,7 +231,7 @@ export function UngrantedCalls({
   if (rows.length === 0)
     return (
       <Body size="medium" data-ungranted-none colorRole="on-surface-variant">
-        No call has been refused for want of a role.
+        No noted calls
       </Body>
     );
   return (

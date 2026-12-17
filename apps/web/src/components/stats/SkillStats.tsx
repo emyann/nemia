@@ -29,7 +29,7 @@ function Fact({ name, value }: { name: string; value: string }) {
 /** What the selected skill's panel asks Nemia, and its button, which opens her chat on the factory and the days. */
 function AskSkill({ factory, skill, span }: { factory: string; skill: string; span: StatsTabProps['span'] }) {
   const ask = useAskNemia();
-  const question = `Why do tries skip ${skill}, and should its description say when to load it?`;
+  const question = `Why do tries skip ${skill}? Should its description change?`;
   return (
     <div className="flex flex-col gap-2 bg-surface-container-high p-4">
       <Body size="small" className="m-0 text-on-surface-variant">
@@ -80,7 +80,7 @@ export function SkillStats({
       </div>
       <Body size="medium" className="m-0">
         {sentence}
-        {changed}.{row.rules.length > 0 && " A try that skips it misses the skill's rules."}
+        {changed}.{row.rules.length > 0 && ' Skipping it skips its rules.'}
       </Body>
       <div className="flex flex-col gap-1">
         <Label size="small" component="h3" className="m-0 uppercase">
@@ -123,7 +123,7 @@ export function SkillStatsSection({ skill, factory, range }: { skill: string; fa
       range={range}
       row={row !== undefined && row.loaded > 0 ? skill : undefined}
       read={read}
-      empty={`Not offered to this factory's steps ${RANGE_WORDS[range].now}.`}
+      empty={`Not offered ${RANGE_WORDS[range].now}.`}
     >
       {row === undefined ? undefined : <SkillStats row={row} factory={factory} range={range} span={span} />}
     </StatsSection>

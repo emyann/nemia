@@ -26,12 +26,9 @@ function AuditPage() {
   return (
     <article data-audit-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Title size="large" component="h1">
+        <Title size="large" component="h1" title="Writes only, newest first, kept 30 days.">
           Audit log
         </Title>
-        <Body size="medium" component="p" colorRole="on-surface-variant">
-          Every write made to this store, by anyone, newest first. Reads are not recorded. Entries are kept 30 days.
-        </Body>
       </header>
       <div className="flex flex-wrap items-end gap-4">
         <CutTextField label="Who" value={user} onChange={setUser} placeholder="owner" className="max-w-xs" />
@@ -49,7 +46,7 @@ function AuditPage() {
         <AuditReading />
       ) : events.length === 0 ? (
         <Body size="medium" component="p" colorRole="on-surface-variant" data-audit-none>
-          No writes in this time.
+          No writes
         </Body>
       ) : (
         <AuditTable

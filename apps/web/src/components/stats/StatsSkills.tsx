@@ -162,7 +162,7 @@ function NeverLoaded({ rows, range }: { rows: readonly SkillRow[]; range: StatsR
         </ul>
         {listed > 0 && (
           <Body size="small" className="m-0 text-on-surface-variant">
-            Their descriptions add about {listed} tokens to every step's skill list.
+            Their descriptions cost {listed} tokens a step.
             {was.length > 0 &&
               ` ${was.map((row) => `${row.skill} was loaded ${row.before?.loaded} times ${RANGE_WORDS[range].before}`).join(', ')}.`}
           </Body>
@@ -204,7 +204,7 @@ function Rules({ rows }: { rows: readonly SkillRow[] }) {
             Rules
           </Label>
           <Body size="small" className="m-0 text-on-surface-variant">
-            the lines a skill says to keep, checked in each try
+            kept or broken, each try
           </Body>
         </div>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -269,7 +269,7 @@ function SkillPanel({
 /** What the tab draws while its read is out, in the shape of what is coming. */
 function SkillsReading() {
   return (
-    <Reading label="Reading this factory's skill stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading skills…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid min-w-0 gap-6">
         <Skeleton className="h-96" />
         <Skeleton className="h-40" />
@@ -305,7 +305,7 @@ export function StatsSkills({ factory, range, span, row }: StatsTabProps) {
   if (rows.length === 0)
     return (
       <Body data-stats-skills size="small" className="m-0 text-on-surface-variant">
-        No skill was offered or loaded {RANGE_WORDS[range].now}.
+        No skills {RANGE_WORDS[range].now}.
       </Body>
     );
   return (
@@ -317,12 +317,12 @@ export function StatsSkills({ factory, range, span, row }: StatsTabProps) {
               Skills
             </Label>
             <Body size="small" className="m-0 text-on-surface-variant">
-              {rows.length} skills offered to this factory's steps · tick: {RANGE_WORDS[range].before}
+              {rows.length} offered · tick: {RANGE_WORDS[range].before}
             </Body>
           </div>
           {selected === undefined ? (
             <Body size="small" className="m-0 text-on-surface-variant">
-              No skill was loaded {RANGE_WORDS[range].now}.
+              None loaded {RANGE_WORDS[range].now}.
             </Body>
           ) : (
             <SkillsTable rows={loaded} selected={selected.skill} factory={factory} range={range} froms={froms} />

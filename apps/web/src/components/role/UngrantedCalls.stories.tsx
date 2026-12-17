@@ -96,7 +96,7 @@ export const CreateRole: Story = {
     taken.length = 0;
     const row = canvasElement.querySelector<HTMLElement>('[data-offer="create"]')!;
     await expect(row.querySelector('[data-offer-words]')).toHaveTextContent(`in ${FACTORY}`);
-    await userEvent.click(within(row).getByRole('button', { name: 'Grant in a new role' }));
+    await userEvent.click(within(row).getByRole('button', { name: 'New role' }));
     await waitFor(() => expect(taken).toHaveLength(2));
     await expect(taken.map((t) => t.at)).toEqual([
       `/api/namespaces/${FACTORY}/roles/build.plan`,
@@ -120,7 +120,7 @@ export const CreateStoreWide: Story = {
     taken.length = 0;
     const row = canvasElement.querySelector<HTMLElement>('[data-offer="create"]')!;
     await expect(row.querySelector('[data-offer-words]')).toHaveTextContent('in every factory');
-    await userEvent.click(within(row).getByRole('button', { name: 'Grant in a new role' }));
+    await userEvent.click(within(row).getByRole('button', { name: 'New role' }));
     await waitFor(() => expect(taken).toHaveLength(2));
     await expect(taken.map((t) => t.at)).toEqual(['/api/clusterroles/ops', '/api/clusterrolebindings/ops']);
     atRest();
@@ -195,10 +195,10 @@ export const OtherFactory: Story = {
   },
 };
 
-/** No call was refused for want of a role. */
+/** No noted calls. */
 export const None: Story = {
   args: { rows: [], bindings: FACTORY_BINDINGS.length === 0 ? [] : HELD_BINDINGS },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-ungranted-none]')).toHaveTextContent('No call');
+    await expect(canvasElement.querySelector('[data-ungranted-none]')).toHaveTextContent('No noted calls');
   },
 };

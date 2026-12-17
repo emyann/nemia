@@ -126,8 +126,8 @@ export function QuotaMeter({ row, label }: { row: OverviewRead['quota'][number];
         </Body>
       </div>
       <RuleBar value={row.latest} axis={100} reach={row.peak} />
-      <Body size="small" className="m-0 text-on-surface-variant">
-        Peaked at {row.peak}%: past it, runs wait for a slot.
+      <Body size="small" className="m-0 text-on-surface-variant" title="Past the limit, runs wait for a slot.">
+        Peak {row.peak}%
       </Body>
     </div>
   );

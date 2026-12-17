@@ -1,6 +1,7 @@
 /**
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
- * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, judged by the roles as any write is, and a write by
+ * `RoleBinding` and `ClusterRoleBinding`; write one whole (or, dry-run, check the write and write nothing)
+ * and remove one, judged by the roles as any write is, and a write by
  * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`). A
  * Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
  * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
@@ -110,7 +111,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
           );
         return serving.object(record, revisions);
       }),
-    put: (caller: ProposalCaller, namespace: string | null, name: string, spec: Spec) =>
+    put: (caller: ProposalCaller, namespace: string | null, name: string, spec: Spec, dryRun: boolean) =>
       Effect.gen(function* () {
         if (builtinNamed(name))
           return yield* Effect.fail(
@@ -121,14 +122,10 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
           );
         const door = yield* RoleDoor;
         yield* objectJudged(grantCallerOf(caller), yield* serving.granted(door, namespace, name, spec), serving.kind, name);
-        const written = yield* serving.collection(door).write({
-          namespace,
-          name,
-          since: new Date().toISOString(),
-          spec,
-          origin: 'user',
-        });
-        return serving.object(written, yield* at);
+        const record = { namespace, name, since: new Date().toISOString(), spec, origin: 'user' } as const;
+        const collection = serving.collection(door);
+        const kept = dryRun ? yield* collection.check(record) : yield* collection.write(record);
+        return serving.object(kept, yield* at);
       }),
     remove: (namespace: string | null, name: string) =>
       Effect.gen(function* () {
@@ -275,8 +272,10 @@ export const roleGet = (factory: string, name: string) => roles.get(factory, nam
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
+ * @param dryRun Whether to run every check and write nothing: the answer is the object as it would be written.
  */
-export const rolePut = (caller: ProposalCaller, factory: string, name: string, spec: RoleSpec) => roles.put(caller, factory, name, spec);
+export const rolePut = (caller: ProposalCaller, factory: string, name: string, spec: RoleSpec, dryRun = false) =>
+  roles.put(caller, factory, name, spec, dryRun);
 
 /**
  * The role `name` of `factory` removed by `caller`: the object removed.
@@ -299,8 +298,10 @@ export const clusterRoleGet = (name: string) => clusterRoles.get(null, name);
  * @param caller Who asks: judged by the roles and the escalation rule.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
+ * @param dryRun Whether to run every check and write nothing: the answer is the object as it would be written.
  */
-export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleSpec) => clusterRoles.put(caller, null, name, spec);
+export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleSpec, dryRun = false) =>
+  clusterRoles.put(caller, null, name, spec, dryRun);
 
 /**
  * The store-wide role `name` removed by `caller`; a built-in name is refused.
@@ -327,9 +328,10 @@ export const roleBindingGet = (factory: string, name: string) => bindings.get(fa
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
+ * @param dryRun Whether to run every check and write nothing: the answer is the object as it would be written.
  */
-export const roleBindingPut = (caller: ProposalCaller, factory: string, name: string, spec: RoleBindingSpec) =>
-  bindings.put(caller, factory, name, spec);
+export const roleBindingPut = (caller: ProposalCaller, factory: string, name: string, spec: RoleBindingSpec, dryRun = false) =>
+  bindings.put(caller, factory, name, spec, dryRun);
 
 /**
  * The role binding `name` of `factory` removed by `caller`.
@@ -352,9 +354,10 @@ export const clusterRoleBindingGet = (name: string) => clusterBindings.get(null,
  * @param caller Who asks: judged by the roles and the escalation rule.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
+ * @param dryRun Whether to run every check and write nothing: the answer is the object as it would be written.
  */
-export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec: ClusterRoleBindingSpec) =>
-  clusterBindings.put(caller, null, name, spec);
+export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec: ClusterRoleBindingSpec, dryRun = false) =>
+  clusterBindings.put(caller, null, name, spec, dryRun);
 
 /**
  * The store-wide role binding `name` removed by `caller`.

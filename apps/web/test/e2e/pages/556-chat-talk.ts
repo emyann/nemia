@@ -58,7 +58,7 @@ async function expectWorking(panel: ReturnType<typeof chatPanelOf>) {
   );
   const field = panel.locator('[data-chat-composer] textarea');
   const placeholder = await field.getAttribute('placeholder');
-  if (placeholder !== 'She is answering. Write the next one, or stop her')
+  if (placeholder !== 'Write the next one, or stop her')
     throw new Refused(`the composer asks for the next message, or the stop, while she answers — it says ${placeholder}`);
   if (await field.isDisabled()) throw new Refused('and it takes it: a message written while she answers waits in her outbox');
 }

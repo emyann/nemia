@@ -1,0 +1,97 @@
+/**
+ * A factory's Workflow saved as one call (`saveProgram`): the change is filed as a proposal and approved by its caller together, so a
+ * save refused by any judgement leaves no open proposal behind, and one that goes on leaves an applied proposal that records it, with who
+ * approved it. Every judgement runs before the first write: the proposal's own (`proposalMade`: the caller may propose there, the spec,
+ * the check of each step by the Workflow door's dry-run write, the version read still the one served) and the caller's approval of that
+ * exact proposal (`approvalJudged`). Only then is the proposal made, approved and applied, the Proposal door writing each phase. And
+ * whether a caller's save would be approved by the caller (`saveApprovedFor`), judged by the same approval, so a read and a save agree.
+ */
+import { Effect } from 'effect';
+import { API_VERSION, PROPOSAL_OFFERS } from 'objects';
+import { Conflict, Forbidden } from '../refusal/refusal.ts';
+import { approvalJudged, approvedApplied } from '../approval/approve.verb.ts';
+import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
+import { proposedByOf, proposalMade } from './propose.verb.ts';
+import type { ProposalPlace } from './current.verb.ts';
+import type { ProposalCaller } from '../caller/index.ts';
+
+/**
+ * `approvalJudged` of a save, its refusal worded for a save: nothing was filed, and the way on is a proposal another approves.
+ * @param caller Who saves, and approves.
+ * @param made The proposal the save would file.
+ * @param place Where the caller's standing is read.
+ */
+const saveApproved = (caller: ProposalCaller, made: ProposalMade, place: ProposalPlace) =>
+  approvalJudged(caller, made, true, place).pipe(
+    Effect.mapError((err) =>
+      err._tag === 'Forbidden'
+        ? new Forbidden({
+            details: err.details,
+            message: `this caller cannot approve its own save, so nothing was filed: propose the change for another to approve, nemia propose -f <file> -n ${made.metadata.namespace ?? ''}, or bind this caller a role that grants create on proposals/approve and update on the workflow.`,
+          })
+        : err,
+    ),
+  );
+
+/**
+ * The Workflow save `body` of `caller` in the factory `factory`, filed, approved by the caller and applied in one call: the
+ * proposal, applied and holding who approved it. Judged whole first, so a refusal files nothing: as `proposeProgram` refuses the
+ * proposal, a caller that may not approve it (`Forbidden`, with the approval's reason). Where `dryRun`, every judgement is made and
+ * nothing is written: the answer is the proposal as it would be filed.
+ * @param caller Who saves: a user, or an agent (whose own agent's proposal it never approves).
+ * @param factory The factory whose workflow is saved.
+ * @param body The proposal as `proposeProgram` takes it: the Workflow object and a title.
+ * @param place Where the definitions are read, judged and written.
+ * @param dryRun Whether to judge only, writing nothing.
+ */
+export const saveProgram = Effect.fn('saveProgram')(function* (
+  caller: ProposalCaller,
+  factory: string,
+  body: unknown,
+  place: ProposalPlace,
+  dryRun: boolean,
+) {
+  const made = yield* proposalMade(caller, factory, body, place, true);
+  const approvedBy = yield* saveApproved(caller, made, place);
+  if (dryRun) return made;
+  const waiting = yield* (yield* ProposalDoor).proposals.create(made);
+  const applied = yield* approvedApplied(waiting, approvedBy, place);
+  if (!PROPOSAL_OFFERS[applied.status.phase].undo)
+    return yield* Effect.fail(
+      new Conflict({
+        details: { kind: 'Proposal', name: applied.metadata.name },
+        message: `the save was filed as ${applied.metadata.name} and approved, and was not applied: ${applied.status.message ?? 'read it'} (nemia get proposal ${applied.metadata.name} -n ${factory}).`,
+      }),
+    );
+  return applied;
+});
+
+/**
+ * Whether the save of the workflow `workflow` of `factory` by `caller` would be approved by the caller: the approval of a change that
+ * updates it and grants nothing, judged as `saveProgram` judges it, from the same standing. False where a role does not grant it, for an
+ * agent always (it never approves its own agent's proposal), and where the caller may not propose in the factory.
+ * @param caller Who would save.
+ * @param factory The factory the workflow is in.
+ * @param workflow The workflow's name.
+ * @param place Where the caller's standing is read.
+ */
+export const saveApprovedFor = Effect.fn('saveApprovedFor')(function* (
+  caller: ProposalCaller,
+  factory: string,
+  workflow: string,
+  place: ProposalPlace,
+) {
+  const made: ProposalMade = {
+    apiVersion: API_VERSION,
+    kind: 'Proposal',
+    metadata: { name: '', namespace: factory, creationTimestamp: '', resourceVersion: '' },
+    spec: { objects: [{ kind: 'Workflow', metadata: { name: workflow }, verb: 'update' }], title: `Save ${workflow}` },
+    status: {
+      proposedBy: proposedByOf(caller),
+      changes: [{ resource: 'workflows', name: workflow, verb: 'update', access: 'same' }],
+      widens: false,
+    },
+  };
+  const verdict = yield* Effect.result(approvalJudged(caller, made, true, place));
+  return verdict._tag === 'Success';
+});

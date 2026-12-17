@@ -4,7 +4,7 @@
  * changed Run, which the api writes no way (`nemia explain`), an `apiVersion` other than `nemia/v1`, and a list's objects, which lack
  * their files (`nemia get <resource> <name> -o yaml`).
  */
-import { cardText, keepSteps, plantRun } from 'agent-orchestrator/testing';
+import { cardText, keepSteps, plantFactory, plantRun } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,6 +12,18 @@ import path from 'node:path';
 import { servedStore, write } from './served.ts';
 
 const store = await servedStore('nemia-cli-apply-', (root) => {
+  plantFactory(
+    root,
+    'treed',
+    JSON.stringify({
+      volumes: [{ path: path.join(root, 'treed-repo'), readOnly: false }],
+      template: { source: '/t/team', version: '0.1.0', params: {} },
+    }),
+  );
+  const tree = path.join(root, 'factories', 'treed', 'tree');
+  write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
+  write(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
+  write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
   write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nlabels:\n  team: core\n---\nCache the views.\n');
   plantRun(
     root,
@@ -51,6 +63,17 @@ test('a Workflow of yours, in default: created, then unchanged, then configured 
   assert.match(read.out, /body: Build it twice\./, 'the edit was written');
   const back = await store.nemia(['apply', '-f', '-'], read.out);
   assert.equal(back.out, 'workflows/tidy unchanged\n', '`get -o yaml` reads back as unchanged');
+});
+
+test("a factory's own Workflow is saved: configured, and the proposal it was recorded as is named", async () => {
+  const read = await store.nemia(['get', 'workflow', 'dev', '-n', 'treed', '-o', 'yaml']);
+  assert.equal(read.code, 0, read.err);
+  const changed = read.out.replace('Plan the change.', 'Plan the change twice.');
+  assert.notEqual(changed, read.out);
+  const saved = await store.nemia(['apply', '-f', '-', '-n', 'treed'], changed);
+  assert.equal(saved.code, 0, saved.err);
+  assert.match(saved.out, /^workflows\/dev configured \(proposal [a-z0-9-]+\)\n$/);
+  assert.match(fs.readFileSync(path.join(store.root, 'factories', 'treed', 'tree', 'workflows', 'dev', 'plan.md'), 'utf8'), /twice/);
 });
 
 test('a Card with a new spec.from is configured: written whole through its update', async () => {

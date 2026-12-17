@@ -110,7 +110,7 @@ export const EmptyStore: Story = {
   args: { factories: [factoryView(DEFAULT_NAMESPACE, true)], open: openRuns(0) },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(page.getByText('No factory yet')).toBeVisible();
+    await expect(page.getByText('No factories')).toBeVisible();
     await expect(canvasElement.querySelector('code')?.textContent).toBe(yourStore.fileFactory);
     await expect(canvasElement.querySelectorAll('li[data-home-factory]')).toHaveLength(0);
     await expect(canvasElement.querySelector('[data-nemia-turn-on]')).toBeNull();

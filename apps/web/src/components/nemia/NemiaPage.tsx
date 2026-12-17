@@ -14,8 +14,8 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * Nemia's own page, the store's own agent: while no binding names her, Turn Nemia on (the factories she works in and her role there); then
- * the bindings that name her, her rules for Admin, her session's state, how to reach it, what her sessions cost and what a person allowed
- * her, then her memory, read-only. Each factory's bindings are in that factory's settings. A refusal is shown in the api's words.
+ * the bindings that name her, her Admin rules, her session's state, how to reach it, what her sessions cost (Spent) and what a person
+ * allowed her (Allowed), then her memory, read-only. Each factory's bindings are in that factory's settings. A refusal is shown as said.
  */
 export function NemiaPage() {
   const { data, error } = useQuery(nemiaQuery);
@@ -29,11 +29,12 @@ export function NemiaPage() {
           <SessionPart nemia={data} />
           <ReachPart reach={data.reach} bridge={data.bridge} />
           <SpendPart nemia={data} />
+          <AllowedPart nemia={data} />
         </>
       ) : error instanceof Error ? (
         <ReadTrouble what="where she is" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading where she is…" className="flex flex-col gap-4">
+        <Reading label="Reading Nemia…" className="flex flex-col gap-4">
           {[0, 1, 2].map((at) => (
             <div key={at} className="flex flex-col gap-2 border-t pt-4">
               <Skeleton className="h-5 w-36" />
@@ -48,10 +49,15 @@ export function NemiaPage() {
 }
 
 /** One part of the page, under its heading. */
-function Part({ heading, children, ...data }: { heading: string; children: ReactNode } & Record<`data-${string}`, string | boolean>) {
+function Part({
+  heading,
+  hint,
+  children,
+  ...data
+}: { heading: string; hint?: string; children: ReactNode } & Record<`data-${string}`, string | boolean>) {
   return (
     <div {...data} className="flex flex-col gap-2 border-t pt-4">
-      <Title size="small" component="h2">
+      <Title size="small" component="h2" title={hint}>
         {heading}
       </Title>
       {children}
@@ -66,7 +72,7 @@ function Part({ heading, children, ...data }: { heading: string; children: React
  */
 function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
   return (
-    <Part heading="Her bindings" data-nemia-bindings={nemia.bindings.length}>
+    <Part heading="Bindings" data-nemia-bindings={nemia.bindings.length}>
       {nemia.bindings.length ? (
         <ul className="flex flex-col gap-2">
           {nemia.bindings.map((b) => (
@@ -97,8 +103,8 @@ function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
           ))}
         </ul>
       ) : (
-        <Body size="small" colorRole="on-surface-variant">
-          No binding names her: she operates no factory. A message in her chat still starts her, and she rests after 15 quiet minutes.
+        <Body size="small" colorRole="on-surface-variant" title="Her chat wakes her; she rests after 15 idle minutes.">
+          No bindings
         </Body>
       )}
       <TrustLine untrusted={nemia.untrusted} />
@@ -113,7 +119,7 @@ function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
 function SessionPart({ nemia }: { nemia: NemiaStatus }) {
   const row = NEMIA_STATE_WORDS[nemia.state];
   return (
-    <Part heading="Her session" data-nemia-session data-state={nemia.state}>
+    <Part heading="Session" data-nemia-session data-state={nemia.state}>
       <span title={nemia.unkept?.message ?? row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
         <CutTag>
           <MeaningTag hue={row.hue} form="container" className="uppercase">
@@ -142,11 +148,6 @@ function SessionPart({ nemia }: { nemia: NemiaStatus }) {
           </span>
         </Body>
       )}
-      {row.restart && (
-        <Body size="small" colorRole="on-surface-variant" data-nemia-restart>
-          Her next message in her chat starts a fresh session.
-        </Body>
-      )}
     </Part>
   );
 }
@@ -160,7 +161,7 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
   const [command, ...lines] = reach;
   const rest = bridge === null ? lines : lines.slice(0, -1);
   return (
-    <Part heading="Reach her" data-nemia-reach>
+    <Part heading="Reach" data-nemia-reach>
       <div className="flex max-w-full items-center gap-1 self-start border bg-surface-container-highest/40 px-2 py-1">
         <Body size="small" component="span" className="min-w-0">
           <code data-nemia-attach className="font-mono break-all">
@@ -183,30 +184,32 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
   );
 }
 
-/** What her ended sessions cost, once one is filed, and the allow rules a person gave her at a prompt, beyond what is built in. */
+/** What her ended sessions cost, once one is filed. */
 function SpendPart({ nemia }: { nemia: NemiaStatus }) {
-  if (nemia.spend === null && !nemia.allows.length) return null;
+  if (nemia.spend === null) return null;
   return (
-    <Part heading="What she spent and was allowed">
-      {nemia.spend !== null && (
-        <Body size="medium" data-nemia-spend>
-          {spendWords(nemia.spend)}
-        </Body>
-      )}
-      {nemia.allows.length > 0 && (
-        <div data-nemia-allows className="flex flex-col gap-1">
-          <Body size="small" colorRole="on-surface-variant">
-            Allowed at a prompt, beyond what is built in (her folder's local settings):
-          </Body>
-          <span className="flex flex-wrap gap-1">
-            {nemia.allows.map((rule) => (
-              <Body size="small" component="span" key={rule}>
-                <code className="bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
-              </Body>
-            ))}
-          </span>
-        </div>
-      )}
+    <Part heading="Spent">
+      <Body size="medium" data-nemia-spend title="Her open session counts once it ends.">
+        {spendWords(nemia.spend)}
+      </Body>
+    </Part>
+  );
+}
+
+/** The allow rules a person gave her at a prompt, beyond what is built in. */
+function AllowedPart({ nemia }: { nemia: NemiaStatus }) {
+  if (!nemia.allows.length) return null;
+  return (
+    <Part heading="Allowed" hint="Allowed at a prompt, in her folder's local settings.">
+      <div data-nemia-allows className="flex flex-col gap-1">
+        <span className="flex flex-wrap gap-1">
+          {nemia.allows.map((rule) => (
+            <Body size="small" component="span" key={rule}>
+              <code className="bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
+            </Body>
+          ))}
+        </span>
+      </div>
     </Part>
   );
 }
@@ -215,7 +218,7 @@ function SpendPart({ nemia }: { nemia: NemiaStatus }) {
 function MemoryPart() {
   const { data, error } = useQuery(nemiaMemoryQuery);
   return (
-    <Part heading="Her memory" data-nemia-memory>
+    <Part heading="Memory" data-nemia-memory>
       {data ? (
         data.facts.length ? (
           <ul className="flex flex-col gap-1">
@@ -227,13 +230,13 @@ function MemoryPart() {
           </ul>
         ) : (
           <Body size="medium" colorRole="on-surface-variant" data-nemia-no-facts>
-            She keeps no facts yet.
+            No facts
           </Body>
         )
       ) : error instanceof Error ? (
         <ReadTrouble what="her memory" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading her memory…">
+        <Reading label="Reading memory…">
           <ReadingLines widths={['w-40', 'w-32', 'w-48']} className="font-mono" />
         </Reading>
       )}
@@ -268,7 +271,7 @@ function FactText({ name }: { name: string }) {
     );
   if (error instanceof Error) return <ReadTrouble what="this fact" error={error} className="mt-1 text-on-surface-variant" />;
   return (
-    <Reading label="Reading the fact…" className="mt-1 border px-3 py-2">
+    <Reading label="Reading fact…" className="mt-1 border px-3 py-2">
       <ReadingLines widths={['w-full', 'w-3/4']} className="font-mono" />
     </Reading>
   );

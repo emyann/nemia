@@ -84,11 +84,21 @@ test('a package with tests beside its code names both its tsconfigs in src/tscon
     const file = path.join(dir, 'src', 'tsconfig.json');
     assert.ok(
       fs.existsSync(file),
-      `${path.relative(REPO, file)} is missing: write it with "files": [] and a reference to ".." and "../test"`,
+      `${path.relative(REPO, file)} is missing: write it extending "../tsconfig.json", with "files": [], "include": [] and a reference to ".." and "../test"`,
     );
-    const solution = JSON.parse(fs.readFileSync(file, 'utf8')) as { files?: string[]; include?: string[]; references?: { path: string }[] };
+    const solution = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      extends?: string;
+      files?: string[];
+      include?: string[];
+      references?: { path: string }[];
+    };
+    assert.equal(
+      solution.extends,
+      '../tsconfig.json',
+      `${path.relative(REPO, file)} takes the package's options, which tsverify reads off a source's nearest tsconfig`,
+    );
     assert.deepEqual(solution.files, [], `${path.relative(REPO, file)} holds no file of its own`);
-    assert.equal(solution.include, undefined, `${path.relative(REPO, file)} holds no file of its own`);
+    assert.deepEqual(solution.include, [], `${path.relative(REPO, file)} holds no file of its own, not even the include it extends`);
     assert.deepEqual(
       (solution.references ?? []).map((r) => path.resolve(path.dirname(file), r.path)).sort(),
       [dir, path.join(dir, 'test')].sort(),

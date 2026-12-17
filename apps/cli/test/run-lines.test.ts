@@ -53,3 +53,14 @@ test('the same step and waitingFor at Running says its message as it is', () => 
   assert.ok(stepLine(run).includes('working'), stepLine(run));
   assert.ok(!stepLine(run).includes('needs-human'), stepLine(run));
 });
+
+test('a step whose current try signed off is followed by its sign-off line; one with none prints no such line', () => {
+  const asked = { showLabels: false, columns: [] } as never;
+  const signed = runLines(runWith({ message: 'done', current: { summary: 'Cut the cache' } }), asked);
+  const at = signed.findIndex((line) => line.includes('build'));
+  assert.equal(signed[at + 1]?.trim(), 'Cut the cache');
+  assert.equal(signed[at + 1]?.indexOf('Cut'), signed[at]?.indexOf('done'), 'it starts under the step word');
+  for (const current of [null, { summary: null }]) {
+    assert.equal(runLines(runWith({ message: 'done', current }), asked).length, 2, 'the head and the step, nothing more');
+  }
+});

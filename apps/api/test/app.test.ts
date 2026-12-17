@@ -682,7 +682,15 @@ describe("a store's runs read on the list and on a run's page: each summarized w
     assert.deepEqual(stepOf(run, 'implement'), {
       name: 'implement',
       status: 'blocked',
-      current: { try: 1, round: 1, phase: 'waiting', reason: 'AwaitingAnswer', outcome: 'blocked', verdict: null },
+      current: {
+        try: 1,
+        round: 1,
+        phase: 'waiting',
+        reason: 'AwaitingAnswer',
+        outcome: 'blocked',
+        summary: blockedCloseout.summary,
+        verdict: null,
+      },
       /** The engine's record, not the folder's words: this journal was written with none of them. */
       filed: filedBare,
       workspace: '/code/app/.wt/r-2/implement',
@@ -776,7 +784,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
     assert.deepEqual(stepOf(run, 'review'), {
       name: 'review',
       status: 'pending',
-      current: { try: 1, round: 1, phase: 'pending', reason: 'Pending', outcome: null, verdict: null },
+      current: { try: 1, round: 1, phase: 'pending', reason: 'Pending', outcome: null, summary: null, verdict: null },
       /** Not filed: the engine has filed it with nothing yet. */
       filed: null,
       workspace: null,

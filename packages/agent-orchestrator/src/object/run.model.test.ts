@@ -115,6 +115,7 @@ const current: TryShort = {
   phase: 'waiting',
   reason: 'OverBudget',
   outcome: 'done',
+  summary: 'Cut the cache',
   verdict: { result: 'passed', exit: 0 },
 };
 

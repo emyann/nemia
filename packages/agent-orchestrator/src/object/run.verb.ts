@@ -77,6 +77,7 @@ export const tryShort = (t: StepTry) => ({
   phase: t.phase,
   reason: t.reason,
   outcome: t.closeout?.outcome ?? null,
+  summary: t.closeout?.summary ?? null,
   verdict: t.check?.verdict ?? null,
 });
 

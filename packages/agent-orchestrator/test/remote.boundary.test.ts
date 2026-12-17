@@ -39,6 +39,7 @@ import { builtinGitPlace } from '../src/place/builtin.store.ts';
 import { PRECEDENCE } from '../src/run.ts';
 import { SAY } from '../src/say/commands.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { refusedFor } from './assessed.ts';
 
 const ROOT = scratch('wf-remote-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined, WF_MAX_CONCURRENT: '10' };
@@ -310,8 +311,7 @@ describe(
         ] as const)
           await assert.rejects(
             stage.runWith(e, retryRun(id, 'ask', asked)),
-            (err: Error & { exitCode?: number }) =>
-              err.exitCode === 2 && err.message.startsWith(`\`${flag}\` `) && err.message.includes(`nemia retry ${id} ask`),
+            refusedFor('Conflict', 'FieldValueInvalid', { kind: 'Run', name: id, field: flag === '--model haiku' ? 'payload.model' : 'payload.budget' }),
             `nemia retry ${flag} is refused on a remote step, asking a try without it`,
           );
         const again = await stage.runWith(e, retryRun(id, 'ask', { mode: 'fresh' }));
@@ -522,7 +522,7 @@ describe(
           const runs = runIds(ROOT).length;
           await assert.rejects(
             start(REMOTE),
-            (err: Error & { exitCode?: number }) => err.exitCode === 2 && (why === undefined || why.test(err.message)),
+            refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Workflow', name: 'remote' }),
             "nemia start of a step on the agent is refused, in the file's words",
           );
           assert.equal(runIds(ROOT).length, runs, 'no run was written');

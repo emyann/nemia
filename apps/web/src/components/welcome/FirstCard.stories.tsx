@@ -48,9 +48,9 @@ export const Estimate: Story = {
     await expect(start).toBeDisabled();
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     await expect(within(page).getByRole('textbox', { name: 'Your card' })).toHaveValue(
-      'Add one line at the top of the README saying what this repository is for. Change nothing else.',
+      'Add a one-line summary atop the README. Change nothing else.',
     );
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'));
+    await waitFor(() => expect(start).toHaveAccessibleName('Start'));
     await expect(start).toBeEnabled();
     filed.length = 0;
     await userEvent.click(start);
@@ -84,7 +84,7 @@ export const NoQuick: Story = {
     const page = await loaded(canvasElement, 'estimate');
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'), { timeout: 5000 });
+    await waitFor(() => expect(start).toHaveAccessibleName('Start'), { timeout: 5000 });
     filed.length = 0;
     await userEvent.click(start);
     await waitFor(() => expect(filed.map((w) => w.route)).toEqual(['POST cards', 'POST start']));
@@ -102,7 +102,7 @@ export const Refused: Story = {
     const page = await loaded(canvasElement);
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'));
+    await waitFor(() => expect(start).toHaveAccessibleName('Start'));
     await expect(start).toBeEnabled();
     await userEvent.click(start);
     await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));

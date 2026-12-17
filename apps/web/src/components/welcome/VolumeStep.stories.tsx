@@ -234,7 +234,7 @@ export const AgainFromSettings: Story = {
     const page = await loaded(canvasElement, 'choose');
     await choose(page, 'folder', userEvent);
     await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
-    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Back' })).toBeEnabled();
   },
 };
 

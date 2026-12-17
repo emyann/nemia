@@ -1,6 +1,6 @@
 ---
 kind: command
-after: review
+consumes: [findings]
 place: git
 memoryRequest: ${{ settings.lightMemoryRequest }}
 run: |-

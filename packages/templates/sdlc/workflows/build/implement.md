@@ -1,6 +1,8 @@
 ---
 kind: step
 consumes: spec
+produces: change
+output: implement.schema.json
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k
@@ -35,7 +37,7 @@ proves it, a few paragraphs, amended as the rounds go. Then, through the server 
 2. where none is open, `create_pull_request` with `owner`, `repo`, `head`, `base`, a `title` (the card's line) and the `body`, never `draft`;
 3. where one is open, `update_pull_request` with `owner`, `repo`, `pullNumber`, the `title` and the `body`.
 
-Name its address in your `artifacts` as a value, `{"name": "pull request", "value": "<the url>"}`. You label nothing: your check sets the
+Name its address in your `artifacts` as a value, `{"name": "pull request", "value": "<the url>"}`, and in your closeout's `pullRequest`, which review is handed. You label nothing: your check sets the
 labels the factory's rules give the run's labels (`${{ settings.pullRequestLabels }}`), each round, and refuses a draft, another base,
 two open pull requests, or a head that is not your commit, however the pull request was opened.
 
@@ -62,7 +64,7 @@ logs): the check re-runs what it re-runs.
 
 ${{ else }}
 
-This factory has no remote: nothing is pushed and no pull request is opened, and you open none. Your check runs `probe.ts`,
+This factory has no remote: nothing is pushed and no pull request is opened, and you open none, and your closeout's `pullRequest` is null. Your check runs `probe.ts`,
 `parts.ts` and the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), then the repository's local check (`${{ settings.localCheck }}`) on this round's tree, from the workspace's root, and nothing else: a refusal
 of it comes back to you with the end of its output (*When your check refuses*, below). That command is the only judge of the change before it
 lands, and the landing runs it again, on the base with your branch merged into it, before the merge is committed.

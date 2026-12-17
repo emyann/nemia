@@ -1,6 +1,7 @@
 ---
 kind: step
-after: implement
+consumes: [change]
+produces: findings
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 12
@@ -11,7 +12,7 @@ rounds: 2
 Judge what was asked and what the diff does. This is a quick run: **no spec was written**, so what was asked is the card itself, as
 your brief gives it, and nothing else. The implement step left its whole closeout in its folder's `closeout.json`: its summary and body
 are its own account, to check against the change, and its `plan` — what it said would change, where, and what would prove it, written
-before the work — is a declared field you read there. A change that is not the card's is a finding; so is a plan the work went past
+before the work — is handed you in your brief, under `## From implement`, with its `pullRequest`. A change that is not the card's is a finding; so is a plan the work went past
 without saying so.
 
 **Whether a person reads the change after you is not in your brief**: the run's gates are told to the steps before them, and a gate
@@ -40,7 +41,7 @@ its settings allow you, and its tests only
 where a finding needs a run to stand on; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on
 the commit implement pushed, and its verdict is in the check you are handed.
 
-**Read the pull request and its checks**, read-only, by the address implement named in its `artifacts` as a value: `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
+**Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
 the commit you are reviewing. You open, edit, merge and close none: those are refused you.
 
 ${{ else }}

@@ -9,12 +9,12 @@ import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contra
 /**
  * One edge of a run's graph, as the list and the run page draw it. `after`: `to` waits on `from`. `loop`: `from` is the looping step, and
  * `to` the step a round runs again — the one edge that points backwards — with `rounds`, how many rounds the loop may run, the first
- * included. `route`: `from` is a condition and `to` a node that `route` starts, one edge per route it names, in place of
- * the `after` edge between them.
+ * included, and `thing`, the handoff a round gives `to` (the looping step's `produces:`), where it makes one. `route`: `from` is a
+ * condition and `to` a node that `route` starts, one edge per route it names, in place of the `after` edge between them.
  */
 export type GraphEdge =
   | { from: string; to: string; kind: Extract<EdgeKind, 'after'> }
-  | { from: string; to: string; kind: Extract<EdgeKind, 'loop'>; rounds: number }
+  | { from: string; to: string; kind: Extract<EdgeKind, 'loop'>; rounds: number; thing?: string }
   | { from: string; to: string; kind: Extract<EdgeKind, 'route'>; route: string };
 
 export type { GraphNode } from 'objects';
@@ -72,6 +72,16 @@ const consumedBy = (step: GraphStep) =>
     ...(step.route?.kind === 'table' && step.route.from !== undefined ? [thingOf(step.route.from)] : []),
   ]);
 
+/** The loop edge of a looping step back to `to`, its rounds and the handoff it produces for the next round. */
+const loopEdge = (step: GraphStep, to: string) =>
+  ({
+    from: step.name,
+    to,
+    kind: 'loop',
+    rounds: step.rounds ?? DEFAULT_ROUNDS,
+    ...(step.produces !== undefined ? { thing: step.produces } : {}),
+  }) satisfies GraphEdge;
+
 /**
  * The graph of a run's steps, once, for every client to draw: so none derives it from `after` on its own, and a step the
  * api could not read a spec for is not taken for a root.
@@ -99,7 +109,7 @@ export function inputGraphOf(steps: readonly GraphStep[]) {
       if (from !== undefined && from !== step.name) edges.push({ from, to: step.name, kind: 'consumes', thing });
     }
     if (step.loop && names.has(step.loop) && step.loop !== step.name) {
-      edges.push({ from: step.name, to: step.loop, kind: 'loop', rounds: step.rounds ?? DEFAULT_ROUNDS });
+      edges.push(loopEdge(step, step.loop));
     }
   }
   return { roots, edges, nodes: steps.map(nodeOf) } satisfies ObjectGraph;

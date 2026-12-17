@@ -1111,3 +1111,29 @@ test('a parts field is drawn as the ordered list of its parts, each with the par
   const odd = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: 'none', given: true }));
   assert.doesNotMatch(odd, /data-parts/);
 });
+
+test('the Decide section with no command says a run in flight may yet offer some, and a finished run that nothing is left to decide', () => {
+  const decision: Decidable = {
+    standings: [],
+    touched: [],
+    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
+    sensitive: [],
+    used: {},
+    total: UNMEASURED,
+    cost: null,
+    overBudget: null,
+    skills: [],
+    unloaded: null,
+    collisions: null,
+    commands: [],
+    awaiting: null,
+  };
+  const run = { place: 'git', work: null, status: 'succeeded', moving: false } as const;
+  const finished = renderToStaticMarkup(createElement(DecideSection, { runId: 'r-1', decision, run }));
+  assert.match(finished, /data-no-commands="finished"/);
+  assert.doesNotMatch(finished, /still moving/, 'a finished run never says it is still moving');
+  const moving = renderToStaticMarkup(
+    createElement(DecideSection, { runId: 'r-1', decision, run: { ...run, status: 'running', moving: true } }),
+  );
+  assert.match(moving, /data-no-commands="moving"/);
+});

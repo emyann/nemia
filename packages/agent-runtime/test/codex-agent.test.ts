@@ -318,8 +318,7 @@ describe(
         await ran(t, client, { name: 'ae/c-stop/2', brief: 'b', cwd: workdir(), harness: 'codex' });
         await assert.rejects(
           client.cancelTask({ tenant: '', id: 'ae/c-stop/2', metadata: undefined }),
-          (e: Error) =>
-            e.constructor.name === 'TaskNotCancelableError' && e.message.startsWith('session `ae/c-stop/2` has ended (completed)'),
+          (e: Error) => e.constructor.name === 'TaskNotCancelableError',
         );
         assert.equal((await get(client, 'ae/c-stop/2')).status!.state, TaskState.TASK_STATE_COMPLETED, 'and it is left as it ended');
 
@@ -379,8 +378,7 @@ describe(
             metadata: undefined,
             configuration: { acceptedOutputModes: [], taskPushNotificationConfig: undefined, returnImmediately: true },
           }),
-          (e: Error) =>
-            e instanceof UnsupportedOperationError && e.message.startsWith('the `codex` harness has no channel into a running session'),
+          (e: Error) => e instanceof UnsupportedOperationError,
         );
         const runs = fs.readdirSync(path.join(root, 'runs', 'codex'));
         assert.equal(

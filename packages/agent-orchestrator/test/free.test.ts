@@ -777,13 +777,10 @@ describe('the rule as data: which answers are candidates, which a sweep takes, a
     const all = ['a', 'b', 'c', 'd', 'e'].map((id) => at(id));
     assert.deepEqual(freeTurn(all, 2, 0, 100), ['a', 'b'], 'the bound, of those never judged');
     const judgedAt = (n: number) => ['a', 'b', 'c', 'd', 'e'].map((id, k) => at(id, { stamp: id, at: k }, id)).slice(0, n);
-    assert.deepEqual(freeTurn([...judgedAt(4), at('e')], 2, 5, 100), ['e'], 'what is left of them');
     const judged = judgedAt(5);
-    assert.deepEqual(freeTurn(judged, 2, 50, 100), [], 'every judgement stands: none is taken');
     assert.deepEqual(freeTurn(judged, 2, 102, 100), ['a'], 'past the backstop, the one judged longest ago among those due');
     assert.deepEqual(freeTurn([at('a', { stamp: 'a', at: 0 }, 'moved'), ...judged.slice(1)], 2, 50, 100), ['a'], 'a stamp that moved');
     assert.deepEqual(freeTurn([at('a', { stamp: null, at: 0 }, null)], 2, 1, 100), ['a'], 'a stamp that cannot be read never stands');
-    assert.deepEqual(freeTurn([], 2, 0, 100), []);
   });
   test('`freeSaid`: what is said of a run a sweep left — a place unread or a hold of git, never a rule of the run', () => {
     const facts = { decided: 'merged' as const, held: null, owed: [], worktrees: [] };

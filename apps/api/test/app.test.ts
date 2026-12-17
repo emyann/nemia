@@ -1287,15 +1287,15 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('a log for a run or a step that does not exist is refused with a 404 that says where to look', async () => {
     const noRun = await logOf('/api/runs/no-such-run/steps/implement/log');
     assert.equal(noRun.status, 404);
-    const { message: noRunError } = noRun.body as { message: string };
-    assert.match(noRunError, /No run 'no-such-run'/);
-    assert.match(noRunError, /GET \/api\/runs/);
+    assert.deepEqual((noRun.body as Status).details, { kind: 'Run', name: 'no-such-run' });
 
     const noStep = await logOf('/api/runs/r-8/steps/deploy/log');
     assert.equal(noStep.status, 404);
-    const { message: noStepError } = noStep.body as { message: string };
-    assert.match(noStepError, /Run 'r-8' has no step 'deploy'/);
-    assert.match(noStepError, /GET \/api\/runs\/r-8 lists the steps/);
+    assert.deepEqual((noStep.body as Status).details, {
+      kind: 'Run',
+      name: 'r-8',
+      causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }],
+    });
 
     for (const url of [
       '/api/runs/r-8/steps/constructor/log',

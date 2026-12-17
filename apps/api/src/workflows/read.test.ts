@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TEAM } from '../../test/team.ts';
-import type { Workflow, WorkflowCreate } from 'objects';
+import type { Workflow, WorkflowCreate, Status } from 'objects';
 import { Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import type { Running } from 'agent-orchestrator';
@@ -60,15 +60,15 @@ test('REFUSED: a step file whose frontmatter does not read, named; a folder sent
   const files = filesIn(path.join(TEAM, 'dev'));
   const broken = [...files, { path: 'broken.md', text: '---\nkind: step\nplace: [git\n---\nDo it.\n' }];
   for (const [what, body, names] of [
-    ['a step that does not read', { name: 'broken', files: broken }, 'broken'],
-    ['no name', { files }, 'name'],
-    ['a path, not a name in the folder', { name: 'climbs', files: [...files, { path: '../out.ts', text: 'x' }] }, '../out.ts'],
+    ['a step that does not read', { name: 'broken', files: broken }, 'steps[broken]'],
+    ['no name', { files }, 'payload.name'],
+    ['a path, not a name in the folder', { name: 'climbs', files: [...files, { path: '../out.ts', text: 'x' }] }, 'files[../out.ts]'],
   ] as const) {
     const before = storeNow();
     const res = await read(body);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
-    assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names ${names}`);
+    const refused = (await res.json()) as Status;
+    assert.ok([400, 422].includes(res.status), what);
+    assert.equal(refused.details?.causes?.[0]?.field, names, what);
     assert.deepEqual(storeNow(), before, `${what}: a refused read writes nothing`);
   }
 });

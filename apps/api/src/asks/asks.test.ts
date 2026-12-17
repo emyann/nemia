@@ -331,8 +331,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
 
       const again = await ask('implement', { mode: 'fresh', message: 'MySQL.' });
       assert.equal(again.status, 409);
-      const { message: error } = (await again.json()) as { message: string };
-      assert.ok(error.startsWith('try 2 of implement is already asked for (--continue, at '), error);
+      assert.equal(((await again.json()) as Status).reason, 'Conflict');
       assert.deepEqual(asked(), ['retry-implement-2']);
 
       const recheck = await ask('theme', { mode: 'recheck' });
@@ -419,9 +418,8 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       assert.deepEqual(run.status.waitingOnYou, words.waitingOnYou);
 
       const again = await ask('held', { mode: 'continue' });
-      assert.equal(again.status, 409, "asked once: a second Continue is refused in the package's words");
-      const { message: error } = (await again.json()) as { message: string };
-      assert.ok(error.startsWith('try 2 of held is already asked for (--continue, at '), error);
+      assert.equal(again.status, 409, 'asked once: a second Continue is refused');
+      assert.equal(((await again.json()) as Status).reason, 'Conflict');
       assert.equal(standIn().stopped.length, 0, 'and still nothing is stopped');
     },
   );

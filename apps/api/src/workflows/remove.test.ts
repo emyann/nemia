@@ -76,7 +76,8 @@ async function listed(name: string, from = 'user') {
   return all.some((w) => w.name === name && w.from === from);
 }
 
-const errorOf = async (res: Response) => ((await res.json()) as { message: string }).message;
+import type { Status } from 'objects';
+const statusOf = async (res: Response) => (await res.json()) as Status;
 
 describe("a person removes a folder of theirs: refused while it is stale, unsaid, still needed or the repository's, then removed whole at the version read", () => {
   let dir!: string;
@@ -95,8 +96,7 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
     const before = snapshot(dir);
     const res = await remove('done', read);
     assert.equal(res.status, 409);
-    const error = await errorOf(res);
-    for (const fact of ['done', read, await revisionOf('done')]) assert.ok(error.includes(fact), `${fact}: ${error}`);
+    assert.deepEqual(await statusOf(res).then((s) => [s.reason, s.details]), ['Conflict', { kind: 'Workflow', name: 'done' }]);
     assert.deepEqual(snapshot(dir), before);
     fs.rmSync(path.join(dir, 'ship.md'));
   });
@@ -105,8 +105,11 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
     for (const version of [null, '']) {
       const res = await remove('done', version);
       assert.equal(res.status, 422, JSON.stringify(version));
-      const error = await errorOf(res);
-      assert.match(error, /\?resourceVersion=/, 'it names the query a removal says its version in');
+      assert.equal(
+        (await statusOf(res)).details?.causes?.[0]?.field,
+        'query.resourceVersion',
+        'it names the query a removal says its version in',
+      );
     }
     assert.deepEqual(snapshot(dir), before);
   });
@@ -117,8 +120,7 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
       const before = snapshot(dir);
       const res = await remove('done');
       assert.equal(res.status, 409);
-      const error = await errorOf(res);
-      for (const fact of [dir, 'card needing', 'nemia inbox queue needing --off']) assert.ok(error.includes(fact), `${fact}: ${error}`);
+      assert.equal((await statusOf(res)).reason, 'Conflict');
       assert.deepEqual(snapshot(dir), before);
       dropCard(root, 'needing');
     },

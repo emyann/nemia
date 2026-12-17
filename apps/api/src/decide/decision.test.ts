@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { prunedKept, prunedWords } from 'agent-orchestrator';
-import type { Decidable, DecideCommand, RunDecision } from 'objects';
+import type { Decidable, DecideCommand, RunDecision, Status } from 'objects';
 import { app } from '../app.ts';
 import { objectOf } from '../../test/run-reads.ts';
 import { keepSteps, plantAsk, plantFactory, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
@@ -391,7 +391,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
     assert.deepEqual([status, Object.keys(body)], [200, ['nothing']]);
     const res = await app.request('/api/runs/no-such-run/decision');
     assert.equal(res.status, 404);
-    assert.match(((await res.json()) as { message: string }).message, /no-such-run/);
+    assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: 'no-such-run' });
     assert.equal((await app.request('/api/runs/..%2Fescape/decision')).status, 404);
   });
 });

@@ -231,9 +231,9 @@ describe('an install with no repository and no factory named: yours is created, 
     });
     assert.equal(made.status, 201, await made.clone().text());
     const resolve = await send('POST', '/api/factories/pmill/resolve', { conflict: 'nowhere.md', text: 'x' });
-    const said = (await resolve.json()) as { message?: string };
+    const said = (await resolve.json()) as Status;
     assert.notEqual(resolve.status, 422, `the resolve is judged, never refused for want of a repository: ${JSON.stringify(said)}`);
-    assert.ok(!said.message?.includes('?factory='), `no repository is asked for: ${said.message}`);
+    assert.ok(!said.details?.causes?.some((c) => c.field === 'query.factory'), 'no repository is asked for');
   });
   test("REFUSED: a read of the repository's own layer, which this api has none of", async () => {
     for (const kind of ['workflows', 'agents', 'skills']) {

@@ -453,7 +453,7 @@ describe('the listing of an agent that does not read: its refusal, and its lines
     try {
       const res = await readAt('/api/agents/user/unread/card');
       assert.equal(res.status, 422, 'an agent the load refuses is there, and answered in the load’s words, not as one missing');
-      assert.match(((await res.json()) as { message: string }).message, /\bunread\b/);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
     } finally {
       fs.rmSync(path.join(AGENTS, 'unread.md'));
     }

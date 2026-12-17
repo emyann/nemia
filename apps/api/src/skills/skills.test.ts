@@ -414,8 +414,7 @@ test('a skill named with its folder is listed on its agent as written, found, wi
     );
     for (const name of ['apps%2Fsite:lay-out', 'site:lay-out']) {
       const res = await pageOf('repo', name);
-      const body = (await res.json()) as { message: string };
-      assert.equal(res.status, 404, body.message);
+      assert.equal(res.status, 404, JSON.stringify(await res.json()));
     }
   } finally {
     fs.rmSync(path.join(root, 'workflows', 'agents', 'typer.md'));

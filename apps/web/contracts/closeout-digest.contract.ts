@@ -122,8 +122,12 @@ const fieldParts = (parts: readonly ReaderPart[]) => parts.filter((p) => p.kind 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b.at(i));
 
 const outlineOfSpec = spec<(fields: readonly DigestField[], replies: number, values: number) => ReaderOutline>({
-  requires: ({ input: [, replies, values] }) =>
-    Number.isInteger(replies) && replies >= 0 && Number.isInteger(values) && values >= 0,
+  requires: ({ input: [fields, replies, values] }) =>
+    Number.isInteger(replies) &&
+    replies >= 0 &&
+    Number.isInteger(values) &&
+    values >= 0 &&
+    fields.every((f) => f.count === null || Number.isInteger(f.count)),
   ensures: {
     onePartPerFieldThatHolds: {
       description: 'The outline has one part for each field that holds something, and none for another',

@@ -533,11 +533,12 @@ function saidOf(step: StepView) {
 type GaveField = { name: string; widget: FieldWidget; given: boolean; value: unknown };
 
 /**
- * What the step gave, of the try shown: its packet's label where a step takes its declared output, its declared fields in its schema's
+ * What the step gave, of the try shown: the thing it produces and the run's steps that consume it, its declared fields in its schema's
  * order, then its files, its values, and how many files its folders hold that its closeout did not name.
  */
 type PartGave = {
-  packet: string | null;
+  thing: string | null;
+  consumers: readonly string[];
   fields: readonly GaveField[];
   files: readonly StepArtifact[];
   values: readonly StepValue[];
@@ -609,13 +610,15 @@ const unnamedOf = (step: StepView) => stepFilesOf(step).unnamed.length;
 
 /**
  * What the step gave, of the try shown; none where it declares nothing and gave nothing — its loop's replies to findings counting as
- * something given, which `PartGave` draws from the closeout beside its fields. A field whose questions the part asks of a person
- * (`answered`) is drawn there, as the form that answers it, and not again here.
+ * something given, which `PartGave` draws from the closeout beside its fields. Every declared field is here, a field whose questions the
+ * part asks of a person too: the digest counts its questions and only the reader draws them.
  */
-function gaveOf(step: StepView, packets: readonly Packet[], answered: ReadonlySet<string>) {
+function gaveOf(step: StepView, steps: readonly StepView[]) {
+  const thing = step.spec?.produces ?? null;
   const gave: PartGave = {
-    packet: packets.find((p) => p.from === step.name)?.label ?? null,
-    fields: fieldsOf(step, step.spec).filter((field) => !answered.has(field.name)),
+    thing,
+    consumers: thing === null ? [] : steps.filter((s) => (s.spec?.consumes ?? []).includes(thing)).map((s) => s.name),
+    fields: fieldsOf(step, step.spec),
     files: stepFilesOf(step).named,
     values: step.closeout?.values ?? [],
     unnamed: unnamedOf(step),
@@ -699,13 +702,12 @@ export function stepPartOf(
   const packets = packetsOfView(view);
   const got = gotOf(own, packets);
   const asks = asksOf(own, head.state, view.waitingOnYou.includes(step));
-  const answered = new Set(asks === 'none' ? [] : asks.questions.map((q) => q.field));
   return {
     head,
     asks,
     got: got.length > 0 ? got : 'none',
     said: saidOf(own),
-    gave: gaveOf(own, packets, answered),
+    gave: gaveOf(own, view.steps),
     detail: detailOf(own),
   } satisfies StepPartModel;
 }

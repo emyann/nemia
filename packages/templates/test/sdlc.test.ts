@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import { factoryText } from 'agent-orchestrator/testing';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { FACTORY_ADD, loadWorkflows } from 'agent-orchestrator';
+import { FACTORY_ADD, inputGraphOf, loadWorkflows } from 'agent-orchestrator';
 import {
   pageSettings,
   parseAgent,
@@ -329,11 +329,30 @@ test("each workflow's order is worked out from what its nodes consume and from i
   }
 });
 
-test('after: is written only where nothing is handed on: the reviews, the approval and the landing of build and quick', () => {
+test("a build run's graph draws each hand-off: the spec, the change implement makes, the findings review makes", () => {
+  const edgesOf = (workflow: string) =>
+    inputGraphOf(loaded('plain', workflow)).edges.filter((e) => e.kind !== 'after' && e.kind !== 'route');
+  assert.deepEqual(edgesOf('build'), [
+    { from: 'design', to: 'next', kind: 'consumes', thing: 'spec' },
+    { from: 'design', to: 'implement', kind: 'consumes', thing: 'spec' },
+    { from: 'design', to: 'review', kind: 'consumes', thing: 'spec' },
+    { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
+    { from: 'review', to: 'implement', kind: 'loop', rounds: 5, thing: 'findings' },
+    { from: 'review', to: 'approve-candidates', kind: 'consumes', thing: 'findings' },
+    { from: 'design', to: 'start-parts', kind: 'consumes', thing: 'spec' },
+  ]);
+  assert.deepEqual(edgesOf('quick'), [
+    { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
+    { from: 'review', to: 'implement', kind: 'loop', rounds: 2, thing: 'findings' },
+    { from: 'review', to: 'approve-candidates', kind: 'consumes', thing: 'findings' },
+  ]);
+});
+
+test('after: is written only where nothing is handed on: the landing of build and quick', () => {
   for (const workflow of ['build', 'quick', 'intake', 'front-door']) {
     const steps = loaded('plain', workflow);
     const written = steps.filter((s) => writtenAfter(s, steps).length > 0).map((s) => s.name);
-    assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['review', 'approve-candidates', 'land'] : [], workflow);
+    assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['land'] : [], workflow);
   }
 });
 
@@ -633,12 +652,13 @@ test("each step that writes its own output has its schema beside it, the templat
   assert.deepEqual(
     owned,
     [
+      'workflows/build/implement.schema.json',
       'workflows/quick/implement.schema.json',
       'workflows/intake/route.schema.json',
       'workflows/front-door/answer.schema.json',
       'workflows/front-door/door.schema.json',
     ],
-    "quick's implement, intake's intake and the front door's door and answer write their own output, and no other step",
+    "build's and quick's implement, intake's intake and the front door's door and answer write their own output, and no other step",
   );
   for (const file of owned) assert.ok(fs.readFileSync(path.join(tree, file)).equals(fs.readFileSync(path.join(SDLC, file))), file);
   for (const agent of ['agora', 'iris', 'seldon'])

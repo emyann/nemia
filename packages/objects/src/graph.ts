@@ -30,6 +30,11 @@ export const GraphEdge = Schema.Union([
     to: Schema.String.annotate({ description: 'The step a round runs again; the one edge that points backwards.' }),
     kind: Schema.Literal('loop').annotate({ description: 'loop: from loops back to run to again.' }),
     rounds: describedOne(Schema.Finite, 'How many rounds the loop may run, the first included.'),
+    thing: Schema.optionalKey(
+      Schema.String.annotate({
+        description: "The handoff a round gives the step it runs again: the looping step's produces; absent where it makes none.",
+      }),
+    ),
   }),
   Schema.Struct({
     from: Schema.String.annotate({ description: 'The condition that routes.' }),

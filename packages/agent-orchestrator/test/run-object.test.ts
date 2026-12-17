@@ -168,6 +168,35 @@ test('runObject: the run as one object, its status the list’s judged fields, i
   assert.ok(compared >= 3, 'a current try compared on each run');
 });
 
+test('a run serves each handoff its steps read, so every consumes edge of its graph names a thing in its target step', async () => {
+  const dir = scratch('wf-run-object-reads-');
+  const schema = JSON.stringify({
+    type: 'object',
+    properties: { surface: { type: 'string', enum: ['web', 'docs'] } },
+    required: ['surface'],
+    additionalProperties: false,
+  });
+  const files: Record<string, string> = {
+    'WORKFLOW.md': '---\ndescription: A test workflow.\n---\n',
+    'plan.md': '---\nkind: step\nplace: git\nproduces: scope\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.schema.json': schema,
+    'triage.md':
+      '---\nkind: condition\nplace: git\nroutes: { build: ship, docs: end }\nroute: { from: scope.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
+    'ship.md': '---\nkind: step\nplace: git\n---\nship it\n',
+  };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  const repo = scratch('wf-run-object-repo-');
+  stand().world.repository(repo, {});
+  const run = await runPlaced(startRun({ brief: 'object me', repo, workflowDir: dir, gates: [] }));
+  const answer = await object(run.id);
+  assert.ok(!('unjudged' in answer));
+  const served = new Map(answer.spec.steps.map((s) => [s.name, s.consumes]));
+  assert.deepEqual(served.get('triage'), ['scope']);
+  const edges = answer.status.graph.edges.flatMap((edge) => (edge.kind === 'consumes' ? [edge] : []));
+  assert.ok(edges.length > 0);
+  for (const edge of edges) assert.ok(served.get(edge.to)?.includes(edge.thing), `${edge.to} serves ${edge.thing}`);
+});
+
 test('the sub-resources of a step: its tries, one, its closeout and what it was told; an unknown step or try refused', async () => {
   const id = await started({ work: null });
   engine().settle(`${id}-work`, 'succeeded', { closeout: SIGNED });

@@ -34,7 +34,7 @@ const OUTCOME = {
     },
   ],
   needs: 'Which of the two should the tab open on?\n\n1. **The outcome**, then the summary.\n2. The summary, then the outcome.',
-  reason: 'The session ended without the closing statement it was asked for. It may have finished; it did not say so.',
+  reason: 'Ended without a closeout. It may have finished.',
 } as const;
 
 /** The repository the seeded runs say they are of: none on disk, as theirs is not. */
@@ -278,8 +278,8 @@ export default {
 
       const again = partOf(page, 'quiet').locator('[data-part-asks] [data-offer="try-again"][data-step="quiet"]');
       await expectVisible(
-        again.filter({ hasText: 'quiet gave no closeout the run accepts — none, one short of a field it declares, or one naming a file' }),
-        'the row that offers a try of an unsigned step says the three ways a closeout is not accepted, and where to read which',
+        again.filter({ hasText: 'quiet gave no closeout the run accepts' }),
+        'the row that offers a try of an unsigned step says no closeout was accepted',
       );
       await photograph(again, path.join(OUT, `outcome-unsigned-offer-${await themeOf(page)}.png`));
 
@@ -377,7 +377,7 @@ export default {
 
       const garbled = await outputOf(page, 'garbled');
       await expectVisible(garbled.locator('[data-part-said] [data-outcome="unreadable"][data-by="unreadable"]'), 'garbled says unreadable');
-      await expectVisible(garbled.locator('[data-part-said] [data-reason]', { hasText: 'could not be read' }), 'and why, in a sentence');
+      await expectVisible(garbled.locator('[data-part-said] [data-reason]', { hasText: 'did not read' }), 'and why, in a sentence');
       await expectVisible(
         garbled.locator('[data-part-said] section[aria-label="As it came"] pre[data-raw]', { hasText: OUTCOME.garbled }),
         'then the statement whole, as it came',

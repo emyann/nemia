@@ -59,7 +59,7 @@ export default {
     await settled(page);
     await photograph(page, path.join(OUT, `waiting-approve-modal-${await themeOf(page)}.png`));
     await gateOf()
-      .getByRole('textbox', { name: `Words to approve ${gated} with, if any` })
+      .getByRole('textbox', { name: `Words to ${gated}` })
       .fill(GATED.words);
     const [response] = await Promise.all([
       page.waitForResponse(approved, { timeout: WAIT_MS }),

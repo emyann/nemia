@@ -4,6 +4,7 @@ import { decisionQuery } from '../../lib/api/decision.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { askedIn, needOf, stepAnchor } from '../../lib/asks';
 import { decidableRun, decisionStamp, isDecidable } from '../../lib/decide';
+import { OPENS } from '../../lib/words';
 import { gateBrief, gateFacts, gateOfStep, needWords } from '../../lib/gate';
 import { cn } from '../../lib/utils';
 import { RouteLink } from '../agent/AgentParts';
@@ -14,6 +15,9 @@ import { StepPolicy } from '../step/Told';
 import { Body, Label } from '@/components/ui/ds';
 
 type Step = StepView;
+
+/** What a gate is, said once, where a person meets one. */
+const GATE_SENTENCE = 'A gate waits on you: approve, or send it back.';
 
 /**
  * What a run asks of a person at this step, first in its inspector, above everything else: at a gate, which step waits, what approving does
@@ -64,13 +68,18 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
       <p data-brief="waits" className="break-words">
         {brief.waits}
       </p>
+      <p data-brief="gate" className="break-words">
+        {GATE_SENTENCE}
+      </p>
       <p data-brief="approving" className="break-words">
         {brief.approving}
       </p>
-      <p data-brief="sending-back" className="break-words">
-        {brief.sendingBack}
-      </p>
-      <FactList runId={run.id} facts={facts} label="What to decide on" className="border-t border-outline-variant pt-2" />
+      {brief.sendingBack && (
+        <p data-brief="sending-back" className="break-words">
+          {brief.sendingBack}
+        </p>
+      )}
+      <FactList runId={run.id} facts={facts} label="Facts" className="border-t border-outline-variant pt-2" />
       <StepPolicy layers={step.layers} />
       <div className="border-t border-outline-variant pt-3">
         <Gate
@@ -119,7 +128,7 @@ function Waits({
         className={cn('', LINK)}
       >
         <Body size="small" component="span">
-          Answer it on the run's page
+          {OPENS}
         </Body>
       </RouteLink>
     </section>

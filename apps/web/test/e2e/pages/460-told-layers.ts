@@ -31,13 +31,13 @@ const LAYERED = {
   /** What the folder's `write` step says, its body on a record that froze no layers. */
   folderSays: 'Write a short note on what was asked.',
   /** What the layer of the folder's files says, which the run froze none of: the session reads them where it works. */
-  folderSaid: 'The session reads them itself, wherever it works',
-  /** The clause the fold's note carries, which is what the numbers on the headings mean. */
-  wins: 'the higher number wins, and the task is above them all',
+  folderSaid: 'Read by the session itself',
+  /** The note the fold carries, which is what the numbers on the headings mean. */
+  wins: 'Higher number wins.',
   /** Each layer the board numbers, by the heading a person reads over it. */
   heads: [
-    ['custom', '2. Your custom instructions'],
-    ['policy', "5. The step's policy"],
+    ['custom', '2. Custom instructions'],
+    ['policy', '5. Policy'],
   ] as ReadonlyArray<readonly [string, string]>,
   brief: `Told by layer\n\nA run written by the told-layers page: a step whose agent, person and policy each told it something.\n\n\`\`\`\nconst line = '${'a line that is longer than any panel, '.repeat(8)}';\n\`\`\``,
 } as const;
@@ -183,13 +183,10 @@ async function expectRules(page: Page) {
   const drawn = await fold.locator('[data-layer]').evaluateAll((all) => all.map((el) => el.getAttribute('data-layer')));
   if (drawn.join() !== layers.join()) throw new Refused(`the layers are drawn ${layers.join(', ')} — they are ${drawn.join(', ')}`);
   const rules = fold.locator('[data-layer="factory"]');
-  await expectVisible(rules.locator('h4', { hasText: "4. The factory's rules" }), 'the layer is named, by its number');
+  await expectVisible(rules.locator('h4', { hasText: '4. Factory rules' }), 'the layer is named, by its number');
   await expectVisible(rules.locator('[data-markdown]', { hasText: LAYERED.rulesSay }), 'and says the rules the run froze');
   await expectVisible(rules.locator('strong', { hasText: 'Friday' }), 'as the markdown they are');
-  await expectVisible(
-    fold.getByText("The agent's instructions, yours and the factory's rules were frozen at the start of the run", { exact: false }),
-    'the fold says the rules were frozen with them',
-  );
+  await expectVisible(fold.getByText('Frozen at start', { exact: false }), 'the fold says the rules were frozen with them');
   await expectOnce(write, [
     ["the factory's rules", LAYERED.rulesSay],
     ['the custom instructions', LAYERED.custom],
@@ -228,7 +225,7 @@ export default {
       await goto(page, `/runs/${LAYERED.id}`);
       const write = await sectionOf(page, 'write');
       const fold = write.locator('details[data-told]');
-      await expectVisible(fold.locator('summary', { hasText: 'What it would be told now' }), "write's fold: a step not filed yet");
+      await expectVisible(fold.locator('summary', { hasText: 'Would be told' }), "write's fold: a step not filed yet");
       await settled(page);
       await photograph(write, path.join(OUT, `told-layers-closed-${await themeOf(page)}.png`));
       await fold.locator('summary').click();
@@ -249,11 +246,11 @@ export default {
         );
       await expectMarkdown(page, fold);
       await expectVisible(
-        fold.locator('[data-layer="instructions"] h4', { hasText: `1. Instructions — ${LAYERED.agent}'s` }),
+        fold.locator('[data-layer="instructions"] h4', { hasText: `1. ${LAYERED.agent}'s instructions` }),
         'whose words, and which layer they are',
       );
       const folder = fold.locator('[data-layer="folder"]');
-      await expectVisible(folder.locator('h4', { hasText: "3. The folder's files" }), "the folder's files are the third layer");
+      await expectVisible(folder.locator('h4', { hasText: '3. Folder files' }), "the folder's files are the third layer");
       await expectVisible(folder.getByText(LAYERED.folderSaid, { exact: false }), 'and the session reads them itself');
       await expectCount(folder.locator('[data-markdown]'), 0, 'the run froze none of them, so none is drawn as words');
       for (const [layer, head] of LAYERED.heads)
@@ -272,7 +269,7 @@ export default {
       );
       await expectCount(fold.locator('[data-fence]'), 1, 'and under no other layer');
       await expectCount(fold.getByText(LAYERED.policySays), 1, 'the policy once: the brief is not drawn whole beside the layers');
-      await expectVisible(fold.getByText("in the session's system prompt", { exact: false }), 'where the first two went');
+      await expectVisible(fold.getByText('in the system prompt', { exact: false }), 'where the first two went');
       await expectOnce(write, [
         ["the agent's instructions", LAYERED.instructions],
         ['the custom instructions', LAYERED.custom],
@@ -281,7 +278,7 @@ export default {
 
       const review = (await sectionOf(page, 'review')).locator('details[data-told]');
       await review.locator('summary').click();
-      await expectVisible(review.getByText('No agent: its words are all it was told', { exact: false }), 'review has no agent');
+      await expectVisible(review.getByText('No agent; its own words only.', { exact: false }), 'review has no agent');
       await expectCount(review.locator('[data-layer="instructions"], [data-layer="custom"]'), 0, "and so no agent's layer");
       await expectCount(
         review.locator('[data-layer="folder"]'),

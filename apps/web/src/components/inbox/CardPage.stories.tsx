@@ -157,7 +157,7 @@ export const NotACard: Story = {
   render: () => drawn(card({ error: 'no workflow: name one in the first lines', keys: null, body: null, title: null })),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(page.getByText('Does not read as a card, so it cannot start:')).toBeVisible();
+    await expect(page.getByText('Not a card, cannot start:')).toBeVisible();
     await expect(canvasElement.querySelector('[data-file-view] [data-key]')).toBeNull();
     await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
     await settled(canvasElement);
@@ -195,9 +195,7 @@ export const FilesMarkdown: Story = {
   render: () => filesOf('notes.md'),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await waitFor(() =>
-      expect(page.getByText('Stored as application/octet-stream: read as text and highlighted by its extension.')).toBeVisible(),
-    );
+    await waitFor(() => expect(page.getByText('Stored as application/octet-stream; shown as text.')).toBeVisible());
     await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
     await settled(canvasElement);
   },

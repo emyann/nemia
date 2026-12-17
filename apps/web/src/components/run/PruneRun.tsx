@@ -41,7 +41,7 @@ export function PruneQuestion({ run, onClose }: { run: PruneAsked; onClose: () =
   if (decidable && (!data || isPlaceholderData)) {
     return (
       <div data-prune-reading>
-        <Reading label="Reading whether it was merged…" className="flex flex-col gap-3">
+        <Reading label="Reading merge state…" className="flex flex-col gap-3">
           <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-small" />
           <Skeleton shape="rectangle" className="h-9 w-24" />
         </Reading>
@@ -84,8 +84,8 @@ function PruneForm({ id, offer, onClose }: { id: string; offer: PruneOffer; onCl
     <div data-prune={id} className="space-y-3">
       <Title size="small" component="h2">{`Prune ${id}`}</Title>
       <RadioGroup
-        label="What to give back"
-        supportingText="Its record and its branches are kept: no branch is ever deleted."
+        label="Free"
+        supportingText="Record and branches are kept."
         value={choice.key}
         onChange={(value) => {
           setKey(value as PruneChoice['key']);

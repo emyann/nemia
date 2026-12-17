@@ -158,7 +158,7 @@ function Result({ run }: { run: RunDetail }) {
             gave.
           </>
         ) : finished(steps) ? (
-          'The run ended, and its last steps finished with nothing to give.'
+          'Ended with nothing to hand on.'
         ) : (
           'The run ended before its last steps gave.'
         )}

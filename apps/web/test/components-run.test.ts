@@ -57,7 +57,7 @@ const HELD: NonNullable<RunDetail['holding']> = {
 test('a run visited by its address that the store does not have is said gone by its id, and where the runs are listed', () => {
   const html = renderToStaticMarkup(createElement(RunGone, { id: 'r-9z8y' }));
   assert.match(html, /^<p [^>]*data-run-gone="r-9z8y" role="status"/);
-  assert.equal(html.replace(/<[^>]*>/g, ''), 'Run r-9z8y is not in this store: removed, or never was. Runs lists the runs the store has.');
+  assert.equal(html.replace(/<[^>]*>/g, ''), 'No run named r-9z8y.');
 });
 
 test("the run page's timeline: a row per try's session and per check, in the api's words — a recheck, a check still running, a task with no record — and the totals", async () => {
@@ -291,7 +291,7 @@ test("the timeline has a cost column: what each session cost, `not measured` whe
   ]);
   assert.match(
     html,
-    /<td data-cell="cost" title="What the run&#x27;s tries cost, as its harness priced each session: 1 session measured; 1 ended session had no cost on it, so it cost at least this. A session still running is priced once it ends."/,
+    /<td data-cell="cost" title="1 session priced; 1 unpriced, so at least this. Running sessions count once they end."/,
     'what a `≥` leaves out, on hover',
   );
 });
@@ -739,7 +739,7 @@ test('the result of a run that ended with its final steps done and nothing given
   const html = await routedWith(createElement(RunResult, { run }));
   assert.match(html, /<p [^>]*data-result-ended="ended"/);
   assert.ok(
-    textsOf(html).some((t) => t.includes('finished')),
+    textsOf(html).some((t) => t.includes('nothing to hand on')),
     'its last steps finished',
   );
 });

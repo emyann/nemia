@@ -29,10 +29,7 @@ export default {
     const stopped = page.locator('[data-band="stopped"]');
     await expectVisible(stopped, 'a band over the talk says nothing more arrives here');
     await expectVisible(
-      stopped.getByText(
-        `${SESSION.step}'s session has ended, so there is nobody to say anything to. To tell the step something, answer it or try it again from the run page`,
-        { exact: false },
-      ),
+      stopped.getByText(`${SESSION.step}'s session has ended. Retry it from the run.`, { exact: false }),
       'with why, and where to go instead',
     );
     await expectCount(page.locator('[data-session-composer]'), 0, 'and no composer at all: the fact is said once, in one voice');
@@ -45,9 +42,9 @@ export default {
     }
 
     const brief = talk.locator('[data-session-brief]');
-    await expectVisible(brief.getByRole('button', { name: 'What it was told' }), 'the brief is a line, so the session’s words read first');
+    await expectVisible(brief.getByRole('button', { name: 'Told' }), 'the brief is a line, so the session’s words read first');
     await expectCount(talk.getByText('Give the board a look.'), 0, 'folded: the brief’s words are drawn nowhere');
-    await brief.getByRole('button', { name: 'What it was told' }).click();
+    await brief.getByRole('button', { name: 'Told' }).click();
     await expectVisible(talk.getByText('Give the board a look.'), 'opened, they are');
 
     await expectCount(

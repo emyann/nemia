@@ -80,7 +80,7 @@ function NoneShown({ factory }: { factory: string | undefined }) {
   }
   return (
     <Body size="medium" data-empty>
-      The inbox is empty. File an idea with New card, or from the command line.
+      No cards. A card says what you want done.
     </Body>
   );
 }

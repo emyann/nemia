@@ -113,7 +113,7 @@ export function Gate({
 function GateSentence({ step }: { step: string }) {
   return (
     <p className="break-words">
-      <strong>{step}</strong> waits at its gate: nothing after it is filed until you approve what it handed on, or send it back.
+      <strong>{step}</strong> waits for your approval.
     </p>
   );
 }
@@ -170,10 +170,7 @@ function ApproveForm({
   budgeting: { given: readonly GivenBudget[]; unread: readonly string[] };
 }) {
   const [words, setWords] = useState('');
-  const handed = (what: string) => `every step after the gate is handed ${what}`;
-  const hint = questions.length
-    ? `A note beside the answers (optional): ${handed('it with the answers')}, under “Approved”.`
-    : `Your words (optional): ${handed('them')}, under “Approved”.`;
+  const hint = questions.length ? 'Note (optional)' : 'Your words (optional)';
   return (
     <form
       aria-label={`Approve ${step}`}
@@ -184,12 +181,12 @@ function ApproveForm({
       }}
     >
       <TextField
-        aria-label={questions.length ? `A note beside the answers to ${step}, if any` : `Words to approve ${step} with, if any`}
+        aria-label={questions.length ? `Note to ${step}` : `Words to ${step}`}
         multiline
         value={words}
         onChange={setWords}
         placeholder={hint}
-        supportingText={hint}
+        supportingText="Every later step is told it."
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span title={approveWaits(left, budgeting.unread)} className="inline-flex">
@@ -210,7 +207,7 @@ function ApproveForm({
  * Send back, the answer box: an objection the next try is told, continuing its session or in a new one, to the gated step.
  * Where it asks questions, it carries the answers, all or none: held, naming those left, while only some are answered.
  */
-const SEND_BACK_HINT = 'What to change: its next try is told it, under “Your answer”, and waits at its gate again.';
+const SEND_BACK_HINT = 'What to change';
 
 function SendBackForm({
   step,
@@ -244,7 +241,7 @@ function SendBackForm({
         value={objection}
         onChange={setObjection}
         placeholder={SEND_BACK_HINT}
-        supportingText={SEND_BACK_HINT}
+        supportingText="Its next try is told it."
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span title={notAnswered(waits)} className="inline-flex">
@@ -411,9 +408,7 @@ function GateTaken({ step, taken }: { step: string; taken: { named: string; said
  * @param step the gated step
  */
 export const takenOf = (taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string }, step: string) =>
-  'approved' in taken
-    ? { named: step, said: `approved try ${taken.approved} — the next tick files what waits on it` }
-    : { named: taken.step, said: askedSaid(taken.asked) };
+  'approved' in taken ? { named: step, said: `approved try ${taken.approved}` } : { named: taken.step, said: askedSaid(taken.asked) };
 
 /**
  * A gated step's gate as a word, for its facts: approved, awaiting approval, or where it holds — once the step has signed off.
@@ -450,8 +445,7 @@ export function Approved({
         <p>
           <span className="font-medium text-on-surface">Approved</span>{' '}
           <span className="text-on-surface-variant">
-            try {approval.try}, {when(approval.at)} — every step after the gate is handed{' '}
-            {approval.message === null ? 'the approval' : 'these words'}
+            try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
           </span>
         </p>
         <Actor actor={approval.actor} />

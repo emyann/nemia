@@ -1,1 +1,0 @@
-apps/web/src/components/inbox/ResendCard.tsx#Send this card on as a card of its own, handed the run it was started as. Where that run waits on you, it is called off.

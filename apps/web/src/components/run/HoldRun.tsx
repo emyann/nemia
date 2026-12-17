@@ -11,7 +11,7 @@ import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
 import { Reading, CutPress } from '@/components/look';
-import { Body, Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
+import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
 
 /**
  * The hold's question, wherever it is asked: the runs a hold may wait on (`holdCandidates`), read before the form is drawn — those not
@@ -35,7 +35,7 @@ export function HoldQuestion({ run, onClose }: { run: Pick<RunView, 'id' | 'repo
   if (reading)
     return (
       <div data-hold-reading>
-        <Reading label="Reading the runs to wait on…" className="divide-y divide-outline-variant border border-outline">
+        <Reading label="Reading runs…" className="divide-y divide-outline-variant border border-outline">
           {[0, 1, 2].map((at) => (
             <div key={at} className="flex items-center gap-2 px-2 py-1 text-body-medium">
               <Skeleton shape="rectangle" className="size-4" />
@@ -74,11 +74,7 @@ function HoldForm({ id, runs, older, onClose }: { id: string; runs: RunView[]; o
         hold.mutate();
       }}
     >
-      <Title size="small" component="h2">{`Hold ${id}`}</Title>
-      <Body size="small" colorRole="on-surface-variant">
-        Nothing more of it is filed, and nothing is asked of you, until every run ticked has succeeded or been released, or, with none
-        ticked, until you lift the hold. What runs now finishes.
-      </Body>
+      <Title size="small" component="h2" title="Holds it until ticked runs succeed, or you lift it.">{`Hold ${id}`}</Title>
       <WaitFor
         runs={runs}
         until={until}
@@ -142,11 +138,7 @@ function WaitFor({
       value={until}
       onChange={onChange}
       isDisabled={isDisabled}
-      supportingText={
-        runs.length === 0 && !older ? (
-          <span data-hold-none>No other run of its repository may still land: it is held until you lift it.</span>
-        ) : null
-      }
+      supportingText={runs.length === 0 && !older ? <span data-hold-none>No runs to wait on. Held until you lift it.</span> : null}
       className="gap-1.5"
     >
       {runs.length > 0 && (

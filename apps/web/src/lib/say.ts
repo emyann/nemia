@@ -28,35 +28,35 @@ export function sayable(run: Pick<RunDetail, 'cancelledAt'>, step: Pick<StepView
   if (run.cancelledAt !== null) {
     return {
       open: false,
-      why: `The run was called off, so ${step.name}'s session is being stopped, not steered, and nothing more is filed for it.`,
+      why: `The run was called off; ${step.name}'s session is stopping.`,
     } satisfies Sayable;
   }
   if (!step.taskId)
     return {
       open: false,
-      why: `${step.name} is not filed yet, so it has no session to say anything to. Say it here once it runs.`,
+      why: `${step.name} is not filed yet. Say it once it runs.`,
     } satisfies Sayable;
   const say = STEP_FACTS[stepState(step, false, false)].say;
   if (say === 'open') return { open: true } satisfies Sayable;
   if (say === 'paused')
     return {
       open: false,
-      why: `${step.name} is paused: the pause parked its session between two tool calls, and it goes on as the same try once the factories resume. Resume from the pause button at the foot of the page, then say it here.`,
+      why: `${step.name} is paused. Resume it first.`,
     } satisfies Sayable;
   if (say === 'unknown')
     return {
       open: false,
-      why: `The engine has no record of ${step.name}'s task, so there is no session to say anything to.`,
+      why: `No record of ${step.name}'s task.`,
     } satisfies Sayable;
   if (say === 'unstarted') {
     return {
       open: false,
-      why: `${step.name} is filed and its session has not started, so there is nobody to say anything to yet. Say it here once it runs.`,
+      why: `${step.name}'s session has not started. Say it once it runs.`,
     } satisfies Sayable;
   }
   return {
     open: false,
-    why: `${step.name}'s session has ended, so there is nobody to say anything to. To tell the step something, answer it or try it again from the run page, and the next try is told what you write.`,
+    why: `${step.name}'s session has ended. Retry it from the run.`,
   } satisfies Sayable;
 }
 

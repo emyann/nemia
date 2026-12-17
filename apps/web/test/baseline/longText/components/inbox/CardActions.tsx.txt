@@ -1,2 +1,0 @@
-apps/web/src/components/inbox/CardActions.tsx#Each card chosen runs once the cards before it are done. Cards that others wait on cannot be left out.
-apps/web/src/components/inbox/CardActions.tsx#It runs once each of these is done. Cards in the inbox only; a card cannot run after itself.

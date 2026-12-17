@@ -149,7 +149,7 @@ async function heldNotStarted(page: Page) {
       .first();
     await expectVisible(chip, 'and its step not started has the chip of a step to come, on its graph');
     await expectVisible(partOf(page, 'implement').locator('[data-step-tag]', { hasText: /^pending$/i }), 'and its part says pending');
-    if (!(await chip.getAttribute('title'))?.includes('holds the run'))
+    if (!(await chip.getAttribute('title'))?.includes('run is held'))
       throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await settled(page);
     await photograph(page, path.join(OUT, `hold-not-started-run-${theme}.png`), { fullPage: true });

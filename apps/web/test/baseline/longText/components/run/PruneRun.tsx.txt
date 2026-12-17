@@ -1,3 +1,0 @@
-apps/web/src/components/run/PruneRun.tsx#Its record and its branches are kept: no branch is ever deleted.
-apps/web/src/components/run/PruneRun.tsx#Reading whether it was merged…
-apps/web/src/components/run/PruneRun.tsx#What to give back

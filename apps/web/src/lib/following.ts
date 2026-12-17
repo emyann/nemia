@@ -124,7 +124,7 @@ const stepFollower = () => {
     },
     words: {
       unread: 'The conversation could not be read.',
-      refused: 'The api refused to follow this conversation any further. Reload the page to read it again.',
+      refused: 'Stopped following. Reload to read it again.',
     },
   } satisfies Follower<Following, Change> as Follower<Following, Change>;
 };

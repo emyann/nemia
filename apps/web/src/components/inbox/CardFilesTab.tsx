@@ -147,7 +147,7 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
       </Body>
     );
   const { content, said } = contentOf(file, href, readable ? text : null);
-  const note = said ? `Stored as ${mediaType}: read as text and highlighted by its extension.` : undefined;
+  const note = said ? `Stored as ${mediaType}; shown as text.` : undefined;
   return <FileView {...header} about={about} content={content} note={note} />;
 }
 
@@ -184,7 +184,7 @@ export function CardFilesTab({
   return (
     <div className="grid gap-6 @3xl/page:grid-cols-[22rem_minmax(0,1fr)]">
       <FileTree
-        label="Files of the card"
+        label="Files"
         rows={rows}
         selected={opened === undefined ? CARD_ROW : rowOf(opened.name)}
         onOpen={(id) => {

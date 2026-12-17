@@ -93,7 +93,7 @@ function Viewed({ run, step: name, path }: { run: string; step: string; path: st
           </Reading>
         ) : !file ? (
           <p data-viewer="missing" className="text-body-medium text-failure">
-            {name} has no file {path} on this try: open it again from its step's part.
+            No file {path}. Reopen it from the step.
           </p>
         ) : (
           <Drawn file={file} />

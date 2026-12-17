@@ -198,14 +198,11 @@ test('a diff is folded under its file, coloured by line, and a capped one says h
     [...capped.matchAll(/data-line="(\w+)"/g)].map((m) => m[1]),
     ['meta', 'meta', 'meta', 'hunk', 'removed', 'added', 'context'],
   );
-  assert.match(capped, /<p [^>]*data-cut="26"[^>]*>26 more lines — the command line&#x27;s decide prints them all<\/p>/);
+  assert.match(capped, /<p [^>]*data-cut="26"[^>]*>26 more lines<\/p>/);
 
   const whole = renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 0 } }));
   assert.doesNotMatch(whole, /data-cut|more line/);
-  assert.match(
-    renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 1 } })),
-    />1 more line — the command line/,
-  );
+  assert.match(renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 1 } })), />1 more line</);
 });
 
 test('the Decide section copies its commands and runs none: a button per command, and each only copies', () => {
@@ -474,7 +471,7 @@ test('a step asking questions as data is answered by choosing: radios where it t
     ['button', false, 'Add your words'],
     ['button', false, 'Add your words'],
     ['submit', true, 'Answer and continue'],
-    ['button', false, 'Choose the recommended answers'],
+    ['button', false, 'Use recommended'],
   ]);
   assert.match(
     design,
@@ -674,10 +671,7 @@ test('the gate: Approve with a box for the words, which may stay empty, and Send
     [['submit', true, 'Send back']],
     'Send back waits for an objection: the package refuses one with none',
   );
-  assert.match(
-    forms.get('Approve plan')!,
-    /<textarea aria-label="Words to approve plan with, if any"[^>]*placeholder="Your words \(optional\): every step after the gate is handed them, under “Approved”\."/,
-  );
+  assert.match(forms.get('Approve plan')!, /<textarea aria-label="Words to plan"[^>]*placeholder="Your words \(optional\)"/);
   assert.ok(textsOf(forms.get('Approve plan')!).includes('nemia approve r-1 plan'), 'the line the api answers beside the button');
   assert.deepEqual(kitBoxes(forms.get('Send plan back')!), [['What to change, sent back to plan', false]]);
   const radios = kitRadios(forms.get('Send plan back')!);
@@ -708,11 +702,8 @@ test('the approval under a step: the try, when, and the words as they were writt
   );
   const none = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
   assert.match(none, /<p data-words="none"[^>]*>with no words<\/p>/);
-  assert.ok(
-    textsOf(html).join(' ').includes('every step after the gate is handed these words'),
-    `a gate lets what follows through\n${html}`,
-  );
-  assert.ok(textsOf(none).join(' ').includes('every step after the gate is handed the approval'), none);
+  assert.ok(textsOf(html).join(' ').includes('handed your words'), `a gate lets what follows through\n${html}`);
+  assert.ok(textsOf(none).join(' ').includes('handed the approval'), none);
   assert.deepEqual(
     [
       Gates.gateWord({ awaiting: true, approval: null }),
@@ -725,10 +716,10 @@ test('the approval under a step: the try, when, and the words as they were writt
 
 test("the gate's own words: the approval's box says every step after the gate is handed them, and the word taken names the step it was about", () => {
   const held = withClient(createElement(Gates.Gate, { runId: 'r-1', step: 'plan', approveLine: 'nemia approve r-1 plan' }));
-  assert.match(held, /placeholder="Your words \(optional\): every step after the gate is handed them, under “Approved”\."/);
+  assert.match(held, /placeholder="Your words \(optional\)"/);
   assert.deepEqual(Gates.takenOf({ approved: 2 }, 'plan'), {
     named: 'plan',
-    said: 'approved try 2 — the next tick files what waits on it',
+    said: 'approved try 2',
   });
   assert.deepEqual(Gates.takenOf({ asked: { try: 3, stopFirst: false }, step: 'plan' }, 'plan'), {
     named: 'plan',
@@ -879,7 +870,7 @@ test('what sessions read, by price: beside the cost, the peak marked at a cap or
   );
   assert.match(
     capped,
-    /<span data-peak="cap" class="font-semibold text-on-surface" title="It reached the step&#x27;s context: cap: Claude Code compacted[^"]*">peak 174k, compacted twice at its 200k cap<\/span>/,
+    /<span data-peak="cap" class="font-semibold text-on-surface" title="Hit its context: cap[^"]*">peak 174k, compacted twice at its 200k cap<\/span>/,
   );
   const unpeaked = markup(createElement(Read, { said: 'read 900k · wrote 20k · compacted at its 100k cap', peak: 'cap', rebuilt: 0 }));
   assert.match(
@@ -889,7 +880,7 @@ test('what sessions read, by price: beside the cost, the peak marked at a cap or
   );
   assert.match(
     capped,
-    /<span data-slot="typography" class="(?=[^"]*\bblock\b)(?=[^"]*\btext-body-small\b)[^"]*" data-rebuilt="1" title="[^"]*the cache was rebuilt\.">a resumed session wrote its context to the cache again instead of reading it<\/span>/,
+    /<span data-slot="typography" class="(?=[^"]*\bblock\b)(?=[^"]*\btext-body-small\b)[^"]*" data-rebuilt="1" title="Cache rebuilt[^"]*">a resumed session wrote its context to the cache again instead of reading it<\/span>/,
   );
 
   const large = markup(
@@ -949,18 +940,12 @@ test('a gate whose step asks questions draws them before its answer, with the re
   assert.doesNotMatch(html, /data-questions=/, 'the questions are drawn once, as fields, not read-only beside');
   assert.match(html, /<fieldset data-question="How is the card cut\?"/);
   assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(
-    html,
-    /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Choose the recommended answers</,
-  );
+  assert.match(html, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
   assert.match(
     html,
     /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,
   );
-  assert.match(
-    html,
-    /placeholder="A note beside the answers \(optional\): every step after the gate is handed it with the answers, under “Approved”\."/,
-  );
+  assert.match(html, /placeholder="Note \(optional\)"/);
   assert.ok(
     kitButtons(html).some(([type, disabled, words]) => type === 'submit' && disabled && words === 'Send back'),
     'nothing to send back yet: no words, no answers',
@@ -981,10 +966,7 @@ test("the inspector's gate of a step that asks questions draws them too, its App
   assert.match(asked, /<section [^>]*aria-label="What review asks"/, html);
   assert.match(asked, /<fieldset data-question="How is the card cut\?"/);
   assert.match(asked, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(
-    asked,
-    /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Choose the recommended answers</,
-  );
+  assert.match(asked, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
   assert.match(
     asked,
     /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,
@@ -1019,7 +1001,7 @@ test('a raise of a step that signed off blocked asking questions as data draws t
   assert.match(html, /<fieldset data-question="How is the card cut\?"/);
   assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
   assert.ok(
-    kitButtons(html).some(([, , words]) => words === 'Choose the recommended answers'),
+    kitButtons(html).some(([, , words]) => words === 'Use recommended'),
     'the recommended answers offered',
   );
   assert.ok(
@@ -1029,7 +1011,7 @@ test('a raise of a step that signed off blocked asking questions as data draws t
   assert.doesNotMatch(html, /Your answer to palette/);
   assert.match(
     html,
-    /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-slot="button"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Raise the budget and answer</,
+    /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-slot="button"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Raise and answer</,
   );
 });
 

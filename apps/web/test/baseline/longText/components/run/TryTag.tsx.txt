@@ -1,1 +1,0 @@
-apps/web/src/components/run/TryTag.tsx#A try of the agent {}, started from its page: fenced to its own folder, with a dollar to spend

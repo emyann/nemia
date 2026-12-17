@@ -129,7 +129,7 @@ function Closeout({ call, step, marks }: { call: ToolCall; step: string; marks: 
             {...mark(marks, 'to-said')}
             onPress={(event) => (away ? away() : toSaid(event.target, step))}
           >
-            {away ? 'Read what it said' : 'Read what it said, above'}
+            {away ? 'Read it' : 'Read it, above'}
           </Button>
         )}
       </p>

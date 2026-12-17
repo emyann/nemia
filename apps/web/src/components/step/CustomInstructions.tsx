@@ -28,38 +28,30 @@ type Reach = {
 
 /** The words for an agent hired by steps: told to each step it fills, frozen on a run as it starts. */
 const HIRED: Reach = {
-  told: (name) => (
-    <>Your words for every agent named {name}, wherever it is hired: told after its instructions, and before a step's policy.</>
-  ),
+  told: (name) => <>Told to every {name} after its instructions.</>,
   takes: {
     mark: 'frozen',
-    words: 'A run already started keeps the words it froze; only runs started after you save or clear get the change.',
+    words: 'Started runs keep their words.',
   },
-  saved: 'Saved: runs started from now are told these words.',
-  cleared: 'Cleared: runs started from now are told none.',
-  clearAsks: 'Remove these words, for runs started from now?',
-  placeholder: (name) => `What every ${name} is told after its own instructions: a house rule, a language, a habit of your team's.`,
-  unread: (name) => `These do not read, so no run can start a step naming ${name} until you clear them or save words over them:`,
+  saved: 'Saved. New runs use them.',
+  cleared: 'Cleared. New runs get none.',
+  clearAsks: 'Clear the words?',
+  placeholder: () => 'A house rule, a language, a habit.',
+  unread: (name) => `Unreadable. Fix or clear them to start ${name}:`,
 };
 
 /** The words for the store's own agent, hired by no step: told in her session as it is filed, and to her open session when they change. */
 export const SESSION: Reach = {
-  told: (name) => (
-    <>
-      Your words for {name}, the store's own agent: told after her own instruction, in the session she is filed with, and to her open
-      session when they change.
-    </>
-  ),
+  told: (name) => <>Told to {name} after her own instruction.</>,
   takes: {
     mark: 'told',
-    words: 'Her open session is told a save or a clear at her keeper’s next beat, within seconds: no restart, no new session.',
+    words: 'Her open session gets changes within seconds.',
   },
-  saved: 'Saved: her open session is told these words.',
-  cleared: 'Cleared: her open session is told she has none.',
-  clearAsks: 'Remove these words? Her open session is told.',
-  placeholder: () => 'What she is told after her own instruction: how your factories are run, what she may answer for you at Auto.',
-  unread: () =>
-    'These do not read, so her open session is told nothing and she cannot be filed again until you clear them or save words over them:',
+  saved: 'Saved. She is told now.',
+  cleared: 'Cleared. She is told now.',
+  clearAsks: 'Clear the words?',
+  placeholder: () => 'How your factories run; what she may answer at Auto.',
+  unread: () => 'Unreadable: she gets nothing until you fix or clear them:',
 };
 
 /**
@@ -126,7 +118,7 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
       ) : error instanceof Error ? (
         <ReadTrouble what="the custom instructions" error={error} className="text-body-small text-on-surface-variant" />
       ) : (
-        <Reading label="Reading the custom instructions…" className="flex flex-col gap-2">
+        <Reading label="Reading instructions…" className="flex flex-col gap-2">
           <Skeleton shape="rectangle" className="h-24" />
           <Skeleton shape="rectangle" className="h-9 w-20" />
         </Reading>

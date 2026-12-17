@@ -167,7 +167,7 @@ async function keys(page: Page) {
 const TRANSCRIPT = /^\/api\/runs\/[^/]+\/steps\/[^/]+\/transcript(\/stream)?$/;
 
 /** What the session page says of a step none of whose sessions has started. */
-const NO_SESSION = 'No session of it has started yet, so there is no conversation to show.';
+const NO_SESSION = 'No session yet.';
 
 /** Refuses unless the session page says it has no conversation, in the family's empty shell, once its reads are done. */
 async function expectNoConversation(page: Page, assertion: string) {
@@ -203,10 +203,10 @@ async function opened(page: Page) {
   const where = await bar.boundingBox();
   const talk = await openConversation(page, bar);
   await expectVisible(
-    talk.getByText('No session of it has started, so there is no conversation yet.', { exact: true }),
+    talk.getByText('No session yet.', { exact: true }),
     `the conversation of ${OTHER}, none of whose sessions started, says it has none yet`,
   );
-  await talk.getByRole('button', { name: 'Back to the step', exact: true }).click();
+  await talk.getByRole('button', { name: 'Back', exact: true }).click();
   await expectVisible(bar.locator(`article[data-step-part="L"][data-step-name="${OTHER}"]`), `Back shows ${OTHER}'s part again`);
   await idle(page);
   await openFromBar(page, bar);
@@ -243,7 +243,7 @@ async function keepsTheStart(page: Page) {
 
 /**
  * The conversation of the step whose session is on disk, opened from its bar's menu while each read is held (`slowConversations`), and
- * left by Back while its read is still out; opened again, and left by its closeout's Read what it said for the part at its Said; opened
+ * left by Back while its read is still out; opened again, and left by its closeout's Read it for the part at its Said; opened
  * again and left by a switch to another step, whose bar shows its card, and back, which shows the first step's card and reads nothing;
  * then opened and left by Close. No conversation is read before it is opened, and the board leaves each read to answer, the watch counting
  * any it abandons.
@@ -261,15 +261,15 @@ async function talks(page: Page) {
     await idle(page);
     if (asked.length) throw new Refused(`the bar reads no conversation until a person opens it — asked ${asked.join(', ')}`);
     await openConversation(page, bar);
-    await bar.getByRole('button', { name: 'Back to the step', exact: true }).click();
+    await bar.getByRole('button', { name: 'Back', exact: true }).click();
     await expectVisible(
       bar.locator(`article[data-step-part="L"][data-step-name="${SESSION.step}"]`),
       'Back, the read still out, shows the part',
     );
     const talk = await openConversation(page, bar);
     await expectVisible(talk.locator('[data-session-closeout]'), `${SESSION.step}'s conversation is drawn once read`);
-    await talk.getByRole('button', { name: 'Read what it said', exact: true }).click();
-    await expectCount(talk, 0, "its closeout's Read what it said leaves the conversation");
+    await talk.getByRole('button', { name: 'Read it', exact: true }).click();
+    await expectCount(talk, 0, "its closeout's Read it leaves the conversation");
     await expectVisible(
       bar.locator(`article[data-step-part="L"][data-step-name="${SESSION.step}"] [data-part-said]`),
       'for the part, at what it said',

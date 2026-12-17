@@ -184,7 +184,11 @@ async function givesAFolder(page: Page) {
   await photograph(page, path.join(OUT, `welcome-volume-choose-${await themeOf(page)}.png`));
   await step.locator('[data-volume-way="folder"]').click();
   await expectVisible(step.locator('[data-volume-panel="folder"]'), 'the way opens the folder panel');
-  await step.getByRole('combobox', { name: /Folder/ }).fill(`${folderRoot()}/`);
+  const field = step.getByRole('combobox', { name: /Folder/ });
+  const listing = page.waitForResponse((answer) => answer.url().includes('/api/folders?') && answer.ok());
+  await field.fill(`${folderRoot()}/`);
+  await listing;
+  await field.press('ArrowDown');
   const listbox = page.getByRole('listbox');
   await expectVisible(listbox.getByRole('option', { name: 'plain' }), 'the listing names the planted folder plain');
   await expectVisible(listbox.getByRole('option', { name: 'work' }), 'the listing names the planted folder work');

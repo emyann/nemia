@@ -2,7 +2,8 @@
  * The role bindings' and cluster role bindings' groups' handlers (`objects`' `Api`): a factory's RoleBindings in its namespace, and the
  * store-wide ClusterRoleBindings. Listed and read by anyone; written whole and removed as the caller's roles grant, a write
  * only where the caller holds
- * every rule of the role it binds (`Forbidden`, `escalates`). A removal answers the object it removed.
+ * every rule of the role it binds (`Forbidden`, `escalates`);
+ * `?dryRun=All` runs every check and writes nothing. A removal answers the object it removed.
  */
 import {
   roleBindingsList,
@@ -31,8 +32,8 @@ export const roleBindingsHandlers = readsBounded(Api, 'rolebindings', (handlers)
       ),
     )
     .handle('get', ({ params: { namespace, name } }) => answeredWriteIn(namespace, (s) => s.inRequest(roleBindingGet(namespace, name))))
-    .handle('put', ({ params: { namespace, name }, payload }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingPut(s.caller, namespace, name, payload))),
+    .handle('put', ({ params: { namespace, name }, payload, query }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingPut(s.caller, namespace, name, payload, query.dryRun === 'All'))),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(roleBindingRemove(namespace, name))),
@@ -48,6 +49,8 @@ export const clusterRoleBindingsHandlers = readsBounded(Api, 'clusterrolebinding
       ),
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(clusterRoleBindingGet(name))))
-    .handle('put', ({ params: { name }, payload }) => answeredWrite((s) => s.inRequest(clusterRoleBindingPut(s.caller, name, payload))))
+    .handle('put', ({ params: { name }, payload, query }) =>
+      answeredWrite((s) => s.inRequest(clusterRoleBindingPut(s.caller, name, payload, query.dryRun === 'All'))),
+    )
     .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleBindingRemove(name)))),
 );

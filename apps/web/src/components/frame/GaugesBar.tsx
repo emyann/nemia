@@ -39,7 +39,7 @@ export function GaugesBar({ feed }: { feed: FeedStatus }) {
   const ticks = daemon.data?.ticking === true;
 
   return (
-    <BarPanel title="This machine" description="The daemon, the feed, what is at work, the quota and the version, for every factory.">
+    <BarPanel title="This machine">
       <div data-gauges className="space-y-5">
         <Gauge name="Daemon">
           <DaemonLine daemon={daemon.data} error={daemon.error} />

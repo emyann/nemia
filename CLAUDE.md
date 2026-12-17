@@ -62,6 +62,8 @@ holds what every change needs.
   `@returns` is asked, since the checker gives the type. Its settings, and the allowlists of `no-fixed-sleep` and `no-flake-masking`
   with a count for each file, are in `.oxlintrc.json`'s top-level rules, and a count only shrinks. A commit formats and checks its
   staged files (husky and lint-staged, `.husky/pre-commit`). Vitest is Vite+'s too (`vp test`, which each package's `test` script runs).
+  `npm run typecheck` and `npm run lint` stay only as aliases of it for the runs started before the move, whose checks froze them:
+  they go once those runs have landed.
 - `npm run rules` — the repository-wide rule tests, in about two and a half minutes (`tools/guards/rules.ts`: the guards but their
   boundary tests, and the structure and rule tests each package keeps, each a whole folder read). A change breaks one without touching it, and the tests of the files
   a change touched never run them: CI runs them, and a person runs them before a push.
@@ -178,7 +180,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `packages/agent-orchestrator/docs/features.md` — what is still to build, in order.
 - `packages/agent-runtime/docs/open-issues.md` — what is still wrong or half-verified.
 - `.claude/skills/` — the repository's skills. Ours: `look` and `see-a-dashboard` (a dashboard of the side Grafana, rendered and
-  read); `change-a-contract`, `change-the-board` and `code-review` are the nemia factory's home's; the factory's own `running-tests-before-a-push` and `say-what-it-is-for` (in its tree, out of git, given to implement in build and quick) say how to choose and run the tests a change reaches and how to read a refused `ci`, and how an exported function, a served field and an endpoint say what they are for. Vendored
+  read); `change-a-contract` and `change-the-board` are the nemia factory's home's; the factory's own `running-tests-before-a-push` and `say-what-it-is-for` (in its tree, out of git, given to implement in build and quick) say how to choose and run the tests a change reaches and how to read a refused `ci`, and how an exported function, a served field and an endpoint say what they are for. Vendored
   unchanged, pinned in `skills-lock.json`
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx

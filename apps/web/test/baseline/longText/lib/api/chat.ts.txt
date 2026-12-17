@@ -1,4 +1,0 @@
-apps/web/src/lib/api/chat.ts#Her turn may be ended already: read her chat again before stopping her a second time.
-apps/web/src/lib/api/chat.ts#The answer may be filed already: read her chat again, which draws it, before answering a second time.
-apps/web/src/lib/api/chat.ts#The mark may be moved already: read her chat again before marking it again.
-apps/web/src/lib/api/chat.ts#The message may be in her outbox already: read her chat again before sending it a second time.

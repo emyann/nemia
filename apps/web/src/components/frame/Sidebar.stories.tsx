@@ -97,7 +97,7 @@ export const FactoryRuns: Story = {
     await expect([...canvasElement.querySelectorAll('[data-sidebar-place]')].at(-1)).toHaveAttribute('data-sidebar-place', 'stats');
     await expect(bar.getByRole('link', { name: /MCP/ })).toHaveAttribute('href', '/factories/nemia/mcp');
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
-    await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();
+    await expect(bar.getByRole('link', { name: /^Waiting, 4/ })).toBeVisible();
     await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-role]')).toHaveTextContent('Edit · up'));
     const her = bar.getByRole('link', { name: /^Nemia's page: / });
     await expect(her).toHaveAttribute('href', '/nemia');

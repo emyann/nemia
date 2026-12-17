@@ -1,1 +1,0 @@
-apps/web/src/components/nemia/NemiaTurnOn.tsx#Bind her in the factories she should work in: she keeps a session of her own that asks you what waits on you.

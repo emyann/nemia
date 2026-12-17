@@ -6,7 +6,8 @@
  * through the subject index (`naming`) and no binding that names no one of the kind is read. An Effect service, `RoleDoor`, its default
  * rooted (`rootedDoor`); a test gives it `roleDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. Both are built by
  * `roleDoorOver` over `roleRecords`, so a write is checked one way on both: the names, and the spec as objects' Schemas decode it, a rule
- * naming a resource or verb the api does not serve refused. Every function here takes the store's root as a required `home: string`.
+ * naming a resource or verb the api does not serve refused; `check` makes the write's refusals and writes nothing.
+ * Every function here takes the store's root as a required `home: string`.
  */
 import fs from 'node:fs';
 import { Context, Effect, Result, Schema } from 'effect';
@@ -47,6 +48,8 @@ export type RoleCollection<Spec> = {
   readonly every: () => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
   readonly read: (namespace: string | null, name: string) => Effect.Effect<RoleRecord<Spec> | undefined, Refusal>;
   readonly write: (record: RoleRecord<Spec>) => Effect.Effect<RoleRecord<Spec>, Refusal>;
+  /** Every refusal `write` makes, and nothing written: the record as `write` would keep it. */
+  readonly check: (record: RoleRecord<Spec>) => Effect.Effect<RoleRecord<Spec>, Refusal>;
   readonly remove: (namespace: string | null, name: string, origin?: RoleRecord<Spec>['origin']) => Effect.Effect<boolean, Refusal>;
 };
 
@@ -123,20 +126,23 @@ const keptByTemplate = (kind: RoleKind, name: string, namespace: string | null) 
 
 /**
  * The collection `over` makes of `door`'s, each write's spec checked by its Schema before it is written, and a person's write or removal
- * over a record the template keeps refused (`Conflict`): the one gate the api's PUT and DELETE and an approved proposal's apply all pass.
+ * over a record the template keeps refused (`Conflict`); `check` makes those refusals and writes nothing:
+ * the one gate the api's PUT and DELETE and an approved proposal's apply all pass.
  */
-const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, kind: RoleKind) =>
-  ({
+const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, kind: RoleKind) => {
+  const check: RoleCollection<Spec>['check'] = (record) =>
+    Effect.gen(function* () {
+      yield* checked(schema, () => `the ${ROLE_WHAT[kind]} ${record.name}`)(record.spec);
+      if (record.origin !== 'template') {
+        const there = yield* collection.read(record.namespace, record.name);
+        if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, record.name, record.namespace));
+      }
+      return yield* collection.check(record);
+    });
+  return {
     ...collection,
-    write: (record) =>
-      Effect.gen(function* () {
-        yield* checked(schema, () => `the ${ROLE_WHAT[kind]} ${record.name}`)(record.spec);
-        if (record.origin !== 'template') {
-          const there = yield* collection.read(record.namespace, record.name);
-          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, record.name, record.namespace));
-        }
-        return yield* collection.write(record);
-      }),
+    check,
+    write: (record) => Effect.flatMap(check(record), collection.write),
     remove: (namespace, name, origin) =>
       Effect.gen(function* () {
         if (origin !== 'template') {
@@ -145,7 +151,8 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
         }
         return yield* collection.remove(namespace, name, origin);
       }),
-  }) satisfies RoleCollection<Spec>;
+  } satisfies RoleCollection<Spec>;
+};
 
 /**
  * The door over `door`: each write's spec checked by its Schema.
@@ -290,6 +297,11 @@ function collectionOf<Spec>(open: Effect.Effect<Keyspace, Refusal>, held: Effect
             }),
           )
           .pipe(Effect.mapError(raced(kind, record.name)));
+        return record;
+      }),
+    check: (record) =>
+      Effect.gen(function* () {
+        yield* fromThrow(() => named(kind, record.namespace, record.name));
         return record;
       }),
     remove: (namespace, name) =>

@@ -191,7 +191,7 @@ test('REFUSED: --sensitive with no glob, with only commas or twice, a flag it do
   await assert.rejects(decide(['r-9'], io.run, io, env), (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));
     assert.equal(err.code, 2);
-    assert.match(err.message, /nemia get runs/, "the api's words, naming the command");
+    assert.equal(err.reason, 'NotFound');
     return true;
   });
 });

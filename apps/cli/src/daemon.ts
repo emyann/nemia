@@ -98,6 +98,9 @@ function releaseHeld(verb: string, base: string, daemon: string | null, client: 
   throw new Refused(
     `nemia ${verb}: this nemia is ${client ?? 'a checkout'} and the daemon at ${base} runs ${daemon ?? 'a checkout'}, and a client asks only a daemon of its own release. ` +
       "Type `nemia version` on both machines, then upgrade the older to the other's release: this machine with `nemia upgrade <tag>`, the server with `nemia server upgrade <tag>`; or run this command with the nemia of the daemon's release",
+    2,
+    undefined,
+    'ReleaseDiffers',
   );
 }
 
@@ -117,6 +120,9 @@ const unserved = (verb: string, off: boolean) =>
       (off ? `, and ${START_OFF}=off here, so none is started on demand. ` : ', and none came up when one was started. ') +
       'Start one here, `nemia up`, or install the service that serves it, `nemia service install`, then type the command again' +
       (off ? `; or unset ${START_OFF} to have one started.` : '; what the start said is in daemon.log, in the store.'),
+    2,
+    undefined,
+    'Unserved',
   );
 
 /**

@@ -25,7 +25,9 @@ import type { Status } from '../applied/applied.store.ts';
  * answering whether it changed what was there), and its own folder as a whole (its files, by path from it, sorted, but those that stay
  * with the store, which it names; placed where none is, answering the folder, `AlreadyExists` where one is; removed with its level,
  * servers and
- * status, answering whether there was any). A layer knows no default factory: the door answers it before a layer is asked.
+ * status, answering whether there was any). A `preview` of a factory judges its rewrite as a write does and writes nothing, answering
+ * the file the write would change and the factory as it would then read. A layer knows no default factory: the door answers it before
+ * a layer is asked.
  */
 export type FactoryLayer = {
   readonly factories: {
@@ -34,6 +36,7 @@ export type FactoryLayer = {
     readonly read: (name: FactoryName) => Effect.Effect<Factory, Refusal>;
     readonly create: (factory: Factory) => Effect.Effect<string, Refusal>;
     readonly rewrite: (factory: Factory) => Effect.Effect<string, Refusal>;
+    readonly preview: (factory: Factory) => Effect.Effect<{ readonly file: string; readonly factory: Factory }, Refusal>;
     readonly remove: (name: FactoryName) => Effect.Effect<string, Refusal>;
     readonly moveVolumes: () => Effect.Effect<VolumesMoved, Refusal>;
   };

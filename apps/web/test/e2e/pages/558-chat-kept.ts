@@ -41,7 +41,7 @@ async function expectKept(panel: ReturnType<typeof chatPanelOf>, words: string) 
   await expectVisible(band, 'and a line says the daemon does not answer');
   if ((await band.getAttribute('role')) !== 'alert') throw new Refused('said as an alarm: the board has lost the daemon');
   const said = (await band.textContent()) ?? '';
-  if (!said.includes('The board tries again every few seconds; nothing you wrote is lost.'))
+  if (!said.includes('Retrying; nothing you wrote is lost.'))
     throw new Refused(`and that the board keeps trying — it says ${JSON.stringify(said)}`);
 }
 

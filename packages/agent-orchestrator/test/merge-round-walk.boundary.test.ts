@@ -228,10 +228,7 @@ test('a merge asked once the steps past the loop were filed moves them behind: l
   const sent = await runWith(e, advanceRun(runRecord(ROOT, id)));
   assert.deepEqual(sent.looped, ['review'], sent.notes.join('\n'));
   const moved = runRecord(ROOT, id).steps.land;
-  assert.deepEqual(
-    [moved?.tries?.map((t) => t.cause), moved?.check],
-    [['merge'], undefined],
-  );
+  assert.deepEqual([moved?.tries?.map((t) => t.cause), moved?.check], [['merge'], undefined]);
   const brief = tasks.get(`${id}-implement-try2`)!.spec.brief;
   assert.ok(brief.includes('- add.ts'), brief);
 

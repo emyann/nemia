@@ -86,10 +86,11 @@ export const names = (said: string | null | undefined, ...facts: string[]) => na
 
 /**
  * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` (and its `name`, where given) and whose first
- * cause is `reason` (on `field`, where given): what a caller reads, never the words. For `assert.rejects`.
+ * cause is `reason` (on `field`, where given; `undefined` for a refusal with no cause, such as a run that is not there): what a
+ * caller reads, never the words. For `assert.rejects`.
  */
 export const refusedFor =
-  (tag: string, reason: string, about: { kind?: string; name?: string; field?: string } = {}) =>
+  (tag: string, reason: string | undefined, about: { kind?: string; name?: string; field?: string } = {}) =>
   (
     err: Error & {
       exitCode?: number;
@@ -105,6 +106,16 @@ export const refusedFor =
     if (about.field !== undefined) assert.equal(err.details?.causes?.[0]?.field, about.field);
     return true;
   };
+
+/**
+ * What a refusal is by its codes: its class, exit code and `details`, never its words. Compares two refusals that must be one, or
+ * what a face threw with what its program failed with.
+ * @param err the refusal, or what was caught in its place.
+ */
+export const codesOf = (err: unknown) => {
+  const { _tag, exitCode, details } = err as { _tag?: string; exitCode?: number; details?: unknown };
+  return { tag: _tag, exitCode, details };
+};
 
 /**
  * A run whose implement is on the try after the run's one sign-off nudge, spent: what `retriesDue` leaves an unsigned step to a person

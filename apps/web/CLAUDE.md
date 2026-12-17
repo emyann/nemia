@@ -159,7 +159,8 @@ here.
   build, the time of a run of the file), to commit with the change. A run compares a story against its candidate where the branch holds one,
   so CI passes on it. A review approves candidates by name and `node test/e2e/stories/approve.ts <candidate path>…` moves them over the
   approved pictures, all or nothing (`approvalOf`, proved by `contracts/approve-candidates.contract.ts`): a candidate no review named never
-  reaches an approved picture. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
+  reaches an approved picture, and a name already in place (no candidate left, its approved picture the bytes git last held as its
+  candidate) passes, so an approval run again moves nothing and exits 0. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
   `npm run stories -- <file>.stories.tsx`. It runs one story file at a time, each a Chromium page of about a gigabyte, on a machine
   whose memory is shared; one a core under CI (`CI` set); and as many as `STORIES_WORKERS=<n>` asks anywhere, an ask no whole number
@@ -287,7 +288,7 @@ here.
 
 ## Where a thing is written
 
-- Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`). What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
+- Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
 
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
   `contracts/mount-read.contract.ts`), on the factories, the open runs and the readiness. Home waits on readiness through `homeEntry`
@@ -439,7 +440,7 @@ here.
   `inbox.ts` all read.
 - A kind of `objects` (the Run, the Card, the Factory, the McpServer, the Schedule, the Hire, the Volume, the Workflow, the Agent, the
   Skill) is read through `lib/api/objects.ts`, never a schema of the board's: its client is made from `objects`' `Api`, and each call
-  rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`). The inbox's entry is made of a `Card` in one place (`entryOf`,
+  rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`), which a caller reads by their `status`, Status `reason` and `causes`, and an unread answer by its `place`, never by their words. The inbox's entry is made of a `Card` in one place (`entryOf`,
 - `lib/api/inbox.ts`), and the pages' view of a factory of a `Factory` and its `FactoryCommands` in one place (`factoryViewOf`,
   `lib/api/factories.ts`), which `factoriesQuery` reads together; a factory's triggers (its schedules are its triggers of the time kind) are read by `factoryTriggersQuery`, on its Settings and its workflow pages, its MCP servers on its MCP place alone, `/factories/<name>/mcp`, once per visit (`OPENED`, `routes/factories.$factory_.mcp.tsx`; `factoryServersQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), the sidebar's cards in play (`factoryInboxQuery`) and a label's cards in play
@@ -449,7 +450,7 @@ here.
   A definition is seen as the board's view of its kind in one place each — `workflowViewOf` (`lib/api/workflows.ts`), `agentViewOf`
   (`agents.ts`), `skillRowOf` and `skillDetailOf` (`skills.ts`) — read in `default` where the board has no factory, else in the factory's
   namespace; the Agents and Skills pages read each origin whole (`?origin=`), shadowed or not, and a page's `$from` is the origin, `factory`
-  among its words, a definition of the factory's own offering no write and saying its way (`FACTORY_WAY`, `lib/factories.ts`). A save of
+  among its words; a factory's own workflow is written from its step's editor as a proposal, its agents and skills offering no write and saying its way (`FACTORY_WAY`, `lib/factories.ts`). A save of
   the builder sends each step as its file writes it (`writtenStepOf`). A step's page, a start and a card's `from:` read
   the factory's tree as `repo` (`sourceOf`), and an address naming `repo` finds a workflow of the factory's (`fromMatches`).
   `test/structure.test.ts` refuses a `*.gen.ts` under `src/lib/api` and a Schema of `src` named as a kind of `objects`.

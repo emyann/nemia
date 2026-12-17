@@ -101,11 +101,13 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const { scribe, notary } = Object.fromEntries(found);
         return {
           scribe:
-            scribe instanceof Error ? { refused: scribe._tag, both: scribe.message.includes(`${repoOf(side)}/.claude/agents`) } : 'read',
+            scribe instanceof Error
+              ? { refused: scribe._tag, reason: (scribe as { details?: { causes?: { reason: string }[] } }).details?.causes?.[0]?.reason }
+              : 'read',
           notary: notary instanceof Error ? { refused: notary._tag } : 'read',
         };
       },
-      says: { scribe: { refused: 'Invalid', both: true }, notary: 'read' },
+      says: { scribe: { refused: 'Invalid', reason: 'FieldValueDuplicate' }, notary: 'read' },
     },
   ],
   'agents.list': [

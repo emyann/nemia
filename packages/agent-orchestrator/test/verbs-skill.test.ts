@@ -80,7 +80,7 @@ test('the verbs the api serves beside the table are said once, each with its cla
     [
       ['decide', 'read'],
       ['get', 'read'],
-      ['apply', 'ask'],
+      ['apply', { bare: 'ask', readsUnder: '--dry-run' }],
       ['delete', 'ask'],
       ['label', 'act'],
       ['copy', 'act'],

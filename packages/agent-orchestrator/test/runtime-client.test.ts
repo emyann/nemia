@@ -40,7 +40,7 @@ describe("the runtime's failures as the client reads them: a refusal exit 2 led 
     const lost = new Error('the journal is gone');
     const broken = Object.assign(e, { stop: () => Effect.fail(lost as never) });
     const err = await failure(() => runWith(broken, asked('stop', broken.stop('t-1'))));
-    assert.equal(err.message, 'the journal is gone');
+    assert.equal(err, lost);
     assert.equal(err.exitCode, undefined);
   });
   test('REFUSED: an engine whose layer the runtime refuses is refused with exit code 2, its message led by engine', async () => {

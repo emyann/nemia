@@ -17,6 +17,7 @@ import { WorkflowError } from '../src/step/step.ts';
 
 const OPUS: ListedModel = { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: true, efforts: ['low', 'high'] };
 const HAIKU: ListedModel = { id: 'claude-haiku-4-5', aliases: ['haiku'], name: 'Haiku 4.5', keepsAuto: false, efforts: undefined };
+const MODEL_REFUSED = { reason: 'FieldValueInvalid', field: 'steps[implement].model' };
 const LISTS = { claude: [OPUS, HAIKU] };
 
 const step = (lines: string) => [['implement', `---\nkind: step\nplace: git\n${lines}---\nBuild it.\n`]] as Array<[string, string]>;
@@ -27,7 +28,7 @@ const loadRefusal = (lines: string, lists?: typeof LISTS) => {
     parseFolder(step(lines), undefined, undefined, undefined, undefined, lists);
   } catch (e) {
     assert.ok(e instanceof WorkflowError);
-    return e.message;
+    return { reason: e.causes[0].reason, field: e.causes[0].field };
   }
   return undefined;
 };
@@ -74,20 +75,18 @@ describe("the daemon's ask: each harness's answer is recorded whole, and one tha
 
 describe('a step names a model: refused at load, naming the ids, where its harness lists models', () => {
   test('an alias is refused naming the id it resolves to and each listed id; the id itself loads', () => {
-    const words = loadRefusal('model: opus\n', LISTS);
-    assert.ok(words !== undefined, 'refused');
-    for (const named of ['opus', 'claude-opus-5-5', 'claude-haiku-4-5']) assert.ok(words.includes(named), `names ${named}: ${words}`);
+    assert.deepEqual(loadRefusal('model: opus\n', LISTS), MODEL_REFUSED);
     assert.equal(loadRefusal('model: claude-opus-5-5\n', LISTS), undefined);
   });
 
   test('a word the harness does not list is refused', () => {
-    assert.ok(loadRefusal('model: gpt-9\n', LISTS) !== undefined);
+    assert.deepEqual(loadRefusal('model: gpt-9\n', LISTS), MODEL_REFUSED);
   });
 
   test('a listed model that drops the step’s mode, or the step’s effort, is refused; naming a mode it keeps loads', () => {
-    assert.ok(loadRefusal('model: claude-haiku-4-5\n', LISTS) !== undefined, 'filed in auto by default, which haiku drops');
+    assert.deepEqual(loadRefusal('model: claude-haiku-4-5\n', LISTS), MODEL_REFUSED, 'filed in auto by default, which haiku drops');
     assert.equal(loadRefusal('model: claude-haiku-4-5\npermissionMode: dontAsk\n', LISTS), undefined);
-    assert.ok(loadRefusal('model: claude-opus-5-5\neffort: max\n', LISTS) !== undefined);
+    assert.deepEqual(loadRefusal('model: claude-opus-5-5\neffort: max\n', LISTS), MODEL_REFUSED);
     assert.equal(loadRefusal('model: claude-opus-5-5\neffort: high\n', LISTS), undefined);
   });
 

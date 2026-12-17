@@ -305,16 +305,27 @@ const revisionOf = (o: WatchedObject) => Number(o.metadata.resourceVersion);
 /**
  * The frames of `changes`, each object they name sent once as it stands in `read`, in the order of the changes: an object changed after
  * `after` and still in the list as its change says (MODIFIED for each of a namespace's), DELETED the object that is gone. An object the
- * list no longer holds, or holds at a revision the watcher was sent, is sent nothing. DELETED is sent for an object this watch sent
- * (`known`, which it keeps up), on any list asked `whole` (no namespace, no selector), or for one the watcher's filter held as of
- * `after` (`heldBefore`).
+ * list no longer holds, or holds at a revision the watcher was sent, is sent nothing. A MODIFIED of an object the watcher was never sent
+ * is sent ADDED where `known` is all it holds (`holdsAll`), as Kubernetes sends an object that comes into a watch's selection: a run
+ * whose record lands a beat before its pass judges it waiting enters a watch of the waiting by a MODIFIED of its row. DELETED is sent
+ * for an object this watch sent (`known`, which it keeps up), on any list asked `whole` (no namespace, no selector), or for one the
+ * watcher's filter held as of `after` (`heldBefore`).
+ * @param kind The kind watched, named by a DELETED's object.
+ * @param after The revision the watcher was sent everything up to.
+ * @param changes The changes the keyspace replayed after `after`, in order.
+ * @param read The list read after the changes, undefined where none was needed.
+ * @param known The keys of the objects this watch sent and has not deleted, kept up as frames are made.
+ * @param holdsAll Whether `known` is every object the watcher holds: a watch opened from its state whole, never one resumed from a
+ *   revision, whose watcher may hold what this watch never sent.
+ * @param filter The watch's filter, which says what the watcher held as of `after`.
  */
-const framesOfChanges = (
+export const framesOfChanges = (
   kind: WatchedKind,
   after: number,
   changes: readonly KindChange[],
   read: Read | undefined,
   known: Set<string>,
+  holdsAll: boolean,
   filter: WatchFilter,
 ) => {
   const sent = new Set<string>();
@@ -359,8 +370,9 @@ const framesOfChanges = (
     return found.flatMap((object) => {
       if (revisionOf(object) <= after || sent.has(keyOf(object))) return [];
       sent.add(keyOf(object));
+      const entered = change.change === 'MODIFIED' && holdsAll && !known.has(keyOf(object));
       known.add(keyOf(object));
-      return [frameOf({ type: change.change, object })];
+      return [frameOf({ type: entered ? 'ADDED' : change.change, object })];
     });
   });
 };
@@ -450,7 +462,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     const read = replay.changes.length === 0 ? undefined : await readNow();
     if (read instanceof Response) return read;
     first = {
-      frames: framesOfChanges(kind, start.revision, replay.changes, read, known, watchFilterOf(kind, url)).map((f) => f.data),
+      frames: framesOfChanges(kind, start.revision, replay.changes, read, known, false, watchFilterOf(kind, url)).map((f) => f.data),
       at: replay.head,
     };
   } else {
@@ -460,6 +472,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     for (const object of read.objects.values()) known.add(keyOf(object));
     first = { frames: [...read.objects.values()].map((object) => frameOf({ type: 'ADDED', object }).data), at };
   }
+  const holdsAll = start.kind === 'state';
   const opened = first;
   return streamSSE(c, async (stream: SSEStreamingApi) => {
     const gone = new AbortController();
@@ -478,7 +491,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
         if (!('changes' in replay)) return yield* new ListRefused({ status: replay.refused === 'gone' ? 410 : 400 });
         const read = replay.changes.length === 0 ? undefined : yield* Effect.promise(readNow);
         if (read instanceof Response) return yield* new ListRefused({ status: read.status });
-        const frames = framesOfChanges(kind, state.at, replay.changes, read, known, watchFilterOf(kind, url));
+        const frames = framesOfChanges(kind, state.at, replay.changes, read, known, holdsAll, watchFilterOf(kind, url));
         state.at = replay.head;
         for (const frame of frames) yield* write(frame);
       });

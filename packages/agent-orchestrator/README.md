@@ -2468,7 +2468,10 @@ wrote on the next pass. A person's write or approved proposal over a template's 
 A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's
 workspace, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
 closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs it off `done`, its output the JSON object it left in `WF_ANSWER`
-(decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. It takes `retries:`
+(decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. The runtime keeps the
+first 4096 bytes of an answer (`TERMINATION_MESSAGE_BYTES`) and says nothing of a cut, so an answer stays well under them, never a
+list that grows with the work: one that fills them is cut, and `nemia get runs` notes it beside `unsigned` with the cap and the bytes
+kept (`answerCut`). A try runs the whole line again, so a line that commits or pushes finds the work an earlier try did, and answers from it. It takes `retries:`
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a
 check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instruction). It acts as the agent it names, under a token
 bound to its try, and load refuses one that names none.
@@ -2766,7 +2769,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   that holds the old key still reads: the record decodes with the key dropped.
 - **`wf decide <run>` says where the branch stands**: ahead of the base branch, merged, gone or unread, and the commands that merge it.
   Where the trial merge collides it says so, and `wf refresh <run> <step> --base` files the step again to merge the base in
-  (*A loop's rounds*, `docs/architecture.md`).
+  (*A loop's rounds*, `docs/architecture.md`). The merge is askable after the steps past the loop were filed, by any caller its role
+  allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultSteps`): the terminal steps' branches, never `main`, which would answer yes to
   everything. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide

@@ -32,6 +32,7 @@ import {
   SKILLS_WRITE,
   type SkillChange,
   type SkillRead,
+  type SkillWritten,
 } from 'agent-orchestrator';
 import {
   SKILLS_FOLDER,
@@ -442,11 +443,23 @@ function bodyOf(file: string, text: string) {
 
 /**
  * A skill of yours written into the library through the general `nemia apply` (`SKILLS_WRITE`): `change` at the `version` it was read at,
- * none for a skill made, `name` the skill's name on the path. Throws what the package refuses, which the one map answers by its kind.
+ * none for a skill made, `name` the skill's name on the path. Throws what the package refuses, which the one map answers by its kind. With
+ * `dryRun` nothing is written; `base` is the folder of skills a change reads the skill from where the library holds none yet.
  * @param s The request's services, its caller and the place it is answered in.
  * @param change The skill's change, as the table's write takes it.
  */
-export async function written(s: Served, change: SkillChange, { version, name }: { version: string | null; name?: string }) {
-  const input = { from: 'user', change, ...(version !== null && { version }), ...(name !== undefined && { name }) };
-  await s.inRequest(SKILLS_WRITE.handler(input));
+export async function written(
+  s: Served,
+  change: SkillChange,
+  { version, name, dryRun, base }: { version: string | null; name?: string; dryRun?: boolean; base?: string },
+) {
+  const input = {
+    from: 'user',
+    change,
+    ...(version !== null && { version }),
+    ...(name !== undefined && { name }),
+    ...(dryRun === true && { dryRun }),
+    ...(base !== undefined && { base }),
+  };
+  return (await s.inRequest(SKILLS_WRITE.handler(input))) as SkillWritten;
 }

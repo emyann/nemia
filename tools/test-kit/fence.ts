@@ -21,6 +21,19 @@ export const MCP_PARAMS = ['url', 'filename'] as const;
 /** Every parameter a rule may name here: an MCP tool's, and the host `WebFetch` reads. */
 export const PARAMS = [...MCP_PARAMS, 'domain'] as const;
 
+/** Which shape a fence's rule or command has that the matcher does not model. */
+export type UnmodelledKind = 'mcp-parameter' | 'mcp-allow-parameter' | 'webfetch' | 'wildcard' | 'path' | 'substitution' | 'quote';
+
+/** A rule or command the matcher has no reading for: `kind` says which shape, the message how to say it. */
+export class Unmodelled extends Error {
+  readonly kind: UnmodelledKind;
+
+  constructor(kind: UnmodelledKind, message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
 /** The home folder `~` is in an edit rule, for the paths the calls below write. */
 export const HOME = '/home/u';
 
@@ -78,7 +91,10 @@ function paramReaches(rule: string, tool: string, call: Call) {
   const said = rule.slice(tool.length + 1, -1);
   const param = MCP_PARAMS.find((name) => said.startsWith(`${name}:`));
   if (param === undefined || tool.includes('*'))
-    throw new Error(`${rule}: a parameter rule on an MCP tool is modelled for \`url:\` and \`filename:\` alone; say how it reads, here`);
+    throw new Unmodelled(
+      'mcp-parameter',
+      `${rule}: a parameter rule on an MCP tool is modelled for \`url:\` and \`filename:\` alone; say how it reads, here`,
+    );
   const given = call[param];
   return tool === call.tool && given !== undefined && globbed(said.slice(param.length + 1), false).test(given);
 }
@@ -86,7 +102,8 @@ function paramReaches(rule: string, tool: string, call: Call) {
 /** Whether a rule on `WebFetch`'s host reaches a call: a fetch of exactly that host; throws on any other parameter. */
 function hostReaches(rule: string, call: Call) {
   const said = rule.slice('WebFetch('.length, -1);
-  if (!said.startsWith('domain:')) throw new Error(`${rule}: a rule on WebFetch is modelled for \`domain:\` alone; say how it reads, here`);
+  if (!said.startsWith('domain:'))
+    throw new Unmodelled('webfetch', `${rule}: a rule on WebFetch is modelled for \`domain:\` alone; say how it reads, here`);
   return call.tool === 'WebFetch' && call.domain === said.slice('domain:'.length);
 }
 
@@ -95,7 +112,7 @@ function nameReaches(rule: string, call: Call) {
   const server = rule.startsWith('mcp__') ? rule.replace(/__\*$/, '') : undefined;
   if (server !== undefined && !server.includes('*') && server.split('__').length === 2)
     return rule === call.tool || call.tool.startsWith(`${server}__`);
-  if (rule.includes('*')) throw new Error(`${rule}: a wildcard in a tool name is not modelled; say how it reads, here`);
+  if (rule.includes('*')) throw new Unmodelled('wildcard', `${rule}: a wildcard in a tool name is not modelled; say how it reads, here`);
   return rule === call.tool;
 }
 
@@ -128,7 +145,7 @@ export function covers(rulePath: string, file: string) {
         ? `${WORK}/${rulePath}`
         : undefined;
   if (from === undefined)
-    throw new Error(`${rulePath}: a path from the project or the working folder is not modelled; say how it reads, here`);
+    throw new Unmodelled('path', `${rulePath}: a path from the project or the working folder is not modelled; say how it reads, here`);
   const pattern = from
     .split(/(\*\*\/|\*\*|\*)/)
     .map((part) =>
@@ -145,7 +162,10 @@ export function covers(rulePath: string, file: string) {
 export function granting(rules: readonly string[]) {
   const odd = rules.find((rule) => /^mcp__[^(]*\(/.test(rule));
   if (odd !== undefined)
-    throw new Error(`${odd}: a parameter rule on an MCP tool in an allow list is not modelled; say how it reads, here`);
+    throw new Unmodelled(
+      'mcp-allow-parameter',
+      `${odd}: a parameter rule on an MCP tool in an allow list is not modelled; say how it reads, here`,
+    );
   return rules;
 }
 
@@ -169,11 +189,11 @@ export function unwrapped(part: string) {
  */
 export function typedPartsOf(command: string) {
   if (/\$\(|[`<>\\]/.test(command))
-    throw new Error(`${command}: a substitution, redirection or escape is not modelled; say how it reads, here`);
+    throw new Unmodelled('substitution', `${command}: a substitution, redirection or escape is not modelled; say how it reads, here`);
   const tokens = [...command.matchAll(/'[^']*'|"[^"]*"|&&|\|\||\|&|[;|&\n]|[^'"&|;\n]+/g)].map((token) => token[0]);
   const quoted = tokens.filter((token) => /^['"]/.test(token));
   if (tokens.join('') !== command || quoted.some((token) => /[;&|\n]/.test(token)))
-    throw new Error(`${command}: an unclosed quote or a separator inside quotes is not modelled; say how it reads, here`);
+    throw new Unmodelled('quote', `${command}: an unclosed quote or a separator inside quotes is not modelled; say how it reads, here`);
   const parts = [''];
   for (const token of tokens)
     if (/^(?:&&|\|\||\|&|[;|&\n])$/.test(token)) parts.push('');

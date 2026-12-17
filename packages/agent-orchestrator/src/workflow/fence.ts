@@ -165,7 +165,8 @@ export const unoffered: Unoffered = (offered, overrides) => {
 /**
  * Why step `step` may not override what its own keys `own` override of agent `agent` (`overridesOf`), or `undefined` when it may: the
  * first that the agent's `overridable:` leaves out (`unoffered`). Judged on every load, from the files, the same for a step that names
- * its agent and one a factory hires it into. The refusal names the step, the key, the agent and its file, and both fixes.
+ * its agent and one a factory hires it into. The refusal names the step, the key, the agent and its file, and both fixes; the key
+ * is given beside the words, for the cause's field.
  * @param step The step's name, said in the refusal.
  * @param agent The agent the step names or is hired.
  * @param own The keys the step writes itself, each by its key.
@@ -179,7 +180,8 @@ export function offerRefusal(step: string, agent: Agent, own: Partial<Record<str
   if (key === undefined) return undefined;
   const what = word === 'fence' ? `its fence (\`${key}\`)` : `\`${key}\``;
   const offers = offered.length ? `offers ${offered.map((o) => `\`${o}\``).join(', ')}` : 'offers nothing';
-  return `${step}: sets ${what}, which its agent ${agent.name} does not offer to override — ${file} ${offers} on its \`overridable:\` line. Add \`${word}\` to that line (every step of ${agent.name} may then override it), or delete the line from this step.`;
+  const message = `${step}: sets ${what}, which its agent ${agent.name} does not offer to override — ${file} ${offers} on its \`overridable:\` line. Add \`${word}\` to that line (every step of ${agent.name} may then override it), or delete the line from this step.`;
+  return { message, key };
 }
 
 /** One of a fence's keys. */
@@ -198,7 +200,8 @@ function narrowerThan(reach: FenceReach, asked: string, own: string) {
  * Why step `step` would widen its agent's fence, or `undefined` when it does not: `own` are the keys the step writes itself, the sandbox
  * under its own name (`codexSandboxNamed`), and `resolved` the step they were read into, with the agent's. A key the step does not write is
  * its agent's and widens nothing, nor does its `disallowedTools:`, which adds to its agent's (`deniesWith`). A remote step is left to
- * `remoteRefusal` in harness.ts, which refuses every fence key there. The refusal names the step, the key, what it would add, and the fix.
+ * `remoteRefusal` in harness.ts, which refuses every fence key there. The refusal names the step, the key, what it would add, and the fix;
+ * the key is given beside the words, for the cause's field.
  * @param step The step's name, said in the refusal.
  * @param agent The agent the step names or is hired.
  * @param own The keys the step writes itself, the sandbox under its own name.
@@ -209,7 +212,7 @@ export function fenceRefusal(step: string, agent: Agent, own: Partial<Record<Nod
   if (isRemoteHarness(harness)) return undefined;
   const file = `${AGENTS_FOLDER}/${agent.name}.md`;
   const moved = movedRefusal(step, agent, file, harness);
-  if (moved !== undefined) return moved;
+  if (moved !== undefined) return { message: moved, key: 'harness' };
   const judge: Record<Exclude<FenceKey, 'disallowedTools'>, (said: Said) => string | undefined> = {
     tools: (said) => toolsRefusal(said, resolved.tools ?? [], agentTools(agent, file)),
     allowedTools: (said) =>
@@ -220,7 +223,7 @@ export function fenceRefusal(step: string, agent: Agent, own: Partial<Record<Nod
   for (const key of FENCE_KEYS) {
     if (key === 'disallowedTools') continue;
     const why = own[key] === undefined ? undefined : judge[key]({ step, line: `${key}: ${own[key]}`, agent: agent.name, file });
-    if (why !== undefined) return why;
+    if (why !== undefined) return { message: why, key };
   }
   return undefined;
 }

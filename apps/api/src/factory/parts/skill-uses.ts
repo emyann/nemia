@@ -49,10 +49,10 @@ const missingFix = (namespace: string, name: string, remembered: boolean) =>
  * a step names that are found nowhere, each by name.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
+ * @param list The list the rows are read over, the factory's own as it is where none is given.
  */
-async function rowsOf(s: Served, namespace: string) {
+async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillList(s.home, namespace)) {
   const found = await skillsFoundIn(s);
-  const list = readSkillList(s.home, namespace);
   const namers = await s.inRequest(skillNamers(s.home, namespace));
   const home = s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home');
   const off = homeSkillsOff(home);
@@ -123,9 +123,9 @@ async function judged(
     : new Invalid({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } });
 }
 
-/** The row `name` as it reads now, or NotFound for a name no row has. */
-async function rowNamed(s: Served, namespace: string, name: string, route: string) {
-  const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
+/** The row `name` as it reads now, over `list` where one is given, or NotFound for a name no row has. */
+async function rowNamed(s: Served, namespace: string, name: string, route: string, list?: SkillList) {
+  const row = (await rowsOf(s, namespace, list)).find((one) => one.metadata.name === name);
   if (row === undefined)
     throw new NotFound({
       details: { kind: 'SkillUse', name },
@@ -151,16 +151,19 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
         return rowNamed(s, namespace, name, routeOf('GET', namespace, name));
       }),
     )
-    .handle('put', ({ params: { namespace, name }, payload }) =>
+    .handle('put', ({ params: { namespace, name }, payload, query }) =>
       answeredWriteIn(namespace, async (s) => {
         const route = routeOf('PUT', namespace, name);
         factoryNamed(route, namespace, 'params.namespace');
         await judged(s, route, namespace, name, { does: 'put', spec: payload });
-        putSkillUse(s.home, namespace, name, {
-          gets: payload.gets,
-          ...(payload.repository !== undefined && { repository: payload.repository }),
-        });
-        return rowNamed(s, namespace, name, route);
+        const put = putSkillUse(
+          s.home,
+          namespace,
+          name,
+          { gets: payload.gets, ...(payload.repository !== undefined && { repository: payload.repository }) },
+          { dryRun: query.dryRun === 'All' },
+        );
+        return rowNamed(s, namespace, name, route, query.dryRun === 'All' ? put : undefined);
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

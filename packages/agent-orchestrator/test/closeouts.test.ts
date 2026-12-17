@@ -26,7 +26,7 @@ import { askedQuestions, closeoutRefusals, questionLines } from '../src/question
 import { lacksTold } from '../src/tick/told.verb.ts';
 import { inputsNote } from '../src/start/inputs.ts';
 import { signoffsSpent } from '../src/runner.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { answerText, type Question } from '../src/question/question.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import {
@@ -798,51 +798,21 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
     (...flags: string[]) =>
     () =>
       stage.main(['start', 'a run with files', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', ...flags]);
-  const rows: Array<[string, () => Promise<unknown>, string[]]> = [
-    ['an `output:` file that is not there', starting(noSchema), ['review:', '`output: review.schema.json`', 'not there']],
-    [
-      'a `consumes:` of a thing no node produces',
-      starting(declaring('consumes: nothing-here')),
-      ['respond:', '`nothing-here`', 'produces'],
-    ],
-    [
-      'an --input that is not there',
-      starting(twoSteps(), a, path.join(given, 'nope.png')),
-      [`--input ${path.join(given, 'nope.png')}:`, 'no file'],
-    ],
-    [
-      'an --input that is a directory',
-      starting(twoSteps(), path.join(given, 'a')),
-      [`--input ${path.join(given, 'a')}:`, 'directory', '--input copies one file'],
-    ],
-    [
-      'two --input of one name',
-      starting(twoSteps(), a, path.join(given, 'b', 'notes.md')),
-      [`--input ${a} and --input ${path.join(given, 'b', 'notes.md')}`, 'notes.md'],
-    ],
-    [
-      'one file given twice',
-      starting(twoSteps(), a, `${given}/b/../a/notes.md`),
-      [`--input ${given}/b/../a/notes.md is given twice`, 'give it one --input'],
-    ],
-    ['--input with no file', typed('--input'), ['nemia start <brief> --input <file>']],
-    ['--input= with nothing after it', typed('--input='), ['--input', 'a file']],
-    ['--input followed by another flag', typed('--input', '--after', 'r-xyz'), ['--input', 'a file']],
-    ['--input of a directory, typed', typed('--input', path.join(given, 'a')), ['is a directory', '--input copies one file']],
-    [
-      'a misspelt --inputs',
-      typed('--inputs', a),
-      ['nemia start does not take --inputs', '--input <file> once per file', '--gate <step>', '--factory <name>', '--brief "<brief>"'],
-    ],
+  const rows: Array<[string, () => Promise<unknown>, reason?: string, field?: string]> = [
+    ['an `output:` file that is not there', starting(noSchema), 'FieldValueNotFound', 'steps[review].output'],
+    ['a `consumes:` of a thing no node produces', starting(declaring('consumes: nothing-here')), 'FieldValueInvalid', 'steps[respond]'],
+    ['an --input that is not there', starting(twoSteps(), a, path.join(given, 'nope.png')), 'FieldValueInvalid', 'payload.inputs'],
+    ['an --input that is a directory', starting(twoSteps(), path.join(given, 'a')), 'FieldValueInvalid', 'payload.inputs'],
+    ['two --input of one name', starting(twoSteps(), a, path.join(given, 'b', 'notes.md')), 'FieldValueInvalid', 'payload.inputs'],
+    ['one file given twice', starting(twoSteps(), a, `${given}/b/../a/notes.md`), 'FieldValueInvalid', 'payload.inputs'],
+    ['--input with no file', typed('--input'), 'FieldValueInvalid'],
+    ['--input= with nothing after it', typed('--input=')],
+    ['--input followed by another flag', typed('--input', '--after', 'r-xyz'), 'FieldValueInvalid'],
+    ['--input of a directory, typed', typed('--input', path.join(given, 'a')), 'FieldValueInvalid', 'payload.inputs'],
+    ['a misspelt --inputs', typed('--inputs', a), 'FieldValueNotSupported'],
   ];
-  for (const [name, refused, facts] of rows)
-    test(`REFUSED: ${name}`, () =>
-      assert.rejects(refused(), (err: Error & { exitCode?: number; _tag?: string }) => {
-        assert.equal(err._tag, 'Invalid', err.message);
-        assert.equal(err.exitCode, 2, err.message);
-        names(err.message, ...facts);
-        return true;
-      }));
+  for (const [name, refused, reason, field] of rows)
+    test(`REFUSED: ${name}`, () => assert.rejects(refused(), refusedFor('Invalid', reason, { field })));
   test('no run written, and no inputs directory', () => assert.equal(runs(), before));
 });
 

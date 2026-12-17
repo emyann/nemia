@@ -350,7 +350,7 @@ function validateWaits(steps: readonly StepSpec[]) {
     const [refused] = waitRefused(NODE_KEYS.filter((key) => s[key] !== undefined));
     if (refused !== undefined)
       throw new WorkflowError([
-        { reason: 'FieldValueNotSupported', field: stepField(s.name, refused[0]), message: waitKeyRefusal(s.name, refused) },
+        { reason: 'FieldValueNotSupported', field: stepField(s.name, refused), message: waitKeyRefusal(s.name, refused) },
       ]);
     if (s.body.trim())
       throw new WorkflowError([

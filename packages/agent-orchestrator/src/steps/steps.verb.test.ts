@@ -106,8 +106,7 @@ test('an unfrozen folder the read dies of is refused UnloadedFolder, naming the 
   fs.mkdirSync(path.join(dir, 'build.md'), { recursive: true });
   const err = failureOf(Effect.provideService(stepsOf(unfrozen(dir)), StoreRoot, root));
   assert.ok(err instanceof UnloadedFolder);
-  assert.ok(err.message.includes('r-unfrozen'));
-  assert.ok(err.message.includes(dir));
+  assert.deepEqual(err.details, { kind: 'Run', name: 'r-unfrozen', causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflowDir' }] });
 });
 
 test('an unfrozen record whose folder is gone reads no steps, and is left out in the refusal’s words', () => {
@@ -157,6 +156,7 @@ test('a run that has filed and names no frozen steps is refused, its folder neve
   const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder);
+  assert.deepEqual(refusal.details, { kind: 'Run', name: 'r-filed', causes: [{ reason: 'FieldValueInvalid', field: 'spec.steps' }] });
   assert.deepEqual(rooted(stepsOrNone(run)), []);
   assert.equal(rooted(unloadedOf(run)), refusal.message);
 });
@@ -168,7 +168,7 @@ test('a run whose frozen steps do not read is refused UnloadedFolder naming thei
   const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder);
-  assert.ok(refusal.message.includes('r-lost') && refusal.message.includes(hex), refusal.message);
+  assert.deepEqual(refusal.details, { kind: 'Run', name: 'r-lost', causes: [{ reason: 'FieldValueInvalid', field: 'spec.steps' }] });
   assert.deepEqual(rooted(stepsOrNone(run)), []);
   assert.equal(rooted(unloadedOf(run)), refusal.message);
   const read = rooted(stepsOrWhy(run));

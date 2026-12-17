@@ -89,7 +89,7 @@ function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
-    return { kind: (err as { _tag: string })._tag, message: (err as Error).message, details: (err as { details?: StatusDetails }).details };
+    return { kind: (err as { _tag: string })._tag, details: (err as { details?: StatusDetails }).details };
   }
   return assert.fail('no refusal');
 }

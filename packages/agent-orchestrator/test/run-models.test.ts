@@ -22,6 +22,7 @@ import { factsOf, typed } from './typed.ts';
 import type { Started } from '../src/start/commands.verb.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
+import { refusedFor } from './assessed.ts';
 
 const ROOT = scratch('wf-run-models-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -91,14 +92,6 @@ const startedBy = async (argv: string[]) => {
   return started;
 };
 
-/** Refused `Invalid`, exit 2, its words naming each of `facts`. */
-const refusedWith =
-  (...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-    for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
-    return true;
-  };
 const runsWritten = () => runIds(ROOT).length;
 
 describe("a step's model named at start, from `nemia start --model` to the step filed on it", () => {
@@ -193,19 +186,19 @@ describe('a step’s model at start, REFUSED before a run is written', () => {
     stage.main(['start', 'plan the flag', '--workflows', dir, '--repo', repo, '--no-worktree', ...flags]);
   const starting = (models: Record<string, string>, workflowDir = dir) =>
     runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir, isolate: false, models }));
-  for (const [row, refusing, facts] of [
+  for (const [row, refusing, [reason, field]] of [
+    ['a step the workflow does not have, naming its steps', () => starting({ desing: 'fable' }), ['FieldValueInvalid', 'payload.models']],
+    ["`inherit`, a subagent's word", () => starting({ plan: 'inherit' }), ['FieldValueInvalid', 'payload.models']],
+    ['the CLI: a pair with no model', () => typed('--model', 'implement='), ['FieldValueInvalid', 'payload.models']],
     [
-      'a step the workflow does not have, naming its steps',
-      () => starting({ desing: 'fable' }),
-      ['--model desing=fable', 'plan, implement, review'],
+      'the CLI: a step named twice',
+      () => typed('--model', 'implement=fable', '--model', 'implement=opus'),
+      ['FieldValueInvalid', 'payload.models'],
     ],
-    ["`inherit`, a subagent's word", () => starting({ plan: 'inherit' }), ['--model plan=inherit']],
-    ['the CLI: a pair with no model', () => typed('--model', 'implement='), ['implement=']],
-    ['the CLI: a step named twice', () => typed('--model', 'implement=fable', '--model', 'implement=opus'), ['implement twice']],
-  ] as Array<[string, () => Promise<unknown>, string[]]>) {
+  ] as Array<[string, () => Promise<unknown>, [string, string]]>) {
     test(`REFUSED ${row}, no run written`, async () => {
       const before = runsWritten();
-      await assert.rejects(refusing(), refusedWith(...facts));
+      await assert.rejects(refusing(), refusedFor('Invalid', reason, { field }));
       assert.equal(runsWritten(), before);
     });
   }

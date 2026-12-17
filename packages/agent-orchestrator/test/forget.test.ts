@@ -44,7 +44,9 @@ import type { Run } from '../src/run.ts';
 import type { ForgetHow } from '../src/forget/forget.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
+import { UnloadedFolder } from '../src/steps/steps.ts';
+import { UnreadableRecord } from '../src/record/record.store.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { advanceRun, cancelRun, forgetRun, prune, retryRun, runsForgetting, startRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
@@ -55,7 +57,6 @@ import { tickRun } from '../src/tick/tick.verb.ts';
 import { freeOnce, freshFreeMemory } from '../src/forget/prune/free.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
-import { idRefusal } from '../src/forget/forget.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -207,9 +208,9 @@ const typed = async (...argv: string[]) => {
   const log = vi.spyOn(console, 'log');
   try {
     await stage.main(argv, e());
-    return { printed, forgot: [], error: undefined } satisfies Typed;
+    return { printed, forgot: [], refused: [], error: undefined } satisfies Typed;
   } catch (err) {
-    return { printed, forgot: [], error: err as Error & { exitCode?: number; _tag?: string } } satisfies Typed;
+    return { printed, forgot: [], refused: [], error: err as Error & { exitCode?: number; _tag?: string } } satisfies Typed;
   } finally {
     printed.push(...log.mock.calls.flatMap((a) => [a.join(' ')]));
     log.mockRestore();
@@ -440,7 +441,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       fs.rmSync(legacyDir, { recursive: true });
       assert.throws(
         () => stepsOf(runRecord(ROOT, legacy.id)),
-        (err: Error) => err.message.includes(legacy.id),
+        (err: unknown) => err instanceof UnloadedFolder && err.details?.name === legacy.id,
         'it has filed and the record froze nothing: no folder is read for it',
       );
       const said = await typed('rm', legacy.id);
@@ -509,10 +510,13 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       const over = await aParent(repo, { work: 'over.txt' });
       Object.assign(ids, { running: running.id, ready: readyRun.id, asked: asked.id, parent: parent.run.id, child: child.id });
 
-      const { printed, forgot, error } = await typed('rm', running.id, readyRun.id, asked.id, parent.run.id, over.run.id);
-      assert.equal(error?.exitCode, 2, error?.message);
-      names(error?.message, running.id, readyRun.id, asked.id, parent.run.id);
-      assert.ok(!error?.message.includes(over.run.id), 'the run forgotten is not among them');
+      const { printed, forgot, refused, error } = await typed('rm', running.id, readyRun.id, asked.id, parent.run.id, over.run.id);
+      assert.equal(error?.exitCode, 2);
+      assert.deepEqual(
+        refused.map((r) => r.runId),
+        [running.id, readyRun.id, asked.id, parent.run.id],
+        'the run forgotten is not among them',
+      );
       names(
         printed[0],
         `${running.id}  not forgotten`,
@@ -683,8 +687,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         (x: unknown) => x,
       );
       assert.ok(err instanceof Invalid, `an Invalid, not ${String(err)}`);
-      assert.equal(err.exitCode, 2);
-      assert.equal(err.message, idRefusal('../climbed'));
+      assert.ok(refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', field: 'name' })(err));
       assert.ok(fs.existsSync(path.join(ROOT, 'climbed.json')), 'the record its path climbs to is not read, nor removed');
       fs.rmSync(path.join(ROOT, 'climbed.json'));
     },
@@ -695,13 +698,15 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       const recovered = (engine: Engine, id: string) =>
         stage.runPlaced(
           forgetRun(id, {}).pipe(
-            Effect.catchTag('Invalid', (r) => Effect.succeed(r.message)),
+            Effect.catchTag('Invalid', (r) => Effect.succeed(r)),
             Effect.provide(EngineService.layer(engine)),
           ),
         );
-      names(String(await recovered(e(), '../x')), '"../x"', 'nemia delete runs add-a-flag-x1y2');
+      assert.ok(refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', field: 'name' })((await recovered(e(), '../x')) as Invalid));
       plantRun(ROOT, 'garbled', '{ not json');
-      names(String(await recovered(e(), 'garbled')), 'is not JSON');
+      const garbled = await recovered(e(), 'garbled');
+      assert.ok(garbled instanceof UnreadableRecord);
+      assert.ok(refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', name: 'garbled' })(garbled));
       assert.ok(runText(ROOT, 'garbled') !== undefined, 'and nothing removed');
       dropRun(ROOT, 'garbled');
 

@@ -129,7 +129,7 @@ export async function skillsUse(args: Args) {
   const repository = textArg(args, 'repository');
   if (gets === undefined) return 2;
   const row = await asked(SKILLS_USE_WORDS.name, (c) =>
-    c.skilluses.put({ params, payload: { gets, ...(repository !== undefined && { repository }) } }),
+    c.skilluses.put({ params, query: {}, payload: { gets, ...(repository !== undefined && { repository }) } }),
   );
   const { state, gets: now, storedIn, message } = row.status;
   said([

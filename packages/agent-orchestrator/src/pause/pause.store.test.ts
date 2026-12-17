@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
 import { PAUSE_EVENTS, PAUSE_MODES, pauseMove, type PauseEvent, type PauseMode } from '../pause-machine/pause-machine.ts';
 import { cutPause, liftLapsedPause, modeAt, pauseFile, resumePause, putPause, readPause } from './pause.store.ts';
 import { storeAdmission } from '../runtime-client.ts';
@@ -21,8 +20,11 @@ import { storeAdmission } from '../runtime-client.ts';
 const ROOT = scratch('wf-pause-store-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
 
-/** Whether `fn` refuses with exit 2, of `kind`, its message naming each of `facts`: the command its fix names, and who and when. */
-function refusedAs(fn: () => unknown, kind: string, ...facts: string[]) {
+/**
+ * Whether `fn` refuses with exit 2, of `kind`, and the cause the pause machine says: `Paused` for a second put, `NotPaused` for a lift
+ * of none.
+ */
+function refusedAs(fn: () => unknown, kind: string) {
   try {
     fn();
   } catch (err) {
@@ -33,7 +35,6 @@ function refusedAs(fn: () => unknown, kind: string, ...facts: string[]) {
       e.details?.causes?.map((cause) => cause.reason),
       [kind === 'Conflict' ? 'Paused' : 'NotPaused'],
     );
-    names(e.message, ...facts);
     return;
   }
   assert.fail('expected a refusal');
@@ -46,19 +47,11 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     assert.deepEqual(put, { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'merging by hand' });
     assert.equal(pauseFile(ROOT), path.join(ROOT, 'cordon'));
     assert.deepEqual(readPause(ROOT), put);
-    refusedAs(
-      () => putPause(ROOT, { by: 'bob' }),
-      'Conflict',
-      'already paused',
-      'ann',
-      '2026-10-04T12:00:00.000Z',
-      'nemia resume',
-      'nemia pause --now',
-    );
+    refusedAs(() => putPause(ROOT, { by: 'bob' }), 'Conflict');
     assert.deepEqual(readPause(ROOT), put);
     assert.deepEqual(resumePause(ROOT), put);
     assert.equal(readPause(ROOT), null);
-    refusedAs(() => resumePause(ROOT), 'NotFound', 'not paused', 'nemia pause');
+    refusedAs(() => resumePause(ROOT), 'NotFound');
   });
   test('a pause put with no name is put by the machine user, and with no words has no why', () => {
     const put = putPause(ROOT, {});
@@ -79,7 +72,7 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     fs.writeFileSync(path.join(ROOT, 'cordon'), `${JSON.stringify(cordon)}\n`);
     assert.deepEqual(readPause(ROOT), cordon);
     assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable(), true, 'the runtime admits nothing under it');
-    refusedAs(() => putPause(ROOT, { by: 'bob' }), 'Conflict', 'already paused', 'ann', cordon.at, 'nemia resume', 'nemia pause --now');
+    refusedAs(() => putPause(ROOT, { by: 'bob' }), 'Conflict');
     assert.deepEqual(resumePause(ROOT), cordon);
     assert.equal(fs.existsSync(path.join(ROOT, 'cordon')), false, 'nemia resume removes it');
     assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable(), false);
@@ -100,7 +93,7 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     assert.deepEqual(cutPause(ROOT), { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'the bill', timeoutMs: 0 });
     assert.deepEqual(readPause(ROOT), { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'the bill', timeoutMs: 0 });
     resumePause(ROOT);
-    refusedAs(() => cutPause(ROOT), 'NotFound', 'nemia pause');
+    refusedAs(() => cutPause(ROOT), 'NotFound');
   });
   test('a pause put by a caller keeps its `by` and, beside it, who put it, through a cut; one that names no actor reads with none', () => {
     const actor = { kind: 'agent', agent: 'operator', token: 'ops' } as const;

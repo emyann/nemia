@@ -7,9 +7,6 @@
 import { type CommandWords, type Flag, type Spec } from './command.ts';
 import { DRY_RUN, leftOut } from './commands-flags.ts';
 
-/** `--no-trust`, on `nemia factory add`: the factory filed, and no place of it trusted. */
-export const NO_TRUST: Flag = { flag: '--no-trust', kind: 'switch', key: 'noTrust' };
-
 /** `--volume <path|url>:ro|:rw`, on `nemia factory add`, once per volume the factory is filed with: none or several. */
 export const VOLUMES = {
   flag: '--volume',

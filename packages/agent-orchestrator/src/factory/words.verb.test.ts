@@ -16,7 +16,7 @@ import { aFactory } from '../../test/factory-walks.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
-import { names } from '../../test/assessed.ts';
+import { names, refusedAbout, refusedFor } from '../../test/assessed.ts';
 import { FACTORY_WORDS } from './words.verb.ts';
 import { FactoryDoor } from './door/factories.store.ts';
 import { FactoryName } from './factory.model.ts';
@@ -39,26 +39,33 @@ done(door.factories.create(aFactory('acme')));
 const run = (args: WordsInput) => runWith(engineOf(engine().layer), Effect.provide(FACTORY_WORDS.handler(args), memory));
 
 describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
-  const rows: Array<[string, WordsInput, 'Conflict' | 'NotFound' | 'Invalid', string[]]> = [
-    ['the default factory, read', { factory: 'default' }, 'Conflict', ['`default`', 'nemia factory words']],
-    ['the default factory, written', { factory: 'default', rules: 'Be kind.' }, 'Conflict', ['`default`', 'nemia factory words']],
-    ['the default factory, cleared', { factory: 'default', clearRules: true }, 'Conflict', ['`default`', 'nemia factory words']],
-    ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, 'NotFound', ['nobody']],
+  const rows: Array<[string, WordsInput, (err: Error) => boolean]> = [
+    ['the default factory, read', { factory: 'default' }, refusedAbout('Conflict', { kind: 'Factory', name: 'default' })],
+    [
+      'the default factory, written',
+      { factory: 'default', rules: 'Be kind.' },
+      refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+    ],
+    [
+      'the default factory, cleared',
+      { factory: 'default', clearRules: true },
+      refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+    ],
+    ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, refusedAbout('NotFound', { kind: 'Factory', name: 'nobody' })],
     [
       'rules that open with a frontmatter block',
       { factory: 'acme', rules: '---\nmodel: opus\n---\nBe kind.\n' },
-      'Invalid',
-      ['RULES.md', 'frontmatter', '`---`'],
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'acme', field: 'rules' }),
     ],
-    ['blank rules', { factory: 'acme', rules: '   ' }, 'Invalid', ['acme']],
+    [
+      'blank rules',
+      { factory: 'acme', rules: '   ' },
+      refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'acme', field: 'rules' }),
+    ],
   ];
-  for (const [row, args, tag, facts] of rows)
+  for (const [row, args, refusal] of rows)
     test(row, async () => {
-      await assert.rejects(run(args), (err: Error & { exitCode?: number; _tag?: string }) => {
-        assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-        names(err.message, ...facts);
-        return true;
-      });
+      await assert.rejects(run(args), refusal);
       assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
       assert.equal(done(door.rules.read(FactoryName.read('acme'))).words, null);
     });

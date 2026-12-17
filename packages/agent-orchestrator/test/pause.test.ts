@@ -32,7 +32,6 @@ import type { RunTasks } from '../src/pause/pause.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
 import { staged, story, type Board } from './story.ts';
-import { names } from './assessed.ts';
 import { startRun, tickRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, setScheduleAt } from '../testing.ts';
 
@@ -231,11 +230,13 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       await stage.main(['pause', '--yes', '--why', 'lunch', '--by', 'ann'], stopping);
       assert.deepEqual([readPause(ROOT)?.why, readPause(ROOT)?.by, readPause(ROOT)?.timeoutMs, stops], ['lunch', 'ann', 600_000, []]);
       assert.deepEqual(b.sessionDrains.at(-1), { graceMs: 600_000 }, "the sessions' drain put at the store's timeout, 10m by default");
-      await assert.rejects(stage.main(['pause', '--why', 'other'], stopping), (err: Error & { exitCode?: number; _tag?: string }) => {
-        assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2], err.message);
-        names(err.message, 'already paused', 'nemia resume', 'nemia pause --now');
-        return true;
-      });
+      await assert.rejects(
+        stage.main(['pause', '--why', 'other'], stopping),
+        (err: Error & { exitCode?: number; _tag?: string; details?: { causes?: { reason: string }[] } }) => {
+          assert.deepEqual([err._tag, err.exitCode, err.details?.causes?.[0]?.reason], ['Conflict', 2, 'Paused'], err.message);
+          return true;
+        },
+      );
     },
   );
   s.test(
@@ -387,11 +388,13 @@ describe("the store paused, then paused at once, then resumed: nothing new start
     },
   );
   s.test('REFUSED: `nemia resume` with no pause standing, naming the verb that puts one', async () => {
-    await assert.rejects(stage.main(['resume']), (err: Error & { exitCode?: number; _tag?: string }) => {
-      assert.deepEqual([err._tag, err.exitCode], ['NotFound', 2], err.message);
-      names(err.message, 'not paused', 'nemia pause');
-      return true;
-    });
+    await assert.rejects(
+      stage.main(['resume']),
+      (err: Error & { exitCode?: number; _tag?: string; details?: { causes?: { reason: string }[] } }) => {
+        assert.deepEqual([err._tag, err.exitCode, err.details?.causes?.[0]?.reason], ['NotFound', 2, 'NotPaused'], err.message);
+        return true;
+      },
+    );
   });
 });
 

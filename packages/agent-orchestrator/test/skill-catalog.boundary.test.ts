@@ -29,7 +29,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { runOver } from './placed.ts';
 import { staged } from './story.ts';
-import { names } from './assessed.ts';
+import { refusedAbout, refusedFor } from './assessed.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { CatalogDoor } from '../src/skills/catalog.store.ts';
 import { Effect } from 'effect';
@@ -64,15 +64,6 @@ function repository(name: string, fill: (repo: string) => void) {
   fill(repo);
   committed(repo, 'first');
   return repo;
-}
-
-/** The refusal of the promise `attempt`, as the kind `tag`, naming each of `facts`. */
-async function refusedAs(attempt: Promise<unknown>, tag: string, ...facts: string[]) {
-  await assert.rejects(attempt, (err: unknown) => {
-    assert.equal((err as { _tag?: string })._tag, tag, String(err));
-    names((err as { message: string }).message, ...facts);
-    return true;
-  });
 }
 
 describe('a catalog read from a repository: its items listed, its trust label set and read back, and the same at every level', () => {
@@ -138,32 +129,33 @@ describe('a catalog read from a repository: its items listed, its trust label se
     const set = await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'official' }));
     assert.equal(set.spec.trust, 'official');
     assert.equal((await runWith(e, catalogGet('skillbox'))).spec.trust, 'official');
-    await refusedAs(
+    await assert.rejects(
       runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', source: '/elsewhere' })),
-      'Invalid',
-      'nemia delete catalog',
+      refusedAbout('Invalid', { kind: 'Catalog', name: 'skillbox' }),
     );
-    await refusedAs(
+    await assert.rejects(
       runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', resourceVersion: '0' })),
-      'Conflict',
-      'nemia get catalog',
+      refusedAbout('Conflict', { kind: 'Catalog', name: 'skillbox' }),
     );
-    await refusedAs(runWith(e, catalogGet('nope')), 'NotFound', 'nemia catalogs add');
+    await assert.rejects(runWith(e, catalogGet('nope')), refusedAbout('NotFound', { kind: 'Catalog', name: 'nope' }));
   });
 
   test('REFUSED: the same repository twice, a name held, a folder URL and a repository of neither shape', async () => {
-    await refusedAs(add({ source: skills }), 'AlreadyExists', 'skillbox', 'nemia catalogs update');
+    await assert.rejects(add({ source: skills }), refusedAbout('AlreadyExists', { kind: 'Catalog', name: 'skillbox' }));
     await assert.rejects(add({ source: skills }), (err: { details?: unknown }) => {
       assert.deepEqual(err.details, { kind: 'Catalog', name: 'skillbox' });
       return true;
     });
     const other = repository('fixture-market', (repo) => put(repo, 'README.md', 'nothing\n'));
-    await refusedAs(add({ source: other }), 'Invalid', 'no catalog');
+    await assert.rejects(add({ source: other }), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }));
     const same = repository('skillbox', (repo) => put(repo, 'x/SKILL.md', '---\nname: x\ndescription: X.\n---\n'));
-    await refusedAs(add({ source: same }), 'AlreadyExists', '--name');
-    await refusedAs(add({ source: 'https://github.com/o/r/tree/main/folder' }), 'Invalid', 'owner/repo');
+    await assert.rejects(add({ source: same }), refusedAbout('AlreadyExists', { kind: 'Catalog', name: 'skillbox' }));
+    await assert.rejects(
+      add({ source: 'https://github.com/o/r/tree/main/folder' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }),
+    );
     const broken = repository('broken', (repo) => put(repo, '.claude-plugin/marketplace.json', '{"name":"b","plugins":[{"name":"p"}]}'));
-    await refusedAs(add({ source: broken }), 'Invalid', 'source');
+    await assert.rejects(add({ source: broken }), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }));
     await assert.rejects(
       add({ source: path.join(ROOT, 'no-such-repository') }),
       (err: { _tag?: string; details?: { kind?: string; causes?: { reason?: string; field?: string }[] } }) => {
@@ -195,14 +187,13 @@ describe('a catalog read from a repository: its items listed, its trust label se
     const read = await runWith(e, doors.read('skillbox'));
     assert.ok(read?.revision !== undefined, 'a record read carries the revision it was read at');
     await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted' }));
-    await refusedAs(
+    await assert.rejects(
       runWith(e, doors.write({ ...read, spec: { ...read.spec, trust: 'unreviewed' } })),
-      'Conflict',
-      'nemia get catalog skillbox',
+      refusedAbout('Conflict', { kind: 'Catalog', name: 'skillbox' }),
     );
     assert.equal((await runWith(e, catalogGet('skillbox'))).spec.trust, 'trusted', 'the stale write changed nothing');
     const { revision: _held, ...fresh } = read;
-    await refusedAs(runWith(e, doors.write(fresh)), 'AlreadyExists', '--name');
+    await assert.rejects(runWith(e, doors.write(fresh)), refusedAbout('AlreadyExists', { kind: 'Catalog', name: 'skillbox' }));
     const updated = await runWith(e, CATALOGS_UPDATE.handler({ name: 'skillbox' }));
     assert.equal(updated.spec.trust, 'trusted', 'an update keeps the label held when it writes');
     await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'official' }));

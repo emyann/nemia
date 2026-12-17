@@ -12,7 +12,7 @@ import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import type { FolderNames, RepositoryMade } from 'objects';
+import type { FolderNames } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
@@ -60,7 +60,7 @@ test('REFUSED: a path outside the roots is a 422', async () => {
 test('POST /api/folders/repository makes a folder under the root a repository', async () => {
   const res = await send('POST', '/api/folders/repository', { path: path.join(ROOTS(), 'alpha') });
   assert.equal(res.status, 200, await res.clone().text());
-  assert.deepEqual((await res.json()) as RepositoryMade, { path: path.join(ROOTS(), 'alpha'), made: true });
+  assert.deepEqual(await res.json(), { path: path.join(ROOTS(), 'alpha'), made: true });
 });
 
 test("REFUSED: a session's token is refused 403 on all three routes, and nothing is made", async () => {

@@ -13,7 +13,7 @@ import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
-import { names } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { COMMANDS } from './commands.verb.ts';
 import { removedVerb } from '../../test/removed-verbs.ts';
 import { advanceRun, startRun, runWith as runEngine, statsRecorded } from '../runner.ts';
@@ -72,12 +72,10 @@ test("nemia get runs selects by -l, two of them either; the labels it prints bes
 });
 
 test('REFUSED by kind: nemia get runs -l of no selector, by its handler, before anything is read', async () => {
-  await assert.rejects(runWith(noEngine(), listing(['ls', '-l', 'No/pe=x'])), (err: Error & { exitCode?: number }) => {
-    assert.ok(err instanceof Invalid, String(err));
-    assert.equal(err.exitCode, 2);
-    names(err.message, 'No/pe');
-    return true;
-  });
+  await assert.rejects(
+    runWith(noEngine(), listing(['ls', '-l', 'No/pe=x'])),
+    refusedFor('Invalid', 'FieldValueInvalid', { field: 'query.selector' }),
+  );
 });
 
 test('nemia stats -l sums the facts of the runs the selector takes alone', async () => {
@@ -104,10 +102,8 @@ test('nemia stats -l sums the facts of the runs the selector takes alone', async
 
 test("REFUSED by kind: nemia stats -l of no selector, the api's refusal, which the command line exits on", async () => {
   const STATS = COMMANDS.find((c) => c.name === 'stats')!;
-  await assert.rejects(runWith(noEngine(), STATS.handler({ selector: 'No/pe=x' })), (err: Error & { exitCode?: number }) => {
-    assert.ok(err instanceof Invalid, String(err));
-    assert.equal(err.exitCode, 2);
-    names(err.message, 'No/pe');
-    return true;
-  });
+  await assert.rejects(
+    runWith(noEngine(), STATS.handler({ selector: 'No/pe=x' })),
+    refusedFor('Invalid', 'FieldValueInvalid', { field: 'query.selector' }),
+  );
 });

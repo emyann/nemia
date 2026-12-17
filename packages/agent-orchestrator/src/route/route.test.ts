@@ -296,7 +296,15 @@ describe('a node file refuses a key its kind does not take, naming the key and t
     test(`REFUSED: ${name}`, () =>
       assert.throws(
         () => parseWorkflow('n', file(keys, kind)),
-        (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.message.includes(`\`${key}:\``),
+        (e: unknown) => {
+          assert.ok(e instanceof WorkflowError);
+          assert.equal(e.exitCode, 2);
+          assert.deepEqual(
+            e.causes.map(({ reason, field }) => [reason, field]),
+            [['FieldValueInvalid', key]],
+          );
+          return true;
+        },
       ));
   }
 });

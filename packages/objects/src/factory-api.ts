@@ -582,13 +582,14 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
           description: 'true to leave a new writable volume untrusted, which a harness that keeps a trust is otherwise asked for.',
         }),
       ),
+      dryRun: dryRunQuery,
     },
     payload: VolumeApply,
     success: VolumeObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written.',
+    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written. With ?dryRun=All every check runs and nothing is cloned, written or trusted: the answer is the Volume as it would read, or the same refusal; whether a git URL clones is not checked.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/volumes/:name', {
     params: cardParams,

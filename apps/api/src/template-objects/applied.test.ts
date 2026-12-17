@@ -84,7 +84,7 @@ const app = eachTest(() => appOver(standIn(), stand(), Layer.succeed(BuiltinTemp
 const json = { 'content-type': 'application/json' };
 const get = async (url: string) => {
   const res = await app().request(url);
-  return { status: res.status, body: (await res.json()) as unknown };
+  return { status: res.status, body: await res.json() };
 };
 
 const reconciled = () =>

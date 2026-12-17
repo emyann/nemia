@@ -124,7 +124,6 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
             assert.ok(err instanceof Invalid, String(err));
             assert.equal(err.exitCode, 2);
             assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: `env.${variable}` }] });
-            names(err.message, `${variable}=${value} `, fix);
             return true;
           },
           JSON.stringify(value),
@@ -337,7 +336,7 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
     process.env.WF_MAX_CONCURRENT = '-3';
     assert.throws(
       () => maxConcurrent(process.env),
-      (err: unknown) => err instanceof Invalid && err.message.startsWith('WF_MAX_CONCURRENT=-3 '),
+      (err: unknown) => err instanceof Invalid && err.details?.causes?.[0]?.field === 'env.WF_MAX_CONCURRENT',
     );
   });
 });

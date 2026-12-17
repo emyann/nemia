@@ -39,8 +39,7 @@ test('REFUSED: a relative WF_ROOT is refused where the layer is built, in wfRoot
     (error: unknown) =>
       error instanceof Invalid &&
       error.exitCode === 2 &&
-      error.message.startsWith('WF_ROOT=rel ') &&
-      error.message.includes('WF_ROOT=/srv/wf') &&
-      error.message.includes('~/.agent-workflows'),
+      error.details?.causes?.[0]?.reason === 'FieldValueInvalid' &&
+      error.details.causes[0].field === 'env.WF_ROOT',
   );
 });

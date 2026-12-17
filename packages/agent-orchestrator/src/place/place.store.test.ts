@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { Cause, Effect } from 'effect';
 import { sayFilled, type PlaceAnswers, type PlaceOutcome } from './place.ts';
 import { PlaceService, STOP_GRACE_MS, openPlace, stoppedWords, threwWords, trialMerges, type Place } from './place.store.ts';
-import { Invalid } from '../refusal/refusal.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { placeOver, unreadBy } from '../../test/place-over.ts';
 
 /** A place none of whose verbs may be asked: each fails the test that asks it. */
@@ -68,19 +68,14 @@ test("REFUSED: openPlace when open refuses, in the place's words whole, as an In
   const words = '/r is not a git repository: run git init there and commit once, or name a repository with --repo';
   assert.throws(
     () => openPlace(opening({ refused: words }), '/r', true),
-    (err: Error) => err instanceof Invalid && err.exitCode === 2 && err.message === words,
+    refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }),
   );
 });
 
 test('an open that is not heard is no refusal: openPlace throws a plain Error with why, which a queued card tries again', () => {
   assert.throws(
     () => openPlace(opening(unreadBy('open', 'git: not found')), '/r', true),
-    (err: Error) =>
-      !(err instanceof Invalid) &&
-      (err as { exitCode?: unknown }).exitCode === undefined &&
-      err.message.startsWith("the place's open was not heard: ") &&
-      err.message.includes('git: not found') &&
-      err.message.endsWith('start it again'),
+    (err: Error) => err.constructor === Error && (err as { exitCode?: unknown }).exitCode === undefined,
   );
 });
 

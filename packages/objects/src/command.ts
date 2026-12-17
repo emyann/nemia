@@ -16,6 +16,16 @@ export const CLI = 'nemia';
  */
 export class CommandRefused extends Error {
   override readonly name = 'CommandRefused';
+  /** The word or flag typed that the command does not take, where the refusal is of one. */
+  readonly field: string | undefined;
+  /**
+   * @param message The refusal, in the command's own words.
+   * @param field The word or flag typed that the command does not take, where the refusal is of one.
+   */
+  constructor(message: string, field?: string) {
+    super(message);
+    this.field = field;
+  }
 }
 
 /**
@@ -192,8 +202,8 @@ export type CommandWords = {
 };
 
 /** A refusal of what was typed, before anything is read: exit 2. */
-const usage = (message: string): never => {
-  throw new CommandRefused(message);
+const usage = (message: string, field?: string): never => {
+  throw new CommandRefused(message, field);
 };
 
 /**
@@ -305,7 +315,7 @@ function placed(spec: Spec, arg: string, operand: boolean, args: Filling) {
 /** `word`, a flag of the command, read into `args` with its value, or refused in its words; returns whether it was one of the ways. */
 function readFlag(spec: Spec, word: Extract<Word, { is: 'flag' }>, args: Filling) {
   const { flag } = word;
-  if (once(flag) && flag.key !== undefined && args[flag.key] !== undefined) usage(flag.twice ?? spec.unknown(word.arg));
+  if (once(flag) && flag.key !== undefined && args[flag.key] !== undefined) usage(flag.twice ?? spec.unknown(word.arg), flag.twice === undefined ? word.arg : undefined);
   Object.assign(args, flag.sets);
   if (flag.key === undefined || flag.kind === 'switch') {
     if (flag.key !== undefined) args[flag.key] = true;
@@ -334,7 +344,7 @@ function parseRest(spec: Spec, rest: Positional, argv: readonly string[]) {
   const required = spec.positionals.filter((p) => p.takes === 'required');
   const head = argv.slice(0, required.length);
   const stray = spec.missing === undefined || spec.flagFirst ? head.find((a) => strayFlag(spec, a)) : undefined;
-  if (stray !== undefined) return usage(spec.unknown(stray));
+  if (stray !== undefined) return usage(spec.unknown(stray), stray);
   const short = head.some(
     (a, i) => a.startsWith(spec.missing === undefined ? '--' : '-') || (!a && (spec.missing === undefined || required[i]?.kind !== 'text')),
   );
@@ -372,7 +382,10 @@ export function parseArgv(spec: Spec, argv: readonly string[]) {
   const positionals = words.filter((w) => w.is === 'positional');
   const short = positionals.length < required.length;
   const stray = words.find((w) => w.is === 'stray');
-  if (stray !== undefined) return usage(short && spec.missing !== undefined && !spec.flagFirst ? spec.missing : spec.unknown(stray.arg));
+  if (stray !== undefined) {
+    const unmatched = short && spec.missing !== undefined && !spec.flagFirst;
+    return usage(unmatched ? spec.missing! : spec.unknown(stray.arg), unmatched ? undefined : stray.arg);
+  }
   if (words.some((w) => w.is === 'help')) return undefined;
   if (short || required.some((p, i) => unfilledBy(spec, p, positionals[i]))) {
     return spec.missing === undefined ? undefined : usage(spec.missing);
@@ -392,7 +405,7 @@ function readWords(spec: Spec, words: readonly Word[], required: number, given: 
   for (const word of words) {
     if (word.is === 'flag' && readFlag(spec, word, args)) ways++;
     if (word.is !== 'positional' || seen++ < required) continue;
-    if (!placed(spec, word.arg, word.operand, args)) usage(spec.unknown(word.arg));
+    if (!placed(spec, word.arg, word.operand, args)) usage(spec.unknown(word.arg), word.arg);
   }
   if (ways > 1) usage(spec.oneWay ?? spec.unknown(argv.join(' ')));
   return { ...spec.defaults, ...args };

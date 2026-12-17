@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import {
   herTasks,
   nemiaChatPlace,
@@ -103,20 +103,17 @@ describe('`readNemia`: her shipped definition reads in auto, and a hand list of 
   });
   const text = fs.readFileSync(nemiaDefinition(), 'utf8');
   const head = (line: string) => text.replace(/^claude:$/m, `${line}\nclaude:`);
-  for (const [name, cut, facts] of [
-    ['asks', head('askTools: Bash(nemia approve:*)'), ['askTools:']],
-    ['allows', head('allowedTools: Read, Bash(nemia show:*)'), ['allowedTools: Bash(nemia show:*)']],
+  for (const [name, cut, field] of [
+    ['asks', head('askTools: Bash(nemia approve:*)'), 'askTools'],
+    ['allows', head('allowedTools: Read, Bash(nemia show:*)'), 'allowedTools'],
   ] as const)
-    test(`REFUSED: a definition with ${name === 'asks' ? 'an askTools:' : 'an allow on nemia'}, naming the file and the key`, () => {
+    test(`REFUSED: a definition with ${name === 'asks' ? 'an askTools:' : 'an allow on nemia'}, naming the key`, () => {
       dir = scratch('wf-nemia-asks-');
       const file = path.join(dir, `${name}.md`);
       fs.writeFileSync(file, cut);
       assert.throws(
         () => readNemia(file),
-        (err: Error) => {
-          names(err.message, `${file}: `, ...facts, 'command table', 'nemia.md');
-          return true;
-        },
+        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Agent', name: 'nemia', field }),
         name,
       );
     });

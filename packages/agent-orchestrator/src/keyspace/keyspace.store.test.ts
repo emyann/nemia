@@ -49,12 +49,13 @@ async function answered<A>(effect: Effect.Effect<A, Refused>) {
   throw exit.cause;
 }
 
-/** The message of the refusal an Effect failed with. */
+/** The causes of the refusal an Effect failed with, each its reason and field. */
 async function refusedWith(effect: Effect.Effect<unknown, Refused & { readonly message?: string }>) {
   const exit = await Effect.runPromiseExit(effect);
   assert.ok(Exit.isFailure(exit), 'it is refused');
   const failed = exit.cause.reasons.find((r) => r._tag === 'Fail');
-  return failed?._tag === 'Fail' ? (failed.error.message ?? '') : '';
+  const details = failed?._tag === 'Fail' ? (failed.error as { details?: { causes?: { reason: string; field?: string }[] } }).details : undefined;
+  return (details?.causes ?? []).map(({ reason, field }) => ({ reason, field }));
 }
 
 /** The file `file` read raw, outside the keyspace: what `sql` answers. */
@@ -341,9 +342,9 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (12, '0012_access')");
     const before = fs.readFileSync(file);
     const again = Scope.makeUnsafe();
-    const message = await refusedWith(keyspaceIn(file, again));
+    const causes = await refusedWith(keyspaceIn(file, again));
     await Effect.runPromise(Scope.close(again, Exit.void));
-    assert.match(message, /nemia upgrade/);
+    assert.deepEqual(causes, [{ reason: 'FieldValueInvalid', field: 'effect_sql_migrations' }]);
     assert.deepEqual(raw(file, 'SELECT migration_id FROM effect_sql_migrations'), [{ migration_id: 12 }]);
     assert.equal(fs.readFileSync(file).length, before.length);
   });
@@ -434,9 +435,9 @@ describe("Kine's end", () => {
     await releaseBefore(file, (db) => kineRow(db, 1, RUN));
     const before = raw(file, 'SELECT id, name FROM kine');
     const again = Scope.makeUnsafe();
-    const message = await refusedWith(keyspaceIn(file, again));
+    const causes = await refusedWith(keyspaceIn(file, again));
     await Effect.runPromise(Scope.close(again, Exit.void));
-    assert.match(message, /nemia upgrade/);
+    assert.deepEqual(causes, [{ reason: 'FieldValueInvalid', field: 'kine' }]);
     assert.deepEqual(raw(file, 'SELECT id, name FROM kine'), before);
     assert.deepEqual(raw(file, 'SELECT MAX(migration_id) AS id FROM effect_sql_migrations'), [{ id: BASELINE }]);
     assert.ok(tablesOf(file).includes('kine'));

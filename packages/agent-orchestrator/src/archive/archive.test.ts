@@ -37,13 +37,14 @@ function deepEqualCauses(
   return true;
 }
 
-/** The message `unpackArchive` refuses `entries` with, as a gzipped tar; it fails the test where they are not refused. */
+/** The causes `unpackArchive` refuses `entries` with, as a gzipped tar, each its reason and field; it fails the test where they are not refused. */
 function refusal(entries: Entry[]) {
   try {
     unpackArchive(gzipSync(rawTar(entries)));
   } catch (err) {
     assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    return (err as Error).message;
+    const { causes } = (err as { details: { causes: { reason: string; field?: string }[] } }).details;
+    return causes.map(({ reason, field }) => ({ reason, field }));
   }
   assert.fail('the archive was not refused');
 }
@@ -110,47 +111,42 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     );
   });
   test('a path that climbs out of the folder is refused by name', () => {
-    assert.match(refusal([MANIFEST, { name: 't/../escape', body: 'x' }]), /t\/\.\.\/escape: has a part that is empty, \. or \.\./);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/../escape', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/../escape]' }]);
   });
   test('an absolute path is refused by name', () => {
-    assert.match(refusal([MANIFEST, { name: '/etc/passwd', body: 'x' }]), /\/etc\/passwd: is absolute/);
+    assert.deepEqual(refusal([MANIFEST, { name: '/etc/passwd', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[/etc/passwd]' }]);
   });
   test('a backslash and an empty part are refused by name', () => {
-    assert.match(refusal([MANIFEST, { name: 't\\..\\x', body: 'x' }]), /t\\\.\.\\x: holds a backslash/);
-    assert.match(refusal([MANIFEST, { name: 't//x', body: 'x' }]), /t\/\/x: has a part that is empty/);
-    assert.match(refusal([MANIFEST, { name: 't/./x', body: 'x' }]), /t\/\.\/x: has a part that is empty, \. or \.\./);
+    assert.deepEqual(refusal([MANIFEST, { name: 't\\..\\x', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t\\..\\x]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't//x', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t//x]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/./x', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/./x]' }]);
   });
   test('a second top folder is refused, naming both', () => {
-    assert.match(refusal([MANIFEST, { name: 'other/x', body: 'x' }]), /other, t: are two top folders or more/);
+    assert.deepEqual(refusal([MANIFEST, { name: 'other/x', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[other, t]' }]);
   });
   test('a top folder that is no name is refused', () => {
-    assert.match(refusal([{ name: 'T x/nemia.yaml', body: 'x' }]), /T x: is the top folder, and is no name/);
-    assert.match(refusal([{ name: '../nemia.yaml', body: 'x' }]), /\.\.\/nemia\.yaml: has a part that is empty, \. or \.\./);
+    assert.deepEqual(refusal([{ name: 'T x/nemia.yaml', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[T x]' }]);
+    assert.deepEqual(refusal([{ name: '../nemia.yaml', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[../nemia.yaml]' }]);
   });
   test('a file beside the folder, not in it, is refused', () => {
-    assert.match(refusal([{ name: 'nemia.yaml', body: 'x' }]), /nemia\.yaml: is a file beside the template's folder/);
+    assert.deepEqual(refusal([{ name: 'nemia.yaml', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[nemia.yaml]' }]);
   });
   test('a symbolic link, a hard link, a device, a pax header and a GNU long name are each refused by type', () => {
     for (const type of ['2', '1', '3', '6', 'x', 'g', 'L', 'K'])
-      assert.match(
-        refusal([MANIFEST, { name: 't/odd', type }]),
-        new RegExp(`t/odd: is of type "${type}", and a template holds files and folders only[^]*nemia template pack`),
-        type,
-      );
+      assert.deepEqual(refusal([MANIFEST, { name: 't/odd', type }]), [{ reason: 'FieldValueInvalid', field: 'files[t/odd]' }], type);
   });
   test('a path given twice, and a file another entry stands under, are refused by name', () => {
-    assert.match(refusal([MANIFEST, MANIFEST]), /t\/nemia\.yaml: is given twice/);
-    assert.match(refusal([MANIFEST, { name: 't/a', body: 'x' }, { name: 't/a/b', body: 'y' }]), /\n {2}t\/a: is a file, and another entry/);
-    assert.match(refusal([MANIFEST, { name: 't/a/', type: '5' }, { name: 't/a', body: 'x' }]), /t\/a: is given twice/);
+    assert.deepEqual(refusal([MANIFEST, MANIFEST]), [{ reason: 'FieldValueInvalid', field: 'files[t/nemia.yaml]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/a', body: 'x' }, { name: 't/a/b', body: 'y' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/a]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/a/', type: '5' }, { name: 't/a', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/a]' }]);
   });
   test('a bad checksum, a body cut short and bytes that are no gzip are refused', () => {
-    const checksum = refusal([{ ...MANIFEST, checksum: 1 }]);
-    assert.ok(checksum.includes('the block at byte 0'), checksum);
-    assert.ok(checksum.includes('checksum'), checksum);
+    assert.deepEqual(refusal([{ ...MANIFEST, checksum: 1 }]), [{ reason: 'FieldValueInvalid', field: 'files[the block at byte 0]' }]);
     const cut = rawTar([MANIFEST, { name: 't/big', body: 'x'.repeat(2000) }], 512 * 4);
     assert.throws(
       () => unpackArchive(gzipSync(cut)),
-      (err: Error) => /t\/big: is cut short: 2000 bytes/.test(err.message),
+      (err: { details?: { causes?: { reason: string; field?: string }[] } }) =>
+        err.details?.causes?.[0]?.field === 'files[t/big]' && err.details.causes[0].reason === 'FieldValueInvalid',
     );
     assert.throws(
       () => unpackArchive(Buffer.from('not an archive'), ARCHIVE_LIMIT, 'x.tgz'),
@@ -169,8 +165,10 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     assert.equal(unpackArchive(gzipSync(tar), tar.length).files.length, 2);
   });
   test('every refused entry is said at once', () => {
-    const message = refusal([MANIFEST, { name: 't/../a', body: 'x' }, { name: 't/l', type: '2' }, { name: '/b', body: 'y' }]);
-    for (const said of ['t/../a: has a part', 't/l: is of type "2"', '/b: is absolute']) assert.ok(message.includes(said), message);
+    assert.deepEqual(
+      refusal([MANIFEST, { name: 't/../a', body: 'x' }, { name: 't/l', type: '2' }, { name: '/b', body: 'y' }]).map((c) => c.field),
+      ['files[t/../a]', 'files[t/l]', 'files[/b]'],
+    );
   });
 });
 
@@ -200,5 +198,5 @@ test("GNU tar's magic and its folder entries are read", () => {
     back.files.map((f) => f.path),
     ['nemia.yaml'],
   );
-  assert.match(refusal([{ ...MANIFEST, magic: 'nope\u0000\u0000\u0000\u0000' }]), /is no ustar header/);
+  assert.deepEqual(refusal([{ ...MANIFEST, magic: 'nope\u0000\u0000\u0000\u0000' }]), [{ reason: 'FieldValueInvalid', field: 'files[the block at byte 0]' }]);
 });

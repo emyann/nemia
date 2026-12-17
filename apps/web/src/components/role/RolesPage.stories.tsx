@@ -98,7 +98,7 @@ export const Reading: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the roles…'),
+  play: saysReading('Reading roles…'),
 };
 
 /** A read the api refuses: its words, said where the section was. */

@@ -5,7 +5,7 @@ import { CompareBars, CutFrame, Reading, SplitBar } from '@/components/look';
 import { Body, Headline, Label, Skeleton } from '@/components/ui/ds';
 import { statsViewQuery } from '@/lib/api/stats';
 import { dollars } from '@/lib/money';
-import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { StatsFactoryPanel } from './StatsFactoryPanel';
 import { StatsInsights } from './StatsInsights';
 import { cardsOf, NumberCard } from './StatsShared';
@@ -14,8 +14,8 @@ import { cardsOf, NumberCard } from './StatsShared';
 function checksLine(checks: OverviewRead['steps'][number]['checks']) {
   const total = checks.passed + checks.refused + checks.unfinished;
   if (total === 0) return 'no checks';
-  if (checks.refused === 0 && checks.unfinished === 0) return 'every check passes';
-  return `${Math.round((100 * checks.passed) / total)}% of checks pass`;
+  if (checks.refused === 0 && checks.unfinished === 0) return 'all pass';
+  return `${Math.round((100 * checks.passed) / total)}% pass`;
 }
 
 /** The steps strip: each step's tries, its agent and how its checks went. */
@@ -28,7 +28,7 @@ function StepsStrip({ data, range }: { data: OverviewRead; range: StatsRange }) 
           Steps
         </Label>
         <Body size="small" className="m-0 text-on-surface-variant">
-          how many times each step ran {RANGE_WORDS[range].now} · {all} in all
+          {all} tries {RANGE_WORDS[range].now}
         </Body>
       </div>
       {data.steps.length === 0 ? (
@@ -97,8 +97,7 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
         )}
         {top !== undefined && top.costUsd !== null && top.tries > 0 && (
           <Body size="small" className="m-0 text-on-surface-variant">
-            {top.step.charAt(0).toUpperCase() + top.step.slice(1)} is most of it: {top.tries} tries at {dollars(top.costUsd / top.tries)}{' '}
-            each.
+            Mostly {top.step}: {top.tries} tries at {dollars(top.costUsd / top.tries)} each.
           </Body>
         )}
         {spent === null && (
@@ -117,7 +116,7 @@ function Blocked({ data, range }: { data: OverviewRead; range: StatsRange }) {
     <CutFrame size={16}>
       <div className="flex min-w-0 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <Label size="medium" component="h2" className="m-0 uppercase">
+          <Label size="medium" component="h2" title={BLOCKED_MEANS} className="m-0 uppercase">
             Blocked actions
           </Label>
           <Body size="small" className="m-0 text-on-surface-variant">
@@ -130,7 +129,7 @@ function Blocked({ data, range }: { data: OverviewRead; range: StatsRange }) {
           </Body>
         ) : (
           <CompareBars
-            label="Blocked actions per try, by agent"
+            label="Blocked actions"
             rows={data.agents.map((row) => ({
               name: row.agent ?? 'no agent',
               now: Math.round((row.deniedPerTry ?? 0) * 100),
@@ -147,7 +146,7 @@ function Blocked({ data, range }: { data: OverviewRead; range: StatsRange }) {
 /** What the Overview draws while its read is out, in the shape of what is coming. */
 function OverviewReading() {
   return (
-    <Reading label="Reading this factory's stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid min-w-0 gap-6">
         <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-4">
           {[0, 1, 2, 3].map((at) => (

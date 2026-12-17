@@ -116,5 +116,5 @@ export const Reading: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the token…'),
+  play: saysReading('Reading token…'),
 };

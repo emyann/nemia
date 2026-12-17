@@ -65,8 +65,8 @@ function CheckPanel({
   const ask = useAskNemia();
   const question =
     row.check === null
-      ? `Why do the ${row.step} checks fail, and what would catch it sooner?`
-      : `Why does ${row.check} fail, and what would catch it sooner?`;
+      ? `Why do ${row.step} checks fail? What would catch it sooner?`
+      : `Why does ${row.check} fail? What would catch it sooner?`;
   const whole =
     row.check === null ? undefined : rows.find((one) => one.check === null && one.workflow === row.workflow && one.step === row.step);
   const wholeBefore = whole?.before?.refused ?? null;
@@ -237,8 +237,8 @@ function QuickStrip({ names, runs }: { names: readonly string[]; runs: number })
   return (
     <CutFrame size={12}>
       <div data-stats-quick className="flex min-w-0 flex-col gap-1 p-4">
-        <Label size="small" component="span" className="uppercase text-on-surface-variant">
-          Always pass, under 10 s
+        <Label size="small" component="span" title="Always pass in under 10 s." className="uppercase text-on-surface-variant">
+          Quick passes
         </Label>
         <Body size="small" className="m-0 break-words">
           {named}: {runs} {runs === 1 ? 'run' : 'runs'}.
@@ -251,7 +251,7 @@ function QuickStrip({ names, runs }: { names: readonly string[]; runs: number })
 /** What the tab draws while its read is out, in the shape of the table and the panel. */
 function ChecksReading() {
   return (
-    <Reading label="Reading this factory's checks…" className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading checks…" className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid min-w-0 gap-4">
         <Skeleton className="h-8" />
         <Skeleton className="h-72" />
@@ -298,7 +298,7 @@ export function StatsChecks({ factory, range, span, row }: StatsTabProps) {
             Checks
           </Label>
           <Body size="small" className="m-0 text-on-surface-variant">
-            every check a step ran {RANGE_WORDS[range].now} · axis 0 to 30 minutes
+            {RANGE_WORDS[range].now} · axis 0–30 min
           </Body>
         </div>
         <ChecksTable rows={rows} selected={keyOf(chosen)} range={range} />

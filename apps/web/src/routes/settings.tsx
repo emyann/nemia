@@ -1,8 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ForgetToken } from '@/components/frame/ForgetToken';
 import { ServerRelease } from '@/components/settings/ServerRelease';
-import { SettingsMoved } from '@/components/settings/SettingsMoved';
-import { Body, Title } from '@/components/ui/ds';
+import { Title } from '@/components/ui/ds';
 import { upgradesQuery } from '@/lib/api/upgrades';
 import { versionQuery } from '@/lib/api/version';
 
@@ -18,8 +17,7 @@ export const Route = createFileRoute('/settings')({
 });
 
 /**
- * What a person sets of the server: its release, upgraded or taken back here (`ServerRelease`); this browser's token (`ForgetToken`);
- * then a note on where Nemia's settings went (`SettingsMoved`).
+ * What a person sets of the server: its release, upgraded or taken back here (`ServerRelease`); this browser's token (`ForgetToken`).
  */
 function SettingsPage() {
   return (
@@ -28,13 +26,9 @@ function SettingsPage() {
         <Title size="large" component="h1">
           Settings
         </Title>
-        <Body size="medium" colorRole="on-surface-variant">
-          What the server runs, and this browser's token.
-        </Body>
       </header>
       <ServerRelease />
       <ForgetToken />
-      <SettingsMoved />
     </article>
   );
 }

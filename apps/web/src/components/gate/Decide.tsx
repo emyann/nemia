@@ -15,6 +15,7 @@ import { type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { askedSaid, checkNamed, modeAt, type Answer, type RowAnswer } from '../../lib/asks';
 import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
+import { inFlight } from '../../lib/factory';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { cn } from '../../lib/utils';
 import { MODES, Refusal, useAsk } from './Ask';
@@ -97,8 +98,12 @@ export function UnloadedSkills({ said }: { said: string }) {
   );
 }
 
-/** What `DecisionParts` reads: the run's id, its decision, and where it worked, if known. */
-type DecisionProps = { runId: string; decision: Decidable; run?: Pick<RunDetail, 'place' | 'work'> | null };
+/** What `DecisionParts` reads: the run's id, its decision, and where it worked and whether it is in flight, if known. */
+type DecisionProps = {
+  runId: string;
+  decision: Decidable;
+  run?: (Pick<RunDetail, 'place' | 'work'> & Parameters<typeof inFlight>[0]) | null;
+};
 
 /** What there is to decide, after the answers, as `DecideSection` lists it; a fragment, so its parts sit in the frame's own spacing. */
 function DecisionParts({ runId, decision, run = null }: DecisionProps) {
@@ -139,7 +144,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
 
       {decision.unloaded && <UnloadedSkills said={decision.unloaded.said} />}
 
-      <Commands commands={commands} />
+      <Commands commands={commands} moving={run === null || inFlight(run)} />
     </>
   );
 }
@@ -565,9 +570,12 @@ export function LessonChip({ lesson }: { lesson: Lesson }) {
 
 /**
  * Land it, drop it, once more: each command on a line of its own with a button that copies it. The board runs none of them: what it
- * presses is an answer's, in the Answer section (`Offers`).
+ * presses is an answer's, in the Answer section (`Offers`). With none, a run still in flight says they may come; a finished one, that
+ * nothing is left to decide.
+ * @param commands The commands the api offers on the run, in its order.
+ * @param moving Whether the run is still in flight (`inFlight`), so commands may come yet.
  */
-function Commands({ commands }: { commands: readonly DecideCommand[] }) {
+export function Commands({ commands, moving }: { commands: readonly DecideCommand[]; moving: boolean }) {
   return (
     <section aria-label="Commands" className="space-y-2">
       <Body size="small" component="h3" className={HEADING}>
@@ -582,7 +590,9 @@ function Commands({ commands }: { commands: readonly DecideCommand[] }) {
           ))}
         </ul>
       ) : (
-        <Body size="medium">None yet: the run is still moving.</Body>
+        <Body size="medium" data-no-commands={moving ? 'moving' : 'finished'}>
+          {moving ? 'None yet: the run is still moving.' : 'Nothing left to decide.'}
+        </Body>
       )}
     </section>
   );

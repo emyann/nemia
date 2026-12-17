@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, photograph, themeOf } from '../board.ts';
+import { fed, openFold, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { DIAMOND, SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -14,7 +14,8 @@ export default {
    * The run's result, beside its ask: DIAMOND's running run has given nothing yet, and its result says it is at work, naming the step
    * at work as a link to its part. DIAMOND's run called off before anything of it was filed says it was called off, never what is to
    * come. SHAPED, whose final step `build` has given, draws that step's fields as their widgets — its link, its
-   * commit, its table and its list — and its files, under its name linked to its part, and says nothing of where it stands. SHAPED is
+   * commit, its table and its list — and its files, under its name linked to its part, and says nothing of where it stands; finished
+   * with no command to offer, its Decide fold says nothing is left to decide, never that it is still moving. SHAPED is
    * written for the visit and taken back.
    */
   name: 'run-result',
@@ -56,6 +57,12 @@ export default {
       await expectCount(gave.locator('[data-field="findings"][data-widget="table"] tbody tr'), SHAPED.findings.length, 'its table');
       await expectCount(gave.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list');
       await expectVisible(gave.locator('[data-artifacts]'), 'and the files it named');
+      const commands = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Commands"]');
+      await expectVisible(
+        commands.locator('[data-no-commands="finished"]'),
+        'a finished run offered no command says nothing is left to decide',
+      );
+      await expectCount(commands.getByText(/still moving/), 0, 'and never that it is still moving');
       await settled(page);
       await photograph(result, path.join(OUT, `run-result-gave-${await themeOf(page)}.png`));
     } finally {

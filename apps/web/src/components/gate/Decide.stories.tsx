@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Chips, UnloadedSkills } from './Decide';
+import { Chips, Commands, UnloadedSkills } from './Decide';
 
 /**
  * What Decide marks on a branch's files, a story a state: the files the next agent reads as instructions, each the kit's outlined `Tag`
@@ -63,5 +63,36 @@ export const BriefNamesAnUnloadedSkill: StoryObj = {
   play: async ({ canvasElement }) => {
     const line = canvasElement.querySelector('[data-unloaded-skills]');
     await expect(line?.textContent).toContain('tsverify');
+  },
+};
+
+/** The Commands section with no command, at a narrow and a wide width, by whether the run is still in flight. */
+const noCommands = (moving: boolean) => (
+  <div style={{ display: 'grid', gap: 16, padding: 16 }}>
+    {[360, 720].map((width) => (
+      <div key={width} data-width={width} style={{ width }}>
+        <Commands commands={[]} moving={moving} />
+      </div>
+    ))}
+  </div>
+);
+
+/** A run still in flight with no command yet: it says some may come. */
+export const NoCommandsInFlight: StoryObj = {
+  render: () => noCommands(true),
+  play: async ({ canvasElement }) => {
+    const said = within(canvasElement).getAllByText('None yet: the run is still moving.');
+    await expect(said.length, 'the line at each width').toBe(2);
+    await expect(canvasElement.querySelectorAll('[data-no-commands="finished"]').length).toBe(0);
+  },
+};
+
+/** A finished run with no command: it never says it is still moving, only that nothing is left to decide. */
+export const NoCommandsFinished: StoryObj = {
+  render: () => noCommands(false),
+  play: async ({ canvasElement }) => {
+    const said = within(canvasElement).getAllByText('Nothing left to decide.');
+    await expect(said.length, 'the line at each width').toBe(2);
+    await expect(within(canvasElement).queryByText(/still moving/)).toBeNull();
   },
 };

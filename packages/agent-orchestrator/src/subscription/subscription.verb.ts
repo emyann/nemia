@@ -39,9 +39,13 @@ export type Subscribed = { name: string; subscription: Subscription; hints?: str
  * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
  * /api/subscriptions/:name` takes (objects'
  * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the agent whose bindings scope its lines
- * (`agent`).
+ * (`agent`); and `dryRun`, which checks everything and puts nothing.
  */
-export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });
+export const SubscribeInput = Schema.Struct({
+  name: Schema.String,
+  ...SubscriptionWrite.fields,
+  dryRun: Schema.optionalKey(Schema.Boolean),
+});
 export type SubscribeInput = typeof SubscribeInput.Type;
 
 /** What `nemia delete subscriptions/<name>`'s handler takes: the subscription's name. */
@@ -109,7 +113,8 @@ function taskRefusal(name: string, task: string, state: TaskView['state']) {
 
 /**
  * Puts the subscription asked for, its news starting at the feed's end, once the engine says its task is long-lived and open. Refused
- * first, as `Invalid`, what `subscribeRefusalOf` refuses of what was asked, whoever asks.
+ * first, as `Invalid`, what `subscribeRefusalOf` refuses of what was asked, whoever asks. Under `dryRun` every check runs, the door's too,
+ * and nothing is put: the answer is what the put would answer.
  */
 const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   const wanted = askedOf(input);
@@ -134,12 +139,17 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
     from: feedCursorText(yield* (yield* FeedDoor).lines.end()),
     ...(agent === undefined ? {} : { scope: { agent } }),
   };
-  yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription);
+  yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription, {
+    dryRun: input.dryRun === true,
+  });
   const hints = selectors.flatMap(formerHints);
   return { name, subscription, ...(hints.length ? { hints } : {}) } satisfies Subscribed;
 });
 
-/** `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). */
+/**
+ * `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). With `dryRun` on its input it
+ * checks everything, the engine's view of the task and the door's refusals included, and puts nothing.
+ */
 export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
   input: SubscribeInput,
   handler: (input) => subscribe(input),

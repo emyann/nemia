@@ -88,6 +88,35 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       assert.deepEqual((await asked('DELETE', 'own')).status, 200);
     },
   );
+  s.test('?dryRun=All answers what the put would and writes nothing; a name taken is 409 and a bad body 422, as written', async () => {
+    const dry = await app.request('/api/subscriptions/dry?dryRun=All', {
+      method: 'PUT',
+      headers: BOARD,
+      body: JSON.stringify({ task: 'nemia' }),
+    });
+    assert.equal(dry.status, 200);
+    assert.deepEqual(await dry.json(), {
+      name: 'dry',
+      subscription: { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: 'f0' },
+    });
+    assert.equal(held('dry'), undefined, 'nothing written');
+    await asked('PUT', 'dry-taken', { task: 'nemia' });
+    const taken = await app.request('/api/subscriptions/dry-taken?dryRun=All', {
+      method: 'PUT',
+      headers: BOARD,
+      body: JSON.stringify({ task: 'nemia' }),
+    });
+    assert.equal(taken.status, 409);
+    const zero = await app.request('/api/subscriptions/dry?dryRun=All', {
+      method: 'PUT',
+      headers: BOARD,
+      body: JSON.stringify({ task: 'nemia', digestEvery: 0 }),
+    });
+    assert.equal(zero.status, 422);
+    assert.equal(held('dry'), undefined, 'nothing written');
+    await asked('DELETE', 'dry-taken');
+  });
+
   s.test('a selectors list sent empty comes to the default: nothing is stored with a filter that takes every line', async () => {
     const blank = await asked('PUT', 'blank', { task: 'nemia', selectors: [] });
     assert.equal(blank.status, 200);

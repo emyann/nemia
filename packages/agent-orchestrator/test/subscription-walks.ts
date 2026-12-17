@@ -113,6 +113,33 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       },
     },
     {
+      name: 'a dry run under a free name answers and puts nothing',
+      walk: ({ door }) => ({
+        made: act(door.subscriptions.put(nameOf('watch'), aSubscription(), { dryRun: true })),
+        listed: listed(door),
+      }),
+      says: { made: undefined, listed: [] },
+    },
+    {
+      name: 'REFUSED: a dry run at a name taken is AlreadyExists, the first kept',
+      walk: ({ door }) => {
+        put(door, 'watch');
+        return {
+          again: act(door.subscriptions.put(nameOf('watch'), aSubscription('other'), { dryRun: true })),
+          listed: done(door.subscriptions.list()).listed.map(({ name, subscription }) => ({ name, subscription })),
+        };
+      },
+      says: { again: { refused: 'AlreadyExists' }, listed: [{ name: 'watch', subscription: aSubscription() }] },
+    },
+    {
+      name: 'REFUSED: a dry run of minutes not above zero is Invalid, nothing put',
+      walk: ({ door }) => ({
+        made: act(door.subscriptions.put(nameOf('watch'), aSubscription('nemia-1', { digestEvery: 0 }), { dryRun: true })),
+        listed: listed(door),
+      }),
+      says: { made: { refused: 'Invalid' }, listed: [] },
+    },
+    {
       name: "a subscription put again under a name leaves the deliverer's file left from the last",
       walk: ({ door }) => {
         done(door.deliveries.write(nameOf('again'), aDelivery('f90', 'another')));

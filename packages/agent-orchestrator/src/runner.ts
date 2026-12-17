@@ -440,7 +440,16 @@ export {
 export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runTimelineOf } from './object/timeline.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';
-export { cardList, cardObject, cardTable, cardWriteRefusal, replaceCard, type CardQuery, type CardReplaced } from './object/card.verb.ts';
+export {
+  cardList,
+  cardObject,
+  cardPreviewed,
+  cardTable,
+  cardWriteRefusal,
+  replaceCard,
+  type CardQuery,
+  type CardReplaced,
+} from './object/card.verb.ts';
 export { runIn, runList, runNamespace, type RunQuery } from './run-list/run-list.verb.ts';
 export { RUN_COLUMNS, runCells, runTable } from './run-list/index.ts';
 export {

@@ -218,6 +218,65 @@ test('PUT a card whole: spec.from set and answered; REFUSED: a stale resourceVer
   assert.equal(cardText(root, 'w-started') ?? '', before, 'a started card keeps its file');
 });
 
+test('PUT a card with ?dryRun=All answers the Card as it would read and writes nothing; a stale version is the same 409', async (t) => {
+  const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
+  plantRun(
+    root,
+    'ctx-d1',
+    JSON.stringify({
+      id: 'ctx-d1',
+      repo: '/code/app',
+      workspace: '/code/app',
+      baseRef: 'abc123',
+      branch: 'main',
+      isolate: true,
+      brief: 'A brief',
+      workflowDir: '/code/app/workflows',
+      createdAt: '2026-11-05T00:00:00.000Z',
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
+      steps: { implement: { taskId: null } },
+    }),
+  );
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, 'd-1.md'), '---\ngate: design\nlabels: { team: infra }\n---\nDo d-1.\n');
+  t.onTestFinished(() => {
+    dropCard(root, 'd-1');
+    dropRun(root, 'ctx-d1');
+  });
+  const at = '/api/namespaces/default/cards/d-1?dryRun=All';
+  const read = (await (await app.request('/api/namespaces/default/cards/d-1')).json()) as typeof Card.Type;
+  const put = (url: string, body: unknown) => app.request(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  const before = cardText(root, 'd-1') ?? '';
+
+  const dry = await put(at, {
+    metadata: { resourceVersion: read.metadata.resourceVersion, labels: { team: 'core' } },
+    spec: { ...read.spec, from: ['ctx-d1'], gate: undefined },
+  });
+  assert.equal(dry.status, 200);
+  const would = (await dry.json()) as typeof Card.Type;
+  assert.deepEqual(would.spec.from, ['ctx-d1']);
+  assert.equal(would.spec.gate, undefined, 'the gate taken off reads off');
+  assert.deepEqual(would.metadata.labels, { team: 'core' });
+  assert.match(would.status.source ?? '', /^from: ctx-d1$/m);
+  assert.equal(would.metadata.resourceVersion, read.metadata.resourceVersion);
+  assert.equal(cardText(root, 'd-1') ?? '', before, 'a dry run writes nothing');
+
+  const real = await put('/api/namespaces/default/cards/d-1', {
+    metadata: { resourceVersion: read.metadata.resourceVersion },
+    spec: { ...read.spec, from: ['ctx-d1'] },
+  });
+  assert.equal(real.status, 200);
+  const now = cardText(root, 'd-1') ?? '';
+  const staleBody = { metadata: { resourceVersion: read.metadata.resourceVersion }, spec: { ...read.spec } };
+  const staleDry = await put(at, staleBody);
+  const stale = await put('/api/namespaces/default/cards/d-1', staleBody);
+  assert.equal(staleDry.status, 409);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(((await staleDry.json()) as { details?: unknown }).details, ((await stale.json()) as { details?: unknown }).details);
+  assert.equal(cardText(root, 'd-1') ?? '', now, 'a stale dry run writes nothing');
+});
+
 test("a card filed from runs that disagree on a label says the key it left out, each run with its value, on the filing's answer alone", async (t) => {
   const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
   const runs = path.join(root, 'runs');

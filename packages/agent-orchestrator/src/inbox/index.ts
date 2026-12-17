@@ -2,6 +2,7 @@
 export {
   CARD_IN_PLAY,
   cardInPlay,
+  cardKeysListed,
   cardsListed,
   cardText,
   cardWorkflowRefusal,

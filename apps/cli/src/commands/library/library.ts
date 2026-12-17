@@ -23,7 +23,7 @@ const addOf = (args: Args) => ({
  */
 export async function libraryAdd(args: Args) {
   const params = addOf(args);
-  said([addLine(await asked(LIBRARY_ADD_WORDS.name, (c) => c.libraryadds.put({ params })), 'added')]);
+  said([addLine(await asked(LIBRARY_ADD_WORDS.name, (c) => c.libraryadds.put({ params, query: {} })), 'added')]);
   return 0;
 }
 

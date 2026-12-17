@@ -67,7 +67,7 @@ type Calls = Readonly<Record<string, Readonly<Record<string, (parts: object) => 
 /** The endpoint `name` (`<group>.<endpoint>`) called with each key of its path and query filled, on a client made with `options`. */
 const called = (name: string, options: Partial<ApiClientOptions> = {}) => {
   const keys = endpointKeysOf(Api, name);
-  const fill = (ks: readonly string[]) => Object.fromEntries(ks.map((k) => [k, k === 'try' ? 1 : `a-${k}`]));
+  const fill = (ks: readonly string[]) => Object.fromEntries(ks.map((k) => [k, k === 'try' ? 1 : k === 'dryRun' ? 'All' : `a-${k}`]));
   const [group = '', endpoint = ''] = name.split('.');
   return Effect.runPromiseExit(
     apiClient({ baseUrl: base, ...options }).pipe(

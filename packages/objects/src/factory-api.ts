@@ -275,12 +275,13 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
   }).annotate(OpenApi.Description, "One MCP server of the store's library, the person's or a builtin, by its name."),
   HttpApiEndpoint.put('putLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
+    query: { dryRun: dryRunQuery },
     payload: McpServerWrite,
     success: McpServerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it.",
+    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
@@ -498,11 +499,12 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   }).annotate(OpenApi.Description, 'One add of a library item in a factory, by `<kind>.<name>`, with what it is there.'),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
+    query: { dryRun: dryRunQuery },
     success: LibraryAddObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent.',
+    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
@@ -535,12 +537,13 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
   }).annotate(OpenApi.Description, "Reads one row of a factory's skill list by its skill's name. Answers the SkillUse."),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,
+    query: { dryRun: dryRunQuery },
     payload: SkillUseSpec,
     success: SkillUseObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as NotFound where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent.",
+    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as NotFound where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the SkillUse as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,

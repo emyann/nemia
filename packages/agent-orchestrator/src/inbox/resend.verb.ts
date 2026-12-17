@@ -46,7 +46,12 @@ export type Resent = {
  * @param asked The card or the run asked to be sent on.
  * @param sent The name the card would be filed again under.
  */
-const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string, asked: { kind: 'Card' | 'Run'; name: string }, sent: string) =>
+const refusalOf = (
+  why: 'unstarted' | 'sent' | 'in-flight',
+  message: string,
+  asked: { kind: 'Card' | 'Run'; name: string },
+  sent: string,
+) =>
   why === 'unstarted'
     ? new Invalid({ details: asked, message })
     : why === 'sent'

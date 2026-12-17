@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { NotFound } from '../refusal/refusal.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { mergesOf } from './merges.verb.ts';
 import { atStore, keepSteps, plantRun } from '../../testing.ts';
 import { builtinGitPlace } from '../place/builtin.store.ts';
@@ -86,6 +86,6 @@ test("a branch git does not have is neither clean nor conflicted: it carries git
 test('REFUSED: the merge check of a run the store does not have is `NotFound`, naming the run', async () => {
   await assert.rejects(
     () => merged('r-none', ['wf/r-none/implement']),
-    (err: Error) => err instanceof NotFound && /r-none/.test(err.message),
+    refusedFor('NotFound', undefined, { kind: 'Run', name: 'r-none' }),
   );
 });

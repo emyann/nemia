@@ -680,7 +680,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   const late = await refusal(runWith(b.e, roundRun(run.id)));
   assert.deepEqual(
     late,
-    { reason: 'HandedOn', field: 'steps[review]' },
+    { reason: 'NotWaiting', field: 'steps[review]' },
     'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back',
   );
 

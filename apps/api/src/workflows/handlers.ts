@@ -41,6 +41,7 @@ import {
   workflowTable,
   saveApprovedFor,
   saveProgram,
+  workflowStepsWritten,
 } from 'agent-orchestrator';
 import { BUILTIN_WORKFLOWS } from 'agent-orchestrator';
 import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orchestrator/workflow';
@@ -416,7 +417,7 @@ async function previewed(
  * `metadata.resourceVersion` it was read at (a stale one is a Conflict), the caller's approval — and answers the workflow as it
  * is now, its
  * `status.savedAs` naming the applied proposal. `schemas` are folded into `spec.files`, the folder's other files whole, so a file neither
- * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow as it reads now.
+ * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow with its steps as the save would leave them.
  * @param s The request's services, its caller and the place it is answered in.
  * @param namespace The factory the workflow is in.
  * @param name The workflow's name.
@@ -459,7 +460,10 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
   };
   const saved = await s.inRequest(saveProgram(s.caller, namespace, body, { home: s.home }, dryRun));
   const one = await workflowAt(s, namespace, name, 'factory');
-  if (dryRun) return one;
+  if (dryRun) {
+    const nodes = await s.inRequest(workflowStepsWritten({ home: s.home }, namespace, name, body.objects[0].spec, false));
+    return nodes === undefined ? one : ({ ...one, spec: { ...one.spec, nodes } } satisfies Workflow as Workflow);
+  }
   return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Workflow as Workflow;
 }
 

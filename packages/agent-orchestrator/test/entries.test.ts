@@ -99,6 +99,7 @@ const PINNED: Record<string, string[]> = {
     'saveApprovedFor',
     'saveProgram',
     'undoProgram',
+    'workflowStepsWritten',
     'SESSION_TOKEN',
     'TokenDoor',
     'sessionCaller',

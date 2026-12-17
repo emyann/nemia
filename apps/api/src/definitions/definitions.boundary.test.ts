@@ -167,6 +167,14 @@ test("a factory's own workflow is saved as an applied proposal, a stale version 
   });
   assert.equal(dry.status, 200, JSON.stringify(dry.body));
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a dry run writes nothing');
+  const typed = before.replace('place: git', 'place: git\nmodel: sonnet');
+  const keyed = await send('PUT', '/api/namespaces/treed/workflows/make?dryRun=All', {
+    metadata: { resourceVersion: read.metadata.resourceVersion },
+    spec: { nodes: [{ name: 'implement', file: typed }] },
+  });
+  assert.equal(keyed.status, 200, JSON.stringify(keyed.body));
+  assert.equal(keyed.body.spec.nodes?.find((n) => n.name === 'implement')?.keys.model, 'sonnet', 'a dry run answers the steps as typed');
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'and still writes nothing');
   const put = await send('PUT', '/api/namespaces/treed/workflows/make', {
     metadata: { resourceVersion: read.metadata.resourceVersion },
     spec: { nodes },

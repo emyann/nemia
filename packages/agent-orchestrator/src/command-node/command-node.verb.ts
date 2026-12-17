@@ -29,12 +29,12 @@ import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
 /** How much of the end of a stream is asked of the engine to find its last line. */
 const COMMAND_LINE_BYTES = 4096;
 
-/** What each ended command try of a run printed last, by its task: a line on each stream, or why a stream could not be read. */
-export type CommandPrintedRead = ReadonlyMap<string, CommandPrinted | string>;
+/** What each ended command try of a run printed last, by its task: a line on each stream. None for a task whose streams were unread. */
+export type CommandPrintedRead = ReadonlyMap<string, CommandPrinted>;
 
 /**
  * The last line each ended command try of the run printed on each stream, through the engine's `output`, which observes no harness. A try
- * that has not ended with an exit code has none read; a stream the engine refuses leaves the task's entry a sentence saying why.
+ * that has not ended with an exit code has none read, and nor has one whose stream the engine refuses: its line is then its exit alone.
  * @param e The engine the streams are read through.
  * @param run The run whose command tries are read, the current and each its record keeps.
  * @param steps The run's steps, of which the command nodes are read.
@@ -55,18 +55,14 @@ export async function commandPrinted(e: Engine, run: Run, steps: readonly StepSp
     [...ids].map(async (id) => {
       try {
         const [stdout, stderr] = await Promise.all([lastOf(id, 'stdout'), lastOf(id, 'stderr')]);
-        const printed: [string, CommandPrinted | string] = [id, { stdout, stderr }];
+        const printed: [string, CommandPrinted] = [id, { stdout, stderr }];
         return printed;
-      } catch (err) {
-        const unread: [string, CommandPrinted | string] = [
-          id,
-          `Could not read the output of its command (task ${id}): ${err instanceof Error ? err.message : String(err)}. \`nemia decide ${run.id}\` reads it the same way from the command line.`,
-        ];
-        return unread;
+      } catch {
+        return undefined;
       }
     }),
   );
-  return new Map(read) satisfies CommandPrintedRead;
+  return new Map(read.filter((entry) => entry !== undefined)) satisfies CommandPrintedRead;
 }
 
 /** What a pass hands the filing of its command nodes: a part of its `Filing` (file.verb.ts). */

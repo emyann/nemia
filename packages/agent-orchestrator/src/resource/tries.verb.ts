@@ -266,17 +266,11 @@ function signedOffIn(step: StepSpec, taskId: string | null, attempt: ReturnType<
     const said = attempt?.closeout;
     return { said, c: said === undefined ? undefined : parseCloseout(said) };
   }
-  const c = taskId ? commandSignedOff(taskId, attempt, commandAnswer(step), printedOf(printed, taskId)) : undefined;
+  const c = taskId ? commandSignedOff(taskId, attempt, commandAnswer(step), printed.get(taskId)) : undefined;
   return { said: attempt?.terminationMessage ?? null, c };
 }
 
 const lastAttempt = (state: TaskView['state'] | undefined, turn?: number) => attemptsOn(state, turn).at(-1);
-
-/** What a command try printed last, where it was read: undefined for a task not read, and for one whose streams could not be. */
-const printedOf = (printed: CommandPrintedRead, taskId: string) => {
-  const read = printed.get(taskId);
-  return typeof read === 'string' ? undefined : read;
-};
 
 /**
  * The line a command step's try that ended non-zero said — its exit and the last line it printed on stderr — which signs no closeout and so
@@ -291,7 +285,7 @@ export function commandWordsIn(step: StepSpec, taskId: string | null, views: Vie
   const exit = attemptVerdict(attemptsOn(views.get(taskId)?.state).at(-1));
   if (typeof exit !== 'number' || exit === 0) return null;
   const own = undefined;
-  return commandWords(commandSaid(exit, own, printedOf(printed, taskId) ?? { stdout: undefined, stderr: undefined }));
+  return commandWords(commandSaid(exit, own, printed.get(taskId) ?? { stdout: undefined, stderr: undefined }));
 }
 
 /** The shape of each of `fields` its step's output marked (`StepOutput.shapes`), as a closeout serves it: none where it marked none. */

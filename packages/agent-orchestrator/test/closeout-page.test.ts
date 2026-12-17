@@ -87,9 +87,8 @@ describe("closeoutIn: a command node's try is served the closeout its exit and a
     const printed = new Map([['t1', { stdout: 'approve: committed the approval of 3 candidates at 1a2b3c4', stderr: undefined }]]);
     assert.equal(served({ exitCode: 0 }, printed)!.summary, 'exit 0: approve: committed the approval of 3 candidates at 1a2b3c4');
   });
-  test('no answer and nothing read says the exit alone, also where the streams could not be read', () => {
+  test('no answer and nothing read says the exit alone', () => {
     assert.equal(served({ exitCode: 0 })!.summary, 'exit 0');
-    assert.equal(served({ exitCode: 0 }, new Map([['t1', 'could not read']]))!.summary, 'exit 0');
   });
   test('a non-zero exit is served no closeout', () => {
     assert.equal(served({ exitCode: 1 }), null);

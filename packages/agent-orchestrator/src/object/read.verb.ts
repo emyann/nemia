@@ -107,9 +107,8 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
  * Whether a read of `at` failed where it would read again: a refused check's stream the engine did not give (`unreadable`). What is built
  * on such a read is served once and never kept, since the run's inputs may not move until it reads.
  */
-export const readFailed = ({ checks, stderr, printed }: StepsReading) =>
+export const readFailed = ({ checks, stderr }: StepsReading) =>
   [...stderr.values()].some((said) => typeof said === 'string') ||
-  [...printed.values()].some((said) => typeof said === 'string') ||
   [...checks.values()].some((list) => list.some((check) => check.refused?.unreadable != null));
 
 /**

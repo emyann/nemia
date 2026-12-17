@@ -1,6 +1,6 @@
 /**
  * What each ended command try of a run printed last (`commandPrinted`): read only for the command nodes' tries that ended with an
- * exit code, a line from the end of each stream, and a stream the engine refuses kept as a sentence, which a read of the run does not keep.
+ * exit code, a line from the end of each stream, and a task whose stream the engine refuses left unread.
  */
 import { describe, test } from 'vitest';
 import { Effect } from 'effect';
@@ -51,9 +51,9 @@ describe('commandPrinted: the last line of each stream of the ended command trie
     assert.deepEqual(reads, []);
   });
 
-  test('a stream the engine refuses leaves its task a sentence', async () => {
+  test('a stream the engine refuses leaves its task unread', async () => {
     const e = engineOf({ 't-now.stdout': new Error('gone') }, []);
     const read = await commandPrinted(e, record(), [approve], viewsOf({ 't-now': 0 }));
-    assert.equal(typeof read.get('t-now'), 'string');
+    assert.equal(read.has('t-now'), false);
   });
 });

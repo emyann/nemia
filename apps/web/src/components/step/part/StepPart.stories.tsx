@@ -154,36 +154,31 @@ export const Done: StoryObj = {
   play: async ({ canvasElement }) => void (await cardAtM(canvasElement, 'done', 'none')),
 };
 
-/** A command step done: no session, its closeout's summary its exit and the last line it printed. */
-export const CommandDone: StoryObj = {
-  parameters: { a11y: { test: 'todo' } },
-  render: () => (
-    <Sizes
-      run={runOf(
-        measured(
-          stepOf(CODES.done, [
-            tryOf(1, CODES.done, true, { ...PLAN, summary: 'exit 0: approve: committed the approval of 3 candidates at 1a2b3c4' }),
-          ]),
-        ),
-      )}
-    />
+const COMMAND_RUNS = {
+  done: runOf(
+    stepOf(CODES.done, [
+      tryOf(1, CODES.done, true, { ...PLAN, summary: 'exit 0: approve: committed the approval of 3 candidates at 1a2b3c4' }),
+    ]),
   ),
+  failed: runOf({
+    ...stepOf(CODES.refused, [tryOf(1, CODES.refused, true, null)]),
+    lastLine: 'exit 1: approve: the approve command exited 2: no candidate to approve',
+  }),
+} as const;
+
+/** A command step done: no session, its closeout's summary its exit and the last line it printed. Drawn from its args, the run. */
+export const CommandDone: StoryObj<{ run: RunDetail }> = {
+  args: { run: COMMAND_RUNS.done },
+  render: ({ run }) => <Sizes run={run} whole={false} />,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toContain('exit 0: approve: committed the approval of 3 candidates at 1a2b3c4');
   },
 };
 
-/** A command step that failed: no closeout, its exit and the last line it printed on stderr as the head's note. */
-export const CommandFailed: StoryObj = {
-  parameters: { a11y: { test: 'todo' } },
-  render: () => (
-    <Sizes
-      run={runOf({
-        ...stepOf(CODES.refused, [tryOf(1, CODES.refused, true, null)]),
-        lastLine: 'exit 1: approve: the approve command exited 2: no candidate to approve',
-      })}
-    />
-  ),
+/** A command step that failed: no closeout, its exit and the last line it printed on stderr as the head's note. Drawn from its args. */
+export const CommandFailed: StoryObj<{ run: RunDetail }> = {
+  args: { run: COMMAND_RUNS.failed },
+  render: ({ run }) => <Sizes run={run} whole={false} />,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toContain('exit 1: approve: the approve command exited 2');
   },

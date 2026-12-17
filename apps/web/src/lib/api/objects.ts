@@ -136,6 +136,7 @@ import {
   SCRIPTED_HEADER,
   uploadBoundMs,
   StatusCause,
+  STATUS_REASONS,
 } from 'objects';
 import { askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
 
@@ -199,6 +200,15 @@ const withHeaders = (sent: HeadersInit | undefined, more: Record<string, string>
 /** What a refusal of the api's says: its Status `message`; the board's one reading of a refusal's words, through `call`. */
 const Said = Schema.Struct({ message: Schema.String });
 
+/** The reason of a Status, read apart from its words so a reason this board does not know loses no message. */
+const Reasoned = Schema.Struct({ reason: Schema.Literals(STATUS_REASONS) });
+
+/**
+ * The Status reason `answer` carries; null where it is no Status, or its reason is one this board does not know.
+ * @param answer What the api answered, whole.
+ */
+const reasonOf = (answer: unknown) => Option.getOrNull(Option.map(Schema.decodeUnknownOption(Reasoned)(answer), (a) => a.reason));
+
 /**
  * Runs `use` of the client: resolves with its answer, decoded; rejects with `how.refuse` of the api's words and status where it refused,
  * with an `UnreadAnswer` where its answer does not decode, and with `fetch`'s own failure where nothing answered. `signal` aborts it: an
@@ -249,7 +259,7 @@ export async function call<A>(use: (client: Client) => Effect.Effect<A, unknown>
 export const read = <A>(schema: Schema.Decoder<A>, query?: Record<string, string>) =>
   ({
     schema,
-    refuse: (words, status) => new ReadRefusal(words, status),
+    refuse: (words, status, answer) => new ReadRefusal(words, status, reasonOf(answer)),
     ...(query ? { query } : {}),
   }) satisfies How<A>;
 
@@ -288,7 +298,7 @@ export type Refuse = (words: string, status: number, answer: unknown) => Error;
  */
 export const write = <A>(schema: Schema.Decoder<A>, may: string, query?: Record<string, string>, refuse?: Refuse) => ({
   schema,
-  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer))),
+  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer), reasonOf(answer))),
   may,
   ...(query ? { query } : {}),
 });
@@ -509,11 +519,9 @@ export const files = {
     const url = urlOf(`/api/namespaces/${encodeURIComponent(namespace)}/files/${encodeURIComponent(id)}/content`, undefined);
     const res = await globalThis.fetch(sentTo(url), signal ? { signal } : undefined);
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
-    const said = await res.json().then(
-      (body: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message,
-      () => undefined,
-    );
-    throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status);
+    const body: unknown = await res.json().catch(() => undefined);
+    const said = Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message;
+    throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status, reasonOf(body));
   },
   /**
    * Each file `listed` uploaded to `namespace`'s files, one after another, in order, and named among a start's inputs by its id, as `nemia
@@ -529,7 +537,9 @@ export const files = {
         (await files.upload(namespace, file, `${file.name} may be kept: starting again uploads it again.`).then(
           (kept) => kept.id,
           (error: unknown) => {
-            throw error instanceof WriteRefusal ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes) : error;
+            throw error instanceof WriteRefusal
+              ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason)
+              : error;
           },
         ));
       sent.set(file, id);

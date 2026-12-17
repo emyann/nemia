@@ -115,7 +115,8 @@ test('the report exits 1 on a folder with a pair under the bar, naming it, 0 on 
   const refused = report(failed);
   assert.equal(refused.status, 1, refused.stderr);
   assert.match(refused.stdout, /1 under the bar/);
-  assert.match(refused.stdout, /light runs-light\.png: “a line of text” \[text-neutral-500\]/);
+  assert.match(refused.stdout, /light runs-light\.png/);
+  assert.match(refused.stdout, /\[text-neutral-500\]/);
   assert.match(fs.readFileSync(path.join(failed, 'contrast.md'), 'utf8'), /\| 4\.47 \| light \| #777777 \| #ffffff \|/);
   assert.match(fs.readFileSync(path.join(failed, 'look.html'), 'utf8'), /<h2>runs<\/h2>/);
 

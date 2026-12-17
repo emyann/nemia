@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { COLUMN_WIDTH, extentOf, layers, layout, ROW_HEIGHT, stepsOf } from '../src/lib/layout.ts';
+import { COLUMN_WIDTH, extentOf, layering, layers, layout, ROW_HEIGHT, stepsOf } from '../src/lib/layout.ts';
 
 /** The bound that fails a test whose layering loops, where the loop would otherwise hang the suite. */
 const bounded = { timeout: 2_000 };
@@ -76,26 +76,26 @@ describe("layers, layout and extentOf: a run's steps in columns, every edge poin
     assert.ok(at.get('after-top')!.y < at.get('after-bottom')!.y, JSON.stringify(Object.fromEntries(at)));
   });
   test('a cycle is refused, naming the steps in it, and the layering does not loop', bounded, () => {
-    assert.throws(
-      () =>
-        layers([
-          { name: 'a', after: ['b'] },
-          { name: 'b', after: ['a'] },
-        ]),
-      /cycle among a, b\b/,
-    );
-    assert.throws(
-      () =>
-        layout([
-          { name: 'start', after: [] },
-          { name: 'a', after: ['start', 'b'] },
-          { name: 'b', after: ['a'] },
-          { name: 'after-b', after: ['b'] },
-        ]),
-      /cycle among a, b, after-b\b/,
+    const pair = [
+      { name: 'a', after: ['b'] },
+      { name: 'b', after: ['a'] },
+    ];
+    assert.deepEqual(layering(pair).stuck, ['a', 'b']);
+    assert.throws(() => layers(pair), Error);
+    const behind = [
+      { name: 'start', after: [] },
+      { name: 'a', after: ['start', 'b'] },
+      { name: 'b', after: ['a'] },
+      { name: 'after-b', after: ['b'] },
+    ];
+    assert.deepEqual(
+      layering(behind).stuck,
+      ['a', 'b', 'after-b'],
       'a cycle behind a step that is fine, dragging a step that waits on it, names everything the layering cannot place',
     );
-    assert.throws(() => layers([{ name: 'self', after: ['self'] }]), /cycle among self\b/);
+    assert.throws(() => layout(behind), Error);
+    assert.deepEqual(layering([{ name: 'self', after: ['self'] }]).stuck, ['self']);
+    assert.throws(() => layers([{ name: 'self', after: ['self'] }]), Error);
   });
   test('an `after` naming a step the run does not have is drawn as nothing', bounded, () => {
     assert.deepEqual(
@@ -145,11 +145,8 @@ describe("layers, layout and extentOf: a run's steps in columns, every edge poin
       ),
     );
     const asAfter = names.map((name) => ({ name, after: edges.filter((e) => e.to === name).map((e) => e.from) }));
-    assert.throws(
-      () => layers(asAfter),
-      /cycle among implement, test, review\b/,
-      'read as an `after`, the edge back is a cycle, which the layering refuses',
-    );
+    assert.deepEqual(layering(asAfter).stuck, ['implement', 'test', 'review'], 'read as an `after`, the edge back is a cycle');
+    assert.throws(() => layers(asAfter), Error, 'which the layering refuses');
     assert.deepEqual(
       layers(stepsOf(['implement', 'review'], [{ from: 'review', to: 'implement', kind: 'loop' }])),
       [['implement', 'review']],

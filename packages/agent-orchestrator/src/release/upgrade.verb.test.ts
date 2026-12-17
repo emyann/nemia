@@ -519,6 +519,9 @@ describe("the new tree's nemia doctor carry runs on the store before the switch:
     fs.rmSync(CARRIED, { force: true });
     const { tag } = await refusalOf({ tag: 'v10', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
+    const kept = fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).find((file) => file.startsWith('v10-'));
+    assert.ok(kept, 'the log is kept');
+    assert.match(fs.readFileSync(path.join(releasesDir(ROOT), '.logs', kept), 'utf8'), new RegExp(CARRY_FAILED.replace(/[()]/g, '\\$&')));
     assert.equal(currentRelease(ROOT)?.tag, before);
     assert.equal(fs.existsSync(releaseDir('v10', ROOT)), false);
     assert.deepEqual(leftovers(), []);

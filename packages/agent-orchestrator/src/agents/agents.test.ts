@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
 import {
   AGENT_KEYS,
   AGENT_OWN_KEYS,
@@ -402,22 +401,22 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     [
       'a harness prompt not one of the three',
       () => agent('builder', '---\nharnessPrompt: terse\n---\nx\n'),
-      { reason: 'FieldValueNotSupported', field: 'keep' },
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       'a former `systemPrompt:` word not one of the three',
       () => agent('builder', '---\nsystemPrompt: terse\n---\nx\n'),
-      { reason: 'FieldValueNotSupported', field: 'keep' },
+      { reason: 'FieldValueNotSupported', field: 'systemPrompt' },
     ],
     [
       'a former word under the new key, `own`',
       () => agent('builder', '---\nharnessPrompt: own\n---\nx\n'),
-      { reason: 'FieldValueNotSupported', field: 'keep' },
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       'a former word under the new key, `default`',
       () => agent('builder', '---\nharnessPrompt: default\n---\nx\n'),
-      { reason: 'FieldValueNotSupported', field: 'keep' },
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       '`systemPrompt:` and `harnessPrompt:` both set, which are one key',
@@ -1137,7 +1136,10 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         assert.equal((agents.get('implementer') as Agent).body, 'Implement it.');
         const broken = agents.get('broken');
         assert.ok(broken instanceof WorkflowError);
-        names(broken.message, 'agents/broken.md', '`check` is wiring');
+        assert.deepEqual(
+          broken.causes.map(({ reason, field }) => ({ reason, field })),
+          [{ reason: 'FieldValueNotSupported', field: 'check' }],
+        );
         assert.equal(loadAgents(path.join(dir, 'nowhere')).size, 0, 'no folder, no agents');
       },
     ],
@@ -1152,13 +1154,9 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const agents = loadAgents(path.join(dir, 'agents'));
         const linked = agents.get('implementer');
         assert.ok(linked instanceof WorkflowError, 'refused, though the file it points at is a good agent');
-        names(
-          linked.message,
-          path.join(dir, 'agents', 'implementer.md'),
-          'is a link',
-          'Replace the link with a file of its own',
-          'rm <file> && cp <target> <file>',
-          'or take it out of the folder',
+        assert.deepEqual(
+          linked.causes.map(({ reason, field }) => ({ reason, field })),
+          [{ reason: 'FieldValueInvalid', field: undefined }],
         );
         assert.ok(!(agents.get('reviewer') instanceof WorkflowError), 'the agent beside it is read');
       },

@@ -169,7 +169,7 @@ describe('REFUSED: `nemia factory add`, nothing filed', () => {
     const repo = fresh();
     await assert.rejects(
       main(['factory', 'add', 'pipao', '--volume', repo], noEngine()),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
+      refusedFor('Invalid', 'FieldValueRequired', { ...UNDER_TEST, field: `spec.volumes[${repo}]` }),
     );
     assert.deepEqual(filed(), []);
   });
@@ -180,11 +180,15 @@ describe('REFUSED: `nemia factory add`, nothing filed', () => {
     fs.writeFileSync(aFile, 'not a directory\n');
     await assert.rejects(
       main(['factory', 'add', 'pipao', '--volume', `${repo}:rw`, '--volume', `${gone}:ro`, '--volume', `${aFile}:rw`], noEngine()),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
+      refusedFor('Invalid', 'FieldValueNotFound', { ...UNDER_TEST, field: `spec.volumes[${gone}:ro]` }),
     );
     await assert.rejects(
       main(['factory', 'add', 'pipao', '--volume', `${gone}:rw`], noEngine()),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
+      refusedFor('Invalid', 'FieldValueNotFound', { ...UNDER_TEST, field: `spec.volumes[${gone}:rw]` }),
+    );
+    await assert.rejects(
+      main(['factory', 'add', 'pipao', '--volume', `${aFile}:rw`], noEngine()),
+      refusedFor('Invalid', 'FieldValueInvalid', { ...UNDER_TEST, field: `spec.volumes[${aFile}:rw]` }),
     );
     assert.deepEqual(filed(), []);
   });

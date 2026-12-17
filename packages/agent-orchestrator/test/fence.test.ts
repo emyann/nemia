@@ -77,7 +77,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
       );
     holds(
       refusal(() => stepOf(agents, 'agent: builder\nallowedTools: Bash(npm $(x))')),
-      'tools',
+      'allowedTools',
     );
     widens(agents, 'bare', 'allowedTools: Agent');
   });

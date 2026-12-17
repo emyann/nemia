@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import { scratch } from 'test-kit/scratch';
-import { startHolder } from './e2e/serve.ts';
+import { HolderEnded, startHolder } from './e2e/serve.ts';
 
 test('REFUSED a holder that ends before it serves: the refusal quotes its reason from the hold.log it leaves', async () => {
   const root = scratch('nemia-board-hold-');
@@ -21,12 +21,12 @@ test('REFUSED a holder that ends before it serves: the refusal quotes its reason
   fs.mkdirSync(empty);
   const refused = await startHolder(dir, 'tree', { ...process.env, PATH: empty }).then(
     () => assert.fail('a holder with no git on its PATH served'),
-    (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    (err: unknown) => err,
   );
-  assert.match(refused, /ENOENT|git/, "the holder's own error is in the refusal");
-  assert.match(refused, /hold\.log/, 'and the log it is read from is named');
-  assert.doesNotMatch(refused, /\(nothing\)/);
   const log = path.join(dir, 'hold.log');
+  assert.ok(refused instanceof HolderEnded, String(refused));
+  assert.equal(refused.log, log, 'the log it is read from is named');
+  assert.match(refused.tail.join('\n'), /ENOENT|git/, "the holder's own error is quoted from it");
   assert.ok(fs.existsSync(log) && fs.statSync(log).size > 0, 'hold.log stays, holding what the holder said');
   assert.ok(!fs.existsSync(path.join(dir, 'store')), 'the store it began is gone with it');
 });

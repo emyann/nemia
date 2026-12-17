@@ -10,8 +10,157 @@ export const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 /** How long an element has to appear. The pages read an api on this machine; slower than this is a finding. */
 export const WAIT_MS = 10_000;
 
-/** A page that is not what it must be. The message is the assertion, then what was there instead. */
-export class Refused extends Error {}
+/**
+ * What a check found wrong, by its kind: the facts a refusal carries beside its words, so a test holds a check to what it found and not to
+ * how it was said (`said`). `Said` is a page's own problem, as a sentence.
+ */
+export type Finding =
+  | { kind: 'FeedUnanswered'; timeout: number }
+  | { kind: 'NetworkBusy'; timeout: number; open: string[] }
+  | { kind: 'NotVisible'; timeout: number }
+  | { kind: 'NotLoaded'; timeout: number }
+  | { kind: 'NoFrame' }
+  | { kind: 'Outside'; names: string[] }
+  | { kind: 'WrongPreference'; found: 'dark' | 'light' }
+  | { kind: 'WrongGround'; color: string }
+  | { kind: 'Count'; expected: number; found: number }
+  | { kind: 'Texts'; expected: string[]; found: string[] }
+  | { kind: 'Overlap'; pairs: Array<[string, string]> }
+  | { kind: 'NothingToCompare'; counts: number[] }
+  | { kind: 'Cut'; names: string[] }
+  | { kind: 'NothingToLookAt'; of: string | null }
+  | { kind: 'ThreeDeep'; sits: Array<{ text: string; boxes: string[] }> }
+  | { kind: 'NotDrawn' }
+  | { kind: 'OutOfView'; misses: Array<{ axis: 'down' | 'across'; from: number; to: number; viewFrom: number; viewTo: number }> }
+  | { kind: 'OffScreen'; from: number; to: number; height: number }
+  | { kind: 'NotLeftOf'; pairs: Array<[string, string]> }
+  | { kind: 'NotBetween'; names: Array<{ name: string; one: string; other: string }> }
+  | {
+      kind: 'NotBeneath';
+      problems: Array<{ problem: 'NotOnPage'; name: string } | { problem: 'NoLower' | 'RisesAbove'; name: string; other: string }>;
+    }
+  | { kind: 'NothingToStay' }
+  | { kind: 'LeadNotOnPage' }
+  | { kind: 'NothingFollows'; lead: string }
+  | { kind: 'DidNotMove'; lead: string }
+  | { kind: 'DidNotFollow'; lead: string; names: string[] }
+  | { kind: 'MovedToo'; names: string[] }
+  | { kind: 'NoDatetime' }
+  | { kind: 'AgoForm'; words: string[] }
+  | { kind: 'AgoRoom'; times: Array<{ words: string; width: number; room: number }> }
+  | { kind: 'Instant'; expected: string[]; found: string | null }
+  | { kind: 'Hover'; expected: string; found: string | null }
+  | { kind: 'Said'; words: string };
+
+/**
+ * A finding as a sentence, which a refusal says after its assertion.
+ * @param finding What the check found.
+ */
+export function said(finding: Finding) {
+  switch (finding.kind) {
+    case 'FeedUnanswered':
+      return `GET ${FEED_STREAM} has no answer after ${finding.timeout} ms`;
+    case 'NetworkBusy':
+      return finding.open.length
+        ? `still in flight after ${finding.timeout} ms: ${finding.open.join(', ')}`
+        : `never quiet for ${QUIET_MS} ms in ${finding.timeout} ms`;
+    case 'NotVisible':
+      return `not visible after ${finding.timeout} ms`;
+    case 'NotLoaded':
+      return `the image did not load: no pixels after ${finding.timeout} ms`;
+    case 'NoFrame':
+      return 'the frame is not on the page';
+    case 'Outside':
+      return `${finding.names.join(', ')} ${finding.names.length > 1 ? 'are' : 'is'} outside it`;
+    case 'WrongPreference':
+      return `it prefers ${finding.found}`;
+    case 'WrongGround':
+      return `its background is ${finding.color}, which is not`;
+    case 'Count':
+      return `expected ${finding.expected}, found ${finding.found}`;
+    case 'Texts':
+      return `expected ${finding.expected.join(', ')}, found ${finding.found.length ? finding.found.join(', ') : 'nothing'}`;
+    case 'Overlap':
+      return `${finding.pairs.map(([a, b]) => `${a} and ${b}`).join(', ')} overlap`;
+    case 'NothingToCompare':
+      return `nothing to compare: ${finding.counts.length > 2 ? `${finding.counts.slice(0, -1).join(', ')} and ${finding.counts.at(-1)}` : finding.counts.join(' and ')} found`;
+    case 'Cut':
+      return `${finding.names.join(', ')} ${finding.names.length > 1 ? 'are' : 'is'} cut short`;
+    case 'NothingToLookAt':
+      return `nothing to look at: ${finding.of === null ? '0 found' : `no ${finding.of}`}`;
+    case 'ThreeDeep':
+      return `${finding.sits.map((s) => `"${s.text}" in ${s.boxes.join(' in ')}`).join(', ')} ${finding.sits.length > 1 ? 'sit' : 'sits'} three boxes deep or more`;
+    case 'NotDrawn':
+      return 'not drawn';
+    case 'OutOfView':
+      return finding.misses
+        .map((m) => `${m.axis === 'across' ? 'across, ' : ''}it runs from ${m.from} to ${m.to}, the view from ${m.viewFrom} to ${m.viewTo}`)
+        .join('; ');
+    case 'OffScreen':
+      return `it runs from ${finding.from} to ${finding.to} of a window ${finding.height} tall`;
+    case 'NotLeftOf':
+      return finding.pairs.map(([a, b]) => `${a} does not end left of ${b}`).join(', ');
+    case 'NotBetween':
+      return finding.names.map((n) => `${n.name} is not between ${n.one} and ${n.other}`).join(', ');
+    case 'NotBeneath':
+      return finding.problems
+        .map((p) =>
+          p.problem === 'NotOnPage'
+            ? `${p.name} is not on the page`
+            : p.problem === 'NoLower'
+              ? `${p.name} reaches no lower than ${p.other}`
+              : `${p.name} rises above the middle of ${p.other}`,
+        )
+        .join(', ');
+    case 'NothingToStay':
+      return 'nothing to stay put: 0 found';
+    case 'LeadNotOnPage':
+      return 'the element to follow is not on the page';
+    case 'NothingFollows':
+      return `nothing follows ${finding.lead}`;
+    case 'DidNotMove':
+      return `${finding.lead} did not move`;
+    case 'DidNotFollow':
+      return `${finding.names.join(', ')} did not move with ${finding.lead}`;
+    case 'MovedToo':
+      return `${finding.names.join(', ')} moved too`;
+    case 'NoDatetime':
+      return 'it has no datetime';
+    case 'AgoForm':
+      return `each time of the finished table says how long ago it was, as \`just now\` or one unit and \`ago\` — ${finding.words.map((w) => JSON.stringify(w)).join(', ')}`;
+    case 'AgoRoom':
+      return `each time has the room of its own cell — ${finding.times.map((t) => `${JSON.stringify(t.words)} is ${t.width}px in ${t.room}px`).join(', ')}`;
+    case 'Instant':
+      return `it reads ${JSON.stringify(finding.found)}`;
+    case 'Hover':
+      return `its title is ${JSON.stringify(finding.found)}`;
+    case 'Said':
+      return finding.words;
+  }
+}
+
+/** A page that is not what it must be. The message is the assertion, then what was there instead; `facts` are the same, as data. */
+export class Refused extends Error {
+  readonly facts: { assertion: string; finding: Finding } | null;
+  /**
+   * @param message The assertion, then what was there instead.
+   * @param facts The assertion and what the check found, where the check names them; none for a page's own sentence.
+   */
+  constructor(message: string, facts: { assertion: string; finding: Finding } | null = null) {
+    super(message);
+    this.facts = facts;
+  }
+}
+
+/**
+ * The refusal of `assertion` for what a check `found`: its message is the two, said.
+ * @param assertion What the page must show.
+ * @param found What the check found instead.
+ */
+export const refusedBy = (assertion: string, found: Finding | string) => {
+  const finding: Finding = typeof found === 'string' ? { kind: 'Said', words: found } : found;
+  return new Refused(`${assertion} — ${said(finding)}`, { assertion, finding });
+};
 
 /**
  * The workflow feed's stream, which the board may hold open from its root for as long as a page is open: never answered in full, so a
@@ -82,7 +231,7 @@ export async function feedAnswered(page: Page, timeout = 30_000) {
   try {
     await page.waitForResponse((response) => isFeedStream(response.request()), { timeout });
   } catch {
-    throw new Refused(`the feed's stream is answered — GET ${FEED_STREAM} has no answer after ${timeout} ms`);
+    throw refusedBy("the feed's stream is answered", { kind: 'FeedUnanswered', timeout });
   }
 }
 
@@ -103,9 +252,7 @@ export async function idle(page: Page, timeout = 30_000) {
   while (f.open.size || performance.now() - Math.max(f.last, from) < QUIET_MS) {
     if (performance.now() >= end) {
       const open = [...f.open].map((r) => `${r.method()} ${r.url()}`);
-      throw new Refused(
-        `the network idles — ${open.length ? `still in flight after ${timeout} ms: ${open.join(', ')}` : `never quiet for ${QUIET_MS} ms in ${timeout} ms`}`,
-      );
+      throw refusedBy('the network idles', { kind: 'NetworkBusy', timeout, open });
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -164,7 +311,7 @@ export async function expectVisible(locator: Locator, assertion: string, timeout
   try {
     await locator.first().waitFor({ state: 'visible', timeout });
   } catch {
-    throw new Refused(`${assertion} — not visible after ${timeout} ms`);
+    throw refusedBy(assertion, { kind: 'NotVisible', timeout });
   }
 }
 
@@ -182,7 +329,7 @@ export async function expectDrawn(image: Locator, assertion: string, timeout = W
     await new Promise((resolve) => setTimeout(resolve, 100));
     ok = await drawn();
   }
-  if (!ok) throw new Refused(`${assertion} — the image did not load: no pixels after ${timeout} ms`);
+  if (!ok) throw refusedBy(assertion, { kind: 'NotLoaded', timeout });
 }
 
 /** As many elements match as `count`, within `timeout`. */
@@ -190,7 +337,7 @@ export async function expectCount(locator: Locator, count: number, assertion: st
   await expectNone(
     async () => {
       const found = await locator.count();
-      return found === count ? null : `expected ${count}, found ${found}`;
+      return found === count ? null : ({ kind: 'Count', expected: count, found } satisfies Finding);
     },
     assertion,
     timeout,
@@ -203,7 +350,7 @@ export async function expectTexts(locator: Locator, texts: readonly string[], as
     async () => {
       const found = (await locator.allTextContents()).map((text) => text.trim());
       if (found.length === texts.length && found.every((text, i) => text === texts[i])) return null;
-      return `expected ${texts.join(', ')}, found ${found.length ? found.join(', ') : 'nothing'}`;
+      return { kind: 'Texts', expected: [...texts], found } satisfies Finding;
     },
     assertion,
     timeout,
@@ -216,7 +363,7 @@ export async function expectTexts(locator: Locator, texts: readonly string[], as
  */
 export async function expectInside(elements: Locator, frame: Locator, assertion: string) {
   const box = await frame.boundingBox();
-  if (!box) throw new Refused(`${assertion} — the frame is not on the page`);
+  if (!box) throw refusedBy(assertion, { kind: 'NoFrame' });
   const outside: string[] = [];
   for (const [i, element] of (await elements.all()).entries()) {
     const b = await element.boundingBox();
@@ -225,7 +372,7 @@ export async function expectInside(elements: Locator, frame: Locator, assertion:
       b && b.x >= box.x - 1 && b.y >= box.y - 1 && b.x + b.width <= box.x + box.width + 1 && b.y + b.height <= box.y + box.height + 1;
     if (!inside) outside.push(name);
   }
-  if (outside.length) throw new Refused(`${assertion} — ${outside.join(', ')} ${outside.length > 1 ? 'are' : 'is'} outside it`);
+  if (outside.length) throw refusedBy(assertion, { kind: 'Outside', names: outside });
 }
 
 /**
@@ -269,10 +416,10 @@ export async function expectTheme(page: Page, theme: 'light' | 'dark') {
     return { color, luminance, prefersDark: matchMedia('(prefers-color-scheme: dark)').matches };
   });
   if (seen.prefersDark !== (theme === 'dark')) {
-    throw new Refused(`the browser prefers ${theme} — it prefers ${seen.prefersDark ? 'dark' : 'light'}`);
+    throw refusedBy(`the browser prefers ${theme}`, { kind: 'WrongPreference', found: seen.prefersDark ? 'dark' : 'light' });
   }
   if (seen.luminance < 0.5 !== (theme === 'dark')) {
-    throw new Refused(`the page is ${theme} — its background is ${seen.color}, which is not`);
+    throw refusedBy(`the page is ${theme}`, { kind: 'WrongGround', color: seen.color });
   }
 }
 
@@ -295,7 +442,7 @@ const boxesOf = async (elements: Locator) =>
 export async function expectApart(these: Locator, those: Locator, assertion: string, timeout = WAIT_MS) {
   const problem = async () => {
     const [a, b] = await Promise.all([boxesOf(these), boxesOf(those)]);
-    if (!a.length || !b.length) return `nothing to compare: ${a.length} and ${b.length} found` satisfies string | null;
+    if (!a.length || !b.length) return { kind: 'NothingToCompare', counts: [a.length, b.length] } satisfies Finding | null;
     const over = a.flatMap((one) =>
       b
         .filter(
@@ -307,9 +454,9 @@ export async function expectApart(these: Locator, those: Locator, assertion: str
             one.box.y < other.box.y + other.box.height &&
             other.box.y < one.box.y + one.box.height,
         )
-        .map((other) => `${one.name} and ${other.name}`),
+        .map((other) => [one.name, other.name] satisfies [string, string]),
     );
-    return (over.length ? `${over.join(', ')} overlap` : null) satisfies string | null;
+    return (over.length ? { kind: 'Overlap', pairs: over } : null) satisfies Finding | null;
   };
   await expectNone(problem, assertion, timeout);
 }
@@ -329,8 +476,8 @@ export async function expectUncut(elements: Locator, assertion: string, timeout 
         ),
       );
       const found = await elements.count();
-      if (!found) return 'nothing to look at: 0 found';
-      return cut.length ? `${cut.join(', ')} ${cut.length > 1 ? 'are' : 'is'} cut short` : null;
+      if (!found) return { kind: 'NothingToLookAt', of: null } satisfies Finding;
+      return cut.length ? ({ kind: 'Cut', names: cut } satisfies Finding) : null;
     },
     assertion,
     timeout,
@@ -352,7 +499,7 @@ export async function expectTwoDeep(page: Page, assertion: string, root = 'main[
     () =>
       page.evaluate((under) => {
         const view = document.querySelector(under);
-        if (!view) return `nothing to look at: no ${under}`;
+        if (!view) return { kind: 'NothingToLookAt', of: under } satisfies Finding;
         const control =
           'button,input,select,textarea,[role=button],[role=tab],[role=option],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=slider],[data-slot=tag],[data-slot=chip],[data-cut-tag],[data-cut-field],[data-sticker],[data-slot=text-field-container],[data-slot=number-field-container],[data-slot=combo-box-container],[data-slot=phone-field-container]';
         const whole = 'a,[role=link],[role=row]';
@@ -389,7 +536,7 @@ export async function expectTwoDeep(page: Page, assertion: string, root = 'main[
                 .filter((word) => /^(bg|border|rounded)/.test(word))
                 .join(' ')})`,
             );
-        const deep = new Set<string>();
+        const deep = new Map<string, { text: string; boxes: string[] }>();
         const texts = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
         for (let text = texts.nextNode(); text; text = texts.nextNode()) {
           const words = text.textContent?.trim() ?? '';
@@ -399,9 +546,9 @@ export async function expectTwoDeep(page: Page, assertion: string, root = 'main[
           for (let at: Element | null = holder; at && at !== view && !at.matches(own); at = at.parentElement)
             if (!at.closest(control) && !at.matches(whole) && isBox(at))
               boxes.push(at.hasAttribute('data-cut-frame') ? 'a cut frame' : named(at));
-          if (boxes.length > 2) deep.add(`"${words.slice(0, 40)}" in ${boxes.join(' in ')}`);
+          if (boxes.length > 2) deep.set(`"${words.slice(0, 40)}" in ${boxes.join(' in ')}`, { text: words.slice(0, 40), boxes });
         }
-        return deep.size ? `${[...deep].join(', ')} ${deep.size > 1 ? 'sit' : 'sits'} three boxes deep or more` : null;
+        return deep.size ? ({ kind: 'ThreeDeep', sits: [...deep.values()] } satisfies Finding) : null;
       }, root),
     assertion,
     timeout,
@@ -417,14 +564,14 @@ export async function expectTwoDeep(page: Page, assertion: string, root = 'main[
  * @param timeout how long the state has to come; slower than `WAIT_MS` is a finding
  * @throws `Refused`, `<assertion> — <what problem said last>`
  */
-export async function expectNone(problem: () => Promise<string | null>, assertion: string, timeout = WAIT_MS) {
+export async function expectNone(problem: () => Promise<Finding | string | null>, assertion: string, timeout = WAIT_MS) {
   const end = performance.now() + timeout;
   let found = await problem();
   while (found && performance.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     found = await problem();
   }
-  if (found) throw new Refused(`${assertion} — ${found}`);
+  if (found) throw refusedBy(assertion, found);
 }
 
 /**
@@ -435,16 +582,25 @@ export async function expectInView(element: Locator, frame: Locator, assertion: 
   await expectNone(
     async () => {
       const [box, view] = await Promise.all([element.boundingBox(), frame.boundingBox()]);
-      if (!box || !view) return 'not drawn';
-      const down =
-        box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1
-          ? null
-          : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}, the view from ${Math.round(view.y)} to ${Math.round(view.y + view.height)}`;
-      const across =
-        box.x >= view.x - 1 && box.x + box.width <= view.x + view.width + 1
-          ? null
-          : `across, it runs from ${Math.round(box.x)} to ${Math.round(box.x + box.width)}, the view from ${Math.round(view.x)} to ${Math.round(view.x + view.width)}`;
-      return [down, across].filter((miss) => miss !== null).join('; ') || null;
+      if (!box || !view) return { kind: 'NotDrawn' } satisfies Finding;
+      const misses: Extract<Finding, { kind: 'OutOfView' }>['misses'] = [];
+      if (!(box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1))
+        misses.push({
+          axis: 'down',
+          from: Math.round(box.y),
+          to: Math.round(box.y + box.height),
+          viewFrom: Math.round(view.y),
+          viewTo: Math.round(view.y + view.height),
+        });
+      if (!(box.x >= view.x - 1 && box.x + box.width <= view.x + view.width + 1))
+        misses.push({
+          axis: 'across',
+          from: Math.round(box.x),
+          to: Math.round(box.x + box.width),
+          viewFrom: Math.round(view.x),
+          viewTo: Math.round(view.x + view.width),
+        });
+      return misses.length ? ({ kind: 'OutOfView', misses } satisfies Finding) : null;
     },
     assertion,
     timeout,
@@ -459,13 +615,13 @@ export async function expectLeftOf(left: Locator, right: Locator, assertion: str
   await expectNone(
     async () => {
       const [a, b] = await Promise.all([boxesOf(left), boxesOf(right)]);
-      if (!a.length || !b.length) return `nothing to compare: ${a.length} and ${b.length} found`;
+      if (!a.length || !b.length) return { kind: 'NothingToCompare', counts: [a.length, b.length] } satisfies Finding;
       const wrong = a.flatMap((one) =>
         b
           .filter((other) => !one.box || !other.box || one.box.x + one.box.width > other.box.x)
-          .map((other) => `${one.name} does not end left of ${other.name}`),
+          .map((other) => [one.name, other.name] satisfies [string, string]),
       );
-      return wrong.length ? wrong.join(', ') : null;
+      return wrong.length ? ({ kind: 'NotLeftOf', pairs: wrong } satisfies Finding) : null;
     },
     assertion,
     timeout,
@@ -481,10 +637,10 @@ export async function expectOnScreen(element: Locator, assertion: string, timeou
   await expectNone(
     async () => {
       const [box, height] = await Promise.all([element.boundingBox(), element.page().evaluate(() => window.innerHeight)]);
-      if (!box) return 'not drawn';
+      if (!box) return { kind: 'NotDrawn' } satisfies Finding;
       return box.y >= 0 && box.y + box.height <= height
         ? null
-        : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)} of a window ${height} tall`;
+        : ({ kind: 'OffScreen', from: Math.round(box.y), to: Math.round(box.y + box.height), height } satisfies Finding);
     },
     assertion,
     timeout,
@@ -501,12 +657,10 @@ export async function expectBetween(middle: Locator, one: Locator, other: Locato
     async () => {
       const [m, [o], [p]] = await Promise.all([boxesOf(middle), boxesOf(one), boxesOf(other)]);
       const counts = [m.length, o ? 1 : 0, p ? 1 : 0];
-      if (!m.length || !o || !p) return `nothing to compare: ${counts[0]}, ${counts[1]} and ${counts[2]} found`;
+      if (!m.length || !o || !p) return { kind: 'NothingToCompare', counts } satisfies Finding;
       const [top, bottom] = [Math.min(centre(o), centre(p)), Math.max(centre(o), centre(p))];
-      const wrong = m
-        .filter((b) => !(top < centre(b) && centre(b) < bottom))
-        .map((b) => `${b.name} is not between ${o.name} and ${p.name}`);
-      return wrong.length ? wrong.join(', ') : null;
+      const wrong = m.filter((b) => !(top < centre(b) && centre(b) < bottom)).map((b) => ({ name: b.name, one: o.name, other: p.name }));
+      return wrong.length ? ({ kind: 'NotBetween', names: wrong } satisfies Finding) : null;
     },
     assertion,
     timeout,
@@ -520,17 +674,18 @@ export async function expectBetween(middle: Locator, one: Locator, other: Locato
  */
 export async function expectBeneath(these: Locator, row: Locator, assertion: string) {
   const [under, over] = await Promise.all([boxesOf(these), boxesOf(row)]);
-  if (!under.length || !over.length) throw new Refused(`${assertion} — nothing to compare: ${under.length} and ${over.length} found`);
+  if (!under.length || !over.length) throw refusedBy(assertion, { kind: 'NothingToCompare', counts: [under.length, over.length] });
+  type Problem = Extract<Finding, { kind: 'NotBeneath' }>['problems'][number];
   const problems = under.flatMap(({ name, box }) => {
-    if (!box) return [`${name} is not on the page`];
+    if (!box) return [{ problem: 'NotOnPage', name } satisfies Problem];
     return over.flatMap((other) => {
-      if (!other.box) return [`${other.name} is not on the page`];
-      if (box.y + box.height <= other.box.y + other.box.height) return [`${name} reaches no lower than ${other.name}`];
-      if (box.y < other.box.y + other.box.height / 2) return [`${name} rises above the middle of ${other.name}`];
-      return [];
+      if (!other.box) return [{ problem: 'NotOnPage', name: other.name } satisfies Problem];
+      if (box.y + box.height <= other.box.y + other.box.height) return [{ problem: 'NoLower', name, other: other.name } satisfies Problem];
+      if (box.y < other.box.y + other.box.height / 2) return [{ problem: 'RisesAbove', name, other: other.name } satisfies Problem];
+      return [] as Problem[];
     });
   });
-  if (problems.length) throw new Refused(`${assertion} — ${problems.join(', ')}`);
+  if (problems.length) throw refusedBy(assertion, { kind: 'NotBeneath', problems });
 }
 
 /**
@@ -542,26 +697,26 @@ export async function expectMovedWith(followers: Locator, leader: Locator, move:
   const [lead] = await boxesOf(leader);
   const before = await boxesOf(followers);
   const staying = still ? await boxesOf(still) : [];
-  if (still && !staying.length) throw new Refused(`${assertion} — nothing to stay put: 0 found`);
+  if (still && !staying.length) throw refusedBy(assertion, { kind: 'NothingToStay' });
   await move();
   const [led] = await boxesOf(leader);
   const after = new Map((await boxesOf(followers)).map(({ name, box }) => [name, box]));
   const stayed = new Map(still ? (await boxesOf(still)).map(({ name, box }) => [name, box]) : []);
-  if (!lead?.box || !led?.box) throw new Refused(`${assertion} — the element to follow is not on the page`);
-  if (!before.length) throw new Refused(`${assertion} — nothing follows ${lead.name}`);
+  if (!lead?.box || !led?.box) throw refusedBy(assertion, { kind: 'LeadNotOnPage' });
+  if (!before.length) throw refusedBy(assertion, { kind: 'NothingFollows', lead: lead.name });
   const dx = led.box.x - lead.box.x;
   const dy = led.box.y - lead.box.y;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) throw new Refused(`${assertion} — ${lead.name} did not move`);
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) throw refusedBy(assertion, { kind: 'DidNotMove', lead: lead.name });
   const behind = before.filter(({ name, box }) => {
     const now = after.get(name);
     return !box || !now || Math.abs(now.x - box.x - dx) > 1 || Math.abs(now.y - box.y - dy) > 1;
   });
-  if (behind.length) throw new Refused(`${assertion} — ${behind.map((f) => f.name).join(', ')} did not move with ${lead.name}`);
+  if (behind.length) throw refusedBy(assertion, { kind: 'DidNotFollow', lead: lead.name, names: behind.map((f) => f.name) });
   const strayed = staying.filter(({ name, box }) => {
     const now = stayed.get(name);
     return !box || !now || Math.abs(now.x - box.x) > 1 || Math.abs(now.y - box.y) > 1;
   });
-  if (strayed.length) throw new Refused(`${assertion} — ${strayed.map((s) => s.name).join(', ')} moved too`);
+  if (strayed.length) throw refusedBy(assertion, { kind: 'MovedToo', names: strayed.map((s) => s.name) });
 }
 
 /**

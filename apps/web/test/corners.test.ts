@@ -87,6 +87,7 @@ export const KEPT: Kept[] = [
   { file: 'src/components/inbox/InboxSearch.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/factory/ProposalFilters.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/frame/MachineBar.tsx', radius: 'rounded-full', why: DOT },
+  { file: 'src/components/look/MarkdownEditorView.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/step/StepPage.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/agent/AgentParts.tsx', radius: 'rounded-full', why: FACE },
   { file: 'src/components/agent/FactoryAgentPage.tsx', radius: 'rounded-full', why: FACE },

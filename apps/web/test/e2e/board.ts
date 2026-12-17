@@ -9,8 +9,11 @@ import {
   expectUncut,
   expectVisible,
   facesLoaded,
+  type Finding,
   idle,
   Refused,
+  refusedBy,
+  said,
   settled,
   WAIT_MS,
   watch,
@@ -737,12 +740,17 @@ export async function expectInstant(
 ) {
   const timeZone = await time.page().evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [at, text, title] = [await time.getAttribute('datetime'), await time.textContent(), await time.getAttribute('title')];
-  if (!at) throw new Refused(`${what} is a time with its instant — it has no datetime`);
-  const said = [...new Set(drewWith().map((now) => words(new Date(at), timeZone, now)))];
+  if (!at) throw refusedBy(`${what} is a time with its instant`, { kind: 'NoDatetime' });
+  const forms = [...new Set(drewWith().map((now) => words(new Date(at), timeZone, now)))];
   const whole = `${about}${instantWhole(new Date(at), timeZone)}`;
-  if (!said.includes(text ?? ''))
-    throw new Refused(`${what} reads as the board writes it, ${said.join(' or ')} — it reads ${JSON.stringify(text)}`);
-  if (title !== whole) throw new Refused(`${what} says the whole instant on hover, ${whole} — its title is ${JSON.stringify(title)}`);
+  if (!forms.includes(text ?? '')) {
+    const finding: Finding = { kind: 'Instant', expected: forms, found: text };
+    throw new Refused(`${what} reads as the board writes it, ${forms.join(' or ')} — ${said(finding)}`, { assertion: what, finding });
+  }
+  if (title !== whole) {
+    const finding: Finding = { kind: 'Hover', expected: whole, found: title };
+    throw new Refused(`${what} says the whole instant on hover, ${whole} — ${said(finding)}`, { assertion: what, finding });
+  }
 }
 
 /** What the api answers at `pathname`, read apart from the page: the page's own requests do not count it. */

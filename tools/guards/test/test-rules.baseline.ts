@@ -8,10 +8,10 @@
  * said all along that "its words are nobody's to check": such an assertion owns the sentence, so the day it is made clearer the test
  * fails with nothing about the behaviour changed.
  *
- * 65 lines in 21 files today, after the narrowing and the api's tests moved to codes. It was 1,263 lines in 244 files, as the
- * sweep read them the day the rule was written, 801 of them in the orchestrator, which the card that moved the repository's
- * guards took to none: what is left is the runtime's and the web's. An assertion whose subject, read with its literals blanked,
- * names a stderr, a why or a reason is counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An
+ * 53 lines in 16 files today, after the narrowing and the api's and the board's tests moved to codes. It was 1,263
+ * lines in 244 files, as the sweep read them the day the rule was written, 801 of them in the orchestrator, which the card that moved
+ * the repository's guards took to none: what is left is the web's. An assertion whose subject, read with its literals blanked, names a
+ * stderr, a why or a reason is counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An
  * assertion over a page's heading, a rendered line or a brief the test wrote itself is not counted for holding the word "refused"
  * inside the sentence it expects.
  *
@@ -30,13 +30,8 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
   'apps/web/test/chat.test.ts': 3,
   'apps/web/test/components-agent.test.ts': 1,
   'apps/web/test/components-workflow.test.ts': 2,
-  'apps/web/test/contrast.test.ts': 1,
   'apps/web/test/conversation.test.ts': 6,
-  'apps/web/test/e2e-headline.test.ts': 4,
   'apps/web/test/e2e-instant.test.ts': 1,
-  'apps/web/test/e2e-print.test.ts': 1,
-  'apps/web/test/e2e-runs-times.test.ts': 1,
-  'apps/web/test/e2e/visit.test.ts': 4,
   'apps/web/test/factory.test.ts': 9,
   'apps/web/test/follow.test.ts': 1,
   'apps/web/test/following.test.ts': 4,
@@ -45,7 +40,7 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
   'apps/web/test/run-words.test.ts': 1,
   'apps/web/test/say.test.ts': 4,
   'apps/web/test/skills.test.ts': 1,
-  'apps/web/test/time-of-day.test.ts': 4,
+  'apps/web/test/time-of-day.test.ts': 3,
   'apps/web/test/transcript.test.ts': 1,
 };
 
@@ -75,26 +70,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,
-  'apps/web/test/api.test.ts': 11,
-  'apps/web/test/builder.test.ts': 1,
-  'apps/web/test/components-factory.test.ts': 1,
-  'apps/web/test/components-frame.test.ts': 2,
-  'apps/web/test/e2e-instant.test.ts': 3,
-  'apps/web/test/e2e-pages.test.ts': 27,
-  'apps/web/test/e2e-serve.boundary.test.ts': 1,
-  'apps/web/test/e2e-serve.test.ts': 1,
-  'apps/web/test/e2e-workers.test.ts': 1,
-  'apps/web/test/e2e/checks.test.ts': 33,
-  'apps/web/test/finished.test.ts': 1,
-  'apps/web/test/inbox.test.ts': 6,
-  'apps/web/test/layout.test.ts': 4,
-  'apps/web/test/nemia.test.ts': 4,
-  'apps/web/test/read-factory.test.ts': 2,
-  'apps/web/test/read-library.test.ts': 1,
-  'apps/web/test/read.test.ts': 5,
-  'apps/web/test/start-files.test.ts': 1,
-  'apps/web/test/storybook-workers.test.ts': 1,
-  'apps/web/test/write.test.ts': 7,
   'packages/agent-runtime/src/core/engine/bodies.test.ts': 1,
   'packages/agent-runtime/src/harness/mounts.test.ts': 1,
   'packages/agent-runtime/test/a2a-handler.test.ts': 1,

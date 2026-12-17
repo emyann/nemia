@@ -521,16 +521,33 @@ function NotListed({ from, name }: { from: string; name: string }) {
 
 /**
  * Where a workflow's page, or one of its steps', is, in `place`, the factory and the repository it is read in: its factory where it
- * names one, the Workflows list, the `workflow` read from `from`, and the `step` whose page this is, none on the workflow's own.
+ * names one, the Workflows list, the `workflow` read from `from`, and the `step` whose page this is, none on the workflow's own; with
+ * `edit`, the step's page is a link and the trail ends at Edit.
  */
-export function WorkflowTrail({ from, workflow, place, step }: { from: string; workflow: string; place: PagePlace; step?: string }) {
+export function WorkflowTrail({
+  from,
+  workflow,
+  place,
+  step,
+  edit = false,
+}: {
+  from: string;
+  workflow: string;
+  place: PagePlace;
+  step?: string;
+  edit?: boolean;
+}) {
   return (
     <Trail
       levels={[
         ...factoryLevel(place.factory),
         { name: 'Workflows', to: workflowsLink(place) },
         step === undefined ? { name: workflow } : { name: workflow, to: workflowLink(place, from, workflow) },
-        ...(step === undefined ? [] : [{ name: step }]),
+        ...(step === undefined
+          ? []
+          : edit
+            ? [{ name: step, to: workflowLink(place, from, workflow, step) }, { name: 'Edit' }]
+            : [{ name: step }]),
       ]}
     />
   );

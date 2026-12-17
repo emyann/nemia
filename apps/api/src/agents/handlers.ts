@@ -28,6 +28,7 @@ import {
   AGENTS_REMOVE,
   AGENTS_SOURCES,
   AGENTS_TRY,
+  agentPreviewed,
   agentRead,
   customInstructionsFile,
   customOf,
@@ -377,21 +378,56 @@ function agentReadOf({ name, files }: DefinitionFiles) {
   };
 }
 
-/** The library's agent `name` written over from `payload`, or made where nothing holds the name, read back. */
-async function libraryReplaced(s: Served, name: string, payload: AgentWrite) {
+/**
+ * The library's agent `name` as a dry write would leave it: its reading worked out from what the write answered, as a read would serve
+ * it, with the revision it was sent at (none for an agent made).
+ * @param s The request's services.
+ * @param name The agent's name once written.
+ * @param wrote What the dry write answered.
+ * @param schema The result schema the write sent, or null.
+ */
+async function libraryPreviewed(
+  s: Served,
+  name: string,
+  wrote: Awaited<ReturnType<typeof saved>>,
+  schema: { file: string; text: string } | null,
+) {
+  const reading = await s.inRequest(
+    agentPreviewed(
+      wrote.dir,
+      name,
+      { agent: wrote.agent, text: wrote.text, schema, version: wrote.version },
+      { repo: s.repo, home: s.home },
+    ),
+  );
+  const listing = await s.inRequest(listingOf(reading, repoLayer(s), s.home));
+  const fills = await fillsIn(s);
+  const [item] = inFactory([listing], fills.filled, fills.byFile, s.factory);
+  if (item === undefined) throw new Error(`${name} was judged and then not read.`);
+  const [one] = await libraryObjectsOf(s, servedOf([{ name, origin: 'user' as const, item }], undefined));
+  if (one === undefined) throw new Error(`${name} was judged and then not read.`);
+  return one satisfies Agent as Agent;
+}
+
+/**
+ * The library's agent `name` written over from `payload`, or made where nothing holds the name, read back. Under `dryRun` every check is
+ * made and nothing is written: the answer is the agent as it would read.
+ */
+async function libraryReplaced(s: Served, name: string, payload: AgentWrite, dryRun: boolean) {
   const route = `PUT /api/agents/${name}`;
   const there = thereOf(await libraryHeld(s), name);
   if (there === 'none') {
     writeGoes({ kind: 'Agent', name }, 'library', 'create', there);
-    await saved(s, agentDraftOf(draftBodyOf(payload.spec), named(route, name)));
-    return libraryAt(s, name, 'user');
+    const made = agentDraftOf(draftBodyOf(payload.spec), named(route, name));
+    const wrote = await saved(s, { ...made, dryRun });
+    return dryRun ? libraryPreviewed(s, name, wrote, made.schema) : libraryAt(s, name, 'user');
   }
   writeGoes({ kind: 'Agent', name }, 'library', 'replace', there);
   const version = versioned(route, payload.metadata.resourceVersion);
   const to = payload.metadata.name === undefined ? name : named(route, payload.metadata.name);
   const given = agentDraftOf(draftBodyOf(payload.spec), to);
-  await saved(s, { ...given, version, name });
-  return libraryAt(s, to, 'user');
+  const wrote = await saved(s, { ...given, version, name, dryRun });
+  return dryRun ? libraryPreviewed(s, to, wrote, given.schema) : libraryAt(s, to, 'user');
 }
 
 /** The library's agent `name` removed at the `resourceVersion` the query says it was read at, read back as it was. */
@@ -473,7 +509,9 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
+    .handle('replaceLibrary', ({ params: { name }, payload, query }) =>
+      answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload, query.dryRun === 'All')),
+    )
     .handle('deleteLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryRemoved(s, name, query)))
     .handle('tryLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => triedIn(s, name, payload.brief)))
     .handle('copyLibrary', ({ params: { name }, payload }) => answered((s) => s.inRequest(AGENTS_COPY.handler({ ...payload, name }))))

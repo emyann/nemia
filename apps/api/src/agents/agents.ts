@@ -106,12 +106,18 @@ export function agentDraftOf(body: AgentDraftBody, name: string) {
 /**
  * An agent of yours written through the general `nemia apply` (`AGENTS_WRITE`): its draft and schema, at the `version` it was read at,
  * none for a new one, and the `name` it is renamed from. Throws what the package refuses, which the one map answers by its kind, and any
- * other error.
+ * other error. With `dryRun` every check is made and nothing is written, and the answer is what the write would leave.
  * @param s The request's services, its caller and the place it is answered in.
  */
 export async function saved(
   s: Served,
-  { draft, schema, version, name }: { draft: AgentDraft; schema: AgentSchema | null; version?: string; name?: string },
+  {
+    draft,
+    schema,
+    version,
+    name,
+    dryRun,
+  }: { draft: AgentDraft; schema: AgentSchema | null; version?: string; name?: string; dryRun?: boolean },
 ) {
   const input = {
     from: 'user',
@@ -120,6 +126,7 @@ export async function saved(
     schema,
     ...(version !== undefined && { version }),
     ...(name !== undefined && { name }),
+    ...(dryRun === true && { dryRun }),
   };
-  await s.inRequest(AGENTS_WRITE.handler(input));
+  return s.inRequest(AGENTS_WRITE.handler(input));
 }

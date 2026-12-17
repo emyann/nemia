@@ -202,6 +202,24 @@ export const agentRead = Effect.fn('agentRead')(function* (
     }
   };
   if (agent instanceof Error) return unreadReading(empty, source ?? '', agent, sidecarOf);
+  return agentReadingOf(empty, agent, source ?? '', sidecarOf, found);
+});
+
+/**
+ * An agent's reading, its fields worked out from the agent as parsed.
+ * @param empty The reading with only what the place says (`emptyReading`).
+ * @param agent The agent as parsed.
+ * @param source The agent's file as it reads.
+ * @param sidecarOf The file an `output:` names, with what it holds, or null.
+ * @param found The skills a card is made from.
+ */
+function agentReadingOf(
+  empty: AgentReading,
+  agent: Agent,
+  source: string,
+  sidecarOf: (named: string | undefined) => { file: string; text: string } | null,
+  found: SkillsFound,
+) {
   let card: AgentSkill[] | null = null;
   let cardError: string | null = null;
   try {
@@ -222,8 +240,45 @@ export const agentRead = Effect.fn('agentRead')(function* (
     harnessPrompt: agent.harnessPrompt ?? null,
     mcp: agent.mcp?.join(', ') ?? null,
     overridable: agent.overridable?.join(', ') ?? null,
-    source: source ?? '',
+    source,
   } satisfies AgentReading;
+}
+
+/**
+ * The reading of an agent of yours as a write would leave it, worked out from what a dry write answered, with nothing read from the file
+ * the write would make.
+ * @param dir The folder of agents the agent would be written in.
+ * @param name The agent's name.
+ * @param written What the write would leave: the agent as parsed, its file's text, the result schema sent, the version it was sent at.
+ * @param readings Where it is read from: the repository, the store's root.
+ */
+export const agentPreviewed = Effect.fn('agentPreviewed')(function* (
+  dir: string,
+  name: string,
+  written: { agent: Agent; text: string; schema: { file: string; text: string } | null | undefined; version: string },
+  { repo, home }: { repo: string | undefined; home: string },
+) {
+  const found = yield* agentSkillsFound(dir, repo, home);
+  const usedBy = agentUsers(path.dirname(dir), name).map((user) => {
+    const [workflow, step] = user.split('/') as [string, string];
+    return { from: 'user' as const, workflow, step };
+  });
+  const empty: AgentReading = {
+    ...emptyReading('user', dir, path.join(dir, `${name}.md`), name, written.version, usedBy),
+    custom: customOf(home, name),
+    copied: copiedOf(home, name),
+  };
+  const sidecarOf = (named: string | undefined) => {
+    if (named === undefined) return null;
+    if (written.schema?.file === named) return written.schema;
+    if (path.isAbsolute(named) || /[\\/]/.test(named) || linked(path.join(dir, named))) return null;
+    try {
+      return { file: named, text: fs.readFileSync(path.join(dir, named), 'utf8') };
+    } catch {
+      return null;
+    }
+  };
+  return agentReadingOf(empty, written.agent, written.text, sidecarOf, found);
 });
 
 /**

@@ -363,7 +363,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await pruneOn(id, { artifacts: true });
       assert.equal(res.status, 404, id);
-      assert.match(((await res.json()) as { message: string }).message, new RegExp(`^No run '${id}' in this store`), id);
+      assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: id }, id);
       assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
   });

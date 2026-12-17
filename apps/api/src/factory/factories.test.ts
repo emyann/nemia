@@ -109,7 +109,7 @@ const post = (url: string, body: unknown) =>
   app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 describe('placeFor: the repository and the factory a request is answered on, and every other refused', () => {
-  test("a ?repo= that is no factory's is a 422 naming those it may be and the add — nothing of it listed, and never the api's own", async () => {
+  test("a ?repo= that is no factory's is a 422 — nothing of it listed, and never the api's own", async () => {
     const { status, body } = await workflowsListed<never>(app, `repo=${encodeURIComponent(stranger)}`);
     assert.equal(status, 422);
     assert.equal(reasonOf(body), 'Invalid');

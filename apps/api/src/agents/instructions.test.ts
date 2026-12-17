@@ -149,8 +149,8 @@ describe('a person’s custom instructions for an agent: none at first, put in y
   );
 });
 
-describe('what the instructions refuse — a name no place has, blank words, a frontmatter block, words not a string or none, a name that climbs, a write outside `default` — each in its status and a fact of its words, writing nothing', () => {
-  test("REFUSED at shipped defaults: a name no place has (404, read, written or cleared), blank words and a frontmatter block (422), each in the package's words, writing nothing", async () => {
+describe('what the instructions refuse — a name no place has, blank words, a frontmatter block, words not a string or none, a name that climbs, a write outside `default` — each in its status and its cause, writing nothing', () => {
+  test('REFUSED at shipped defaults: a name no place has (404, read, written or cleared), blank words and a frontmatter block (422), each in its status and its cause, writing nothing', async () => {
     const ghost = await refused(() => send('PUT', at('ghost'), { words: 'Boo.' }), 404);
     assert.equal(ghost.reason, 'NotFound');
     assert.equal((await refused(() => clear(at('ghost')), 404)).reason, ghost.reason);
@@ -182,7 +182,7 @@ describe('what the instructions refuse — a name no place has, blank words, a f
       assert.deepEqual(held(), before, 'nothing written');
     }
     const climbs = await refused(() => send('PUT', at('..%2Fx'), { words: 'Out.' }), 400);
-    assert.equal(climbs.reason, 'BadRequest');
+    assert.deepEqual([climbs.reason, climbs.details?.causes?.[0]], ['BadRequest', { field: 'params.name', reason: 'FieldValueInvalid' }]);
     const read = await refused(() => app.request(at('..%2Fx')), 400);
     assert.equal(read.reason, 'BadRequest');
     assert.equal(fs.existsSync(path.join(root, 'x.md')), false);

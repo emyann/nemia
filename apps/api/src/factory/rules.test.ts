@@ -99,7 +99,7 @@ describe("a person writes a factory's rules, rewrites them and removes them", ()
 });
 
 describe('the rules routes: what a read or a write refuses, writing nothing', () => {
-  test("a factory the store does not have is a 404 in the package's words, and no folder is made for it", async () => {
+  test('a factory the store does not have is a 404, and no folder is made for it', async () => {
     const ghost = await refused(() => app.request('/api/factories/ghost/words'), 404);
     assert.deepEqual(
       { reason: ghost.reason, details: ghost.details },
@@ -108,7 +108,7 @@ describe('the rules routes: what a read or a write refuses, writing nothing', ()
     await refused(() => send('PUT', '/api/factories/ghost/words', { rules: 'x' }), 404);
     assert.equal(fs.existsSync(path.join(root, 'factories', 'ghost')), false, 'no folder is made for a factory that is not there');
   });
-  test("the default factory is a 409 in the package's words, to read, write and remove", async () => {
+  test('the default factory is a 409, to read, write and remove', async () => {
     const fallback = await refused(() => app.request('/api/factories/default/words'), 409);
     assert.deepEqual(
       { reason: fallback.reason, details: fallback.details },
@@ -140,7 +140,7 @@ describe('the rules routes: what a read or a write refuses, writing nothing', ()
     assert.equal(held(), 'Kept.\n');
     await answered(send('PUT', URL, { rules: null }));
   });
-  test("a name that is no factory's is a 422 in the package's words, to read and to write", async () => {
+  test("a name that is no factory's is a 422, to read and to write", async () => {
     await refused(() => app.request('/api/factories/Not%20One/words'), 422);
     await refused(() => app.request('/api/factories/..%2Fmill/words'), 422);
     await refused(() => send('PUT', '/api/factories/Not%20One/words', { rules: 'x' }), 422);

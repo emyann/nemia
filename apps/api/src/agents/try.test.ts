@@ -328,7 +328,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       fs.rmSync(path.join(RUNS, run.id), { recursive: true, force: true });
     }
   });
-  test('a repository agent is no agent of the library, which a try runs from: a 404 naming the library', async () => {
+  test('a repository agent is no agent of the library, which a try runs from: a 404', async () => {
     await refused(tryIt('critic', { brief: 'Criticise it.' }), 404, 'NotFound');
   });
   test("an agent a try's fence does not reach is refused before anything is written: codex, a remote agent, and one bridged to claude.ai", async () => {

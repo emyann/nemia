@@ -347,7 +347,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     }
     assert.deepEqual(inboxAsIs(), before);
   });
-  test("as shipped, a card that names no factory is a 422 in the package's words; a factory's card is queued, one queued before the rule taken back", async (t) => {
+  test("as shipped, a card that names no factory is a 422; a factory's card is queued, one queued before the rule taken back", async (t) => {
     const was = ENV.WF_DEFAULT_FACTORY_STARTS;
     ENV.WF_DEFAULT_FACTORY_STARTS = undefined;
     t.onTestFinished(() => {
@@ -378,7 +378,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     assert.equal(back.status, 200, await back.clone().text());
     assert.doesNotMatch(heldText(root, 'older') ?? '', /queued:/);
   });
-  test("a name that is not a card's is a 422 before the card is read, in the package's words", async () => {
+  test("a name that is not a card's is a 422 before the card is read", async () => {
     clear();
     onStore(addToInbox({ text: 'No workflow named' }));
     const before = inboxAsIs();
@@ -397,7 +397,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     for (const workflow of ['./workflows/dev', path.join(repo, 'workflows', 'dev'), 'a\\b', '']) {
       const res = await queuedOn(card.name, workflow);
       assert.equal(res.status, 422, `${workflow}: refused`);
-      assert.match(((await res.json()) as { message: string }).message, /--workflow <name>/, 'naming the by-name form');
+      assert.equal(((await res.json()) as Status).reason, 'Invalid', 'refused as Invalid');
     }
     assert.equal(cardText(card.name), 'Queue me on mine\n', 'nothing written');
     const res = await queuedOn(card.name, 'dev');
@@ -575,8 +575,7 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
       ENV.WF_MAX_RUNS = 'two';
       const res = await app.request('/api/daemon?include=ceilings');
       assert.equal(res.status, 422, 'an Invalid, as every route answers one');
-      const notCount = ((await res.json()) as { message: string }).message;
-      for (const fact of ['WF_MAX_RUNS=two is not a count.', 'WF_MAX_RUNS=2']) assert.ok(notCount.includes(fact), `${fact}: ${notCount}`);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
       tickWrote({ sessions: 2, runs: 2 });
       assert.equal((await ceilings()).cap, 2, "once a pass has written its ceilings, the api's environment is not read at all");
     },

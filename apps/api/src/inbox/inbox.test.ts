@@ -821,7 +821,8 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     for (const factory of [7, null, ['mill']]) {
       const res = await file({ body: 'An idea', factory });
       assert.equal(res.status, 400, JSON.stringify(factory));
-      assert.equal(((await res.json()) as Status).reason, 'BadRequest');
+      const refused = (await res.json()) as Status;
+      assert.deepEqual([refused.reason, refused.details?.causes?.[0]?.field], ['BadRequest', 'payload.factory'], JSON.stringify(factory));
     }
     const res = await file({ body: 'An idea', factory: 'default' });
     assert.equal(res.status, 422, "`default` names no factory: the default namespace's cards name none");
@@ -887,7 +888,8 @@ describe("a card's labels: filed with them, listed with them, selected by them w
     assert.deepEqual(entries.find((e) => e.name === bare)?.labels, {}, 'none, `{}`, on a card that carries none');
     const refused = await file({ body: 'Labelled wrong', label: 'team=core' });
     assert.equal(refused.status, 400, 'REFUSED: a `label` that is no list');
-    assert.equal(((await refused.json()) as Status).reason, 'BadRequest');
+    const said = (await refused.json()) as Status;
+    assert.deepEqual([said.reason, said.details?.causes?.[0]?.field], ['BadRequest', 'payload.label']);
   });
   s.test('?labelSelector= keeps the cards one of its selectors takes, OR across repeats; a malformed one is a 422', async () => {
     assert.deepEqual(await asked('/api/cards?labelSelector=team%3Dcore'), [core]);
@@ -927,7 +929,8 @@ describe("a card's labels: filed with them, listed with them, selected by them w
     assert.deepEqual(JSON.parse(markerText(root, id, 'labels') ?? ''), { team: 'core', tier: '2' }, "the card's labels, and the one sent");
     const refused = await startCard({ workflow: 'dev', from: 'repo', card: docs, label: 'tier=2' });
     assert.equal(refused.status, 400, 'REFUSED: a `label` that is no list');
-    assert.equal(((await refused.json()) as Status).reason, 'BadRequest');
+    const said = (await refused.json()) as Status;
+    assert.deepEqual([said.reason, said.details?.causes?.[0]?.field], ['BadRequest', 'payload.label']);
   });
 });
 

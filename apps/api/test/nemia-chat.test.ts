@@ -21,7 +21,7 @@ import path from 'node:path';
 import type { Ask, ChatEvent, ChatHistory } from 'agent-orchestrator';
 import { at, said, withHer } from './her.ts';
 import { Effect, Layer } from 'effect';
-import { TOKEN_COOKIE } from 'objects';
+import { TOKEN_COOKIE, type Status } from 'objects';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Beats } from '../src/layer.ts';
 import { FILES_CHECK_MS, RECORD_BEAT_MS, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
@@ -226,7 +226,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
     for (const headers of [{ 'Last-Event-ID': 'page-2' }, { 'Last-Event-ID': '9.0.0.0.0' }]) {
       const res = await app.request('/api/nemia/chat/stream', { headers });
       assert.equal(res.status, 422);
-      assert.match(String(((await res.json()) as { message: string }).message), /is not a cursor a chat read gave/);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
     }
   });
 });

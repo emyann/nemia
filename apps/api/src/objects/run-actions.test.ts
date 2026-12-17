@@ -150,7 +150,7 @@ describe("each action answers its status on the run's namespaced path, and refus
   test('a former mode is still taken, and answered with a hint naming the spelling to send now', async () => {
     const nudged = await answered(await send('POST', `${run()}/steps/nudged/retry`, { mode: 'nudge' }));
     assert.equal(nudged.status, 202, JSON.stringify(nudged.body));
-    assert.equal(typeof nudged.body.hint, 'string', 'the hint is said');
+    assert.match(String(nudged.body.hint), /continue/, 'the hint names the spelling to send now');
   });
   test("REFUSED: a refresh of a run already on its workflow's newest revision is its Conflict, 409 — routes.test.ts's merge of the base its 202", async () => {
     const refreshed = await answered(await send('POST', `${run()}/refresh`, {}));

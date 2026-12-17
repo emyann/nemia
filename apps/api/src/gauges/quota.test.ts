@@ -744,7 +744,7 @@ describe('REFUSED: never two asks at once — reads that come while an ask is in
     clock += 1;
     const b = readQuota({ ask, env, now, waitMs: 60_000 });
     answers[0]({ kind: 'windows', limits: null, subscription: 'max' } as never);
-    await assert.rejects(a, 'a read sharing an answer that does not read fails with it');
+    await assert.rejects(a, TypeError, 'a read sharing an answer that does not read fails with it');
     await begun(2);
     answers[1](plan());
     assert.equal((await b).state, 'fresh', 'the read queued behind it is answered by its own ask');

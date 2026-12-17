@@ -105,7 +105,7 @@ describe("a person moves a factory's instruction from its folder to the store, w
 });
 
 describe('the instruction routes: what a read or a write refuses, changing nothing', () => {
-  test("a factory the store does not have is a 404 in the package's words", async () => {
+  test('a factory the store does not have is a 404', async () => {
     const ghost = await refused(() => app.request('/api/factories/ghost/words'), 404);
     assert.deepEqual(
       { reason: ghost.reason, details: ghost.details },
@@ -113,7 +113,7 @@ describe('the instruction routes: what a read or a write refuses, changing nothi
     );
     await refused(() => send('PUT', '/api/factories/ghost/words', { place: { store: true } }), 404);
   });
-  test("the default factory is a 409 in the package's words", async () => {
+  test('the default factory is a 409', async () => {
     const fallback = await refused(() => app.request('/api/factories/default/words'), 409);
     assert.deepEqual(
       { reason: fallback.reason, details: fallback.details },
@@ -125,7 +125,7 @@ describe('the instruction routes: what a read or a write refuses, changing nothi
     await refused(() => send('PUT', '/api/factories/mill/words', { instruction: 'Not here.' }), 409);
     assert.equal(fs.existsSync(path.join(STORE, 'NEMIA.md')), false, 'no store file is written for words refused');
   });
-  test("a path out of the folder or an absolute one is a 422 in the package's words, and none at all a 400 naming the document", async () => {
+  test('a path out of the folder or an absolute one is a 422, and none at all a 400 naming the document', async () => {
     const out = await refused(() => send('PUT', '/api/factories/mill/words', { place: { path: '../NEMIA.md' } }), 422);
     assert.deepEqual(
       { reason: out.reason, details: out.details },
@@ -140,7 +140,7 @@ describe('the instruction routes: what a read or a write refuses, changing nothi
     await refused(() => send('PUT', '/api/factories/mill/words', { instruction: ' \n' }), 422);
     await answered(send('PUT', '/api/factories/mill/words', { place: null }));
   });
-  test("a name that is no factory's is a 422 in the package's words, to read and to write", async () => {
+  test("a name that is no factory's is a 422, to read and to write", async () => {
     await refused(() => app.request('/api/factories/Not%20One/words'), 422);
     await refused(() => send('PUT', '/api/factories/Not%20One/words', { instruction: 'x' }), 422);
   });

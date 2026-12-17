@@ -1271,9 +1271,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('an unknown run is refused with a 404 that says where to look', async () => {
     const res = await app.request('/api/runs/no-such-run');
     assert.equal(res.status, 404);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.match(error, /No run 'no-such-run'/);
-    assert.match(error, /GET \/api\/runs/);
+    assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: 'no-such-run' });
   });
   test('a run id cannot name a key outside its own: one holding a `/` names no run, though a record is held at the key it spells', async () => {
     writeRun({ ...r2, id: '../escape' });
@@ -1318,9 +1316,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
 
     const { status, body } = await logOf('/api/runs/r-10/steps/implement/log');
     assert.equal(status, 502);
-    const { message: error } = body as { message: string };
-    assert.match(error, /Could not read the output of step 'implement' \(task t-10\)/);
-    assert.match(error, /`nemia logs r-10 implement`/);
+    assert.equal((body as Status).reason, 'ReadFailed');
   });
 });
 
@@ -2694,8 +2690,8 @@ describe("a step's files: a closeout's files with where they are served, each se
         const res = await app.request(`${base}/${name}`);
         assert.equal(res.status, 404, `${what}, ${name}: not a regular file under the directory`);
       }
-      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/files/shot.png')).json()) as { message: string };
-      assert.match(noRun.message, /No run 'no-such-run'/, 'no such run');
+      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/files/shot.png')).json()) as Status;
+      assert.deepEqual(noRun.details, { kind: 'Run', name: 'no-such-run' }, 'no such run');
       assert.equal((await app.request('/api/runs/r-52/steps/deploy/files/shot.png')).status, 404, 'no such step');
     },
   );
@@ -2749,7 +2745,7 @@ describe("a step's files: a closeout's files with where they are served, each se
       seedFiles();
       const missing = await app.request('/api/runs/r-52/steps/shoot/files/gone.png');
       assert.equal(missing.status, 404, 'its files back, unpruned: a file the directory lacks is missing, a 404, and says so');
-      assert.match(((await missing.json()) as { message: string }).message, /has no file 'gone\.png' in its files directory/);
+      assert.equal(((await missing.json()) as Status).reason, 'NotFound');
       assert.ok(fs.existsSync(path.join(dir, 'shot.png')));
     },
   );

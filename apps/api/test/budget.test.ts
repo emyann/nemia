@@ -2,7 +2,7 @@
  * What a step and a run cost, and a step held on its budget, as the board reads them: the engine's `costUsd`, `apiMs` and `toolMs` on
  * `used`, `cost` on a run and on each of its time's totals, `spent`, `budget` and `raise` on a step, the words `nemia get runs` and `nemia
  * decide` say of a step past its cap — and a raise, asked for through POST …/retry, of a try or with `"round": true` of a round, with a
- * `budget`, refused in the package's words.
+ * `budget`, refused as the package refuses it.
  *
  * One table of the raises the package refuses, then two stories: a run whose steps went over their budgets, read on the detail, the
  * list and the decision, read again once pruned, and raised; and steps past their budget on their own work, answered and rechecked with
@@ -294,7 +294,7 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
     assert.equal(((await rechecked.json()) as Refused).reason, 'Invalid');
     nothingWritten('a budget that is not an amount');
   });
-  test("REFUSED at shipped defaults: a try's raise not above what the step has cost, none, or of a step not held on its try, is a 409 in `retryRefusal`'s words, verbatim", async () => {
+  test("REFUSED at shipped defaults: a try's raise not above what the step has cost, none, or of a step not held on its try, is the class `retryRefusal` refuses with", async () => {
     const refusals: RetryHow[] = [{ mode: 'continue', budget: 4 }, { mode: 'fresh', budget: 4.25 }, { mode: 'continue' }];
     for (const how of refusals) {
       const res = await askTry('tokens', how);

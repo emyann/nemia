@@ -682,7 +682,7 @@ test("subscriptions/listen of nemia:///api/events is acknowledged, told of a new
   await client.close();
 });
 
-test('REFUSED -32602: a listen naming nemia:///api/runs, the templates named, no view opened', async () => {
+test('REFUSED -32602: a listen naming nemia:///api/runs, no view opened', async () => {
   const port = mcpPort(feedApp, SKILLS);
   const res = await new Hono().all('/mcp', port).request('/mcp', {
     method: 'POST',
@@ -827,7 +827,7 @@ test('a binary file past the bound comes in base64 parts that each decode alone,
   await client.close();
 });
 
-test('a file that changes between parts is refused with the words to read it again from the start, and the read from the start answers a new first part', async () => {
+test('a file that changes between parts is refused until it is read again from the start, and the read from the start answers a new first part', async () => {
   const { uri, file } = plantFile('r-port-changed', 'long.md', longText('first'));
   const client = await connected(app);
   const first = await client.readResource({ uri });

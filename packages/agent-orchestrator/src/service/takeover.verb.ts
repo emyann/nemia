@@ -87,7 +87,13 @@ export const takeOverConfirmed = (pid: number, host: TakeoverHost, by: string = 
     if (refusal !== null) {
       throw new Conflict({
         message: refusal,
-        details: { causes: [lease.kind !== 'ticking' ? { reason: 'NotTicking' } : { reason: 'FieldValueInvalid', field: 'take-over' }] },
+        details: {
+          causes: [
+            lease.kind !== 'ticking'
+              ? { reason: 'NotTicking' }
+              : { reason: lease.file.pid === pid ? 'FieldValueInvalid' : 'FieldValueNotFound', field: 'take-over' },
+          ],
+        },
       });
     }
   });

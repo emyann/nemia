@@ -5,6 +5,7 @@
  * what it was asked, in order, which the take-over's tests read.
  */
 import { configGiven } from '../../test/config-given.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { beforeAll, beforeEach, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,11 +55,9 @@ const UNIT = path.join(HOME, '.config', 'systemd', 'user', 'nemia.service');
 const OLD = 4242;
 const NEW = 5151;
 
-/** Refused by kind and words: exit 2, and the message — never `String(err)`. */
-const refusedWith =
-  (tag: string, ...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err.exitCode === 2 && err._tag === tag && patterns.every((p) => p.test(err.message));
+/** Refused by kind and code: exit 2, and its first cause's `reason` and `field`, never its words. */
+const refusedWith = (tag: string, reason: string, field?: string) => refusedFor(tag, reason, field === undefined ? {} : { field });
+
 
 /** Refused by kind, exit 2, with exactly these `details`: what a client reads, in none of the message's words. */
 const refusedDetails = (tag: string, details: unknown) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
@@ -381,7 +380,7 @@ describe('a hand daemon handed to the service: install, --take-over <pid>, resta
     assert.deepEqual(events, ['systemctl --user disable --now nemia.service', 'systemctl --user daemon-reload']);
     assert.equal(fs.existsSync(UNIT), false);
     assert.match(done.lines[1], new RegExp(`pid ${NEW} stopped`));
-    await assert.rejects(runWith(engineOf(engine().layer), uninstallService({}, host)), refusedWith('NotFound', /no service nemia/));
+    await assert.rejects(runWith(engineOf(engine().layer), uninstallService({}, host)), refusedWith('NotFound', 'FieldValueNotFound', 'name'));
   });
   s.test('install on a store nothing ticks writes the unit whole, enables it at login and starts it', async () => {
     const { host, events } = hostOf({ lease: { kind: 'none' }, unitPid: null });
@@ -414,28 +413,28 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
       unitPid: null,
       machine: { platform: 'linux', wsl: true, systemd: false },
     });
-    await assert.rejects(install({}, host), refusedWith('Invalid', /\/etc\/wsl\.conf/, /\[boot\]/, /systemd=true/, /wsl --shutdown/));
+    await assert.rejects(install({}, host), refusedWith('Invalid', 'FieldValueNotSupported', 'system'));
     nothingWritten(events);
   });
-  for (const [name, args, names] of [
-    ['a store not the default with no name', {}, /--name <name>/],
-    ['a store not the default named nemia', { name: 'nemia' }, /the name nemia is the default store's/],
-    ['an --env install writes itself', { name: 'nemia-trial', env: ['WF_ROOT=/x'] }, /--env WF_ROOT is written/],
-    ['a --take-over that names no pid', { name: 'nemia-trial', takeOver: 'abc' }, /--take-over takes the pid/],
+  for (const [name, args, reason, field] of [
+    ['a store not the default with no name', {}, 'FieldValueRequired', 'name'],
+    ['a store not the default named nemia', { name: 'nemia' }, 'Reserved', 'name'],
+    ['an --env install writes itself', { name: 'nemia-trial', env: ['WF_ROOT=/x'] }, 'FieldValueInvalid', 'env'],
+    ['a --take-over that names no pid', { name: 'nemia-trial', takeOver: 'abc' }, 'FieldValueInvalid', 'take-over'],
   ] as const)
     test(`install with ${name}: Invalid, before anything is written`, async () => {
       const { host, events } = hostOf({ lease: { kind: 'none' }, unitPid: null, root: '/srv/trial-store' });
-      await assert.rejects(install(args, host), refusedWith('Invalid', names));
+      await assert.rejects(install(args, host), refusedWith('Invalid', reason, field));
       nothingWritten(events);
     });
   test('--take-over of a pid the lease does not name: Conflict, before the unit is written', async () => {
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: null });
-    await assert.rejects(install({ takeOver: '999' }, host), refusedWith('Conflict', new RegExp(`held by pid ${OLD}, not 999`)));
+    await assert.rejects(install({ takeOver: '999' }, host), refusedWith('Conflict', 'FieldValueNotFound', 'take-over'));
     nothingWritten(events);
   });
   test('--take-over of a pid the lease names but cannot confirm: Conflict, before the unit is written', async () => {
     const { host, events } = hostOf({ lease: lease(OLD, 'ticking', 'unknown'), unitPid: null });
-    await assert.rejects(install({ takeOver: String(OLD) }, host), refusedWith('Conflict', /could not be confirmed/));
+    await assert.rejects(install({ takeOver: String(OLD) }, host), refusedWith('Conflict', 'FieldValueInvalid', 'take-over'));
     nothingWritten(events);
   });
   test('--take-over where the service never ticks: Conflict naming nemia service status and nemia resume, the store left paused', async () => {
@@ -444,9 +443,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const { host, events } = hostOf(world);
     await assert.rejects(
       install({ takeOver: String(OLD) }, { ...host, waitMs: 30 }),
-      (err: Error) =>
-        refusedWith('Conflict', /nemia service status/, /nemia resume/, /systemctl --user start nemia\.service/)(err) &&
-        !/was started/.test(err.message),
+      refusedWith('Conflict', 'NotTicking'),
     );
     assert.ok(readPause(ROOT) !== null);
     assert.ok(events.includes('systemctl --user start nemia.service') && !events.includes('resume'), events.join('\n'));
@@ -458,7 +455,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const { host } = hostOf(world);
     await assert.rejects(
       install({ takeOver: String(OLD) }, { ...host, waitMs: 30 }),
-      refusedWith('Conflict', /was started/, /nemia service status/, /nemia resume/),
+      refusedWith('Conflict', 'NotTicking'),
     );
   });
   test('restart whose unit still runs the stopped daemon past the stop wait: Conflict naming ps -p, never started', async () => {
@@ -468,7 +465,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const { host, events } = hostOf(world);
     await assert.rejects(
       restart({}, { ...host, stopMs: 30 }),
-      refusedWith('Conflict', new RegExp(`ps -p ${OLD}`), /systemctl --user start nemia\.service/, /nemia resume/),
+      refusedWith('Conflict', 'ServiceFailed'),
     );
     assert.ok(!events.includes('systemctl --user start nemia.service'), events.join('\n'));
     assert.ok(readPause(ROOT) !== null, 'the store stays paused');
@@ -483,17 +480,12 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const { host } = hostOf(world);
     await assert.rejects(
       restart({}, host),
-      refusedWith(
-        'Conflict',
-        /Job for nemia\.service failed\./,
-        /systemctl --user start nemia\.service/,
-        /journalctl --user -u nemia\.service/,
-      ),
+      refusedWith('Conflict', 'ServiceFailed'),
     );
   });
   test('--take-over where the stopped daemon still holds the store: Conflict naming ps -p, the service not started', async () => {
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: null });
-    await assert.rejects(install({ takeOver: String(OLD) }, { ...host, stopMs: 30 }), refusedWith('Conflict', new RegExp(`ps -p ${OLD}`)));
+    await assert.rejects(install({ takeOver: String(OLD) }, { ...host, stopMs: 30 }), refusedWith('Conflict', 'StoreHeld'));
     assert.ok(!events.includes('systemctl --user start nemia.service'), events.join('\n'));
     assert.ok(readPause(ROOT) !== null);
   });
@@ -505,13 +497,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
       const { host, events } = hostOf(world);
       await assert.rejects(
         install({ takeOver: String(OLD) }, host),
-        refusedWith(
-          'Conflict',
-          new RegExp(`pid ${NEW} ended`),
-          /journalctl --user -u nemia\.service/,
-          /nemia service status/,
-          /nemia resume/,
-        ),
+        refusedWith('Conflict', 'ServiceFailed'),
       );
       assert.ok(!events.includes('resume'), events.join('\n'));
       assert.ok(readPause(ROOT) !== null, 'the store stays paused');
@@ -521,7 +507,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     world.onSignal = () => (world.lease = lease(OLD, 'stopped'));
     world.onStart = () => ((world.lease = lease(NEW)), (world.later = [lease(NEW), lease(NEW + 1, 'ticking', 'same', true)]));
     const { host } = hostOf(world);
-    await assert.rejects(install({ takeOver: String(OLD) }, host), refusedWith('Conflict', new RegExp(`pid ${NEW} ended`)));
+    await assert.rejects(install({ takeOver: String(OLD) }, host), refusedWith('Conflict', 'ServiceFailed'));
   });
   test("restart whose new daemon's first pass fails: Conflict naming its log and nemia resume, the store left paused", async () => {
     await installed();
@@ -531,7 +517,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const { host, events } = hostOf(world);
     await assert.rejects(
       restart({}, host),
-      refusedWith('Conflict', /journalctl --user -u nemia\.service/, /nemia service status/, /nemia resume/),
+      refusedWith('Conflict', 'ServiceFailed'),
     );
     assert.ok(!events.includes('resume'), events.join('\n'));
     assert.match(readPause(ROOT)?.why ?? '', new RegExp(`pid ${OLD}`));
@@ -539,26 +525,26 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
   test('restart beside a daemon started by hand: Conflict naming its --take-over line, nothing signalled', async () => {
     await installed();
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: null });
-    await assert.rejects(restart({}, host), refusedWith('Conflict', new RegExp(`nemia service install --take-over ${OLD}`)));
+    await assert.rejects(restart({}, host), refusedWith('Conflict', 'StoreHeld'));
     assert.deepEqual(events, []);
     assert.equal(readPause(ROOT), null);
   });
   test('restart with no service installed: NotFound, naming nemia service install', async () => {
     const { host, events } = hostOf({ lease: lease(OLD, 'stopped'), unitPid: null });
-    await assert.rejects(restart({}, host), refusedWith('NotFound', /no service nemia/, /nemia service install/));
+    await assert.rejects(restart({}, host), refusedWith('NotFound', 'FieldValueNotFound', 'name'));
     nothingWritten(events);
     assert.equal(readPause(ROOT), null);
   });
   test('restart with no service installed beside a daemon: NotFound, naming its --take-over line', async () => {
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: null });
-    await assert.rejects(restart({}, host), refusedWith('NotFound', new RegExp(`nemia service install --take-over ${OLD}`)));
+    await assert.rejects(restart({}, host), refusedWith('NotFound', 'FieldValueNotFound', 'name'));
     nothingWritten(events);
     assert.equal(readPause(ROOT), null);
   });
   test('restart while the holder is stalled: Conflict naming it, nothing signalled', async () => {
     await installed();
     const { host, events } = hostOf({ lease: lease(OLD, 'stalled'), unitPid: OLD });
-    await assert.rejects(restart({}, host), refusedWith('Conflict', new RegExp(`stalled, pid ${OLD}`)));
+    await assert.rejects(restart({}, host), refusedWith('Conflict', 'StoreHeld'));
     assert.deepEqual(events, []);
   });
 });
@@ -737,7 +723,7 @@ describe('the take-over’s timeout: --timeout where given, else the store’s; 
   test('--timeout that does not read: Invalid, naming the flag', async () => {
     await assert.rejects(
       Effect.runPromise(timeoutGiven({ timeout: 'soon' }, home, 'nemia upgrade')),
-      refusedWith('Invalid', /--timeout\b/),
+      refusedWith('Invalid', 'FieldValueInvalid', 'timeout'),
     );
   });
 });
@@ -808,7 +794,7 @@ test(
     await clock.adjust(live.stopMs - 2_000 - 1);
     assert.equal(fiber.pollUnsafe(), undefined, 'a millisecond before the shipped wait, the take-over still waits');
     await clock.adjust(1);
-    await assert.rejects(refused, refusedWith('Conflict', /still holds the store: check it with ps -p 4242/));
+    await assert.rejects(refused, refusedWith('Conflict', 'StoreHeld'));
   },
 );
 
@@ -917,7 +903,7 @@ test('REFUSED: a --size other than auto, a machine too small to size, a --bind t
   ];
   for (const [args, size] of cases) {
     const { host } = hostOf({ lease: { kind: 'none' }, unitPid: null, size });
-    await assert.rejects(install(args, host), refusedWith('Invalid'), JSON.stringify(args));
+    await assert.rejects(install(args, host), refusedWith('Invalid', ...(args.size !== undefined ? (['FieldValueInvalid', 'size'] as const) : args.env !== undefined ? (['FieldValueRequired', 'public'] as const) : (['FieldValueInvalid', 'bind'] as const))), JSON.stringify(args));
     assert.equal(fs.existsSync(UNIT), false, JSON.stringify(args));
   }
 });
@@ -925,7 +911,7 @@ test('REFUSED: a --size other than auto, a machine too small to size, a --bind t
 test('REFUSED: a public or wildcard --bind without --public, and --public with no --bind: exit 2, no unit written', async () => {
   for (const args of [{ bind: '0.0.0.0' }, { bind: '::' }, { bind: '203.0.113.5' }, { public: true }] as Args[]) {
     const { host } = hostOf({ lease: { kind: 'none' }, unitPid: null });
-    await assert.rejects(install(args, host), refusedWith('Invalid'), JSON.stringify(args));
+    await assert.rejects(install(args, host), refusedWith('Invalid', ...(args.public === true ? (['FieldValueInvalid', 'public'] as const) : (['FieldValueRequired', 'public'] as const))), JSON.stringify(args));
     assert.equal(fs.existsSync(UNIT), false, JSON.stringify(args));
   }
 });
@@ -1004,7 +990,7 @@ describe('--size auto caps the sessions together: a slice at what the machine al
     for (const floor of ['20Gi', '16Gi', 'half']) {
       fs.rmSync(path.join(HOME, '.config'), { recursive: true, force: true });
       const { host: again } = hostOf({ lease: { kind: 'none' }, unitPid: null, size: GIB16 });
-      await assert.rejects(install({ size: 'auto', env: [`WF_MEMORY_RESERVED=${floor}`] }, again), refusedWith('Invalid'), floor);
+      await assert.rejects(install({ size: 'auto', env: [`WF_MEMORY_RESERVED=${floor}`] }, again), refusedWith('Invalid', 'FieldValueInvalid', 'env.WF_MEMORY_RESERVED'), floor);
       assert.equal(fs.existsSync(UNIT), false, floor);
       assert.equal(fs.existsSync(SLICE), false, floor);
     }
@@ -1095,11 +1081,11 @@ describe('what a service refusal says by its details: the flag or cause, never i
       refusedDetails('Conflict', { causes: [{ reason: 'NotTicking' }] }),
     );
   });
-  test('REFUSED: a --take-over of a pid that is not the holder is Conflict, FieldValueInvalid on take-over', async () => {
+  test('REFUSED: a --take-over of a pid that is not the holder is Conflict, FieldValueNotFound on take-over', async () => {
     const { host } = hostOf({ lease: lease(OLD), unitPid: null });
     await assert.rejects(
       runWith(engineOf(engine().layer), takeOverConfirmed(NEW, host)),
-      refusedDetails('Conflict', on('FieldValueInvalid', 'take-over')),
+      refusedDetails('Conflict', on('FieldValueNotFound', 'take-over')),
     );
   });
 });

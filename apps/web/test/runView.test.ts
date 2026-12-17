@@ -142,7 +142,7 @@ const object = () =>
           message: 'running',
           taskId: 'r-1-implement-2',
           attempts: { count: 1, latest: null },
-          current: { try: 2, round: 1, phase: 'running', reason: 'Running', outcome: null, verdict: null },
+          current: { try: 2, round: 1, phase: 'running', reason: 'Running', outcome: null, summary: null, verdict: null },
           filed: {
             model: 'm',
             askedModel: null,

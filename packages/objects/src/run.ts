@@ -222,7 +222,7 @@ export type RunSpec = typeof RunSpec.Type;
 
 /**
  * The short of a step's current try (the page's `StepTry`): its number and the round of its loop it was filed in, where it stands as codes,
- * and how it signed off and its check's verdict where it has them (null where not).
+ * and how it signed off, in its outcome and its one-line summary, and its check's verdict where it has them (null where not).
  */
 export const TryShort = Schema.Struct({
   try: Schema.Finite.annotate({ description: "The current try's number, from 1." }),
@@ -231,6 +231,10 @@ export const TryShort = Schema.Struct({
   reason: StepReason.annotate({ description: 'Why the try is in its phase, as a code.' }),
   outcome: Schema.NullOr(Schema.Literals(OUTCOMES)).annotate({
     description: 'How the try signed off (done or blocked); null while it has not.',
+  }),
+  summary: NullString.annotate({
+    description:
+      "The current try's sign-off in one line: its closeout's summary, cut to one line of at most 120 characters; null while it has not signed off, or where its closeout does not read.",
   }),
   verdict: Schema.NullOr(CheckVerdict).annotate({ description: "Its check's verdict, a result and the exit; null while it has none." }),
 })
@@ -347,7 +351,7 @@ export const RunStepStatus = Schema.Struct({
     description: "The raise of the step's cap the package takes, and how it is asked for; null where none.",
   }),
   current: Schema.NullOr(TryShort).annotate({
-    description: 'The short of its current try: its number, round, codes, sign-off and verdict; null while it has none.',
+    description: 'The short of its current try: its number, round, codes, sign-off, its line and verdict; null while it has none.',
   }),
   filed: Schema.NullOr(StepFiled).annotate({
     description:

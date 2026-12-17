@@ -1,8 +1,9 @@
 /**
  * The lines `nemia get runs <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status
  * already carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then
- * a step a line, its word, its cost, its branch and its note, and under them what it asks of a person: what to decide, the steps that
- * wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
+ * a step a line, its word, its cost, its branch and its note, with its sign-off line under it where its current try has one, and under
+ * them what it asks of a person: what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts
+ * it, and where its work ended up. Pure.
  */
 import { headline, type Run, type RunStepStatus, type TableAsked } from 'objects';
 
@@ -11,6 +12,9 @@ const BRIEF_WIDTH = 56;
 
 /** The width a step's name is padded to. */
 const NAME_WIDTH = 14;
+
+/** How far a step's sign-off line is indented: under the step's word. */
+const SIGN_OFF_INDENT = 3 + NAME_WIDTH + 1;
 
 /** The least width a step's word is padded to. */
 const WORD_WIDTH = 20;
@@ -77,9 +81,11 @@ export function runLines(run: Run, asked: TableAsked) {
   const width = Math.max(WORD_WIDTH, ...said.map(({ word }) => word.length));
   return [
     head,
-    ...said.map(({ step, word }) => {
+    ...said.flatMap(({ step, word }) => {
       const note = noteOf(step);
-      return `   ${step.name.padEnd(NAME_WIDTH)} ${word.padEnd(width)} ${step.branch ?? ''}${note ? `  · ${note}` : ''}`;
+      const line = `   ${step.name.padEnd(NAME_WIDTH)} ${word.padEnd(width)} ${step.branch ?? ''}${note ? `  · ${note}` : ''}`;
+      const signedOff = step.current?.summary;
+      return signedOff ? [line, `${' '.repeat(SIGN_OFF_INDENT)}${signedOff}`] : [line];
     }),
     ...asksLines(run),
   ];

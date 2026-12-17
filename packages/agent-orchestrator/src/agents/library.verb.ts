@@ -54,7 +54,7 @@ const AgentDraftValue = Schema.declare(
  * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose
  * tree), the agent's
  * name on the path where it changes or renames one (`name`), the repository it is judged on (`repo`), the `version` it was read at, its
- * `draft`, and the result schema its `output:` names (`schema`, null for none).
+ * `draft`, and the result schema its `output:` names (`schema`, null for none); with `dryRun`, every check is made and nothing is written.
  */
 export const AgentWriteInput = Schema.Struct({
   from: Schema.String,
@@ -64,6 +64,7 @@ export const AgentWriteInput = Schema.Struct({
   version: Schema.optionalKey(Schema.String),
   draft: AgentDraftValue,
   schema: Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String }))),
+  dryRun: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentWriteInput = typeof AgentWriteInput.Type;
 
@@ -95,12 +96,13 @@ export type AgentTryInput = typeof AgentTryInput.Type;
  * An agent of yours written through the Agent door (`AgentDoor`, run at the store's root (`StoreRoot`) its handler is given): `draft`, the
  * agent as JSON text, which the command line reads off `--file`; `schema`, the result schema its `output:` names as JSON text, read
  * beside that file; `version`, what the agent was read at, none for a new one; and the agent's name on the path (`name`), the one it is
- * renamed from — none given for the agent of the draft's own name with no version, a new one. Written to the tree of the factory
- * `--factory` names for the place `factory`. Refused, as `Invalid`, for a place but those two (`yoursOrRefused`).
+ * renamed from — none given for the agent of the draft's own name with no version, a new one.
+ * Under `dryRun` nothing is written, the index is not swept, and the answer is what it would write, at the version sent. Written to the
+ * tree of the factory `--factory` names for the place `factory`. Refused, as `Invalid`, for a place but those two (`yoursOrRefused`).
  */
 export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
   input: AgentWriteInput,
-  handler: ({ from, name, factory, version, draft, schema, ...given }) =>
+  handler: ({ from, name, factory, version, draft, schema, dryRun, ...given }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
       const tree =
@@ -122,8 +124,13 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
         namespace,
         judged,
         there,
-        door.agents.write(judged, draft, held, { ...at, ...(sidecar !== undefined && { schema: sidecar }) }),
+        door.agents.write(judged, draft, held, {
+          ...at,
+          ...(sidecar !== undefined && { schema: sidecar }),
+          ...(dryRun === true && { dryRun }),
+        }),
       );
+      if (dryRun === true) return { ...written, version: version ?? '' };
       yield* definitionsSwept();
       return { ...written, version: String(yield* definitionRevisionNow('Agent', namespace, AgentName.read(draft.name))) };
     }),

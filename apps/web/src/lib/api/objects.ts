@@ -854,7 +854,8 @@ export const libraryAdds = {
     everyPage((asked) =>
       call((c) => c.libraryadds.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(LibraryAddList)),
     ).then((l) => [...l.items]),
-  add: (namespace: string, name: string) => call((c) => c.libraryadds.put({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
+  add: (namespace: string, name: string) =>
+    call((c) => c.libraryadds.put({ params: { namespace, name }, query: {} }), write(LibraryAdd, ADD_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.libraryadds.delete({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
 };
@@ -869,7 +870,7 @@ export const skillUses = {
       call((c) => c.skilluses.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(SkillUseList)),
     ).then((l) => [...l.items]),
   put: (namespace: string, name: string, spec: SkillUseSpec) =>
-    call((c) => c.skilluses.put({ params: { namespace, name }, payload: spec }), write(SkillUse, SKILL_USE_WRITTEN)),
+    call((c) => c.skilluses.put({ params: { namespace, name }, query: {}, payload: spec }), write(SkillUse, SKILL_USE_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.skilluses.delete({ params: { namespace, name } }), write(SkillUse, SKILL_USE_WRITTEN)),
 };
@@ -1158,7 +1159,7 @@ export const agents = {
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
   replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
     call(
-      (c) => c.agents.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Agent))),
+      (c) => c.agents.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Agent))),
       write(Agent, AGENT_WRITTEN, undefined, refuse),
     ),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
@@ -1192,7 +1193,7 @@ export const skills = {
     call((c) => c.skills.get({ params: { namespace, name }, query: originOf(at) }), read(Skill, repoOf(at))),
   replace: (name: string, body: SkillWrite, refuse?: Refuse) =>
     call(
-      (c) => c.skills.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Skill))),
+      (c) => c.skills.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Skill))),
       write(Skill, SKILL_WRITTEN, undefined, refuse),
     ),
   /** The builtin skill `name` copied into your library: the copy, as yours. */

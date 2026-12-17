@@ -50,11 +50,22 @@ export function skillRead(name: string, dir: string) {
   } catch (err) {
     return { ...none, error: `${file} cannot be read (${err instanceof Error ? err.message : String(err)}).` };
   }
+  return skillTextRead(name, file, text);
+}
+
+/**
+ * A skill read from its SKILL.md's text: the card entry, or the refusal the card reader gives, and what it costs a turn.
+ * @param name The skill's name.
+ * @param file The SKILL.md's path, as the entry names it.
+ * @param text What the SKILL.md holds.
+ */
+export function skillTextRead(name: string, file: string, text: string) {
+  const none: SkillRead = { entry: null, error: null, preload: false, cost: null };
   const cost = skillTurnCost(name, text);
   try {
-    return { entry: skillEntryOf(file, name, text), error: null, preload: cost.preload, cost };
+    return { ...none, entry: skillEntryOf(file, name, text), preload: cost.preload, cost } satisfies SkillRead;
   } catch (err) {
-    return { entry: null, error: err instanceof Error ? err.message : String(err), preload: cost.preload, cost };
+    return { ...none, error: err instanceof Error ? err.message : String(err), preload: cost.preload, cost } satisfies SkillRead;
   }
 }
 
@@ -210,8 +221,35 @@ function filesWritten(dir: string, files: readonly SkillOther[] | undefined) {
   return [...given].sort() satisfies string[];
 }
 
+/** The paths of the other text files a write gives, sorted: those `filesWritten` answers, none where none are given. */
+const filesGiven = (files: readonly SkillOther[] | undefined) => [...new Set((files ?? []).map((file) => file.path))].sort();
+
 /** What `copySkill` did: the skill's folder where it now is, and its files by their path in it. */
 export type SkillCopied = { dir: string; name: string; written: string[] };
+
+/**
+ * Whether the skill `name` is in the folder of skills `at` already, refusing a copy onto it: `Conflict` where it holds another version than
+ * `over`, the one the copy replaces, and `AlreadyExists` where no `over` is given.
+ * @param name The skill's name.
+ * @param at The folder of skills copied into.
+ * @param over The version the copy replaces, none to replace nothing.
+ */
+function copyOverRefused(name: string, at: string, over: string | undefined) {
+  const there = fs.lstatSync(path.join(at, name), { throwIfNoEntry: false });
+  if (there && over !== undefined && skillVersion(path.join(at, name)) !== over)
+    refuseSkill(
+      name,
+      `${SKILLS_FOLDER}/${name} changed since it was read, in ${at}: read it again, and update it from the version it holds now.`,
+      Conflict,
+    );
+  if (there && over === undefined)
+    refuseSkill(
+      name,
+      `${SKILLS_FOLDER}/${name} is there already, in ${at}, and a copy would write over it. Give it as it is, remove that folder first, or, for a skill installed from a source, nemia skills update ${name}.`,
+      AlreadyExists,
+    );
+  return there;
+}
 
 /**
  * The skill `name` of the folder of skills `from` copied whole into the folder of skills `to`, under the same name: what the board's skill
@@ -228,7 +266,8 @@ export type SkillCopied = { dir: string; name: string; written: string[] };
  *
  * With `over`, the version (`skillVersion`) the folder already in place must hold, the copy replaces an installed skill: the folder is
  * replaced whole, and refused as `Conflict` where it holds another version, so a change made since is never written over unseen.
- * Without `over`, a skill in place is never written over.
+ * Without `over`, a skill in place is never written over. With `dryRun` every judgement is made and nothing is copied: the answer holds the
+ * files it would copy.
  * @param home The store's root, whose workflows' folders are the places a copy may go.
  * @param from The folder of skills copied from.
  * @param to The folder of skills copied into.
@@ -239,7 +278,7 @@ export function copySkill(
   from: string,
   to: string,
   name: string,
-  { anywhere = false, known = NO_KNOWN, over }: { anywhere?: boolean; known?: Known; over?: string } = {},
+  { anywhere = false, known = NO_KNOWN, over, dryRun = false }: { anywhere?: boolean; known?: Known; over?: string; dryRun?: boolean } = {},
 ) {
   const refuse = refuseSkill;
   const at = path.resolve(to);
@@ -263,23 +302,9 @@ export function copySkill(
   } catch (err) {
     refuse(name, err instanceof Error ? err.message : String(err));
   }
+  const there = copyOverRefused(name, at, over);
   const target = path.join(at, name);
-  const there = fs.lstatSync(target, { throwIfNoEntry: false });
-  if (there && over !== undefined && skillVersion(target) !== over) {
-    refuse(
-      name,
-      `${SKILLS_FOLDER}/${name} changed since it was read, in ${at}: read it again, and update it from the version it holds now.`,
-      Conflict,
-    );
-  }
-  if (there && over === undefined) {
-    refuse(
-      name,
-      `${SKILLS_FOLDER}/${name} is there already, in ${at}, and a copy would write over it. Give it as it is, remove that folder first, or, for a skill installed from a source, nemia skills update ${name}.`,
-      AlreadyExists,
-    );
-  }
-
+  if (dryRun) return { dir: target, name, written: files.filter((file) => fs.statSync(path.join(source, file)).isFile()) };
   fs.mkdirSync(at, { recursive: true });
   const staging = path.join(at, `.${name}.copying-${process.pid}-${Date.now()}`);
   try {
@@ -342,8 +367,11 @@ function judgeSkillPlace(home: string, at: string, name: string, anywhere: boole
  */
 export type SkillChange = (SkillDraft & { readonly files?: readonly SkillOther[] }) | { name: string; preload: boolean };
 
-/** What `writeSkill` did: the skill's folder, its version now (`skillVersion`), and the files it wrote there. */
-export type SkillWritten = { dir: string; name: string; version: string; written: string[] };
+/**
+ * What `writeSkill` did: the skill's folder, its SKILL.md as written, its version now (`skillVersion`), and the files it wrote there; under
+ * `dryRun`, what it would, at the version sent.
+ */
+export type SkillWritten = { dir: string; name: string; text: string; version: string; written: string[] };
 
 /** The version of the skill just written into `dir` (`skillVersion`); refused as `NotFound`, `notThere` said, where its SKILL.md
  * is gone. */
@@ -385,28 +413,17 @@ const refuseVersion = (name: string, refused: VersionRefused | null) => {
 };
 
 /**
- * A skill of the folder of skills `to` written: made, with `{ version: null }`, or changed, with the version it was read at. What the
- * board's skill page does — a person writes a skill of their own in the store's library, where an agent of the store finds it. A skill's
- * version is digested into the version of every agent that gives it (`agentVersion`), so a change of it is a change of every one of them.
- *
- * Judged whole before a byte is written, each refusal by name: the place and the name as a copy judges them (`judgeSkillPlace`); a SKILL.md
- * that is not a file of the folder's own — a link — which the write would follow; for a skill made, a name already taken (a `Conflict`),
- * and a change of its `preload:` alone, which has no skill to change; for one changed, a skill not there (`NotFound`) and one whose files
- * moved since the version was read (a `Conflict`); and a skill the card reader would refuse (`renderSkill`, `withPreload`), in its words,
- * an `Invalid` as the rest are. A skill whose SKILL.md does not read may be written — that is how it is mended — so only what is written
- * must read. A whole change that gives its other text files (`files`) gives the whole set of them (`filesWritten`): each path one inside
- * the folder (`skillFilesRefusal`), no link on the way to it (`filesPlaceRefusal`), and a file that is not text never touched. A skill
- * made is written in a hidden folder beside where it goes and renamed into place, and a change through a hidden file beside each file
- * it writes, so a write that fails leaves no half a file.
- * @param home The store's root, whose workflows' folders are the places a write may go.
+ * Every judgement of a write of a skill, made before a byte is written: the place, the files, the version and the SKILL.md as it would be.
+ * @param home The store's root.
  * @param to The folder of skills written in.
- * @param change The skill as written: its draft, and its other text files where given.
+ * @param change The skill as written.
+ * @param options What `writeSkill` is given besides the change.
  */
-export function writeSkill(
+function skillWriteJudged(
   home: string,
   to: string,
   change: SkillChange,
-  { version, anywhere = false, known = NO_KNOWN }: { version: string | null; anywhere?: boolean; known?: Known },
+  { version, anywhere = false, known = NO_KNOWN, base }: SkillWriteOptions,
 ) {
   const at = path.resolve(to);
   const name = change?.name;
@@ -425,7 +442,6 @@ export function writeSkill(
   const whole = 'body' in change;
   const files = whole ? change.files : undefined;
   refuseSkill(name, skillFilesRefusal(files));
-  let others: string[];
   for (const place of [target, file]) {
     if (fs.lstatSync(place, { throwIfNoEntry: false })?.isSymbolicLink())
       refuseSkill(name, linkRefusal(place, "a skill's files are its own, and a write would follow the link. Remove it by hand."));
@@ -437,7 +453,6 @@ export function writeSkill(
       throw new WorkflowError([{ reason: 'FieldValueInvalid', message: err instanceof Error ? err.message : String(err) }]);
     }
   };
-
   if (version === null) {
     if (!whole)
       refuseSkill(
@@ -445,7 +460,45 @@ export function writeSkill(
         `${named} is a change of \`preload:\` alone, and there is no skill to change: write the whole skill — its description and instructions — to make it.`,
       );
     refuseVersion(name, definitionVersionRefusal('skill', name, 'write', skillThere(target), undefined));
-    const text = rendered();
+    return { at, target, file, name, named, files, text: rendered(), made: true };
+  }
+  const held = base === undefined ? target : path.join(path.resolve(base), name);
+  refuseVersion(name, definitionVersionRefusal('skill', name, 'write', skillThere(held), version));
+  refuseSkill(name, filesPlaceRefusal(held, files));
+  return { at, target, file, name, named, files, text: rendered(fs.readFileSync(path.join(held, 'SKILL.md'), 'utf8')), made: false };
+}
+
+/** What a write of a skill is given besides the change: the version it was read at, where it is allowed, and `dryRun` and `base`. */
+type SkillWriteOptions = { version: string | null; anywhere?: boolean; known?: Known; dryRun?: boolean; base?: string };
+
+/**
+ * A skill of the folder of skills `to` written: made, with `{ version: null }`, or changed, with the version it was read at. What the
+ * board's skill page does — a person writes a skill of their own in the store's library, where an agent of the store finds it. A skill's
+ * version is digested into the version of every agent that gives it (`agentVersion`), so a change of it is a change of every one of them.
+ *
+ * Judged whole before a byte is written, each refusal by name: the place and the name as a copy judges them (`judgeSkillPlace`); a SKILL.md
+ * that is not a file of the folder's own — a link — which the write would follow; for a skill made, a name already taken (a `Conflict`),
+ * and a change of its `preload:` alone, which has no skill to change; for one changed, a skill not there (`NotFound`) and one whose files
+ * moved since the version was read (a `Conflict`); and a skill the card reader would refuse (`renderSkill`, `withPreload`), in its words,
+ * an `Invalid` as the rest are. A skill whose SKILL.md does not read may be written — that is how it is mended — so only what is written
+ * must read. A whole change that gives its other text files (`files`) gives the whole set of them (`filesWritten`): each path one inside
+ * the folder (`skillFilesRefusal`), no link on the way to it (`filesPlaceRefusal`), and a file that is not text never touched. A skill
+ * made is written in a hidden folder beside where it goes and renamed into place, and a change through a hidden file beside each file
+ * it writes, so a write that fails leaves no half a file. With `dryRun` every judgement is made and nothing is written: the answer is what
+ * it would write, at the version sent. With `base`, the folder of skills a change reads the skill from where `to` holds none yet (a
+ * builtin's copy not made), the place stays judged at `to`.
+ * @param home The store's root, whose workflows' folders are the places a write may go.
+ * @param to The folder of skills written in.
+ * @param change The skill as written: its draft, and its other text files where given.
+ * @param options The version it was read at (null for a new skill), where it is allowed, `dryRun` and `base`.
+ */
+export function writeSkill(home: string, to: string, change: SkillChange, options: SkillWriteOptions) {
+  const judged = skillWriteJudged(home, to, change, options);
+  const { at, target, file, name, named, files, text, made } = judged;
+  if (options.dryRun === true)
+    return { dir: target, name, text, version: options.version ?? '', written: ['SKILL.md', ...filesGiven(files)] };
+  let others: string[];
+  if (made) {
     fs.mkdirSync(at, { recursive: true });
     const staging = path.join(at, `.${name}.writing-${process.pid}-${Date.now()}`);
     try {
@@ -458,11 +511,8 @@ export function writeSkill(
       throw err;
     }
   } else {
-    refuseVersion(name, definitionVersionRefusal('skill', name, 'write', skillThere(target), version));
-    refuseSkill(name, filesPlaceRefusal(target, files));
-    const text = rendered(fs.readFileSync(file, 'utf8'));
     writeWhole(file, text);
     others = filesWritten(target, files);
   }
-  return { dir: target, name, version: versionWritten(target, `${named} is not in ${at}`), written: ['SKILL.md', ...others] };
+  return { dir: target, name, text, version: versionWritten(target, `${named} is not in ${at}`), written: ['SKILL.md', ...others] };
 }

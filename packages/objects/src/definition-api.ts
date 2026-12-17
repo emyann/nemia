@@ -139,11 +139,12 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/workflows', {
     params: namespaceParams,
     payload: WorkflowCreate,
+    query: { dryRun: dryRunQuery },
     success: WorkflowMade,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Makes a workflow in your library, in default alone, with its steps, from the WorkflowCreate body. Answers the Workflow with a 201; a step the builder refuses is Invalid, naming the steps.',
+    'Refused: a workflow is made in the library (PUT /api/workflows/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
   ),
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/workflows/:name', {
     params: cardParams,
@@ -214,11 +215,12 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/agents/:name', {
     params: libraryParams,
     payload: AgentWrite,
+    query: { dryRun: dryRunQuery },
     success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes an agent of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion.",
+    "Writes an agent of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion. With ?dryRun=All every check runs and nothing is written: the answer is the Agent as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/agents/:name', {
     params: libraryParams,
@@ -281,20 +283,22 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/agents', {
     params: namespaceParams,
     payload: AgentWrite,
+    query: { dryRun: dryRunQuery },
     success: AgentMade,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Makes an agent in your library, in default alone, from the AgentWrite body. Answers the Agent with a 201.',
+    'Refused: an agent is made in the library (PUT /api/agents/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
   ),
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/agents/:name', {
     params: cardParams,
     payload: AgentWrite,
+    query: { dryRun: dryRunQuery },
     success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes one of your agents, in default alone, at the resourceVersion it was read at; a metadata.name other than the path's renames it. Answers the Agent as it is now.",
+    'Refused: an agent is written in the library (PUT /api/agents/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/agents/:name', {
     params: cardParams,
@@ -357,11 +361,12 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/skills/:name', {
     params: libraryParams,
     payload: SkillWrite,
+    query: { dryRun: dryRunQuery },
     success: SkillWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a skill of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion.",
+    "Writes a skill of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion. With ?dryRun=All every check runs and nothing is written: the answer is the Skill as it would read, or the same refusal; a builtin is not copied.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/skills/:name', {
     params: libraryParams,
@@ -424,20 +429,22 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/skills', {
     params: namespaceParams,
     payload: SkillWrite,
+    query: { dryRun: dryRunQuery },
     success: SkillMade,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Makes a skill in your library, in default alone, from the SkillWrite body. Answers the Skill with a 201.',
+    'Refused: a skill is made in the library (PUT /api/skills/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
   ),
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/skills/:name', {
     params: cardParams,
     payload: SkillWrite,
+    query: { dryRun: dryRunQuery },
     success: SkillWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Writes one of your skills whole, or its preload alone, in default alone, at the resourceVersion it was read at; a file of the folder the body leaves out is removed. Answers the Skill as it is now.',
+    'Refused: a skill is written in the library (PUT /api/skills/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
   ),
   HttpApiEndpoint.get('files', '/api/namespaces/:namespace/skills/:name/files', {
     params: cardParams,

@@ -420,9 +420,7 @@ test('a MODIFIED of a run the watcher was never sent is sent ADDED by a watch op
   const change: KindChange = { namespace: 'default', name: 'r-entered', change: 'MODIFIED', revision: 7, standing: true, was: null };
   const filter = { whole: false, heldBefore: () => null };
   const sent = (known: string[], holdsAll: boolean) =>
-    framesOfChanges('Run', 5, [change], read, new Set(known), holdsAll, filter).map(
-      (f) => (JSON.parse(f.data) as { type: string }).type,
-    );
+    framesOfChanges('Run', 5, [change], read, new Set(known), holdsAll, filter).map((f) => (JSON.parse(f.data) as { type: string }).type);
   assert.deepEqual(sent([], true), ['ADDED'], 'the run comes into the selection of a watch that holds all it was sent');
   assert.deepEqual(sent([], false), ['MODIFIED'], 'a watch resumed from a revision cannot say its watcher never held it');
   assert.deepEqual(sent(['default/r-entered'], true), ['MODIFIED'], 'a run the watcher was sent is modified');

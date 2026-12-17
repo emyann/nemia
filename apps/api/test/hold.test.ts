@@ -1,7 +1,7 @@
 /**
  * A run a person holds (`nemia hold <run> --until <run>`), as the board reads it: `holdUntil` and `holding` — the hold in the package's
  * words — on the list and the detail, a decision that is the hold and offers nothing, no step waiting on you and no raise, and every verb
- * the board sends refused in the package's words (`heldRefusal`). Each held to what `nemia get runs` and `nemia decide` say of the same
+ * the board sends refused as the package refuses it (`heldRefusal`). Each held to what `nemia get runs` and `nemia decide` say of the same
  * run.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, with git for real, though a wait reads none of it, in the
@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { RunDecision } from 'objects';
+import type { RunDecision, Status } from 'objects';
 import { appOf, liveOf } from '../src/app.ts';
 import {
   decideRun,
@@ -292,12 +292,12 @@ const asWaits = (holding: RunHolding | null | undefined) =>
 const VERBS = /nemia (approve|retry) /;
 const HELD = [GATE, LOOP, BUDGET, BLOCKS, ...Object.keys(ON).map((kind) => `h-on-${kind}`), AFTER];
 
-/** What the package refuses, word for word: what the verb prints at the command line. */
+/** The class of what the package refuses, which is what the verb prints at the command line. */
 const refusal = async (act: () => Promise<unknown>) => {
   try {
     await act();
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail('the verb was not refused on a held run');
 };
@@ -610,7 +610,7 @@ describe('a hold lifted on the board is lifted as `nemia hold --off` lifts it, a
       assert.ok(decided.commands.some((c) => c.command === `nemia approve ${LIFT} plan`));
       const again = await lift(LIFT);
       assert.equal(again.status, 409, "lifted, it is held no more: a second lift is the package's refusal");
-      assert.equal(((await again.json()) as { message: string }).message, await refusal(() => runWith(engine(ENV), unhold(LIFT))));
+      assert.equal(((await again.json()) as { reason: string }).reason, await refusal(() => runWith(engine(ENV), unhold(LIFT))));
     },
   );
   s.test(
@@ -632,9 +632,7 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
       const before = filesOf(id);
       const res = await lift(id);
       assert.equal(res.status, 409, id);
-      const { message: error } = (await res.json()) as { message: string };
-      assert.equal(error, await refusal(() => runWith(engine(ENV), unhold(id))), id);
-      assert.match(error, new RegExp(`^${id} is not held, so there is no hold to lift`), id);
+      assert.equal(((await res.json()) as { reason: string }).reason, await refusal(() => runWith(engine(ENV), unhold(id))), id);
       assert.deepEqual(filesOf(id), before, id);
     }
   });
@@ -644,7 +642,7 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
       const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await lift(id);
       assert.equal(res.status, 404, id);
-      assert.match(((await res.json()) as { message: string }).message, new RegExp(`^No run '${id}' in this store`), id);
+      assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: id }, id);
       assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
     assert.ok(
@@ -683,7 +681,7 @@ holdOn('h-circle-a', ['h-circle-b']);
 const put = (id: string, body: unknown, headers: Record<string, string> = BOARD) =>
   app.request(`/api/namespaces/default/runs/${id}/hold`, { method: 'POST', headers, body: JSON.stringify(body) });
 
-/** What the package refuses of `nemia hold <id> --until …`, word for word: `hold`'s own message. */
+/** The class the package refuses `nemia hold <id> --until …` with: `hold`'s own `_tag`. */
 const holdRefused = (id: string, until: string[]) => refusal(() => runWith(engine(ENV), hold(id, until)));
 
 describe("a hold put on the board is put as `nemia hold --until --why --by` puts it, in the package's words on the list, the page and the gate it holds back, and the lift answers them", () => {
@@ -775,7 +773,7 @@ describe("a hold put on the board is put as `nemia hold --until --why --by` puts
 });
 
 describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing nothing: arguments `nemia hold` refuses a 422, a body it does not take a 400, a run the store has not a 404, a hold `hold` refuses a 409', () => {
-  test('REFUSED at shipped defaults: a hold whose arguments `nemia hold` refuses — a why over 200 characters, a blank by — is a 422 in its words, before the run is read, and nothing is written', async () => {
+  test('REFUSED at shipped defaults: a hold whose arguments `nemia hold` refuses — a why over 200 characters, a blank by — is a 422 Invalid, before the run is read, and nothing is written', async () => {
     const cases: Array<[unknown, string]> = [
       [{ until: ['p-live'], why: 'x'.repeat(201) }, '--why'],
       [{ until: ['p-live'], by: '  ' }, '--by'],
@@ -784,9 +782,8 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
       const before = filesOf(PUT);
       const res = await put(PUT, body);
       assert.equal(res.status, 422, JSON.stringify(body));
-      const { message: error } = (await res.json()) as { message: string };
-      assert.ok(error.includes(words), error);
-      assert.ok(error.startsWith('nemia hold') || error.startsWith('--'), `the package's words, not the api's: ${error}`);
+      const refused = (await res.json()) as Status;
+      assert.equal(refused.reason, 'Invalid', words);
       assert.deepEqual(filesOf(PUT), before, JSON.stringify(body));
     }
   });
@@ -799,9 +796,9 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
       const before = filesOf(PUT);
       const res = await put(PUT, body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { message: string };
+      const said = (await res.json()) as Status;
       assert.ok(causeOf(said)?.field?.startsWith(field), `${field}: ${JSON.stringify(said)}`);
-      assert.match(said.message, /^POST \/api\/namespaces\/default\/runs\/h-put\/hold /);
+      assert.equal(said.reason, 'BadRequest', field);
       assert.deepEqual(filesOf(PUT), before, JSON.stringify(body));
     }
   });
@@ -809,24 +806,22 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
     const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
     const res = await put('h-nope', { until: ['p-live'] });
     assert.equal(res.status, 404);
-    assert.match(((await res.json()) as { message: string }).message, /^No run 'h-nope' in this store/);
+    assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: 'h-nope' });
     assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before);
   });
-  test("REFUSED at shipped defaults: a hold `hold` refuses — a run already held, a cancelled run, a run to wait on the store does not have, the run itself, a run that waits on this one — is a 409 in `nemia hold`'s words, and nothing is written", async () => {
-    const cases: Array<[string, string[], string]> = [
-      [GATE, ['p-done'], 'is already held until p-live succeeds'],
-      [CANCELLED, ['p-live'], 'was cancelled at'],
-      [PUT, ['p-nope'], 'the store has no run p-nope'],
-      [PUT, [PUT], 'that is h-put itself'],
-      ['h-circle-b', ['h-circle-a'], 'h-circle-a'],
+  test('REFUSED at shipped defaults: a hold `hold` refuses — a run already held, a cancelled run, a run to wait on the store does not have, the run itself, a run that waits on this one — is a 409 of the class `nemia hold` refuses with, and nothing is written', async () => {
+    const cases: Array<[string, string[]]> = [
+      [GATE, ['p-done']],
+      [CANCELLED, ['p-live']],
+      [PUT, ['p-nope']],
+      [PUT, [PUT]],
+      ['h-circle-b', ['h-circle-a']],
     ];
-    for (const [id, until, words] of cases) {
+    for (const [id, until] of cases) {
       const before = filesOf(id);
       const res = await put(id, { until });
       assert.equal(res.status, 409, `${id} until ${until}`);
-      const { message: error } = (await res.json()) as { message: string };
-      assert.equal(error, await holdRefused(id, until), `${id}: nemia hold's words, unchanged`);
-      assert.ok(error.includes(words), error);
+      assert.equal(((await res.json()) as { reason: string }).reason, await holdRefused(id, until), `${id}: nemia hold's class, unchanged`);
       assert.deepEqual(filesOf(id), before, id);
     }
   });

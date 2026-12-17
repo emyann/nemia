@@ -168,8 +168,7 @@ describe('GET /api/daemon: the standing of each daemon.json, as `nemia get runs`
     fs.mkdirSync(FILE);
     const res = await app.request('/api/daemon');
     assert.equal(res.status, 500);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.match(error, /EISDIR/);
+    assert.equal(((await res.json()) as { reason: string }).reason, 'InternalError');
     assert.equal(fs.statSync(FILE).isDirectory(), true);
   });
   test('a ticking daemon whose last pass could not read a harness says why; nobody else says it, nor a pass from before it started', async () => {

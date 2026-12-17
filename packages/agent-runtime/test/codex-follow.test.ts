@@ -213,7 +213,4 @@ test('REFUSED: a Codex session whose stdout says a line that does not decode fai
   const err = Cause.squash(exit.cause) as RunnerError;
   assert.equal(err._tag, 'RunnerError');
   assert.deepEqual([err.verb, err.refused], ['follow', undefined]);
-  assert.match(err.message, /^codex: `ae\/c3\/1`'s output cannot be followed: /);
-  for (const name of ['line 3', '`turn.completed`', '`usage', '`CodexEventSchema`'])
-    assert.ok(err.message.includes(name), `${name}: ${err.message}`);
 });

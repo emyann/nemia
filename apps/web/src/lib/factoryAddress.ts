@@ -122,6 +122,27 @@ export function workflowLink(
 }
 
 /**
+ * A link to the page that edits a step's file, read in `place`: under its factory's path where it names one, on its repository where it
+ * names one.
+ *
+ * @param place the factory and the repository it is read in
+ * @param from where the workflow is read from
+ * @param workflow the workflow's name
+ * @param step the step's name
+ */
+export function stepEditLink(place: PagePlace, from: string, workflow: string, step: string) {
+  if (place.factory) {
+    const factory = place.factory;
+    return linkOptions({
+      to: '/factories/$factory/workflows/$from/$workflow/$step/edit',
+      params: { factory, from, workflow, step },
+      search: repoSearch(place),
+    });
+  }
+  return linkOptions({ to: '/workflows/$from/$workflow/$step/edit', params: { from, workflow, step }, search: repoSearch(place) });
+}
+
+/**
  * A link to an agent's page or a skill's, by its origin and name, read in `place`: a factory's own or a repository's under the path of the
  * factory `place` names, which alone serves them — a repository's said so (`?from=repo`) and on the repository `place` names; any other,
  * yours or Nemia's, which `default` serves wherever the link is drawn, at the store's level; a factory's own or a repository's with no

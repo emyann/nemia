@@ -273,7 +273,7 @@ test("REFUSED: a step's hiring in the default factory, and for a step whose file
   assert.deepEqual(
     await hiringOf(mill, 'build', { agent: { name: 'ada' } } as never, 'ada', 'repo', read),
     { refused: null, agents: [{ name: 'ada', description: 'ada, of repo' }] },
-    'a hired step is resolved with its hire as its agent: its file names none of its own',
+    'a hired step is resolved with its hire as its agent',
   );
 });
 

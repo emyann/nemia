@@ -11,7 +11,7 @@ import { Table } from './table.ts';
 import { LabelEdit, Labelled } from './labels.ts';
 import { cardParams, cardNameParams, namespaceParams, cardListQuery } from './api-params.ts';
 import { CardStarted } from './run-actions.ts';
-import { objectErrors } from './api-errors.ts';
+import { dryRunQuery, objectErrors } from './api-errors.ts';
 
 /** The Card and a page of them, named so that the document holds each as a component, as it holds the Run. */
 const CardObject = Card.annotate({ identifier: 'Card' });
@@ -52,11 +52,12 @@ export class CardsGroup extends HttpApiGroup.make('cards').add(
   HttpApiEndpoint.put('update', '/api/namespaces/:namespace/cards/:name', {
     params: cardParams,
     payload: CardWrite,
+    query: { dryRun: dryRunQuery },
     success: CardObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Writes a card whole from the CardWrite body, its name kept, and reads it again. Answers the Card as it is now.',
+    'Writes a card whole from the CardWrite body, its name kept, and reads it again. Answers the Card as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the Card as it would read, or the same refusal.',
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/cards', {
     params: namespaceParams,

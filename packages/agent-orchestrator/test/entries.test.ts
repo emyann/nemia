@@ -731,6 +731,7 @@ const PINNED: Record<string, string[]> = {
     'cancelRun',
     'cardList',
     'cardObject',
+    'cardPreviewed',
     'cardTable',
     'cardWriteRefusal',
     'replaceCard',

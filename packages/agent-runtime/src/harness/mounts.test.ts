@@ -42,7 +42,6 @@ const memoryStore = () => {
 };
 
 const NUL = `/srv/a${String.fromCharCode(0)}b`;
-const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 type Row = {
   name: string;
@@ -50,15 +49,15 @@ type Row = {
   config: Record<string, unknown>;
   /** `core`: the shape, refused alike by the core `file` and the engine. `engine`: the mode, which only the engine can ask. */
   at: 'core' | 'engine';
-  /** What the refusal names — the mount, the key and the fix — or nothing, where the task is filed. */
-  says?: RegExp[];
+  /** The reason the refusal carries, or nothing, where the task is filed. */
+  reason?: string;
 };
 
 const one = (readOnly: boolean) => ({ mounts: [{ path: '/srv/a', readOnly }] });
 
 const ROWS: Row[] = [
-  { name: 'not a list', at: 'core', config: { mounts: {} }, says: [/^`mounts: \{\}` is not a list of mounts/, /Give a list/] },
-  { name: 'an entry that is no mount', at: 'core', config: { mounts: ['/srv'] }, says: [/^`mounts` holds "\/srv", which is not a mount/] },
+  { name: 'not a list', at: 'core', config: { mounts: {} }, reason: 'BadArgument' },
+  { name: 'an entry that is no mount', at: 'core', config: { mounts: ['/srv'] }, reason: 'BadArgument' },
   ...[
     ['a relative path', 'rel'],
     ['a path not resolved', '/srv/a/'],
@@ -69,38 +68,38 @@ const ROWS: Row[] = [
         name,
         at: 'core',
         config: { mounts: [{ path: at, readOnly: true }] },
-        says: [new RegExp(`^\`mounts\` holds the path ${escaped(JSON.stringify(at))}, `), /not an absolute folder/, /`path\.resolve`/],
+        reason: 'BadArgument',
       }) satisfies Row,
   ),
   {
     name: 'no `readOnly`',
     at: 'core',
     config: { mounts: [{ path: '/srv/a' }] },
-    says: [/^`mounts` holds \/srv\/a with `readOnly: undefined`/, /true, or false to let it write/],
+    reason: 'BadArgument',
   },
   {
     name: 'a `readOnly` that is no boolean',
     at: 'core',
     config: { mounts: [{ path: '/srv/a', readOnly: 'yes' }] },
-    says: [/^`mounts` holds \/srv\/a with `readOnly: "yes"`/, /true, or false to let it write/],
+    reason: 'BadArgument',
   },
   {
     name: 'a key a mount has not',
     at: 'core',
     config: { mounts: [{ path: '/srv/a', readOnly: true, mode: 'ro' }] },
-    says: [/^`mounts` holds a mount with `mode`/, /`path`, `readOnly` and `ruled` alone/],
+    reason: 'BadArgument',
   },
   {
     name: 'a mount ruled by the task and read-only, which the harness holds by its own deny',
     at: 'core',
     config: { mounts: [{ path: '/srv/a', readOnly: true, ruled: true }] },
-    says: [/^`mounts` holds \/srv\/a read-only and ruled/, /`readOnly: false` with `ruled: true`/],
+    reason: 'BadArgument',
   },
   {
     name: 'a `ruled` that is not true',
     at: 'core',
     config: { mounts: [{ path: '/srv/a', readOnly: false, ruled: false }] },
-    says: [/^`mounts` holds \/srv\/a with `ruled: false`/],
+    reason: 'BadArgument',
   },
   {
     name: 'a writable mount ruled by the task is filed on Claude Code',
@@ -112,7 +111,7 @@ const ROWS: Row[] = [
     at: 'engine',
     harness: 'codex',
     config: { mounts: [{ path: '/srv/a', readOnly: false, ruled: true }] },
-    says: [/^`mounts` gives the session \/srv\/a writable, and the `codex` harness/],
+    reason: 'BadArgument',
   },
   {
     name: 'a path given twice',
@@ -123,7 +122,7 @@ const ROWS: Row[] = [
         { path: '/srv/a', readOnly: false },
       ],
     },
-    says: [/^`mounts` names \/srv\/a twice\./, /Give each folder once/],
+    reason: 'BadArgument',
   },
   {
     name: 'two folders, each in its mode, are filed on Claude Code',
@@ -142,10 +141,7 @@ const ROWS: Row[] = [
         at: 'engine',
         harness,
         config: one(true),
-        says: [
-          new RegExp(`^\`mounts\` gives the session /srv/a read-only, and the \`${harness}\` harness cannot hold a read-only mount`),
-          /File the task on `claude` or `codex`, or leave the mount off\.$/,
-        ],
+        reason: 'BadArgument',
       }) satisfies Row,
   ),
   {
@@ -153,7 +149,7 @@ const ROWS: Row[] = [
     at: 'engine',
     harness: 'codex',
     config: one(false),
-    says: [/^`mounts` gives the session \/srv\/a writable, and the `codex` harness/, /File the task on `claude`, or leave/],
+    reason: 'BadArgument',
   },
   ...['danger-full-access', 'bypassPermissions'].map(
     (permissionMode) =>
@@ -162,7 +158,7 @@ const ROWS: Row[] = [
         at: 'engine',
         harness: 'codex',
         config: { permissionMode, ...one(true) },
-        says: [/^`mounts` gives the session \/srv\/a read-only, and Codex's `danger-full-access`/, /`workspace-write` or `read-only`/],
+        reason: 'BadArgument',
       }) satisfies Row,
   ),
   { name: 'a read-only mount is filed on Claude Code', at: 'engine', harness: 'claude', config: one(true) },
@@ -198,7 +194,7 @@ describe('mounts: what a task may be given beyond its cwd — refused before it 
     test(row.name, async () => {
       const spec = { brief: 'b', cwd: '/r', harness: row.harness ?? 'claude', config: row.config } as never;
       const [inEngine, inCore] = [await journalled(), await core.listed()];
-      if (!row.says) {
+      if (!row.reason) {
         await Effect.runPromise(engine.file(spec));
         assert.equal(await journalled(), inEngine + 1, 'filed, and journalled once');
         if (row.at === 'core') {
@@ -208,12 +204,11 @@ describe('mounts: what a task may be given beyond its cwd — refused before it 
         return;
       }
       const refused = await Effect.runPromise(Effect.flip(engine.file(spec)));
-      assert.equal(refused._tag, 'FileRefused', refused.message);
-      for (const says of row.says) assert.match(refused.message, says);
+      assert.deepEqual([refused._tag, refused.reason], ['FileRefused', row.reason]);
       assert.equal(await journalled(), inEngine, 'nothing journalled, so no tick can spawn it');
       if (row.at === 'core') {
         const err = await core.run(Effect.flip(file(spec)));
-        assert.equal(err._tag, 'FileRefused', err.message);
+        assert.deepEqual([err._tag, err.reason], ['FileRefused', row.reason], 'one check, one refusal, in the core and through the engine');
         assert.equal(err.message, refused.message, 'one check, one sentence, in the core and through the engine');
         assert.equal(await core.listed(), inCore, 'nothing journalled by the core');
       }

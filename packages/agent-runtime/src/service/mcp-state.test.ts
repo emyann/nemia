@@ -55,15 +55,13 @@ describe('mcpStateVerbOf: where the verb opens its session, and what it refuses 
   test('REFUSED: an empty record asks nothing: there is no state to read, and no session is opened', async () => {
     const { ask, at } = asking();
     const err = await refusalOf(mcpStateVerbOf(CLAUDE, '/var/empty/engine-root', undefined, ask)({}));
-    assert.equal(err._tag, 'McpStateRefused');
-    assert.ok(err.message.includes('at least one server'), err.message);
+    assert.deepEqual([err._tag, (err as { reason?: string }).reason], ['McpStateRefused', 'BadArgument']);
     assert.deepEqual(at, [], 'a refusal opens no session at all');
   });
   test('REFUSED: an engine that runs no Claude Code harness has nothing to read a state through, and opens no session', async () => {
     const { ask, at } = asking();
     const err = await refusalOf(mcpStateVerbOf({ codex }, '/var/empty/engine-root', undefined, ask)(RECORD));
-    assert.equal(err._tag, 'McpStateRefused');
-    for (const name of ['no Claude Code harness', 'Its harnesses are: codex']) assert.ok(err.message.includes(name), err.message);
+    assert.deepEqual([err._tag, (err as { reason?: string }).reason], ['McpStateRefused', 'Unsupported']);
     assert.deepEqual(at, [], 'a refusal opens no session at all');
   });
 });

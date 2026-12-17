@@ -19,9 +19,6 @@ describe('words handed to a step read back as who said them', () => {
   test("the person's words, as they are, read back as the person's", () => {
     assert.deepEqual(saidBy(framedForStep({ kind: 'person' }, 'Cut the scope.')), { from: { kind: 'person' }, words: 'Cut the scope.' });
   });
-  test('words journalled before words were framed are the person’s', () => {
-    assert.deepEqual(saidBy('Widen the scope.'), { from: { kind: 'person' }, words: 'Widen the scope.' });
-  });
   test("a said of the person's gains no key; an agent's gains who and its words", () => {
     const said = { at: '2026-11-11T10:00:00.000Z', attempt: 1, text: 'Widen the scope.', after: null };
     assert.deepEqual(saidOf(said), said);

@@ -17,7 +17,7 @@ import { builtEngine } from '../../test/engine.ts';
 const tagOf = (err: unknown) => (err as { _tag?: string })._tag ?? (err as Error).constructor.name;
 
 /**
- * What `file` says of a task with `config` on `harness`: `filed`, or its refusal's tag and words; and how many tasks the store then
+ * What `file` says of a task with `config` on `harness`: `filed`, or its refusal's tag and reason; and how many tasks the store then
  * holds.
  */
 const filed = async (config: unknown, harness = 'claude') => {
@@ -25,8 +25,8 @@ const filed = async (config: unknown, harness = 'claude') => {
   const harnesses = { claude: 'claude', codex, command: commandHarness, remote: { url: 'https://agent.example' } } as const;
   const engine = builtEngine(Engine.layer({ root, harnesses }));
   const said = await Effect.runPromise(engine.file({ brief: 'b', cwd: root, harness, config } as never)).then(
-    () => ({ tag: 'filed', message: '' }),
-    (err: Error) => ({ tag: tagOf(err), message: err.message }),
+    () => ({ tag: 'filed', reason: '' }),
+    (err: Error) => ({ tag: tagOf(err), reason: (err as { reason?: string }).reason ?? '' }),
   );
   return { ...said, journalled: (await Effect.runPromise(engine.list())).views.length };
 };
@@ -35,44 +35,20 @@ const ADMISSION = { command: ['my-admit', "it's"], tools: ['Bash'] };
 
 const NUL = `x${String.fromCharCode(0)}`;
 
-/** A task's admission `file` refuses at shipped defaults, and the names its refusal gives the fix. */
-const FILE_REFUSALS: readonly { name: string; config: unknown; harness?: string; names: readonly string[] }[] = [
-  {
-    name: 'no object',
-    config: { callAdmission: 'my-admit' },
-    names: ['`callAdmission: "my-admit"` is not admission', 'Give an object', 'leave it out'],
-  },
-  { name: 'a list', config: { callAdmission: ['my-admit'] }, names: ['`callAdmission: ["my-admit"]` is not admission', 'Give an object'] },
-  {
-    name: 'a key it has not',
-    config: { callAdmission: { ...ADMISSION, matcher: 'Bash' } },
-    names: ['`callAdmission.matcher`', '`command` and `tools` alone'],
-  },
-  {
-    name: 'an empty command',
-    config: { callAdmission: { command: [], tools: ['Bash'] } },
-    names: ['`callAdmission.command: []` is not a command', 'a list of strings with no NUL, the program first'],
-  },
-  {
-    name: 'a NUL in the command',
-    config: { callAdmission: { command: [NUL], tools: ['Bash'] } },
-    names: [`\`callAdmission.command: ${JSON.stringify([NUL])}\` is not a command`, 'with no NUL'],
-  },
-  {
-    name: 'no tools',
-    config: { callAdmission: { command: ['a'], tools: [] } },
-    names: ['`callAdmission.tools: []` names no tool', 'by name, like ["Bash"]'],
-  },
-  {
-    name: 'a tool that is no name',
-    config: { callAdmission: { command: ['a'], tools: ['Bash|Edit'] } },
-    names: ['`callAdmission.tools: ["Bash|Edit"]` names no tool', 'by name, like ["Bash"]'],
-  },
+/** A task's admission `file` refuses at shipped defaults, and the reason it refuses with. */
+const FILE_REFUSALS: readonly { name: string; config: unknown; harness?: string; reason: string }[] = [
+  { name: 'no object', config: { callAdmission: 'my-admit' }, reason: 'BadArgument' },
+  { name: 'a list', config: { callAdmission: ['my-admit'] }, reason: 'BadArgument' },
+  { name: 'a key it has not', config: { callAdmission: { ...ADMISSION, matcher: 'Bash' } }, reason: 'BadArgument' },
+  { name: 'an empty command', config: { callAdmission: { command: [], tools: ['Bash'] } }, reason: 'BadArgument' },
+  { name: 'a NUL in the command', config: { callAdmission: { command: [NUL], tools: ['Bash'] } }, reason: 'BadArgument' },
+  { name: 'no tools', config: { callAdmission: { command: ['a'], tools: [] } }, reason: 'BadArgument' },
+  { name: 'a tool that is no name', config: { callAdmission: { command: ['a'], tools: ['Bash|Edit'] } }, reason: 'BadArgument' },
   ...['codex', 'command', 'remote'].map((harness) => ({
-    name: `on the \`${harness}\` harness, which runs no command before a call, naming the harness that does`,
+    name: `on the \`${harness}\` harness, which runs no command before a call`,
     config: { callAdmission: ADMISSION },
     harness,
-    names: [`the \`${harness}\` harness runs none before a call`, 'File the task on `claude`', 'leave `callAdmission` off'],
+    reason: 'BadArgument',
   })),
 ];
 
@@ -121,14 +97,13 @@ test("admission is a PreToolUse hook merged into the caller's settings, matched 
 describe('REFUSED: admission that is not one, or on a harness or beside settings that cannot carry it, each naming the fix, and nothing journalled', () => {
   for (const row of FILE_REFUSALS)
     test(row.name, async () => {
-      const { tag, message, journalled } = await filed(row.config, row.harness);
-      assert.equal(tag, 'FileRefused', message);
-      for (const name of row.names) assert.ok(message.includes(name), `${name} in: ${message}`);
+      const { tag, reason, journalled } = await filed(row.config, row.harness);
+      assert.deepEqual([tag, reason], ['FileRefused', row.reason]);
       assert.equal(journalled, 0, 'nothing journalled');
     });
   test('a command and the tools it sees are filed on Claude Code', async () => {
-    const { tag, message, journalled } = await filed({ callAdmission: ADMISSION });
-    assert.equal(tag, 'filed', message);
+    const { tag, journalled } = await filed({ callAdmission: ADMISSION });
+    assert.equal(tag, 'filed');
     assert.equal(journalled, 1);
   });
   test('beside Claude Code settings given as a file, which the runtime does not rewrite, naming the key, the file and the fix', () => {

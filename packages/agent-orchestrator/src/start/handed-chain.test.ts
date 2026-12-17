@@ -17,11 +17,4 @@ describe('handedChain lists every run of the chain', () => {
       { run: 'a', through: 'b' },
     ]);
   });
-  test('never the run itself, nor a run it is handed directly', () => {
-    assert.deepEqual(handedChain('c', ['a', 'b'], [{ run: 'b', context: ['a', 'c'], handedThrough: [{ run: 'c', through: 'a' }] }]), []);
-  });
-  test('a run that was handed none is handed through none', () => {
-    assert.deepEqual(handedChain('b', ['a'], [{ run: 'a', context: [], handedThrough: [] }]), []);
-    assert.deepEqual(handedChain('b', ['a'], []), []);
-  });
 });

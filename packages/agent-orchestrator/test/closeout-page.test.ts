@@ -13,7 +13,8 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import type { Views } from '../src/summary/reads.verb.ts';
 import type { Run } from '../src/run.ts';
 import type { StepSpec } from '../src/workflow.ts';
-import { closeoutIn } from '../src/resource/tries.verb.ts';
+import { closeoutIn, commandWordsIn } from '../src/resource/tries.verb.ts';
+import type { CommandPrintedRead } from '../src/command-node/command-node.verb.ts';
 import { artifactOf, folderFiles, valueOf } from '../src/resource/files.store.ts';
 import { toldOf } from '../src/resource/told.verb.ts';
 import { approvedSection, fromSection, retrySection } from '../src/brief/brief-sections.ts';
@@ -28,9 +29,16 @@ const STEP = { name: 'implement', kind: 'step' as const, after: [], body: 'x' } 
 
 /** The closeout `said` as the step's detail reads it, off an engine whose task holds it as its last attempt's. */
 const read = (said: unknown) =>
-  closeoutIn(STORE, RUN, 'implement', STEP, 't1', new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views, [
+  closeoutIn(
+    STORE,
+    RUN,
+    'implement',
     STEP,
-  ]);
+    't1',
+    new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views,
+    [STEP],
+    new Map(),
+  );
 
 describe("closeoutIn: a step's closeout read in either version", () => {
   test('a v1 closeout gives its body and its values, linked only where a value is an http(s) address, and its envelope refused', () => {
@@ -64,14 +72,61 @@ describe("closeoutIn: a step's closeout read in either version", () => {
   });
 });
 
+describe("closeoutIn: a command node's try is served the closeout its exit and answer sign", () => {
+  const NODE = { ...STEP, name: 'approve', run: 'node approve.ts' } as unknown as StepSpec;
+  const nodeRun = { id: 'r-command', steps: { approve: { taskId: 't2' } } } as unknown as Run;
+  const attempt = (a: object, id = 't1') => new Map([[id, { state: { attempts: [a] } }]]) as unknown as Views;
+  const served = (a: object, printed: CommandPrintedRead = new Map(), id = 't1') =>
+    closeoutIn(STORE, nodeRun, 'approve', NODE, id, attempt(a, id), [NODE], printed);
+  test("an answer's summary is the line, the answer's text its raw", () => {
+    const text = '{"summary":"Approved 3 candidates","approved":3}';
+    const c = served({ exitCode: 0, terminationMessage: text })!;
+    assert.deepEqual([c.outcome, c.summary, c.raw], ['done', 'Approved 3 candidates', text]);
+  });
+  test('an answer that gives none says its exit and the last line it printed on stdout', () => {
+    const printed = new Map([['t1', { stdout: 'approve: committed the approval of 3 candidates at 1a2b3c4', stderr: undefined }]]);
+    assert.equal(served({ exitCode: 0 }, printed)!.summary, 'exit 0: approve: committed the approval of 3 candidates at 1a2b3c4');
+  });
+  test('no answer and nothing read says the exit alone', () => {
+    assert.equal(served({ exitCode: 0 })!.summary, 'exit 0');
+  });
+  test('a non-zero exit is served no closeout', () => {
+    assert.equal(served({ exitCode: 1 }), null);
+  });
+  test("a try behind the current one is served its own task's closeout", () => {
+    const printed = new Map([['t0', { stdout: 'earlier try said this', stderr: undefined }]]);
+    assert.equal(served({ exitCode: 0 }, printed, 't0')!.summary, 'exit 0: earlier try said this');
+  });
+});
+
+describe("commandWordsIn: the line a command step's failed try says", () => {
+  const NODE = { ...STEP, name: 'approve', run: 'node approve.ts' } as unknown as StepSpec;
+  const views = (exitCode: number) => new Map([['t1', { state: { attempts: [{ exitCode }] } }]]) as unknown as Views;
+  const printed = new Map([['t1', { stdout: 'out', stderr: 'approve: refused' }]]);
+  test('exit 1 says its exit and the last line of its stderr', () => {
+    assert.equal(commandWordsIn(NODE, 't1', views(1), printed), 'exit 1: approve: refused');
+  });
+  test('a clean exit, and a step that is no command node, say none', () => {
+    assert.equal(commandWordsIn(NODE, 't1', views(0), printed), null);
+    assert.equal(commandWordsIn(STEP, 't1', views(1), printed), null);
+  });
+});
+
 describe('closeoutIn: the shape of each field it serves', () => {
   const properties = { pr: { type: ['string', 'null'] }, notes: { type: 'string' } };
   const output = { file: 'o.json', schema: { type: 'object', properties, required: ['pr', 'notes'], additionalProperties: false } };
   const said = { apiVersion: 'nemia/v1', outcome: 'done', summary: 's', artifacts: [], pr: 'https://x.test/pr/1', notes: 'n' };
   const served = (step: StepSpec) =>
-    closeoutIn(STORE, RUN, 'implement', step, 't1', new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views, [
+    closeoutIn(
+      STORE,
+      RUN,
+      'implement',
       step,
-    ])!;
+      't1',
+      new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views,
+      [step],
+      new Map(),
+    )!;
   test('a step whose output marked a field `link` serves its shape', () => {
     const c = served({ ...STEP, output: { ...output, shapes: { pr: 'link' } } } as unknown as StepSpec);
     assert.deepEqual(c.shapes, { pr: 'link' });
@@ -87,9 +142,16 @@ describe('closeoutIn: the shape of each field it serves', () => {
 describe('closeoutIn: the counts a step declares', () => {
   const said = { apiVersion: 'nemia/v1', outcome: 'done', summary: 's', artifacts: [], issues: [{ open: true }, { open: false }] };
   const served = (step: StepSpec) =>
-    closeoutIn(STORE, RUN, 'implement', step, 't1', new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views, [
+    closeoutIn(
+      STORE,
+      RUN,
+      'implement',
       step,
-    ])!;
+      't1',
+      new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views,
+      [step],
+      new Map(),
+    )!;
   test('each tally its step declares is valued off the closeout, in the step order', () => {
     const c = served({ ...STEP, tally: ['issues', 'issues.open'] });
     assert.deepEqual(c.tallies, [

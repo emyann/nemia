@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import type { PartSize } from '@/lib/stepPart';
 import type { RunDetail } from '@/lib/runView';
+import type { StepCloseout } from '@/lib/api/tries';
 import { StepPart } from './StepPart';
 import { CODES, NOW, PLAN, measured, runOf, spendingSoFar, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
 import { skippedHeadings } from '../../../../.storybook/play';
@@ -152,6 +153,50 @@ export const Done: StoryObj = {
   parameters: { a11y: { test: 'todo' } },
   render: () => <Sizes run={RUNS.done} />,
   play: async ({ canvasElement }) => void (await cardAtM(canvasElement, 'done', 'none')),
+};
+
+/**
+ * The step `design` as a command node is served: no session, so nothing it was filed with, no check, a graph node of the command kind, and
+ * a closeout of its summary alone, without a plan's fields or pictures.
+ */
+const commandRun = (codes: typeof CODES.succeeded | typeof CODES.failed, closeout: StepCloseout | null, lastLine: string | null) => {
+  const run = runOf({ ...stepOf(codes, [tryOf(1, codes, true, closeout)]), filed: null, lastLine });
+  return { ...run, graph: { ...run.graph, nodes: [{ name: 'design', kind: 'command' }] } } satisfies RunDetail;
+};
+
+const COMMAND_RUNS = {
+  done: commandRun(
+    CODES.succeeded,
+    {
+      ...PLAN,
+      summary: 'exit 0: approve: committed the approval of 3 candidates at 1a2b3c4',
+      body: null,
+      artifacts: [],
+      output: {},
+      schema: {},
+      raw: null,
+    },
+    null,
+  ),
+  failed: commandRun(CODES.failed, null, 'exit 1: approve: the approve command exited 2: no candidate to approve'),
+} as const;
+
+/** A command step done: no session, its closeout's summary its exit and the last line it printed. Drawn from its args, the run. */
+export const CommandDone: StoryObj<{ run: RunDetail }> = {
+  args: { run: COMMAND_RUNS.done },
+  render: ({ run }) => <Sizes run={run} whole={false} />,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.textContent).toContain('exit 0: approve: committed the approval of 3 candidates at 1a2b3c4');
+  },
+};
+
+/** A command step that failed: no closeout, its exit and the last line it printed on stderr as the head's note. Drawn from its args. */
+export const CommandFailed: StoryObj<{ run: RunDetail }> = {
+  args: { run: COMMAND_RUNS.failed },
+  render: ({ run }) => <Sizes run={run} />,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.textContent).toContain('exit 1: approve: the approve command exited 2');
+  },
 };
 
 /** The run at work whose session reports another model than the one its step asked for. */

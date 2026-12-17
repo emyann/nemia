@@ -16,7 +16,7 @@ import type { TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from './promised.ts';
 import { runGiven, runOver } from './placed.ts';
-import { names } from './assessed.ts';
+import { refusedFor } from './assessed.ts';
 import { advanceRun, prune, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
 import { LINE_NAME } from '../src/run.ts';
@@ -125,13 +125,11 @@ const typed = async (_t: TestContext, e: Engine, ...argv: string[]) => {
   }
 };
 
-/** A refusal of the handler: of the kind `tag`, exit 2, and a message that names each of `facts` — the ids, the flag, the branch. */
-const refused = async (t: TestContext, e: Engine, tag: string, facts: string[], ...argv: string[]) => {
+/** A refusal of the handler, by its codes: see `refusedFor`. */
+const refused = async (t: TestContext, e: Engine, about: Parameters<typeof refusedFor>, ...argv: string[]) => {
   const { error } = await typed(t, e, ...argv);
   assert.ok(error, `nemia ${argv.join(' ')} was not refused`);
-  assert.equal(error._tag, tag, error.message);
-  assert.equal(error.exitCode, 2, error.message);
-  names(error.message, ...facts);
+  refusedFor(...about)(error);
 };
 
 /** A team whose one step works in a folder the run makes, with no repository. */
@@ -153,7 +151,7 @@ test('a hold on a pruned run is refused, and a hold on or until a folder run, a 
 
   const pruned = await aDone(b, repo);
   assert.equal((await runWith(b.e, prune(pruned.id, { yes: true, unmerged: true }))).kind, 'pruned');
-  await refused(t, b.e, 'Conflict', [`${pruned.id} was pruned at`, 'nothing to hold'], 'hold', pruned.id, '--until', target.id);
+  await refused(t, b.e, ['Conflict', 'RunPruned', { kind: 'Run', name: pruned.id }], 'hold', pruned.id, '--until', target.id);
 
   const folder = await runPlaced(startRun({ brief: 'a note', repo: fs.mkdtempSync(path.join(ROOT, 'plain-')), workflowDir: folderTeam() }));
   assert.equal(

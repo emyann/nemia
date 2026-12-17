@@ -3,12 +3,14 @@
  * the listing's `parkedOf`; the feed's word for it names the same reason (`test/assessed.ts`'s `listing`). And a step whose session or
  * check the kernel killed at its memory limit, said in its note off the listing's `memoryOf`, with nothing else of its row changed; and
  * so a queued step the runtime holds back, off the listing's `admissionWaitOf`: the memory it needs and the room, or its pool's slots.
+ * And an `unsigned` command node whose answer the runtime cut at its cap, said in its note off the listing's `answerOf`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { listing, phases, run, step, STEPS } from '../../test/assessed.ts';
 import type { AttemptMemory } from '../views/views-words.ts';
 import { queuedForOf, type HeldBack } from './list.ts';
+import { TERMINATION_MESSAGE_BYTES } from 'agent-runtime/vocabulary';
 
 /** The implement row of a run whose implement is at work as `t1`, parked as `parked` says. */
 const implementRow = (parked: { after?: string; cut?: string } | undefined) => {
@@ -93,6 +95,34 @@ describe('a step killed at its memory limit says so in its note, and one with no
       listed(() => ({ limitBytes: 4 * GI, peakBytes: GI, oomKills: 0 })),
       listed(),
     );
+  });
+});
+
+describe('an unsigned command node whose answer filled the runtime cap says the cap and the bytes kept in its note', () => {
+  const listed = (answer: string | undefined, command = true) =>
+    listing({
+      steps: [{ ...step('implement'), ...(command ? { run: 'node approve.ts' } : {}) }, STEPS[1]],
+      run: run({ implement: 't1', review: null }),
+      phaseOf: phases({ t1: 'succeeded' }),
+      closeoutOf: () => undefined,
+      answerOf: (id) => (id === 't1' ? answer : undefined),
+    });
+  const implement = (l: ReturnType<typeof listed>) => {
+    const row = l.steps.find((s) => s.name === 'implement');
+    assert.ok(row, 'the implement row is listed');
+    return row;
+  };
+  const CUT = `{"approved":["${'a'.repeat(TERMINATION_MESSAGE_BYTES)}`.slice(0, TERMINATION_MESSAGE_BYTES);
+  test('its answer cut at the cap: unsigned, the note naming the cap and the bytes kept', () => {
+    const row = implement(listed(CUT));
+    assert.equal(row.message, 'unsigned');
+    for (const fact of [`${TERMINATION_MESSAGE_BYTES}-byte cap`, `${TERMINATION_MESSAGE_BYTES} bytes kept`])
+      assert.ok(row.note?.includes(fact), fact);
+  });
+  test('an answer under the cap, none, or a session step: the listing is the one built with no answer', () => {
+    assert.deepEqual(implement(listed('[1, 2]')), implement(listed(undefined)));
+    assert.equal(implement(listed(undefined)).note, undefined);
+    assert.equal(implement(listed(CUT, false)).note, implement(listed(undefined, false)).note);
   });
 });
 

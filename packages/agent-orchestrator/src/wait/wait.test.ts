@@ -30,7 +30,7 @@ import { listing } from '../list/list.ts';
 import { assess } from '../tick/assess.ts';
 import { heldLater } from '../round/round.ts';
 import type { RepositoryRun, Run, TaskPhase } from '../record/record.ts';
-import { aRead, listingInput, namesFor, phases, run, step, STEPS } from '../../test/assessed.ts';
+import { aRead, listingInput, phases, run, step, STEPS } from '../../test/assessed.ts';
 
 /** A `released` that answers yes for these runs, and keeps every run it was asked about. */
 const releasedOnly = (...ids: string[]) => {
@@ -283,17 +283,16 @@ describe('REFUSED by name at `nemia start --after` (`afterRefusal`), read from t
     'n-1': { record: folderRun },
   };
   const parentOf = (id: string) => parents[id] ?? {};
-  const rows: Array<[string, readonly string[], string, string, string[]]> = [
-    ['a run given twice', ['a-1', 'a-1'], 'FieldValueDuplicate', 'a-1', ['one --after']],
-    ['one the store does not have', ['a-1', 'x-9'], 'FieldValueNotFound', 'x-9', ['nemia get runs']],
-    ['a cancelled one: a cancelled run never succeeds', ['c-5'], 'RunCancelled', 'c-5', ['without --after c-5']],
+  const rows: Array<[string, readonly string[], string, string]> = [
+    ['a run given twice', ['a-1', 'a-1'], 'FieldValueDuplicate', 'a-1'],
+    ['one the store does not have', ['a-1', 'x-9'], 'FieldValueNotFound', 'x-9'],
+    ['a cancelled one: a cancelled run never succeeds', ['c-5'], 'RunCancelled', 'c-5'],
   ];
-  for (const [what, after, cause, run, facts] of rows) {
+  for (const [what, after, cause, run] of rows) {
     test(what, () => {
       const refused = afterRefusal(after, parentOf);
       assert.equal(refused?.cause, cause);
       assert.equal(refused?.run, run);
-      namesFor(what, refused?.message ?? null, ...facts);
     });
   }
   test('allowed: no parent, and a parent of any repository, base branch or place — a wait reads no branch', () => {

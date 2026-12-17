@@ -9,7 +9,7 @@ import type { LeaseWord } from '../../../contracts/lease.contract.ts';
 import { IMAGE } from '../image.ts';
 import { elapsedMs, type Instant, type Monotonic } from '../../core/clock.ts';
 
-export { TERMINATION_MESSAGE_BYTES } from './termination-message.ts';
+export { TERMINATION_MESSAGE_BYTES } from '../command/vocabulary.ts';
 
 /**
  * What a resumed session's parent printed and its own totals carry on: cost, API time, and its whole session's tokens in their

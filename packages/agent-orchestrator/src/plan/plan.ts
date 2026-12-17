@@ -41,8 +41,8 @@ export type Card = {
 /** Every key a card may set. Anything else is refused by name: how a card's steps run is its workflow's to say. */
 export const CARD_KEYS = ['workflow', 'after'] as const;
 
-function refuse(why: string): never {
-  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
+function refuse(why: string, field: string): never {
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why, field }]);
 }
 
 /**
@@ -65,6 +65,7 @@ export function parsePlan(files: readonly PlanFile[], where = 'the plan folder')
     const one = stray.length === 1;
     refuse(
       `${stray.join(', ')} in ${where}: ${one ? 'not a card' : 'not cards'}. A plan folder holds one markdown file per card, <card>.md, and a README.md that says what the plan is for. Move ${one ? 'it' : 'them'} out of the folder, or, for a card, name it <card>.md.`,
+      stray[0] ?? where,
     );
   }
   const cardFiles = files.filter((f) => !isReadme(f.file)).sort((a, b) => a.file.localeCompare(b.file));
@@ -72,6 +73,7 @@ export function parsePlan(files: readonly PlanFile[], where = 'the plan folder')
     const readme = files.find((f) => isReadme(f.file));
     refuse(
       `${where} has no cards in it${readme ? ` — ${readme.file} says what the plan is for, and is not a card` : ''}. A card is one markdown file, <card>.md: \`workflow:\` in its frontmatter, and its run's brief below. Write the first: a.md, say.`,
+      where,
     );
   }
   const cards = cardFiles.map((f) => parseCard(f.file, f.text));
@@ -86,6 +88,7 @@ function parseCard(file: string, text: string) {
   if (keys.workflow === undefined) {
     refuse(
       `${file}: no \`workflow:\`, so nothing says what runs this card. Name it in the frontmatter: \`workflow: dev\`, a folder under the repository's workflows/, or a path to a workflow folder, relative to the plan folder.`,
+      'workflow',
     );
   }
   const brief = bodyOf(file, body);
@@ -101,6 +104,7 @@ export function bodyOf(file: string, body: string) {
   if (!body)
     refuse(
       `${file}: the body is empty. A card's body is its run's brief — what the run is asked to do — and a card with nothing to ask is not a card. Write it below the frontmatter.`,
+      file,
     );
   return body;
 }
@@ -117,10 +121,11 @@ function afterOf(file: string, after: string | undefined) {
   if (after !== undefined && !names.length) {
     refuse(
       `${file}: \`after: ${after}\` names no card. List the cards whose runs must succeed first, comma-separated — \`after: a, b\` — or delete the line, and the card starts at once.`,
+      'after',
     );
   }
   const twice = names.find((a, i) => names.indexOf(a) !== i);
-  if (twice) refuse(`${file}: \`after: ${after}\` names ${twice} twice. A card waits on another once: name each card once.`);
+  if (twice) refuse(`${file}: \`after: ${after}\` names ${twice} twice. A card waits on another once: name each card once.`, 'after');
   return names;
 }
 
@@ -157,6 +162,7 @@ export function cardToStart(file: string, text: string, after: readonly string[]
     const named = waits.length === 1 ? waits[0] : `${waits.slice(0, -1).join(', ')} and ${waits.at(-1)}`;
     refuse(
       `${file}: \`after: ${keys.after}\` — this card waits on the ${waits.length === 1 ? 'run' : 'runs'} of ${named}, and nemia start was given no --after, so it would start at once, beside the work it was written to wait for. Give the id of each, from nemia get runs: nemia start ${file} ${waits.map((a) => `--after <${a}'s run id>`).join(' ')}.`,
+      'after',
     );
   }
   return { file, ...(keys.workflow !== undefined ? { workflow: keys.workflow } : {}), after: waits, body };
@@ -195,16 +201,18 @@ export function frontmatterKeys<K extends string>(file: string, block: string, k
   const read: Partial<Record<K, string>> = {};
   for (const entry of readFrontmatter(file, block).entries) {
     const { key } = entry;
-    if (!(keys as readonly string[]).includes(key)) refuse(unknown(key));
+    if (!(keys as readonly string[]).includes(key)) refuse(unknown(key), key);
     if (Object.hasOwn(read, key)) {
       refuse(
         `${file}: \`${key}\` is set twice, and a card that says two things says nothing. Keep one line${key === 'after' ? ' and list every card on it: `after: a, b`' : ''}.`,
+        key,
       );
     }
     const value = flatValue(file, entry, LIST_KEYS.includes(key));
     if (!value)
       refuse(
         `${file}: \`${key}\` has no value. Delete the line rather than leaving it blank — an empty key is not the same as an absent one.`,
+        key,
       );
     read[key as K] = value;
   }
@@ -224,6 +232,7 @@ export function planOrder(cards: readonly Card[]) {
       if (a === card.name)
         refuse(
           `${card.file}: \`after: ${card.after.join(', ')}\` names this card. A card waits on other cards' runs to succeed: delete ${a} from the line.`,
+          'after',
         );
       if (!names.has(a)) {
         const bare =
@@ -232,6 +241,7 @@ export function planOrder(cards: readonly Card[]) {
             : '';
         refuse(
           `${card.file}: \`after: ${card.after.join(', ')}\` names ${a}, and the plan has no card ${a}.${bare} Its cards are: ${[...names].sort().join(', ')}. Correct the name, or delete it from the line.`,
+          'after',
         );
       }
     }
@@ -246,6 +256,7 @@ export function planOrder(cards: readonly Card[]) {
       const waits = cycle.map((c, i) => `${c.name} after ${cycle[(i + 1) % cycle.length]?.name ?? ''}`);
       refuse(
         `${cycle.map((c) => c.file).join(', ')} wait on each other — ${waits.join(', ')} — so none of them could ever start. Take one of those cards out of the other's \`after:\`.`,
+        'after',
       );
     }
     pending.splice(pending.indexOf(card), 1);

@@ -86,15 +86,20 @@ export const names = (said: string | null | undefined, ...facts: string[]) => na
 
 /**
  * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` (and its `name`, where given) and whose first
- * cause is `reason` (on `field`, where given): what a caller reads, never the words. For `assert.rejects`.
+ * cause is `reason` (on `field`, where given; `undefined` for a refusal with no cause, such as a run that is not there): what a
+ * caller reads, never the words. For `assert.rejects`.
  */
 export const refusedFor =
-  (tag: string, reason: string, about: { kind?: string; name?: string; field?: string } = {}) =>
+  (tag: string, reason: string | undefined, about: { kind?: string; name?: string; field?: string } = {}) =>
   (
     err: Error & {
       exitCode?: number;
       _tag?: string;
-      details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+      details?: {
+        readonly kind?: string;
+        readonly name?: string;
+        readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+      };
     },
   ) => {
     assert.equal(err._tag, tag, err.message);
@@ -123,6 +128,24 @@ export const refusedBare = (tag: string) => (err: Error & { exitCode?: number; _
   assert.equal(err._tag, tag, err.message);
   assert.equal(err.exitCode, 2, err.message);
   return true;
+};
+
+/**
+ * What a refusal is by its codes: its class, exit code and `details`, never its words. Compares two refusals that must be one, or
+ * what a face threw with what its program failed with.
+ * @param err the refusal, or what was caught in its place.
+ */
+export const codesOf = (err: unknown) => {
+  const { _tag, exitCode, details } = err as {
+    _tag?: string;
+    exitCode?: number;
+    details?: {
+      readonly kind?: string;
+      readonly name?: string;
+      readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+    };
+  };
+  return { tag: _tag, exitCode, details };
 };
 
 /**

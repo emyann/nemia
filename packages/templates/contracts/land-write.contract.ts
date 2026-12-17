@@ -336,3 +336,47 @@ const localWriteSpec = spec<(read: LocalRead) => LocalAct>({
   },
 });
 export type LocalWrite = Implementation<typeof localWriteSpec>;
+
+/**
+ * What the landing read of a refusal it met on a land step's try, as `sendBackWrite` judges it: the program's own `land.ts` (`turn`,
+ * `landed`, on GitHub and with no remote) and `ci-watch.ts` (`ci` of a step with no workspace, the land step) both ask it.
+ */
+export type SendBackRead = {
+  /**
+   * The refusal is a content conflict with the base outside the paths the factory derives: a path the refresh left unmerged (`Unmerged`),
+   * a pull request GitHub calls CONFLICTING, or the local merge of the result into the base that conflicts. Every other refusal is not.
+   */
+  readonly conflict: boolean;
+  /**
+   * How many times the run was sent back for a conflict at its landing already: the land step's tries moved behind by a merge of the
+   * base (`cause: 'merge'`), as `nemia step <run> <land step>` serves them.
+   */
+  readonly sent: number;
+};
+
+/**
+ * What the landing does with the refusal: `send`, ask the merge of the base into the loop's work (`nemia refresh <run> --base`), which
+ * files the implementer again with the conflicting paths named, and write the condition `Unknown` with the code that says it was sent
+ * back; `refuse`, write `False` for a person, as before, its words saying how many merges were asked where it is the bound that stops it.
+ */
+export type SendBackAct = 'send' | 'refuse';
+
+/** The most times one run is sent back for a conflict at its landing before its next conflict waits on a person. */
+const SEND_BACKS = 2;
+
+const sendBackWriteSpec = spec<(read: SendBackRead) => SendBackAct>({
+  requires: ({ input: [r] }) => Number.isInteger(r.sent) && r.sent >= 0,
+  ensures: {
+    sendsBackOnlyAConflict: {
+      description:
+        'Only a content conflict with the base is sent back to the implementer: a red ci, a pull request that is not the run’s own, an entry the merge queue removed and every other refusal stay a person’s',
+      condition: ({ input: [r], output }) => !r.conflict ? output === 'refuse' : true,
+    },
+    sendsBackAConflictTwiceAtMost: {
+      description:
+        'A conflict is sent back exactly while the run was sent back fewer than twice: its third conflict waits on a person, however its landing is tried',
+      condition: ({ input: [r], output }) => (output === 'send') === (r.conflict && r.sent < SEND_BACKS),
+    },
+  },
+});
+export type SendBackWrite = Implementation<typeof sendBackWriteSpec>;

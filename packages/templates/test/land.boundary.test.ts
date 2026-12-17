@@ -452,12 +452,11 @@ test('a run sent back twice already waits on a person at its third conflict: Fal
   );
 });
 
-test('a merge the verb refuses is a person’s: False, with its words', () => {
+test('a merge already asked (the verb says Raced) is still a sent back turn: Unknown, not a person’s', () => {
   const w = world('other');
-  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, refused: 'it merges cleanly' });
+  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, refused: 'conflict\n  Raced' });
   const turn = only(r);
-  assert.deepEqual([turn.status, turn.unblock], ['False', 'person']);
-  assert.ok(turn.message.includes('it merges cleanly'), turn.message);
+  assert.deepEqual([turn.status, turn.reason], ['Unknown', 'SentBack']);
 });
 
 test('a base that moved past the head after the turn, in a file the work changed too, is sent back at landed, and the slot is free for the next run', () => {

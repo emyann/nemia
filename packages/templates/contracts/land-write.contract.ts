@@ -6,7 +6,9 @@
  * `landed` on GitHub, the run's pull request added to the base's merge queue and waited on until GitHub merges or removes it, or, where
  * the base has no queue, merged by the program, its head brought up again where the base moved after the turn and waited on until `ci` is
  * green there; and `localWrite`, the condition `landed` with no remote, the run's result merged in the
- * repository's own checkout. Pure: the program reads the api, GitHub and git, hands each what it read, and acts on its word.
+ * repository's own checkout; and `sendBackWrite`, which `ci-watch.ts` decides by as well as `land.ts`: whether a content conflict
+ * with the base goes back to the implementer or waits on a person. Pure: the program reads the api, GitHub and git, hands each what it
+ * read, and acts on its word.
  *
  * Level-triggered: each pass reads the world again and carries nothing between passes. Who holds the slot is read from the conditions the
  * api serves (`held`), whether the program queued the pull request on this try from the code it wrote with `landed` (`enqueued`), a merge

@@ -715,12 +715,7 @@ function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: bo
   const not = whyNot(r, ci, left, q, enqueued);
   const refused = { message: `${not.why}. Nothing is merged.\n${retryLine(r.id)}`, reason: not.reason };
   if (not.reason === 'Conflicting') return sentBackOnGithub(r, [], refused);
-  return {
-    status: 'False' as const,
-    message: `${not.why}. Nothing is merged.\n${retryLine(r.id)}`,
-    unblock: not.unblock,
-    reason: not.reason,
-  };
+  return { status: 'False' as const, message: refused.message, unblock: not.unblock, reason: refused.reason };
 }
 
 /** The repository's checkout read as the local landing needs it: ready, holding a merge of this run's, or a person's. */

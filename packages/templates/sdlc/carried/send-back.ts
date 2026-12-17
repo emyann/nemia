@@ -18,6 +18,8 @@ export const SENT_BACK = 'SentBack';
  * The repository's own checkout fast-forwarded onto `origin/<onto>` where it is clean on the base with no merge in progress, and behind
  * it: what was done, in words. Never merges in a person's checkout, and never refuses: the next run's landing brings it up. A merge asked
  * of the implementer reads this base, so the landing and `ci-watch.ts` bring it up first.
+ * @param repo The repository's own checkout, or none where the run has none.
+ * @param onto The base branch.
  */
 export function forwarded(repo: string | null, onto: string) {
   if (!repo) return 'the repository has no checkout here to fast-forward';
@@ -64,6 +66,9 @@ function sentSoFar(id: string, step: string) {
  * @param step The land step, whose tries are counted.
  * @param conflicts The files that conflict, where the program read them; none where GitHub only says the pull request conflicts.
  * @param refused The refusal as the program would write it for a person: its words, with the line that retries, and its code.
+ *
+ * A merge already asked for the run, as where the pass that asked it died before writing its condition, is refused by the verb as `Raced`:
+ * it reads as sent, so a restart never calls a person for a send-back that is under way.
  */
 export function sentBack<R extends string>(
   id: string,
@@ -79,7 +84,7 @@ export function sentBack<R extends string>(
       `${refused.message}\n${sent} merges of the base were asked of the implementer for this run already, the most: a person merges it, \`nemia refresh ${id} --base\` for one more, or resolves it by hand.`,
     );
   const ran = run('nemia', ['refresh', id, '--base']);
-  if (ran.status !== 0)
+  if (ran.status !== 0 && !/^\s*Raced\b/m.test(ran.err))
     return person(`${refused.message}\nAsking the implementer to merge the base was refused (\`nemia refresh ${id} --base\`): ${ran.err}`);
   return {
     status: 'Unknown' as const,

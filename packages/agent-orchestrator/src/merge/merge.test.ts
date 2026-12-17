@@ -69,6 +69,12 @@ describe('a merge asked once a step past the loop is filed', () => {
     assert.ok('ask' in answer, JSON.stringify(answer));
     assert.deepEqual(answer.ask.merge.conflicts, ['a.ts']);
   });
+  test('REFUSED: a merge already asked is refused as Raced, which a caller that asked it twice reads as asked', () => {
+    const ask = { step: 'review', round: 1, at: '2026-01-01T00:00:00Z', merge: { target: 'implement', try: 2, onto: 'main', sha: 'abc' } };
+    const answer = mergeAsk(PAST, filed(), undefined, reads(done), [ask], trial, '2026-01-01T00:00:00Z');
+    assert.ok('refusal' in answer, JSON.stringify(answer));
+    assert.equal(answer.cause, 'Raced');
+  });
   test('REFUSED: a command past the loop is still at work: wait for it', () => {
     const answer = mergeAsk(PAST, filed(), undefined, reads(done, false, ['approve']), [], trial, '2026-01-01T00:00:00Z');
     assert.ok('refusal' in answer, JSON.stringify(answer));

@@ -184,7 +184,7 @@ export const mergeAskedLine = (a: MergeAsk, looping: StepSpec) =>
   `asked: merge ${a.merge.onto} at ${a.merge.sha.slice(0, 7)} into ${a.merge.target}'s work — the next tick files it, once; ${roundWord(a.round, capOf(looping))} unchanged`;
 
 /** Why a merge is refused, as the cause code its refusal carries: a word of `objects`' `CAUSE_CODES`. */
-type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld';
+type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'Raced';
 
 /**
  * What `nemia refresh --base` asks — the loop's target merges the base branch at `sha`, on the round the loop is on — or why it will not,
@@ -192,8 +192,9 @@ type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPru
  *
  * `name` is the looping step or its target, and may be left out when the workflow has one loop. Refused, in this order: a cancelled, pruned
  * or held run; a folder run, which has no base; a step that is not here, or in no loop; several loops and none named; a run with no loop,
- * pointed to `nemia retry` of the step its ending waits on; a merge or a round already asked; a loop that goes round itself, whose round is
- * still running, or whose step stopped; a step waiting on the loop that is filed; and a trial merge (`trial`) of the
+ * pointed to `nemia retry` of the step its ending waits on; a merge already asked, cause `Raced`, so a caller that asks twice
+ * reads it as asked, or a round already asked; a loop that goes round itself, whose round is still running, or whose step
+ * stopped; a step past the loop that is at work; and a trial merge (`trial`) of the
  * target's branch that is clean — nothing to merge — that git could not make, or whose base commit git could
  * not read. `tried` makes the trial; the ask merges the base at the commit the trial read, and is dated `at`.
  *
@@ -231,9 +232,10 @@ export function mergeAsk(
   const looping = loopNamed(steps, run, name);
   if ('refusal' in looping) return looping;
   target = looping.name;
+  const merging = mergePending(run, looping, asks) !== undefined;
   const refused =
     askedRefusal(run, looping, asks) ?? loopRefusal(steps, run, looping, reads) ?? followerRefusal(steps, run, looping, reads);
-  if (refused) return no(refused);
+  if (refused) return no(refused, merging ? 'Raced' : 'NotWaiting');
   const into = looping.loop;
   if (into === undefined) return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia get runs ${run.id}.`);
   const branch = run.steps[into]?.branch;

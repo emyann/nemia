@@ -194,7 +194,7 @@ test("a merge send-back leaves the round count unchanged: the loop's target merg
   const listed = await runWith(e, list(e, runRecord(ROOT, id)));
   assert.equal(
     listed.steps.find((s) => s.name === 'implement')!.note,
-    'try 2, merged the base, on your word (nemia refresh --base), the round unchanged',
+    'try 2, merged the base (nemia refresh --base), the round unchanged',
     'nemia get runs says a merge, never a round',
   );
 

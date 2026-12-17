@@ -139,3 +139,17 @@ test('a queue that squashes is refused with its setting named, and nothing is qu
   assert.ok(r.written[0].message.includes('merge method'), r.written[0].message);
   assert.equal(enqueues(r.calls).length, 0);
 });
+
+test('a run’s pull request GitHub calls conflicting on a queued base is sent back to the implementer, not refused, twice at most', () => {
+  const w = world('clean');
+  const conflicting = { when: 'pr list', out: JSON.stringify([listed('r-1', w.runs['r-1'].tip, 'CONFLICTING', { number: 7 })]) };
+  const rules = [BASE_RULE, GREEN, conflicting, queueRead(7), enqueued(7)];
+  const r = pass([run(w, 'r-1', '00', TURNED)], rules);
+  assert.deepEqual(summary(r), [['r-1', 'landed', 'Unknown', 'SentBack']], r.err);
+  assert.deepEqual(r.asked.at(-1), ['refresh', 'r-1', '--base']);
+  assert.equal(enqueues(r.calls).length, 0, 'nothing is queued');
+
+  const bound = pass([run(w, 'r-1', '00', TURNED)], rules, { merges: 2 });
+  assert.deepEqual(summary(bound), [['r-1', 'landed', 'False', 'Conflicting']], bound.err);
+  assert.deepEqual(bound.written[0].unblock, 'person');
+});

@@ -18,7 +18,9 @@
  * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives <paths>
  * [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's workspace,
  * derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head: a conflict
- * only in those files costs the try nothing, and one outside them is written `False` as before. `--once` runs one pass and ends.
+ * only in those files costs the try nothing, and one outside them is written `False` as before. On the land step, which has no workspace,
+ * a conflicting pull request is sent back instead (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`,
+ * twice at most for a run, then `False` for a person. `--once` runs one pass and ends.
  *
  * **Level-triggered**: nothing is carried between passes. A condition already True or False for the try is left alone; a write equal to
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a
@@ -34,9 +36,9 @@
  *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
  * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a workspace; `person` where no
- * try mends it — the same on a step with none (the land step, a wait node), a merge left unfinished in the worktree, a refresh refused
- * for anything but a path left unmerged, a red merge already on the base; `recheck` where CI is due again — a re-run due that GitHub
- * refused, a merge commit cancelled whose base's tip is red.
+ * try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice first), a merge
+ * left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base; `recheck`
+ * where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.
@@ -63,6 +65,7 @@ import {
   toldOf,
   verdict,
 } from './ci-log.ts';
+import { SENT_BACK, forwarded, sentBack } from './send-back.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
@@ -90,7 +93,7 @@ type Pr = {
 type ServedStepCheck = {
   name: string;
   verdict: { result: string } | null;
-  condition?: { name: string; try: number; status: 'True' | 'False' | 'Unknown' | null; message: string | null };
+  condition?: { name: string; try: number; status: 'True' | 'False' | 'Unknown' | null; message: string | null; reason?: string | null };
 };
 
 /** A step of a served run, as far as the watcher reads one. */
@@ -123,7 +126,9 @@ const HOME = process.cwd();
 type Unblock = 'recheck' | 'retry' | 'person';
 
 /** What the watcher writes of a condition: its status and the words with it, and with a False who unblocks it. */
-type Written = { status: 'True' | 'Unknown'; message: string } | { status: 'False'; message: string; unblock: Unblock };
+type Written =
+  | { status: 'True' | 'Unknown'; message: string; reason?: string }
+  | { status: 'False'; message: string; unblock: Unblock; reason?: string };
 
 /**
  * Who unblocks a False that is the change's own on `step`: its session, tried again, where it has a workspace; a person where it has none
@@ -476,8 +481,11 @@ const pullsOf = (cwd: string, branch: string) =>
 /** The first twelve characters of a commit. */
 const short = (sha: string) => sha.slice(0, 12);
 
+/** Whether the condition is served Unknown for a conflict sent back to the implementer (`send-back.ts`): left alone until the try moves. */
+const sentBackIn = (served: ServedStepCheck) => served.condition?.status === 'Unknown' && served.condition.reason === SENT_BACK;
+
 /** What the watcher knows of a step it is asked about: the run, the step's try and its workspace's result branch. */
-type Asked = { id: string; step: ServedStep; tried: number; cwd: string; branch: string };
+type Asked = { id: string; step: ServedStep; tried: number; cwd: string; branch: string; repo: string | null };
 
 /**
  * The commit the run's result branch is at, as git reads it in the repository of `a.cwd`, for every step, the land step included: the
@@ -586,7 +594,7 @@ function readCi(a: Asked, pr: Pr, check: string, served: ServedStepCheck) {
  * head, done, and the condition's status and words where one is to be written.
  */
 function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolean, given: Given) {
-  if (decidedIn(served)) return undefined;
+  if (decidedIn(served) || sentBackIn(served)) return undefined;
   const prs = pullsOf(a.cwd, a.branch);
   const pr = standingOn(prs);
   const pull = pullOf(pr);
@@ -599,7 +607,11 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   if (pull === 'merged') return first === 'pass' ? { status: 'True' as const, message: `#${pr.number} is merged: ${pr.url}` } : undefined;
   if (first === 'nothing') return undefined;
   if (first === 'refresh') return refreshed(a, pr, given);
-  if (first === 'refuse') return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
+  if (first === 'refuse') {
+    if (a.step.workspace !== null) return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
+    forwarded(a.repo, pr.baseRefName);
+    return sentBack(a.id, a.step.name, [], { message: conflictSaid(pr, check), reason: 'Conflicting' });
+  }
   const read = readCi(a, pr, check, served);
   const act = headWrite({ ...base, ci: read.ci, red: read.red.red, stuck: read.stuck });
   const head = `\`${check}\` at ${short(pr.headRefOid)} of #${pr.number}`;
@@ -847,7 +859,8 @@ const folderOfRun = (r: ServedRun) =>
 /** Writes `written` as the condition `name` of the step's try, unless the api serves just that already. */
 function write(a: Asked, served: ServedStepCheck, name: string, written: Written) {
   const was = served.condition;
-  if (was?.status === written.status && (was.message ?? '') === written.message) return false;
+  if (was?.status === written.status && (was.message ?? '') === written.message && (was.reason ?? null) === (written.reason ?? null))
+    return false;
   const ran = run('nemia', [
     'condition',
     a.id,
@@ -860,6 +873,7 @@ function write(a: Asked, served: ServedStepCheck, name: string, written: Written
     '--try',
     String(a.tried),
     ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
+    ...(written.reason ? ['--reason', written.reason] : []),
   ]);
   if (ran.status !== 0) throw new Unread(`\`nemia condition ${a.id} ${a.step.name} ${name}\` failed: ${ran.err}`);
   process.stdout.write(`nemia ci-watch: ${a.id} ${a.step.name} ${name}: ${written.status} for try ${a.tried}\n`);
@@ -906,7 +920,7 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
         continue;
       }
       const tried = step.current?.try ?? waiting.condition?.try ?? 1;
-      settle({ id: served.metadata.name, step, tried, cwd, branch }, waiting, name, check, waits, given);
+      settle({ id: served.metadata.name, step, tried, cwd, branch, repo: served.spec?.repo ?? null }, waiting, name, check, waits, given);
     }
   }
 }

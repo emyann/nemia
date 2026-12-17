@@ -77,7 +77,7 @@ import { sessionTokenFor, stepToken } from '../token/token.store.ts';
 import { sendCards, type Due } from '../send/send.verb.ts';
 import { answerTables, fileScripts } from '../script/script.verb.ts';
 import { fileCommand, fileCommands } from '../command-node/command-node.verb.ts';
-import { isWaitNode, waitCheck, waitRecord } from '../wait-node/index.ts';
+import { isWaitNode, waitCheck, waitFiled, waitRecord } from '../wait-node/index.ts';
 import { isCommandNode } from '../command-node/index.ts';
 import {
   filedAt,
@@ -605,6 +605,7 @@ function roundSpec(
 export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: readonly string[]) {
   const checked: string[] = [];
   for (const name of names) {
+    if (!waitFiled(stepNamed(f, name), f.run.steps[name])) continue;
     if (!(yield* f.mayFile)) break;
     yield* fileCheck(f, name).pipe(forStep(f.run, stepNamed(f, name)));
     checked.push(name);

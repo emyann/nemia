@@ -72,6 +72,8 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
           call('watch', 'runs'),
           call('get', 'runs', null, null),
           call('update', 'runs', 'conditions'),
+          call('get', 'runs', 'steps'),
+          call('create', 'runs', 'refresh'),
         ],
       ] as const,
   ),
@@ -98,6 +100,10 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
 
   test('REFUSED: grace deletes a run, which no role of the team grants her', () => {
     assert.equal(grantOf(call('delete', 'runs'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: grace asks a run to merge its base, which only the programs are granted', () => {
+    assert.equal(grantOf(call('create', 'runs', 'refresh'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
   });
 
   test('REFUSED: an agent that holds the name of a program updates a run condition, which only the programs are granted', () => {

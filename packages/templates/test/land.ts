@@ -14,7 +14,10 @@ import { type Called, type Gh, type Rule, bareOrigin, ghIn, gitIn } from './orig
 /** The program. */
 const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts');
 
-/** The stub `nemia`: `get` answers the fixture of runs, any other call is recorded. */
+/**
+ * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
+ * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, and both are recorded as asked; any other call is a condition written.
+ */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
 const argv = process.argv.slice(2);
@@ -23,6 +26,17 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
   process.exit(1);
 } else if (argv[0] === 'get') {
   process.stdout.write(fs.readFileSync(process.env.NEMIA_RUNS, 'utf8'));
+} else if (argv[0] === 'step') {
+  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
+  const merges = Number(process.env.NEMIA_MERGES || 0);
+  const tries = Array.from({ length: merges }, (_, i) => ({ try: i + 1, cause: 'merge', current: false }));
+  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + 1, cause: null, current: true }] }));
+} else if (argv[0] === 'refresh') {
+  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
+  if (process.env.NEMIA_REFRESH_REFUSED) {
+    process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
+    process.exit(1);
+  }
 } else {
   fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
 }
@@ -50,6 +64,8 @@ export type Ran = {
     reason: string | null;
   }[];
   calls: Called[];
+  /** The calls the program made of `nemia step` and `nemia refresh`, as typed after `nemia`. */
+  asked: string[][];
 };
 
 /** A check of the land step that waits on the condition `name`, passed where the condition is served True. */
@@ -99,6 +115,10 @@ export type Flags = {
   localCheck?: string;
   parallel?: boolean;
   unreadable?: boolean;
+  /** How many tries of the land step a merge of the base already moved behind: the run was sent back that many times. */
+  merges?: number;
+  /** The words `nemia refresh` refuses with, where the stub is to refuse. */
+  refused?: string;
 };
 
 /** The base's merge queue as GitHub's GraphQL serves it for pull request `number`: `none` has no queue, or an entry or a removal. */
@@ -150,9 +170,11 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
   if (gh) gh.answers(asked);
   fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
   const log = path.join(bin, 'conditions.jsonl');
+  const askedLog = path.join(bin, 'asked.jsonl');
   const file = path.join(bin, 'runs.json');
   fs.writeFileSync(file, JSON.stringify({ items: runs }));
   fs.rmSync(log, { force: true });
+  fs.rmSync(askedLog, { force: true });
   const outside = fs.realpathSync(scratch('wf-land-cwd-'));
   const github = flags.github ?? true;
   const args = [
@@ -186,6 +208,9 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       GIT_COMMITTER_EMAIL: 't@t',
       NEMIA_RUNS: file,
       NEMIA_LOG: log,
+      NEMIA_ASKED: askedLog,
+      NEMIA_MERGES: String(flags.merges ?? 0),
+      ...(flags.refused ? { NEMIA_REFRESH_REFUSED: flags.refused } : {}),
       ...(flags.unreadable ? { NEMIA_UNREADABLE: '1' } : {}),
       ...stub.env(),
     },
@@ -206,7 +231,12 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       reason: argv.includes('--reason') ? at('--reason') : null,
     };
   });
-  return { code: ran.status, out: ran.stdout, err: ran.stderr, written, calls: stub.calls(), gh: stub } satisfies Ran & { gh: Gh };
+  const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(
+    (line) => JSON.parse(line) as string[],
+  );
+  return { code: ran.status, out: ran.stdout, err: ran.stderr, written, calls: stub.calls(), asked: toNemia, gh: stub } satisfies Ran & {
+    gh: Gh;
+  };
 }
 
 /** The calls of the stub `gh` that begin with `words`. */

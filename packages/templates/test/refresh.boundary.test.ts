@@ -34,6 +34,7 @@ import {
   stands,
   world,
 } from './land.ts';
+import { SEND_BACKS as SENT_BACKS } from '../sdlc/carried/land-write.ts';
 
 /** The run every fixture here lands, and the branch its result is on. */
 const RUN = 'r-1';
@@ -137,7 +138,7 @@ test('a clean merge the command changes nothing of is pushed: CI judges the tree
 
 test('REFUSED: a conflict outside the derived paths, a command that writes outside them, and one that fails; nothing pushed', () => {
   const other = world('other');
-  untouched(other, turn(other, given(commands(other).cut)));
+  untouched(other, turn(other, { ...given(commands(other).cut), merges: SENT_BACKS }));
   const outside = world('derived');
   untouched(outside, turn(outside, given(commands(outside).outside)));
   const fails = world('derived');
@@ -216,5 +217,24 @@ test('a factory that names no refresh still has the base merged in and pushed at
 
 test('REFUSED: a factory that names no refresh, a conflict in the file it would have derived; nothing pushed', () => {
   const w = world('derived');
-  untouched(w, turn(w, given('')));
+  untouched(w, turn(w, { ...given(''), merges: SENT_BACKS }));
+});
+
+test('a conflict outside the derived paths is sent back to the implementer, not refused: the merge asked, nothing pushed, the turn Unknown', () => {
+  const w = world('other');
+  const r = turn(w, given(commands(w).cut));
+  const said = written(r);
+  assert.deepEqual([said.status, said.reason, said.unblock], ['Unknown', 'SentBack', null]);
+  assert.ok(said.message.includes('other.txt'), 'it names the file that conflicts');
+  assert.deepEqual(r.asked.at(-1), ['refresh', RUN, '--base']);
+  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+  assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
+});
+
+test("a merge the verb refuses to ask is a person's: False, with the verb's words and the refusal's", () => {
+  const w = world('other');
+  const r = turn(w, { ...given(commands(w).cut), refused: 'it merges cleanly' });
+  const said = written(r);
+  assert.deepEqual([said.status, said.unblock], ['False', 'person']);
+  assert.ok(said.message.includes('it merges cleanly') && said.message.includes('nemia retry r-1 land --recheck'), said.message);
 });

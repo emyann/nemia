@@ -56,6 +56,17 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
  * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
  *
+ * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 10 lines in 4 files, each one whose
+ * subject is the words and not the refusal: `workflow.test.ts` keeps the sentence that names the workflows a folder holds (line
+ * 280), the sentence that says which key a node kind takes (`NODE_KEY_MEANINGS`, 461), the rows of `workflowFolder` told apart only
+ * by where they say they looked (762), the agent file's own line a refusal says, which its cause cannot (the cause stands on the
+ * step's `agent:` line, 790), the words a person reads, kept free of a date, a card or a version (910), and the three
+ * `rules.json` refusals of one cause at `skills` (952); `start-place.boundary.test.ts` keeps a place's own words passed through
+ * unchanged (135), as the runtime's kept lines are;
+ * `gap.test.ts`' helper (53) tells the gap's kinds apart by their words, since the gap's cause names no field and a later card gives
+ * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
+ * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
+ *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
  * the bound and cut of a quoted party's content (`remote-quotes.test.ts`); paths that must give one refusal, compared word for word
@@ -73,7 +84,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/adopt/adopt.verb.test.ts': 1,
   'packages/agent-orchestrator/src/archive/archive.test.ts': 2,
   'packages/agent-orchestrator/src/branches/merges.verb.test.ts': 1,
-  'packages/agent-orchestrator/src/check/check-policy.test.ts': 1,
   'packages/agent-orchestrator/src/cli/main.test.ts': 1,
   'packages/agent-orchestrator/src/command/command.test.ts': 2,
   'packages/agent-orchestrator/src/command/labels-selected.test.ts': 2,
@@ -81,7 +91,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/config/root.store.test.ts': 1,
   'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 7,
   'packages/agent-orchestrator/src/daemon/run-main.boundary.test.ts': 1,
-  'packages/agent-orchestrator/src/decide/decision.boundary.test.ts': 1,
   'packages/agent-orchestrator/src/disk/disk.store.test.ts': 1,
   'packages/agent-orchestrator/src/folder/folder.test.ts': 2,
   'packages/agent-orchestrator/src/folder/lookup.store.test.ts': 1,
@@ -107,45 +116,36 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/record/record.store.test.ts': 2,
   'packages/agent-orchestrator/src/rest/informer.verb.test.ts': 1,
   'packages/agent-orchestrator/src/rest/kept.test.ts': 1,
-  'packages/agent-orchestrator/src/route/route.test.ts': 1,
   'packages/agent-orchestrator/src/service/service.verb.test.ts': 2,
-  'packages/agent-orchestrator/src/start/context.test.ts': 3,
-  'packages/agent-orchestrator/src/start/start.verb.test.ts': 2,
   'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 5,
   'packages/agent-orchestrator/src/summary/reads.verb.test.ts': 1,
   'packages/agent-orchestrator/src/tick/working-set.test.ts': 1,
   'packages/agent-orchestrator/src/try/try.store.test.ts': 1,
   'packages/agent-orchestrator/src/views/viewed-once.test.ts': 1,
   'packages/agent-orchestrator/src/wait/wait.test.ts': 1,
-  'packages/agent-orchestrator/src/workflow/gap.test.ts': 2,
-  'packages/agent-orchestrator/src/workflow/step-file.test.ts': 1,
-  'packages/agent-orchestrator/src/workflow/validate.test.ts': 3,
-  'packages/agent-orchestrator/src/workflows/workflows.verb.test.ts': 7,
+  'packages/agent-orchestrator/src/workflow/gap.test.ts': 1,
   'packages/agent-orchestrator/test/after-elsewhere.boundary.test.ts': 2,
   'packages/agent-orchestrator/test/agent-session.test.ts': 2,
   'packages/agent-orchestrator/test/artifacts-git.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/auto-rules.test.ts': 1,
   'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
   'packages/agent-orchestrator/test/card-files.test.ts': 1,
-  'packages/agent-orchestrator/test/card-node.test.ts': 1,
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/closeouts.test.ts': 1,
   'packages/agent-orchestrator/test/database-schema.test.ts': 2,
   'packages/agent-orchestrator/test/faces.test.ts': 11,
-  'packages/agent-orchestrator/test/factory-start.test.ts': 3,
+  'packages/agent-orchestrator/test/factory-start.test.ts': 2,
   'packages/agent-orchestrator/test/filing-keys.test.ts': 1,
   'packages/agent-orchestrator/test/folder.boundary.test.ts': 5,
   'packages/agent-orchestrator/test/forget.test.ts': 4,
   'packages/agent-orchestrator/test/gate.test.ts': 4,
   'packages/agent-orchestrator/test/hold-git.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/hold.test.ts': 5,
-  'packages/agent-orchestrator/test/home-start.test.ts': 1,
   'packages/agent-orchestrator/test/mounts.test.ts': 4,
   'packages/agent-orchestrator/test/moved-commands.test.ts': 1,
   'packages/agent-orchestrator/test/nemia-keeper.test.ts': 5,
   'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/old-store.test.ts': 1,
-  'packages/agent-orchestrator/test/output-owners-start.test.ts': 1,
   'packages/agent-orchestrator/test/pass-reads.boundary.test.ts': 3,
   'packages/agent-orchestrator/test/pause.test.ts': 2,
   'packages/agent-orchestrator/test/pool.test.ts': 1,
@@ -168,13 +168,10 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/steered.test.ts': 1,
   'packages/agent-orchestrator/test/store-install.boundary.test.ts': 3,
   'packages/agent-orchestrator/test/store.test.ts': 2,
-  'packages/agent-orchestrator/test/take-start.test.ts': 1,
-  'packages/agent-orchestrator/test/tally-start.test.ts': 1,
   'packages/agent-orchestrator/test/test-place.test.ts': 1,
   'packages/agent-orchestrator/test/unasked.test.ts': 1,
   'packages/agent-orchestrator/test/waiting.test.ts': 3,
-  'packages/agent-orchestrator/test/workflow.test.ts': 13,
-  'packages/agent-orchestrator/test/write-workflow.test.ts': 3,
+  'packages/agent-orchestrator/test/workflow.test.ts': 6,
   'packages/agent-runtime/src/core/engine/bodies.test.ts': 1,
   'packages/agent-runtime/src/harness/mounts.test.ts': 1,
   'packages/agent-runtime/test/a2a-handler.test.ts': 1,

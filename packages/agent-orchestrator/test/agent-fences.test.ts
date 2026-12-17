@@ -64,6 +64,7 @@ import { scratch } from 'test-kit/scratch';
 import { promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/nemia.store.ts';
 import { admissionOf, agentClassOf, nemiaFence, widened } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
+import { ADMISSION_TABLE } from '../src/admission/table.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { MACHINE_VERBS } from 'objects';
@@ -1394,7 +1395,7 @@ function verdictOf(rules: Rules, command: string, admitted = true) {
   const parts = partsOfCall({ tool: 'Bash', command });
   const on = (list: readonly string[]) => (part: Call) => list.some((rule) => reaches(rule, part));
   if (parts.some(on(rules.deny))) return 'deny' as const satisfies Verdict;
-  const asked = admitted && admissionOf({ tool: 'Bash', input: { command }, cwd: '/' }, TABLE, waitOf) !== undefined;
+  const asked = admitted && admissionOf({ tool: 'Bash', input: { command }, cwd: '/' }, ADMISSION_TABLE, waitOf) !== undefined;
   if (asked || parts.some(on(rules.ask))) return 'ask' as const satisfies Verdict;
   return (parts.every(on(rules.allow)) ? ('allow' as const) : ('unmatched' as const)) satisfies Verdict;
 }
@@ -1497,6 +1498,9 @@ test('a write that reads under --dry-run is allowed whole by her fence, and her 
     ['nemia factory adopt f --template t --dry-run', 'allow'],
     ['nemia factory upgrade f --to 1.0.0 --template /srv/t-1.tgz --set github=true --set org=acme,core --dry-run', 'allow'],
     ['nemia factory upgrade f --to 1.0.0', 'ask'],
+    ['nemia apply -f x.yaml --dry-run', 'allow'],
+    ['nemia apply -f x.yaml -n f --no-trust --dry-run', 'allow'],
+    ['nemia apply -f x.yaml', 'ask'],
     ['nemia factory adopt f --template t --plan sha256:ab', 'ask'],
     ['nemia factory upgrade f --to 1.0.0 --template --dry-run', 'ask'],
     ['nemia factory upgrade f --to {1.0.0,--template} --dry-run', 'ask'],

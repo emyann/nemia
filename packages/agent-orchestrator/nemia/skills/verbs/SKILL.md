@@ -731,8 +731,10 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                line form, under the folders given or the store's own. --check: write
                                nothing, and exit 1 where a rewrite is due
                                CLI only: it rewrites files on the machine nemia runs on, folders a person names among them
-  nemia apply -f <file|-> [-n <namespace>]
-                               write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
+  nemia apply -f <file|-> [-n <namespace>] [--no-trust] [--dry-run]
+                               write the objects a file holds whole, each as the api serves its kind;
+                               --dry-run checks the file and writes nothing (nemia apply --help)
+                               reads with --dry-run; asked every time without it
                                each tool's words: tools.md#apply
                                on the port: apply
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]

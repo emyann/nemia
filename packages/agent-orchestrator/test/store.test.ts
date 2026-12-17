@@ -73,6 +73,7 @@ import { OWNER } from '../src/caller/caller.ts';
 import { Invalid, isRefusal, type Refusal } from '../src/refusal/refusal.ts';
 import * as views from '../src/views/views.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { refusedFor } from './assessed.ts';
 
 const ROOT = scratch('wf-store-');
 const WORKFLOW = path.join(ROOT, 'workflow');
@@ -494,18 +495,17 @@ const throughCheck = async (keys: string, phase: TaskPhase, exitCode?: number) =
 
 /** The asks waiting in a run's directory, by name. */
 const asksOf = (id: string) => askNames(ROOT, id).filter((f) => f.startsWith('retry-'));
-const refusedWith = (pattern: RegExp) => (err: Error & { exitCode?: number }) => err.exitCode === 2 && pattern.test(err.message);
-/**
- * What a verb refused with, once it has said it was a refusal — for a message to read more than one thing in, and to read something
- * out of.
- */
+/** A refusal of a run (`Conflict`, exit 2) whose first cause is `reason`, on `field`. */
+const refusedWith = (reason: string, field: string) => refusedFor('Conflict', reason, { kind: 'Run', field });
+/** What a verb refused with, once it has said it was a refusal: its cause's reason and field. */
 const refusal = async (p: Promise<unknown>) => {
   const err = await p.then(
     () => undefined,
-    (e: Error & { exitCode?: number }) => e,
+    (e: Error & { exitCode?: number; details?: { causes?: { reason: string; field?: string }[] } }) => e,
   );
-  assert.ok(err?.exitCode === 2, `expected a refusal, got ${err ? err.message : 'no error'}`);
-  return err.message;
+  assert.ok(err?.exitCode === 2, 'expected a refusal');
+  const [cause] = err.details?.causes ?? [];
+  return { reason: cause?.reason, field: cause?.field };
 };
 
 test('a pass that filed try 2 and died before writing the run down is adopted, never filed twice — and a run cancelled in that window stops it', async () => {
@@ -667,11 +667,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   await runWith(b.e, acceptRun(run.id, undefined, ENOUGH));
   const [accepted = ''] = askNames(ROOT, run.id).filter((name) => name.startsWith('accept-'));
   const early = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.match(
-    early,
-    /^review asked for round 4, and a person accepted its work as it stands at .*Nothing waiting on it has been filed yet, so to go round once more after all, take that acceptance back first — nemia approve \S+ review --off — then ask again: nemia retry \S+ review --round\.$/,
-    'before a tick has acted on it, taking the acceptance back is the way back into the loop: nothing was done on its strength',
-  );
+  assert.deepEqual(early, { reason: 'NotWaiting', field: 'steps[review]' }, 'before a tick has acted on it, taking the acceptance back is the way back into the loop: nothing was done on its strength');
 
   assert.deepEqual(
     (await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).filed,
@@ -679,12 +675,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
     'the tick files what waited, as if review had said `again: false`',
   );
   const late = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.match(
-    late,
-    /^review asked for round 4, and a person accepted its work as it stands at .* \(nemia approve\), so its loop is over on their word and there is nothing to go round again\. What waits on it has been filed: nemia get runs /,
-    'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back: the refusal says what there is',
-  );
-  assert.doesNotMatch(late, /take that acceptance back|--off/, 'and does not send them to take it back');
+  assert.deepEqual(late, { reason: 'HandedOn', field: 'steps[review]' }, 'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back');
 
   dropAsk(ROOT, run.id, accepted);
   assert.equal(
@@ -698,11 +689,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
     'which is the standing a round is filed from',
   );
   const anyway = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.match(
-    anyway,
-    /^docs waits on review and has already been filed \(running\), so a round would file implement again under a step that ran on its work, and take none of that back\./,
-  );
-  assert.match(anyway, /deleting that acceptance does not delete docs\. See where the run stands, and what there is to do: nemia decide /);
+  assert.deepEqual(anyway, { reason: 'HandedOn', field: 'steps[review]' });
   assert.deepEqual(roundAsksOf(run.id), [], 'and no ask is written');
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).looped, [], 'nor does a pass go round of its own accord');
 });
@@ -813,7 +800,6 @@ const aParent = async (
   return { run, wt, branch: runRecord(ROOT, run.id).steps.implement.branch! };
 };
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 test("REFUSED by name at shipped defaults: a file at an ask's name that is not an ask — `nemia retry` and `nemia retry --round` name it and say to take it back, never to wait for an ask no pass honours", async () => {
   const { run, e, filings } = await throughCheck('check: npm test', 'failed', 1);
@@ -823,12 +809,7 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).tried, [], 'and no pass honours it');
   await assert.rejects(
     runWith(e, retryRun(run.id, 'implement', { mode: 'continue' })),
-    refusedWith(
-      new RegExp(
-        `^try 2 of implement cannot be asked for: ${escaped(file)} is already there, and it is not an ask — it asks for no mode nemia retry knows \\(undefined\\)\\. ` +
-          `No tick honours it, and nemia get runs shows nothing asked, so waiting would be for ever\\. Take it back — nemia retry ${escaped(run.id)} implement --off, which sets it aside as it is — then ask again: nemia retry ${escaped(run.id)} implement\\.$`,
-      ),
-    ),
+    refusedWith('NotWaiting', 'steps[implement]'),
   );
   assert.equal(askText(ROOT, run.id, 'retry-implement-2'), '{}', 'not written over');
   assert.equal(filings.length, 2);
@@ -849,11 +830,7 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   plantAsk(ROOT, looping.id, 'round-review-2', '[]');
   await assert.rejects(
     runWith(b.e, roundRun(looping.id)),
-    refusedWith(
-      new RegExp(
-        `^round 2 of review's loop cannot be asked for: ${escaped(roundFile)} is already there, and it is not an ask — it is not an ask nemia retry --round wrote\\. .*Take it back — nemia retry ${escaped(looping.id)} review --round --off, which sets it aside as it is — then ask again: nemia retry ${escaped(looping.id)} review --round\\.$`,
-      ),
-    ),
+    refusedWith('NotWaiting', 'steps[review]'),
   );
   assert.equal(askText(ROOT, looping.id, 'round-review-2'), '[]');
 });

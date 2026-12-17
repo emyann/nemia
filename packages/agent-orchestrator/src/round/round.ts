@@ -203,7 +203,8 @@ type RoundCause =
   | 'FieldValueNotFound'
   | 'RunCancelled'
   | 'RunPruned'
-  | 'RunHeld';
+  | 'RunHeld'
+  | 'HandedOn';
 
 /**
  * Why a `--budget` cannot ride on `nemia retry <id> --round`, in words that say what to do instead — or null. Pure, and asked before
@@ -336,6 +337,8 @@ export function roundAsk(
       return no(
         `${filed.name} waits on ${looping.name} and has already been filed (${ownStatus(filed, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf)}), so a round would file ${looping.loop} again under a step that ran on its work, and take none of that back. ` +
           `What ended this loop was a person accepting the work as it stands (nemia approve); deleting that acceptance does not delete ${filed.name}. See where the run stands, and what there is to do: nemia decide ${run.id}.`,
+        'HandedOn',
+        `steps[${looping.name}]`,
       );
     if (over.length && budget === undefined)
       return no(
@@ -364,7 +367,11 @@ export function roundAsk(
       ? `${looping.name} asked for round ${now + 1}, and a person accepted its work as it stands at ${accepted.at}, with its findings open (nemia approve)`
       : `${looping.name} signed off without asking for another round (\`again: false\`)`;
     const overNow = `${ended}, so its loop is over${accepted ? ' on their word' : ''}`;
-    return no(`${overNow} and there is nothing to go round again. What waits on it has been filed: nemia get runs ${run.id}.`);
+    return no(
+      `${overNow} and there is nothing to go round again. What waits on it has been filed: nemia get runs ${run.id}.`,
+      'HandedOn',
+      `steps[${looping.name}]`,
+    );
   }
   return no(
     `round ${now} of ${looping.name}'s loop is still running, so there is nothing to go round again until it ends. Wait for it: nemia get runs ${run.id} (or stop the run: nemia cancel ${run.id}).`,

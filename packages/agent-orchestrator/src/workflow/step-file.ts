@@ -399,9 +399,9 @@ function agentStepRefusal(
   if (skills) for (const skill of agent.skills ?? []) skillAt(name, agent.name, skill, skills);
   if (own.skills === undefined || !step.skills) return;
   const unloadable = addedSkillsRefusal(name, agent, own.skills, step.skills, step);
-  if (unloadable !== undefined) refuse({ reason: 'FieldValueInvalid', message: unloadable });
+  if (unloadable !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'skills', message: unloadable });
   const added = composedRefusal(name, step.skills, undefined, step);
-  if (added !== undefined) refuse({ reason: 'FieldValueInvalid', message: added });
+  if (added !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'skills', message: added });
   const line = `${name}: \`skills: ${own.skills}\``;
   if (skills) for (const skill of step.skills) foundSkill(`${line} adds the skill \`${skill}\``, "this step's", skill, skills);
 }

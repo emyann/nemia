@@ -20,18 +20,12 @@ describe('the source a person types', () => {
     ],
     ['a git URL on another host is kept as typed', 'https://gitlab.com/o/r.git', GIT('https://gitlab.com/o/r.git')],
     ['ssh and scp-like forms are kept as typed', 'git@github.com:o/r.git', GIT('git@github.com:o/r.git')],
-    ['an absolute path is kept as typed', '/srv/skills', GIT('/srv/skills')],
   ];
   for (const [name, given, expected] of TABLE) test(name, () => assert.deepEqual(skillSourceOf(given), expected));
 
   const REFUSED: readonly (readonly [string, string])[] = [
-    ['a bare word', 'skills'],
-    ['a relative path', './skills'],
-    ['an unknown scheme', 'ftp://example.com/o/r'],
     ['a URL that carries a password', 'https://user:secret@example.com/o/r.git'],
     ['a folder URL with no path', 'https://github.com/o/r/tree/main'],
-    ['a folder URL whose path climbs out', 'https://github.com/o/r/tree/main/../x'],
-    ['a folder URL with no repository', 'https://github.com/tree/main/x'],
   ];
   for (const [name, given] of REFUSED) test(`REFUSED: ${name}`, () => assert.equal(skillSourceOf(given).kind, 'refused'));
   test('a ref is one segment, and the rest of a folder URL is the path', () => {

@@ -12,49 +12,43 @@ import type { Presence } from './presence.ts';
 
 /**
  * Each state of her session in the board's own word, as a card's tag says it (`CARD_WORDS`): the word, a sentence for its hover, the
- * hue its tag is drawn in, and whether the page offers a fresh session (`restart`). Total over the machine's states, so a state added
+ * hue its tag is drawn in. Total over the machine's states, so a state added
  * to it fails the board's typecheck until it is said here.
  */
-export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string; hue: Hue; restart: boolean }> = {
+export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string; hue: Hue }> = {
   resting: {
     word: 'resting',
-    title: 'No session of hers is open and nobody wants her: a message in her chat starts one.',
+    title: 'No session; a message starts one.',
     hue: 'grey',
-    restart: false,
   },
   due: {
     word: 'starting',
-    title: 'Wanted, and not filed yet: the keeper files her session at its next beat.',
+    title: 'Wanted; the keeper files it next beat.',
     hue: 'grey',
-    restart: false,
   },
   untrusted: {
     word: 'untrusted',
-    title: 'Wanted, but not filed: the keeper could not trust her folder.',
+    title: 'The keeper could not trust her folder.',
     hue: 'failure',
-    restart: false,
   },
   unkept: {
     word: 'stuck',
-    title: 'Wanted, but the keeper could not start her session. It tries again every few seconds.',
+    title: 'The keeper could not start her session; it retries.',
     hue: 'failure',
-    restart: false,
   },
-  filed: { word: 'starting', title: 'Filed: her session is starting.', hue: 'grey', restart: false },
-  kept: { word: 'working', title: 'Her session is open and the keeper keeps her.', hue: 'alive', restart: false },
-  talking: { word: 'talking', title: 'Her session is open for your conversation.', hue: 'alive', restart: false },
-  leaving: { word: 'stopping', title: 'The keeper put her session to rest, and it is not settled yet.', hue: 'grey', restart: false },
+  filed: { word: 'starting', title: 'Her session is starting.', hue: 'grey' },
+  kept: { word: 'working', title: 'Her session is open.', hue: 'alive' },
+  talking: { word: 'talking', title: 'Open for your conversation.', hue: 'alive' },
+  leaving: { word: 'stopping', title: 'Put to rest; not settled yet.', hue: 'grey' },
   stopped: {
     word: 'stopped',
-    title: 'Stopped from outside: your next message starts her again.',
+    title: 'Stopped from outside; a message starts her again.',
     hue: 'grey',
-    restart: true,
   },
 };
 
 /** What the page says while her open session runs an older definition than the one built into Nemia. */
-export const OUTDATED_WORDS =
-  'Her session runs an older definition than the one built into Nemia. The keeper restarts it with the new one, keeping your conversation, once nothing waits on her.';
+export const OUTDATED_WORDS = 'Outdated: restarts once nothing waits on her.';
 
 /** The roles a person binds her to, as the board says them: `edit` acts and asks, `admin` also answers under the rules she confirmed. */
 export const TURN_ON_ROLES = ['edit', 'admin'] as const satisfies readonly TurnOnRole[];
@@ -121,17 +115,16 @@ export const herLine = (bindings: readonly NemiaBinding[], presence: Pick<Presen
  * dollars in its own money words (`dollars`).
  */
 export const spendWords = ({ usd, measured, unmeasured }: Spend) =>
-  `Spent ${dollars(usd)} over ${measured} session${measured === 1 ? '' : 's'} ended${unmeasured ? `, ${unmeasured} not measured` : ''}; her open one counts once it ends.`;
+  `${dollars(usd)} over ${measured} ended session${measured === 1 ? '' : 's'}${unmeasured ? `, ${unmeasured} not measured` : ''}`;
 
 /** How a fact she keeps is pruned: by asking her, since her session alone writes her memory. */
-export const PRUNE_WORDS =
-  'She keeps these facts herself, and the board only reads them. To have her forget one, or correct it, ask her to in her session.';
+export const PRUNE_WORDS = 'Ask her to forget or correct one.';
 
 /**
  * The one line under her name in her chat's header, off what the api answers of her and where she is (`presence`): `Stuck`
  * while her session is not up and the api says why no message starts it, `Down` while it is not up and nothing says why (before the first
  * read, or her chat unread), `Resting` where one would, `Answering` while a turn is in progress, else
- * `Up: her session runs`, each followed by what her sessions cost where the api counted it. The cost is what her ended sessions cost, whole
+ * `Up`, each followed by what her sessions cost where the api counted it. The cost is what her ended sessions cost, whole
  * (`spendWords`, which the header carries as its title), never a day's: nothing the board reads counts a day of hers.
  * @param nemia What the api answers of her, or undefined while it is unread.
  * @param presence Where she is: down, answering, or with a message not sent.
@@ -141,7 +134,7 @@ export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presenc
   if (presence.down) return `${presence.cannotStart === null ? 'Down' : 'Stuck'}${spent}`;
   if (presence.resting) return `Resting${spent}`;
   if (presence.answering) return `Answering${spent}`;
-  return `Up: her session runs${spent}`;
+  return `Up${spent}`;
 }
 
 /**
@@ -156,11 +149,11 @@ export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presenc
  */
 export function composerWords(presence: Presence, asking = false, refused = false) {
   if (presence.notSent) return refused ? 'Send again, edit or discard the message above' : 'Waiting for the daemon';
-  if (presence.down) return 'Write now; she reads it when she is up';
-  if (presence.resting) return 'Write to her; your message wakes her';
+  if (presence.down) return 'Write now; she reads it later';
+  if (presence.resting) return 'Write to wake her';
   if (asking) return 'Or answer in your own words';
-  if (presence.answering) return 'She is answering. Write the next one, or stop her';
-  return 'Tell Nemia what to do, or ask';
+  if (presence.answering) return 'Write the next one, or stop her';
+  return 'Ask Nemia';
 }
 
 /**

@@ -15,7 +15,7 @@ import type { Caller } from '../../contracts/proposal-approval.contract.ts';
 import { thisProcess } from '../daemon/daemon.store.ts';
 import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/index.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
-import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
+import { asSent, currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
 import { objectWritten } from './write.verb.ts';
@@ -169,11 +169,12 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     return yield* door.read(factory, name);
   }
   const claimed = claim.success;
-  const before: ProposedObject[] = objects.flatMap(({ object, now }) =>
-    now.version === null
-      ? []
-      : [{ kind: object.kind, metadata: { name: object.metadata.name, resourceVersion: now.version }, spec: now.spec }],
-  );
+  const before: ProposedObject[] = [];
+  for (const { object, now } of objects) {
+    if (now.version === null) continue;
+    const spec = yield* asSent(place, factory, object.kind, object.metadata.name, now.spec, object.spec);
+    before.push({ kind: object.kind, metadata: { name: object.metadata.name, resourceVersion: now.version }, spec });
+  }
   const revisions: string[] = [];
   const written: string[] = [];
   for (const { object } of objects) {

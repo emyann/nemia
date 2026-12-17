@@ -16,12 +16,7 @@ export function ForgetToken() {
   return (
     <section data-forget-token className="flex flex-col gap-2">
       <h2 className="text-title-medium">This browser</h2>
-      <p className="text-body-medium text-on-surface-variant">
-        Nemia asks every browser for a token once, on its own machine as from beyond it, and this browser keeps it while you use it, until
-        thirty days after your last visit. Forget it to leave this browser sending none: the token itself stays the store's until it is
-        retired, on the Tokens tab or at its machine.
-      </p>
-      <div>
+      <div title="This browser stops sending it; the token stays valid.">
         <Button
           variant="outlined"
           icon={forget.isPending ? Pending : undefined}
@@ -29,7 +24,7 @@ export function ForgetToken() {
           isDisabled={forget.isPending}
           onPress={() => forget.mutate()}
         >
-          Forget this browser's token
+          Forget token
         </Button>
       </div>
       {forget.isError && (

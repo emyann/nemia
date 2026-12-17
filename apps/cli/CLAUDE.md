@@ -115,8 +115,9 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   A 403 `Forbidden` or a 401 `Unauthorized` of the api is its refusal in its words, exit 2, as `Invalid` is; a `Conflict` (a stale
   version) exits 1.
 - **A refusal is a `Refused` (`src/refused.ts`)**: its words name the command to type next and its `code` is the exit code, 2 for a
-  usage refusal; the bin prints the words and exits with the code. A test asserts the code and that a command is named, never the
-  sentence.
+  usage refusal; the bin prints the words and exits with the code. `reason` is the Status's where the api refused, else the client's own
+  (`CLIENT_REASONS`: `Timeout`, `Unserved`, `ReleaseDiffers`), else none. A test asserts the class, the exit code and `reason`, and
+  where the api refused its causes, never its words.
 - **A bin ends through `exited` (`src/exited.ts`)**, which exits with the code once stdout and stderr have drained: a bare
   `process.exit` drops what a pipe has not taken yet, past its 64 KiB (`apps/cli/test/pipe.test.ts`). `nemia watch` stopped by a
   signal answers its code to the bin rather than exiting itself.

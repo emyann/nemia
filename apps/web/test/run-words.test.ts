@@ -375,7 +375,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const step = {
       ...at.steps[0],
       spec,
-      current: { try: 1, round: 2, phase: 'running', reason: 'Running', outcome: null, verdict: null },
+      current: { try: 1, round: 2, phase: 'running', reason: 'Running', outcome: null, summary: null, verdict: null },
       budget: { usd: 12, said: '$12', of: '$2.40 of $12', over: false },
       spent: { usd: 2.4, measured: 1, unmeasured: 0, said: '$2.40' },
     } as const;

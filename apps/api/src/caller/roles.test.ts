@@ -126,6 +126,10 @@ const post = (url: string, body: unknown, token: string) =>
   app.request(url, { method: 'POST', headers: headersOf(token), body: JSON.stringify(body) });
 
 /** The status and the refusal word of `res`. */
+const put = (url: string, body: unknown, token: string) =>
+  app.request(url, { method: 'PUT', headers: headersOf(token), body: JSON.stringify(body) });
+
+/** The status and the refusal word of `res`. */
 const refusalOf = async (res: Response) => [
   res.status,
   res.status === 403
@@ -160,6 +164,14 @@ test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not h
     assert.deepEqual(await refusalOf(await post(url, {}, session)), [403, 'Ungranted'], verb);
     assert.notEqual((await post(`${url}?dryRun=All`, {}, session)).status, 403, `${verb} as a dry run`);
   }
+});
+
+test('the roles read a dry run of apply: a session is held on a write of a hire, and not on its ?dryRun=All', async () => {
+  const session = sessionToken('t-roles-apply-dry');
+  const url = '/api/namespaces/default/hires/step';
+  assert.deepEqual(await refusalOf(await put(url, { agent: 'x' }, session)), [403, 'Ungranted']);
+  const dry = await put(`${url}?dryRun=All`, { agent: 'x' }, session);
+  assert.notEqual(dry.status, 403, JSON.stringify(await dry.json()));
 });
 
 test('a token holding edit is granted an upgrade by its roles, held or not: only a role it lacks refuses it', async () => {

@@ -145,6 +145,7 @@ test('`nemia apply --help` is its own; `--local` is refused exit 2 by the route,
   const help = await store.nemia(['apply', '--help']);
   assert.equal(help.code, 0, help.err);
   assert.match(help.out, /^nemia apply -f/);
+  assert.match(help.out, /--dry-run/);
   const local = await store.nemia(['apply', '-f', '-', '--local']);
   assert.equal(local.code, 2, local.err);
   assert.match(local.err, /`nemia apply -f -`/);

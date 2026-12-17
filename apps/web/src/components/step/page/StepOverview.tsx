@@ -17,9 +17,9 @@ const LINK = cn('underline decoration-outline underline-offset-2 hover:decoratio
 const LAYERS = {
   instructions: ['Instructions', 'the agent'],
   custom: ['Custom instructions', 'you'],
-  folder: ["The folder's files", 'the session'],
-  factory: ["The factory's rules", 'the factory'],
-  policy: ["The step's policy", 'the step'],
+  folder: ['Folder files', 'the session'],
+  factory: ['Factory rules', 'the factory'],
+  policy: ['Policy', 'the step'],
 } as const satisfies Record<ToldLayer, readonly [string, string]>;
 
 /** What a failure policy rule says in words, whole: `exit 78 fails` for the codes that fail the step, or `any exit but 78 fails`. */
@@ -30,7 +30,7 @@ const failsOn = (rule: WorkflowStepPage['checks']['failurePolicy'][number]) =>
 function Told({ page }: { page: WorkflowStepPage }) {
   const textOf = (layer: ToldLayer) => (layer === 'policy' ? page.layers.policy : layer === 'folder' ? null : page.layers[layer]);
   return (
-    <Pane title="Told" note="A run is told these. The higher number wins.">
+    <Pane title="Told" note="Higher number wins.">
       <ol className="divide-y divide-outline-variant border-y border-outline-variant">
         {page.layerWords.map(({ layer, words }, i) => {
           const [name, owner] = LAYERS[layer];

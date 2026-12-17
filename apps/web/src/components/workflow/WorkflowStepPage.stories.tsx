@@ -49,7 +49,7 @@ export const Overview: Story = {
     await expect(canvasElement.querySelector('[data-check="ci"] [data-waits]'), 'ci waits on its condition').not.toBeNull();
     await expect(canvasElement.querySelector('[data-checks-policy]')?.textContent).toContain('retries 2');
     await expect(canvasElement.querySelector('[data-key="model"]')?.textContent).toContain('opus');
-    await userEvent.click(page.getByRole('button', { name: "Read The step's policy" }));
+    await userEvent.click(page.getByRole('button', { name: "Read Policy" }));
     const dialog = await within(document.body).findByRole('dialog');
     await expect(dialog.textContent).toContain('Say why.');
     await userEvent.keyboard('{Escape}');

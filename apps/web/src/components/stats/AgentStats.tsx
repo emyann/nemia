@@ -139,13 +139,12 @@ export function AgentStats({
       <Denials row={row} range={range} />
       <Skills row={row} range={range} />
       <div className="flex flex-col gap-2 bg-surface-container-high p-4">
-        <Body size="small" className="m-0 text-on-surface-variant">
-          Nemia proposes the narrowest permission for each blocked action, for you to accept or refuse.
-        </Body>
         <div className="flex flex-wrap items-center gap-3">
-          <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
-            Review access
-          </CutPress>
+          <span title="Nemia proposes the narrowest permissions.">
+            <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
+              Review access
+            </CutPress>
+          </span>
         </div>
       </div>
     </>

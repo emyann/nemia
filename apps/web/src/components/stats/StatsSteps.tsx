@@ -138,11 +138,6 @@ function StepsTable({
           </TableBody>
         </Table>
       </div>
-      <div className="border-t border-outline-variant px-4 py-3">
-        <Body size="small" className="m-0 text-on-surface-variant">
-          Select a step to see its checks, blocked actions and memory. A step run by several workflows is counted once, across them.
-        </Body>
-      </div>
     </CutFrame>
   );
 }
@@ -241,7 +236,7 @@ function Charts({ rows, range, days }: { rows: readonly StepRow[]; range: StatsR
         aside="grey: up to its peak · tick: what it asks"
         bars={memory.bars}
         axis={memory.axis}
-        empty={`No step's memory was measured ${RANGE_WORDS[range].now}.`}
+        empty={`No memory measured ${RANGE_WORDS[range].now}.`}
       />
     </div>
   );
@@ -250,7 +245,7 @@ function Charts({ rows, range, days }: { rows: readonly StepRow[]; range: StatsR
 /** What the tab draws while its read is out, in the shape of what is coming. */
 function StepsReading() {
   return (
-    <Reading label="Reading this factory's step stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading steps…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid min-w-0 gap-6">
         <Skeleton className="h-80" />
         <div className="grid grid-cols-1 gap-6 @3xl/stats:grid-cols-2">
@@ -267,12 +262,12 @@ function StepsReading() {
 function Head({ span, before }: { span: StatsTabProps['span']; before: { from: string; to: string } | null }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-      <Label size="medium" component="h2" className="m-0 uppercase">
+      <Label size="medium" component="h2" title="A step in several workflows counts once." className="m-0 uppercase">
         Steps
       </Label>
       <Body size="small" className="m-0 text-on-surface-variant">
-        a row per step and its agent · {dayWords(span.from)} to {dayWords(span.to)}
-        {before === null ? '' : ` against ${dayWords(before.from)} to ${dayWords(before.to)}`}
+        {dayWords(span.from)} – {dayWords(span.to)}
+        {before === null ? '' : ` vs ${dayWords(before.from)} – ${dayWords(before.to)}`}
       </Body>
     </div>
   );

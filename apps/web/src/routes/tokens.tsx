@@ -23,12 +23,9 @@ function TokensPage() {
   return (
     <article data-tokens-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Title size="large" component="h1">
+        <Title size="large" component="h1" title="For programs and operator sessions outside runs.">
           Tokens
         </Title>
-        <Body size="medium" component="p" className="text-on-surface-variant">
-          Tokens let a program or an operator's session reach this Nemia. Press one to see its details or retire it.
-        </Body>
       </header>
       {read.isError ? (
         <Refusal error={read.error} not="Not listed" />
@@ -36,7 +33,7 @@ function TokensPage() {
         <TokensReading />
       ) : read.data.tokens.length === 0 ? (
         <Body size="medium" component="p" data-tokens-none className="text-on-surface-variant">
-          No token is kept.
+          No tokens
         </Body>
       ) : (
         <TokenTable tokens={read.data.tokens} />

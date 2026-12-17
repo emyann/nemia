@@ -126,7 +126,7 @@ export const NoneLoaded: Story = {
   parameters: { at: '/factories/nemia/stats?tab=skills', msw: { handlers: statsSkillsHandlers(statsSkillsNone) } },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    await expect(within(canvasElement).getByText(/No skill was loaded/)).toBeInTheDocument();
+    await expect(within(canvasElement).getByText(/None loaded/)).toBeInTheDocument();
     await expect(canvasElement.querySelectorAll('[data-never-loaded] [data-cut-tag]')).toHaveLength(17);
   },
 };

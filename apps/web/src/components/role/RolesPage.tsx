@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, ReadingLines, SectionHead } from '@/components/look';
-import { Body, Title } from '@/components/ui/ds';
+import { Title } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { heldBindingOf, heldRoleOf, ungrantedOrder } from '@/lib/roles';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
@@ -118,13 +118,9 @@ export function RolesPage({ factory }: { factory?: string }) {
       <header className="flex flex-col gap-3">
         {factory !== undefined && <Trail levels={[...factoryLevel(factory), { name: 'Settings' }, { name: 'Roles' }]} />}
         <div className="flex flex-col gap-1">
-          <Title size="large" component="h1">
+          <Title size="large" component="h1" title="Only you write roles and bindings.">
             Roles
           </Title>
-          <Body size="medium" colorRole="on-surface-variant">
-            Who may do what{factory === undefined ? '' : ` in ${factory}`}. Roles and bindings are written by you alone: no agent may write
-            one.
-          </Body>
         </div>
       </header>
       <Section
@@ -134,7 +130,7 @@ export function RolesPage({ factory }: { factory?: string }) {
         tone="rest"
         error={read.roles.error}
         waiting={read.roles.waiting}
-        label="Reading the roles…"
+        label="Reading roles…"
       >
         <RoleRules roles={listed.roles} />
       </Section>
@@ -145,7 +141,7 @@ export function RolesPage({ factory }: { factory?: string }) {
         tone="rest"
         error={read.bindings.error}
         waiting={read.bindings.waiting}
-        label="Reading the bindings…"
+        label="Reading bindings…"
       >
         <RoleBindings bindings={listed.bindings} />
       </Section>
@@ -157,7 +153,7 @@ export function RolesPage({ factory }: { factory?: string }) {
         tone={read.rows.length === 0 ? 'rest' : 'yours'}
         error={read.callsError}
         waiting={read.callsWaiting}
-        label="Reading the noted calls…"
+        label="Reading calls…"
       >
         <UngrantedCalls rows={read.rows} roles={read.roles.items} bindings={read.bindings.items} atStore={factory === undefined} />
       </Section>

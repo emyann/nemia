@@ -45,7 +45,7 @@ export default {
       await expectVisible(row.getByText('in every factory', { exact: false }), 'saying, before the press, that the grant is store-wide');
       await settled(page);
       await photograph(page, path.join(OUT, `roles-offered-${await themeOf(page)}.png`), { fullPage: true });
-      await row.getByRole('button', { name: 'Grant in a new role' }).click();
+      await row.getByRole('button', { name: 'New role' }).click();
       await expectVisible(
         row.locator('[data-offer-granted]', { hasText: `Granted by ${AGENT}` }),
         'the call now read as granted by that role',

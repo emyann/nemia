@@ -132,7 +132,7 @@ export function AuditTable({ events, more, pending = false }: { events: readonly
 /** The record while it is read: the table's frame, its head's place and three rows. */
 export function AuditReading() {
   return (
-    <Reading label="Reading the audit log…">
+    <Reading label="Reading audit log…">
       <CutFrame size={24}>
         <div className="flex flex-col gap-px p-2">
           <Skeleton shape="rectangle" className="h-8" />

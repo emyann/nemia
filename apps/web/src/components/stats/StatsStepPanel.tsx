@@ -51,7 +51,7 @@ function Checks({ row }: { row: StepRow }) {
   const total = row.checks.passed + row.checks.refused + row.checks.unfinished;
   const several = row.workflows.length > 1;
   return (
-    <Section title="Checks" empty={row.checkRows.length === 0 && total === 0 ? 'This step runs no check.' : null}>
+    <Section title="Checks" empty={row.checkRows.length === 0 && total === 0 ? 'No checks' : null}>
       {row.checkRows.map((check) => (
         <Item key={`${check.workflow}/${check.check}`} name={several ? `${check.check} · ${check.workflow}` : check.check}>
           {check.medianMs === null ? '—' : durationWords(check.medianMs, 'second')} · fails {Math.round(check.refused * 100)}%
@@ -69,7 +69,7 @@ function Checks({ row }: { row: StepRow }) {
 /** The calls the step was refused most. */
 function Blocked({ row, range }: { row: StepRow; range: StatsRange }) {
   return (
-    <Section title="Most blocked" empty={row.denials.length === 0 ? `Nothing was blocked ${RANGE_WORDS[range].now}.` : null}>
+    <Section title="Most blocked" empty={row.denials.length === 0 ? `Nothing blocked ${RANGE_WORDS[range].now}.` : null}>
       {row.denials.map((denial) => (
         <Item key={denial.call} name={<span className="font-mono">{denial.call}</span>}>
           {denial.count} times, {denial.runs} runs
@@ -84,12 +84,12 @@ function Memory({ row }: { row: StepRow }) {
   const memory = row.memory;
   const asked = memory?.askedBytes ?? null;
   return (
-    <Section title="Memory" empty={memory === null ? 'No try ran a session of its own.' : null}>
+    <Section title="Memory" empty={memory === null ? 'No sessions' : null}>
       <Item name="Median try">{memory?.medianBytes == null ? '—' : memoryWord(memory.medianBytes)}</Item>
       <Item name="Peak">{memory?.maxBytes == null ? '—' : memoryWord(memory.maxBytes)}</Item>
       {memory !== null && asked !== null && <Item name="Asks">{memoryWord(asked)}</Item>}
       {memory !== null && asked !== null && (
-        <Item name="Over what it asks">
+        <Item name="Over its ask">
           {memory.aboveAsked} of {memory.measured} tries
         </Item>
       )}
@@ -101,7 +101,7 @@ function Memory({ row }: { row: StepRow }) {
 function askOf(row: StepRow) {
   const memory = row.memory;
   if (memory !== null && memory.aboveAsked > 0 && memory.askedBytes !== null) {
-    const said = `${memory.aboveAsked} of ${row.step}'s ${memory.measured} tries went over the ${memoryWord(memory.askedBytes)} they ask for.`;
+    const said = `${memory.aboveAsked} of ${memory.measured} tries went over ${memoryWord(memory.askedBytes)}.`;
     return { said, question: `${said} What should change?` };
   }
   const question = `What would make ${row.step} cheaper or faster?`;

@@ -8,7 +8,7 @@ import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { statsSearch } from '@/lib/routeLoads';
-import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { agentShownOf, editedOnOf } from '@/lib/statsAgents';
 import { AgentStats, type AgentRow } from './AgentStats';
 
@@ -16,10 +16,10 @@ import { AgentStats, type AgentRow } from './AgentStats';
 const perTry = (figure: number | null) => (figure === null ? '—' : figure.toFixed(2));
 
 /** One figure of a card: its label, the figure, and the same figure the window before. */
-function Figure({ label, figure, before, big }: { label: string; figure: string; before: string; big?: boolean }) {
+function Figure({ label, figure, before, big, hover }: { label: string; figure: string; before: string; big?: boolean; hover?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <Label size="small" component="span" className="uppercase text-on-surface-variant">
+      <Label size="small" component="span" {...(hover === undefined ? {} : { title: hover })} className="uppercase text-on-surface-variant">
         {label}
       </Label>
       {big === true ? (
@@ -77,6 +77,7 @@ function AgentCard({
             <Figure label="Spend" figure={dollars(row.costUsd)} before={said(before === null ? null : dollars(before.costUsd))} big />
             <Figure
               label="Blocked a try"
+              hover={BLOCKED_MEANS}
               figure={perTry(row.deniedPerTry)}
               before={said(before === null ? null : perTry(before.deniedPerTry))}
             />
@@ -180,7 +181,7 @@ function AgentGrid({
 /** What the tab draws while its read is out, in the shape of what is coming. */
 function AgentsReading() {
   return (
-    <Reading label="Reading this factory's agents…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading agents…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((at) => (
           <Skeleton key={at} className="h-44" />
@@ -230,12 +231,9 @@ export function StatsAgents({ factory, range, span, row }: StatsTabProps) {
           </Body>
         </div>
         {cards.length > 0 && <AgentGrid cards={cards} shown={shown} marks={data.marks} factory={factory} range={range} />}
-        <Body size="small" className="m-0 text-on-surface-variant">
-          A blocked action is a tool call the agent's permissions refused.
-        </Body>
         {unnamed > 0 && (
           <Body size="small" className="m-0 text-on-surface-variant">
-            {unnamed} {unnamed === 1 ? 'try' : 'tries'} of steps that name no agent are not counted here.
+            {unnamed} {unnamed === 1 ? 'try' : 'tries'} with no agent not shown.
           </Body>
         )}
         {cards.length === 0 && (

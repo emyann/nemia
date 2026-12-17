@@ -1,3 +1,0 @@
-apps/web/src/components/stats/StatsSkills.tsx#Reading this factory's skill stats…
-apps/web/src/components/stats/StatsSkills.tsx#Their descriptions add about {} tokens to every step's skill list. {}
-apps/web/src/components/stats/StatsSkills.tsx#the lines a skill says to keep, checked in each try

@@ -103,7 +103,7 @@ export function StatsSection({
           {read.isError ? (
             <ReadTrouble what={`this ${one}'s stats`} error={read.error} size="small" />
           ) : read.data === undefined ? (
-            <Reading label={`Reading this ${one}'s stats…`} className="flex flex-col gap-3">
+            <Reading label="Reading stats…" className="flex flex-col gap-3">
               <Skeleton className="h-16" />
               <Skeleton className="h-32" />
             </Reading>

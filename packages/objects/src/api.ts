@@ -25,6 +25,7 @@ import {
   BadRequest,
   Conflict,
   definitionErrors,
+  dryRunQuery,
   InternalError,
   Forbidden,
   Invalid,
@@ -197,11 +198,12 @@ class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(
   HttpApiEndpoint.put('put', '/api/subscriptions/:name', {
     params: subscriptionParams,
     payload: SubscriptionWrite,
+    query: { dryRun: dryRunQuery },
     success: Subscribed,
     error: [...objectErrors, InternalError],
   }).annotate(
     OpenApi.Description,
-    "Makes or rewrites a long-lived task's subscription to the feed under the name in the path: the lines its selectors and scope keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed, the subscription as written.",
+    "Makes or rewrites a long-lived task's subscription to the feed under the name in the path: the lines its selectors and scope keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed, the subscription as written. With ?dryRun=All every check runs and nothing is written: the answer is Subscribed as it would be, or the same refusal.",
   ),
   HttpApiEndpoint.delete('unsubscribe', '/api/subscriptions/:name', {
     params: subscriptionParams,

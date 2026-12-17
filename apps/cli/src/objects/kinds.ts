@@ -254,6 +254,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
         update: (a) => (c) =>
           c.cards.update({
             ...params(a),
+            query: {},
             payload: {
               metadata: {
                 ...(a.labels !== undefined ? { labels: a.labels } : {}),
@@ -486,6 +487,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
         c.subscriptions
           .put({
             params: { name: a.name },
+            query: {},
             payload: {
               task: spec.task,
               selectors: [...spec.selectors],

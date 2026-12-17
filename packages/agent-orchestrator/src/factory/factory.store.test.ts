@@ -229,6 +229,12 @@ describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an 
     });
 });
 
+/** The served object a refusal about the factory under test names. */
+const UNDER_TEST = { kind: 'Factory', name: 'pipao' };
+
+/** The step a hire or a fire names, as `<workflow>/<step>`. */
+const IMPLEMENT = 'build/implement';
+
 /** `pipao` attaching `build` and hiring `agora` into its review: the file's bytes, to compare. */
 const hiring = () => {
   pipao('build');
@@ -240,13 +246,13 @@ describe('REFUSED: `nemia apply -f hire.yaml -n <factory>` and `fire`, nothing w
   const rows: Array<[string, () => unknown, 'NotFound' | 'Conflict' | 'Invalid', { kind: string; name: string }]> = [
     [
       'a fire in no factory is NotFound',
-      () => fireAgentAt(ROOT, { factory: 'nope', step: 'build/implement' }),
+      () => fireAgentAt(ROOT, { factory: 'nope', step: IMPLEMENT }),
       'NotFound',
       { kind: 'Factory', name: 'nope' },
     ],
     [
       'a hire in a factory whose name is no slug is Invalid',
-      () => hireAgentAt(ROOT, { factory: 'Pipao', agent: 'ada', step: 'build/implement' }),
+      () => hireAgentAt(ROOT, { factory: 'Pipao', agent: 'ada', step: IMPLEMENT }),
       'Invalid',
       { kind: 'Factory', name: 'Pipao' },
     ],
@@ -261,9 +267,9 @@ describe('REFUSED: `nemia apply -f hire.yaml -n <factory>` and `fire`, nothing w
     ),
     [
       'a hire whose agent is no name is Invalid',
-      () => hireAgentAt(ROOT, { factory: 'pipao', agent: 'a/b', step: 'build/implement' }),
+      () => hireAgentAt(ROOT, { factory: 'pipao', agent: 'a/b', step: IMPLEMENT }),
       'Invalid',
-      { kind: 'Hire', name: 'build.implement' },
+      { kind: 'Hire', name: IMPLEMENT.replace('/', '.') },
     ],
   ];
   for (const [row, act, tag, about] of rows)
@@ -297,7 +303,7 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
       test(`${verb} of ${JSON.stringify(workflow)}, which is no workflow's name, is Invalid`, () => {
         pipao();
         const before = bytesOf('pipao');
-        assert.throws(() => change(workflow), refusedAbout('Invalid', { kind: 'Factory', name: 'pipao' }));
+        assert.throws(() => change(workflow), refusedAbout('Invalid', UNDER_TEST));
         assert.deepEqual(bytesOf('pipao'), before);
         assert.deepEqual(filed(), ['pipao']);
       });
@@ -305,12 +311,12 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
   test('a detach of a workflow it still hires into is Invalid, naming each fire; once fired, it detaches', () => {
     const repo = pipao('build', 'builder');
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'agora', step: 'build/review' });
-    hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: 'build/implement' });
+    hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: IMPLEMENT });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'otto', step: 'builder/x' });
     const before = bytesOf('pipao');
-    assert.throws(() => detached(ROOT, 'pipao', 'build'), refusedAbout('Invalid', { kind: 'Factory', name: 'pipao' }));
+    assert.throws(() => detached(ROOT, 'pipao', 'build'), refusedAbout('Invalid', UNDER_TEST));
     assert.deepEqual(bytesOf('pipao'), before);
-    fireAgentAt(ROOT, { factory: 'pipao', step: 'build/implement' });
+    fireAgentAt(ROOT, { factory: 'pipao', step: IMPLEMENT });
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/review' });
     detached(ROOT, 'pipao', 'build');
     assert.deepEqual(
@@ -424,8 +430,8 @@ describe('a factory file that does not read: listed with why, the others still l
       const acts =
         key === 'hires'
           ? [
-              () => hireAgentAt(ROOT, { factory: 'bent', agent: 'ada', step: 'build/implement' }),
-              () => fireAgentAt(ROOT, { factory: 'bent', step: 'build/implement' }),
+              () => hireAgentAt(ROOT, { factory: 'bent', agent: 'ada', step: IMPLEMENT }),
+              () => fireAgentAt(ROOT, { factory: 'bent', step: IMPLEMENT }),
             ]
           : [() => attachWorkflowAt(ROOT, { factory: 'bent', workflow: 'build' }), () => detached(ROOT, 'bent', 'build')];
       for (const act of acts) assert.throws(act, refusedAbout('Invalid', { kind: 'Factory', name: 'bent' }));

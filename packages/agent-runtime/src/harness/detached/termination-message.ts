@@ -1,6 +1,7 @@
 /**
  * A command's termination message, read as the kubelet reads a container's `terminationMessagePath`: once, when its process exits.
- * Imports node's `fs` alone, as the worker (`bin/ae-worker.ts`) that reads it does.
+ * Imports node's `fs` and the command harness's pure vocabulary (`../command/vocabulary.ts`, for the cap) alone, as the worker
+ * (`bin/ae-worker.ts`) that reads it does.
  */
 import fs from 'node:fs';
 import { TERMINATION_MESSAGE_BYTES } from '../command/vocabulary.ts';

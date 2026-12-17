@@ -25,7 +25,6 @@ import { headedLayers } from '../src/workflow/index.ts';
 import { briefBody, enabledSkillsOf, pluginOf, unrendered } from '../src/agents/agents.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM, teamCopy } from './team.ts';
-import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { aSkill } from './skill-walks.ts';
 import { SkillName } from '../src/agents/agents.model.ts';

@@ -570,10 +570,8 @@ export function LessonChip({ lesson }: { lesson: Lesson }) {
 
 /**
  * Land it, drop it, once more: each command on a line of its own with a button that copies it. The board runs none of them: what it
- * presses is an answer's, in the Answer section (`Offers`). With none, a run still in flight says they may come; a finished one, that
- * nothing is left to decide.
- * @param commands The commands the api offers on the run, in its order.
- * @param moving Whether the run is still in flight (`inFlight`), so commands may come yet.
+ * presses is an answer's, in the Answer section (`Offers`). With none, a run still `moving` (in flight, `inFlight`) says they may
+ * come; a finished one, that nothing is left to decide.
  */
 export function Commands({ commands, moving }: { commands: readonly DecideCommand[]; moving: boolean }) {
   return (

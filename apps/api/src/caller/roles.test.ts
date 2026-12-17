@@ -125,7 +125,7 @@ const headersOf = (token: string) => ({
 const post = (url: string, body: unknown, token: string) =>
   app.request(url, { method: 'POST', headers: headersOf(token), body: JSON.stringify(body) });
 
-/** The status and the refusal word of `res`. */
+/** A PUT of `body` to `url`, bearing `token`. */
 const put = (url: string, body: unknown, token: string) =>
   app.request(url, { method: 'PUT', headers: headersOf(token), body: JSON.stringify(body) });
 

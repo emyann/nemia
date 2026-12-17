@@ -207,3 +207,12 @@ describe('the namespaced writes, which always refuse, under ?dryRun=All', () => 
       assert.equal(takes(method, route), true, `${method} ${route}`);
   });
 });
+
+test('a new library workflow answers the workflow it would make, and writes nothing', async () => {
+  const before = snapshot();
+  const spec = { description: 'Tidy it.', nodes: [{ name: 'build', keys: { kind: 'step', place: 'folder' }, body: 'Build it.' }] };
+  const asked = await answered('PUT', dry('/api/workflows/dry-new'), { metadata: {}, spec });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.deepEqual(asked.body.spec, spec);
+  assert.deepEqual(snapshot(), before, 'a dry run writes nothing');
+});

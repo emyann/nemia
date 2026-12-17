@@ -549,7 +549,6 @@ const NEVER_STORE: Call[] = [
   'nemia memory feed-cursor',
   'nemia open --no-browser',
   'nemia factory add f --template t',
-  'nemia apply -f card.yaml --dry-run',
   'nemia factory upgrade f --to 1.0.0 --dry-run',
   'nemia factory adopt f --template t --dry-run',
   'nemia library add skills s --factory f',

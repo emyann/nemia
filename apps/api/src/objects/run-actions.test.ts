@@ -266,7 +266,7 @@ test('the routes the actions replace are gone: a write on /api/runs/:runId/… a
     const res = await send(method, address, method === 'DELETE' ? undefined : {});
     assert.equal(res.status, 404, `${method} ${address}`);
   }
-  const listed = (await (await app().request('/api/runs')).json()) as unknown;
+  const listed = await (await app().request('/api/runs')).json();
   assert.equal(Array.isArray(listed), false, 'no array');
   assert.equal((listed as { kind?: unknown }).kind, 'RunList');
 });

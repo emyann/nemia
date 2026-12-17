@@ -182,7 +182,7 @@ export const SucceededWithPieces: StoryObj = {
         outcome={<UpgradeOutcome upgrade={upgrade('succeeded', { exitCode: 0 })} running="v0.4.0" reload />}
         waitOn={
           <div className="flex flex-col gap-3">
-            <h3 className="text-title-small font-title-small">What new runs wait on</h3>
+            <h3 className="text-title-small font-title-small">Runs wait on</h3>
             <ReadinessList readiness={WAITS} onStart={none} />
           </div>
         }
@@ -269,5 +269,5 @@ export const Reading: StoryObj = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the server’s release…'),
+  play: saysReading('Reading release…'),
 };

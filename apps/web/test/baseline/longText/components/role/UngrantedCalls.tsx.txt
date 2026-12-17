@@ -1,4 +1,0 @@
-apps/web/src/components/role/UngrantedCalls.tsx#Grant in a new role
-apps/web/src/components/role/UngrantedCalls.tsx#Offered on {} 's roles
-apps/web/src/components/role/UngrantedCalls.tsx#Writes the ClusterRole and ClusterRoleBinding {}, store-wide: it grants the call in every factory, to {}.
-apps/web/src/components/role/UngrantedCalls.tsx#is already written: add the rule to it, or rename it.

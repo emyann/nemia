@@ -48,7 +48,7 @@ export const ReviewAccess: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));
     await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-      "In the factory acme, from 2026-12-05 to 2026-12-11: Which of implementer's blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.",
+      "In the factory acme, from 2026-12-05 to 2026-12-11: Propose the narrowest permissions for implementer's blocked actions.",
     );
   },
 };
@@ -59,7 +59,7 @@ export const AllowCd: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Allow cd' }));
     await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-      'In the factory acme, from 2026-12-05 to 2026-12-11: Should implementer be allowed cd in build? Propose the narrowest permission, or say why the block should stay.',
+      'In the factory acme, from 2026-12-05 to 2026-12-11: Should implementer be allowed cd in build? Propose the narrowest permission.',
     );
   },
 };
@@ -88,7 +88,7 @@ export const ReviewAccessBareCall: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));
     await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-      'In the factory acme, from 2026-12-05 to 2026-12-11: implementer was blocked from Bash in build again and again. Propose the narrowest permission for it, or say why the block should stay.',
+      'In the factory acme, from 2026-12-05 to 2026-12-11: implementer is often blocked from Bash in build. Narrowest permission?',
     );
   },
 };

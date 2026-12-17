@@ -165,8 +165,7 @@ export default {
       await idle(page);
       await expectCount(page.locator('[data-tokens-page] [data-new-token]'), 0, 'the page holds no form');
       await expectCount(page.locator('[data-tokens-page] [data-token-retire]'), 0, 'the table holds no Retire');
-      const lead = (await page.locator('[data-tokens-page] header p').textContent()) ?? '';
-      if (lead.includes('Retire one here')) throw new Refused('the lead line still says Retire one here');
+      await expectCount(page.locator('[data-tokens-page] header p'), 0, 'the title has no lead line');
       await rowSays(page, SEAT_TOKEN, ['owner', 'admin']);
       await rowSays(page, RETIRED, ['owner', 'admin']);
       await rowSays(page, OTHER.name, [OTHER.user, 'none']);

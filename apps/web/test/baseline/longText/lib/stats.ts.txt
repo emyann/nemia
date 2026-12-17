@@ -1,3 +1,0 @@
-apps/web/src/lib/stats.ts#Should {} be allowed {}{}? Propose the narrowest permission, or say why the block should stay.
-apps/web/src/lib/stats.ts#Which of {}'s blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.
-apps/web/src/lib/stats.ts#{} was blocked from {}{} again and again. Propose the narrowest permission for it, or say why the block should stay.

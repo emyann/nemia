@@ -78,7 +78,7 @@ export const NotOffered: Story = {
   args: { skill: 'no-such-skill' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByText("Not offered to this factory's steps this week.")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(canvas.getByText('Not offered this week.')).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByRole('radiogroup', { name: 'Range' })).toBeVisible();
   },
 };

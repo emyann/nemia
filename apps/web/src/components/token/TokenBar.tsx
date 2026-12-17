@@ -30,8 +30,7 @@ function ConfirmRetire({
   return (
     <div data-token-confirm={name} role="group" aria-label="Confirm" className="flex flex-col gap-2 border-l-2 border-yours pl-3">
       <Body size="medium" component="p" className="break-words text-on-surface">
-        Retire {name}? Every browser, agent or program that presents it is refused from then on, this browser too where it is the one it
-        keeps. It cannot be taken back: create another with Create token.
+        Retire {name}? Anything using it is refused, for good.
       </Body>
       <div className="flex flex-wrap items-center gap-2">
         <CutPress pending={pending} data-token-confirm-press isDisabled={pending} onPress={onConfirm}>
@@ -145,14 +144,14 @@ export function TokenBar({ name }: { name: string }) {
       {read.isError ? (
         <Refusal error={read.error} not="Not listed" />
       ) : !read.data ? (
-        <Reading label="Reading the token…">
+        <Reading label="Reading token…">
           <ReadingLines widths={['w-40', 'w-48', 'w-36']} className="gap-1.5" />
         </Reading>
       ) : token ? (
         <Shown token={token} />
       ) : (
         <Body size="medium" component="p" data-token-gone className="text-on-surface-variant">
-          No token named {name} is kept.
+          No token named {name}.
         </Body>
       )}
     </BarPanel>

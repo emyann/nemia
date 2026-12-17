@@ -155,7 +155,7 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
 /** The tokens while they are read: the table's frame, its head's place and three rows. */
 export function TokensReading() {
   return (
-    <Reading label="Reading the tokens…">
+    <Reading label="Reading tokens…">
       <CutFrame size={24}>
         <div className="flex flex-col gap-px p-2">
           <Skeleton shape="rectangle" className="h-8" />

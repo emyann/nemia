@@ -106,5 +106,5 @@ export const Reading: Story = {
       <TokensReading />
     </div>
   ),
-  play: saysReading('Reading the tokens…'),
+  play: saysReading('Reading tokens…'),
 };

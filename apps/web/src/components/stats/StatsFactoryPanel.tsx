@@ -5,7 +5,7 @@ import { CutFrame, CutPress, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { dayWords } from '@/lib/instant';
-import { changeOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { changeOf, changeWords, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { QuotaMeter } from './StatsShared';
 
 /** The changes of each day, newest first: the agents and steps named, then the skills. */
@@ -26,12 +26,8 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
   const cost = data.range.costPerRun;
   const before = data.previous?.costPerRun ?? null;
   const change = changeOf(cost === null ? null : Math.round(cost * 100), before === null ? null : Math.round(before * 100));
-  const clause =
-    change.kind === 'times'
-      ? `, each costing ${(change.tenths / 10).toFixed(1)}× as much as ${RANGE_WORDS[range].before}`
-      : change.kind === 'percent' && change.percent !== 0
-        ? `, each costing ${Math.abs(change.percent)}% ${change.percent > 0 ? 'more' : 'less'} than ${RANGE_WORDS[range].before}`
-        : '';
+  const words = change.kind === 'percent' && change.percent === 0 ? null : changeWords(change);
+  const clause = words === null ? '' : `; cost per run ${words} vs ${RANGE_WORDS[range].before}`;
   return `${data.range.runs} runs finished${clause}.`;
 }
 
@@ -76,7 +72,7 @@ function Summary({ factory, data, range, span }: { factory: string; data: Overvi
         Your {RANGE_WORDS[range].noun}, summarized
       </Title>
       <Body size="small" className="m-0 text-on-surface-variant">
-        {summaryOf(data, range)} Ask Nemia what changed and what to fix first.
+        {summaryOf(data, range)}
       </Body>
       <div className="flex flex-wrap items-center gap-3">
         <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: 'What changed, and what should I fix first?' })}>

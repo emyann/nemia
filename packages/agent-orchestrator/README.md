@@ -2471,7 +2471,7 @@ closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs 
 (decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. The runtime keeps the
 first 4096 bytes of an answer (`TERMINATION_MESSAGE_BYTES`) and says nothing of a cut, so an answer stays well under them, never a
 list that grows with the work: one that fills them is cut, and `nemia get runs` notes it beside `unsigned` with the cap and the bytes
-kept (`answerCut`). A try runs the whole line again, so a line that commits or pushes finds the work an earlier try did, and answers from it. It takes `retries:`
+kept (`answerCut`). Its closeout's summary, the one line its step's row shows, is the `summary` string its answer gives; without one, it is `exit <code>: <last line it printed>` (stdout on exit 0, stderr on a failure, the other stream where that is silent), and a failed one's line is the step's note. A try runs the whole line again, so a line that commits or pushes finds the work an earlier try did, and answers from it. It takes `retries:`
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a
 check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instruction). It acts as the agent it names, under a token
 bound to its try, and load refuses one that names none.

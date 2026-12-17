@@ -21,6 +21,7 @@ import type { Run } from '../record/record.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import { type CheckStderr, checksOf, decidingCheck, refusedStderr, severalChecks, type StepCheck } from '../resource/checks.verb.ts';
+import { commandPrinted, type CommandPrintedRead } from '../command-node/command-node.verb.ts';
 import { attemptsIn, closeoutIn, type StepTry, triesOf, unreadableIn } from '../resource/tries.verb.ts';
 
 /**
@@ -49,6 +50,8 @@ export type StepsReading = Judgement & {
   readonly source: readonly StepSpec[] | null;
   readonly checks: ReadonlyMap<string, readonly StepCheck[]>;
   readonly stderr: CheckStderr;
+  /** What each ended command try printed last, by its task (`commandPrinted`): empty where the read is a list's. */
+  readonly printed: CommandPrintedRead;
   /** The store's real releases folder, which a step's attempt is placed under to say the release it ran on (`realReleasesDir`). */
   readonly releases: string;
   /**
@@ -73,7 +76,9 @@ export const stepsReading = Effect.fnUntraced(function* (run: Run) {
   const home = yield* StoreRoot;
   const folder = yield* workflowsOf(run, home);
   const { one, git } = yield* judgedOn(e, home, run);
-  return yield* stepsReadingOf(e, home, run, one, folder, git);
+  const printed =
+    'unjudged' in one ? undefined : yield* Effect.promise(() => commandPrinted(e, run, one.judgement.steps, one.judgement.views));
+  return yield* stepsReadingOf(e, home, run, one, folder, git, printed);
 });
 
 /**
@@ -87,13 +92,14 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
   one: JudgedOrWhy,
   folder: FolderRead,
   git: BranchReader,
+  printed: CommandPrintedRead = new Map(),
 ) {
   if ('unjudged' in one) return { unjudged: one.unjudged, saidBy: one.saidBy, steps: one.steps };
   const { judgement } = one;
   const stderr = yield* Effect.promise(() => refusedStderr(e, run, judgement.views));
   const checks = yield* Effect.promise(() => checksOf(e, run, judgement.steps, judgement.views, stderr));
   const source = run.stepsFiles !== undefined || folder.steps !== null ? judgement.steps : null;
-  const at: StepsReading = { ...judgement, run, e, home, folder, source, checks, stderr, releases: realReleasesDir(home), git };
+  const at: StepsReading = { ...judgement, run, e, home, folder, source, checks, stderr, printed, releases: realReleasesDir(home), git };
   return at;
 });
 
@@ -101,8 +107,9 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
  * Whether a read of `at` failed where it would read again: a refused check's stream the engine did not give (`unreadable`). What is built
  * on such a read is served once and never kept, since the run's inputs may not move until it reads.
  */
-export const readFailed = ({ checks, stderr }: StepsReading) =>
+export const readFailed = ({ checks, stderr, printed }: StepsReading) =>
   [...stderr.values()].some((said) => typeof said === 'string') ||
+  [...printed.values()].some((said) => typeof said === 'string') ||
   [...checks.values()].some((list) => list.some((check) => check.refused?.unreadable != null));
 
 /**
@@ -145,14 +152,14 @@ export const raiseReads = (run: Run, views: Views, steps: readonly StepSpec[]) =
  * @param home The store's root.
  * @param name The step's name.
  */
-export const currentOf = (home: string, { run, source, steps, views, judged, checks, releases }: StepsReading, name: string) => {
+export const currentOf = (home: string, { run, source, steps, views, judged, checks, printed, releases }: StepsReading, name: string) => {
   const taskId = run.steps[name]?.taskId ?? null;
   const step = source?.find((s) => s.name === name);
   return {
     ...stepSaid(judged, name),
     check: decidingCheck(checks.get(name) ?? []),
     ...severalChecks(checks.get(name) ?? []),
-    closeout: closeoutIn(home, run, name, step ?? bare(name), taskId, views, steps),
+    closeout: closeoutIn(home, run, name, step ?? bare(name), taskId, views, steps, printed),
     unreadable: unreadableIn(taskId, views),
     attempts: attemptsIn(taskId, views, releases),
   };
@@ -166,4 +173,15 @@ export const currentOf = (home: string, { run, source, steps, views, judged, che
  * @param current The step's current try as judged, `currentOf`'s where none is given.
  */
 export const triesIn = (home: string, at: StepsReading, name: string, current = currentOf(home, at, name)) =>
-  triesOf(home, at.run, name, at.steps, at.views, current, at.judged.answers, at.stderr, at.releases) satisfies StepTry[] as StepTry[];
+  triesOf(
+    home,
+    at.run,
+    name,
+    at.steps,
+    at.views,
+    current,
+    at.judged.answers,
+    at.stderr,
+    at.printed,
+    at.releases,
+  ) satisfies StepTry[] as StepTry[];

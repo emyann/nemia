@@ -21,6 +21,8 @@ export type CommandLine =
 const said = (line: string | undefined): line is string => line !== undefined && line !== '';
 
 const commandSaidSpec = spec<(exit: number, own: string | undefined, printed: CommandPrinted) => CommandLine>({
+  /** The exit is a whole number: NaN is no exit code, and equals nothing, itself included. */
+  requires: ({ input: [exit] }) => Number.isInteger(exit),
   ensures: {
     ownWordsWin: {
       description: 'Where its answer gives its own words, they are the line, whatever it exited with or printed',

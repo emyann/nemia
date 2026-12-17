@@ -32,6 +32,10 @@ import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import type { SpendOf } from '../status/status.ts';
 import { filedOwed } from '../pinned/pinned.ts';
 import type { Closeout } from '../closeout/index.ts';
+import { attemptVerdict } from '../check/index.ts';
+import { commandSaid, commandSignedOff, commandWords, isCommandNode } from '../command-node/index.ts';
+import type { CommandPrintedRead } from '../command-node/command-node.verb.ts';
+import { commandAnswer } from '../script/script.store.ts';
 import { artifactOf, valueOf, workFolderOf, type StepArtifact, type StepValue } from './files.store.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
 import type { Actor, FieldShape, Outcome } from 'objects';
@@ -207,6 +211,7 @@ const attemptsOn = (state: TaskView['state'] | undefined, turn?: number) =>
  * @param taskId The try's task, or null where it has none.
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The run's steps, which a closeout's refusals are judged against.
+ * @param printed What each ended command try printed last (`commandPrinted`), which a command's summary says where its answer gives none.
  * @param turn The turn of its task the try was, the task's current one where absent.
  */
 export function closeoutIn(
@@ -217,10 +222,10 @@ export function closeoutIn(
   taskId: string | null,
   views: Views,
   steps: readonly StepSpec[],
+  printed: CommandPrintedRead,
   turn?: number,
 ) {
-  const said = taskId ? attemptsOn(views.get(taskId)?.state, turn).at(-1)?.closeout : undefined;
-  const c = said === undefined ? undefined : parseCloseout(said);
+  const { said, c } = signedOffIn(step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed);
   if (!c || 'error' in c) return null;
   const fields = outputFields(step).filter((field) => field !== LOOP_REPLIES);
   const { given, missing: lacked } = declaredOutput(step, c, fields);
@@ -246,6 +251,47 @@ export function closeoutIn(
     questions: askedQuestions(step, c),
     raw: said,
   } satisfies StepCloseout | null;
+}
+
+/**
+ * What a try's last attempt said, as the statement the engine recorded and the closeout read off it: a session's own, or, for a
+ * command node, the one its exit and answer sign (`commandSignedOff`) off its answer's text.
+ * @param step The step's spec.
+ * @param taskId The try's task, or null where it has none.
+ * @param attempt The try's last attempt on its turn.
+ * @param printed What each ended command try printed last (`commandPrinted`).
+ */
+function signedOffIn(step: StepSpec, taskId: string | null, attempt: ReturnType<typeof lastAttempt>, printed: CommandPrintedRead) {
+  if (!isCommandNode(step)) {
+    const said = attempt?.closeout;
+    return { said, c: said === undefined ? undefined : parseCloseout(said) };
+  }
+  const c = taskId ? commandSignedOff(taskId, attempt, commandAnswer(step), printedOf(printed, taskId)) : undefined;
+  return { said: attempt?.terminationMessage ?? null, c };
+}
+
+const lastAttempt = (state: TaskView['state'] | undefined, turn?: number) => attemptsOn(state, turn).at(-1);
+
+/** What a command try printed last, where it was read: undefined for a task not read, and for one whose streams could not be. */
+const printedOf = (printed: CommandPrintedRead, taskId: string) => {
+  const read = printed.get(taskId);
+  return typeof read === 'string' ? undefined : read;
+};
+
+/**
+ * The line a command step's try that ended non-zero said — its exit and the last line it printed on stderr — which signs no closeout and so
+ * is served as the step's `lastLine`. Null for a step that is no command node, or whose try has not ended in a non-zero exit.
+ * @param step The step's spec.
+ * @param taskId The current try's task, or null where it has none.
+ * @param views The engine's views of the run's tasks, by task id.
+ * @param printed What each ended command try printed last (`commandPrinted`).
+ */
+export function commandWordsIn(step: StepSpec, taskId: string | null, views: Views, printed: CommandPrintedRead) {
+  if (!isCommandNode(step) || !taskId) return null;
+  const exit = attemptVerdict(attemptsOn(views.get(taskId)?.state).at(-1));
+  if (typeof exit !== 'number' || exit === 0) return null;
+  const own = undefined;
+  return commandWords(commandSaid(exit, own, printedOf(printed, taskId) ?? { stdout: undefined, stderr: undefined }));
 }
 
 /** The shape of each of `fields` its step's output marked (`StepOutput.shapes`), as a closeout serves it: none where it marked none. */
@@ -306,6 +352,7 @@ export const turnOfTry = (before: readonly EarlierTry[], at: EarlierTry) =>
  * @param current What the step already has of its current try.
  * @param answers What people said to the run's tries (the answers the Run door keeps).
  * @param stderr What each refused check printed on stderr, by its task (`refusedStderr`).
+ * @param printed What each ended command try printed last (`commandPrinted`).
  * @param releases The store's real releases folder.
  */
 export function triesOf(
@@ -319,6 +366,7 @@ export function triesOf(
   },
   answers: readonly RetryAsk[],
   stderr: CheckStderr,
+  printed: CommandPrintedRead,
   releases: string,
 ) {
   const { verdict: _stepVerdict, ...now } = current;
@@ -357,7 +405,7 @@ export function triesOf(
           attempts: attemptsIn(t.taskId, views, releases, turnAt(t, i)),
           check: decidingCheck(checksIn(step, t.check, views, stderr)),
           ...severalChecks(checksIn(step, t.check, views, stderr)),
-          closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, turnAt(t, i)),
+          closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, printed, turnAt(t, i)),
           unreadable: unreadableIn(t.taskId, views, turnAt(t, i)),
           answer: answerAt(i + 1),
           ...answeredBy(i + 1),

@@ -26,6 +26,7 @@ import { Effect } from 'effect';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
 import { story } from './story.ts';
+import { refusedFor } from './assessed.ts';
 
 import { engine, tickRun, runWith as runEngine } from '../src/runner.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -282,7 +283,7 @@ describe(
             () => assert.fail('a pass under a ceiling that does not read resolved'),
             (x: unknown) => x as Error,
           );
-          assert.match(err.message, /^WF_MAX_CONCURRENT=abc is not a count from 1/);
+          refusedFor('Invalid', 'FieldValueInvalid', { field: 'env.WF_MAX_CONCURRENT' })(err);
           for (let i = 0; i < 2; i++) await Effect.runPromise(refused.tick());
           assert.equal(
             (await Effect.runPromise(refused.view('r1'))).admission,

@@ -15,6 +15,7 @@ import { teamCopy } from './team.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runGiven } from './placed.ts';
 import { startRun } from '../src/runner.ts';
+import { codesOf } from './assessed.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -43,22 +44,28 @@ const filesOf = (dir: string) =>
       .map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]),
   );
 
-/** The refusal `fn` throws, by its message. */
+/** A refusal by its class, exit code and each cause's reason and field. */
+const reasons = (err: unknown) => {
+  const { tag, exitCode, details } = codesOf(err);
+  return { tag, exitCode, causes: details?.causes?.map((c) => [c.reason, c.field]) };
+};
+
+/** The refusal `fn` throws, by its codes. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
-    return (err as Error).message;
+    return reasons(err);
   }
   return assert.fail('not refused');
 }
 
-/** The refusal the program `ran` is rejected with, by its message. */
+/** The refusal the program `ran` is rejected with, by its codes. */
 async function rejection(ran: () => Promise<unknown>) {
   try {
     await ran();
   } catch (err) {
-    return (err as Error).message;
+    return reasons(err);
   }
   return assert.fail('not refused');
 }
@@ -138,8 +145,11 @@ test('REFUSED at a start and at the load: a skill named with its folder whose fo
   fs.renameSync(nested(repo, 'apps/x', 'kit-build'), nested(repo, 'apps/x', 'kit-built'));
   const before = runsNow();
   const said = refusal(() => loadWorkflows(dev, { repo }));
-  assert.ok(said.includes('`apps/x:kit-build`'), said);
-  assert.ok(said.includes(nested(repo, 'apps/x', 'kit-build')), said);
+  assert.deepEqual(said, { tag: 'Invalid', exitCode: 2, causes: [
+      ['FieldValueInvalid', 'steps[implement].skills'],
+      ['FieldValueInvalid', 'steps[review].skills'],
+    ],
+  });
   assert.equal(await rejection(() => runPlaced(startRun({ brief: 'change the board', repo, workflowDir: dev }))), said);
   assert.deepEqual(runsNow(), before);
 });

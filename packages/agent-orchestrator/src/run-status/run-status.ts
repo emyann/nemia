@@ -141,7 +141,8 @@ export const fingerprintOf = (compared: string) => createHash('sha256').update(c
 
 /**
  * The status a record serves. The run read alone takes its `wallMs` and `clock` from it. A plain list leaves the
- * frame's seven parts off (`asOf` undefined); a list asked by state lays them, a going run's wall time and clock laid to `asOf` (`clockNow`), every other as the pass measured it.
+ * frame's seven parts off (`asOf` undefined); a list asked by state lays them, a going run's wall time and clock
+ * laid to `asOf` (`clockNow`), every other as the pass measured it.
  * @param record The run's observed status.
  * @param asOf The instant the list or the run read alone is made at, in epoch ms, or undefined for a plain list.
  */

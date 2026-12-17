@@ -53,10 +53,10 @@ describe('entryOf: an endpoint is the entry that links it; one no entry links is
     ['skills.replaceLibrary', 'PUT', 'apply', 'act'],
     ['workflows.replaceLibrary', 'PUT', 'apply', 'act'],
     ['agents.copyLibrary', 'POST', 'copy', 'act'],
-    ['factories.put', 'PUT', 'apply', 'ask'],
-    ['volumes.put', 'PUT', 'apply', 'ask'],
-    ['hires.put', 'PUT', 'apply', 'ask'],
-    ['schedules.put', 'PUT', 'apply', 'ask'],
+    ['factories.put', 'PUT', 'apply', { bare: 'ask', readsUnder: '--dry-run' }],
+    ['volumes.put', 'PUT', 'apply', { bare: 'ask', readsUnder: '--dry-run' }],
+    ['hires.put', 'PUT', 'apply', { bare: 'ask', readsUnder: '--dry-run' }],
+    ['schedules.put', 'PUT', 'apply', { bare: 'ask', readsUnder: '--dry-run' }],
     ['mcpservers.delete', 'DELETE', 'delete', 'ask'],
     ['runs.delete', 'DELETE', 'delete', 'ask'],
   ] as const)
@@ -81,6 +81,36 @@ describe('entryOf: a write that reads under its dry-run flag is a read where the
     const request = { method: 'POST', query: {} };
     assert.equal(requestClassOf(entryOf('factories.create', request), request), 'ask');
   });
+});
+
+describe('entryOf: the PUTs apply reaches are reads under dryRun=All, and asked otherwise', () => {
+  for (const endpoint of [
+    'factories.put',
+    'volumes.put',
+    'hires.put',
+    'schedules.put',
+    'triggers.put',
+    'mcpservers.put',
+    'mcpservers.putLibrary',
+    'roles.put',
+    'rolebindings.put',
+    'clusterroles.put',
+    'clusterrolebindings.put',
+    'workflows.replace',
+    'agents.replace',
+    'skills.replace',
+    'libraryadds.put',
+    'skilluses.put',
+  ])
+    for (const [query, cls] of [
+      [{ dryRun: 'All' }, 'read'],
+      [{}, 'ask'],
+      [{ dryRun: 'all' }, 'ask'],
+    ] as const)
+      test(`PUT ${endpoint} ${JSON.stringify(query)} is ${cls}`, () => {
+        const request = { method: 'PUT', query };
+        assert.equal(requestClassOf(entryOf(endpoint, request), request), cls);
+      });
 });
 
 test("a get of a factory's words is the entry `factory words`, a read", () => {

@@ -28,12 +28,26 @@ const BRANCH = 'wf/r-1/run';
 /** A commit of the base the merge is made on, and its merge commit, and the head's: forty hexadecimal digits each. */
 const [MERGE, FIRST, SECOND, HEAD_TREE, MERGE_TREE] = ['a', 'b', 'c', 'd', 'e'].map((c) => c.repeat(40));
 
-/** The stub `nemia`: `get` answers the fixture of runs, any other call is recorded. */
+/**
+ * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
+ * `refresh` exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, both recorded as asked; any other call is a condition written.
+ */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
 const argv = process.argv.slice(2);
 if (argv[0] === 'get') {
   process.stdout.write(fs.readFileSync(process.env.NEMIA_RUNS, 'utf8'));
+} else if (argv[0] === 'step') {
+  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
+  const merges = Number(process.env.NEMIA_MERGES || 0);
+  const tries = Array.from({ length: merges }, (_, i) => ({ try: i + 1, cause: 'merge', current: false }));
+  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + 1, cause: null, current: true }] }));
+} else if (argv[0] === 'refresh') {
+  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
+  if (process.env.NEMIA_REFRESH_REFUSED) {
+    process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
+    process.exit(1);
+  }
 } else {
   fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
 }
@@ -50,11 +64,23 @@ function placed() {
 }
 
 /** A check of a served step: passed or not, and the condition it waits on where it waits on one. */
-const served = (name: string, passed: boolean, condition?: { name: string; status?: 'True' | 'False' | 'Unknown'; message?: string }) => ({
+const served = (
+  name: string,
+  passed: boolean,
+  condition?: { name: string; status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string },
+) => ({
   name,
   verdict: { result: passed ? 'passed' : 'running' },
   ...(condition
-    ? { condition: { name: condition.name, try: 1, status: condition.status ?? null, message: condition.message ?? null } }
+    ? {
+        condition: {
+          name: condition.name,
+          try: 1,
+          status: condition.status ?? null,
+          message: condition.message ?? null,
+          reason: condition.reason ?? null,
+        },
+      }
     : {}),
 });
 
@@ -89,6 +115,7 @@ function pass(runs: string, rules: readonly Rule[], more: Record<string, string>
   const gh = ghIn(bin, rules);
   fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
   const log = path.join(bin, 'conditions.jsonl');
+  const askedLog = path.join(bin, 'asked.jsonl');
   const file = path.join(bin, 'runs.json');
   fs.writeFileSync(file, runs);
   const outside = fs.realpathSync(scratch('wf-ci-watch-cwd-'));
@@ -105,6 +132,7 @@ function pass(runs: string, rules: readonly Rule[], more: Record<string, string>
       GIT_COMMITTER_EMAIL: 't@t',
       NEMIA_RUNS: file,
       NEMIA_LOG: log,
+      NEMIA_ASKED: askedLog,
       ...gh.env(),
       ...more,
     },
@@ -122,15 +150,19 @@ function pass(runs: string, rules: readonly Rule[], more: Record<string, string>
       message: at('--message'),
       tried: at('--try'),
       unblock: argv.includes('--unblock') ? at('--unblock') : null,
+      reason: argv.includes('--reason') ? at('--reason') : null,
     };
   });
+  const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(
+    (line) => JSON.parse(line) as string[],
+  );
   const calls = gh.calls();
   assert.deepEqual(
     calls.filter((call) => call.cwd === outside),
     [],
     "no gh call is made from the watcher's own folder, which is no repository: each reads GitHub from the step's workspace",
   );
-  return { code: ran.status, err: ran.stderr, written, calls };
+  return { code: ran.status, err: ran.stderr, written, calls, asked: toNemia };
 }
 
 /** The calls of `gh` whose words hold `words`. */
@@ -503,7 +535,7 @@ test('a conflict where the factory names no refresh writes False and pushes noth
   assert.equal(remoteTip(w), run.tip);
 });
 
-test('a step with no workspace of its own (the land step) is never refreshed here: False, nothing pushed', () => {
+test('a step with no workspace of its own (the land step) is never refreshed here: its conflict is sent back to the implementer, nothing pushed', () => {
   const w = world('derived');
   const run = w.runs['r-1'];
   const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
@@ -512,11 +544,46 @@ test('a step with no workspace of its own (the land step) is never refreshed her
   const r = pass(runOf(first, landing), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
+    r.written.map((x) => [x.step, x.name, x.status, x.reason]),
+    [['land', 'ci', 'Unknown', 'SentBack']],
+    'a wait node has no try that merges the base: the implementer is asked to',
+  );
+  assert.deepEqual(r.asked.at(-1), ['refresh', 'r-1', '--base']);
+  assert.equal(remoteTip(w), run.tip);
+
+  const again = pass(
+    runOf(
+      first,
+      step('land', run.run, { workspace: null, branch: null }, [
+        served('ci', false, { name: 'ci', status: 'Unknown', reason: 'SentBack' }),
+      ]),
+    ),
+    conflicting,
+    {},
+    ['--wait-on-ci', 'true', ...REFRESH],
+  );
+  assert.deepEqual([again.written, again.asked], [[], []], 'a condition sent back is left alone');
+});
+
+test('a land step sent back twice already waits on a person at its third conflict, saying how many merges were asked', () => {
+  const w = world('derived');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const landing = step('land', run.run, { workspace: null, branch: null }, [served('ci', false, { name: 'ci' })]);
+  const r = pass(runOf(step('implement', run.run, { status: 'finished' }, []), landing), conflicting, { NEMIA_MERGES: '2' }, [
+    '--wait-on-ci',
+    'true',
+    ...REFRESH,
+  ]);
+  assert.deepEqual(
     r.written.map((x) => [x.step, x.status, x.unblock]),
     [['land', 'False', 'person']],
-    'a wait node has no try that merges the base',
   );
-  assert.equal(remoteTip(w), run.tip);
+  assert.ok(r.written[0]?.message.includes('2 merges') && r.written[0].message.includes('nemia refresh r-1 --base'), r.written[0]?.message);
+  assert.deepEqual(
+    r.asked.map((a) => a[0]),
+    ['step'],
+  );
 });
 
 test('REFUSED: a merge left unfinished in the step’s worktree is not refreshed over: False, for a person, nothing pushed', () => {

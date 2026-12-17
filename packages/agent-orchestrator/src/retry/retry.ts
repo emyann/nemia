@@ -626,7 +626,7 @@ function howOf(step: StepSpec, last: EarlierTry) {
   if (last.paused) return `${last.cause === 'recheck' ? 'rechecked' : 'continued'} after nemia pause --now`;
   if (last.cause === 'recheck') return 'rechecked on your word';
   if (last.cause === 'fresh') return `fresh${last.model ? ` on ${last.model}` : ''}, on your word`;
-  if (last.cause === 'merge') return 'merged the base, on your word (nemia refresh --base), the round unchanged';
+  if (last.cause === 'merge') return 'merged the base (nemia refresh --base), the round unchanged';
   return 'continued on your word';
 }
 

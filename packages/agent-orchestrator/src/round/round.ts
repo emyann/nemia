@@ -44,7 +44,7 @@ import type { EarlierTry, TryCause } from '../retry/index.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
 import { holdWord } from '../wait/wait.ts';
 import type { Decision } from '../decide/decide.ts';
-import { mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits } from '../merge/merge.ts';
+import { followersOf, mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits, stepWorking } from '../merge/merge.ts';
 import type { Verdict } from '../check/index.ts';
 
 /**
@@ -54,7 +54,7 @@ import type { Verdict } from '../check/index.ts';
  * A looping step verified — or unverified, with no check — whose closeout says `again: true`: below its cap, since at the cap `stepStatus`
  * says `exhausted`, and the run files the next round on the step's word. A loop that is `exhausted`: only a person's ask for the next
  * round, which names it, so it is honoured once. `again: false`, blocked, unsigned, a check that did not pass: nothing is due. A loop with
- * no round due goes again on a person's `nemia refresh --base` (`mergeDue`), on the round it is on.
+ * no round due goes again on an ask for `nemia refresh --base` (`mergeDue`), on the round it is on.
  *
  * A loop with a step over its budget goes round on nobody's word but a person's raising the cap: its looping step reads `over budget`, so
  * `again` files nothing, and a person's ask — at the cap, or below it — is due only with a `--budget` above what each of those steps has
@@ -91,7 +91,8 @@ export function roundsDue(
       continue;
     }
     const sent =
-      askedRound(steps, step, run, { status, own, round }, closeoutOf, asks, spendOf) ?? mergeDue(steps, run, step, status, asks);
+      askedRound(steps, step, run, { status, own, round }, closeoutOf, asks, spendOf) ??
+      mergeDue(steps, run, step, status, asks, (s) => stepWorking(run, s, phaseOf));
     if (sent) due.push(sent);
   }
   return due;
@@ -160,6 +161,13 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
     const over: EarlierTry[] = rest.taskId ? [{ taskId: rest.taskId, ...(check ? { check } : {}), cause, ...raised }] : [];
     next[name] = { ...rest, taskId: name === r.target ? taskId : null, tries: [...tries, ...over] };
   }
+  if (r.by === 'merge' && looping) {
+    for (const { step, act } of followersOf(steps, run, looping, () => false)) {
+      if (act !== 'moved') continue;
+      const { check, tries = [], handedOff: _, filesRead: __, taskId, ...rest } = run.steps[step.name] ?? { taskId: null };
+      next[step.name] = { ...rest, taskId: null, tries: [...tries, { taskId, ...(check ? { check } : {}), cause }] };
+    }
+  }
   return { ...next, [r.target]: { ...(next[r.target] ?? { taskId: null }), ...filed } } satisfies Run['steps'] as Run['steps'];
 }
 
@@ -184,7 +192,7 @@ export const roundBriefed = (r: Round, looping: StepSpec) => ({
   round: r.round,
   rounds: capOf(looping),
   by: r.by,
-  ...(r.merge ? { merge: { onto: r.merge.onto, sha: r.merge.sha } } : {}),
+  ...(r.merge ? { merge: { onto: r.merge.onto, sha: r.merge.sha, ...(r.merge.conflicts ? { conflicts: r.merge.conflicts } : {}) } } : {}),
 });
 
 /**

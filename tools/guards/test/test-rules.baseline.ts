@@ -54,7 +54,8 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * 437 lines in 132 files, as the sweep read them the day the rule was written, outside `packages/agent-orchestrator/`. The orchestrator
  * is swept too: it was seeded with 277 such lines in 142 files, and the five area parts of the errors cut (runs, workflows,
  * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
- * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
+ * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count. Part `planning` left one line:
+ * `inbox.test.ts`' `cardOrWhy`, whose `why` is a refusal's words passed on unchanged, and the one test that holds it is the thrown message.
  *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
@@ -76,8 +77,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/branches/merges.verb.test.ts': 1,
   'packages/agent-orchestrator/src/check/check-policy.test.ts': 1,
   'packages/agent-orchestrator/src/cli/main.test.ts': 1,
-  'packages/agent-orchestrator/src/command/command.test.ts': 2,
-  'packages/agent-orchestrator/src/command/labels-selected.test.ts': 2,
   'packages/agent-orchestrator/src/config/config.store.test.ts': 2,
   'packages/agent-orchestrator/src/config/root.store.test.ts': 1,
   'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 7,
@@ -100,16 +99,9 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/frozen/steps.store.test.ts': 1,
   'packages/agent-orchestrator/src/gate/gate.test.ts': 1,
   'packages/agent-orchestrator/src/harness/a2a.store.test.ts': 3,
-  'packages/agent-orchestrator/src/inbox/inbox.store.test.ts': 2,
-  'packages/agent-orchestrator/src/inbox/inbox.test.ts': 3,
+  'packages/agent-orchestrator/src/inbox/inbox.test.ts': 1,
   'packages/agent-orchestrator/src/keyspace/keyspace.store.test.ts': 1,
-  'packages/agent-orchestrator/src/labels/labels.verb.test.ts': 2,
-  'packages/agent-orchestrator/src/needs/fix.verb.test.ts': 2,
-  'packages/agent-orchestrator/src/needs/readiness.verb.test.ts': 1,
   'packages/agent-orchestrator/src/nemia/nemia.store.test.ts': 1,
-  'packages/agent-orchestrator/src/pause/pause-timeout.store.test.ts': 1,
-  'packages/agent-orchestrator/src/pause/pause-timeout.verb.test.ts': 1,
-  'packages/agent-orchestrator/src/pause/pause.store.test.ts': 1,
   'packages/agent-orchestrator/src/place/place.store.test.ts': 2,
   'packages/agent-orchestrator/src/plan/plan.test.ts': 1,
   'packages/agent-orchestrator/src/question/question.test.ts': 1,
@@ -144,7 +136,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/artifacts-git.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/auto-rules.test.ts': 1,
   'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
-  'packages/agent-orchestrator/test/card-files.test.ts': 1,
   'packages/agent-orchestrator/test/card-node.test.ts': 1,
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/closeouts.test.ts': 1,
@@ -154,7 +145,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/factory-rules.test.ts': 1,
   'packages/agent-orchestrator/test/factory-start.test.ts': 3,
   'packages/agent-orchestrator/test/fence.test.ts': 1,
-  'packages/agent-orchestrator/test/filing-keys.test.ts': 1,
   'packages/agent-orchestrator/test/folder.boundary.test.ts': 5,
   'packages/agent-orchestrator/test/forget.test.ts': 4,
   'packages/agent-orchestrator/test/gate.test.ts': 4,
@@ -171,12 +161,9 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/output-owners-start.test.ts': 1,
   'packages/agent-orchestrator/test/overrides.test.ts': 1,
   'packages/agent-orchestrator/test/pass-reads.boundary.test.ts': 3,
-  'packages/agent-orchestrator/test/pause.test.ts': 2,
   'packages/agent-orchestrator/test/plugin-install.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/pool.test.ts': 1,
-  'packages/agent-orchestrator/test/proposals.test.ts': 2,
   'packages/agent-orchestrator/test/prune.test.ts': 7,
-  'packages/agent-orchestrator/test/queue-store.test.ts': 2,
   'packages/agent-orchestrator/test/refusal.test.ts': 1,
   'packages/agent-orchestrator/test/remote.boundary.test.ts': 2,
   'packages/agent-orchestrator/test/rendering.test.ts': 1,

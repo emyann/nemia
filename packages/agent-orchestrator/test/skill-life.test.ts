@@ -17,7 +17,7 @@ import yaml from 'js-yaml';
 import { renderSkill, skillDraftOf, skillEntryOf, splitFrontmatter, type SkillDraft } from '../src/workflow.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
-import { names } from './assessed.ts';
+import { refusedAbout } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { Effect } from 'effect';
 import { settingsOf, StoreConfig, type Env } from '../src/config/config.store.ts';
@@ -66,13 +66,21 @@ function snapshot(dir: string) {
 const hidden = (dir: string) =>
   fs.existsSync(dir) ? (fs.readdirSync(dir, { recursive: true }) as string[]).filter((p) => path.basename(p).startsWith('.')) : [];
 
-/** `fn` refused as the kind `tag`, naming each of `facts`, and the library as it was, no half-written file left. */
-function refuses(fn: () => unknown, tag: Refusal['_tag'], ...facts: string[]) {
+/** `fn` refused as the kind `tag`, carrying `about` (the object, the first cause), and the library as it was, no half-written file left. */
+function refuses(
+  fn: () => unknown,
+  tag: Refusal['_tag'],
+  about: { kind?: string; name?: string; reason?: string; field?: string } = {},
+) {
   const before = snapshot(LIBRARY);
   assert.throws(fn, (err: unknown) => {
     assert.ok(isRefusal(err), `a refusal, not ${String(err)}`);
     assert.equal(err._tag, tag, err.message);
-    names(err.message, ...facts);
+    const details = err.details as { kind?: string; name?: string; causes?: { reason: string; field?: string }[] } | undefined;
+    assert.deepEqual(
+      { kind: details?.kind, name: details?.name, reason: details?.causes?.[0]?.reason, field: details?.causes?.[0]?.field },
+      { kind: about.kind, name: about.name, reason: about.reason, field: about.field },
+    );
     return true;
   });
   assert.deepEqual(snapshot(LIBRARY), before, 'nothing is written on a refusal');
@@ -180,7 +188,7 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   });
   s.test('REFUSED: a file added beside SKILL.md moves its version, so a change at the version read before it is a Conflict', () => {
     fs.writeFileSync(path.join(dir, 'reference.md'), 'more');
-    refuses(() => writeSkill(ROOT, LIBRARY, { name: 'tidy-notes', preload: true }, { version }), 'Conflict', 'tidy-notes');
+    refuses(() => writeSkill(ROOT, LIBRARY, { name: 'tidy-notes', preload: true }, { version }), 'Conflict', { kind: 'Skill', name: 'tidy-notes' });
     version = skillVersion(dir)!;
   });
   s.test('a skill that no longer reads is mended by a write, its version read without reading it; none where no skill is', () => {
@@ -208,11 +216,7 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   });
   s.test('REFUSED: a copy over a skill the library has, naming the folder, and nothing written', async () => {
     const before = snapshot(LIBRARY);
-    await assert.rejects(stage.runWith(e, SKILLS_WRITE.handler({ from: 'user', copy: copied, builtin: SHIPPED })), (err: unknown) => {
-      assert.ok(isRefusal(err), String(err));
-      names(err.message, `skills/${copied}`, LIBRARY);
-      return true;
-    });
+    await assert.rejects(stage.runWith(e, SKILLS_WRITE.handler({ from: 'user', copy: copied, builtin: SHIPPED })), refusedAbout('AlreadyExists', { kind: 'Skill', name: copied }));
     assert.deepEqual(snapshot(LIBRARY), before);
   });
   s.test('REFUSED: a copy of a skill whose SKILL.md is no card entry, one holding a link, one that is a link', () => {
@@ -221,16 +225,16 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
       undescribed: '---\nname: undescribed\n---\nNothing said.\n',
       linking: '---\ndescription: Links out.\n---\nBody.\n',
     });
-    refuses(() => copySkill(ROOT, from, LIBRARY, 'bare'), 'Invalid', 'SKILL.md', 'frontmatter');
-    refuses(() => copySkill(ROOT, from, LIBRARY, 'undescribed'), 'Invalid', 'SKILL.md', '`description:`');
+    refuses(() => copySkill(ROOT, from, LIBRARY, 'bare'), 'Invalid', { reason: 'FieldValueRequired' });
+    refuses(() => copySkill(ROOT, from, LIBRARY, 'undescribed'), 'Invalid', { reason: 'FieldValueRequired', field: 'description' });
     const outside = scratch('wf-skill-life-outside-');
     fs.writeFileSync(path.join(outside, 'secret.txt'), "not the skill's");
     fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(from, 'linking', 'notes.txt'));
-    refuses(() => copySkill(ROOT, from, LIBRARY, 'linking'), 'Invalid', 'notes.txt is a link');
+    refuses(() => copySkill(ROOT, from, LIBRARY, 'linking'), 'Invalid', { reason: 'FieldValueInvalid' });
     fs.mkdirSync(path.join(outside, 'real'));
     fs.writeFileSync(path.join(outside, 'real', 'SKILL.md'), '---\ndescription: Real.\n---\nBody.\n');
     fs.symlinkSync(path.join(outside, 'real'), path.join(from, 'linked'));
-    refuses(() => copySkill(ROOT, from, LIBRARY, 'linked'), 'Invalid', 'linked is a link');
+    refuses(() => copySkill(ROOT, from, LIBRARY, 'linked'), 'Invalid', { reason: 'FieldValueInvalid' });
   });
   s.test("REFUSED: a copy of a checkout's skill linked inside the checkout, which a start is given: a copy follows no link", () => {
     const repo = scratch('wf-skill-life-checkout-');
@@ -239,18 +243,18 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
     fs.mkdirSync(path.join(repo, '.claude', 'skills'), { recursive: true });
     fs.symlinkSync('../../skills/x', path.join(repo, '.claude', 'skills', 'x'));
     assert.equal(skillsFor(path.join(repo, 'workflows', 'dev'), { repo }).at.get('x'), path.join(repo, '.claude', 'skills', 'x'));
-    refuses(() => copySkill(ROOT, path.join(repo, '.claude', 'skills'), LIBRARY, 'x'), 'Invalid', 'x is a link');
+    refuses(() => copySkill(ROOT, path.join(repo, '.claude', 'skills'), LIBRARY, 'x'), 'Invalid', { reason: 'FieldValueInvalid' });
   });
   s.test('REFUSED: a write or a copy into a place that is no skills/ the board lists, or through a link; anywhere writes it', () => {
-    refuses(() => writeSkill(ROOT, path.join(ROOT, 'workflows', 'elsewhere'), DRAFT, { version: null }), 'Invalid', 'elsewhere');
+    refuses(() => writeSkill(ROOT, path.join(ROOT, 'workflows', 'elsewhere'), DRAFT, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
     const nowhere = path.join(scratch('wf-skill-life-nowhere-'), 'skills');
-    refuses(() => writeSkill(ROOT, nowhere, DRAFT, { version: null }), 'Invalid', nowhere);
-    refuses(() => copySkill(ROOT, SHIPPED, nowhere, copied), 'Invalid', nowhere);
+    refuses(() => writeSkill(ROOT, nowhere, DRAFT, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
+    refuses(() => copySkill(ROOT, SHIPPED, nowhere, copied), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.existsSync(nowhere), false, 'nothing is made there');
-    refuses(() => copySkill(ROOT, SHIPPED, AGENTS, copied), 'Invalid', AGENTS);
+    refuses(() => copySkill(ROOT, SHIPPED, AGENTS, copied), 'Invalid', { reason: 'FieldValueInvalid' });
     const outside = scratch('wf-skill-life-outside-');
     fs.symlinkSync(outside, path.join(LIBRARY, 'linked'));
-    refuses(() => writeSkill(ROOT, LIBRARY, { ...DRAFT, name: 'linked' }, { version: null }), 'Invalid', 'is a link');
+    refuses(() => writeSkill(ROOT, LIBRARY, { ...DRAFT, name: 'linked' }, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.deepEqual(fs.readdirSync(outside), []);
     assert.equal(copySkill(ROOT, SHIPPED, nowhere, copied, { anywhere: true }).dir, path.join(nowhere, copied), 'written with anywhere');
   });
@@ -258,12 +262,7 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
     const checkout = scratch('wf-skill-life-known-');
     fs.mkdirSync(path.join(checkout, '.git'));
     const library = path.join(checkout, 'workflows', 'skills');
-    refuses(
-      () => writeSkill(ROOT, library, DRAFT, { version: null }),
-      'Invalid',
-      library,
-      'nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)',
-    );
+    refuses(() => writeSkill(ROOT, library, DRAFT, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
     assert.equal(fs.existsSync(path.join(library, DRAFT.name)), false, 'a .git beside it makes no repository known');
     addFactoryAt(ROOT, { name: 'skill-known', volumes: [checkout].map((r) => `${r}:rw`) });
     writeSkill(ROOT, library, DRAFT, { version: null, known: knownAt(ROOT) });

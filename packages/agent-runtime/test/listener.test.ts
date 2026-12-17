@@ -223,9 +223,9 @@ describe('REFUSED at the port: no token or a wrong one in HTTP 401, a method not
       for (const method of ['SendMessage', 'CancelTask', 'ListTasks', 'GetExtendedAgentCard']) {
         const answered = await call(served, rpc(method, {}), bearer);
         assert.equal(answered.status, 200, method);
-        const body = (await answered.json()) as { error?: { code: number; message: string } };
+        const body = (await answered.json()) as { error?: { code: number } };
         assert.ok(body.error, `${method} is refused: ${JSON.stringify(body)}`);
-        assert.match(body.error.message, /is not served here/, method);
+        assert.equal(body.error.code, -32004, method);
         assert.ok(!JSON.stringify(body).includes(served.token), `${method}: the refusal says nothing of the token`);
       }
       const ours = await call(served, rpc('sessionTranscript', { name: NAME }), bearer);

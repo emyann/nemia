@@ -500,8 +500,7 @@ describe('a person stops a running job: the harness is told, the next pass settl
   s.test('asked again before it has settled, the stop is StopRefused, and nothing is journalled', async () => {
     const refused = await b.run(Effect.flip(requestStop(TaskId.read('asked'))));
     assert.equal(refused._tag, 'StopRefused');
-    assert.match(refused.message, /^`asked` has been asked to stop already/);
-    assert.match(refused.message, /`ae ls`/, 'naming where to see it settle');
+    assert.equal((refused as { reason?: string }).reason, 'WrongState');
   });
   s.test('the pass after sees it canceled and writes it down: stopped', async () => {
     await b.run(tick());
@@ -516,16 +515,15 @@ describe('a person stops a running job: the harness is told, the next pass settl
     'a stop of a settled task, or of one not on the board, is StopRefused naming the fix, and nothing is journalled nor a record made',
     async () => {
       assert.equal(await b.run(phaseOf('done')), 'succeeded');
-      const cases: Array<[string, RegExp, RegExp]> = [
-        ['done', /^`done` has settled \(succeeded\)/, /`resumeFrom`/],
-        ['asked', /^`asked` has settled \(stopped\)/, /`resumeFrom`/],
-        ['nope', /^`nope` is not a task in this store/, /`ae ls`/],
+      const cases: Array<[string, string]> = [
+        ['done', 'WrongState'],
+        ['asked', 'WrongState'],
+        ['nope', 'UnknownTask'],
       ];
-      for (const [id, fact, fix] of cases) {
+      for (const [id, reason] of cases) {
         const refused = await b.run(Effect.flip(requestStop(TaskId.read(id))));
         assert.equal(refused._tag, 'StopRefused', id);
-        assert.match(refused.message, fact, id);
-        assert.match(refused.message, fix, id);
+        assert.equal((refused as { reason?: string }).reason, reason, id);
       }
     },
   );
@@ -1157,8 +1155,7 @@ describe("the pass's refusals: an argument a pass, a step or a settle was never 
     for (const args of [[3], [3, { claude: 'claude' }], [undefined]] as const) {
       const refused = await b.run(Effect.flip(untyped(...args)));
       assert.equal(refused._tag, 'TickRefused');
-      assert.match(refused.message, new RegExp(`^the pass takes no arguments, and was handed ${args.length}:`));
-      assert.match(refused.message, /give `Engine\.layer` a `maxConcurrent`/, 'naming where a ceiling goes');
+      assert.equal((refused as { reason?: string }).reason, 'BadArgument');
     }
     assert.equal(b.sessions.size, 0, 'nothing started by a refused pass');
   });
@@ -1170,29 +1167,25 @@ describe("the pass's refusals: an argument a pass, a step or a settle was never 
     for (const extra of [[{ used: 0, max: 3 }], [undefined], [{ used: 0, max: 3 }, 8]]) {
       const refused = await b.run(Effect.flip(oldReconcile(id, new Map(), ...extra)));
       assert.equal(refused._tag, 'ReconcileRefused');
-      assert.match(refused.message, new RegExp(`^reconcile takes a task .* handed ${extra.length} more`));
-      assert.match(refused.message, /`maxConcurrent`/);
+      assert.equal((refused as { reason?: string }).reason, 'BadArgument');
     }
     const oldSettle = settleTask as (...a: unknown[]) => ReturnType<typeof settleTask>;
     for (const args of [[{ used: 0, max: 3 }], [{ used: 0, max: 3 }, 8], [0], [-1], [1.5], [Number.NaN], ['8'], [null], [8, 'more']]) {
       const refused = await b.run(Effect.flip(oldSettle(id, new Map(), ...args)));
       assert.equal(refused._tag, 'ReconcileRefused', `settleTask(id, observed, ${String(args)})`);
-      assert.match(refused.message, /^settleTask takes a task, an observation and/);
-      assert.match(refused.message, /`maxConcurrent`/);
+      assert.equal((refused as { reason?: string }).reason, 'BadArgument');
     }
     assert.equal(await journalOf(), 0, 'no attempt journalled by a refused step');
     assert.equal(b.sessions.size, 0, 'and nothing started');
     assert.equal((await b.run(settleTask(id, new Map(), 1))).length, 1, 'the door as it is: a count settles');
     assert.ok((await b.run(settleTask(id, new Map()))).length >= 1, "and settleTask's own default does");
   });
-  test('an engine `ae` cannot build from its options is refused with exit code 2, its message led by `ae`', async () => {
+  test('an engine `ae` cannot build from its options is refused with exit code 2', async () => {
     const err = await engineAt({ root: scratch('ae-engine-at-'), maxConcurrent: 0 }).then(
       () => assert.fail('the options were built into an engine'),
-      (e: unknown) => e as Error & { exitCode?: number },
+      (e: unknown) => e as Error & { exitCode?: number; reason?: string },
     );
-    assert.equal(err.exitCode, 2);
-    assert.ok(err.message.startsWith('ae: '), err.message);
-    assert.match(err.message, /`maxConcurrent: 0` is not a ceiling/);
+    assert.deepEqual([err.exitCode, err.reason], [2, 'BadArgument']);
   });
 });
 
@@ -1463,11 +1456,7 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
     const j = countedJournal();
     const b = await settledBeside(j, { verify: true });
     j.pastTheFeed('done', { kind: 'measured', at: new Date().toISOString(), attempt: 1, usage: { costUsd: 1 } });
-    await assert.rejects(
-      b.run(tick()),
-      (e: Error & { _tag?: string; taskId?: string }) =>
-        e._tag === 'TickMemoDiverged' && e.taskId === 'done' && /the feed did not say so/.test(e.message),
-    );
+    await assert.rejects(b.run(tick()), { _tag: 'TickMemoDiverged', taskId: 'done' });
   });
   test('REFUSED in check mode: a fresh engine whose store marks a settled task with another number of attempts fails its first pass, naming it', async () => {
     const journal = Journal.test();

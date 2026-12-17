@@ -3,7 +3,7 @@
  * reader's outline (`outlineOf`), both proved by apps/web/contracts/closeout-digest.contract.ts, and the two readings of a field and of
  * a name the verifier does not read (`digestFieldOf`, `partTitle`), which the rows of test/closeout-digest.test.ts hold.
  */
-import type { CloseoutDigest, DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-digest.contract.ts';
+import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-digest.contract.ts';
 import type { FieldWidget } from './fieldWidget';
 import { reasonWords } from './waitLine.ts';
 

@@ -1,0 +1,164 @@
+/**
+ * A step's closeout read whole, over the page in the kit's modal side sheet: an outline of the closeout's own fields that hold something
+ * (`outlineOf`), each with its count, then its replies and its values, and one part drawn at a time. The outline is a column of the kit's
+ * tabs beside the part where the reader has room, and the kit's select above it where it has not (the reader's own container, since a
+ * portaled sheet matches no page variant). A field left empty is not drawn and a note names it; so is a field the closeout did not give.
+ */
+import { useState } from 'react';
+import { digestFieldOf, outlineOf, partTitle, type ReaderPart } from '@/lib/closeoutDigest';
+import { reasonWords } from '@/lib/waitLine';
+import type { StepView } from '@/lib/runView';
+import type { StepPartModel } from '@/lib/stepPart';
+import { Body, Label, Select, SelectItem, SideSheet, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { CutTag } from '@/components/look';
+import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
+import { Replies } from '../step/Outcome';
+import { Values } from '../run/Artifacts';
+
+/** What the step gave, as its part's model has it. */
+export type Gave = Exclude<StepPartModel['gave'], 'none'>;
+
+/** A part's key in the outline: a field's name under `field:`, or `replies` or `values`. */
+const keyOf = (part: ReaderPart) => (part.kind === 'field' ? `field:${part.field}` : part.kind);
+
+/** A part's title: a field's name in sentence case, `Replies` or `Values`. */
+const titleOf = (part: ReaderPart) => (part.kind === 'field' ? partTitle(part.field) : part.kind === 'replies' ? 'Replies' : 'Values');
+
+/** A part's label in the outline: its title, then its count where it has one. */
+const labelOf = (part: ReaderPart) => (part.count === null ? titleOf(part) : `${titleOf(part)} ${part.count}`);
+
+/** Names as a sentence's list: `a, b`, each in the words of its field. */
+const namesOf = (names: readonly string[]) => names.map(reasonWords).join(', ');
+
+/** The reader of the step `step`'s closeout, `gave` being what its part's model says it gave; open while `isOpen`, closed by `onClose`. */
+export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView; gave: Gave; isOpen: boolean; onClose: () => void }) {
+  const closeout = step.closeout;
+  const replies = closeout?.replies ?? [];
+  const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
+  const [picked, pick] = useState<string | null>(null);
+  const shown = outline.parts.find((p) => keyOf(p) === picked) ?? outline.parts[0];
+  const key = shown ? keyOf(shown) : null;
+  const choose = (next: unknown) => pick(String(next));
+  return (
+    <SideSheet
+      variant="modal"
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        <Body size="large" component="h2" className="flex min-w-0 flex-wrap items-center gap-2">
+          {gave.thing !== null && (
+            <CutTag edge>
+              <span className="px-2 font-mono text-label-medium">{gave.thing}</span>
+            </CutTag>
+          )}
+          <span className="min-w-0 break-words">
+            from {step.name}
+            {step.shown !== null && `, try ${step.shown}`}
+          </span>
+        </Body>
+      }
+      className="w-full sm:w-3xl"
+    >
+      <div data-closeout-reader={step.name} className="@container/reader flex min-w-0 flex-col gap-4">
+        {shown === undefined || key === null ? (
+          <Body size="medium" colorRole="on-surface-variant">
+            Nothing was given.
+          </Body>
+        ) : (
+          <Tabs
+            orientation="vertical"
+            selectedKey={key}
+            onSelectionChange={choose}
+            className="flex flex-col gap-4 @xl/reader:flex-row @xl/reader:items-start"
+          >
+            <TabList aria-label="Parts" className="hidden w-52 shrink-0 flex-col @xl/reader:flex after:hidden">
+              {outline.parts.map((part) => (
+                <Tab key={keyOf(part)} id={keyOf(part)}>
+                  {labelOf(part)}
+                </Tab>
+              ))}
+            </TabList>
+            <Select aria-label="Part" value={key} onChange={choose} className="@xl/reader:hidden" data-reader-select>
+              {outline.parts.map((part) => (
+                <SelectItem key={keyOf(part)} id={keyOf(part)} label={labelOf(part)} />
+              ))}
+            </Select>
+            <TabPanel
+              key={key}
+              id={key}
+              className="min-w-0 flex-1 py-0"
+              data-reader-part={shown.kind === 'field' ? shown.field : shown.kind}
+            >
+              <Part part={shown} step={step} gave={gave} replies={replies} />
+            </TabPanel>
+          </Tabs>
+        )}
+        {(outline.empty.length > 0 || outline.missing.length > 0) && (
+          <div className="space-y-1">
+            {outline.empty.length > 0 && (
+              <Body size="small" colorRole="on-surface-variant" data-reader-note>
+                {namesOf(outline.empty)} {outline.empty.length === 1 ? 'is' : 'are'} empty.
+              </Body>
+            )}
+            {outline.missing.length > 0 && (
+              <Body size="small" data-missing className="text-yours">
+                Not given: {namesOf(outline.missing)}.
+              </Body>
+            )}
+          </div>
+        )}
+      </div>
+    </SideSheet>
+  );
+}
+
+/** The one part drawn: a field by its widget, the replies, or the values. */
+function Part({
+  part,
+  step,
+  gave,
+  replies,
+}: {
+  part: ReaderPart;
+  step: StepView;
+  gave: Gave;
+  replies: ReadonlyArray<Record<string, unknown>>;
+}) {
+  const closeout = step.closeout;
+  if (part.kind === 'replies')
+    return (
+      <div className="space-y-2">
+        <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+          Replies
+        </Label>
+        <Replies replies={replies} />
+      </div>
+    );
+  if (part.kind === 'values')
+    return (
+      <div className="space-y-2">
+        <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+          Values
+        </Label>
+        <Values values={gave.values} />
+      </div>
+    );
+  const field = gave.fields.find((f) => f.name === part.field);
+  if (field === undefined) return null;
+  return (
+    <div className="space-y-3">
+      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+        {partTitle(field.name)}
+      </Label>
+      <FieldWidgetView
+        name={field.name}
+        widget={field.widget}
+        value={field.value}
+        given={field.given}
+        schema={closeout?.schema[field.name] ?? null}
+        questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
+        budgets={step.gate?.budgets ?? null}
+      />
+    </div>
+  );
+}

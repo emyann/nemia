@@ -68,7 +68,8 @@ const linked = (v: DigestValue) => v.link !== null;
 const digestOfSpec = spec<(fields: readonly DigestField[], values: readonly DigestValue[]) => CloseoutDigest>({
   ensures: {
     leadIsTheFirstProse: {
-      description: 'The lead is the first field, in the schema order, that holds a text drawn as prose, its text whole; none where no field does',
+      description:
+        'The lead is the first field, in the schema order, that holds a text drawn as prose, its text whole; none where no field does',
       condition: ({ input: [fields], output }) => {
         const first = fields.find(leads);
         return first === undefined

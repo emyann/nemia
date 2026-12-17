@@ -251,10 +251,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   markCancelled(ROOT, locked.run.id);
 
   const held = await rmTyped(t, b.e, locked.run.id);
-  assert.deepEqual(
-    [held.error?.exitCode, held.refused.map((r) => r.runId)],
-    [2, [locked.run.id]],
-  );
+  assert.deepEqual([held.error?.exitCode, held.refused.map((r) => r.runId)], [2, [locked.run.id]]);
   assert.deepEqual(held.printed, [
     `${locked.run.id}  not forgotten: ${locked.wt} is held (a person holds it), and the place will not remove it — let it go if nothing needs it: git -C ${repo} worktree unlock ${locked.wt}. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${locked.run.id} again then.`,
   ]);

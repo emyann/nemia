@@ -94,7 +94,7 @@ export const refusedFor =
     err: Error & {
       exitCode?: number;
       _tag?: string;
-      details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+      details?: { kind?: string; name?: string; causes?: readonly { reason: string; field?: string }[] };
     },
   ) => {
     assert.equal(err._tag, tag, err.message);

@@ -410,15 +410,8 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       for (const over of [{}, { passedAt: null, startedAt: minutesAgo(0.1) }, { passedAt: minutesAgo(14) }]) {
         const text = holdBy(LIVE, over);
         const e = engineOf();
-        await assert.rejects(
-          main(['up'], e),
-          storeHeld,
-          JSON.stringify(over),
-        );
-        await assert.rejects(
-          main(['tick'], e),
-          storeHeld,
-        );
+        await assert.rejects(main(['up'], e), storeHeld, JSON.stringify(over));
+        await assert.rejects(main(['tick'], e), storeHeld);
         for (const verb of ['up', 'tick'])
           await assert.rejects(main([verb], e), (err: Error & { _tag?: string; details?: unknown }) => {
             assert.deepEqual([err._tag, err.details], ['Conflict', { causes: [{ reason: 'StoreHeld' }] }]);
@@ -577,10 +570,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
         storeHeld,
         'a file with no process start, as one written where there is no /proc reads everywhere: the pid is alive, so it holds',
       );
-      await assert.rejects(
-        main(['tick'], e),
-        storeHeld,
-      );
+      await assert.rejects(main(['tick'], e), storeHeld);
       await assert.rejects(main(['up'], e), (err: Error) => !new RegExp(`kill ${LIVE} —`).test(err.message));
       assert.equal(e.passes, 0);
       assert.equal(fs.readFileSync(FILE, 'utf8'), text);
@@ -626,10 +616,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       seeded();
       const text = holdBy(LIVE, { by: 'api', url: 'http://127.0.0.1:8787' });
       const e = engineOf();
-      await assert.rejects(
-        main(['up'], e),
-        storeHeld,
-      );
+      await assert.rejects(main(['up'], e), storeHeld);
       await assert.rejects(main(['tick'], e), storeHeld);
       assert.equal(
         (await listed(engineOf())).daemon,
@@ -637,10 +624,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       );
       holdBy(LIVE);
       const api = await runPlaced(Effect.scoped(up(e, { every: 10, repo: ROOT, holder: 'api' })).pipe(Effect.flip));
-      assert.ok(
-        storeHeld(api as Error),
-        String(api),
-      );
+      assert.ok(storeHeld(api as Error), String(api));
       assert.equal(e.passes, 0, 'none ticked');
       assert.notEqual(fs.readFileSync(FILE, 'utf8'), text);
       assert.equal(read().by, undefined, 'nor wrote the file: a record that names no holder is a nemia up');

@@ -37,7 +37,7 @@ function deepEqualCauses(
   return true;
 }
 
-/** The causes `unpackArchive` refuses `entries` with, as a gzipped tar, each its reason and field; it fails the test where they are not refused. */
+/** The causes `unpackArchive` refuses `entries` with, as a gzipped tar, each its reason and field; fails where they are not refused. */
 function refusal(entries: Entry[]) {
   try {
     unpackArchive(gzipSync(rawTar(entries)));
@@ -111,10 +111,14 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     );
   });
   test('a path that climbs out of the folder is refused by name', () => {
-    assert.deepEqual(refusal([MANIFEST, { name: 't/../escape', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/../escape]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/../escape', body: 'x' }]), [
+      { reason: 'FieldValueInvalid', field: 'files[t/../escape]' },
+    ]);
   });
   test('an absolute path is refused by name', () => {
-    assert.deepEqual(refusal([MANIFEST, { name: '/etc/passwd', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[/etc/passwd]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: '/etc/passwd', body: 'x' }]), [
+      { reason: 'FieldValueInvalid', field: 'files[/etc/passwd]' },
+    ]);
   });
   test('a backslash and an empty part are refused by name', () => {
     assert.deepEqual(refusal([MANIFEST, { name: 't\\..\\x', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t\\..\\x]' }]);
@@ -137,8 +141,12 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
   });
   test('a path given twice, and a file another entry stands under, are refused by name', () => {
     assert.deepEqual(refusal([MANIFEST, MANIFEST]), [{ reason: 'FieldValueInvalid', field: 'files[t/nemia.yaml]' }]);
-    assert.deepEqual(refusal([MANIFEST, { name: 't/a', body: 'x' }, { name: 't/a/b', body: 'y' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/a]' }]);
-    assert.deepEqual(refusal([MANIFEST, { name: 't/a/', type: '5' }, { name: 't/a', body: 'x' }]), [{ reason: 'FieldValueInvalid', field: 'files[t/a]' }]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/a', body: 'x' }, { name: 't/a/b', body: 'y' }]), [
+      { reason: 'FieldValueInvalid', field: 'files[t/a]' },
+    ]);
+    assert.deepEqual(refusal([MANIFEST, { name: 't/a/', type: '5' }, { name: 't/a', body: 'x' }]), [
+      { reason: 'FieldValueInvalid', field: 'files[t/a]' },
+    ]);
   });
   test('a bad checksum, a body cut short and bytes that are no gzip are refused', () => {
     assert.deepEqual(refusal([{ ...MANIFEST, checksum: 1 }]), [{ reason: 'FieldValueInvalid', field: 'files[the block at byte 0]' }]);
@@ -198,5 +206,7 @@ test("GNU tar's magic and its folder entries are read", () => {
     back.files.map((f) => f.path),
     ['nemia.yaml'],
   );
-  assert.deepEqual(refusal([{ ...MANIFEST, magic: 'nope\u0000\u0000\u0000\u0000' }]), [{ reason: 'FieldValueInvalid', field: 'files[the block at byte 0]' }]);
+  assert.deepEqual(refusal([{ ...MANIFEST, magic: 'nope\u0000\u0000\u0000\u0000' }]), [
+    { reason: 'FieldValueInvalid', field: 'files[the block at byte 0]' },
+  ]);
 });

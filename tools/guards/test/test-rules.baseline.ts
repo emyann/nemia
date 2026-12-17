@@ -56,6 +56,12 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
  * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
  *
+ * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps four lines, each said: `daemon.store.test.ts`
+ * twice, where the fix `kill <pid>` is absent from an unconfirmed holder's refusal and where `--stats` is said only to one who asked
+ * for it (no code says either: both are words); `version.store.test.ts`, where the `unreadable` note a version read keeps is the
+ * message; `observe-render.boundary.test.ts`, a tool outside the packages that has no refusal model; and `old-store.test.ts`, where
+ * `nemia decide` dies with a plain `Error` whose fix names the run (an `Effect.die`, which carries no cause).
+ *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
  * the bound and cut of a quoted party's content (`remote-quotes.test.ts`); paths that must give one refusal, compared word for word
@@ -76,6 +82,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/check/check-policy.test.ts': 1,
   'packages/agent-orchestrator/src/command/command.test.ts': 2,
   'packages/agent-orchestrator/src/command/labels-selected.test.ts': 2,
+  'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 2,
   'packages/agent-orchestrator/src/decide/decision.boundary.test.ts': 1,
   'packages/agent-orchestrator/src/factory/applied/applied.verb.test.ts': 3,
   'packages/agent-orchestrator/src/factory/applied/render.test.ts': 2,
@@ -85,6 +92,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/factory/servers/servers.test.ts': 1,
   'packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.test.ts': 4,
   'packages/agent-orchestrator/src/factory/words.verb.test.ts': 1,
+  'packages/agent-orchestrator/src/folder/version.store.test.ts': 1,
   'packages/agent-orchestrator/src/former/passed.test.ts': 1,
   'packages/agent-orchestrator/src/frontmatter/frontmatter.test.ts': 3,
   'packages/agent-orchestrator/src/frozen/steps.store.test.ts': 1,
@@ -146,6 +154,8 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/test/mcp-config.test.ts': 1,
   'packages/agent-orchestrator/test/model-lists.test.ts': 1,
   'packages/agent-orchestrator/test/moved-commands.test.ts': 1,
+  'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
+  'packages/agent-orchestrator/test/old-store.test.ts': 1,
   'packages/agent-orchestrator/test/output-owners-start.test.ts': 1,
   'packages/agent-orchestrator/test/overrides.test.ts': 1,
   'packages/agent-orchestrator/test/pass-reads.boundary.test.ts': 3,

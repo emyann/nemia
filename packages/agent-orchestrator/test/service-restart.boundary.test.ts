@@ -167,19 +167,13 @@ describe('nemia service restart on a stub systemctl: the unit started once it ha
     assert.equal(readPause(ROOT), null, "the first pass lifted the restart's pause");
   });
   test('a start that leaves the unit with no process: Conflict naming the start command, never "was started"', async () => {
-    await assert.rejects(
-      restart(hostOf('none', 0)),
-      conflict('NotTicking'),
-    );
+    await assert.rejects(restart(hostOf('none', 0)), conflict('NotTicking'));
     assert.ok(stubLog().includes('start nothing'));
     assert.match(readPause(ROOT)?.by ?? '', /nemia service restart/, "the restart's pause stands");
     resumePause(ROOT);
   });
   test("a start systemd refuses: Conflict carrying systemd's line and the start command", async () => {
-    await assert.rejects(
-      restart(hostOf('fail', 0)),
-      conflict('ServiceFailed'),
-    );
+    await assert.rejects(restart(hostOf('fail', 0)), conflict('ServiceFailed'));
     resumePause(ROOT);
   });
 });

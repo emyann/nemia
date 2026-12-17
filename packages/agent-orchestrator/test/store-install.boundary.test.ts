@@ -304,10 +304,7 @@ test("a worktree whose main packages could only be linked — its store on anoth
 test('nemia start refuses a .worktreeinclude line outside the repository, by name, before a run is written', async () => {
   const repo = aNodeRepo('/.env.local\n../x\nC:\\x\n.git/hooks\n');
   const runs = runIds(ROOT).length;
-  await assert.rejects(
-    () => isolated(repo),
-    refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }),
-  );
+  await assert.rejects(() => isolated(repo), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
   assert.equal(runIds(ROOT).length, runs);
   assert.ok(
     await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), isolate: false })),

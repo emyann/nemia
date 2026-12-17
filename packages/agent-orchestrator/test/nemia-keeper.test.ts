@@ -31,7 +31,7 @@ import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { names, refusedFor } from './assessed.ts';
+import { refusedFor } from './assessed.ts';
 import { keepBeat, keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { nemiaController } from '../src/controller/nemia.verb.ts';
 import { STATUS } from '../src/nemia/status.verb.ts';

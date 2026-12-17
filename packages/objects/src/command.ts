@@ -315,7 +315,8 @@ function placed(spec: Spec, arg: string, operand: boolean, args: Filling) {
 /** `word`, a flag of the command, read into `args` with its value, or refused in its words; returns whether it was one of the ways. */
 function readFlag(spec: Spec, word: Extract<Word, { is: 'flag' }>, args: Filling) {
   const { flag } = word;
-  if (once(flag) && flag.key !== undefined && args[flag.key] !== undefined) usage(flag.twice ?? spec.unknown(word.arg), flag.twice === undefined ? word.arg : undefined);
+  if (once(flag) && flag.key !== undefined && args[flag.key] !== undefined)
+    usage(flag.twice ?? spec.unknown(word.arg), flag.twice === undefined ? word.arg : undefined);
   Object.assign(args, flag.sets);
   if (flag.key === undefined || flag.kind === 'switch') {
     if (flag.key !== undefined) args[flag.key] = true;
@@ -384,7 +385,7 @@ export function parseArgv(spec: Spec, argv: readonly string[]) {
   const stray = words.find((w) => w.is === 'stray');
   if (stray !== undefined) {
     const unmatched = short && spec.missing !== undefined && !spec.flagFirst;
-    return usage(unmatched ? spec.missing! : spec.unknown(stray.arg), unmatched ? undefined : stray.arg);
+    return usage(unmatched ? spec.missing : spec.unknown(stray.arg), unmatched ? undefined : stray.arg);
   }
   if (words.some((w) => w.is === 'help')) return undefined;
   if (short || required.some((p, i) => unfilledBy(spec, p, positionals[i]))) {

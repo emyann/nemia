@@ -66,10 +66,7 @@ test("openPlace answers open's answer, and hands open the root and whether the r
 
 test("REFUSED: openPlace when open refuses, in the place's words whole, as an Invalid with exit 2", () => {
   const words = '/r is not a git repository: run git init there and commit once, or name a repository with --repo';
-  assert.throws(
-    () => openPlace(opening({ refused: words }), '/r', true),
-    refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }),
-  );
+  assert.throws(() => openPlace(opening({ refused: words }), '/r', true), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
 });
 
 test('an open that is not heard is no refusal: openPlace throws a plain Error with why, which a queued card tries again', () => {

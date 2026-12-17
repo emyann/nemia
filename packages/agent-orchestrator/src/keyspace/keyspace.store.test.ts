@@ -54,7 +54,8 @@ async function refusedWith(effect: Effect.Effect<unknown, Refused & { readonly m
   const exit = await Effect.runPromiseExit(effect);
   assert.ok(Exit.isFailure(exit), 'it is refused');
   const failed = exit.cause.reasons.find((r) => r._tag === 'Fail');
-  const details = failed?._tag === 'Fail' ? (failed.error as { details?: { causes?: { reason: string; field?: string }[] } }).details : undefined;
+  const details =
+    failed?._tag === 'Fail' ? (failed.error as { details?: { causes?: { reason: string; field?: string }[] } }).details : undefined;
   return (details?.causes ?? []).map(({ reason, field }) => ({ reason, field }));
 }
 

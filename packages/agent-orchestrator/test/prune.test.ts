@@ -394,7 +394,10 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       assert.equal(again.kind, 'nothing');
       names(again.nothing, pruned.at, pruned.artifacts.at, 'nemia prune --artifacts');
       assert.deepEqual(runRecord(ROOT, id).pruned, pruned, 'a prune with nothing to do leaves the marker as it was');
-      await assert.rejects(runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })), refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: id }));
+      await assert.rejects(
+        runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
+        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: id }),
+      );
     },
   );
   s.test(
@@ -437,7 +440,10 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       const marked = runRecord(ROOT, inPlace.id).pruned!;
       assert.deepEqual(marked.worktrees, []);
       assert.equal(marked.at, marked.artifacts!.at, 'pruned once its files go');
-      await assert.rejects(runWith(b.e, retryRun(inPlace.id, 'implement', { mode: 'continue' })), refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: inPlace.id }));
+      await assert.rejects(
+        runWith(b.e, retryRun(inPlace.id, 'implement', { mode: 'continue' })),
+        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: inPlace.id }),
+      );
       names(await prunedSaid(inPlace.id), `pruned at ${marked.at}`, 'nemia prune --artifacts');
       names((await runWith(b.e, prune(inPlace.id, { artifacts: true }))).nothing, inPlace.repo!, marked.at, 'nemia prune --artifacts');
     },
@@ -705,7 +711,6 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       assert.ok((await runWith(b.e, decideRun(run.id))).answering.implement !== undefined, 'an answer is offered before the run is pruned');
       assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia get runs` says it waits on you');
       assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
-      const at = runRecord(ROOT, run.id).pruned!.at;
       const refusedNaming = () => refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: run.id });
       await assert.rejects(runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue' })), refusedNaming());
       await assert.rejects(runWith(b.e, roundRun(run.id, 'implement')), refusedNaming());

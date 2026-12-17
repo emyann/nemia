@@ -111,11 +111,7 @@ describe('`readNemia`: her shipped definition reads in auto, and a hand list of 
       dir = scratch('wf-nemia-asks-');
       const file = path.join(dir, `${name}.md`);
       fs.writeFileSync(file, cut);
-      assert.throws(
-        () => readNemia(file),
-        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Agent', name: 'nemia', field }),
-        name,
-      );
+      assert.throws(() => readNemia(file), refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Agent', name: 'nemia', field }), name);
     });
   test('an allow on no nemia is hers to have', () => {
     const file = path.join(dir, 'read.md');

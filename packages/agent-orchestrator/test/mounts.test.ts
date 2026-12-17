@@ -35,7 +35,6 @@ import { handedMounts } from '../src/artifacts/artifacts.ts';
 import { writesOutsideByRule } from '../src/workflow/index.ts';
 import { parseWorkflow, agentsDir } from '../src/workflow.ts';
 import { loadAgents } from '../src/agents/read.store.ts';
-import { Invalid } from '../src/refusal/refusal.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { advanceRun, retryRun, startRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, hireAgentAt, plantFactory } from '../testing.ts';
@@ -63,7 +62,7 @@ const typedOrMain = (argv: string[], e?: Engine, _demand?: unknown, place?: Plac
 const stage = staged({ runWith, main: typedOrMain, engineOf, env: ENV });
 
 type Mount = { path: string; readOnly: boolean };
-type Refusal = Error & { _tag?: string; exitCode?: number };
+type Refusal = Error & { _tag?: string; exitCode?: number; details?: { causes?: readonly { reason: string; field?: string }[] } };
 
 /** Read-only mounts of `paths`, as a record and a filing hold them. */
 const readOnly = (...paths: string[]) => paths.map((p) => ({ path: p, readOnly: true })) satisfies Mount[];
@@ -488,10 +487,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     const { repos, plain } = fresh();
     const run = await stage.runPlaced(startRun(at(plain, repos[0], 'trio')));
     plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), mounts: [{ path: 1 }] }));
-    assert.throws(
-      () => runRecord(ROOT, run.id),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', name: run.id }),
-    );
+    assert.throws(() => runRecord(ROOT, run.id), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', name: run.id }));
   });
 });
 

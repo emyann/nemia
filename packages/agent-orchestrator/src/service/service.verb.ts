@@ -194,7 +194,8 @@ function placed(args: Args, host: ServiceHost) {
   const name = typeof args.name === 'string' ? args.name : undefined;
   const { root, defaultRoot } = host.roots();
   const wrong = nameRefusal(name, root, defaultRoot);
-  if (wrong !== null) throw flagged(wrong, 'name', name === undefined ? 'FieldValueRequired' : name === DEFAULT_NAME ? 'Reserved' : 'FieldValueInvalid');
+  if (wrong !== null)
+    throw flagged(wrong, 'name', name === undefined ? 'FieldValueRequired' : name === DEFAULT_NAME ? 'Reserved' : 'FieldValueInvalid');
   const named = name ?? DEFAULT_NAME;
   return {
     name: named,

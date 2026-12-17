@@ -34,7 +34,7 @@ type Needs = Effect.Services<ReturnType<typeof RM.handler>>;
 /** An entry's handler run over the test's engine and place, as its stage runs one. */
 export type Run = <A, E>(effect: Effect.Effect<A, E, Needs>) => Promise<A>;
 
-/** An error as the command's line says it (the client prints a refusal's message after the run's id), and whether it is a refusal (exit 2) rather than a failure. */
+/** An error's message, as the command's line says it after the run's id, and whether it is a refusal (exit 2) rather than a failure. */
 const saidOf = (err: unknown) =>
   ({
     words: err instanceof Error ? err.message : String(err),

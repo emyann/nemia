@@ -73,5 +73,8 @@ test('`parseFolder` reads steps in the order of their files, validated, in the o
     ]),
   );
   assert.ok(direct.length > 0);
-  assert.deepEqual(causesOf(() => parseFolder(cycle)), direct);
+  assert.deepEqual(
+    causesOf(() => parseFolder(cycle)),
+    direct,
+  );
 });

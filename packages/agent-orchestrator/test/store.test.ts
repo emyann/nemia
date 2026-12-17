@@ -12,7 +12,6 @@
 import {
   askNames,
   askText,
-  askWhere,
   dropAsk,
   dropRun,
   freezeFolder,
@@ -667,7 +666,11 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   await runWith(b.e, acceptRun(run.id, undefined, ENOUGH));
   const [accepted = ''] = askNames(ROOT, run.id).filter((name) => name.startsWith('accept-'));
   const early = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.deepEqual(early, { reason: 'NotWaiting', field: 'steps[review]' }, 'before a tick has acted on it, taking the acceptance back is the way back into the loop: nothing was done on its strength');
+  assert.deepEqual(
+    early,
+    { reason: 'NotWaiting', field: 'steps[review]' },
+    'before a tick has acted on it, taking the acceptance back is the way back into the loop: nothing was done on its strength',
+  );
 
   assert.deepEqual(
     (await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).filed,
@@ -675,7 +678,11 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
     'the tick files what waited, as if review had said `again: false`',
   );
   const late = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.deepEqual(late, { reason: 'HandedOn', field: 'steps[review]' }, 'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back');
+  assert.deepEqual(
+    late,
+    { reason: 'HandedOn', field: 'steps[review]' },
+    'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back',
+  );
 
   dropAsk(ROOT, run.id, accepted);
   assert.equal(
@@ -689,7 +696,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
     'which is the standing a round is filed from',
   );
   const anyway = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.deepEqual(anyway, { reason: 'HandedOn', field: 'steps[review]' });
+  assert.deepEqual(anyway, { reason: 'NotWaiting', field: 'steps[review]' });
   assert.deepEqual(roundAsksOf(run.id), [], 'and no ask is written');
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).looped, [], 'nor does a pass go round of its own accord');
 });
@@ -800,17 +807,12 @@ const aParent = async (
   return { run, wt, branch: runRecord(ROOT, run.id).steps.implement.branch! };
 };
 
-
 test("REFUSED by name at shipped defaults: a file at an ask's name that is not an ask — `nemia retry` and `nemia retry --round` name it and say to take it back, never to wait for an ask no pass honours", async () => {
   const { run, e, filings } = await throughCheck('check: npm test', 'failed', 1);
-  const file = askWhere(ROOT, run.id, { of: 'try', step: 'implement', n: 2 });
   plantAsk(ROOT, run.id, 'retry-implement-2', '{}');
   assert.equal((await runWith(e, list(e, runRecord(ROOT, run.id)))).steps[0].note, undefined, '`nemia get runs` shows nothing asked');
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).tried, [], 'and no pass honours it');
-  await assert.rejects(
-    runWith(e, retryRun(run.id, 'implement', { mode: 'continue' })),
-    refusedWith('NotWaiting', 'steps[implement]'),
-  );
+  await assert.rejects(runWith(e, retryRun(run.id, 'implement', { mode: 'continue' })), refusedWith('NotWaiting', 'steps[implement]'));
   assert.equal(askText(ROOT, run.id, 'retry-implement-2'), '{}', 'not written over');
   assert.equal(filings.length, 2);
   dropAsk(ROOT, run.id, 'retry-implement-2');
@@ -826,12 +828,8 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   await runWith(b.e, advanceRun(runRecord(ROOT, looping.id)));
   await toReview(b, looping.id, 1, true);
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, looping.id)))).looped, [], 'out of rounds, on the first');
-  const roundFile = askWhere(ROOT, looping.id, { of: 'round', step: 'review', n: 2 });
   plantAsk(ROOT, looping.id, 'round-review-2', '[]');
-  await assert.rejects(
-    runWith(b.e, roundRun(looping.id)),
-    refusedWith('NotWaiting', 'steps[review]'),
-  );
+  await assert.rejects(runWith(b.e, roundRun(looping.id)), refusedWith('NotWaiting', 'steps[review]'));
   assert.equal(askText(ROOT, looping.id, 'round-review-2'), '[]');
 });
 

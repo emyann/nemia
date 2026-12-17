@@ -311,7 +311,11 @@ describe(
         ] as const)
           await assert.rejects(
             stage.runWith(e, retryRun(id, 'ask', asked)),
-            refusedFor('Conflict', 'FieldValueInvalid', { kind: 'Run', name: id, field: flag === '--model haiku' ? 'payload.model' : 'payload.budget' }),
+            refusedFor('Conflict', 'FieldValueInvalid', {
+              kind: 'Run',
+              name: id,
+              field: flag === '--model haiku' ? 'payload.model' : 'payload.budget',
+            }),
             `nemia retry ${flag} is refused on a remote step, asking a try without it`,
           );
         const again = await stage.runWith(e, retryRun(id, 'ask', { mode: 'fresh' }));

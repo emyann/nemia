@@ -278,41 +278,11 @@ describe("REFUSED at shipped defaults, by a store verb's own words: a word or a 
     run = await runPlaced(startRun({ brief: 'not cancelled', repo: aRepo(), workflowDir: oneStep() }));
   });
   const rows: Array<[string, () => [string[], string]]> = [
-    [
-      "cancel, a word after the run's id",
-      () => [
-        ['cancel', run.id, 'extra'],
-        'extra',
-      ],
-    ],
-    [
-      "cancel, a flag after the run's id",
-      () => [
-        ['cancel', run.id, '--now'],
-        '--now',
-      ],
-    ],
-    [
-      'logs, a flag where the run stands',
-      () => [
-        ['logs', '--x', 'implement'],
-        '--x',
-      ],
-    ],
-    [
-      'logs, a flag where the step stands',
-      () => [
-        ['logs', 'r-1', '--x'],
-        '--x',
-      ],
-    ],
-    [
-      "cancel, a flag before the run's id",
-      () => [
-        ['cancel', '--now', run.id],
-        '--now',
-      ],
-    ],
+    ["cancel, a word after the run's id", () => [['cancel', run.id, 'extra'], 'extra']],
+    ["cancel, a flag after the run's id", () => [['cancel', run.id, '--now'], '--now']],
+    ['logs, a flag where the run stands', () => [['logs', '--x', 'implement'], '--x']],
+    ['logs, a flag where the step stands', () => [['logs', 'r-1', '--x'], '--x']],
+    ["cancel, a flag before the run's id", () => [['cancel', '--now', run.id], '--now']],
   ];
   for (const [row, later] of rows)
     test(row, () => {

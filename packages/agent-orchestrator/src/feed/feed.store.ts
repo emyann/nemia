@@ -88,6 +88,7 @@ const cursorChecked = (after: number) => {
     : Effect.fail(
         new Invalid({
           message: `a feed cursor is a whole number from 0, as one a read printed (${after}: ${broken}): pass none to read from the start`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.after' }] },
         }),
       );
 };
@@ -100,6 +101,7 @@ const linesChecked = (lines: readonly FeedLine[]) => {
       return Effect.fail(
         new Invalid({
           message: `line ${i + 1} of ${lines.length} is no line of the feed, so none of them is written: ${broken} — a line is a run's, a daemon's or the store's (FeedLine, src/feed/feed.model.ts)`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: `lines[${i}]` }] },
         }),
       );
   }

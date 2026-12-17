@@ -132,7 +132,7 @@ const keptByTemplate = (kind: RoleKind, name: string, namespace: string | null) 
 const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, kind: RoleKind) => {
   const check: RoleCollection<Spec>['check'] = (record) =>
     Effect.gen(function* () {
-      yield* checked(schema, () => `the ${ROLE_WHAT[kind]} ${record.name}`)(record.spec);
+      yield* checked(schema, () => ({ words: `the ${ROLE_WHAT[kind]} ${record.name}`, kind, name: record.name }))(record.spec);
       if (record.origin !== 'template') {
         const there = yield* collection.read(record.namespace, record.name);
         if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, record.name, record.namespace));

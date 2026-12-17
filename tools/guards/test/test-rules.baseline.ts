@@ -117,7 +117,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/api/test/nemia.test.ts': 1,
   'apps/api/test/pause.test.ts': 1,
   'apps/api/test/served.test.ts': 1,
-  'apps/api/test/subscriptions.test.ts': 9,
+  'apps/api/test/subscriptions.test.ts': 2,
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,

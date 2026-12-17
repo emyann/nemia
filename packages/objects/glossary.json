@@ -1078,7 +1078,7 @@
     },
     {
       "term": "SessionEnded",
-      "meaning": "a session whose try is no longer live: its token is refused, and a say to its settled step is.",
+      "meaning": "a session whose try is no longer live: its token is refused, and a say to its settled step or a subscription to a settled task is.",
       "type": "CauseCode",
       "retired": [
         {
@@ -1185,13 +1185,43 @@
       "type": "CauseCode"
     },
     {
+      "term": "StoreHeld",
+      "meaning": "another process holds the store: wait for it or stop it.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotTicking",
+      "meaning": "no daemon ticks the store where one was named or awaited: start one.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "ServiceFailed",
+      "meaning": "the service did not come up: read its log.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "InstalledStore",
+      "meaning": "a source tree acts on a store an installed release runs: use a trial store, or set NEMIA_ON_INSTALLED=1.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Raced",
+      "meaning": "a write that another writer won between the look and the write: look again and ask again.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Reserved",
+      "meaning": "a name Nemia keeps for herself: choose another.",
+      "type": "CauseCode"
+    },
+    {
       "term": "NoAccountSignIn",
       "meaning": "the runtime refused: the harness has no account sign-in on this engine.",
       "type": "CauseCode"
     },
     {
       "term": "WrongState",
-      "meaning": "the runtime refused: the task or its session is not in a state that takes the verb now.",
+      "meaning": "the task or its session is not in a state that takes the verb now: the runtime refused, or Nemia's keeper disagrees with her machine.",
       "type": "CauseCode"
     },
     {

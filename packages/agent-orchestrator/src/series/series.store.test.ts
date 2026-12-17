@@ -126,7 +126,10 @@ const FILES: { name: string; check: (t: TestContext) => void | Promise<void> }[]
             line('2026-10-05T10:00:00.000Z', 1),
             line('2026-10-05T11:00:00.000Z', 2, { factory: 'f', run: 'r-1' }),
           ]),
-        refusedAs('Invalid'),
+        (err: Error & { _tag?: string; details?: unknown }) => {
+          assert.deepEqual([err._tag, err.details], ['Invalid', { causes: [{ reason: 'FieldValueNotSupported', field: 'lines[1].l' }] }]);
+          return true;
+        },
       );
       assert.deepEqual(days(ROOT, 'hour'), []);
     },

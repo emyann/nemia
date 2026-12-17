@@ -59,10 +59,10 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 8 lines in 3 files, each one whose
  * subject is the words and not the refusal: `workflow.test.ts` keeps the sentence that names the workflows a folder holds (line
  * 280), the sentence that says which key a node kind takes (`NODE_KEY_MEANINGS`, 461), the rows of `workflowFolder` told apart only
- * by where they say they looked (780), the words a person reads, kept free of a date, a card or a version (926), and the three
- * `rules.json` refusals of one cause at `skills` (968);
+ * by where they say they looked (762), the words a person reads, kept free of a date, a card or a version (908), and the three
+ * `rules.json` refusals of one cause at `skills` (950);
  * `gap.test.ts`' helper (53) tells the gap's kinds apart by their words, since the gap's cause names no field and a later card gives
- * it one; and `factory-start.test.ts`' `refusedBy` (84, 85) still names the fix of the fifteen refusals that carry no cause
+ * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
  * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
  *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver

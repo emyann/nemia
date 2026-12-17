@@ -501,50 +501,52 @@ type Row = { row: string; run: () => unknown };
 
 /** What each refusal row carries: the reason, and the key it is about where it is one, of each of its causes. */
 const CAUSES: Record<string, [reason: string, field?: string][]> = {
-  "REFUSED: a file that is not there": [['FieldValueNotFound', 'steps[review].output']],
-  "REFUSED: a file that is not there, though a step of its name is": [['FieldValueNotFound', 'steps[review].output']],
-  "REFUSED: a step read without its folder": [['FieldValueInvalid', 'output']],
-  "REFUSED: a path that climbs out": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: an absolute path": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: out, however spelled": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: outside, read without its folder": [['FieldValueInvalid', 'output']],
-  "REFUSED: not strict: required empty": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not strict: open": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not strict: required names a ghost": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not strict: an item field not required": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not strict: an item open": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not strict: deep in an anyOf": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not JSON": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not a schema of fields: []": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not a schema of fields: {\"type\":\"array\",\"items\":{}}": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: not a schema of fields: {\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false}": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a definition beside the properties": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: apiVersion": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: outcome": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: summary": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: body": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: artifacts": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a field every closeout has: needs": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: a $ref to a loose definition": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: $ref, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: $dynamicRef, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: $recursiveRef, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.$defs.value": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.definitions.value": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.not": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.if": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.then": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.else": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product[]": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.contains": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.additionalItems": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.unevaluatedItems": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.additionalProperties": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.patternProperties.^x-": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.dependentSchemas.a": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.dependencies.a": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.unevaluatedProperties": [['FieldValueInvalid', 'steps[review].output']],
-  "REFUSED: loose under product.propertyNames": [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a file that is not there': [['FieldValueNotFound', 'steps[review].output']],
+  'REFUSED: a file that is not there, though a step of its name is': [['FieldValueNotFound', 'steps[review].output']],
+  'REFUSED: a step read without its folder': [['FieldValueInvalid', 'output']],
+  'REFUSED: a path that climbs out': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: an absolute path': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: out, however spelled': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: outside, read without its folder': [['FieldValueInvalid', 'output']],
+  'REFUSED: not strict: required empty': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not strict: open': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not strict: required names a ghost': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not strict: an item field not required': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not strict: an item open': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not strict: deep in an anyOf': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not JSON': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not a schema of fields: []': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not a schema of fields: {"type":"array","items":{}}': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: not a schema of fields: {"type":"object","properties":{},"required":[],"additionalProperties":false}': [
+    ['FieldValueInvalid', 'steps[review].output'],
+  ],
+  'REFUSED: a definition beside the properties': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: apiVersion': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: outcome': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: summary': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: body': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: artifacts': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a field every closeout has: needs': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: a $ref to a loose definition': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: $ref, however strict the target': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: $dynamicRef, however strict the target': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: $recursiveRef, however strict the target': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.$defs.value': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.definitions.value': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.not': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.if': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.then': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.else': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product[]': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.contains': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.additionalItems': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.unevaluatedItems': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.additionalProperties': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.patternProperties.^x-': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.dependentSchemas.a': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.dependencies.a': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.unevaluatedProperties': [['FieldValueInvalid', 'steps[review].output']],
+  'REFUSED: loose under product.propertyNames': [['FieldValueInvalid', 'steps[review].output']],
 };
 
 /** Each row of `rows` as a subtest of `t`: a refusal read as a `WorkflowError` with exit 2 carrying its causes; any other, run. */
@@ -627,12 +629,11 @@ describe('`output:` schema files are read at load, beside the steps: the file as
       row: 'a path that only passes through a folder, inside',
       run: () => assert.deepEqual(loadWorkflows(outputFolder(naming('schemas/../review.schema.json')))[1].output?.schema, FINDINGS),
     },
-    atLoad(
-      'a file that is not there',
-      { 'review.schema.json': null }),
-    atLoad(
-      'a file that is not there, though a step of its name is',
-      { 'review.schema.json': null, 'review.schema.json.md': '---\nkind: step\nplace: git\n---\nnot the schema\n' }),
+    atLoad('a file that is not there', { 'review.schema.json': null }),
+    atLoad('a file that is not there, though a step of its name is', {
+      'review.schema.json': null,
+      'review.schema.json.md': '---\nkind: step\nplace: git\n---\nnot the schema\n',
+    }),
     {
       row: 'REFUSED: a step read without its folder',
       run: () => parseWorkflow('review', '---\nkind: step\nplace: git\noutput: review.schema.json\n---\nreview it\n'),
@@ -644,65 +645,46 @@ describe('`output:` schema files are read at load, beside the steps: the file as
       row: 'REFUSED: outside, read without its folder',
       run: () => parseWorkflow('review', naming(outside)['review.md']),
     },
-    atLoad(
-      'not strict: required empty',
-      { 'review.schema.json': { ...FINDINGS, required: [] } }),
+    atLoad('not strict: required empty', { 'review.schema.json': { ...FINDINGS, required: [] } }),
     atLoad('not strict: open', { 'review.schema.json': open }),
-    atLoad(
-      'not strict: required names a ghost',
-      { 'review.schema.json': { ...FINDINGS, required: ['findings', 'ghost'] } }),
-    atLoad(
-      'not strict: an item field not required',
-      { 'review.schema.json': withItems({ required: ['file', 'what'] }) }),
-    atLoad(
-      'not strict: an item open',
-      { 'review.schema.json': withItems({ additionalProperties: true }) }),
-    atLoad(
-      'not strict: deep in an anyOf',
-      {
-        'review.schema.json': withItems({
-          properties: {
-            ...items.properties,
-            fix: { anyOf: [{ type: 'null' }, { type: 'object', properties: { patch: { type: 'string' } } }] },
-          },
-          required: [...items.required, 'fix'],
-        }),
+    atLoad('not strict: required names a ghost', { 'review.schema.json': { ...FINDINGS, required: ['findings', 'ghost'] } }),
+    atLoad('not strict: an item field not required', { 'review.schema.json': withItems({ required: ['file', 'what'] }) }),
+    atLoad('not strict: an item open', { 'review.schema.json': withItems({ additionalProperties: true }) }),
+    atLoad('not strict: deep in an anyOf', {
+      'review.schema.json': withItems({
+        properties: {
+          ...items.properties,
+          fix: { anyOf: [{ type: 'null' }, { type: 'object', properties: { patch: { type: 'string' } } }] },
+        },
+        required: [...items.required, 'fix'],
       }),
+    }),
     atLoad('not JSON', { 'review.schema.json': '{ "findings": ' }),
     ...[[], { type: 'array', items: {} }, closed].map((shape) =>
-      atLoad(
-        `not a schema of fields: ${JSON.stringify(shape)}`,
-        { 'review.schema.json': shape }),
+      atLoad(`not a schema of fields: ${JSON.stringify(shape)}`, { 'review.schema.json': shape }),
     ),
-    atLoad(
-      'a definition beside the properties',
-      { 'review.schema.json': { ...FINDINGS, $defs: { finding: items } } }),
+    atLoad('a definition beside the properties', { 'review.schema.json': { ...FINDINGS, $defs: { finding: items } } }),
     ...CLOSEOUT_FIELDS.map((field) =>
-      atLoad(
-        `a field every closeout has: ${field}`,
-        {
-          'review.schema.json': {
-            type: 'object',
-            properties: { ...FINDINGS.properties, [field]: { type: 'string' } },
-            required: ['findings', field],
-            additionalProperties: false,
-          },
-        }),
+      atLoad(`a field every closeout has: ${field}`, {
+        'review.schema.json': {
+          type: 'object',
+          properties: { ...FINDINGS.properties, [field]: { type: 'string' } },
+          required: ['findings', field],
+          additionalProperties: false,
+        },
+      }),
     ),
-    atLoad(
-      'a $ref to a loose definition',
-      around({ $defs: { value: loose }, $ref: '#/properties/product/$defs/value' })),
+    atLoad('a $ref to a loose definition', around({ $defs: { value: loose }, $ref: '#/properties/product/$defs/value' })),
     ...['$ref', '$dynamicRef', '$recursiveRef'].map((ref) =>
       atLoad(
         `${ref}, however strict the target`,
         around({
           $defs: { value: { ...loose, required: ['optional'], additionalProperties: false } },
           [ref]: '#/properties/product/$defs/value',
-        })),
+        }),
+      ),
     ),
-    ...under.map(([product, at]) =>
-      atLoad(`loose under ${at}`, around(product)),
-    ),
+    ...under.map(([product, at]) => atLoad(`loose under ${at}`, around(product))),
   ]);
 });
 

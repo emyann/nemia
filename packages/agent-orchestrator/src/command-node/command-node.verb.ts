@@ -11,7 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { asked, type Engine } from '../runtime-client.ts';
-import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf } from '../check/index.ts';
+import { attemptVerdict, CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf, lastLines } from '../check/index.ts';
+import type { CommandPrinted } from '../../contracts/command-said.contract.ts';
+import type { Views } from '../summary/reads.verb.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
 import { resourcesOf, type StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
@@ -23,6 +25,45 @@ import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
+
+/** How much of the end of a stream is asked of the engine to find its last line. */
+const COMMAND_LINE_BYTES = 4096;
+
+/** What each ended command try of a run printed last, by its task: a line on each stream. None for a task whose streams were unread. */
+export type CommandPrintedRead = ReadonlyMap<string, CommandPrinted>;
+
+/**
+ * The last line each ended command try of the run printed on each stream, through the engine's `output`, which observes no harness. A try
+ * that has not ended with an exit code has none read, and nor has one whose stream the engine refuses: its line is then its exit alone.
+ * @param e The engine the streams are read through.
+ * @param run The run whose command tries are read, the current and each its record keeps.
+ * @param steps The run's steps, of which the command nodes are read.
+ * @param views The engine's views of the run's tasks, by task id.
+ */
+export async function commandPrinted(e: Engine, run: Run, steps: readonly StepSpec[], views: Views) {
+  const ids = new Set(
+    steps
+      .filter(isCommandNode)
+      .flatMap((step) => [run.steps[step.name]?.taskId, ...(run.steps[step.name]?.tries ?? []).map((t) => t.taskId)])
+      .filter((id): id is string => typeof id === 'string' && typeof attemptVerdict(views.get(id)?.state.attempts.at(-1)) === 'number'),
+  );
+  const lastOf = async (id: string, stream: 'stdout' | 'stderr') => {
+    const text = (await Effect.runPromise(asked('output', e.output(id, stream, COMMAND_LINE_BYTES)))) ?? '';
+    return lastLines(text, 1).trim() || undefined;
+  };
+  const read = await Promise.all(
+    [...ids].map(async (id) => {
+      try {
+        const [stdout, stderr] = await Promise.all([lastOf(id, 'stdout'), lastOf(id, 'stderr')]);
+        const printed: [string, CommandPrinted] = [id, { stdout, stderr }];
+        return printed;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return new Map(read.filter((entry) => entry !== undefined)) satisfies CommandPrintedRead;
+}
 
 /** What a pass hands the filing of its command nodes: a part of its `Filing` (file.verb.ts). */
 export type CommandFiling = {

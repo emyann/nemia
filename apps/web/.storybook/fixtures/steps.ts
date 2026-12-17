@@ -24,6 +24,8 @@ export const CODES = {
     verdict: { result: 'passed', exit: 0 },
     message: 'verified ✓',
   },
+  succeeded: { phase: 'succeeded', reason: 'Succeeded', on: null, via: null, verdict: null, message: 'succeeded' },
+  failed: { phase: 'failed', reason: 'Failed', on: null, via: null, verdict: null, message: 'failed' },
   checking: { phase: 'running', reason: 'Checking', on: null, via: null, verdict: null, message: 'checking' },
   refused: {
     phase: 'failed',

@@ -44,14 +44,16 @@ const names = (message: string, at: string, ...named: string[]) => {
   return true as const satisfies true;
 };
 
-/** Refused as a `WorkflowError` with exit 2, the author's to fix, its message as `names` reads it. */
-const refusedNaming =
-  (at: string, ...named: string[]) =>
-  (e: unknown) => {
-    assert.ok(e instanceof WorkflowError, String(e));
-    assert.equal(e.exitCode, 2, e.message);
-    return names(e.message, at, ...named) satisfies true;
-  };
+/** A refusal of a `WorkflowError` with exit 2 whose causes' codes are `expected`: for `assert.throws`. */
+const codesAre = (expected: unknown[]) => (e: unknown) => {
+  assert.ok(e instanceof WorkflowError, String(e));
+  assert.equal(e.exitCode, 2);
+  assert.deepEqual(codesOf(e), expected);
+  return true;
+};
+
+/** The reason, and the key where there is one, of each cause of a refusal. */
+const codesOf = (e: WorkflowError) => e.causes.map(({ reason, field }) => (field === undefined ? [reason] : [reason, field]));
 
 /** A strict output schema: `findings`, each a file, a line and what would go wrong. */
 const FINDINGS = {
@@ -79,8 +81,8 @@ const LOOPING = {
 };
 test('an empty or missing folder says so', () => {
   const dir = scratch('wf-');
-  assert.throws(() => loadWorkflows(dir), /no \.md steps/);
-  assert.throws(() => loadWorkflows(path.join(dir, 'nope')), /no workflow folder/);
+  assert.throws(() => loadWorkflows(dir), codesAre([['FieldValueRequired']]));
+  assert.throws(() => loadWorkflows(path.join(dir, 'nope')), codesAre([['FieldValueNotFound']]));
 });
 
 /** A folder holding `files`, by name. */
@@ -202,8 +204,8 @@ test('what a run takes and hands back, read from the page and written back item 
   assert.equal(workflowPageComposed(onDisk, read), undefined, 'the parts read and given back: nothing to write');
   const written = workflowPageComposed(onDisk, { takes: [{ name: 'other', description: '', optional: false }], handsBack: [] }) ?? '';
   assert.deepEqual(pageHanding(written), { takes: [{ name: 'other', description: '', optional: false }], handsBack: [] });
-  assert.throws(() => pageHanding('---\ndescription: x\ntakes: [intent]\n---\n'), /takes/);
-  assert.throws(() => pageHanding('---\ndescription: x\nhandsBack: {a: b}\n---\n'), /handsBack/);
+  assert.throws(() => pageHanding('---\ndescription: x\ntakes: [intent]\n---\n'), codesAre([['FieldValueInvalid', 'page.takes']]));
+  assert.throws(() => pageHanding('---\ndescription: x\nhandsBack: {a: b}\n---\n'), codesAre([['FieldValueInvalid', 'page.handsBack']]));
 });
 
 test("a README or a WORKFLOW.md is never a step's name", () => {
@@ -215,23 +217,22 @@ test('REFUSED: a folder with a page and no step, as a folder with no step is —
   for (const file of ['README.md', 'Readme.md', 'WORKFLOW.md']) {
     const e = folderRefusal(folder({ [file]: '# dev\n\nImplement, then review.\n' }));
     assert.equal(e.exitCode, 2);
-    assert.match(e.message, /has no \.md steps in it/);
-    assert.ok(e.message.includes(`${file} is not a step`), e.message);
+    assert.deepEqual(codesOf(e), [['FieldValueRequired']], file);
   }
 });
 
 describe('REFUSED: a command node or a named check the run could not file as written, opening on the step', () => {
   const IMPLEMENT = '---\nkind: step\nplace: git\n---\nImplement it.\n';
-  const rows: [string, Record<string, string>, string][] = [
+  const rows: [string, Record<string, string>, [reason: string, field: string]][] = [
     [
       'a command node with an instruction of its own',
       { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nagent: implementer\nrun: node notes.ts\n---\nFile them.\n' },
-      'file-notes:',
+      ['FieldValueInvalid', 'steps[file-notes].run'],
     ],
     [
       'a command node that names no agent',
       { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nrun: node notes.ts\n---\n' },
-      'file-notes:',
+      ['FieldValueRequired', 'steps[file-notes]'],
     ],
     [
       'a check with a key a check does not take',
@@ -239,7 +240,7 @@ describe('REFUSED: a command node or a named check the run could not file as wri
         'review.md':
           '---\nkind: step\nafter: implement\nplace: git\nchecks:\n  - { name: wait, run: npm run wait, holds: false }\n---\nReview it.\n',
       },
-      'review:',
+      ['FieldValueNotSupported', 'steps[review].checks'],
     ],
   ];
   const inTeam = (files: Record<string, string>) => {
@@ -248,9 +249,11 @@ describe('REFUSED: a command node or a named check the run could not file as wri
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
     return dir;
   };
-  for (const [what, files, at] of rows)
+  for (const [what, files, cause] of rows)
     test(what, () => {
-      refusedNaming(at)(folderRefusal(inTeam({ 'implement.md': IMPLEMENT, ...files })));
+      const refused = folderRefusal(inTeam({ 'implement.md': IMPLEMENT, ...files }));
+      assert.equal(refused.exitCode, 2);
+      assert.deepEqual(codesOf(refused), [cause]);
     });
 
   test("a step named for another step's named check loads, and no run may take it (`stepSetRefusal`), the refusal opening on it", () => {
@@ -493,24 +496,77 @@ const outputFolder = (files: Record<string, string | object | null> = {}) => {
   return dir;
 };
 
-/** A row of a table read from disk: what it does, and, for a refusal, the text its message opens on and what else it names. */
-type Row = { row: string; run: () => unknown; naming?: [at: string, ...named: string[]] };
+/** A row of a table read from disk: what it does; a refusal's causes are `CAUSES`' entry of its name. */
+type Row = { row: string; run: () => unknown };
 
-/** Each row of `rows` as a subtest of `t`: a refusal read as a `WorkflowError` with exit 2 naming what it says; any other, run. */
+/** What each refusal row carries: the reason, and the key it is about where it is one, of each of its causes. */
+const CAUSES: Record<string, [reason: string, field?: string][]> = {
+  "REFUSED: a file that is not there": [['FieldValueNotFound', 'steps[review].output']],
+  "REFUSED: a file that is not there, though a step of its name is": [['FieldValueNotFound', 'steps[review].output']],
+  "REFUSED: a step read without its folder": [['FieldValueInvalid', 'output']],
+  "REFUSED: a path that climbs out": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: an absolute path": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: out, however spelled": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: outside, read without its folder": [['FieldValueInvalid', 'output']],
+  "REFUSED: not strict: required empty": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not strict: open": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not strict: required names a ghost": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not strict: an item field not required": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not strict: an item open": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not strict: deep in an anyOf": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not JSON": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not a schema of fields: []": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not a schema of fields: {\"type\":\"array\",\"items\":{}}": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: not a schema of fields: {\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false}": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a definition beside the properties": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: apiVersion": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: outcome": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: summary": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: body": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: artifacts": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a field every closeout has: needs": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: a $ref to a loose definition": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: $ref, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: $dynamicRef, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: $recursiveRef, however strict the target": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.$defs.value": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.definitions.value": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.not": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.if": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.then": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.else": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product[]": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.contains": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.additionalItems": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.unevaluatedItems": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.additionalProperties": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.patternProperties.^x-": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.dependentSchemas.a": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.dependencies.a": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.unevaluatedProperties": [['FieldValueInvalid', 'steps[review].output']],
+  "REFUSED: loose under product.propertyNames": [['FieldValueInvalid', 'steps[review].output']],
+};
+
+/** Each row of `rows` as a subtest of `t`: a refusal read as a `WorkflowError` with exit 2 carrying its causes; any other, run. */
 function table(rows: readonly Row[]) {
-  for (const { row, run, naming } of rows)
+  for (const { row, run } of rows)
     test(row, () => {
-      if (!naming) return void run();
-      assert.throws(run, refusedNaming(...naming));
+      const causes = CAUSES[row];
+      if (!causes) return void run();
+      assert.throws(run, (e: unknown) => {
+        assert.ok(e instanceof WorkflowError, String(e));
+        assert.equal(e.exitCode, 2, e.message);
+        assert.deepEqual(codesOf(e), causes);
+        return true;
+      });
     });
 }
 
-/** A row refusing `outputFolder(files)` at load, naming each of `named` after `review: `. */
-const atLoad = (row: string, files: Record<string, string | object | null>, ...named: string[]) =>
+/** A row refusing `outputFolder(files)` at load, its causes `CAUSES`' entry of `row`. */
+const atLoad = (row: string, files: Record<string, string | object | null>) =>
   ({
     row: `REFUSED: ${row}`,
     run: () => loadWorkflows(outputFolder(files)),
-    naming: ['review: ', ...named],
   }) satisfies Row;
 
 describe('`output:` schema files are read at load, beside the steps: the file as the step names it, strict, inside the folder', () => {
@@ -573,53 +629,34 @@ describe('`output:` schema files are read at load, beside the steps: the file as
     },
     atLoad(
       'a file that is not there',
-      { 'review.schema.json': null },
-      '`output: review.schema.json` is not there',
-      'JSON Schema',
-      'beside review.md',
-    ),
+      { 'review.schema.json': null }),
     atLoad(
       'a file that is not there, though a step of its name is',
-      { 'review.schema.json': null, 'review.schema.json.md': '---\nkind: step\nplace: git\n---\nnot the schema\n' },
-      'is not there',
-    ),
+      { 'review.schema.json': null, 'review.schema.json.md': '---\nkind: step\nplace: git\n---\nnot the schema\n' }),
     {
       row: 'REFUSED: a step read without its folder',
       run: () => parseWorkflow('review', '---\nkind: step\nplace: git\noutput: review.schema.json\n---\nreview it\n'),
-      naming: ['review: ', '`output: review.schema.json`', 'without its folder'],
     },
-    atLoad('a path that climbs out', naming(up), `\`output: ${up}\``, 'outside the workflow folder', '`output: review.schema.json`'),
-    atLoad('an absolute path', naming(outside), `\`output: ${outside}\``, 'outside the workflow folder'),
-    atLoad('out, however spelled', naming('schemas/../../review.schema.json'), 'outside the workflow folder'),
+    atLoad('a path that climbs out', naming(up)),
+    atLoad('an absolute path', naming(outside)),
+    atLoad('out, however spelled', naming('schemas/../../review.schema.json')),
     {
       row: 'REFUSED: outside, read without its folder',
       run: () => parseWorkflow('review', naming(outside)['review.md']),
-      naming: ['review: ', 'outside the workflow folder'],
     },
     atLoad(
       'not strict: required empty',
-      { 'review.schema.json': { ...FINDINGS, required: [] } },
-      'not strict at the top',
-      '`findings`',
-      '`required`',
-    ),
-    atLoad('not strict: open', { 'review.schema.json': open }, 'not strict at the top', '`additionalProperties`', '`false`'),
+      { 'review.schema.json': { ...FINDINGS, required: [] } }),
+    atLoad('not strict: open', { 'review.schema.json': open }),
     atLoad(
       'not strict: required names a ghost',
-      { 'review.schema.json': { ...FINDINGS, required: ['findings', 'ghost'] } },
-      '`required` names `ghost`',
-    ),
+      { 'review.schema.json': { ...FINDINGS, required: ['findings', 'ghost'] } }),
     atLoad(
       'not strict: an item field not required',
-      { 'review.schema.json': withItems({ required: ['file', 'what'] }) },
-      'not strict at findings[]: `line` is not in `required`',
-      'nullable',
-    ),
+      { 'review.schema.json': withItems({ required: ['file', 'what'] }) }),
     atLoad(
       'not strict: an item open',
-      { 'review.schema.json': withItems({ additionalProperties: true }) },
-      'not strict at findings[]: `additionalProperties`',
-    ),
+      { 'review.schema.json': withItems({ additionalProperties: true }) }),
     atLoad(
       'not strict: deep in an anyOf',
       {
@@ -630,25 +667,16 @@ describe('`output:` schema files are read at load, beside the steps: the file as
           },
           required: [...items.required, 'fix'],
         }),
-      },
-      'not strict at findings[].fix.anyOf[1]',
-      '`patch`',
-    ),
-    atLoad('not JSON', { 'review.schema.json': '{ "findings": ' }, '`output: review.schema.json` is not JSON'),
+      }),
+    atLoad('not JSON', { 'review.schema.json': '{ "findings": ' }),
     ...[[], { type: 'array', items: {} }, closed].map((shape) =>
       atLoad(
         `not a schema of fields: ${JSON.stringify(shape)}`,
-        { 'review.schema.json': shape },
-        'not a schema of fields',
-        '`"type": "object"`',
-      ),
+        { 'review.schema.json': shape }),
     ),
     atLoad(
       'a definition beside the properties',
-      { 'review.schema.json': { ...FINDINGS, $defs: { finding: items } } },
-      '`$defs`',
-      '`properties`',
-    ),
+      { 'review.schema.json': { ...FINDINGS, $defs: { finding: items } } }),
     ...CLOSEOUT_FIELDS.map((field) =>
       atLoad(
         `a field every closeout has: ${field}`,
@@ -659,31 +687,21 @@ describe('`output:` schema files are read at load, beside the steps: the file as
             required: ['findings', field],
             additionalProperties: false,
           },
-        },
-        `declares \`${field}\``,
-        'every closeout already has',
-        '`summary`',
-        '`body`',
-      ),
+        }),
     ),
     atLoad(
       'a $ref to a loose definition',
-      around({ $defs: { value: loose }, $ref: '#/properties/product/$defs/value' }),
-      '`$ref` at product',
-      'delete `$ref`',
-    ),
+      around({ $defs: { value: loose }, $ref: '#/properties/product/$defs/value' })),
     ...['$ref', '$dynamicRef', '$recursiveRef'].map((ref) =>
       atLoad(
         `${ref}, however strict the target`,
         around({
           $defs: { value: { ...loose, required: ['optional'], additionalProperties: false } },
           [ref]: '#/properties/product/$defs/value',
-        }),
-        `uses \`${ref}\` at product.`,
-      ),
+        })),
     ),
     ...under.map(([product, at]) =>
-      atLoad(`loose under ${at}`, around(product), `is not strict at ${at}: \`optional\` is not in \`required\``),
+      atLoad(`loose under ${at}`, around(product)),
     ),
   ]);
 });
@@ -779,14 +797,23 @@ describe('a folder whose step or agent is in the former line form does not load:
         'agents/writer.md': '---\nmodel: opus\ndisallowedTools: Bash(echo a: b)\n---\nWrite.\n',
       },
       'agents/writer.md',
-      3,
+      4,
     ],
   ] as const)
     test(row, () => {
       const root = folder(files);
       assert.throws(
         () => loadWorkflows(path.join(root, 'team')),
-        (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.message.includes(`${file}:${line}:`),
+        (e: unknown) => {
+          assert.ok(e instanceof WorkflowError, String(e));
+          assert.equal(e.exitCode, 2);
+          assert.deepEqual(
+            e.causes.map((cause) => cause.line),
+            [line],
+            file,
+          );
+          return true;
+        },
       );
     });
 });

@@ -175,18 +175,19 @@ export function skillDoorMemory() {
         if (placed) throw placed;
         const dir = path.posix.join(at, name);
         const file = path.posix.join(dir, 'SKILL.md');
-        const was = held.get(dir);
+        const was = held.get(where?.base === undefined ? dir : path.posix.join(where.base, name));
         if (!('body' in change) && (version === undefined || was === undefined))
           throw new Invalid({
             message: `${SKILLS_FOLDER}/${name} is a change of \`preload:\` alone, and there is no skill to change: write the whole skill to make it.`,
             details: { kind: 'Skill', name },
           });
         const text = asRefusal(() => ('body' in change ? renderSkill(change, was) : withPreload(file, was ?? '', change.preload)));
-        held.set(dir, text);
         const files = 'body' in change ? change.files : undefined;
+        const written = ['SKILL.md', ...(files === undefined ? [] : sorted(files).map((file) => file.path))];
+        if (where?.dryRun === true) return { dir, name, text, version: version ?? '', written };
+        held.set(dir, text);
         if (files !== undefined) othersHeld.set(dir, sorted(files));
-        const others = files === undefined ? [] : othersAt(dir).map((file) => file.path);
-        return { dir, name, version: versionOf(text, othersAt(dir)), written: ['SKILL.md', ...others] };
+        return { dir, name, text, version: versionOf(text, othersAt(dir)), written };
       },
       copy: (name, from, to, where) => {
         const placed = placeRefusal(to, where);
@@ -199,20 +200,21 @@ export function skillDoorMemory() {
           });
         asRefusal(() => skillEntryOf(path.posix.join(from, name, 'SKILL.md'), name, source));
         const dir = path.posix.join(to, name);
-        const over = where?.over;
-        if (held.has(dir) && over === undefined)
+        if (held.has(dir) && where?.over === undefined)
           throw new AlreadyExists({
             message: `${SKILLS_FOLDER}/${name} is there already, in ${to}: give it as it is, or remove it first.`,
             details: { kind: 'Skill', name },
           });
-        if (held.has(dir) && versionOf(held.get(dir) ?? '', othersAt(dir)) !== over)
+        if (held.has(dir) && versionOf(held.get(dir) ?? '', othersAt(dir)) !== where?.over)
           throw new Conflict({
             message: `${SKILLS_FOLDER}/${name} changed since it was read, in ${to}: read it again, and copy over the version it holds now.`,
             details: { kind: 'Skill', name },
           });
         const others = othersAt(path.posix.join(from, name));
-        held.set(dir, source);
-        othersHeld.set(dir, others);
+        if (where?.dryRun !== true) {
+          held.set(dir, source);
+          othersHeld.set(dir, others);
+        }
         return { dir, name, written: ['SKILL.md', ...others.map((file) => file.path)] };
       },
       remove: (name, at) => {

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Locator, Page } from 'playwright';
 import { DREW_WITHIN_MS, expectInstant } from './e2e/board.ts';
+import { Refused } from './e2e/checks.ts';
 import { instantWhole } from '../src/lib/instant.ts';
 
 /** Where the browser of this test is, and the instant the page drew: 10:58 PM on 15 October, the evening before the day that turns. */
@@ -51,7 +52,10 @@ test('a text that is no clock of the window is refused, and the refusal names bo
       (e: Error) => e,
     );
     assert.ok(err, 'a text of another hour is refused');
-    assert.equal(err.message, 'when the card was filed reads as the board writes it, 10:58 PM or 15 Oct 10:58 PM — it reads "9:58 PM"');
+    assert.deepEqual(err instanceof Refused && err.facts, {
+      assertion: 'when the card was filed',
+      finding: { kind: 'Instant', expected: ['10:58 PM', '15 Oct 10:58 PM'], found: '9:58 PM' },
+    });
   });
 });
 
@@ -65,7 +69,10 @@ test('a clock further back than the window is no form of the page', async () => 
       (e: Error) => e,
     );
     assert.ok(err, 'an hour and a half after midnight the page can no longer say today');
-    assert.match(err.message, /reads as the board writes it, 15 Oct 10:58 PM — it reads "10:58 PM"/);
+    assert.deepEqual(err instanceof Refused && err.facts, {
+      assertion: 'when the card was filed',
+      finding: { kind: 'Instant', expected: ['15 Oct 10:58 PM'], found: '10:58 PM' },
+    });
   });
 });
 
@@ -76,6 +83,7 @@ test('the whole instant on hover is still refused when it is wrong', async () =>
       (e: Error) => e,
     );
     assert.ok(err, 'a title that is not the instant whole is refused');
-    assert.match(err.message, /says the whole instant on hover/);
+    assert.deepEqual(err instanceof Refused && err.facts?.finding.kind, 'Hover');
+    assert.deepEqual(err instanceof Refused && err.facts?.assertion, 'the filing');
   });
 });

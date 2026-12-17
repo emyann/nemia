@@ -254,6 +254,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
         update: (a) => (c) =>
           c.cards.update({
             ...params(a),
+            query: {},
             payload: {
               metadata: {
                 ...(a.labels !== undefined ? { labels: a.labels } : {}),
@@ -335,7 +336,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(LibraryAddSpec), { create: false, update: true, upsert: true, labels: false }, () => ({
-      update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name } }),
+      update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name }, query: {} }),
     })),
   },
   SkillUse: {
@@ -344,7 +345,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.skilluses.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.skilluses.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(SkillUseSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.skilluses.put({ params: { namespace: a.namespace, name: a.name }, payload: spec }),
+      update: (a) => (c) => c.skilluses.put({ params: { namespace: a.namespace, name: a.name }, query: {}, payload: spec }),
     })),
   },
   Volume: {
@@ -397,7 +398,8 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
                     `nemia apply: a workflow is not made in a factory's namespace, and a step sent as its file is no step of a new one: propose it, nemia propose -f <file> -n ${a.namespace} --title '<one line>'`,
                   ),
               }),
-              (plain) => c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec: plain } }),
+              (plain) =>
+                c.workflows.create({ params: { namespace: a.namespace }, query: {}, payload: { metadata: { name: a.name }, spec: plain } }),
             ),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -438,12 +440,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(AgentSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.agents.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
-          : c.agents.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          ? c.agents.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
+          : c.agents.create({ params: { namespace: a.namespace }, query: {}, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.agents.replaceLibrary({ params: { name: a.name }, payload: { metadata: versioned(a), spec } })
-          : c.agents.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          ? c.agents.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
+          : c.agents.replace({ ...params(a), query: {}, payload: { metadata: versioned(a), spec } }),
     })),
   },
   Skill: {
@@ -463,12 +465,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(SkillSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.skills.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
-          : c.skills.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          ? c.skills.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
+          : c.skills.create({ params: { namespace: a.namespace }, query: {}, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.skills.replaceLibrary({ params: { name: a.name }, payload: { metadata: versioned(a), spec } })
-          : c.skills.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          ? c.skills.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
+          : c.skills.replace({ ...params(a), query: {}, payload: { metadata: versioned(a), spec } }),
     })),
   },
   Template: {
@@ -486,6 +488,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
         c.subscriptions
           .put({
             params: { name: a.name },
+            query: {},
             payload: {
               task: spec.task,
               selectors: [...spec.selectors],

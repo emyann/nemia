@@ -23,7 +23,7 @@ import { closeoutOf, objectOf, stepOf } from '../../test/run-reads.ts';
 
 import { answerText, type Question } from 'agent-orchestrator/run';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
-import { actorWords } from 'objects';
+import { actorWords, type Status } from 'objects';
 
 const T0 = Date.parse('2026-09-30T06:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -115,11 +115,11 @@ const ask = (step: string, body: unknown) =>
 const asked = () => askNames(root, R).sort();
 const refused = async (res: Response, status: number) => {
   assert.equal(res.status, status, await res.clone().text());
-  return (await res.json()) as { message: string; details?: { causes?: { field?: string }[] } };
+  return (await res.json()) as Status;
 };
 
 describe('POST …/retry with answers: what it refuses — answers that do not fit the questions the step asks now, answers on a recheck (422s), answers that are no list (a 400) — and nothing written', () => {
-  const rows: Array<[string, string, object, RegExp | RegExp[]]> = [
+  const rows: Array<[string, string, object]> = [
     [
       'an option the question does not offer',
       'design',
@@ -130,19 +130,12 @@ describe('POST …/retry with answers: what it refuses — answers that do not f
           { question: where.title, chose: ['gate'] },
         ],
       },
-      [/^"How is the card cut\?" offers no "c"/, /its options are "a", "b"/],
     ],
-    [
-      'a question left unanswered',
-      'design',
-      { mode: 'continue', answers: [{ question: cut.title, chose: ['a'] }] },
-      /"Where do the answers go\?" is not answered/,
-    ],
+    ['a question left unanswered', 'design', { mode: 'continue', answers: [{ question: cut.title, chose: ['a'] }] }],
     [
       'a step that asks in free text asks no question answers can name',
       'plain',
       { mode: 'continue', answers: [{ question: 'Postgres or MySQL?', chose: [] }] },
-      /asks no questions now/,
     ],
     [
       'nor one whose fields ask one title twice',
@@ -154,14 +147,12 @@ describe('POST …/retry with answers: what it refuses — answers that do not f
           { question: cut.title, chose: ['retry'] },
         ],
       },
-      /asks no questions now/,
     ],
-    ['answers on a recheck', 'design', { mode: 'recheck', answers: [{ question: cut.title, chose: ['a'] }] }, /a recheck files no session/],
+    ['answers on a recheck', 'design', { mode: 'recheck', answers: [{ question: cut.title, chose: ['a'] }] }],
   ];
-  for (const [name, step, body, facts] of rows)
+  for (const [name, step, body] of rows)
     test(name, async () => {
-      const { message: error } = await refused(await ask(step, body), 422);
-      for (const fact of [facts].flat()) assert.match(error, fact);
+      assert.equal((await refused(await ask(step, body), 422)).reason, 'Invalid');
       assert.deepEqual(asked(), []);
     });
   test('answers that are no list', async () => {

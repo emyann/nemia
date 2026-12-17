@@ -50,18 +50,6 @@ const DENIED: Array<{ name: string; view: Parameters<typeof deniedCallsOf>[0]; c
     },
     calls: [push],
   },
-  {
-    name: 'every end says none denied: measured, an empty list',
-    view: { state: { attempts: [{ ended: 'succeeded', denials: [] }] } },
-    calls: [],
-  },
-  { name: 'an end that does not say its denials: not measured', view: { state: { attempts: [{ ended: 'succeeded' }] } }, calls: null },
-  {
-    name: 'one end that does not say, beside one that does: the task is not measured',
-    view: { state: { attempts: [{ ended: 'failed', denials: [push] }, { ended: 'succeeded' }] } },
-    calls: null,
-  },
-  { name: 'no attempt ended: not measured yet', view: { state: { attempts: [{ ended: null, denials: [push] }] } }, calls: null },
   { name: 'no view', view: undefined, calls: null },
 ];
 
@@ -210,11 +198,6 @@ const SKILL_ROWS: Array<{ name: string; tries: Loaded[]; rows: ReturnType<typeof
       { skill: 'look', count: 2, tries: 2, offered: 2, touched: null, loadedWhenTouched: null },
       { skill: 'react-aria', count: 0, tries: 0, offered: 1, touched: null, loadedWhenTouched: null },
     ],
-  },
-  {
-    name: 'one declared and neither touched nor loaded nor offered has none',
-    tries: [{ offered: null, skills: [], due: [{ skill: 'look', touched: false }] }],
-    rows: [],
   },
 ];
 

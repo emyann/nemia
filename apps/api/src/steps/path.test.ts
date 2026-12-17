@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { lifecycleGraph } from 'agent-orchestrator';
 import { app } from '../app.ts';
-import { LIFECYCLE_STATES, type StepPath } from 'objects';
+import { LIFECYCLE_STATES, type Status, type StepPath } from 'objects';
 
 const T0 = Date.parse('2026-09-29T08:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -121,7 +121,7 @@ describe('REFUSED: a path asked of a try that is not a whole number or not yet, 
   test('REFUSED: a journal that does not read is 502, naming the task', async () => {
     const { status, body } = await get('/api/runs/r-spoiled/steps/implement?include=path');
     assert.equal(status, 502);
-    assert.match(body.message ?? '', /Could not read the journal of task r-spoiled-1 \(step 'implement', try 1\)/);
+    assert.equal((body as unknown as Status).reason, 'ReadFailed');
   });
 });
 

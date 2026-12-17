@@ -46,8 +46,11 @@ import { skillsFor, type Places } from '../skills/read.store.ts';
  */
 export type AgentAt = { readonly dir: string; readonly repo?: string; readonly anywhere?: boolean; readonly skills?: SkillsFound };
 
-/** Where an agent is written, and the result schema its `output:` names, written beside it (`AgentSidecar`), where one is sent. */
-type AgentWriteAt = AgentAt & { readonly schema?: AgentSidecar | null };
+/**
+ * Where an agent is written, and the result schema its `output:` names, written beside it (`AgentSidecar`), where one is sent; with
+ * `dryRun`, every check is made and nothing is written.
+ */
+type AgentWriteAt = AgentAt & { readonly schema?: AgentSidecar | null; readonly dryRun?: boolean };
 
 /** What a removal answers: the folder, and each file removed. */
 export type AgentRemoved = { dir: string; removed: string[] };
@@ -222,6 +225,7 @@ export function agentFiles(home: string) {
               version: version ?? null,
               ...(version !== undefined || draft.name !== name ? { from: name } : {}),
               ...(at.schema !== undefined && { schema: at.schema }),
+              ...(at.dryRun === true && { dryRun: true }),
               ...placed(at),
               known,
             }),

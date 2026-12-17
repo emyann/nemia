@@ -94,7 +94,8 @@ const SkillChangeValue = Schema.declare(
  * tree), the skill's
  * name on the path where it changes one (`name`), the `version` it was read at (the `resourceVersion` the skill was served at), and
  * either its `change` or the builtin skill to `copy`
- * from the folder of builtin skills (`builtin`).
+ * from the folder of builtin skills (`builtin`). With `dryRun` every check is made and nothing is written; `base` is the folder of skills a
+ * change reads the skill from where the library holds none yet (a builtin not copied).
  */
 export const SkillWriteInput = Schema.Struct({
   from: Schema.String,
@@ -104,12 +105,21 @@ export const SkillWriteInput = Schema.Struct({
   change: Schema.optionalKey(SkillChangeValue),
   copy: Schema.optionalKey(Schema.String),
   builtin: Schema.optionalKey(Schema.String),
+  dryRun: Schema.optionalKey(Schema.Boolean),
+  base: Schema.optionalKey(Schema.String),
 });
 export type SkillWriteInput = typeof SkillWriteInput.Type;
 
+/** What the door is given to judge a write or a copy and write nothing: none where it is to write. */
+const judgedOnly = (dryRun: boolean | undefined, base?: string) =>
+  dryRun === true ? { dryRun: true, ...(base !== undefined && { base }) } : undefined;
+
+/** The index swept once a write has changed a definition, unless it only judged. */
+const sweptUnless = (dryRun: boolean | undefined) => (dryRun === true ? Effect.void : definitionsSwept());
+
 export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> = {
   input: SkillWriteInput,
-  handler: ({ from, name, factory, version, change, copy, builtin = '' }) =>
+  handler: ({ from, name, factory, version, change, copy, builtin = '', dryRun, base }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
       const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f skill.yaml')).tree : '';
@@ -118,8 +128,8 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
       );
       const door = yield* SkillDoor;
       if (copy !== undefined) {
-        const copied = yield* door.skills.copy(SkillName.read(copy), builtin, library);
-        yield* definitionsSwept();
+        const copied = yield* door.skills.copy(SkillName.read(copy), builtin, library, judgedOnly(dryRun));
+        yield* sweptUnless(dryRun);
         return copied;
       }
       if (change === undefined)
@@ -130,7 +140,7 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
           }),
         );
       const judged = SkillName.read(name ?? change.name);
-      const there = yield* door.skills.there(SkillName.read(change.name), library);
+      const there = yield* door.skills.there(SkillName.read(change.name), base ?? library);
       const namespace = from === 'factory' ? factory : undefined;
       if (there.kind === 'held') yield* definitionJudged('Skill', namespace, judged, version, 'write');
       const held = version === undefined ? undefined : there.kind === 'held' ? there.version : version;
@@ -139,8 +149,9 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
         namespace,
         judged,
         there,
-        door.skills.write(SkillName.read(change.name), change, held, library),
+        door.skills.write(SkillName.read(change.name), change, held, library, judgedOnly(dryRun, base)),
       );
+      if (dryRun === true) return { ...written, version: version ?? '' };
       yield* definitionsSwept();
       return { ...written, version: String(yield* definitionRevisionNow('Skill', namespace, SkillName.read(change.name))) };
     }),

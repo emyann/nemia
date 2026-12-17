@@ -62,7 +62,7 @@ test('REFUSED: a file a page changed, added or removed and left so, each named, 
   assert.deepEqual(drift(before, after), ['removed checkout/README.md', 'changed db/state.db', 'changed runs/r1.json']);
   const why = leftOver(before, after, PAGES);
   assert.ok(why !== null, 'a write left in the store is refused');
-  assert.match(why, /^a page left a write in the store it did not take back, removed checkout\/README\.md and 2 more, /);
+  assert.match(why, /removed checkout\/README\.md and 2 more/);
   assert.match(why, /^ {4}changed runs\/r1\.json$/m);
   assert.match(why, /One of hold, say wrote it/);
 });

@@ -18,12 +18,12 @@ import { story } from 'test-kit/checkpoints';
 import { app, runtime } from '../app.ts';
 import { ReadMemo } from '../layer.ts';
 import { Effect } from 'effect';
-import { filesHeld, LISTED_WITHOUT } from 'objects';
+import { filesHeld, LISTED_WITHOUT, type Status } from 'objects';
 import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
 import { engine, builtinGitPlace, hireRefusalOf, loadWorkflows, settingsOf } from 'agent-orchestrator';
-import { AGENTS_FOLDER, parseWorkflow, NODE_KEY_MEANINGS, NODE_KEYS } from 'agent-orchestrator/workflow';
+import { AGENTS_FOLDER, parseWorkflow, NODE_KEY_MEANINGS, NODE_KEYS, WorkflowError } from 'agent-orchestrator/workflow';
 import {
   addFactory,
   attachWorkflow,
@@ -166,12 +166,13 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   ...fields,
 });
 
-/** What the loader refuses `dir` with. */
+/** What the loader refuses `dir` with: the `WorkflowError` it throws. */
 const loaderRefusal = (dir: string) => {
   try {
     loadWorkflows(dir);
   } catch (err) {
-    return (err as Error).message;
+    assert.ok(err instanceof WorkflowError, 'a folder the loader refuses is a WorkflowError');
+    return err;
   }
   return assert.fail(`${dir} loaded, and should have been refused`);
 };
@@ -182,12 +183,6 @@ const post = (body: unknown) =>
     headers: { 'content-type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
-
-/** That a refusal's words open with `head` and name each of `facts`: the facts it is about, never its sentence. */
-const tells = (said: string, head: string, facts: string[]) => {
-  assert.ok(said.startsWith(head), said);
-  for (const fact of facts) assert.ok(said.includes(fact), `${fact}: ${said}`);
-};
 
 /** The files in the store's runs directory: a record per run, and anything else anyone wrote there. */
 const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
@@ -256,7 +251,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     "GET /api/namespaces/default/workflows lists each folder, the repository's then yours (each by its ?origin=): its description, its steps' specs and bodies, its graph, the schemas beside its steps and its other text files — and a folder the loader refuses, with the refusal and no steps",
     async () => {
       const refused = loaderRefusal(broken);
-      assert.match(refused, /review: `afer` is not a key a node has/);
+      assert.equal(refused.causes[0].field, 'steps[review].afer');
 
       const every = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
       const listing = every;
@@ -281,7 +276,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           settings: {},
           folderTeam: false,
           version: await revisionOf('broken'),
-          error: refused,
+          error: refused.causes[0].message,
           unfilled: null,
         },
         {
@@ -545,13 +540,11 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     async () => {
       const from = await stepPage('elsewhere', 'good', 'review');
       assert.equal(from.status, 422);
-      assert.match(((await from.json()) as { message: string }).message, /\belsewhere\b/);
+      assert.equal(((await from.json()) as Status).reason, 'Invalid');
 
       const unknown = await stepPage('repo', 'nope', 'review');
       assert.equal(unknown.status, 404);
-      const { message: error } = (await unknown.json()) as { message: string };
-      assert.match(error, /\bnope\b/);
-      assert.match(error, /GET \/api\/namespaces\/default\/workflows\b/);
+      assert.equal(((await unknown.json()) as Status).reason, 'NotFound');
       for (const [where, name] of [
         ['repo', '..%2Fworkflows%2Fgood'],
         ['repo', 'mine'],
@@ -572,11 +565,9 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       for (const step of ['nope', 'README', 'review.md', '..%2F..%2Fbroken%2Freview', '..%2Freview.json']) {
         const res = await stepPage('repo', 'good', step);
         assert.equal(res.status, 404, step);
-        const said = ((await res.json()) as { message: string }).message;
-        assert.ok(
-          said.startsWith(`No step '${decodeURIComponent(step)}' in workflow good (${good}). Its steps are: implement, review.`),
-          said,
-        );
+        const refused = (await res.json()) as Status;
+        assert.equal(refused.reason, 'NotFound', step);
+        const said = JSON.stringify(refused);
         assert.ok(!said.includes('afer') && !said.includes('"again"'), `${step}: nothing of another file`);
       }
     },
@@ -817,9 +808,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
     const unknown = await post({ workflow: 'nope', brief: 'Do it.' });
     assert.equal(unknown.status, 404);
-    const { message: error } = (await unknown.json()) as { message: string };
-    assert.ok(error.startsWith("No workflow 'nope' in "), error);
-    for (const name of ['broken', 'good', 'mine', 'stats-review']) assert.ok(error.includes(name), error);
+    assert.equal(((await unknown.json()) as Status).reason, 'NotFound');
     for (const workflow of ['..', 'good/../mine', 'NOTES.txt', '.draft', '.git', '.vscode', 'agents'])
       assert.equal(
         (await post({ workflow, brief: 'Do it.' })).status,
@@ -830,7 +819,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     for (const brief of [undefined, '', '  \n']) {
       const res = await post({ workflow: 'good', brief });
       assert.equal(res.status, 422, String(brief));
-      assert.ok(((await res.json()) as { message: string }).message.startsWith('A run needs a brief'), String(brief));
+      assert.equal(((await res.json()) as Status).reason, 'Invalid', String(brief));
     }
 
     for (const [body, field] of [
@@ -892,13 +881,11 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
         )
       ).find((w) => w.name === 'clash')?.error,
       null,
-      "the loader reads this folder; `nemia start` refuses it, as the run files build's check as `build-check`",
+      'the loader reads this folder; a start refuses it',
     );
     const res = await post({ workflow: 'clash', brief: 'Do it.' });
     assert.equal(res.status, 422);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok(error.startsWith('build-check: a step may not be named for another'), error);
-    assert.ok(error.includes('build has a `check:`'), error);
+    assert.equal(((await res.json()) as Status).reason, 'Invalid');
 
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(filedTasks(), []);
@@ -922,18 +909,11 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
   test('a run `nemia start --after` will not wait on is a 422 naming it — no such run, a cancelled one, one given twice — and nothing is written', async () => {
     parents();
     const before = runFiles();
-    const refusedBy = async (after: string[]) => {
+    for (const after of [['no-such-run'], ['p-running', 'p-cancelled'], ['p-running', 'p-running']]) {
       const res = await post({ workflow: 'good', from: 'repo', brief: 'Wait for it.', after });
       assert.equal(res.status, 422, JSON.stringify(after));
-      const { message: error } = (await res.json()) as { message: string };
-      return error;
-    };
-    tells(await refusedBy(['no-such-run']), '--after no-such-run: ', ['no run no-such-run', 'nemia get runs']);
-    tells(await refusedBy(['p-running', 'p-cancelled']), '--after p-cancelled: ', [
-      'cancelled at 2026-09-14T00:30:00.000Z',
-      'without --after p-cancelled',
-    ]);
-    tells(await refusedBy(['p-running', 'p-running']), '--after p-running is given twice', ['one --after']);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid', JSON.stringify(after));
+    }
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(filedTasks(), []);
   });
@@ -948,9 +928,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     }
     const missing = await post({ workflow: 'good', from: 'repo', brief: 'Read it.', context: ['no-such-run'] });
     assert.equal(missing.status, 404);
-    const missingSaid = ((await missing.json()) as { message: string }).message;
-    assert.ok(missingSaid.startsWith('--from no-such-run: '), missingSaid);
-    for (const fact of ['no run no-such-run', 'nemia get runs']) assert.ok(missingSaid.includes(fact), `${fact}: ${missingSaid}`);
+    assert.equal(((await missing.json()) as Status).reason, 'NotFound');
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(filedTasks(), []);
   });
@@ -975,9 +953,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
     const both = await post({ workflow: 'good', brief: 'Do it.' });
     assert.equal(both.status, 409);
-    const { message: error } = (await both.json()) as { message: string };
-    assert.ok(error.includes(`(${good} and ${yours})`), error);
-    assert.ok(error.includes('"from": "repo"'), error);
+    assert.equal(((await both.json()) as Status).reason, 'Conflict');
     assert.deepEqual(runFiles(), before);
 
     const chosen = await post({ workflow: 'good', from: 'user', brief: 'Do it my way.' });

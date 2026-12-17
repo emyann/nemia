@@ -37,7 +37,18 @@ import {
   tipsOf,
   widthPast,
 } from '../board.ts';
-import { expectBeneath, expectCount, expectNone, expectTexts, expectTwoDeep, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
+import {
+  expectBeneath,
+  expectCount,
+  expectNone,
+  expectTexts,
+  expectTwoDeep,
+  expectVisible,
+  idle,
+  Refused,
+  said as findingSaid,
+  WAIT_MS,
+} from '../checks.ts';
 import { agosRefused } from '../runs-times.ts';
 import { contrastHolds } from '../runs-contrast.ts';
 import { COSTLY, REGATED, takeBackRegated, writeRegated } from '../seed.ts';
@@ -842,7 +853,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
       }),
     );
   const refused = agosRefused(drawn);
-  if (refused !== null) throw new Refused(refused);
+  if (refused !== null) throw new Refused(findingSaid(refused), { assertion: 'the finished table says its times', finding: refused });
   const at = { trail: [], next: finished.continue, count: finished.runs.length, total: finished.total, size: FINISHED_SIZE };
   await expectTexts(page.locator('[data-pager-rows]'), [rowsSaid(at)], 'the pager says the rows of the first page');
 }

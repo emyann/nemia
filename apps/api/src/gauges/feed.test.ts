@@ -294,7 +294,7 @@ describe(
           message: 'daemon started · first daemon on this store',
         },
         daemon,
-        'the package reads a line written before the feed was signed back as a signed one',
+        'a line written before the feed was signed reads as signed',
       );
       const opened = await open();
       const all = await readUntil(t, opened.reader, opened.text, (s) => s.length >= 3);
@@ -403,14 +403,13 @@ describe(
  * `query` and `headers` asked of the stream, refused with `status` before it opens: an answer, not a stream, whose words name each of
  * `facts`. A stream opened for it is let go, so the refusal is what the row waits on.
  */
-async function refusedBefore(query: string, headers: Record<string, string>, status: number, facts: string[]) {
+async function refusedBefore(query: string, headers: Record<string, string>, status: number) {
   const res = await app.request(`${STREAM}${query}`, { headers });
   const where = `${query} ${JSON.stringify(headers)}`;
   if (res.status !== status) await res.body?.cancel();
   assert.equal(res.status, status, where);
   assert.match(res.headers.get('content-type') ?? '', /^application\/json/, `${where}: an answer, not a stream`);
-  const { message: error } = (await res.json()) as { message: string };
-  for (const fact of facts) assert.ok(error.includes(fact), `${where}: names ${fact}: ${error}`);
+  assert.equal(((await res.json()) as { reason: string }).reason, status === 400 ? 'BadRequest' : 'Invalid', where);
 }
 
 describe(
@@ -424,18 +423,17 @@ describe(
       size = end();
     });
     let size!: string;
-    const whatToPass = ['Last-Event-ID', 'pass none to read the feed from the start'];
     const cursors = () =>
       [
-        ['not a cursor', '?after=abc', {}, ['`abc` is not a cursor this feed gave']],
-        ['a number with a sign', '?after=-1', {}, ['`-1` is not a cursor this feed gave']],
-        ['a spelling the feed never gave', '?after=f01', {}, ['`f01` is not a cursor this feed gave']],
-        ['a Last-Event-ID no stream sent', '', { 'Last-Event-ID': 'page-2' }, ['`page-2`', 'not a cursor this feed gave']],
-      ] satisfies [string, string, Record<string, string>, string[]][];
+        ['not a cursor', '?after=abc', {}],
+        ['a number with a sign', '?after=-1', {}],
+        ['a spelling the feed never gave', '?after=f01', {}],
+        ['a Last-Event-ID no stream sent', '', { 'Last-Event-ID': 'page-2' }],
+      ] satisfies [string, string, Record<string, string>][];
     cursors().forEach(([name], i) =>
-      test(`a cursor the feed never gave is a 400 naming it and what to pass: ${name}`, () => {
-        const [, query, headers, facts] = cursors()[i];
-        return refusedBefore(query, headers, 400, [...facts, ...whatToPass]);
+      test(`a cursor the feed never gave is a 400: ${name}`, () => {
+        const [, query, headers] = cursors()[i];
+        return refusedBefore(query, headers, 400);
       }),
     );
     test('a cursor the feed gave is taken', async () => {
@@ -443,13 +441,7 @@ describe(
       await taken.reader.cancel();
     });
     for (const raw of ['start', '0', 'END', ''])
-      test(`a \`from\` that is not \`end\` is a 400 saying \`end\` is the one value it takes: "${raw}"`, () =>
-        refusedBefore(`?from=${raw}`, {}, 400, [
-          `\`${raw}\` is not a start`,
-          '`from=end`',
-          '`after`',
-          'pass none to read the feed from the start',
-        ]));
+      test(`a \`from\` that is not \`end\` is a 400 : "${raw}"`, () => refusedBefore(`?from=${raw}`, {}, 400));
     test('`from=end` is taken', async () => {
       const taken = await open('?from=end');
       await taken.reader.cancel();
@@ -462,17 +454,15 @@ describe(
         { everyMs: 20 },
       );
     });
-    const howAsked = ['. A selector reaches this stream as `selector`', 'pass none to follow every line'];
-    const selectors: [string, string[]][] = [
-      ['?selector=message%3Dhi', ['message', '-l <key>=<value>']],
-      ['?selector=run%3D%3Da', ['compares with ==']],
-      ['?selector=run%20in%20a', ['names a list', '(values)']],
-      ['?selector=', ['is no selector']],
-      ['?selector=run%3Dr-1&selector=No%2Fpe%3Dx', ['"No/pe"', '-l <key>=<value>']],
+    const selectors = [
+      '?selector=message%3Dhi',
+      '?selector=run%3D%3Da',
+      '?selector=run%20in%20a',
+      '?selector=',
+      '?selector=run%3Dr-1&selector=No%2Fpe%3Dx',
     ];
-    for (const [query, facts] of selectors)
-      test(`a selector the grammar refuses is a 422 naming it and how this stream is asked for one: ${query}`, () =>
-        refusedBefore(query, {}, 422, [...facts, ...howAsked]));
+    for (const query of selectors)
+      test(`a selector the grammar refuses is a 422 before the stream opens: ${query}`, () => refusedBefore(query, {}, 422));
     test('no reader was started for a selector the grammar refuses: it is answered before the stream opens', () => {
       assert.equal(followers(), 0);
     });
@@ -867,7 +857,9 @@ describe(
     s.test('an `until` of any other value is refused before the stream opens, naming `end`', async () => {
       const res = await app.request(`${STREAM}?until=later`);
       assert.equal(res.status, 400);
-      assert.match(((await res.json()) as { message: string }).message, /until=end/);
+      assert.deepEqual(((await res.json()) as { details?: unknown }).details, {
+        causes: [{ reason: 'FieldValueInvalid', field: 'query.until' }],
+      });
     });
     s.test('a selector naming a former reason is sent its hint first, as a `hint` event, before any line', async (t) => {
       const pass = emptyFeed();

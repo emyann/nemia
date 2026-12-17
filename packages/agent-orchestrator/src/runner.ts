@@ -327,7 +327,16 @@ export { passStanding, standingLive, standingReader, standingSnapshot } from './
 export { changesOf, type BranchChanges, type Note } from './branches/changes.store.ts';
 export { evictedBy, recordMemo, type RecordMemo } from './rest/index.ts';
 export { removeAgent, writeAgent, type AgentSchema } from './agents/agents.store.ts';
-export { copySkill, givenSkills, skillDirIn, skillFolders, skillRead, skillText, writeSkill } from './skills/skills.store.ts';
+export {
+  copySkill,
+  givenSkills,
+  skillDirIn,
+  skillFolders,
+  skillRead,
+  skillText,
+  skillTextRead,
+  writeSkill,
+} from './skills/skills.store.ts';
 export { PlaceService, type Place } from './place/place.store.ts';
 export { builtin, builtinGitPlace, gitPlaceLayer } from './place/builtin.store.ts';
 export { briefNow } from './tick/told.verb.ts';
@@ -349,14 +358,14 @@ export { draftSteps, loadWorkflows, workflowDraftOfFiles, writeWorkflow, type Wo
 export { isMarkdown, textIn, workflowStale, workflowTaken } from './folder/folder.ts';
 export { workflowVersion } from './folder/version.store.ts';
 export { foldersIn } from './folder/lookup.store.ts';
-export { agentRead, agentSkillsFound, customOf, listAgents, type Readings } from './roster/roster.store.ts';
+export { agentPreviewed, agentRead, agentSkillsFound, customOf, listAgents, type Readings } from './roster/roster.store.ts';
 export { agentFileOf, factoriesFilling, stepsFilled } from './roster/fills.store.ts';
 export { inFactory } from './roster/roster.ts';
 export { TRY_STEP, triesDir, tryDir, tryFolder, writeTryFolder } from './try/try.store.ts';
 export { skillCopyCommand, untriedOf, yourAgentsDir, type Untried } from './try/try.ts';
 export type { AgentFill, AgentPlace, AgentReading, AgentsRead, AgentUser, CardRead } from './roster/roster.ts';
 export type { AgentSource } from './sources/sources.ts';
-export type { SkillChange, SkillRead } from './skills/skills.store.ts';
+export type { SkillChange, SkillRead, SkillWritten } from './skills/skills.store.ts';
 export { addToInbox, dropFromInbox, inboxNameAt, queueInInbox, readInbox } from './inbox/inbox.store.ts';
 export { doorAt, factoriesDirAt, factoryOrNone, listedAt, startFactory } from './factory/door/factories.store.ts';
 export { EngineService, HARNESSES, asked, engine, engineOf, remoteAgents, runWith } from './runtime-client.ts';
@@ -440,7 +449,16 @@ export {
 export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runTimelineOf } from './object/timeline.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';
-export { cardList, cardObject, cardTable, cardWriteRefusal, replaceCard, type CardQuery, type CardReplaced } from './object/card.verb.ts';
+export {
+  cardList,
+  cardObject,
+  cardPreviewed,
+  cardTable,
+  cardWriteRefusal,
+  replaceCard,
+  type CardQuery,
+  type CardReplaced,
+} from './object/card.verb.ts';
 export { runIn, runList, runNamespace, type RunQuery } from './run-list/run-list.verb.ts';
 export { RUN_COLUMNS, runCells, runTable } from './run-list/index.ts';
 export {
@@ -743,7 +761,7 @@ export {
   skillNamers,
   type FactoryAdds,
 } from './library/library.verb.ts';
-export { libraryServerList, libraryServerObjects, libraryServerWritten } from './library/library-servers.verb.ts';
+export { libraryServerList, libraryServerObjects, libraryServerPreviewed, libraryServerWritten } from './library/library-servers.verb.ts';
 export {
   addedOf,
   builtinCopies,

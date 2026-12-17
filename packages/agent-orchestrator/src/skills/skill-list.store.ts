@@ -124,14 +124,17 @@ export function skillOverridesFolded(home: string, name: string, skills: readonl
 
 /**
  * The factory `name`'s row of `skill` written: who gets it, and the repository it is given to where it is given to one. The list's other
- * rows are kept.
+ * rows are kept. With `dryRun` nothing is written, and the answer is the list as it would be written.
  * @param home The store's root.
  * @param name The factory's name.
  * @param skill The skill's name.
  * @param choice Who gets it.
  */
-export const putSkillUse = (home: string, name: string, skill: string, choice: SkillChoice) =>
-  writeSkillList(home, name, { ...readSkillList(home, name), [skill]: choice });
+export function putSkillUse(home: string, name: string, skill: string, choice: SkillChoice, { dryRun = false }: { dryRun?: boolean } = {}) {
+  const list = { ...readSkillList(home, name), [skill]: choice };
+  if (!dryRun) writeSkillList(home, name, list);
+  return list;
+}
 
 /**
  * The factory `name`'s row of `skill` forgotten, the list's other rows kept.

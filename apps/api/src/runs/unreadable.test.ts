@@ -23,6 +23,7 @@ import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
 import { keepSteps, plantRun, runsNow, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
+import type { Status } from 'objects';
 
 /** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
 const MISSING = 'f'.repeat(64);
@@ -205,9 +206,10 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
     const list = new Map(((await runListOf(app)).unjudged ?? []).map((entry) => [entry.name, entry.error]));
     for (const id of ['r-bad', 'r-child', 'r-lost']) {
       const res = await app.request(`/api/runs/${id}`);
-      const body = (await res.json()) as { message?: string };
+      const body = (await res.json()) as Status;
       assert.equal(res.status, 502, JSON.stringify(body));
-      assert.equal(body.message, list.get(id), `${id}'s page and the list say one thing`);
+      assert.ok(list.get(id), `${id} is unjudged on the list`);
+      assert.equal(body.reason, 'Unjudged', `${id}'s page is unjudged`);
     }
     for (const id of ['r-good', 'r-sibling']) {
       const res = await app.request(`/api/runs/${id}`);

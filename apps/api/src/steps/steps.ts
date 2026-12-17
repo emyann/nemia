@@ -89,7 +89,7 @@ const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery) => {
 /** The step `step` of the run `id` and its current task (null for one not filed yet), or `NotFound` for a run or a step it lacks. */
 const stepOf = async (s: Served, id: string, step: string) => {
   const found = await taskOfStep(id, step, s.home);
-  if ('error' in found) throw new NotFound({ message: found.error, details: { kind: 'Run', name: id } });
+  if ('error' in found) throw new NotFound({ message: found.error, details: found.details });
   return found;
 };
 

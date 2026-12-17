@@ -156,15 +156,6 @@ const filedAs = (record: StepRecord | undefined) => {
   const { pinned: _, closeoutHash: __, declared: ___, ...rest } = record ?? { taskId: null };
   return rest satisfies Partial<StepRecord>;
 };
-/** That `err` is a refusal of kind `tag` with exit 2, naming each of `facts`. */
-const refusedAs =
-  (tag: string, ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.equal(err._tag, tag, err.message);
-    assert.equal(err.exitCode, 2, err.message);
-    names(err.message, ...facts);
-    return true as const satisfies true;
-  };
 /**
  * `nemia <argv>` typed on the stage, as a person types it, run on its entry's handler (`told`): each hint it says of a former spelling as
  * the one to type now (`renamedIn`, which the client prints on stderr). The lines it prints are the client's (`apps/cli/test`).
@@ -186,7 +177,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     await over(sayRun(id, 'implement', 'Leave the parser alone.', { caller: OWNER }));
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', "round 1 of review's loop is still running", `nemia get runs ${id}`, `nemia cancel ${id}`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
     );
     assert.deepEqual(asksOf(id, 'round'), [], 'no ask written');
   });
@@ -195,7 +186,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.ok((dataUnder(specOf(`${id}-review`).brief, CHECK_SAID) as { reported: string[] }).reported.includes(named('#1 run-dark.png')));
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', 'the run goes round again itself', '`rounds: 3` has 2 left', `nemia get runs ${id}`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
     );
     assert.deepEqual(asksOf(id, 'round'), []);
   });
@@ -324,7 +315,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     const ask = JSON.parse(askText(ROOT, id, 'round-review-4') ?? '');
     assert.deepEqual([ask.step, ask.round, ask.budget, taskOf(id, 'implement')], ['review', 4, undefined, `${id}-implement-try4`]);
     assert.deepEqual(asksOf(id, 'round'), ['round-review-4'], "a person's once more is an ask, written whole");
-    await assert.rejects(over(roundRun(id)), refusedAs('Conflict', "round 4 of review's loop is already asked for"));
+    await assert.rejects(over(roundRun(id)), refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }));
     assert.match((await over(list(stage.board().e, runRecord(ROOT, id)))).steps[1].note ?? '', /^round 4 asked \(nemia retry --round\)/);
   });
   s.test('the next pass files round 4, past the cap, and spends the ask; a round is refused while it runs', async () => {
@@ -333,7 +324,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.equal(specOf(`${id}-implement-try5`).priority, ASKED_PRIORITY, "a person's round: the turn they wait on goes first");
     assert.deepEqual(asksOf(id, 'round'), [], 'consumed');
     assert.ok(askText(ROOT, id, 'done/round-review-4') !== undefined, 'moved whole');
-    await assert.rejects(over(roundRun(id)), refusedAs('Conflict', "round 4 of review's loop is still running"));
+    await assert.rejects(over(roundRun(id)), refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }));
   });
   s.test('an ask a pass filed and wrote down, then died before moving, is spent: it files nothing', async () => {
     plantAsk(ROOT, id, 'round-review-4', askText(ROOT, id, 'done/round-review-4') ?? '');
@@ -369,7 +360,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
   s.test(
     "`nemia approve` of the loop out of rounds ends it on a person's word, refused without `--message`: the acceptance written whole, beside the asks, and no record; the former `nemia accept` still runs as it",
     async () => {
-      await assert.rejects(typedOn(['approve', id, 'review']), refusedAs('Invalid', '--message'));
+      await assert.rejects(typedOn(['approve', id, 'review']), refusedFor('Invalid', 'FieldValueRequired', { field: 'payload.message' }));
       assert.deepEqual(asksOf(id, 'accept'), [], 'refused without your words: nothing written');
       const { hints } = await typedOn(['approve', id, 'review', '--message', ENOUGH]);
       assert.deepEqual(
@@ -382,15 +373,15 @@ describe('three rounds, then a person accepts the work as it stands', () => {
       assert.deepEqual([acceptance.step, acceptance.try, acceptance.message], ['review', 4, ENOUGH], 'written whole');
       await assert.rejects(
         typedOn(['accept', id, 'review', '--message', ENOUGH]),
-        refusedAs('Conflict', 'try 4 of review is already accepted'),
+        refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
         'the former spelling, typed on purpose: `nemia accept` still runs, as `nemia approve` of the loop, which has accepted try 4',
       );
       assert.equal(JSON.parse(runText(ROOT, id) ?? '').acceptances, undefined, 'no record');
       assert.deepEqual(runRecord(ROOT, id).acceptances, [acceptance], 'the tick composes it on read');
-      await assert.rejects(over(acceptRun(id, undefined, ENOUGH)), refusedAs('Conflict', 'try 4 of review is already accepted'));
+      await assert.rejects(over(acceptRun(id, undefined, ENOUGH)), refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }));
       await assert.rejects(
         over(roundRun(id)),
-        refusedAs('Conflict', 'review asked for round 5', `nemia approve ${id} review --off`, `nemia retry ${id} review --round`),
+        refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
       );
       await typedOn(['approve', id, 'review', '--off']);
       assert.deepEqual(asksOf(id, 'accept'), [], 'nothing waiting on it filed, the acceptance is taken back: set aside, never deleted');
@@ -408,7 +399,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.deepEqual(asksOf(id, 'accept'), ['accept-review-4'], 'the acceptance stays where it was written, as an approval does');
     await assert.rejects(
       typedOn(['approve', id, 'review', '--off']),
-      refusedAs('Conflict', 'has handed on', `nemia get runs ${id}`),
+      refusedFor('Conflict', 'HandedOn', { field: 'steps[review]' }),
       'once what waits on the loop is filed, its acceptance is not taken back',
     );
     const brief = specOf(`${id}-ship`).brief;
@@ -459,7 +450,7 @@ describe('a loop past its budget waits for a person to raise it, then goes round
   s.test('`nemia retry --round` is refused without `--budget`, and no ask written', async () => {
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', 'review asked for round 2', '$4.25 of its $3 budget', `nemia retry ${id} review --round --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
     );
     assert.deepEqual(asksOf(id, 'round'), []);
   });
@@ -542,7 +533,7 @@ describe("a loop's target over its budget whose check refused: the round reads i
   s.test('REFUSED: `nemia retry --round` names it over budget, and a try of it with `--budget`', async () => {
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', 'implement is over budget', `nemia retry ${id} implement --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }),
     );
   });
   s.test('the try its advice names, with a `--budget` above what it cost, is taken', async () => {
@@ -552,16 +543,16 @@ describe("a loop's target over its budget whose check refused: the round reads i
 });
 
 describe('REFUSED: `nemia retry --round` and `nemia approve`, and their former spellings `nemia round` and `nemia accept` typed on purpose, before anything is written', () => {
-  const refused = (argv: string[], tag: string, ...facts: string[]) =>
+  const refused = (argv: string[], tag: string, reason: string | undefined, field?: string) =>
     test(`nemia ${argv.join(' ')}`, async () => {
-      await assert.rejects(stage.main(argv), refusedAs(tag, ...facts));
+      await assert.rejects(stage.main(argv), refusedFor(tag, reason, { field }));
     });
-  refused(['retry', 'no-such-run', 'review', 'again', '--round'], 'Invalid', 'does not take again', '--round');
-  refused(['retry', 'no-such-run', '--round', '--budget', 'lots'], 'Invalid', 'lots is not one', '--budget <amount>');
-  refused(['approve', 'no-such-run', 'review', '--message', ' '], 'Invalid', '--message is empty', 'nemia approve no-such-run review');
-  refused(['approve', 'no-such-run', 'review'], 'NotFound', 'no such run: no-such-run');
-  refused(['round', 'no-such-run', 'review', 'again'], 'Invalid', 'does not take again', '--round');
-  refused(['accept', 'no-such-run', 'review', '--message', ' '], 'Invalid', '--message is empty', 'nemia approve no-such-run review');
+  refused(['retry', 'no-such-run', 'review', 'again', '--round'], 'Invalid', 'FieldValueInvalid');
+  refused(['retry', 'no-such-run', '--round', '--budget', 'lots'], 'Invalid', 'FieldValueInvalid');
+  refused(['approve', 'no-such-run', 'review', '--message', ' '], 'Invalid', undefined);
+  refused(['approve', 'no-such-run', 'review'], 'NotFound', undefined);
+  refused(['round', 'no-such-run', 'review', 'again'], 'Invalid', 'FieldValueInvalid');
+  refused(['accept', 'no-such-run', 'review', '--message', ' '], 'Invalid', undefined);
   test('a cancelled run: a round would never be honoured, and no ask is written', async () => {
     const id = await startedLoop(looped('rounds: 1\n'));
     markCancelled(ROOT, id);

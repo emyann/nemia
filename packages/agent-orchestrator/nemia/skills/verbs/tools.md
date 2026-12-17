@@ -1649,13 +1649,14 @@ Its arguments:
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
-Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. Answers the Proposal with a 201.
+Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.
 
 Calls `POST /api/namespaces/:namespace/proposals`.
 
 Its arguments:
 
 - namespace: The factory's namespace.
+- dryRun: All previews the call: nothing is written, and the answer is the plan.
 - objects: The objects the proposal applies, each as apply takes it.
 - applyAt: When the proposal applies; absent: at approval.
 - title: The title: one line that says what the proposal changes.

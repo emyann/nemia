@@ -37,7 +37,7 @@ import { accessChange, accessOf, widenedLines } from './access.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
-import { PROPOSAL_INITIAL } from '../proposal/machine.ts';
+import { PROPOSAL_INITIAL } from '../proposal/index.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';

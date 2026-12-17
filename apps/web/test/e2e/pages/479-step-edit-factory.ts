@@ -52,12 +52,12 @@ export default {
       await expectVisible(link, 'and links the proposal the api filed');
       if (!(await link.getAttribute('href'))?.includes(`/factories/${FACTORY}/proposals/`))
         throw new Refused("the link leads to the factory's proposal");
+      await page.goto(new URL('/agents', page.url()).href, { waitUntil: 'load' });
+      await idle(page);
     } finally {
       dropStoredProposals(FACTORY);
       dropStoredFactory(FACTORY);
       fs.rmSync(folder, { recursive: true, force: true });
     }
-    await page.goto(new URL('/agents', page.url()).href, { waitUntil: 'load' });
-    await idle(page);
   },
 } satisfies PageSpec;

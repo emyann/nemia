@@ -14,6 +14,7 @@ import { addFactory, factoriesNow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
+import type { Status } from 'objects';
 
 type FactoryRules = import('agent-orchestrator').FactoryRules;
 
@@ -38,22 +39,22 @@ async function answered(res: Response | Promise<Response>, status = 200) {
 /** The rules' file, or null: what a refusal must leave as it was. */
 const held = () => (fs.existsSync(FILE) ? fs.readFileSync(FILE, 'utf8') : null);
 
-/** A request refused with `status`, its words, and the rules' file as it was. */
+/** A request refused with `status`, the Status it answered, and the rules' file as it was. */
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = held();
   const answer = await res();
-  const body = (await answer.json()) as { message: string };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
   assert.equal(held(), before, 'a refused request leaves the rules as they were');
-  return body.message;
+  return body;
 }
 
-/** What the package itself throws for `call`, to compare with what the api answered. */
+/** What the package itself throws for `call`, its class and what it names, to compare with the Status the api answered. */
 function packageSays(call: () => unknown) {
   try {
     call();
   } catch (err) {
-    return (err as Error).message;
+    return { reason: (err as { _tag: string })._tag, details: (err as { details?: unknown }).details };
   }
   throw new Error('the package refused nothing');
 }
@@ -98,44 +99,38 @@ describe("a person writes a factory's rules, rewrites them and removes them", ()
 });
 
 describe('the rules routes: what a read or a write refuses, writing nothing', () => {
-  test("a factory the store does not have is a 404 in the package's words, and no folder is made for it", async () => {
+  test('a factory the store does not have is a 404, and no folder is made for it', async () => {
     const ghost = await refused(() => app.request('/api/factories/ghost/words'), 404);
-    assert.equal(
-      ghost,
+    assert.deepEqual(
+      { reason: ghost.reason, details: ghost.details },
       packageSays(() => factoriesNow(root, factoryRules(root, 'ghost'))),
     );
-    for (const fact of ['ghost', 'mill']) assert.ok(ghost.includes(fact), `${fact}: ${ghost}`);
-    assert.match(await refused(() => send('PUT', '/api/factories/ghost/words', { rules: 'x' }), 404), /Nothing was written\.$/);
+    await refused(() => send('PUT', '/api/factories/ghost/words', { rules: 'x' }), 404);
     assert.equal(fs.existsSync(path.join(root, 'factories', 'ghost')), false, 'no folder is made for a factory that is not there');
   });
-  test("the default factory is a 409 in the package's words, to read, write and remove", async () => {
+  test('the default factory is a 409, to read, write and remove', async () => {
     const fallback = await refused(() => app.request('/api/factories/default/words'), 409);
-    assert.equal(
-      fallback,
+    assert.deepEqual(
+      { reason: fallback.reason, details: fallback.details },
       packageSays(() => factoriesNow(root, factoryRules(root, 'default'))),
     );
-    assert.match(fallback, /nemia factory words does not take it/);
     await refused(() => send('PUT', '/api/factories/default/words', { rules: 'No.' }), 409);
     await refused(() => send('PUT', '/api/factories/default/words', { rules: null }), 409);
     assert.equal(fs.existsSync(path.join(root, 'factories', 'default')), false);
   });
   test('words that open with a frontmatter block, or are blank, are a 422, and the rules there are kept', async () => {
     await answered(send('PUT', URL, { rules: 'Kept.' }));
-    const fenced = await refused(() => send('PUT', URL, { rules: '---\nallowedTools: Bash\n---\nUse Bash.' }), 422);
-    assert.match(fenced, /RULES\.md opens with a frontmatter block/);
-    assert.match(fenced, /Nothing was written\.$/);
-    const blank = await refused(() => send('PUT', URL, { rules: ' \n' }), 422);
-    assert.ok(blank.startsWith('the rules of mill are blank'), blank);
-    assert.ok(blank.includes('nemia factory words mill --clear-rules'), blank);
+    await refused(() => send('PUT', URL, { rules: '---\nallowedTools: Bash\n---\nUse Bash.' }), 422);
+    await refused(() => send('PUT', URL, { rules: ' \n' }), 422);
     assert.equal(held(), 'Kept.\n');
     await answered(send('PUT', URL, { rules: null }));
   });
   test('words left out, words that are no string, and a body that is not JSON are a 400 naming the route, the key refused, and the document', async () => {
     for (const body of [{ rules: 7 }, { place: 'x' }, 'not json']) {
       const said = await refused(() => send('PUT', URL, body), 400);
-      assert.ok(said.startsWith('PUT /api/factories/mill/words'), said);
-      assert.ok(said.includes('GET /openapi/v3/nemia/v1'), said);
-      if (typeof body === 'object') assert.ok(said.includes(`\`payload.${Object.keys(body)[0]}\``), said);
+      assert.equal(said.reason, 'BadRequest');
+      if (typeof body === 'object')
+        assert.ok(said.details?.causes?.[0]?.field?.startsWith(`payload.${Object.keys(body)[0]}`), JSON.stringify(said));
     }
   });
   test('a put that names no part, or two, is a 422, and writes nothing', async () => {
@@ -145,7 +140,7 @@ describe('the rules routes: what a read or a write refuses, writing nothing', ()
     assert.equal(held(), 'Kept.\n');
     await answered(send('PUT', URL, { rules: null }));
   });
-  test("a name that is no factory's is a 422 in the package's words, to read and to write", async () => {
+  test("a name that is no factory's is a 422, to read and to write", async () => {
     await refused(() => app.request('/api/factories/Not%20One/words'), 422);
     await refused(() => app.request('/api/factories/..%2Fmill/words'), 422);
     await refused(() => send('PUT', '/api/factories/Not%20One/words', { rules: 'x' }), 422);

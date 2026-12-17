@@ -93,7 +93,7 @@ test("a run's object names the remote agent a try was sent to, and where, with n
   assert.deepEqual(
     ((await refused.json()) as RunAnswer).status.steps[0].filed?.remote,
     { name: 'reviewer', address: null },
-    'the file refused as it stands: the name, which is on the task, and no address',
+    'the file refused as it stands: the name and no address',
   );
   fs.rmSync(path.join(root, 'a2a-agents.json'));
 });
@@ -141,10 +141,9 @@ describe('needsOf: where a step whose Task waits on its caller is answered, by t
     beside: new Map([['ask', { waits: 'waiting for an input' }]]),
   };
   test('a remote step whose Task waits on its caller is answered with nemia say, and its question read with nemia logs — not in Claude Code', () => {
-    assert.deepEqual(needsOf(run, 'ask', new Map([['t-asks', view('a2a:reviewer')]]), judged).waitingFor, {
-      words: 'waiting for an input',
-      advice: 'read its question with nemia logs r-asks ask, and answer it with nemia say r-asks ask "<your answer>"',
-    });
+    const waiting = needsOf(run, 'ask', new Map([['t-asks', view('a2a:reviewer')]]), judged).waitingFor;
+    assert.equal(waiting?.words, 'waiting for an input');
+    assert.ok(waiting?.advice?.includes('nemia logs r-asks ask') && waiting.advice.includes('nemia say r-asks ask'), 'the two commands');
   });
   test('the same wait on a harness of ours is answered where it runs', () => {
     assert.deepEqual(

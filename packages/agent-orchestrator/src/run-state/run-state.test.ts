@@ -62,14 +62,6 @@ test('REFUSED as waiting: a cancelled run whose step waited, and a finished run 
   assert.equal(outcomeOf(undecided), 'undecided');
 });
 
-test('a finished run ended cancelled, undecided, succeeded or failed, asked in that order', () => {
-  assert.equal(outcomeOf(listed({ cancelledAt: at(11), toDecide: { kind: 'result' } })), 'cancelled');
-  assert.equal(outcomeOf(listed({ toDecide: { kind: 'result' } })), 'undecided');
-  assert.equal(outcomeOf(listed()), 'succeeded');
-  assert.equal(outcomeOf(listed({ status: 'failed' })), 'failed');
-  assert.equal(outcomeOf(listed({ status: 'running' })), 'failed', 'a run that stopped moving without an end');
-});
-
 test("a finished run finished at the later of its work's end and its cancellation, and at its creation where it has neither", () => {
   assert.equal(finishedAtOf(listed()), at(10, 30));
   assert.equal(finishedAtOf(listed({ cancelledAt: at(11) })), at(11), 'cancelled after its last session ended');

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Card, CardList } from 'objects';
+import type { Status, Card, CardList } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOf, liveOf } from '../app.ts';
@@ -155,12 +155,12 @@ const packageListed = (l: Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'fo
   tried: l.tried ?? null,
 });
 
-/** What the package refuses a queue of `name` with — or its taking back — asked of it directly, which writes nothing when it refuses. */
+/** The class of what the package refuses a queue of `name` with — or its taking back — asked of it directly; it writes nothing. */
 const refusalOf = (name: string, off = false) => {
   try {
     onStore(queueInInbox(name, { off }));
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail(`queueInInbox took ${name}${off ? ' --off' : ''}, which the api refused`);
 };
@@ -230,7 +230,7 @@ describe("a person queues cards, reads their order and the tick's tries, and tak
       assert.deepEqual(
         byName.get(second.name)?.status.lastStart,
         { at: tried.at, repo, why: tried.why, refused: true },
-        "the tick's own file for a start it refused, of the card as it stands",
+        "the tick's file for a start it refused",
       );
       assert.equal(byName.get(parked.name)?.spec.queued, undefined, 'a card not queued carries no `queued`');
     },
@@ -347,7 +347,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     }
     assert.deepEqual(inboxAsIs(), before);
   });
-  test("as shipped, a card that names no factory is a 422 in the package's words; a factory's card is queued, one queued before the rule taken back", async (t) => {
+  test("as shipped, a card that names no factory is a 422; a factory's card is queued, one queued before the rule taken back", async (t) => {
     const was = ENV.WF_DEFAULT_FACTORY_STARTS;
     ENV.WF_DEFAULT_FACTORY_STARTS = undefined;
     t.onTestFinished(() => {
@@ -361,11 +361,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
 
     const refused = await queue('loose');
     assert.equal(refused.status, 422);
-    const { message: error } = (await refused.json()) as { message: string };
-    assert.equal(error, refusalOf('loose'));
-    for (const fact of ['nemia get card loose: ', 'names no factory', 'nemia inbox queue loose.'])
-      assert.ok(error.includes(fact), `${fact}: ${error}`);
-    assert.ok(error.endsWith('Nothing was queued.'), error);
+    assert.equal(((await refused.json()) as Status).reason, refusalOf('loose'));
     assert.deepEqual(inboxAsIs(), before);
 
     const placed = await queue('placed', JSON_TYPE, undefined, 'mill');
@@ -382,7 +378,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     assert.equal(back.status, 200, await back.clone().text());
     assert.doesNotMatch(heldText(root, 'older') ?? '', /queued:/);
   });
-  test("a name that is not a card's is a 422 before the card is read, in the package's words", async () => {
+  test("a name that is not a card's is a 422 before the card is read", async () => {
     clear();
     onStore(addToInbox({ text: 'No workflow named' }));
     const before = inboxAsIs();
@@ -401,7 +397,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     for (const workflow of ['./workflows/dev', path.join(repo, 'workflows', 'dev'), 'a\\b', '']) {
       const res = await queuedOn(card.name, workflow);
       assert.equal(res.status, 422, `${workflow}: refused`);
-      assert.match(((await res.json()) as { message: string }).message, /--workflow <name>/, 'naming the by-name form');
+      assert.equal(((await res.json()) as Status).reason, 'Invalid', 'refused as Invalid');
     }
     assert.equal(cardText(card.name), 'Queue me on mine\n', 'nothing written');
     const res = await queuedOn(card.name, 'dev');
@@ -579,8 +575,7 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
       ENV.WF_MAX_RUNS = 'two';
       const res = await app.request('/api/daemon?include=ceilings');
       assert.equal(res.status, 422, 'an Invalid, as every route answers one');
-      const notCount = ((await res.json()) as { message: string }).message;
-      for (const fact of ['WF_MAX_RUNS=two is not a count.', 'WF_MAX_RUNS=2']) assert.ok(notCount.includes(fact), `${fact}: ${notCount}`);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
       tickWrote({ sessions: 2, runs: 2 });
       assert.equal((await ceilings()).cap, 2, "once a pass has written its ceilings, the api's environment is not read at all");
     },

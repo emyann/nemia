@@ -85,7 +85,7 @@ export async function typed(argv: readonly string[], e?: Engine, _demand?: unkno
   if (args === undefined)
     throw new Invalid({ message: `nemia ${entry.name} was given too little to act on: nemia ${entry.name} ${entry.usage}` });
   const wrong = entry.check?.(args);
-  if (wrong) throw new Invalid({ message: wrong });
+  if (wrong) throw new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid' }] } });
   const decoded = entry.input === undefined ? undefined : Schema.decodeUnknownExit(entry.input)(args);
   if (decoded !== undefined && decoded._tag !== 'Success')
     throw new Invalid({ message: `nemia ${entry.name} was given arguments its handler does not take: nemia ${entry.name} ${entry.usage}` });

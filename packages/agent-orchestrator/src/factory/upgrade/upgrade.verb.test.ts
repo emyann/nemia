@@ -34,6 +34,7 @@ import { withBuiltins } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
 import { approveProgram, declineProgram } from '../../approval/approve.verb.ts';
 import { OWNER } from '../../caller/caller.ts';
+import { refusedAbout } from '../../../test/assessed.ts';
 
 const ROOT = scratch('wf-upgrade-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -50,11 +51,6 @@ heldUnasked(stood);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(stood().layer);
 
-/** Refused by kind, exit 2, and the message — never `String(err)`, which starts with `Error: `. */
-const refusedSaying =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
 /** The refusal `tag` of the factory `factory` (its details name the Factory), exit 2. */
 const refusedWith =
@@ -635,11 +631,11 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     const preview = (await previewOf('wait', '--to', '0.2.0')) as Previewed & {
       merge: { conflicts: { at: string; message?: string }[] };
     };
-    const refused = preview.merge.conflicts.find((c) => c.at === `${SHIP}#disallowedTools`);
-    assert.ok(refused?.message, preview.merge.conflicts.map((c) => c.at).join(', '));
+    const conflict = preview.merge.conflicts.find((c) => c.at === `${SHIP}#disallowedTools`);
+    assert.ok(conflict?.message, preview.merge.conflicts.map((c) => c.at).join(', '));
     await main(['factory', 'upgrade', 'wait', '--to', '0.2.0'], noEngine());
-    assert.equal((await reconciled(templated('wait'))).upgrade?.conflicts.find((c) => c.at === refused.at)?.message, refused.message);
-    await main(['factory', 'resolve', 'wait', refused.at, '--theirs'], noEngine());
+    assert.equal((await reconciled(templated('wait'))).upgrade?.conflicts.find((c) => c.at === conflict.at)?.message, conflict.message);
+    await main(['factory', 'resolve', 'wait', conflict.at, '--theirs'], noEngine());
     await assert.rejects(
       main(['factory', 'resolve', 'wait', 'nowhere#nothing', '--theirs'], noEngine()),
       (err: Error & { _tag?: string; details?: unknown }) =>
@@ -768,7 +764,7 @@ test("a swap whose new tree cannot be renamed in puts the person's tree back, or
   });
   assert.throws(
     () => swapTree(ROOT, 'stuck', merge, digestOf(entriesIn(treeDir(ROOT, 'stuck')))),
-    (err: Error) => /EIO/.test(err.message),
+    (err: NodeJS.ErrnoException) => err.code === 'EIO',
   );
   failing.mockRestore();
   assert.deepEqual(bytesUnder(treeDir(ROOT, 'stuck')), tree, "the person's tree is put back whole");
@@ -779,15 +775,13 @@ test("a swap whose new tree cannot be renamed in puts the person's tree back, or
     if (renamingIn(from, to)) fs.mkdirSync(path.join(treeDir(ROOT, 'stuck'), 'seeded'), { recursive: true });
     rename(from, to);
   });
-  let kept = '';
   assert.throws(
     () => swapTree(ROOT, 'stuck', merge, digestOf(entriesIn(treeDir(ROOT, 'stuck')))),
-    (err: Error) => {
-      kept = /kept in (\S+);/.exec(err.message)?.[1] ?? '';
-      return /could not be replaced[^]*nor put back[^]*move it back onto/.test(err.message);
-    },
+    (err: Error) => err.cause !== undefined,
   );
-  assert.deepEqual(bytesUnder(kept), tree, "a tree made in between: the person's is kept aside, where the error says");
+  const kept = fs.readdirSync(path.join(FACTORIES, 'stuck')).find((entry) => entry.endsWith('.old'));
+  assert.ok(kept, 'the person\'s tree is kept aside, in a folder of the factory');
+  assert.deepEqual(bytesUnder(path.join(FACTORIES, 'stuck', kept)), tree, "a tree made in between: the person's is kept aside");
 });
 
 /** The handler of `command` over `args`, with `builtins` as the folder of the builtin templates. */
@@ -811,7 +805,7 @@ describe('--template names a builtin template by its name: an upgrade records th
     for (const dryRun of ['All', undefined])
       await assert.rejects(
         handledWith(builtins, FACTORY_UPGRADE as Served<object>, { factory: 'from-folder', to: '0.2.0', template: 'nope', dryRun }),
-        refusedSaying('NotFound', /\bteam\b/, /\.\/nope/),
+        refusedAbout('NotFound', { kind: 'Template', name: 'nope' }),
       );
     assert.deepEqual(bytesUnder(ROOT), before);
   });

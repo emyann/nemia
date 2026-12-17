@@ -119,6 +119,13 @@ export const refusedAbout =
     return true;
   };
 
+/** A refusal of the class `tag`, exit 2, whose `details` name nothing a caller reads: its class and its exit code alone. For `assert.rejects`. */
+export const refusedBare = (tag: string) => (err: Error & { exitCode?: number; _tag?: string }) => {
+  assert.equal(err._tag, tag, err.message);
+  assert.equal(err.exitCode, 2, err.message);
+  return true;
+};
+
 /**
  * A run whose implement is on the try after the run's one sign-off nudge, spent: what `retriesDue` leaves an unsigned step to a person
  * on.

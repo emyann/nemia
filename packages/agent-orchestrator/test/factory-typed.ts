@@ -15,7 +15,7 @@ async function resolved(rest: readonly string[], e?: Engine, place?: Place, env?
   if (args === undefined)
     throw new Invalid({ message: `nemia factory resolve was given too little to act on: nemia factory resolve ${FACTORY_RESOLVE.usage}` });
   const wrong = FACTORY_RESOLVE.check?.(args);
-  if (wrong) throw new Invalid({ message: wrong });
+  if (wrong) throw new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid' }] } });
   const entry = { handler: (input: typeof args) => withResolutionProposer(FACTORY_RESOLVE.handler(input)) };
   return handled(entry, args, { ...(e && { e }), ...(place && { place }), ...(env && { env }) });
 }

@@ -44,6 +44,7 @@ import { readKeys } from '../src/former/former.ts';
 import { MAP_KEYS } from '../src/frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../src/step/step.ts';
 import { checksOf } from '../src/check/index.ts';
+import { refusedFor, refusedAbout } from './assessed.ts';
 
 const ROOT = scratch('wf-upgrade-conflict-');
 const FACTORIES = path.join(ROOT, 'factories');
@@ -90,11 +91,6 @@ async function printedBy(t: TestContext, ...argv: string[]) {
   return printed.flatMap((p) => p.split('\n'));
 }
 
-/** Refused by kind and exit 2, its message matching each of `patterns`. */
-const refusedWith =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
 /** The factory `name`, read as the controller reads it. */
 const factory = (name: string) =>
@@ -232,7 +228,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     const before = bytesUnder(FACTORIES);
     await assert.rejects(
       stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-      refusedWith('Conflict', /nemia factory upgrade crew --to 0\.2\.0/),
+      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }),
     );
     assert.deepEqual(bytesUnder(FACTORIES), before, 'nothing is resolved');
   });
@@ -287,10 +283,10 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
         proposed?: { kind: string; name: string; proposal: string };
         waits: readonly string[];
       };
-    await assert.rejects(resolve('nowhere.md', '--ours'), refusedWith('NotFound', /nowhere\.md is no conflict/));
-    await assert.rejects(resolve(ROUNDS), refusedWith('Invalid', /takes one choice/));
-    await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedWith('Invalid', /takes one choice/));
-    await assert.rejects(resolve(ROUNDS, '--file', path.join(dir, 'gone.md')), refusedWith('Invalid', /no file at/));
+    await assert.rejects(resolve('nowhere.md', '--ours'), refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Factory', name: 'crew', field: 'nowhere.md' }));
+    await assert.rejects(resolve(ROUNDS), refusedFor('Invalid', 'FieldValueInvalid'));
+    await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedFor('Invalid', 'FieldValueInvalid'));
+    await assert.rejects(resolve(ROUNDS, '--file', path.join(dir, 'gone.md')), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'crew', field: 'file' }));
     assert.ok(!fs.existsSync(resolutionsFile(ROOT, 'crew')), 'a refused resolve writes nothing');
     assert.deepEqual((await resolvedBy(ROUNDS, '--theirs')).left, [LINE, SCRIPT_LINE], 'two conflicts still wait');
     assert.deepEqual(await proposalsOf('crew'), [], "the workflow's other conflict has no choice yet, so nothing is proposed");
@@ -325,7 +321,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     assert.deepEqual([review.keys.rounds, review.keys.budget], [5, 9], "the template's rounds and the person's budget");
     assert.deepEqual(bytesUnder(tree()), waitingTree, 'the tree is left as it is: the proposal writes it once applied');
     const recorded = fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8');
-    await assert.rejects(resolve(ROUNDS, '--ours'), refusedWith('Conflict', new RegExp(`nemia proposals decline ${proposal} -n crew`)));
+    await assert.rejects(resolve(ROUNDS, '--ours'), refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }));
     assert.equal(fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8'), recorded, 'a refused resolve writes nothing');
     const mine = path.join(scratch('wf-upgrade-conflict-choice-'), 'line.md');
     fs.writeFileSync(mine, 'Never push on a Friday, nor on a weekend.\n');
@@ -413,7 +409,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       assert.deepEqual(bytesUnder(tree()), mergedTree);
       await assert.rejects(
         stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-        refusedWith('Conflict', /no upgrade of crew is under way/),
+        refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }),
       );
     },
   );

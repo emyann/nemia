@@ -78,10 +78,32 @@ export function fewerThanAsked({
 /** A worker as a run knows it: its number, its store, and once it reports them, the port of its api and the address of its app. */
 export type Seat = { worker: number; store: string; apiPort?: string; base?: string };
 
+/** What two workers may not share: their store, their api's port, their app's address. */
+export type SharedSeat = 'store' | 'apiPort' | 'app';
+
+/** Two workers shared `shared`, whose value is `value`: `workers` are the two. */
+export class SeatsShared extends Error {
+  readonly shared: SharedSeat;
+  readonly value: string;
+  readonly workers: readonly [number, number];
+  /**
+   * @param message What the runner says, with the fix.
+   * @param shared What the two workers share.
+   * @param value The store, port or address they share.
+   * @param workers The numbers of the two workers.
+   */
+  constructor(message: string, shared: SharedSeat, value: string, workers: readonly [number, number]) {
+    super(message);
+    this.shared = shared;
+    this.value = value;
+    this.workers = workers;
+  }
+}
+
 const SHARED = [
-  ['store', (seat: Seat) => path.resolve(seat.store)],
-  ['api port', (seat: Seat) => seat.apiPort],
-  ['app', (seat: Seat) => seat.base],
+  ['store', 'store', (seat: Seat) => path.resolve(seat.store)],
+  ['api port', 'apiPort', (seat: Seat) => seat.apiPort],
+  ['app', 'app', (seat: Seat) => seat.base],
 ] as const;
 
 /**
@@ -89,16 +111,19 @@ const SHARED = [
  * other's pages. A value a worker has not reported yet is shared with no one.
  */
 export function apart(seats: readonly Seat[]) {
-  for (const [word, of] of SHARED) {
+  for (const [word, shared, of] of SHARED) {
     const by = new Map<string, number>();
     for (const seat of seats) {
       const value = of(seat);
       if (value === undefined) continue;
       const other = by.get(value);
       if (other !== undefined)
-        throw new Error(
+        throw new SeatsShared(
           `workers ${other} and ${seat.worker} share one ${word}, ${value}: each worker seeds a store of its own and serves it alone, ` +
             "or one page's write reaches the other's pages. Give each its own (run.ts makes a store for each, and each starts on port 0).",
+          shared,
+          value,
+          [other, seat.worker],
         );
       by.set(value, seat.worker);
     }

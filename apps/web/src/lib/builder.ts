@@ -125,9 +125,29 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
 const hiredRefusal = (steps: readonly ListedStep[]) => {
   const hired = steps.find((s) => s.hired !== null);
   return hired
-    ? `The step ${hired.name} is listed with ${hired.hired}, the agent its factory hires into it, which its file does not write: the builder drafts a folder as its files write it. Open the builder on the folder as the default namespace serves it, read in no factory (workflowQuery).`
+    ? {
+        step: hired.name,
+        hired: hired.hired!,
+        message: `The step ${hired.name} is listed with ${hired.hired}, the agent its factory hires into it, which its file does not write: the builder drafts a folder as its files write it. Open the builder on the folder as the default namespace serves it, read in no factory (workflowQuery).`,
+      }
     : null;
 };
+
+/** A listing the builder cannot draft: `step` is listed with `hired`, the agent its factory hires into it. */
+export class HiredStep extends Error {
+  readonly step: string;
+  readonly hired: string;
+  /**
+   * @param message What the builder says, with the fix.
+   * @param step The step the factory hires into.
+   * @param hired The agent hired into it.
+   */
+  constructor(message: string, step: string, hired: string) {
+    super(message);
+    this.step = step;
+    this.hired = hired;
+  }
+}
 
 /**
  * A folder's steps as a draft: as they are listed, nothing pasted — and none of its lists the listing's, which the page's cache holds.
@@ -136,7 +156,7 @@ const hiredRefusal = (steps: readonly ListedStep[]) => {
  */
 export const draftOf = (workflow: Pick<WorkflowListing, 'steps'>) => {
   const refused = hiredRefusal(workflow.steps);
-  if (refused) throw new Error(refused);
+  if (refused) throw new HiredStep(refused.message, refused.step, refused.hired);
   return workflow.steps.map(({ name, spec, body, own }) => ({
     name,
     spec: {

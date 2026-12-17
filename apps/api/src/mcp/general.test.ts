@@ -155,6 +155,24 @@ test('apply of factories, volumes and subscriptions asks the PUT of the kind, th
   );
 });
 
+test('apply with dryRun: true sends the endpoint its dryRun=All and keeps the key out of the body', async () => {
+  const { seen } = await asked('apply', { resource: 'hires', namespace: 'a', name: 'step', agent: 'x', dryRun: true });
+  assert.deepEqual(
+    seen.map((r) => [r.method, new URL(r.path, 'http://x').pathname, new URL(r.path, 'http://x').searchParams.get('dryRun')]),
+    [['PUT', '/api/namespaces/a/hires/step', 'All']],
+  );
+  assert.ok(seen.every((r) => !r.body.includes('dryRun')));
+});
+
+test('REFUSED: apply with dryRun on an endpoint that takes none, or that is no boolean, is answered an error and asks the app nothing', async () => {
+  const none = await asked('apply', { resource: 'catalogs', name: 'c', dryRun: true });
+  assert.equal(none.result.isError, true);
+  assert.deepEqual(none.seen, []);
+  const text = await asked('apply', { resource: 'hires', namespace: 'a', name: 'step', agent: 'x', dryRun: 'yes' });
+  assert.equal(text.result.isError, true);
+  assert.deepEqual(text.seen, []);
+});
+
 test("apply of a workflow in a factory's namespace asks the PUT of the namespace's workflow, which saves a factory's own", async () => {
   const { seen } = await asked('apply', {
     resource: 'workflows',

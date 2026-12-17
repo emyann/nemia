@@ -96,42 +96,53 @@ export const NUMBERS: Numbers[] = [
   { file: 'src/lib/skills.ts', count: 4, why: "a skill's token counts, each a number grouped by thousands in English: no date, no hour" },
 ];
 
+/** What is wrong in a file, by its rule: an hour option, a formatter, the library, or calls in a locale. */
+export type Finding =
+  | { rule: 'Hour' | 'Formatter' | 'Library'; file: string; at: string; words: string }
+  | { rule: 'Locale'; file: string; ats: string[]; allowed: number };
+
 /**
- * What is wrong in `files` (each a source text by its path from the board's root): an hour option outside `WRITER`, as
- * `file:line:column (words)`; a formatter built by hand in any file, `WRITER` included; date-fns imported outside `WRITERS`; a file
- * with more calls that write in a locale than `numbers` gives it; and an entry of `numbers` whose file holds fewer.
+ * What is wrong in `files` (each a source text by its path from the board's root): an hour option outside `WRITER`; a formatter built by
+ * hand in any file, `WRITER` included; date-fns imported outside `WRITERS`; a file with more calls that write in a locale than `numbers`
+ * gives it; and an entry of `numbers` whose file holds fewer (`Locale`, with the `allowed` count).
  */
-export function refusals(files: Record<string, string>, numbers: Numbers[] = NUMBERS) {
+export function findings(files: Record<string, string>, numbers: Numbers[] = NUMBERS) {
+  const at = (rule: 'Hour' | 'Formatter' | 'Library', file: string, text: string, families: Record<string, RegExp>) =>
+    foundAt(text, families).map((found) => ({ rule, file, at: found.at, words: found.words }) satisfies Finding);
   const options = Object.entries(files)
     .filter(([file]) => file !== WRITER)
-    .flatMap(([file, text]) =>
-      foundAt(text, OPTIONS).map(({ words, at }) => `${file}:${at} (${words}) writes an hour: take the time from timeOfDay (${WRITER})`),
-    );
-  const formatters = Object.entries(files).flatMap(([file, text]) =>
-    foundAt(text, FORMATTERS).map(
-      ({ words, at }) => `${file}:${at} (${words}) writes a date: format it with date-fns (format, isSameDay, isSameYear)`,
-    ),
-  );
+    .flatMap(([file, text]) => at('Hour', file, text, OPTIONS));
+  const formatters = Object.entries(files).flatMap(([file, text]) => at('Formatter', file, text, FORMATTERS));
   const library = Object.entries(files)
     .filter(([file]) => !WRITERS.includes(file))
-    .flatMap(([file, text]) =>
-      foundAt(text, LIBRARY).map(
-        ({ words, at }) =>
-          `${file}:${at} (${words}) writes a moment of its own: take the time from timeOfDay (${WRITER}), or a whole instant from instantWords (${INSTANT})`,
-      ),
-    );
+    .flatMap(([file, text]) => at('Library', file, text, LIBRARY));
   const names = [...new Set([...Object.keys(files), ...numbers.map((n) => n.file)])].sort();
   const locale = names.flatMap((file) => {
     const found = foundAt(files[file] ?? '', LOCALE);
     const allowed = numbers.find((n) => n.file === file)?.count ?? 0;
-    if (found.length > allowed)
-      return [
-        `${file} writes ${found.length} times in a locale (${found.map((f) => f.at).join(', ')}), NUMBERS gives it ${allowed}: write an instant with instantWords (${INSTANT}), or name a number's call in NUMBERS`,
-      ];
-    if (found.length < allowed) return [`${file} writes ${found.length} times in a locale, NUMBERS says ${allowed}: lower the list`];
-    return [];
+    return found.length === allowed ? [] : [{ rule: 'Locale', file, ats: found.map((f) => f.at), allowed } satisfies Finding];
   });
-  return [...options, ...formatters, ...library, ...locale];
+  return [...options, ...formatters, ...library, ...locale] satisfies Finding[];
+}
+
+/**
+ * A finding as the sentence a failing run prints: where it is and what to do instead.
+ * @param finding What the guard found.
+ */
+export function worded(finding: Finding) {
+  const where = finding.rule === 'Locale' ? finding.file : `${finding.file}:${finding.at} (${finding.words})`;
+  switch (finding.rule) {
+    case 'Hour':
+      return `${where} writes an hour: take the time from timeOfDay (${WRITER})`;
+    case 'Formatter':
+      return `${where} writes a date: format it with date-fns (format, isSameDay, isSameYear)`;
+    case 'Library':
+      return `${where} writes a moment of its own: take the time from timeOfDay (${WRITER}), or a whole instant from instantWords (${INSTANT})`;
+    case 'Locale':
+      return finding.ats.length > finding.allowed
+        ? `${where} writes ${finding.ats.length} times in a locale (${finding.ats.join(', ')}), NUMBERS gives it ${finding.allowed}: write an instant with instantWords (${INSTANT}), or name a number's call in NUMBERS`
+        : `${where} writes ${finding.ats.length} times in a locale, NUMBERS says ${finding.allowed}: lower the list`;
+  }
 }
 
 /** Every `.ts` and `.tsx` of `root`'s `src` outside the kit, as its text by its path from `root`. */
@@ -177,42 +188,45 @@ describe('timeOfDay and the words that say a time: a 12-hour clock, from the one
 
 describe("REFUSED, refusals: a second writer of an hour, a formatter, date-fns or a locale outside their files, each on a fixture, then on the board's source", () => {
   test('REFUSED: a second writer of an hour, by each way one is written, and never the writer itself', () => {
-    const second = (text: string) => refusals({ 'src/lib/x.ts': text }, []);
+    const second = (text: string) => findings({ 'src/lib/x.ts': text }, []);
     assert.deepEqual(second("new Intl.DateTimeFormat(undefined, { hour: '2-digit', hourCycle: 'h23' }).format(at)"), [
-      `src/lib/x.ts:1:38 (hour:) writes an hour: take the time from timeOfDay (${WRITER})`,
-      `src/lib/x.ts:1:55 (hourCycle) writes an hour: take the time from timeOfDay (${WRITER})`,
-      'src/lib/x.ts:1:5 (Intl.DateTimeFormat) writes a date: format it with date-fns (format, isSameDay, isSameYear)',
+      { rule: 'Hour', file: 'src/lib/x.ts', at: '1:38', words: 'hour:' },
+      { rule: 'Hour', file: 'src/lib/x.ts', at: '1:55', words: 'hourCycle' },
+      { rule: 'Formatter', file: 'src/lib/x.ts', at: '1:5', words: 'Intl.DateTimeFormat' },
     ]);
     assert.equal(second('const o = {\n  hour12:\n    true };').length, 1, 'an option broken across lines');
-    assert.match(second('const o = {\n  hour\n    : "numeric" };')[0] ?? '', /^src\/lib\/x\.ts:2:3 \(hour:\)/, 'named where it starts');
+    assert.deepEqual(
+      second('const o = {\n  hour\n    : "numeric" };'),
+      [{ rule: 'Hour', file: 'src/lib/x.ts', at: '2:3', words: 'hour:' }],
+      'named where it starts',
+    );
     assert.equal(second("new Intl.DateTimeFormat('en', { timeStyle: 'short' })").length, 2, 'a time style, and the formatter it sits in');
     assert.equal(
       second("of('hour'); const perHour = 3; rate.hour; type T = { hours: number }").length,
       0,
       'a word that only holds the name',
     );
-    assert.equal(refusals({ [WRITER]: 'const o = { hour: "numeric", hour12: true };' }, []).length, 0, 'the writer may name an hour');
+    assert.equal(findings({ [WRITER]: 'const o = { hour: "numeric", hour12: true };' }, []).length, 0, 'the writer may name an hour');
   });
   test("REFUSED: a date formatted outside date-fns, called with `new` or without, in the writers' files too", () => {
-    const built = (text: string) => refusals({ 'src/lib/x.ts': text }, []);
+    const built = (text: string) => findings({ 'src/lib/x.ts': text }, []);
     assert.deepEqual(built("Intl.DateTimeFormat('en-US', { month: 'short' }).format(at)"), [
-      'src/lib/x.ts:1:1 (Intl.DateTimeFormat) writes a date: format it with date-fns (format, isSameDay, isSameYear)',
+      { rule: 'Formatter', file: 'src/lib/x.ts', at: '1:1', words: 'Intl.DateTimeFormat' },
     ]);
     assert.equal(built("new Intl.DateTimeFormat('en-US').format(at)").length, 1, 'constructed with new');
     assert.equal(built('globalThis.Intl.DateTimeFormat()').length, 1, 'reached off globalThis');
     assert.deepEqual(
-      refusals({ [WRITER]: "Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: true }).format(at)" }, []),
-      [`${WRITER}:1:1 (Intl.DateTimeFormat) writes a date: format it with date-fns (format, isSameDay, isSameYear)`],
+      findings({ [WRITER]: "Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: true }).format(at)" }, []),
+      [{ rule: 'Formatter', file: WRITER, at: '1:1', words: 'Intl.DateTimeFormat' }],
       'the family has no exemption, so a second writer of an hour cannot slip back into the one writer, where OPTIONS does not look',
     );
     assert.equal(built('let o: Intl.DateTimeFormatOptions; const DateTimeFormatOf = 1;').length, 0, 'a type, and a word holding the name');
     assert.equal(built('const n = new Intl.NumberFormat("en"); const i = MyIntl.DateTimeFormat;').length, 0, 'a number, and another name');
   });
   test('REFUSED: date-fns imported outside the four files that write a moment, and never inside them', () => {
-    const sent = `: take the time from timeOfDay (${WRITER}), or a whole instant from instantWords (${INSTANT})`;
-    const other = (text: string) => refusals({ 'src/components/Turns.tsx': text }, []);
+    const other = (text: string) => findings({ 'src/components/Turns.tsx': text }, []);
     assert.deepEqual(other("import { format } from 'date-fns';"), [
-      `src/components/Turns.tsx:1:24 ('date-fns') writes a moment of its own${sent}`,
+      { rule: 'Library', file: 'src/components/Turns.tsx', at: '1:24', words: "'date-fns'" },
     ]);
     assert.equal(other('import { tz } from "@date-fns/tz";').length, 1, 'the time zone package, in double quotes');
     assert.equal(other("const { format } = await import('date-fns');").length, 1, 'imported for its value');
@@ -220,16 +234,14 @@ describe("REFUSED, refusals: a second writer of an hour, a formatter, date-fns o
     assert.equal(other('const dateFns = 1; // date-fns in a word and `date-fns` in a backtick').length, 0, 'the name unquoted');
     for (const file of WRITERS)
       assert.equal(
-        refusals({ [file]: "import { format, isSameDay, isSameYear } from 'date-fns';\nimport { tz } from '@date-fns/tz';" }, []).length,
+        findings({ [file]: "import { format, isSameDay, isSameYear } from 'date-fns';\nimport { tz } from '@date-fns/tz';" }, []).length,
         0,
         `${file} writes a moment, so the library is its own`,
       );
   });
   test('REFUSED: anything written as the locale does, a date with a locale and no options too, and a number until the list names it', () => {
-    const written = (text: string) => refusals({ 'src/lib/x.ts': text }, []);
-    assert.deepEqual(written('new Date(iso).toLocaleString()'), [
-      `src/lib/x.ts writes 1 times in a locale (1:14), NUMBERS gives it 0: write an instant with instantWords (${INSTANT}), or name a number's call in NUMBERS`,
-    ]);
+    const written = (text: string) => findings({ 'src/lib/x.ts': text }, []);
+    assert.deepEqual(written('new Date(iso).toLocaleString()'), [{ rule: 'Locale', file: 'src/lib/x.ts', ats: ['1:14'], allowed: 0 }]);
     assert.equal(written("new Date(iso).toLocaleString('en-GB')").length, 1, 'a date with a locale and no options writes an hour');
     assert.equal(written('new Date(iso).toLocaleString(undefined)').length, 1, 'with no locale of its own');
     assert.equal(written('at.toLocaleDateString()').length, 1, 'a date alone');
@@ -238,19 +250,19 @@ describe("REFUSED, refusals: a second writer of an hour, a formatter, date-fns o
     assert.equal(written('at.toLocaleString\n  (\n  "en-GB")').length, 1, 'broken around its argument');
     assert.equal(written("count.toLocaleString('en')").length, 1, 'a number, which the guard cannot tell from a date');
     const named: Numbers[] = [{ file: 'src/lib/x.ts', count: 1, why: 'a fixture' }];
-    assert.equal(refusals({ 'src/lib/x.ts': "count.toLocaleString('en')" }, named).length, 0, 'and none once the list names its file');
+    assert.equal(findings({ 'src/lib/x.ts': "count.toLocaleString('en')" }, named).length, 0, 'and none once the list names its file');
     assert.equal(written('const toLocaleStringOf = 1; at.toISOString()').length, 0, 'a word that only holds the name');
   });
   test('REFUSED: one more call in a locale than the list gives a file, and a list left loose', () => {
     const numbers: Numbers[] = [{ file: 'src/a.tsx', count: 1, why: 'a fixture' }];
     const one = "count.toLocaleString('en')";
-    assert.equal(refusals({ 'src/a.tsx': one }, numbers).length, 0, 'the one it is given');
-    assert.deepEqual(refusals({ 'src/a.tsx': `${one}\nnew Date(iso).toLocaleString()` }, numbers), [
-      `src/a.tsx writes 2 times in a locale (1:6, 2:14), NUMBERS gives it 1: write an instant with instantWords (${INSTANT}), or name a number's call in NUMBERS`,
+    assert.equal(findings({ 'src/a.tsx': one }, numbers).length, 0, 'the one it is given');
+    assert.deepEqual(findings({ 'src/a.tsx': `${one}\nnew Date(iso).toLocaleString()` }, numbers), [
+      { rule: 'Locale', file: 'src/a.tsx', ats: ['1:6', '2:14'], allowed: 1 },
     ]);
-    assert.deepEqual(refusals({ 'src/a.tsx': '' }, numbers), ['src/a.tsx writes 0 times in a locale, NUMBERS says 1: lower the list']);
-    assert.equal(refusals({}, numbers).length, 1, 'a file that is gone holds none');
-    assert.equal(refusals({ 'src/a.tsx': one, 'src/b.tsx': one }, numbers).length, 1, 'the list is by file: another file is given none');
+    assert.deepEqual(findings({ 'src/a.tsx': '' }, numbers), [{ rule: 'Locale', file: 'src/a.tsx', ats: [], allowed: 1 }]);
+    assert.equal(findings({}, numbers).length, 1, 'a file that is gone holds none');
+    assert.equal(findings({ 'src/a.tsx': one, 'src/b.tsx': one }, numbers).length, 1, 'the list is by file: another file is given none');
   });
   test("the board's source has one writer of an hour, and writes nothing in a locale but the numbers the list names", () => {
     const files = sources(WEB);
@@ -263,36 +275,34 @@ describe("REFUSED, refusals: a second writer of an hour, a formatter, date-fns o
       true,
       'every number written in a locale says why',
     );
-    const wrong = refusals(files);
-    assert.equal(wrong.length, 0, wrong.join('\n'));
-    const back = refusals({
+    const wrong = findings(files);
+    assert.equal(wrong.length, 0, wrong.map(worded).join('\n'));
+    const back = findings({
       ...files,
       'src/components/step/Facts.tsx': `${files['src/components/step/Facts.tsx']}\nnew Date(iso).toLocaleString();\n`,
     });
-    assert.equal(back.length, 1, back.join('\n'));
-    assert.match(
-      back[0] ?? '',
-      /^src\/components\/step\/Facts\.tsx writes 1 times in a locale/,
+    assert.deepEqual(
+      back.map(({ rule, file }) => [rule, file]),
+      [['Locale', 'src/components/step/Facts.tsx']],
       'a toLocaleString() written back is refused',
     );
-    const built = refusals({
+    const built = findings({
       ...files,
       'src/components/step/Facts.tsx': `${files['src/components/step/Facts.tsx']}\nIntl.DateTimeFormat('en-US').format(d);\n`,
     });
-    assert.equal(built.length, 1, built.join('\n'));
-    assert.match(
-      built[0] ?? '',
-      /^src\/components\/step\/Facts\.tsx:\d+:1 \(Intl\.DateTimeFormat\) writes a date/,
+    assert.deepEqual(
+      built.map(({ rule, file }) => [rule, file]),
+      [['Formatter', 'src/components/step/Facts.tsx']],
       'a formatter written back',
     );
-    const took = refusals({
+    assert.equal(built[0]?.rule === 'Formatter' && built[0].words, 'Intl.DateTimeFormat');
+    const took = findings({
       ...files,
       'src/components/step/Facts.tsx': `import { format } from 'date-fns';\n${files['src/components/step/Facts.tsx']}`,
     });
-    assert.equal(took.length, 1, took.join('\n'));
-    assert.match(
-      took[0] ?? '',
-      /^src\/components\/step\/Facts\.tsx:1:24 \('date-fns'\) writes a moment of its own/,
+    assert.deepEqual(
+      took,
+      [{ rule: 'Library', file: 'src/components/step/Facts.tsx', at: '1:24', words: "'date-fns'" }],
       'the library taken up',
     );
     assert.ok(

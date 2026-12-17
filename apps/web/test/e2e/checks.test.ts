@@ -30,11 +30,19 @@ import {
   feedAnswered,
   idle,
   QUIET_MS,
+  type Finding,
   Refused,
   WAIT_MS,
   watch,
 } from './checks.ts';
 import { until, WAITED } from '../waits.ts';
+
+/** Whether a rejection is the `Refused` of `assertion` that found `finding`: the facts a check carries, never its words. */
+const refusedWith = (assertion: string, finding: Finding) => (err: unknown) => {
+  assert.ok(err instanceof Refused, String(err));
+  assert.deepEqual(err.facts, { assertion, finding });
+  return true;
+};
 
 let browser: Browser;
 /**
@@ -150,7 +158,7 @@ test('an image whose request failed is refused as not drawn, though its box is v
   await expectVisible(page.locator('#broken'), 'the broken image has a box');
   await assert.rejects(
     expectDrawn(page.locator('#broken'), 'the broken image is drawn', 500),
-    (err) => err instanceof Refused && err.message.startsWith('the broken image is drawn — the image did not load'),
+    refusedWith('the broken image is drawn', { kind: 'NotLoaded', timeout: 500 }),
   );
   await expectDrawn(page.locator('#drawn'), 'the loaded image is drawn');
 });
@@ -166,7 +174,7 @@ test('an element that is not on the page, or is there and hidden, is refused, na
   await expectVisible(page.getByRole('link', { name: 'Factory' }), 'the sidebar has Factory');
   await assert.rejects(
     expectVisible(page.getByRole('link', { name: 'Runs' }), 'the sidebar has Runs', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the sidebar has Runs — not visible after 300 ms',
+    refusedWith('the sidebar has Runs', { kind: 'NotVisible', timeout: 300 }),
   );
   await assert.rejects(expectVisible(page.locator('.card'), 'the card', 300), Refused);
 });
@@ -176,7 +184,7 @@ test('a count that is not the count is refused, naming both', async () => {
   await expectCount(page.locator('.node'), 2, 'a node per step');
   await assert.rejects(
     expectCount(page.locator('.node'), 3, 'a node per step', 300),
-    (err: Error) => err instanceof Refused && err.message === 'a node per step — expected 3, found 2',
+    refusedWith('a node per step', { kind: 'Count', expected: 3, found: 2 }),
   );
 });
 
@@ -186,24 +194,27 @@ test('places out of their order are refused, naming both orders — and so are a
   await expectTexts(places, ['Inbox', 'Factory', 'Runs'], 'the menu starts with the Inbox');
   await assert.rejects(
     expectTexts(places, ['Factory', 'Inbox', 'Runs'], 'the menu starts with the Factory', 300),
-    (err: Error) =>
-      err instanceof Refused &&
-      err.message === 'the menu starts with the Factory — expected Factory, Inbox, Runs, found Inbox, Factory, Runs',
+    refusedWith('the menu starts with the Factory', {
+      kind: 'Texts',
+      expected: ['Factory', 'Inbox', 'Runs'],
+      found: ['Inbox', 'Factory', 'Runs'],
+    }),
   );
   await assert.rejects(
     expectTexts(places, ['Inbox', 'Factory', 'Runs', 'Workflows'], 'the menu has Workflows', 300),
-    (err: Error) =>
-      err instanceof Refused &&
-      err.message === 'the menu has Workflows — expected Inbox, Factory, Runs, Workflows, found Inbox, Factory, Runs',
+    refusedWith('the menu has Workflows', {
+      kind: 'Texts',
+      expected: ['Inbox', 'Factory', 'Runs', 'Workflows'],
+      found: ['Inbox', 'Factory', 'Runs'],
+    }),
   );
   await assert.rejects(
     expectTexts(places, ['Inbox', 'Factory'], 'the menu has two places', 300),
-    (err: Error) =>
-      err instanceof Refused && err.message === 'the menu has two places — expected Inbox, Factory, found Inbox, Factory, Runs',
+    refusedWith('the menu has two places', { kind: 'Texts', expected: ['Inbox', 'Factory'], found: ['Inbox', 'Factory', 'Runs'] }),
   );
   await assert.rejects(
     expectTexts(page.locator('.gone'), ['Inbox'], 'the menu has the Inbox', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the menu has the Inbox — expected Inbox, found nothing',
+    refusedWith('the menu has the Inbox', { kind: 'Texts', expected: ['Inbox'], found: [] }),
   );
 });
 
@@ -215,7 +226,7 @@ test('a node hanging off the edge of its canvas is refused, naming it — as the
   await expectInside(page.locator('.node[data-id="implement"]'), page.locator('#canvas'), 'every step is on the canvas');
   await assert.rejects(
     expectInside(page.locator('.node'), page.locator('#canvas'), 'every step is on the canvas'),
-    (err: Error) => err instanceof Refused && err.message === 'every step is on the canvas — respond is outside it',
+    refusedWith('every step is on the canvas', { kind: 'Outside', names: ['respond'] }),
   );
 });
 
@@ -226,7 +237,10 @@ test('a state below the bottom of a scrolling view is refused, naming both spans
   const [state, view] = [page.locator('#state'), page.locator('#view')];
   await assert.rejects(
     expectInView(state, view, 'the lit state is in view', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the lit state is in view — it runs from 420 to 460, the view from 20 to 220',
+    refusedWith('the lit state is in view', {
+      kind: 'OutOfView',
+      misses: [{ axis: 'down', from: 420, to: 460, viewFrom: 20, viewTo: 220 }],
+    }),
   );
   await view.evaluate((el) => (el.scrollTop = 300));
   await expectInView(state, view, 'the lit state is in view', 300);
@@ -249,12 +263,12 @@ test('a page that stays light in the dark is refused, and so is one nobody paint
 
   await assert.rejects(
     expectTheme((await pageWith('<style>body{background:white}</style><p>ok</p>', { theme: 'dark' })).page, 'dark'),
-    (err: Error) => err instanceof Refused && /^the page is dark — its background is rgb\(255, 255, 255\), which is not$/.test(err.message),
+    refusedWith('the page is dark', { kind: 'WrongGround', color: 'rgb(255, 255, 255)' }),
   );
   await assert.rejects(expectTheme((await pageWith('<p>unpainted</p>', { theme: 'dark' })).page, 'dark'), Refused);
   await assert.rejects(
     expectTheme((await pageWith(themed)).page, 'dark'),
-    (err: Error) => err instanceof Refused && err.message === 'the browser prefers dark — it prefers light',
+    refusedWith('the browser prefers dark', { kind: 'WrongPreference', found: 'light' }),
     'a light browser asked to be judged dark is refused',
   );
 });
@@ -268,11 +282,11 @@ test('a card under a graph is refused, naming both — and so is a comparison wi
   await expectApart(page.locator('.card'), page.locator('[data-id="run/review"]'), 'the card is clear of the graph');
   await assert.rejects(
     expectApart(page.locator('.card'), page.locator('.step'), 'the card is clear of the graph', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the card is clear of the graph — beside and run/implement overlap',
+    refusedWith('the card is clear of the graph', { kind: 'Overlap', pairs: [['beside', 'run/implement']] }),
   );
   await assert.rejects(
     expectApart(page.locator('.gone'), page.locator('.step'), 'the card is clear of the graph', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the card is clear of the graph — nothing to compare: 0 and 2 found',
+    refusedWith('the card is clear of the graph', { kind: 'NothingToCompare', counts: [0, 2] }),
   );
 });
 
@@ -287,11 +301,11 @@ test('a step left behind when its card moves is refused, naming it — and so is
   await expectMovedWith(page.locator('.step'), page.locator('#card'), down('#card, .step'), 'the steps move with the card');
   await assert.rejects(
     expectMovedWith(page.locator('.step'), page.locator('#card'), down('#card, [data-id="run/implement"]'), 'the steps move with the card'),
-    (err: Error) => err instanceof Refused && err.message === 'the steps move with the card — run/review did not move with run',
+    refusedWith('the steps move with the card', { kind: 'DidNotFollow', lead: 'run', names: ['run/review'] }),
   );
   await assert.rejects(
     expectMovedWith(page.locator('.step'), page.locator('#card'), async () => {}, 'the steps move with the card'),
-    (err: Error) => err instanceof Refused && err.message === 'the steps move with the card — run did not move',
+    refusedWith('the steps move with the card', { kind: 'DidNotMove', lead: 'run' }),
   );
 });
 
@@ -315,12 +329,11 @@ test('a step that moves when it should stay put is refused, naming it — and so
       'review moves with implement, and the other lane stays',
       page.locator('.lane'),
     ),
-    (err: Error) => err instanceof Refused && err.message === 'review moves with implement, and the other lane stays — run/theme moved too',
+    refusedWith('review moves with implement, and the other lane stays', { kind: 'MovedToo', names: ['run/theme'] }),
   );
   await assert.rejects(
     expectMovedWith(review, implement, down('.step'), 'review moves with implement, and the other lane stays', page.locator('.gone')),
-    (err: Error) =>
-      err instanceof Refused && err.message === 'review moves with implement, and the other lane stays — nothing to stay put: 0 found',
+    refusedWith('review moves with implement, and the other lane stays', { kind: 'NothingToStay' }),
   );
 });
 
@@ -336,11 +349,11 @@ test('a step dragged alone that takes the step after it along is refused, naming
   await expectMovedAlone(implement, down('[data-id="run/implement"]'), 'implement moves alone, and review stays', review);
   await assert.rejects(
     expectMovedAlone(implement, down('.step'), 'implement moves alone, and review stays', review),
-    (err: Error) => err instanceof Refused && err.message === 'implement moves alone, and review stays — run/review moved too',
+    refusedWith('implement moves alone, and review stays', { kind: 'MovedToo', names: ['run/review'] }),
   );
   await assert.rejects(
     expectMovedAlone(implement, async () => {}, 'implement moves alone, and review stays', review),
-    (err: Error) => err instanceof Refused && err.message === 'implement moves alone, and review stays — run/implement did not move',
+    refusedWith('implement moves alone, and review stays', { kind: 'DidNotMove', lead: 'run/implement' }),
   );
 });
 
@@ -355,20 +368,26 @@ test('an edge back that runs beside its steps, or over them, is refused, naming 
   await expectBeneath(page.locator('.edge'), page.locator('.step'), 'the edge back runs beneath the row');
   await assert.rejects(
     expectBeneath(page.locator('.beside'), page.locator('.step'), 'the edge back runs beneath the row'),
-    (err: Error) => err instanceof Refused && err.message === 'the edge back runs beneath the row — beside reaches no lower than review',
+    refusedWith('the edge back runs beneath the row', {
+      kind: 'NotBeneath',
+      problems: [{ problem: 'NoLower', name: 'beside', other: 'review' }],
+    }),
     'an edge level with the row reaches no lower than review, the taller of the two, and is refused',
   );
   await assert.rejects(
     expectBeneath(page.locator('.over'), page.locator('.step'), 'the edge back runs beneath the row'),
-    (err: Error) =>
-      err instanceof Refused &&
-      err.message ===
-        'the edge back runs beneath the row — over rises above the middle of implement, over rises above the middle of review',
+    refusedWith('the edge back runs beneath the row', {
+      kind: 'NotBeneath',
+      problems: [
+        { problem: 'RisesAbove', name: 'over', other: 'implement' },
+        { problem: 'RisesAbove', name: 'over', other: 'review' },
+      ],
+    }),
     'an edge lower than both steps and over them too rises above the middle of each, and is refused',
   );
   await assert.rejects(
     expectBeneath(page.locator('.gone'), page.locator('.step'), 'the edge back runs beneath the row'),
-    (err: Error) => err instanceof Refused && err.message === 'the edge back runs beneath the row — nothing to compare: 0 and 2 found',
+    refusedWith('the edge back runs beneath the row', { kind: 'NothingToCompare', counts: [0, 2] }),
   );
 });
 
@@ -379,16 +398,16 @@ test('a card that does not end left of one that waits on it is refused, naming b
   await expectLeftOf(page.locator('.parent'), page.locator('.child'), 'a is left of b');
   await assert.rejects(
     expectLeftOf(page.locator('.parent'), page.locator('.under'), 'a is left of c', 300),
-    (err: Error) => err instanceof Refused && err.message === 'a is left of c — a does not end left of c',
+    refusedWith('a is left of c', { kind: 'NotLeftOf', pairs: [['a', 'c']] }),
     'c, begun before a ends a row down, is not left of it though not over it either, and is refused',
   );
   await assert.rejects(
     expectLeftOf(page.locator('.child'), page.locator('.parent'), 'b is left of a', 300),
-    (err: Error) => err instanceof Refused && err.message === 'b is left of a — b does not end left of a',
+    refusedWith('b is left of a', { kind: 'NotLeftOf', pairs: [['b', 'a']] }),
   );
   await assert.rejects(
     expectLeftOf(page.locator('.gone'), page.locator('.child'), 'nothing is left of b', 300),
-    (err: Error) => err instanceof Refused && err.message === 'nothing is left of b — nothing to compare: 0 and 1 found',
+    refusedWith('nothing is left of b', { kind: 'NothingToCompare', counts: [0, 1] }),
   );
 });
 
@@ -401,15 +420,15 @@ test('a card not level with the middle of the two it is joined to is refused, na
   await expectBetween(page.locator('.middle'), page.locator('#b'), page.locator('#c'), 'd is between b and c');
   await assert.rejects(
     expectBetween(page.locator('.level'), page.locator('#b'), page.locator('#c'), 'e is between b and c', 300),
-    (err: Error) => err instanceof Refused && err.message === 'e is between b and c — e is not between b and c',
+    refusedWith('e is between b and c', { kind: 'NotBetween', names: [{ name: 'e', one: 'b', other: 'c' }] }),
   );
   await assert.rejects(
     expectBetween(page.locator('.middle, .below'), page.locator('#c'), page.locator('#b'), 'd and f are between c and b', 300),
-    (err: Error) => err instanceof Refused && err.message === 'd and f are between c and b — f is not between c and b',
+    refusedWith('d and f are between c and b', { kind: 'NotBetween', names: [{ name: 'f', one: 'c', other: 'b' }] }),
   );
   await assert.rejects(
     expectBetween(page.locator('.middle'), page.locator('#gone'), page.locator('#c'), 'd is between', 300),
-    (err: Error) => err instanceof Refused && err.message === 'd is between — nothing to compare: 1, 0 and 1 found',
+    refusedWith('d is between', { kind: 'NothingToCompare', counts: [1, 0, 1] }),
   );
 });
 
@@ -422,11 +441,11 @@ test('a name cut short by the room beside it is refused, naming it — and so is
   await expectUncut(page.locator('.whole'), 'the name is whole');
   await assert.rejects(
     expectUncut(page.locator('.cut'), 'the name is whole', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the name is whole — implement is cut short',
+    refusedWith('the name is whole', { kind: 'Cut', names: ['implement'] }),
   );
   await assert.rejects(
     expectUncut(page.locator('.gone'), 'the name is whole', 300),
-    (err: Error) => err instanceof Refused && err.message === 'the name is whole — nothing to look at: 0 found',
+    refusedWith('the name is whole', { kind: 'NothingToLookAt', of: null }),
   );
 });
 
@@ -470,8 +489,7 @@ test("idle waits for any other request: one answered late, and a stream that is 
   await opened(page, '/api/runs/r-1/stream');
   await assert.rejects(
     idle(page, 1_000),
-    (err: Error) =>
-      err instanceof Refused && err.message === `the network idles — still in flight after 1000 ms: GET ${origin}/api/runs/r-1/stream`,
+    refusedWith('the network idles', { kind: 'NetworkBusy', timeout: 1_000, open: [`GET ${origin}/api/runs/r-1/stream`] }),
   );
 });
 
@@ -490,8 +508,7 @@ test("feedAnswered resolves once the feed's stream answers: at once for one answ
 });
 
 test("REFUSED by feedAnswered: a feed's stream never answered, and one answered only before the page's reload, each naming the stream", async () => {
-  const want = (err: Error) =>
-    err instanceof Refused && err.message === `the feed's stream is answered — GET ${FEED_STREAM} has no answer after 300 ms`;
+  const want = refusedWith("the feed's stream is answered", { kind: 'FeedUnanswered', timeout: 300 });
   const { page } = await servedPage('<p>ok</p>');
   await assert.rejects(feedAnswered(page, 300), want);
 
@@ -690,14 +707,16 @@ test('text in a frame, an inset and an inset again is refused, naming it — a f
       <div style="${frame}"><div style="${inset}"><div role="dialog" style="${inset}"><p>Over the page</p></div></div></div>
       <div style="${frame}"><div style="${inset};border-bottom:1px solid gray"><span style="background:gray">inline mark</span></div></div>
     </main>`);
-  await assert.rejects(
-    expectTwoDeep(page, 'two boxes deep', 'main[data-frame-page]', 300),
-    (err: Error) =>
-      err instanceof Refused &&
-      err.message.includes('Third box text') &&
-      err.message.includes('Row box text') &&
-      !err.message.includes('Second box text'),
-  );
+  await assert.rejects(expectTwoDeep(page, 'two boxes deep', 'main[data-frame-page]', 300), (err: unknown) => {
+    assert.ok(err instanceof Refused);
+    assert.equal(err.facts?.finding.kind, 'ThreeDeep');
+    const sits = err.facts?.finding.kind === 'ThreeDeep' ? err.facts.finding.sits : [];
+    assert.deepEqual(
+      sits.map((s) => s.text),
+      ['Third box text', 'Row box text'],
+    );
+    return true;
+  });
   await page.evaluate(() => {
     document.querySelector('[data-cut-frame] > div > div')?.removeAttribute('style');
     document.querySelector('[role=row] > div')?.removeAttribute('style');

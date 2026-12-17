@@ -27,8 +27,12 @@ const RUNNERS: Readonly<Record<MovedCommand, Runner>> = {
   ...REST_RUNNERS,
 };
 
-/** `rest` read against `spec` (`parseArgv`), its usage refusal said as this client's own, exit 2. */
-const parsed = (spec: Parameters<typeof parseArgv>[0], rest: readonly string[]) => {
+/**
+ * `rest` read against `spec` (`parseArgv`), its usage refusal said as this client's own, exit 2.
+ * @param spec The command's words.
+ * @param rest The words typed after the command's name.
+ */
+export const parsed = (spec: Parameters<typeof parseArgv>[0], rest: readonly string[]) => {
   try {
     return parseArgv(spec, rest) satisfies Args | undefined;
   } catch (err) {

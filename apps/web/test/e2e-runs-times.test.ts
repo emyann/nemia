@@ -26,16 +26,11 @@ test('a finished table of every distance passes, each time inside its own room',
 });
 
 test('REFUSED: an absolute date in the column, and the `about` formatDistance writes in place of formatDistanceStrict', () => {
-  assert.equal(
-    agosRefused([...SPREAD, fits('31 Dec 2025')]),
-    'each time of the finished table says how long ago it was, as `just now` or one unit and `ago` — "31 Dec 2025"',
-  );
-  assert.match(agosRefused([fits('about 2 hours ago')]) ?? '', /^each time of the finished table says how long ago it was/);
+  assert.deepEqual(agosRefused([...SPREAD, fits('31 Dec 2025')]), { kind: 'AgoForm', words: ['31 Dec 2025'] });
+  assert.deepEqual(agosRefused([fits('about 2 hours ago')]), { kind: 'AgoForm', words: ['about 2 hours ago'] });
 });
 
 test('REFUSED: a time wider than the room its cell leaves it, the overlap the padded dates had', () => {
-  assert.equal(
-    agosRefused([...SPREAD, { words: '11 months ago', width: 104, room: 96 }]),
-    'each time has the room of its own cell — "11 months ago" is 104px in 96px',
-  );
+  const over = { words: '11 months ago', width: 104, room: 96 };
+  assert.deepEqual(agosRefused([...SPREAD, over]), { kind: 'AgoRoom', times: [over] });
 });

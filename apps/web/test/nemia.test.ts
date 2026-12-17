@@ -126,7 +126,7 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
     answering(t, { ...up, bindings: [{ factory: 'mill', binding: 'nemia' }] });
     await assert.rejects(
       readStatus(),
-      (err: unknown) => err instanceof UnreadAnswer && /at bindings\[0\]\.role, the value is missing/.test(err.message),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'bindings.0.role',
     );
   });
   test('why her folder could not be trusted reads back; REFUSED: an answer with no untrusted', async (t) => {
@@ -136,15 +136,21 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
     answering(t, noUntrusted);
     await assert.rejects(
       readStatus(),
-      (err: unknown) => err instanceof UnreadAnswer && /at untrusted, the value is missing/.test(err.message),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'untrusted',
     );
   });
   test('REFUSED: a state the board has no word for, and an answer with no reach', async (t) => {
     answering(t, { ...up, state: 'on' });
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at state/.test(err.message));
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'state' && err.place.input === 'on',
+    );
     const { reach: _reach, ...noReach } = up;
     answering(t, noReach);
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at reach, the value is missing/.test(err.message));
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'reach',
+    );
   });
   test('her memory reads with no fact asked, and one fact with its words', async (t) => {
     answering(t, { dir: '/store/nemia/memory', facts: ['style', 'owner'], fact: null });

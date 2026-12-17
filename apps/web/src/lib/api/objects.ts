@@ -85,6 +85,7 @@ import {
   McpServer,
   McpServerList,
   Proposal,
+  type ProposalCreate,
   ProposalList,
   type McpServerWrite,
   Run,
@@ -136,6 +137,7 @@ import {
   SCRIPTED_HEADER,
   uploadBoundMs,
   StatusCause,
+  STATUS_REASONS,
 } from 'objects';
 import { askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
 
@@ -199,6 +201,15 @@ const withHeaders = (sent: HeadersInit | undefined, more: Record<string, string>
 /** What a refusal of the api's says: its Status `message`; the board's one reading of a refusal's words, through `call`. */
 const Said = Schema.Struct({ message: Schema.String });
 
+/** The reason of a Status, read apart from its words so a reason this board does not know loses no message. */
+const Reasoned = Schema.Struct({ reason: Schema.Literals(STATUS_REASONS) });
+
+/**
+ * The Status reason `answer` carries; null where it is no Status, or its reason is one this board does not know.
+ * @param answer What the api answered, whole.
+ */
+const reasonOf = (answer: unknown) => Option.getOrNull(Option.map(Schema.decodeUnknownOption(Reasoned)(answer), (a) => a.reason));
+
 /**
  * Runs `use` of the client: resolves with its answer, decoded; rejects with `how.refuse` of the api's words and status where it refused,
  * with an `UnreadAnswer` where its answer does not decode, and with `fetch`'s own failure where nothing answered. `signal` aborts it: an
@@ -249,7 +260,7 @@ export async function call<A>(use: (client: Client) => Effect.Effect<A, unknown>
 export const read = <A>(schema: Schema.Decoder<A>, query?: Record<string, string>) =>
   ({
     schema,
-    refuse: (words, status) => new ReadRefusal(words, status),
+    refuse: (words, status, answer) => new ReadRefusal(words, status, reasonOf(answer)),
     ...(query ? { query } : {}),
   }) satisfies How<A>;
 
@@ -288,7 +299,7 @@ export type Refuse = (words: string, status: number, answer: unknown) => Error;
  */
 export const write = <A>(schema: Schema.Decoder<A>, may: string, query?: Record<string, string>, refuse?: Refuse) => ({
   schema,
-  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer))),
+  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer), reasonOf(answer))),
   may,
   ...(query ? { query } : {}),
 });
@@ -509,11 +520,9 @@ export const files = {
     const url = urlOf(`/api/namespaces/${encodeURIComponent(namespace)}/files/${encodeURIComponent(id)}/content`, undefined);
     const res = await globalThis.fetch(sentTo(url), signal ? { signal } : undefined);
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
-    const said = await res.json().then(
-      (body: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message,
-      () => undefined,
-    );
-    throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status);
+    const body: unknown = await res.json().catch(() => undefined);
+    const said = Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message;
+    throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status, reasonOf(body));
   },
   /**
    * Each file `listed` uploaded to `namespace`'s files, one after another, in order, and named among a start's inputs by its id, as `nemia
@@ -529,7 +538,9 @@ export const files = {
         (await files.upload(namespace, file, `${file.name} may be kept: starting again uploads it again.`).then(
           (kept) => kept.id,
           (error: unknown) => {
-            throw error instanceof WriteRefusal ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes) : error;
+            throw error instanceof WriteRefusal
+              ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason)
+              : error;
           },
         ));
       sent.set(file, id);
@@ -844,7 +855,8 @@ export const libraryAdds = {
     everyPage((asked) =>
       call((c) => c.libraryadds.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(LibraryAddList)),
     ).then((l) => [...l.items]),
-  add: (namespace: string, name: string) => call((c) => c.libraryadds.put({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
+  add: (namespace: string, name: string) =>
+    call((c) => c.libraryadds.put({ params: { namespace, name }, query: {} }), write(LibraryAdd, ADD_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.libraryadds.delete({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
 };
@@ -859,7 +871,7 @@ export const skillUses = {
       call((c) => c.skilluses.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(SkillUseList)),
     ).then((l) => [...l.items]),
   put: (namespace: string, name: string, spec: SkillUseSpec) =>
-    call((c) => c.skilluses.put({ params: { namespace, name }, payload: spec }), write(SkillUse, SKILL_USE_WRITTEN)),
+    call((c) => c.skilluses.put({ params: { namespace, name }, query: {}, payload: spec }), write(SkillUse, SKILL_USE_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.skilluses.delete({ params: { namespace, name } }), write(SkillUse, SKILL_USE_WRITTEN)),
 };
@@ -950,6 +962,9 @@ const PROPOSAL_JUDGED = 'The proposal may be judged: read it again on its page b
 /** What an undo may have done, and what to look at before proposing it again. */
 const PROPOSAL_UNDONE = 'The undo may be proposed: read the proposals again before proposing it again.';
 
+/** The query of a write that may be only checked: `?dryRun=All` for `dry`, none for a write. */
+const dryOf = (dry?: unknown) => (dry ? ({ dryRun: 'All' } as const) : {});
+
 /** A factory's proposals, each a change to its definitions waiting on, or judged by, an approval. */
 export const proposals = {
   /**
@@ -977,6 +992,13 @@ export const proposals = {
       call((c) => c.proposals.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ProposalList)),
     ),
   get: (namespace: string, name: string) => call((c) => c.proposals.get({ params: { namespace, name } }), read(Proposal)),
+  /** A proposal filed in the factory `namespace`, waiting; with `dry`, only judged (`?dryRun=All`), `signal` aborting the call. */
+  create: (namespace: string, body: ProposalCreate, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
+    call(
+      (c) => c.proposals.create({ params: { namespace }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Proposal))),
+      write(Proposal, 'Read the proposals again.', undefined, refuse),
+      dry?.signal,
+    ),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>
     call(
@@ -1112,10 +1134,14 @@ export const workflows = {
    */
   replace: (name: string, body: WorkflowWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
     call(
-      (c) =>
-        c.workflows
-          .replaceLibrary({ params: { name }, query: dry ? { dryRun: 'All' } : {}, payload: body })
-          .pipe(Effect.flatMap(whole(Workflow))),
+      (c) => c.workflows.replaceLibrary({ params: { name }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Workflow))),
+      write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
+      dry?.signal,
+    ),
+  /** The factory `namespace`'s own workflow `name` saved as a proposal approved in one call; with `dry`, only checked (`?dryRun=All`). */
+  save: (namespace: string, name: string, body: WorkflowWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
+    call(
+      (c) => c.workflows.replace({ params: { namespace, name }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Workflow))),
       write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
       dry?.signal,
     ),
@@ -1148,7 +1174,7 @@ export const agents = {
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
   replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
     call(
-      (c) => c.agents.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Agent))),
+      (c) => c.agents.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Agent))),
       write(Agent, AGENT_WRITTEN, undefined, refuse),
     ),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
@@ -1182,7 +1208,7 @@ export const skills = {
     call((c) => c.skills.get({ params: { namespace, name }, query: originOf(at) }), read(Skill, repoOf(at))),
   replace: (name: string, body: SkillWrite, refuse?: Refuse) =>
     call(
-      (c) => c.skills.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Skill))),
+      (c) => c.skills.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Skill))),
       write(Skill, SKILL_WRITTEN, undefined, refuse),
     ),
   /** The builtin skill `name` copied into your library: the copy, as yours. */

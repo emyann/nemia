@@ -18,6 +18,7 @@ earlier release is imported once and moved aside. The code is in `packages/agent
 ```bash
 nemia factory add pipao --volume ~/code/pipao:rw     # a factory that works on one repository
 nemia edit factories/pipao                           # add build to its workflows: it offers the workflow build
+nemia apply -f hire.yaml -n pipao --dry-run          # checks the Hire and writes nothing
 nemia apply -f hire.yaml -n pipao                    # a Hire named build.implement, agent ada: ada does build's implement step
 nemia start "add a flag" --workflows build --factory pipao
 ```

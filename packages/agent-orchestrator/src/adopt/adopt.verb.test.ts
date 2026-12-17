@@ -206,7 +206,10 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
   const planOf = async (_t: unknown, name: string) => (await previewed(name, dir)).digest;
   test('no --plan: Invalid, naming the preview', async () => {
     await madeByHand('noplan', repo);
-    await nothingWritten(['factory', 'adopt', 'noplan', '--template', dir], refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'noplan', field: 'payload.plan' }));
+    await nothingWritten(
+      ['factory', 'adopt', 'noplan', '--template', dir],
+      refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'noplan', field: 'payload.plan' }),
+    );
   });
   test("a plan gone stale since the factory's file changed: Conflict, naming the preview again", async (t) => {
     await madeByHand('stale', repo);
@@ -225,17 +228,26 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     );
   });
   test('the default factory: Conflict', async () => {
-    await nothingWritten(['factory', 'adopt', 'default', '--template', dir, '--plan', 'sha256:0'], refusedFor('Conflict', undefined, { kind: 'Factory', name: 'default' }));
+    await nothingWritten(
+      ['factory', 'adopt', 'default', '--template', dir, '--plan', 'sha256:0'],
+      refusedFor('Conflict', undefined, { kind: 'Factory', name: 'default' }),
+    );
   });
   test('no such factory: NotFound, naming those there are', async () => {
-    await nothingWritten(['factory', 'adopt', 'nowhere', '--template', dir, '--plan', 'sha256:0'], refusedFor('NotFound', undefined, { kind: 'Factory', name: 'nowhere' }));
+    await nothingWritten(
+      ['factory', 'adopt', 'nowhere', '--template', dir, '--plan', 'sha256:0'],
+      refusedFor('NotFound', undefined, { kind: 'Factory', name: 'nowhere' }),
+    );
   });
   test('a card filed and not started for a workflow the template does not offer: Conflict, naming it', async (t) => {
     await madeByHand('carded', repo);
     await printedBy('factory', 'attach', 'carded', 'gone');
     card('lost', 'carded', 'gone');
     const plan = await planOf(t, 'carded');
-    await nothingWritten(['factory', 'adopt', 'carded', '--template', dir, '--plan', plan], refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'carded' }));
+    await nothingWritten(
+      ['factory', 'adopt', 'carded', '--template', dir, '--plan', plan],
+      refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'carded' }),
+    );
     dropCard(ROOT, 'lost');
   });
   test('a schedule of a workflow the template does not offer: Conflict, naming the unschedule', async (t) => {
@@ -262,7 +274,10 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     await madeByHand('broken', repo);
     const bad = path.join(scratch('wf-adopt-bad-'), 'bad');
     fs.mkdirSync(bad);
-    await nothingWritten(['factory', 'adopt', 'broken', '--template', bad, '--plan', 'sha256:0'], refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'broken' }));
+    await nothingWritten(
+      ['factory', 'adopt', 'broken', '--template', bad, '--plan', 'sha256:0'],
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'broken' }),
+    );
   });
   test('a --set of a parameter the template does not declare: Invalid, naming it', async () => {
     await madeByHand('unset', repo);

@@ -54,7 +54,9 @@ export const stepsOf = (run: Run) => {
       door.workflows.read(WorkflowDir.read(run.workflowDir), { repo: run.repo, home: root.value }),
     ).pipe(
       Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause) ? Effect.failCause(cause) : Effect.fail(new UnloadedFolder(run, 'spec.workflowDir', wordsOf(Cause.squash(cause)))),
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause)
+          : Effect.fail(new UnloadedFolder(run, 'spec.workflowDir', wordsOf(Cause.squash(cause)))),
       ),
     );
     return orderSteps(steps);

@@ -24,7 +24,6 @@ import { noCodingStyle, pluginOf } from '../src/agents/agents.ts';
 import { BUILTIN_SKILLS } from '../src/skills/read.store.ts';
 import { PRECEDENCE } from '../src/brief/index.ts';
 import { headedLayers } from '../src/workflow/index.ts';
-import { WorkflowError } from '../src/workflow.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { factsOf, typed } from './typed.ts';
 import type { Started } from '../src/start/commands.verb.ts';
@@ -356,10 +355,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
   const outside = path.join(ROOT, 'elsewhere.md');
   const file = path.join(CUSTOM, 'implementer.md');
   const custom: Array<[string, () => void]> = [
-    [
-      'custom instructions with a frontmatter block',
-      () => customFor('implementer', '---\ntools: Bash\n---\nUse Bash.\n'),
-    ],
+    ['custom instructions with a frontmatter block', () => customFor('implementer', '---\ntools: Bash\n---\nUse Bash.\n')],
     ['custom instructions that are a link', () => (fs.mkdirSync(CUSTOM, { recursive: true }), fs.symlinkSync(outside, file))],
     ['custom instructions that are a directory', () => fs.mkdirSync(file, { recursive: true })],
   ];
@@ -390,7 +386,10 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
     const dir = storeTeam('unskilled', { write: `---\nkind: step\nagent: scribe\n${FOLDER}---\nWrite.\n` });
     const before = runsIn();
     const elsewhere = fs.mkdtempSync(path.join(ROOT, 'elsewhere-'));
-    await assert.rejects(stage.runPlaced(startRun({ brief: 'x', repo: elsewhere, workflowDir: dir })), refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[write].skills' }));
+    await assert.rejects(
+      stage.runPlaced(startRun({ brief: 'x', repo: elsewhere, workflowDir: dir })),
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[write].skills' }),
+    );
     assert.deepEqual(runsIn(), before);
   });
 });

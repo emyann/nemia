@@ -271,20 +271,19 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
     test(`REFUSED: a file that still says \`${own}\`, naming the line to delete`, async () => {
       await refused(() => started(lone(`retired-${own.replace(/\W+/g, '-')}`, own)), 'FieldValueNotSupported');
     });
-  const words: [string, string, string, Record<string, unknown>][] = [
-    ['effort: ultra', 'claude', 'effort', { effort: 'ultra' }],
-    ['harness: codex\neffort: ultra', 'codex', 'effort', { effort: 'ultra' }],
-    ['permissionMode: read-only', 'claude', 'permissionMode', { permissionMode: 'read-only' }],
-    ['harness: claude\npermissionMode: yolo', 'claude', 'permissionMode', { permissionMode: 'yolo' }],
-    ['harness: codex\nsandbox: plan', 'codex', 'permissionMode', { permissionMode: 'plan' }],
-    ['context: 50k', 'claude', 'contextTokens', { contextTokens: 50_000 }],
-    ['harness: codex\ncontext: 200k', 'codex', 'contextTokens', { contextTokens: 200_000 }],
-    ['harness: codex\nbudget: 5', 'codex', 'budgetUsd', { budgetUsd: 5 }],
-    ['harness: codex\nallowedTools: Read', 'codex', 'allowedTools', { allowedTools: ['Read'] }],
-    ['harness: codex\ndisallowedTools: Bash(git push)', 'codex', 'disallowedTools', { disallowedTools: ['Bash(git push)'] }],
+  const words = [
+    'effort: ultra',
+    'harness: codex\neffort: ultra',
+    'permissionMode: read-only',
+    'harness: claude\npermissionMode: yolo',
+    'harness: codex\nsandbox: plan',
+    'context: 50k',
+    'harness: codex\ncontext: 200k',
+    'harness: codex\nbudget: 5',
+    'harness: codex\nallowedTools: Read',
+    'harness: codex\ndisallowedTools: Bash(git push)',
   ];
-  for (const [own, harness, field, config] of words) {
-    const line = own.split('\n').at(-1)!;
+  for (const own of words) {
     test(`REFUSED: \`${own.replace('\n', ', ')}\`, a word the load once judged by a copy of the runtime's lists, now by the runtime`, async () => {
       await refused(() => started(lone(`words-${own.replace(/\W+/g, '-')}`, own)));
     });

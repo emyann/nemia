@@ -17,7 +17,8 @@ export class UnloadedFolder extends Invalid {
   readonly why: string;
   /**
    * @param run The run, named by its id, and by its folder where that is what did not load.
-   * @param field What of the served Run did not read: its `spec.workflowDir` (the folder does not load) or its `spec.steps` (the frozen steps).
+   * @param field What of the served Run did not read: its `spec.workflowDir` (the folder does not load) or its `spec.steps`
+   * (the frozen steps).
    * @param why The words of the load that failed.
    * @param message The whole message, where the way on is not to mend the folder.
    */

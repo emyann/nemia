@@ -187,14 +187,14 @@ describe('a step’s model at start, REFUSED before a run is written', () => {
   const starting = (models: Record<string, string>, workflowDir = dir) =>
     runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir, isolate: false, models }));
   for (const [row, refusing, [reason, field]] of [
-    [
-      'a step the workflow does not have, naming its steps',
-      () => starting({ desing: 'fable' }),
-      ['FieldValueInvalid', 'payload.models'],
-    ],
+    ['a step the workflow does not have, naming its steps', () => starting({ desing: 'fable' }), ['FieldValueInvalid', 'payload.models']],
     ["`inherit`, a subagent's word", () => starting({ plan: 'inherit' }), ['FieldValueInvalid', 'payload.models']],
     ['the CLI: a pair with no model', () => typed('--model', 'implement='), ['FieldValueInvalid', 'payload.models']],
-    ['the CLI: a step named twice', () => typed('--model', 'implement=fable', '--model', 'implement=opus'), ['FieldValueInvalid', 'payload.models']],
+    [
+      'the CLI: a step named twice',
+      () => typed('--model', 'implement=fable', '--model', 'implement=opus'),
+      ['FieldValueInvalid', 'payload.models'],
+    ],
   ] as Array<[string, () => Promise<unknown>, [string, string]]>) {
     test(`REFUSED ${row}, no run written`, async () => {
       const before = runsWritten();

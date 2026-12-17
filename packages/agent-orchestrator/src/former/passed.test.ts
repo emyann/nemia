@@ -62,7 +62,10 @@ describe('a harness block passes its variables and flags through, with no word o
   });
 
   test("a step that runs on another harness than the agent's block passes to is refused, naming the agent's file", () => {
-    assert.equal(refusal(() => stepOn('harness: codex\n')), 'FieldValueInvalid');
+    assert.equal(
+      refusal(() => stepOn('harness: codex\n')),
+      'FieldValueInvalid',
+    );
   });
 
   test('a step on its agent writes back only what it passed itself', () => {
@@ -141,7 +144,10 @@ describe('nothing passed through widens a step', () => {
   for (const line of widening) {
     const key = line.split(':')[0] ?? '';
     test(`${key} in options is refused for an agent that denies a push`, () =>
-      assert.equal(refusal(() => parseAgent('writer', withOption(line))), 'FieldValueInvalid'));
+      assert.equal(
+        refusal(() => parseAgent('writer', withOption(line))),
+        'FieldValueInvalid',
+      ));
   }
 
   test('a harmless flag loads, and the agent keeps its fence and its denies exactly', () => {

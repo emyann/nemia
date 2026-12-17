@@ -84,8 +84,5 @@ test("a branch git does not have is neither clean nor conflicted: it carries git
 });
 
 test('REFUSED: the merge check of a run the store does not have is `NotFound`, naming the run', async () => {
-  await assert.rejects(
-    () => merged('r-none', ['wf/r-none/implement']),
-    refusedFor('NotFound', undefined, { kind: 'Run', name: 'r-none' }),
-  );
+  await assert.rejects(() => merged('r-none', ['wf/r-none/implement']), refusedFor('NotFound', undefined, { kind: 'Run', name: 'r-none' }));
 });

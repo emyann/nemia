@@ -53,7 +53,6 @@ import {
   decideRun,
   exitVerdicts,
   list,
-  NotFound,
   phaseOfView,
   retryRun,
   sayRun,
@@ -115,7 +114,6 @@ const startedOn = async (workflowDir: string, brief: string) => {
   await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, run.id)));
   return run.id;
 };
-
 
 describe('a person tries a failed step again, fresh, on another model', () => {
   const s = story(test);
@@ -436,16 +434,10 @@ describe('REFUSED: `nemia retry --answer` that does not fit the questions the st
     ['a question left out', () => [() => retry(id, '1=a'), 'FieldValueInvalid', 'payload.answers']],
     ['two options where one is taken', () => [() => retry(id, '1=a,b', '2=a'), 'FieldValueInvalid', 'payload.answers']],
     ['no answer at all', () => [() => retry(id, 'one=a'), 'FieldValueInvalid', 'payload.answers']],
-    [
-      'a step that asks no questions, naming --message instead',
-      () => [() => retry(none, '1=a'), 'FieldValueInvalid', 'payload.answers'],
-    ],
+    ['a step that asks no questions, naming --message instead', () => [() => retry(none, '1=a'), 'FieldValueInvalid', 'payload.answers']],
     [
       '--answer with --recheck, before a run is read',
-      () => [
-        () => stage.main(['retry', 'no-such-run-zz9z', 'plan', '--recheck', '--answer', '1=a']),
-        undefined,
-      ],
+      () => [() => stage.main(['retry', 'no-such-run-zz9z', 'plan', '--recheck', '--answer', '1=a']), undefined],
     ],
   ];
   for (const [name, later] of rows)
@@ -1138,7 +1130,9 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
     ended(`${run.id}-implement`, phase, end);
     return run.id;
   };
-  const rows: Array<[string, () => [() => Promise<{ id: string; refused: () => Promise<unknown>; cause: [reason?: string, field?: string] }>]]> = [
+  const rows: Array<
+    [string, () => [() => Promise<{ id: string; refused: () => Promise<unknown>; cause: [reason?: string, field?: string] }>]]
+  > = [
     [
       'a running step, asked through the API',
       () => [
@@ -1296,17 +1290,9 @@ describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by n
     ['a flag it does not take', ['--harder'], 'FieldValueInvalid'],
     ['--message empty', ['--message', ''], 'FieldValueInvalid'],
     ['--message= empty', ['--message=', '--fresh'], 'FieldValueInvalid'],
-    [
-      '--message on --recheck',
-      ['--recheck', '--message', 'the second reading'],
-      'FieldValueInvalid',
-    ],
+    ['--message on --recheck', ['--recheck', '--message', 'the second reading'], 'FieldValueInvalid'],
     ['--message with no words', ['--message'], 'FieldValueInvalid'],
-    [
-      '--message followed by its own flag, naming the = form',
-      ['--message', '--fresh'],
-      'FieldValueInvalid',
-    ],
+    ['--message followed by its own flag, naming the = form', ['--message', '--fresh'], 'FieldValueInvalid'],
     ['--message followed by --model', ['--continue', '--message', '--model', 'opus'], 'FieldValueInvalid'],
     ['--message twice', ['--message=a', '--message', 'b'], 'FieldValueInvalid'],
     ['--budget with no amount', ['--budget'], 'FieldValueInvalid'],
@@ -1314,13 +1300,10 @@ describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by n
     ['--budget 0', ['--budget', '0'], 'FieldValueInvalid'],
     ['--budget with a unit', ['--budget', '$5'], 'FieldValueInvalid'],
     ['--budget twice', ['--budget', '5', '--budget', '6'], 'FieldValueInvalid'],
-    [
-      '--budget on --recheck',
-      ['--recheck', '--budget', '5'],
-      'FieldValueInvalid',
-    ],
+    ['--budget on --recheck', ['--recheck', '--budget', '5'], 'FieldValueInvalid'],
   ];
-  for (const [name, flags, reason, field] of rows) test(name, () => assert.rejects(typed(...flags), refusedFor('Invalid', reason, { field })));
+  for (const [name, flags, reason, field] of rows)
+    test(name, () => assert.rejects(typed(...flags), refusedFor('Invalid', reason, { field })));
   test('`--budget=<amount>` is read, and the run looked for: NotFound', () =>
     assert.rejects(typed('--budget=5'), refusedFor('NotFound', undefined, { kind: 'Run', name: 'no-such-run' })));
 });

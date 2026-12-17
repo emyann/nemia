@@ -741,7 +741,8 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
       'a --gate naming a step the workflow does not have, naming its steps',
       () => starting('plan', 'desing'),
       'Invalid',
-      'FieldValueInvalid', 'payload.gates',
+      'FieldValueInvalid',
+      'payload.gates',
     ],
     ['a --gate given twice', () => starting('plan', 'plan'), 'Invalid', 'FieldValueInvalid', 'payload.gates'],
     ['the CLI: --gate with no step', () => typed('--gate'), 'Invalid', 'FieldValueInvalid'],
@@ -757,7 +758,8 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
       'a card started with a --gate naming no step',
       () => fromCard(card('plan-the-flag-g7h8', 'plan'), ['desing']),
       'Invalid',
-      'FieldValueInvalid', 'payload.gates',
+      'FieldValueInvalid',
+      'payload.gates',
     ],
   ] as Array<[string, () => Promise<unknown>, 'Invalid', reason?: string, field?: string]>) {
     test(`REFUSED ${row}, no run written`, async () => {
@@ -777,20 +779,8 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     gate = await heldAtGate();
   });
   for (const [row, step, words, tag, reason, field] of [
-    [
-      'a step not gated, naming the gate there is',
-      'implement',
-      undefined,
-      'Conflict',
-      'NotWaiting', 'steps[implement]',
-    ],
-    [
-      'a step the run does not have, naming its steps',
-      'desing',
-      undefined,
-      'Conflict',
-      'FieldValueNotFound', 'steps[desing]',
-    ],
+    ['a step not gated, naming the gate there is', 'implement', undefined, 'Conflict', 'NotWaiting', 'steps[implement]'],
+    ['a step the run does not have, naming its steps', 'desing', undefined, 'Conflict', 'FieldValueNotFound', 'steps[desing]'],
     ['empty words', 'plan', '', 'Conflict', 'FieldValueRequired', 'payload.message'],
   ] as Array<[string, string, string | undefined, 'NotFound' | 'Conflict' | 'Invalid', reason?: string, field?: string]>) {
     test(`REFUSED ${row}`, async () => {
@@ -808,7 +798,8 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
         { step: 'implement', usd: 5 },
         { step: 'implement', usd: 6 },
       ],
-      'FieldValueInvalid', 'payload.budgets',
+      'FieldValueInvalid',
+      'payload.budgets',
     ],
   ] as Array<[string, Array<{ step: string; usd: number }>, reason?: string, field?: string]>) {
     test(`REFUSED ${row}, Invalid`, async () => {
@@ -825,10 +816,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     assert.deepEqual(asksOf(gate.id), []);
   });
   test('REFUSED a run not there', async () => {
-    await assert.rejects(
-      runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')),
-      refusedFor('NotFound', undefined),
-    );
+    await assert.rejects(runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')), refusedFor('NotFound', undefined));
   });
   test('REFUSED a step not signed off yet: still running', async () => {
     const running = await heldAtGate('working');
@@ -867,10 +855,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   test("REFUSED a file at the approval's name that is not one: named, with how to clear it, never read as approved", async () => {
     const stray = await heldAtGate();
     plantAsk(ROOT, stray.id, 'approve-plan-1', 'yes please');
-    await assert.rejects(
-      runWith(stray.e, approveRun(stray.id, 'plan')),
-      refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }),
-    );
+    await assert.rejects(runWith(stray.e, approveRun(stray.id, 'plan')), refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }));
     const back = await handled(APPROVE, { runId: stray.id, step: 'plan', off: true }, { e: stray.e, env: ENV });
     assert.deepEqual(
       [back.stray, back.loop, typeof back.takenBack?.at],
@@ -890,17 +875,9 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
 describe('`nemia approve` as typed, REFUSED before it reads a run', () => {
   const typed = (...flags: string[]) => stage.main(['approve', 'no-such-run-zz9z', 'plan', ...flags]);
   for (const [row, flags, reason, field] of [
-    [
-      'a flag it does not take',
-      ['--mesage', 'yes'],
-      'FieldValueInvalid',
-    ],
+    ['a flag it does not take', ['--mesage', 'yes'], 'FieldValueInvalid'],
     ['--message with no words', ['--message'], 'FieldValueInvalid'],
-    [
-      '--message= empty',
-      ['--message='],
-      undefined,
-    ],
+    ['--message= empty', ['--message='], undefined],
     ['--message twice', ['--message', 'a', '--message', 'b'], 'FieldValueInvalid'],
     ['a word it does not take', ['yes'], 'FieldValueInvalid'],
   ] as Array<[string, string[], reason?: string, field?: string]>) {

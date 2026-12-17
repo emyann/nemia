@@ -18,7 +18,6 @@ import {
   hasGate,
   holdsOpen,
   holdsOpenOn,
-  retryRefusal,
   spentApprovals,
   type RepositoryRun,
   type Run,
@@ -42,10 +41,8 @@ const approval = (name: string, n: number, message?: string) => ({
   ...(message ? { message } : {}),
 });
 const signedDone = () => ({ outcome: 'done' as const, summary: 's', artifacts: [], needs: undefined });
-const blocked = () => ({ outcome: 'blocked' as const, summary: 's', artifacts: [], needs: 'which reading?' });
 /** Every task here was filed asking for a closeout — which is what the runner does. */
 const asked = () => true;
-const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 /** Plan on its second try, sent back from its first. */
 const onTry2 = (approvals: ReturnType<typeof approval>[]) =>
   atPlan({

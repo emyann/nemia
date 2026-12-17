@@ -25,7 +25,7 @@ import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { names, namesFor, refusedFor } from './assessed.ts';
+import { namesFor, refusedFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
@@ -707,7 +707,10 @@ describe('context without a wait: a run handed another with `--from` files at on
     assert.equal(printed.join('\n'), section.replace(/^\n+/, '').replace(/\n+$/, ''));
   });
   s.test('REFUSED: `nemia record --include concluded` of a run the store does not have', async () => {
-    await assert.rejects(stage.runWith(board().e, concludedOf('nobody-z9')), refusedFor('NotFound', undefined, { kind: 'Run', name: 'nobody-z9' }));
+    await assert.rejects(
+      stage.runWith(board().e, concludedOf('nobody-z9')),
+      refusedFor('NotFound', undefined, { kind: 'Run', name: 'nobody-z9' }),
+    );
   });
   s.test('a run after one run and handed another waits for the first alone, handed it in `--after` words before the other', async () => {
     const waited = await aParent(repo, { work: 'waited.txt', signed: false });
@@ -829,7 +832,8 @@ describe('REFUSED by name at shipped defaults: `startPlan` starts nothing on a f
         { 'b.md': cardText(`workflow: ${broken}\nafter: a`, 'the second card') },
         [plan, '--repo', repo],
         'Invalid',
-        'FieldValueInvalid', 'workflow',
+        'FieldValueInvalid',
+        'workflow',
       ],
     ],
     [
@@ -838,7 +842,8 @@ describe('REFUSED by name at shipped defaults: `startPlan` starts nothing on a f
         { 'b.md': cardText('workflow: nope\nafter: a', 'the second card') },
         [plan, '--repo', repo],
         'Invalid',
-        'FieldValueInvalid', 'workflow',
+        'FieldValueInvalid',
+        'workflow',
       ],
     ],
     [

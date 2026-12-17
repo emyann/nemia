@@ -812,8 +812,7 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
     ['a misspelt --inputs', typed('--inputs', a), 'FieldValueInvalid'],
   ];
   for (const [name, refused, reason, field] of rows)
-    test(`REFUSED: ${name}`, () =>
-      assert.rejects(refused(), refusedFor('Invalid', reason, { field })));
+    test(`REFUSED: ${name}`, () => assert.rejects(refused(), refusedFor('Invalid', reason, { field })));
   test('no run written, and no inputs directory', () => assert.equal(runs(), before));
 });
 

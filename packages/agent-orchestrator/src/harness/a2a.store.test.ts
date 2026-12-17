@@ -86,7 +86,11 @@ const invalidAs = (got: ReturnType<typeof codes>, reason: string, field?: string
 
 /** What a refusal is by its codes: its class, its exit code and each cause's reason and field, never its words. */
 const codes = (err: unknown) => {
-  const { _tag, exitCode, details } = err as { _tag?: string; exitCode?: number; details?: { causes?: { reason: string; field?: string }[] } };
+  const { _tag, exitCode, details } = err as {
+    _tag?: string;
+    exitCode?: number;
+    details?: { causes?: { reason: string; field?: string }[] };
+  };
   return { tag: _tag, exitCode, causes: (details?.causes ?? []).map(({ reason, field }) => ({ reason, field })) };
 };
 
@@ -161,7 +165,11 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
   test("two names whose secrets' variables can meet are refused: a card the other party writes could name a scheme given the other's secret", async () => {
     const file = path.join(ROOT, 'meet.json');
     fs.writeFileSync(file, JSON.stringify({ acme: { url: 'https://acme.example' }, 'acme-internal': { url: 'https://internal.example' } }));
-    invalidAs(refusal(() => readRemoteAgents(file)), 'FieldValueInvalid', 'meet.json');
+    invalidAs(
+      refusal(() => readRemoteAgents(file)),
+      'FieldValueInvalid',
+      'meet.json',
+    );
     assert.equal(
       envNameOf('acme', 'internal-token'),
       envNameOf('acme-internal', 'token'),

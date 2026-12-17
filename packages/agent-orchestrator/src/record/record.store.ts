@@ -150,7 +150,11 @@ export function firstRefusal(schema: Schema.ConstraintDecoder<unknown>, value: u
     place._tag === 'MissingKey'
       ? 'is missing'
       : `is ${shown(JSON.stringify(place.input) ?? 'undefined')}, where ${place.message ?? `nemia writes ${place.expected}`}`;
-  return { path: place.path, words, reason: place._tag === 'MissingKey' ? ('FieldValueRequired' as const) : ('FieldValueInvalid' as const) };
+  return {
+    path: place.path,
+    words,
+    reason: place._tag === 'MissingKey' ? ('FieldValueRequired' as const) : ('FieldValueInvalid' as const),
+  };
 }
 
 /**
@@ -186,7 +190,8 @@ export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: stri
 
 /**
  * Why a record does not read as a run: its first field that is not what the tick writes, read against the kind of run it says it is.
- * Its words, and its cause: `FieldValueRequired` or `FieldValueInvalid`, on the record's key path where a key is wrong, none where it holds no object.
+ * Its words, and its cause: `FieldValueRequired` or `FieldValueInvalid`, on the record's key path where a key is wrong, none
+ * where it holds no object.
  * @param raw The record, as JSON read it.
  */
 function recordRefusal(raw: unknown) {
@@ -217,7 +222,8 @@ export class UnreadableRecord extends Invalid {
    * @param where Where a person finds the record: its key.
    * @param id The run's id, which the refusal names as its `Run`.
    * @param why What is wrong with the record, said after where it is.
-   * @param cause The cause the refusal carries: `FieldValueRequired` or `FieldValueInvalid`, and the `field` — the stored record's key path as `firstRefusal` reads it (`steps.implement.taskId`), none where it is no JSON or no object.
+   * @param cause The cause the refusal carries: `FieldValueRequired` or `FieldValueInvalid`, and the `field` — the stored
+   * record's key path as `firstRefusal` reads it (`steps.implement.taskId`), none where it is no JSON or no object.
    */
   constructor(where: string, id: string, why: string, cause: RecordCause['cause']) {
     super({

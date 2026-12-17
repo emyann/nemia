@@ -16,10 +16,8 @@ const DIAMOND: readonly PlanFile[] = [
 ];
 
 /** Refused by name: a `WorkflowError`, exit 2, whose first cause is `reason` — never `String(err)`, which starts with `Error: `. */
-const refusedAs =
-  (reason: string) =>
-  (err: Error & { exitCode?: number; details?: { causes?: { reason: string }[] } }) =>
-    err instanceof WorkflowError && err.exitCode === 2 && err.details?.causes?.[0]?.reason === reason;
+const refusedAs = (reason: string) => (err: Error & { exitCode?: number; details?: { causes?: { reason: string }[] } }) =>
+  err instanceof WorkflowError && err.exitCode === 2 && err.details?.causes?.[0]?.reason === reason;
 
 test('a card is its file: the name without .md, `workflow:` and `after:` from its frontmatter, the body as its brief — and README.md is not a card', () => {
   const cards = parsePlan([
@@ -70,28 +68,13 @@ test('`planOrder` puts parents first — the diamond is a, b, c, d whatever orde
 type Refused = [what: string, refuses: () => unknown];
 
 const PARSE: Refused[] = [
-  [
-    'a card with no `workflow:`',
-    () => parsePlan([{ file: 'a.md', text: 'Parse the flag.\n' }]),
-  ],
+  ['a card with no `workflow:`', () => parsePlan([{ file: 'a.md', text: 'Parse the flag.\n' }])],
   ['a card with only `after:`', () => parsePlan([card('a', 'after: b'), card('b', 'workflow: dev')])],
   ['an empty body', () => parsePlan([card('a', 'workflow: dev', '')])],
-  [
-    'a key a card does not have',
-    () => parsePlan([card('a', 'workflow: dev\nharness: codex')]),
-  ],
-  [
-    'a misspelt key on another card',
-    () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafer: a')]),
-  ],
-  [
-    '`workflow` set twice',
-    () => parsePlan([card('a', 'workflow: dev\nworkflow: ui')]),
-  ],
-  [
-    '`after` set twice',
-    () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a\nafter: a')]),
-  ],
+  ['a key a card does not have', () => parsePlan([card('a', 'workflow: dev\nharness: codex')])],
+  ['a misspelt key on another card', () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafer: a')])],
+  ['`workflow` set twice', () => parsePlan([card('a', 'workflow: dev\nworkflow: ui')])],
+  ['`after` set twice', () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a\nafter: a')])],
   ['a key set to nothing', () => parsePlan([card('a', 'workflow:')])],
   ['a line that is not a key, by its line', () => parsePlan([card('a', 'workflow dev')])],
   ['a list on a key of one value, by its line', () => parsePlan([card('a', 'workflow: [dev, ui]')])],
@@ -99,27 +82,15 @@ const PARSE: Refused[] = [
     "`repo:`, an inbox card's key: a plan works on the one repository `nemia start <folder> --repo` is given",
     () => parsePlan([card('a', 'workflow: dev\nrepo: /home/me/code/app')]),
   ],
-  [
-    'a frontmatter that never closes',
-    () => parsePlan([{ file: 'a.md', text: '---\nworkflow: dev\nParse the flag.\n' }]),
-  ],
+  ['a frontmatter that never closes', () => parsePlan([{ file: 'a.md', text: '---\nworkflow: dev\nParse the flag.\n' }])],
   [
     'an `after:` naming a card the folder does not have',
     () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: e')]),
   ],
-  [
-    'an `after:` naming a card by its file',
-    () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a.md')]),
-  ],
+  ['an `after:` naming a card by its file', () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a.md')])],
   ['an `after:` naming the card itself', () => parsePlan([card('a', 'workflow: dev\nafter: a')])],
-  [
-    'an `after:` naming a card twice',
-    () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a, a')]),
-  ],
-  [
-    'an `after:` naming no card',
-    () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: ","')]),
-  ],
+  ['an `after:` naming a card twice', () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: a, a')])],
+  ['an `after:` naming no card', () => parsePlan([card('a', 'workflow: dev'), card('b', 'workflow: dev\nafter: ","')])],
   [
     'a cycle of three, named round, whatever waits on it',
     () =>
@@ -139,19 +110,13 @@ const PARSE: Refused[] = [
         { name: 'b', file: 'b.md', workflow: 'dev', after: ['a'], body: 'do b' },
       ]),
   ],
-  [
-    'a file that is not .md',
-    () => parsePlan([card('a', 'workflow: dev'), { file: 'notes.txt', text: '' }]),
-  ],
+  ['a file that is not .md', () => parsePlan([card('a', 'workflow: dev'), { file: 'notes.txt', text: '' }])],
   [
     'a folder inside the plan, beside a file that is not .md',
     () => parsePlan([card('a', 'workflow: dev'), { file: 'notes.txt', text: '' }, { file: 'drafts/', text: '' }], '/plans/q3'),
   ],
   ['a folder with no card', () => parsePlan([])],
-  [
-    'a README alone',
-    () => parsePlan([{ file: 'README.md', text: '# Q3\n' }], '/plans/q3'),
-  ],
+  ['a README alone', () => parsePlan([{ file: 'README.md', text: '# Q3\n' }], '/plans/q3')],
 ];
 
 /** A card's `after:` started with no --after; what `nemia start <folder>` refuses of a card, refused at `nemia start <card.md>` too. */
@@ -161,43 +126,25 @@ const START: Refused[] = [
     () => cardToStart('plans/q3/d.md', '---\nworkflow: dev\nafter: b, c\n---\nShow the flag.\n', []),
   ],
   ['three cards named', () => cardToStart('e.md', '---\nafter: a, b, c\n---\nx\n', [])],
-  [
-    'one card named',
-    () => cardToStart('e.md', '---\nafter: a\n---\nx\n', []),
-  ],
+  ['one card named', () => cardToStart('e.md', '---\nafter: a\n---\nx\n', [])],
   ['an empty body', () => cardToStart('a.md', '---\nworkflow: dev\n---\n', [])],
   ['a key set twice', () => cardToStart('a.md', '---\nworkflow: dev\nworkflow: ui\n---\nx\n', [])],
   ['a key set to nothing', () => cardToStart('a.md', '---\nworkflow:\n---\nx\n', [])],
-  [
-    'a list on `workflow:`, which names one, by its line',
-    () => cardToStart('d.md', '---\nworkflow:\n  - dev\n  - ui\n---\nx\n', []),
-  ],
+  ['a list on `workflow:`, which names one, by its line', () => cardToStart('d.md', '---\nworkflow:\n  - dev\n  - ui\n---\nx\n', [])],
   ['an after: naming no card', () => cardToStart('a.md', '---\nafter: ","\n---\nx\n', ['r-b'])],
   ['an after: naming one twice', () => cardToStart('a.md', '---\nafter: b, b\n---\nx\n', ['r-b'])],
   [
     'a card carried out of the inbox: a card, not a brief, its `repo:` refused by name',
     () => cardToStart('idea.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', []),
   ],
-  [
-    '`repo:` alone',
-    () => cardToStart('idea.md', '---\nrepo: /home/me/code/app\n---\nx\n', []),
-  ],
+  ['`repo:` alone', () => cardToStart('idea.md', '---\nrepo: /home/me/code/app\n---\nx\n', [])],
   [
     "an inbox card's frontmatter written outside the inbox: refused at its first key a plan's card lacks",
     () => cardToStart('card.md', '---\nworkflow: build\nrepo: /home/me/code/app\nfactory: nemia\n---\nShip the thing.\n', []),
   ],
-  [
-    '`factory:` after `workflow:`',
-    () => cardToStart('card.md', '---\nworkflow: build\nfactory: nemia\n---\nShip it.\n', []),
-  ],
-  [
-    '`factory:` alone',
-    () => cardToStart('card.md', '---\nfactory: nemia\n---\nx\n', []),
-  ],
-  [
-    '`gate:`',
-    () => cardToStart('card.md', '---\ngate: plan\n---\nx\n', []),
-  ],
+  ['`factory:` after `workflow:`', () => cardToStart('card.md', '---\nworkflow: build\nfactory: nemia\n---\nShip it.\n', [])],
+  ['`factory:` alone', () => cardToStart('card.md', '---\nfactory: nemia\n---\nx\n', [])],
+  ['`gate:`', () => cardToStart('card.md', '---\ngate: plan\n---\nx\n', [])],
   [
     "a document's own frontmatter, naming its key: nemia start takes no block into a brief",
     () => cardToStart('brief.md', '---\ntitle: the flag\nworkflow: dev\n---\nParse it.\n', []),

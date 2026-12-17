@@ -98,7 +98,8 @@ const withTry = (id: string, cause?: string) => {
 
 const { repo: _r, baseRef: _b, branch: _br, isolate: _i, ...folderRun } = aRecord('r-place');
 
-/** Each record a person's edit or a torn write leaves, and the cause `runRecord` refuses it with: its reason, and the record's key it is about. */
+/** Each record a person's edit or a torn write leaves, and the cause `runRecord` refuses it with: its reason, and the
+ * record's key it is about. */
 const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, reason: string, field?: string]> = [
   ['no `id`', 'r-noid', (({ id: _, ...rest }) => rest)(aRecord('r-noid')), 'FieldValueRequired', 'id'],
   [
@@ -118,7 +119,13 @@ const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, reason: 
   ['a `factory` that is no name', 'r-factory', { ...aRecord('r-factory'), factory: 42 }, 'FieldValueInvalid', 'factory'],
   ['a `placeSkill` that is no skill', 'r-misplaced', { ...aRecord('r-misplaced'), placeSkill: 'git' }, 'FieldValueInvalid', 'placeSkill'],
   ['a try with no cause', 'r-nocause', withTry('r-nocause'), 'FieldValueRequired', 'steps.implement.tries.0.cause'],
-  ['a try whose cause is no word nemia writes', 'r-later', withTry('r-later', 'later'), 'FieldValueInvalid', 'steps.implement.tries.0.cause'],
+  [
+    'a try whose cause is no word nemia writes',
+    'r-later',
+    withTry('r-later', 'later'),
+    'FieldValueInvalid',
+    'steps.implement.tries.0.cause',
+  ],
   ['no JSON', 'r-half', '{"id": "r-half", "repo"', 'FieldValueInvalid'],
   ['no object', 'r-list', '[]', 'FieldValueInvalid'],
 ];

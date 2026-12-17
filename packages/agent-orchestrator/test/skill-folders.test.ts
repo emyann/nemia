@@ -145,11 +145,14 @@ test('REFUSED at a start and at the load: a skill named with its folder whose fo
   fs.renameSync(nested(repo, 'apps/x', 'kit-build'), nested(repo, 'apps/x', 'kit-built'));
   const before = runsNow();
   const said = refusal(() => loadWorkflows(dev, { repo }));
-  assert.deepEqual(said, { tag: 'Invalid', exitCode: 2, causes: [
+  assert.deepEqual(said, {
+    tag: 'Invalid',
+    exitCode: 2,
+    causes: [
       ['FieldValueInvalid', 'steps[implement].skills'],
       ['FieldValueInvalid', 'steps[review].skills'],
     ],
   });
-  assert.equal(await rejection(() => runPlaced(startRun({ brief: 'change the board', repo, workflowDir: dev }))), said);
+  assert.deepEqual(await rejection(() => runPlaced(startRun({ brief: 'change the board', repo, workflowDir: dev }))), said);
   assert.deepEqual(runsNow(), before);
 });

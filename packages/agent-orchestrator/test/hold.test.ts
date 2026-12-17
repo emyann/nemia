@@ -751,101 +751,52 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
     runIds(ROOT)
       .filter((held) => markerText(ROOT, held, 'hold') !== undefined)
       .sort();
-  const rows: Array<[string, () => [argv: string[], tag: string, reason: string, field?: string]]> = [
+  const rows: Array<[string, () => [argv: string[], tag: string, reason: string | undefined, field?: string]]> = [
     ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', undefined]],
     ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', 'FieldValueInvalid']],
     ['--until with no run', () => [['hold', 'r-x', '--until'], 'Invalid', 'FieldValueInvalid']],
     ['--until followed by a flag', () => [['hold', 'r-x', '--until', '--off'], 'Invalid', 'FieldValueInvalid']],
     ['no run first', () => [['hold', '--until', 'a'], 'Invalid', 'FieldValueInvalid']],
-    [
-      'a run id that climbs out of the store',
-      () => [['hold', '../x', '--until', 'a'], 'Invalid', 'FieldValueInvalid', 'name'],
-    ],
-    [
-      '--until an id that climbs out',
-      () => [
-        ['hold', 'r-x', '--until', '../a'],
-        'Invalid', 'FieldValueInvalid', 'payload.until'],
-    ],
-    [
-      "--until a run's file",
-      () => [
-        ['hold', 'r-x', '--until', 'a-1.json'],
-        'Invalid', 'FieldValueInvalid', 'payload.until'],
-    ],
-    [
-      "a run's file held",
-      () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', 'FieldValueInvalid', 'name'],
-    ],
-    [
-      'no such run, held',
-      () => [['hold', 'r-nope', '--until', 'a'], 'NotFound', undefined],
-    ],
+    ['a run id that climbs out of the store', () => [['hold', '../x', '--until', 'a'], 'Invalid', 'FieldValueInvalid', 'name']],
+    ['--until an id that climbs out', () => [['hold', 'r-x', '--until', '../a'], 'Invalid', 'FieldValueInvalid', 'payload.until']],
+    ["--until a run's file", () => [['hold', 'r-x', '--until', 'a-1.json'], 'Invalid', 'FieldValueInvalid', 'payload.until']],
+    ["a run's file held", () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', 'FieldValueInvalid', 'name']],
+    ['no such run, held', () => [['hold', 'r-nope', '--until', 'a'], 'NotFound', undefined]],
     ['no such run, lifted', () => [['hold', 'r-nope', '--off'], 'NotFound', undefined]],
     ['no such run, --until=', () => [['hold', 'r-nope', '--until=a'], 'NotFound', undefined]],
-    [
-      '--until a run the store has not',
-      () => [['hold', id, '--until', 'r-nope'], 'Conflict', 'FieldValueInvalid', 'payload.until'],
-    ],
+    ['--until a run the store has not', () => [['hold', id, '--until', 'r-nope'], 'Conflict', 'FieldValueInvalid', 'payload.until']],
     ['--until the run itself', () => [['hold', id, '--until', id], 'Conflict', 'FieldValueInvalid', 'payload.until']],
     [
       '--until one named twice',
       () => [['hold', id, '--until', other.id, '--until', other.id], 'Conflict', 'FieldValueInvalid', 'payload.until'],
     ],
-    [
-      '--until one already landed',
-      () => [
-        ['hold', id, '--until', landed.id],
-        'Conflict', 'FieldValueInvalid', 'payload.until'],
-    ],
-    [
-      '--until one cancelled',
-      () => [['hold', id, '--until', called.id], 'Conflict', 'FieldValueInvalid', 'payload.until'],
-    ],
+    ['--until one already landed', () => [['hold', id, '--until', landed.id], 'Conflict', 'FieldValueInvalid', 'payload.until']],
+    ['--until one cancelled', () => [['hold', id, '--until', called.id], 'Conflict', 'FieldValueInvalid', 'payload.until']],
     ['--off of a run nobody holds', () => [['hold', id, '--off'], 'Conflict', 'NotHeld']],
     [
       'a run already held, with no words: the fix puts it back as it was',
-      () => [
-        ['hold', already.id, '--until', target.id],
-        'Conflict', 'RunHeld'],
+      () => [['hold', already.id, '--until', target.id], 'Conflict', 'RunHeld'],
     ],
     ['a run cancelled', () => [['hold', called.id, '--until', target.id], 'Conflict', 'RunCancelled']],
     ['a run cancelled, held naming no run', () => [['hold', called.id], 'Conflict', 'RunCancelled']],
     ['a run succeeded, held naming no run', () => [['hold', done.id], 'Conflict', 'RunSucceeded']],
-    [
-      'a run already held, held again naming no run',
-      () => [['hold', already.id], 'Conflict', 'RunHeld'],
-    ],
+    ['a run already held, held again naming no run', () => [['hold', already.id], 'Conflict', 'RunHeld']],
     ['a run succeeded', () => [['hold', done.id, '--until', target.id], 'Conflict', 'RunSucceeded']],
     [
       'a run held with words: the fix that puts them back, quoted for a shell',
-      () => [
-        ['hold', worded.id, '--until', target.id],
-        'Conflict', 'RunHeld'],
+      () => [['hold', worded.id, '--until', target.id], 'Conflict', 'RunHeld'],
     ],
     ['--why with no value', () => [[...u, '--why'], 'Invalid', 'FieldValueInvalid']],
     ['--why followed by a flag', () => [[...u, '--why', '--by', 'x'], 'Invalid', 'FieldValueInvalid']],
     ['--by with no value', () => [[...u, '--by'], 'Invalid', 'FieldValueInvalid']],
     ['--why twice', () => [[...u, '--why', 'a', '--why', 'b'], 'Invalid', 'FieldValueInvalid']],
     ['--by twice', () => [[...u, '--by', 'a', '--by=b'], 'Invalid', 'FieldValueInvalid']],
-    [
-      '--why with --off',
-      () => [['hold', id, '--off', '--why', 'w'], 'Invalid', undefined],
-    ],
-    [
-      '--by with --off',
-      () => [['hold', id, '--by', 'x', '--off'], 'Invalid', undefined],
-    ],
+    ['--why with --off', () => [['hold', id, '--off', '--why', 'w'], 'Invalid', undefined]],
+    ['--by with --off', () => [['hold', id, '--by', 'x', '--off'], 'Invalid', undefined]],
     ['--why blank', () => [[...u, '--why', ' \n '], 'Invalid', undefined]],
     ['--by blank', () => [[...u, '--by='], 'Invalid', undefined]],
-    [
-      '--why over its cap',
-      () => [[...u, '--why', 'w'.repeat(WHY_CAP + 1)], 'Invalid', undefined],
-    ],
-    [
-      '--by over its cap',
-      () => [[...u, '--by', 'b'.repeat(BY_CAP + 1)], 'Invalid', undefined],
-    ],
+    ['--why over its cap', () => [[...u, '--why', 'w'.repeat(WHY_CAP + 1)], 'Invalid', undefined]],
+    ['--by over its cap', () => [[...u, '--by', 'b'.repeat(BY_CAP + 1)], 'Invalid', undefined]],
   ];
   for (const [what, later] of rows) {
     test(what, async (t) => {
@@ -996,10 +947,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
     const door = { ...real, runs: { ...real.runs, read: readThenChanged } };
     return yield* unhold(run.id).pipe(Effect.provideService(RunDoor, door));
   });
-  await assert.rejects(
-    stage.runWith(b.e, changedAsRead),
-    refusedFor('Conflict', 'Raced', { kind: 'Run', name: run.id }),
-  );
+  await assert.rejects(stage.runWith(b.e, changedAsRead), refusedFor('Conflict', 'Raced', { kind: 'Run', name: run.id }));
   assert.deepEqual(
     JSON.parse(holdText(run.id) ?? ''),
     put,
@@ -1018,10 +966,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
     const door = { ...real, holds: { ...real.holds, put: putAfterAnother } };
     return yield* hold(race.id, [other.id]).pipe(Effect.provideService(RunDoor, door));
   });
-  await assert.rejects(
-    stage.runWith(b.e, putFirstByAnother),
-    refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: race.id }),
-  );
+  await assert.rejects(stage.runWith(b.e, putFirstByAnother), refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: race.id }));
   assert.deepEqual(
     JSON.parse(holdText(race.id) ?? ''),
     first,

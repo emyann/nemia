@@ -106,8 +106,7 @@ const stepWith = (properties: Record<string, unknown>) =>
   );
 
 /** That `load` throws an `Invalid` with exit 2, whose first cause is `reason` on `field`. */
-const loaderRefuses = (load: () => unknown, reason: string, field: string) =>
-  assert.throws(load, refusedFor('Invalid', reason, { field }));
+const loaderRefuses = (load: () => unknown, reason: string, field: string) => assert.throws(load, refusedFor('Invalid', reason, { field }));
 
 describe('expandShapes and questionFields: the `x-shape` marker of a step’s `output:`', () => {
   test('QUESTIONS_SCHEMA is strict, as every schema handed to a harness is', () => {

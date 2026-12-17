@@ -265,7 +265,6 @@ const HARNESS_WORDS: Baseline = {
   'apps/web/src/lib/api/agents.ts': { count: 2, ...MOVES.web },
   'apps/web/src/lib/api/quota.ts': { count: 1, ...MOVES.quota },
   'apps/web/src/lib/builder.ts': { count: 2, ...MOVES.web },
-  'apps/web/src/lib/quota.ts': { count: 2, ...MOVES.quota },
   'apps/web/src/lib/skills.ts': { count: 2, ...MOVES.prompt },
   'apps/web/src/lib/transcript.ts': { count: 8, ...MOVES.web },
   'packages/agent-orchestrator/src/agents/agents.store.ts': { count: 6, ...MOVES.render },

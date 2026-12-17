@@ -30,8 +30,11 @@ import {
   type InboxCard,
 } from '../inbox/index.ts';
 
-/** What `replaceCard` did: the card as it reads now, its file, and whether the file was written (a write that changed nothing is not). */
-export type CardReplaced = { card: InboxCard; file: string; written: boolean };
+/**
+ * What `replaceCard` did: the card as it reads now, its file, the card's text as written (as it would be, under a dry run), and whether
+ * the file was written, or under a dry run would be (a write that changed nothing is not).
+ */
+export type CardReplaced = { card: InboxCard; file: string; written: boolean; text: string };
 
 /** The words of each refusal of a card's whole write, naming the fix. */
 const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, file: string, started: readonly string[]) => {
@@ -120,6 +123,24 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
 });
 
 /**
+ * The labels a card is written with: `sent` where it sends some, else the card's own, judged for each one it changes (`labelValuesJudged`).
+ * @param namespace The card's namespace.
+ * @param card The card as it stands.
+ * @param sent The labels the write sends, undefined where it sends none.
+ */
+const labelsJudged = Effect.fn('labelsJudged')(function* (
+  namespace: string,
+  card: InboxCard,
+  sent: Readonly<Record<string, string>> | undefined,
+) {
+  const labels = sent ?? card.labels ?? {};
+  const standing: Readonly<Record<string, string>> = card.labels ?? {};
+  const changed = Object.fromEntries(Object.entries(labels).filter(([key, value]) => standing[key] !== value));
+  yield* labelValuesJudged(namespace === DEFAULT_NAMESPACE ? undefined : namespace, changed, 'Nothing was written.');
+  return labels;
+});
+
+/**
  * The card `name` of the namespace `namespace` (its factory, `default` for a card that names none) written whole from `write` (the Card's
  * update): its `workflow:`, `gate:`, `model:`, `from:`, `after:`, `files:` and body as `write.spec` says — a key it leaves out taken off
  * — its labels as `write.metadata.labels` says where it says (`{}` takes them all off; absent keeps them), its `queued:` and `factory:`
@@ -135,8 +156,13 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
  * card's path sent back as read is kept), what `contextRefusal` refuses of `spec.from` (a run the store does not have, `NotFound`), and
  * what `parseInboxCard` refuses of the card it would write (`Invalid`): a bad label, say; and a label it changes whose key the factory
  * names with a value it does not take (`labelValuesJudged`, `Invalid`), a value that stands on the card sent back as it is never judged.
+ * Under `dryRun` every one of these is judged and the Card door is not asked to rewrite: the answer is what the write would make.
+ * @param name The card's name.
+ * @param namespace Its namespace, its factory or `default`.
+ * @param write The whole card to write, as the Card's update sends it.
+ * @param dryRun Whether to judge only: the file and its revision are left as they are.
  */
-export const replaceCard = Effect.fn('replaceCard')(function* (name: string, namespace: string, write: CardWrite) {
+export const replaceCard = Effect.fn('replaceCard')(function* (name: string, namespace: string, write: CardWrite, dryRun = false) {
   const { card, card$, file, started } = yield* cardToWrite(name, namespace);
   const door = yield* CardDoor;
   const runDoor = yield* RunDoor;
@@ -164,10 +190,7 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
   const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), undefined, 'spec.from', 'spec.from');
   if (refusedRuns) return yield* Effect.fail(refusedRuns);
   const files = yield* cardFilesJudged(card.name, yield* filesKept(namespace, spec.files ?? []), card.files ?? [], started.length > 0);
-  const labels = metadata.labels ?? card.labels ?? {};
-  const standing: Readonly<Record<string, string>> = card.labels ?? {};
-  const changed = Object.fromEntries(Object.entries(labels).filter(([key, value]) => standing[key] !== value));
-  yield* labelValuesJudged(namespace === DEFAULT_NAMESPACE ? undefined : namespace, changed, 'Nothing was written.');
+  const labels = yield* labelsJudged(namespace, card, metadata.labels);
   const written = yield* tried(() =>
     cardText(
       { ...card, body: spec.body ?? '' },
@@ -184,8 +207,9 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
     ),
   );
   const same = written === (yield* tried(() => cardText(card, {})));
-  if (!same) yield* door.cards.rewrite(card$, written);
-  const out: CardReplaced = { card: parseInboxCard(`${name}.md`, written), file, written: !same };
+  const next = yield* tried(() => parseInboxCard(`${name}.md`, written));
+  if (!same && !dryRun) yield* door.cards.rewrite(card$, written);
+  const out: CardReplaced = { card: next, file, written: !same, text: written };
   return out;
 });
 
@@ -206,7 +230,7 @@ export const attachToCard = Effect.fn('attachToCard')(function* (name: string, n
   const judged = yield* cardFilesJudged(card.name, [...staying, ...attached], held, started.length > 0);
   const written = yield* tried(() => cardText(card, { files: judged }));
   yield* (yield* CardDoor).cards.rewrite(card$, written);
-  const out: CardReplaced = { card: parseInboxCard(`${name}.md`, written), file, written: true };
+  const out: CardReplaced = { card: parseInboxCard(`${name}.md`, written), file, written: true, text: written };
   return out;
 });
 
@@ -232,6 +256,6 @@ export const detachFromCard = Effect.fn('detachFromCard')(function* (name: strin
   const judged = yield* cardFilesJudged(card.name, yield* filesKept(namespace, left), held, started.length > 0);
   const written = yield* tried(() => cardText(card, { files: judged }));
   yield* (yield* CardDoor).cards.rewrite(card$, written);
-  const out: CardReplaced = { card: parseInboxCard(`${name}.md`, written), file, written: true };
+  const out: CardReplaced = { card: parseInboxCard(`${name}.md`, written), file, written: true, text: written };
   return out;
 });

@@ -23,7 +23,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { startRun, tryFolder } from 'agent-orchestrator';
+import { Invalid, startRun, tryFolder } from 'agent-orchestrator';
+import type { Status } from 'objects';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { addFactory, dropRun, plantRun, runText, stepsOfRecord, testPlace } from 'agent-orchestrator/testing';
@@ -123,17 +124,17 @@ const records = () =>
         .sort()
     : [];
 
-/** A request refused with `status` and words `pattern` matches, with no run written and the tries as they were. */
-async function refused(res: Response | Promise<Response>, status: number, pattern: RegExp) {
+/** A request refused with `status` and `reason`, with no run written and the tries as they were; the Status it answered. */
+async function refused(res: Response | Promise<Response>, status: number, reason: Status['reason']) {
   const runs = records();
   const tries = fs.existsSync(TRIES) ? fs.readdirSync(TRIES).sort() : [];
   const answer = await res;
-  const body = (await answer.json()) as { message: string };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
-  assert.match(body.message, pattern);
+  assert.equal(body.reason, reason);
   assert.deepEqual(records(), runs, 'a refused try starts no run');
   assert.deepEqual(fs.existsSync(TRIES) ? fs.readdirSync(TRIES).sort() : [], tries, 'and writes no try folder');
-  return body.message;
+  return body;
 }
 
 /** A task filed in the step's folder on the engine, and signed off. */
@@ -215,8 +216,7 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
   });
   s.test('a try while one of the same agent still moves is refused', async () => {
     assert.ok(first, 'the first checkpoint started a try');
-    const error = await refused(tryIt('scribe', { brief: 'Once more.' }), 409, /still running/);
-    assert.ok(error.includes(first), 'naming the try that runs');
+    await refused(tryIt('scribe', { brief: 'Once more.' }), 409, 'Conflict');
   });
   s.test('once the try has ended, the agent can be tried again, and its folder is written again only when the agent moves', async () => {
     ended(first);
@@ -241,9 +241,9 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
   s.test('a try still in flight is not removed: the package says to cancel it first', async () => {
     const id = await idOf(await tryIt('scribe', { brief: 'Still going.' }));
     const res = await remove(id);
-    const body = (await res.json()) as { message: string };
+    const body = (await res.json()) as Status;
     assert.equal(res.status, 409);
-    assert.match(body.message, new RegExp(`nemia cancel ${id}`));
+    assert.equal(body.reason, 'Conflict');
     assert.ok(runText(root, id) !== undefined, 'and it is still there');
     ended(id);
     assert.equal((await remove(id)).status, 200);
@@ -301,19 +301,14 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       ended(id);
       assert.equal((await remove(id)).status, 200);
     }
-    const why = await refused(
-      tryIt('outward', { brief: 'Reach out.' }),
-      422,
-      /allows `Bash, Edit\(\/home\/\*\*\)` in a mode that asks first/,
-    );
-    assert.match(why, /none of those rules is inside the folder/);
+    const why = await refused(tryIt('outward', { brief: 'Reach out.' }), 422, 'Invalid');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
-    assert.equal(agents.find((agent) => agent.name === 'outward')!.untried!.why, why, 'the listing says what the try refuses with');
+    assert.equal(agents.find((agent) => agent.name === 'outward')!.untried!.why, why.message, 'the listing says what the try refuses with');
     assert.equal(agents.find((agent) => agent.name === 'careful')!.untried, null);
     const keys = { permissionMode: 'default', allowedTools: 'Bash, Edit(/home/**)' };
     assert.throws(
       () => tryFolder('outward', 'v1', keys, root),
-      (err: Error) => err.message === why,
+      (err: Error) => err instanceof Invalid,
       'the folder is refused by its writer too, not only by the route',
     );
     assert.ok(!fs.existsSync(path.join(TRIES, 'outward')), 'and nothing is written');
@@ -324,36 +319,30 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       assert.equal((await listed()).find((r) => r.id === run.id)!.try, null);
       assert.equal((await objectOf(app(), run.id)).spec.try, null);
       const res = await remove(run.id);
-      const body = (await res.json()) as { message: string };
+      const body = (await res.json()) as Status;
       assert.equal(res.status, 409, "the board removes only a try: another run is `nemia delete runs`'s, which says what it leaves");
-      assert.match(body.message, /only a try/);
-      assert.match(body.message, new RegExp(`nemia delete runs/${run.id}`));
+      assert.equal(body.reason, 'Conflict');
       assert.ok(runText(root, run.id) !== undefined, 'and it is still there');
     } finally {
       dropRun(root, run.id);
       fs.rmSync(path.join(RUNS, run.id), { recursive: true, force: true });
     }
   });
-  test('a repository agent is no agent of the library, which a try runs from: a 404 naming the library', async () => {
-    await refused(tryIt('critic', { brief: 'Criticise it.' }), 404, /library/);
+  test('a repository agent is no agent of the library, which a try runs from: a 404', async () => {
+    await refused(tryIt('critic', { brief: 'Criticise it.' }), 404, 'NotFound');
   });
   test("an agent a try's fence does not reach is refused before anything is written: codex, a remote agent, and one bridged to claude.ai", async () => {
     assert.equal(fs.existsSync(path.join(TRIES, 'coder')), false);
-    const codex = await refused(
-      tryIt('coder', { brief: 'Code it.' }),
-      422,
-      /runs on `codex`, and a try is fenced by Claude Code's permission mode/,
-    );
-    assert.match(codex, /Only an agent on Claude Code is tried here/);
-    await refused(tryIt('faraway', { brief: 'Do it there.' }), 422, /is a remote agent \(`harness: a2a:faraway`\)/);
-    await refused(tryIt('bridged', { brief: 'Do it.' }), 422, /says `remote: true`/);
+    await refused(tryIt('coder', { brief: 'Code it.' }), 422, 'Invalid');
+    await refused(tryIt('faraway', { brief: 'Do it there.' }), 422, 'Invalid');
+    await refused(tryIt('bridged', { brief: 'Do it.' }), 422, 'Invalid');
     for (const name of ['coder', 'faraway', 'bridged'])
       assert.equal(fs.existsSync(path.join(TRIES, name)), false, `no try folder for ${name}`);
   });
   test('an agent that names MCP servers is refused a try before anything is written, and its listing says the same words', async () => {
     const res = await tryIt('browsing', { brief: 'Look.' });
     assert.equal(res.status, 422, await res.clone().text());
-    assert.equal(((await res.json()) as { message: string }).message, SERVERS_UNTRIED);
+    assert.equal(((await res.json()) as Status).reason, 'Invalid');
     assert.equal(fs.existsSync(path.join(TRIES, 'browsing')), false, 'no try folder for it');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
     assert.deepEqual(agents.find((agent) => agent.from === 'user' && agent.name === 'browsing')?.untried, {
@@ -363,36 +352,32 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   });
   test("an agent whose `overridable:` line leaves out `fence` is refused a try before anything is written, in the try's words, and its listing says the same; offered, it is tried", async () => {
     fs.writeFileSync(path.join(YOURS, 'closed.md'), '---\noverridable: skills\nmodel: sonnet\n---\nSay what you see.\n');
-    const why = await refused(tryIt('closed', { brief: 'Look.' }), 422, /`overridable: skills`/);
-    assert.ok(why.includes('`fence`') && why.includes('try'), why);
+    const why = await refused(tryIt('closed', { brief: 'Look.' }), 422, 'Invalid');
     assert.equal(fs.existsSync(path.join(TRIES, 'closed')), false, 'no try folder for it');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
-    assert.equal(agents.find((agent) => agent.from === 'user' && agent.name === 'closed')?.untried?.why, why);
+    assert.equal(agents.find((agent) => agent.from === 'user' && agent.name === 'closed')?.untried?.why, why.message);
     fs.writeFileSync(path.join(YOURS, 'closed.md'), '---\noverridable: fence\nmodel: sonnet\n---\nSay what you see.\n');
     const id = await idOf(await tryIt('closed', { brief: 'Look.' }));
     ended(id);
     assert.equal((await remove(id)).status, 200);
   });
   test('an empty brief is refused, and a brief that is no string', async () => {
-    await refused(tryIt('scribe', { brief: '   ' }), 422, /^The brief is empty, and a try asks the agent to do something\./);
-    await refused(tryIt('scribe', { brief: '' }), 422, /^The brief is empty, and a try asks the agent to do something\./);
-    for (const body of [{}, 'not json', { brief: ['Do it.'] }, ['Do it.']])
-      await refused(tryIt('scribe', body), 400, /^POST \/api\/agents\/scribe\/try does not read as its route takes it/);
+    await refused(tryIt('scribe', { brief: '   ' }), 422, 'Invalid');
+    await refused(tryIt('scribe', { brief: '' }), 422, 'Invalid');
+    for (const body of [{}, 'not json', { brief: ['Do it.'] }, ['Do it.']]) await refused(tryIt('scribe', body), 400, 'BadRequest');
   });
   test('an agent not there, one named as a try folder cannot be, and one giving a skill only the repository has, are refused', async () => {
-    await refused(tryIt('nobody', { brief: 'Do it.' }), 404, /Nothing is at that name/);
-    await refused(tryIt('agents', { brief: 'Do it.' }), 422, /cannot be tried: its try's folder/);
-    await refused(tryIt('skills', { brief: 'Do it.' }), 422, /cannot be tried: its try's folder/);
-    const error = await refused(tryIt('borrower', { brief: 'Borrow it.' }), 422, /only the repository has/);
-    assert.ok(error.includes(path.join(repo, '.claude', 'skills', 'theirs')), 'naming where the skill is');
-    assert.ok(error.includes(path.join(root, 'workflows', 'skills')), 'and the library to copy it into');
+    await refused(tryIt('nobody', { brief: 'Do it.' }), 404, 'NotFound');
+    await refused(tryIt('agents', { brief: 'Do it.' }), 422, 'Invalid');
+    await refused(tryIt('skills', { brief: 'Do it.' }), 422, 'Invalid');
+    await refused(tryIt('borrower', { brief: 'Borrow it.' }), 422, 'Invalid');
   });
   test("a try's folder that is a link is refused, never written through", async () => {
     const away = scratch('nemia-api-try-away-');
     fs.renameSync(path.join(TRIES, 'scribe'), path.join(TRIES, 'scribe.kept'));
     fs.symlinkSync(away, path.join(TRIES, 'scribe'));
     try {
-      await refused(tryIt('scribe', { brief: 'Do it.' }), 422, /is a link/);
+      await refused(tryIt('scribe', { brief: 'Do it.' }), 422, 'Invalid');
       assert.deepEqual(fs.readdirSync(away), [], 'nothing written where it points');
     } finally {
       fs.rmSync(path.join(TRIES, 'scribe'));

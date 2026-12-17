@@ -53,6 +53,7 @@ const PLANTED: Record<string, string> = {
   'apps/web': 'a change under apps/web is photographed',
   'America/Montreal': 'nemia apply -f schedule.yaml -n f stats-review --cron "0 9 * * 1" --tz America/Montreal',
   '--factory nemia': 'nemia template export out --from . --factory nemia',
+  'code-review': 'run the Spec axis of the code-review skill',
   'mcp: playwright': '\nmcp: playwright\n',
 };
 
@@ -104,7 +105,7 @@ const oursIn = (files: Map<string, string>, words: readonly string[] = REPOSITOR
   );
 
 /** The skills that are the team's own, which sdlc carries. */
-const OWN_SKILLS = ['write-a-spec', 'implement-a-change', 'review-a-change', 'read-the-stats', 'groom-the-inbox'];
+const OWN_SKILLS = ['implement-a-change', 'read-the-stats', 'groom-the-inbox'];
 
 /** The skills an agent may name: its own, the place's, and the interview Nemia ships. */
 const ROLE_SKILLS = [...OWN_SKILLS, 'git', 'grilling'];
@@ -156,6 +157,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^carried\/rerun\.ts$/, () => 'export function rerunOnce'],
   [/^carried\/follow\.ts$/, () => 'export async function followRuns'],
   [/^carried\/pace\.ts$/, () => 'export const nextPass'],
+  [/^carried\/send-back\.ts$/, () => 'export function sentBack'],
   [/^(?:carried|workflows\/[\w-]+)\/[\w-]+\.ts$/, (file) => `node ${path.basename(file)}`],
   [/^workflows\/[\w-]+\/[\w-]+\.md$/, (file) => STEP_HOLDS[path.basename(file, '.md')] ?? 'a step the guard knows'],
 ];
@@ -241,8 +243,7 @@ test("every file of sdlc is read, and holds a name it must, and none says this r
     assert.ok(holds !== undefined, `${file} is a kind of file the guard knows: give it a name to hold in HOLDS`);
     assert.ok(text.includes(holds), `${file} holds ${holds}`);
   }
-  for (const skill of ['write-a-spec', 'review-a-change', 'implement-a-change'])
-    assert.ok(files.has(`skills/${skill}/rules.json`), `${skill}'s rules are read`);
+  assert.ok(files.has('skills/implement-a-change/rules.json'), "implement-a-change's rules are read");
   assert.deepEqual(oursIn(files), []);
 });
 

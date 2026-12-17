@@ -2,7 +2,7 @@
  * The four rules about how a test is written that a machine can check, so that none is prose (root `CLAUDE.md`, *Rules the code
  * keeps*: "**Prose is not a constraint.** If the packages need an agent to do something, the machinery refuses the alternative").
  * Each is stated for the engineer in `packages/templates/sdlc/skills/implement-a-change/SKILL.md`, step 2, and looked for by the
- * reviewer in `packages/templates/sdlc/skills/review-a-change/SKILL.md`, step 5; here they are held.
+ * reviewer in `packages/templates/sdlc/agents/agora/instructions.md`, step 5; here they are held.
  *
  * - **A refusal's words are nobody's to check** — root `CLAUDE.md` says it already: "what a refusal is thrown as and the exit code it
  *   carries are refused when they are wrong, its words are nobody's to check". `pinnedWords` finds an assertion over what the code
@@ -12,8 +12,7 @@
  * - **A refusal's message is matched at no length.** `refusalWords` finds an error's `message` matched against words, however short: a
  *   pattern or a `message` an `assert.throws` or `assert.rejects` expects, and any other read of an error's `.message`, in place or by a
  *   helper. `packages/objects/CLAUDE.md` says it: "A caller switches on `reason` and `causes[0].reason`, never on `message`". A line is
- *   in one rule only: `pinnedWords` leaves out what this finds. `packages/agent-orchestrator/` is not swept by it yet
- *   (`WORDS_NOT_SWEPT`).
+ *   in one rule only: `pinnedWords` leaves out what this finds.
  * - **A shipped default is not waited out.** `waitedOut` finds an assertion that floors a measured duration at a bound the shipped
  *   code owns — `assert.ok(waited >= FEED_LOCK_WAIT_MS)` — which buys a second of proof with a second of every pass. The bound is
  *   shortened at the seam the code gives for it instead, and the floor measured there.
@@ -754,39 +753,25 @@ test('no test of the repository floors a measured duration at a bound the shippe
 });
 
 /**
- * The folders the words rule does not sweep yet, each with why. `packages/agent-orchestrator/`: nine parts of the card
- * `errors-the-orchestrator-s-re-hqf2` are moving its tests to codes now, and the part `orchestrator` of this cut takes the folder out
- * of this list and seeds what is left in `REFUSAL_WORDS`, so no part is refused by a baseline another is editing.
- */
-const WORDS_NOT_SWEPT = ['packages/agent-orchestrator/'];
-
-/**
- * Each of `files` that matches an error's message against words, read by `read`, against `REFUSAL_WORDS`, with the fix; the folders of
- * `WORDS_NOT_SWEPT` are not read.
+ * Each of `files` that matches an error's message against words, read by `read`, against `REFUSAL_WORDS`, with the fix.
  * @param files test files, by their paths from the root
  * @param read how each file's source is read
  */
 const refusalsIn = (files: readonly string[], read = readFile) =>
   owingOf(
-    sweep(
-      files.filter((file) => !WORDS_NOT_SWEPT.some((folder) => file.startsWith(folder))),
-      refusalWords,
-      read,
-    ),
+    sweep(files, refusalWords, read),
     REFUSAL_WORDS,
     'assert the reason, its causes and its details (`packages/objects/CLAUDE.md`, *Every refusal is a Status*), never the message',
   );
 
-test("REFUSED: a test file of the sweep that matches an error's message is found, but not where the sweep does not reach yet", () => {
+test("REFUSED: a test file of the orchestrator that matches an error's message is found", () => {
   const text = 'await assert.rejects(run(), /is a gate/);\n';
-  const planted = 'packages/agent-runtime/test/planted-words.test.ts';
-  const held = 'packages/agent-orchestrator/test/planted-words.test.ts';
-  const read = (file: string) => (file === planted || file === held ? text : readFile(file));
+  const planted = 'packages/agent-orchestrator/test/planted-words.test.ts';
+  const read = (file: string) => (file === planted ? text : readFile(file));
   assert.deepEqual(
     refusalsIn([...testFiles(), planted], read).map((refusal) => refusal.split(' ')[0]),
     [planted],
   );
-  assert.deepEqual(refusalsIn([...testFiles(), held], read), [], 'the orchestrator is not swept until its part brings it in');
 });
 
 test("no test of the repository matches an error's message against words but those the baseline names, with the count it names", () => {
@@ -805,8 +790,5 @@ test('every file the baseline names is a test file of the repository', () => {
   const files = testFiles();
   for (const file of [...Object.keys(PINNED_WORDS), ...Object.keys(REFUSAL_WORDS)]) {
     assert.ok(files.includes(file), `${file} is no test file of the repository: take its line out of the baseline`);
-  }
-  for (const file of Object.keys(REFUSAL_WORDS)) {
-    assert.ok(!WORDS_NOT_SWEPT.some((folder) => file.startsWith(folder)), `${file} is not swept yet: take its line out of the baseline`);
   }
 });

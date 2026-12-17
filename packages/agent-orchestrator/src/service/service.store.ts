@@ -92,11 +92,13 @@ export function daemonEntry(from: string = PACKAGE) {
   if (found === undefined)
     throw new NotFound({
       message: `nemia service: no package.json above ${from} names the daemon to run: add "nemia": { "daemon": "apps/api/src/main.ts" } to the checkout's root package.json.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'nemia.daemon' }] },
     });
   const entry = path.join(found.checkout, found.daemon);
   if (!fs.existsSync(entry))
     throw new NotFound({
       message: `nemia service: ${found.checkout}/package.json names the daemon ${found.daemon}, which is not there: name the api's src/main.ts.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'nemia.daemon' }] },
     });
   return { checkout: found.checkout, entry, cwd: workspaceOf(entry, found.checkout) };
 }

@@ -57,7 +57,7 @@ import { factoryNameRefusal, namedRepos, workflowNameRefusal, workflowRepo, type
 import type { CardStateOf } from '../../contracts/card-state.contract.ts';
 import type { Run } from '../record/record.ts';
 import { RUN_PHASE_IN_PLAY, type RunPhase } from '../phase/phase.ts';
-import { isReadme, splitFrontmatter, WorkflowError } from '../step/step.ts';
+import { isReadme, splitFrontmatter, WorkflowError, type FileCause } from '../step/step.ts';
 import {
   frontmatterOrNull,
   readFrontmatter,
@@ -142,8 +142,8 @@ const isInstant = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\
  */
 export const INBOX_KEY_MEANINGS: Readonly<Record<InboxKey, string>> = CARD_KEY_MEANINGS;
 
-function refuse(why: string): never {
-  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
+function refuse(cause: Omit<FileCause, 'message'>, why: string): never {
+  throw new WorkflowError([{ ...cause, message: why }]);
 }
 
 /**
@@ -162,21 +162,25 @@ export function parseInboxCard(file: string, text: string) {
   const name = file.slice(0, -'.md'.length);
   if (queued !== undefined && !isInstant(queued)) {
     refuse(
+      { reason: 'FieldValueInvalid', field: 'queued' },
       `${file}: \`queued: ${queued}\` is not a time. \`queued:\` is when the card was queued to start on its own, as nemia inbox queue writes it — \`queued: 2026-09-16T10:00:00.000Z\` — which orders the queue. Delete the line, and queue the card with nemia inbox queue ${name}.`,
     );
   }
   if (queued !== undefined && workflow === undefined) {
     refuse(
+      { reason: 'FieldValueRequired', field: 'workflow' },
       `${file}: \`queued:\` with no \`workflow:\` — a card that starts on its own has nothing to say what runs it. Write \`workflow:\`, or delete the \`queued:\` line and queue the card with its workflow: nemia inbox queue ${name} --workflow <w> writes both.`,
     );
   }
   if (gate !== undefined && gate.includes(',')) {
     refuse(
+      { reason: 'FieldValueInvalid', field: 'gate' },
       `${file}: \`gate: ${gate}\` names more than one step. A card gates one step of its workflow — \`gate: plan\` — and its start gates any other: nemia start <inbox>/${file} --gate <step>.`,
     );
   }
   if (gate === 'true') {
     refuse(
+      { reason: 'FieldValueInvalid', field: 'gate' },
       `${file}: \`gate: true\` is how a step's own file gates it, and a card names the step its run waits at — \`gate: plan\` — since a card is not a step. Name the step, or delete the line.`,
     );
   }
@@ -201,7 +205,10 @@ export function parseInboxCard(file: string, text: string) {
 function cardModels(file: string, line: string) {
   const read = modelsOf(line.split(','));
   if ('why' in read)
-    refuse(`${file}: \`model: ${line}\` ${read.why}, comma-separated: \`model: implement=fable, review=opus\`. Correct the line.`);
+    refuse(
+      { reason: 'FieldValueInvalid', field: 'model' },
+      `${file}: \`model: ${line}\` ${read.why}, comma-separated: \`model: implement=fable, review=opus\`. Correct the line.`,
+    );
   return read.models;
 }
 
@@ -213,10 +220,15 @@ function fromRuns(file: string, from: string) {
   const runs = from.split(',').map((r) => r.trim());
   if (runs.some((r) => !r || /\s/.test(r)))
     refuse(
+      { reason: 'FieldValueInvalid', field: 'from' },
       `${file}: \`from: ${from}\` — \`from:\` names runs by id, comma-separated: \`from: add-a-cache-k2q9, b-3z4w\`. Correct the line.`,
     );
   const twice = runs.find((r, i) => runs.indexOf(r) !== i);
-  if (twice !== undefined) refuse(`${file}: \`from: ${from}\` names ${twice} twice, and a run is handed another once. Name each run once.`);
+  if (twice !== undefined)
+    refuse(
+      { reason: 'FieldValueDuplicate', field: 'from' },
+      `${file}: \`from: ${from}\` names ${twice} twice, and a run is handed another once. Name each run once.`,
+    );
   return runs;
 }
 
@@ -231,13 +243,20 @@ function afterCards(file: string, name: string, after: string) {
   const refused = blank ? undefined : cards.map(inboxNameRefusal).find((why) => why !== undefined);
   if (blank || refused !== undefined)
     refuse(
+      { reason: 'FieldValueInvalid', field: 'after' },
       `${file}: \`after: ${after}\` — ${refused ?? ''}\`after:\` names the cards it waits on, by name as nemia get cards lists them, comma-separated: \`after: add-a-cache-k2q9, parse-the-flag-1x2y\`. Correct the line.`,
     );
   const twice = cards.find((c, i) => cards.indexOf(c) !== i);
   if (twice !== undefined)
-    refuse(`${file}: \`after: ${after}\` names ${twice} twice, and a card waits on another once. Name each card once.`);
+    refuse(
+      { reason: 'FieldValueDuplicate', field: 'after' },
+      `${file}: \`after: ${after}\` names ${twice} twice, and a card waits on another once. Name each card once.`,
+    );
   if (cards.includes(name))
-    refuse(`${file}: \`after: ${after}\` names the card itself, which would wait on itself for ever. Take ${name} off the line.`);
+    refuse(
+      { reason: 'FieldValueInvalid', field: 'after' },
+      `${file}: \`after: ${after}\` names the card itself, which would wait on itself for ever. Take ${name} off the line.`,
+    );
   return cards;
 }
 
@@ -277,7 +296,11 @@ export const afterLine = (cards: readonly string[] | undefined) => (cards?.lengt
 /** Refuses a card's `factory:` that is not a factory's name (`factoryNameRefusal`), naming the file and the fix. */
 function refuseFactoryKey(file: string, factory: string) {
   const refused = factoryNameRefusal(factory);
-  if (refused) refuse(`${file}: \`factory: ${factory}\` — ${refused} Correct it to a factory nemia get factories lists.`);
+  if (refused)
+    refuse(
+      { reason: 'FieldValueInvalid', field: 'factory' },
+      `${file}: \`factory: ${factory}\` — ${refused} Correct it to a factory nemia get factories lists.`,
+    );
 }
 
 /**
@@ -319,16 +342,21 @@ function filesOf(file: string, entries: readonly FrontmatterEntry[]) {
   const [entry, twice] = entries;
   if (entry === undefined) return undefined;
   if (twice !== undefined)
-    refuse(`${file}: \`files\` is set twice, and a card that says two things says nothing. Keep one map with every file in it.`);
+    refuse(
+      { reason: 'FieldValueDuplicate', field: 'files' },
+      `${file}: \`files\` is set twice, and a card that says two things says nothing. Keep one map with every file in it.`,
+    );
   const { value, line } = entry;
   if (typeof value === 'string' || Array.isArray(value))
     refuse(
+      { reason: 'FieldValueInvalid', field: 'files' },
       `${file}:${line}: \`files\` is a map of a file's name to the File it names — \`files: { shot.png: file_… }\`, or each \`shot.png: file_…\` indented under it. Attach a file with nemia inbox attach <card> <path>, or delete the line.`,
     );
   const files: { name: string; file: string }[] = [];
   for (const [name, id] of Object.entries(value as Readonly<Record<string, unknown>>)) {
     if (typeof id !== 'string' || !FILE_ID.test(id))
       refuse(
+        { reason: 'FieldValueInvalid', field: 'files' },
         `${file}:${line}: \`files\` gives ${name} ${JSON.stringify(id)}, which is no File's id (${FILE_ID_PREFIX} and 32 hexadecimal digits). Attach the file with nemia inbox attach <card> <path>, which uploads it and writes its id.`,
       );
     files.push({ name, file: id });
@@ -344,18 +372,25 @@ function labelsOf(file: string, entries: readonly FrontmatterEntry[]) {
   const [entry, twice] = entries;
   if (entry === undefined) return undefined;
   if (twice !== undefined)
-    refuse(`${file}: \`labels\` is set twice, and a card that says two things says nothing. Keep one map with every label in it.`);
+    refuse(
+      { reason: 'FieldValueDuplicate', field: 'labels' },
+      `${file}: \`labels\` is set twice, and a card that says two things says nothing. Keep one map with every label in it.`,
+    );
   const { value, line } = entry;
   if (typeof value === 'string' || Array.isArray(value))
     refuse(
+      { reason: 'FieldValueInvalid', field: 'labels' },
       `${file}:${line}: \`labels\` is a map of a key to its value — \`labels: { team: core }\`, or each \`team: core\` indented under it. Correct the line, or delete it.`,
     );
   const labels: Record<string, string> = {};
   for (const [key, label] of Object.entries(value as Readonly<Record<string, unknown>>)) {
     if (typeof label !== 'string')
-      refuse(`${file}:${line}: \`labels\` gives ${key} more than one word: a label's value is one, as \`${key}: core\`. Correct the line.`);
+      refuse(
+        { reason: 'FieldValueInvalid', field: 'labels' },
+        `${file}:${line}: \`labels\` gives ${key} more than one word: a label's value is one, as \`${key}: core\`. Correct the line.`,
+      );
     const refused = labelRefusal(key, label);
-    if (refused) refuse(`${file}:${line}: \`labels\` — ${refused}. Correct the line.`);
+    if (refused) refuse({ reason: 'FieldValueInvalid', field: 'labels' }, `${file}:${line}: \`labels\` — ${refused}. Correct the line.`);
     labels[key] = label;
   }
   return labels;
@@ -584,6 +619,24 @@ export type Waiting = {
 export type CardListing = Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'followedBy' | 'chained'>;
 
 /**
+ * The keys of a listing a card's own text decides: its title, workflow, repo, factory, gate, model, `from:`, `after:`, labels and files,
+ * each as the listing says it where the card sets it.
+ * @param card The card as its text reads.
+ */
+export const cardKeysListed = (card: InboxCard) => ({
+  title: headline(card.body),
+  workflow: card.workflow ?? null,
+  repo: card.repo ?? null,
+  factory: card.factory ?? null,
+  ...(card.gate !== undefined ? { gate: card.gate } : {}),
+  ...(card.model !== undefined ? { model: card.model } : {}),
+  from: card.from ?? [],
+  after: card.after ?? [],
+  labels: card.labels ?? {},
+  ...(card.files !== undefined ? { files: card.files } : {}),
+});
+
+/**
  * What the card triggers read on a pass: every factory's (`everyCardTrigger`), and when a card was filed, by its name, which orders a
  * card a trigger queues among those queued by hand.
  */
@@ -670,18 +723,9 @@ export function cardsListed(
       const listing: CardListing = {
         name,
         file,
-        title: headline(card.body),
-        workflow: card.workflow ?? null,
-        repo: card.repo ?? null,
-        factory: card.factory ?? null,
-        ...(card.gate !== undefined ? { gate: card.gate } : {}),
-        ...(card.model !== undefined ? { model: card.model } : {}),
-        from: card.from ?? [],
-        after: card.after ?? [],
+        ...cardKeysListed(card),
         startedAs,
         ...(sentBackRuns.length ? { sentBackBy: [...sentBackRuns] } : {}),
-        labels: card.labels ?? {},
-        ...(card.files !== undefined ? { files: card.files } : {}),
         factoryRepo: factoryRepoOf({ workflow: card.workflow ?? null, factory: card.factory ?? null }, factories),
         error: null,
         ...missingOf(card.factory, card.labels ?? {}, factories),
@@ -1112,12 +1156,14 @@ export function ideaCard(
   const { labels: givenLabels, files: givenFiles, after: givenAfter, ...given } = givenKeys;
   if (!text.trim()) {
     refuse(
+      { reason: 'FieldValueRequired' },
       `nemia inbox add takes the idea, and ${from} has nothing in it. Give it as text — nemia inbox add "<idea>" — or as a file: nemia inbox add ./idea.md. Nothing was filed.`,
     );
   }
   for (const [flag, value] of Object.entries(given)) {
     if (value !== undefined && /[\r\n]/.test(value))
       refuse(
+        { reason: 'FieldValueInvalid', field: flag },
         `${from}: the ${flag} given, ${JSON.stringify(value)}, is more than one line, and a card's ${flag}: is one. Give the one line it names.`,
       );
   }
@@ -1134,10 +1180,15 @@ export function ideaCard(
     const read = inboxKeys(from, block);
     if (read.queued !== undefined) {
       refuse(
+        { reason: 'FieldValueNotSupported', field: 'queued' },
         `${from}: \`queued\` is not a key a filed idea keeps: a card is queued once it is in the inbox, at the time it is queued. Delete the line and file the idea, then queue the card nemia inbox add names: nemia inbox queue <name>.`,
       );
     }
-    if (read.repo !== undefined) refuse(`${from}: \`repo: ${read.repo}\` — ${retiredRepoRefusal('Nothing was filed.')}`);
+    if (read.repo !== undefined)
+      refuse(
+        { reason: 'FieldValueNotSupported', field: 'repo' },
+        `${from}: \`repo: ${read.repo}\` — ${retiredRepoRefusal('Nothing was filed.')}`,
+      );
     keys = read;
     body = split.body;
   }
@@ -1149,7 +1200,7 @@ export function ideaCard(
   };
   const refusedWorkflow =
     written.workflow === undefined ? undefined : cardWorkflowRefusal(`${from}: workflow`, written.workflow, 'Nothing was filed.');
-  if (refusedWorkflow !== undefined) refuse(refusedWorkflow);
+  if (refusedWorkflow !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'workflow' }, refusedWorkflow);
   const card = cardWritten(written, body);
   parseInboxCard(from, card);
   return { text: card, body };

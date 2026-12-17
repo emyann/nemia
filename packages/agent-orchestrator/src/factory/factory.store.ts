@@ -45,7 +45,7 @@ import { firesOf } from './schedule/schedule.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { WiringPartOf } from '../../contracts/wiring-part.contract.ts';
 import { firstRefusal, isDirectory } from '../record/record.store.ts';
-import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, writeTreeWiring } from './applied/applied.store.ts';
+import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, type writeTreeWiring } from './applied/applied.store.ts';
 import { rewired, wiringRefusal, type WiringChange } from './wiring/wiring.ts';
 import { factoryKey, generationWritten } from './door/index.ts';
 
@@ -203,8 +203,8 @@ function factoryFile(held: FactoryHeld, name: string) {
  * The workflows, hires, revisions policy, workflows' repositories and label values of a templated factory `name`: its tree's, none while
  * the tree is not rendered, or why they do not read.
  */
-function treeWiringOf(home: string, name: string) {
-  const read = readTreeWiring(home, name);
+function treeWiringOf(home: string, name: string, over?: TreeWiringNext) {
+  const read = over === undefined ? readTreeWiring(home, name) : { wiring: over };
   if ('absent' in read) return { workflows: [], hires: {} };
   if ('error' in read) return read;
   const { workflows, hires, revisions, workflowRepos, labelValues, requiredLabels, programs, radius, firstWorkflow } = read.wiring;
@@ -232,7 +232,7 @@ const settingsHeldOf = (content: FactoryFile) => {
  * kept and whether its runs follow merged revisions only when the file says. A factory made from a template reads its workflows, hires,
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
-function factoryOf(home: string, name: string, content: FactoryFile) {
+function factoryOf(home: string, name: string, content: FactoryFile, over?: TreeWiringNext) {
   const template = content.template === undefined ? undefined : { source: content.template.source, version: content.template.version };
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
@@ -243,7 +243,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(content.firstWorkflow === undefined ? {} : { firstWorkflow: content.firstWorkflow }),
   };
   const wiring =
-    template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name);
+    template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name, over);
   if ('error' in wiring) return wiring satisfies Factory | { error: string } as Factory | { error: string };
   return {
     name,
@@ -307,17 +307,33 @@ export const clonesOf = (volumes: readonly Volume[]) =>
  */
 export function volumesGiven(home: string, name: string, given: readonly string[], cwd: string) {
   let volumes: Volume[] = [];
-  const refusals: string[] = [];
+  const refusals: { message: string; reason: 'FieldValueRequired' | 'FieldValueNotFound' | 'FieldValueInvalid'; field: string }[] = [];
   for (const spelled of given) {
+    const field = `spec.volumes[${spelled}]`;
     const volume = volumeOf(spelled, cwd, home);
-    const refused = typeof volume === 'string' ? volume : volumeRefusal({ name, volumes }, volume, home, (at) => isDirectory(at));
-    if (refused !== undefined) refusals.push(refused);
-    else if (typeof volume !== 'string') volumes = withVolume({ volumes }, volume).volumes;
+    if (typeof volume === 'string') {
+      const mark = spelled.slice(spelled.lastIndexOf(':') + 1);
+      const marked = spelled.includes(':') && (mark === 'ro' || mark === 'rw');
+      refusals.push({
+        message: volume,
+        reason: !marked || !spelled.slice(0, spelled.lastIndexOf(':')).trim() ? 'FieldValueRequired' : 'FieldValueInvalid',
+        field,
+      });
+      continue;
+    }
+    const refused = volumeRefusal({ name, volumes }, volume, home, (at) => isDirectory(at));
+    if (refused === undefined) volumes = withVolume({ volumes }, volume).volumes;
+    else
+      refusals.push({
+        message: refused,
+        reason: volume.origin === undefined && !fs.existsSync(volume.path) ? 'FieldValueNotFound' : 'FieldValueInvalid',
+        field,
+      });
   }
   if (refusals.length)
     throw new Invalid({
-      message: refusals.map((r) => r.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.',
-      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.volumes' }] },
+      message: refusals.map((r) => r.message.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.',
+      details: { kind: 'Factory', name, causes: refusals.map(({ reason, field }) => ({ reason, field })) },
     });
   return volumes;
 }
@@ -549,13 +565,20 @@ const DONE = {
   upgrade: 'upgraded',
 } as const;
 
+/** The wiring a templated factory's tree is to hold, as `treeRewired` answers it. */
+type TreeWiringNext = Parameters<typeof writeTreeWiring>[2];
+
+/** What a rewrite of a templated factory's tree is: the file it changes and the wiring to write there. */
+type TreeRewrite = { readonly file: string; readonly wiring: TreeWiringNext };
+
 /** The wiring a factory's tree holds, as its workflows, hires and revisions policy, for telling whether a rewrite changes it. */
 const wiringKey = (wiring: Pick<Factory, 'workflows' | 'hires' | 'revisions' | 'workflowRepos'>) =>
   JSON.stringify([[...wiring.workflows].sort(), wiring.hires, wiring.revisions ?? null, wiring.workflowRepos ?? null]);
 
 /**
- * The wiring of the templated factory `factory` written into its tree's `factory.json` — its workflows, hires, revisions policy and
- * workflows' repositories, every other key kept — where it changes it: the file written, or undefined where it was left as it was.
+ * The wiring of the templated factory `factory` to write into its tree's `factory.json` — its workflows, hires, revisions policy and
+ * workflows' repositories, every other key kept — where it changes it: the file and the wiring to write there, or undefined where the
+ * tree holds it already. It writes nothing: the Factory door's records layer writes the wiring.
  * Refused: a tree whose wiring does not read (`Invalid`), and one not rendered yet where the wiring changes (`Conflict`).
  */
 function treeRewired(home: string, factory: Factory, notDone: string) {
@@ -575,8 +598,7 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
   if (wiringKey(was) === wiringKey(next)) return undefined;
   if ('absent' in tree)
     throw new Conflict({ message: unrenderedTreeRefusal(name, treeDir(home, name), notDone), details: { kind: 'Factory', name } });
-  writeTreeWiring(home, name, next);
-  return path.join(treeDir(home, name), 'factory.json');
+  return { file: path.join(treeDir(home, name), 'factory.json'), wiring: next } satisfies TreeRewrite;
 }
 
 /**
@@ -587,7 +609,8 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
  * that says what it said already is not written again: `text` is then undefined. Answers the key of what changed — the tree's wiring
  * where that did, else the factory's record — and the text to write. Refused: a factory with no record (`NotFound`, then `notDone`), a
  * record or a tree's wiring that does not read (`Invalid`), and a tree's wiring to change before the tree is rendered (`Conflict`). The
- * name and the factory's invariants are its caller's to check.
+ * name and the factory's invariants are its caller's to check. It writes nothing: it answers the tree's `wiring` to write beside the
+ * record, and `factory`, the factory as the store reads it back once both are written, which a dry run answers.
  * @param held What the store holds of its factories.
  * @param factory The factory to write back.
  * @param notDone What the caller did not do, said at the end of a refusal; `Nothing was written.` by default.
@@ -605,10 +628,20 @@ export function rewriteFactoryAt(held: FactoryHeld, factory: Factory, notDone = 
   const content = read.content;
   const written = generationWritten(factoryOf(held.home, name, content), factory, counted);
   let changed = read.file;
-  if ((content.template ?? factory.template) !== undefined) changed = treeRewired(held.home, factory, notDone) ?? changed;
+  let wiring: TreeWiringNext | undefined;
+  if ((content.template ?? factory.template) !== undefined) {
+    const tree = treeRewired(held.home, factory, notDone);
+    if (tree !== undefined) {
+      changed = tree.file;
+      wiring = tree.wiring;
+    }
+  }
   const after = fileContentOf(content, written);
   const text = JSON.stringify(after) === JSON.stringify(content) ? undefined : `${JSON.stringify(after, null, 2)}\n`;
-  return { file: changed, text };
+  const read_ = factoryOf(held.home, name, after, wiring);
+  if ('error' in read_)
+    throw new Invalid({ message: `the factory ${name}: ${read_.error} ${notDone}`, details: { kind: 'Factory', name } });
+  return { file: changed, text, wiring, factory: read_ satisfies Factory };
 }
 
 /**
@@ -687,9 +720,20 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
 function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const notDone = 'Nothing was scheduled.';
   const fires = firesOf(opts, Date.now());
-  if ('error' in fires) return `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`;
+  if ('error' in fires) {
+    const zoneAtFault = opts.tz !== undefined && !('error' in firesOf({ ...opts, tz: undefined }, Date.now()));
+    return {
+      reason: 'FieldValueInvalid',
+      field: zoneAtFault ? 'tz' : 'cron',
+      message: `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`,
+    } as const;
+  }
   if (!opts.brief.trim())
-    return `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`;
+    return {
+      reason: 'FieldValueRequired',
+      field: 'brief',
+      message: `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`,
+    } as const;
   const wired = wiredRepo(factory, opts.workflow);
   const repoNow = factory.schedules[opts.workflow]?.repo;
   const refused = scheduleRepoRefusal({
@@ -698,12 +742,16 @@ function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: strin
     wired: 'repo' in wired || wired.refused === 'none',
   });
   if (refused === null) return undefined;
-  return scheduleRepoRefusalWords(
-    factory,
-    opts.workflow,
-    refused,
-    'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
-  );
+  return {
+    reason: 'FieldValueNotSupported',
+    field: 'repo',
+    message: scheduleRepoRefusalWords(
+      factory,
+      opts.workflow,
+      refused,
+      'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
+    ),
+  } as const;
 }
 
 /**
@@ -726,7 +774,12 @@ export const scheduleOf = (opts: { cron: string; brief: string; repo?: string; t
  */
 export function scheduleRefused(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const bad = scheduleRefusal(factory, opts);
-  return bad === undefined ? undefined : new Invalid({ message: bad, details: { kind: 'Schedule', name: opts.workflow } });
+  return bad === undefined
+    ? undefined
+    : new Invalid({
+        message: bad.message,
+        details: { kind: 'Schedule', name: opts.workflow, causes: [{ reason: bad.reason, field: bad.field }] },
+      });
 }
 
 /** What the move of a store's factory files did: each file it moved, and each it left as it was, with why. */

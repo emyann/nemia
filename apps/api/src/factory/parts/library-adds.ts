@@ -31,10 +31,10 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
         return s.inRequest(libraryAddNamed(s.home, namespace, name));
       }),
     )
-    .handle('put', ({ params: { namespace, name } }) =>
+    .handle('put', ({ params: { namespace, name }, query }) =>
       answered((s) => {
         factoryNamed(routeOf('PUT', namespace, name), namespace, 'params.namespace');
-        return s.inRequest(libraryAddWritten(namespace, 'add', name));
+        return s.inRequest(libraryAddWritten(namespace, 'add', name, query.dryRun === 'All'));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

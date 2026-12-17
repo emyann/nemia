@@ -39,9 +39,13 @@ export type Subscribed = { name: string; subscription: Subscription; hints?: str
  * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
  * /api/subscriptions/:name` takes (objects'
  * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the agent whose bindings scope its lines
- * (`agent`).
+ * (`agent`); and `dryRun`, which checks everything and puts nothing.
  */
-export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });
+export const SubscribeInput = Schema.Struct({
+  name: Schema.String,
+  ...SubscriptionWrite.fields,
+  dryRun: Schema.optionalKey(Schema.Boolean),
+});
 export type SubscribeInput = typeof SubscribeInput.Type;
 
 /** What `nemia delete subscriptions/<name>`'s handler takes: the subscription's name. */
@@ -58,6 +62,7 @@ const FILE_IT = 'file it long-lived: AE_ROOT=$WF_ROOT/engine ae file, with resta
 const reservedRefusal = (name: string) =>
   name === NEMIA_SUBSCRIPTION
     ? new Conflict({
+        details: { kind: 'Subscription', name, causes: [{ reason: 'Reserved', field: 'metadata.name' }] },
         message: `the subscription ${name} is Nemia's own, put and taken away by her keeper: a RoleBinding naming the agent nemia in a factory gives it (nemia apply -f binding.yaml -n <factory>), and the last binding taken away takes it away.`,
       })
     : undefined;
@@ -82,31 +87,50 @@ const askedOf = (input: Partial<SubscribeInput>) => ({
  * The refusal of a task no subscription can tell: one never filed (`NotFound`), one not long-lived (`Invalid`), whose session ends with its
  * turn, or one settled (`Conflict`), which is told nothing more — or undefined.
  */
-function taskRefusal(task: string, state: TaskView['state']) {
+function taskRefusal(name: string, task: string, state: TaskView['state']) {
+  const on = (reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'SessionEnded') => ({
+    kind: 'Subscription' as const,
+    name,
+    causes: [{ reason, field: 'payload.task' }],
+  });
   if (!state.filedAt)
-    return new NotFound({ message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.` });
+    return new NotFound({
+      message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.`,
+      details: on('FieldValueNotFound'),
+    });
   if (state.restartPolicy !== 'Always')
     return new Invalid({
       message: `the task ${task} is not long-lived, so its session ends with its turn and is told nothing: ${FILE_IT}.`,
+      details: on('FieldValueInvalid'),
     });
   if (state.settled)
-    return new Conflict({ message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${FILE_IT}.` });
+    return new Conflict({
+      message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${FILE_IT}.`,
+      details: on('SessionEnded'),
+    });
   return undefined;
 }
 
 /**
  * Puts the subscription asked for, its news starting at the feed's end, once the engine says its task is long-lived and open. Refused
- * first, as `Invalid`, what `subscribeRefusalOf` refuses of what was asked, whoever asks.
+ * first, as `Invalid`, what `subscribeRefusalOf` refuses of what was asked, whoever asks. Under `dryRun` every check runs, the door's too,
+ * and nothing is put: the answer is what the put would answer.
  */
 const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   const wanted = askedOf(input);
   const wrong = subscribeRefusalOf(wanted);
-  if (wrong !== undefined) return yield* Effect.fail(new Invalid({ message: wrong }));
+  if (wrong !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: wrong.message,
+        details: { kind: 'Subscription', name: wanted.name, causes: [{ reason: 'FieldValueInvalid', field: wrong.field }] },
+      }),
+    );
   const { name, task, selectors, digestEvery, agent } = wanted;
   const reserved = reservedRefusal(name);
   if (reserved) return yield* Effect.fail(reserved);
   const e = yield* EngineService;
-  const refused = taskRefusal(task, (yield* asked('view', e.view(task))).state);
+  const refused = taskRefusal(name, task, (yield* asked('view', e.view(task))).state);
   if (refused) return yield* Effect.fail(refused);
   const subscription: Subscription = {
     task,
@@ -115,12 +139,17 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
     from: feedCursorText(yield* (yield* FeedDoor).lines.end()),
     ...(agent === undefined ? {} : { scope: { agent } }),
   };
-  yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription);
+  yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription, {
+    dryRun: input.dryRun === true,
+  });
   const hints = selectors.flatMap(formerHints);
   return { name, subscription, ...(hints.length ? { hints } : {}) } satisfies Subscribed;
 });
 
-/** `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). */
+/**
+ * `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). With `dryRun` on its input it
+ * checks everything, the engine's view of the task and the door's refusals included, and puts nothing.
+ */
 export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
   input: SubscribeInput,
   handler: (input) => subscribe(input),
@@ -136,7 +165,13 @@ export const UNSUBSCRIBE: Handled<{ name: string }, UnsubscribeInput> = {
   handler: ({ name }) =>
     Effect.gen(function* () {
       const unnamed = subscriptionNameRefusal(name);
-      if (unnamed !== undefined) return yield* Effect.fail(new Invalid({ message: unnamed }));
+      if (unnamed !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: unnamed,
+            details: { kind: 'Subscription', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+          }),
+        );
       const reserved = reservedRefusal(name);
       if (reserved) return yield* Effect.fail(reserved);
       yield* (yield* SubscriptionDoor).subscriptions.drop(SubscriptionName.read(name));

@@ -33,6 +33,7 @@ import {
   tokensOf,
   toPut,
   UNSET,
+  HiredStep,
   bodySent,
   descriptionSent,
   described,
@@ -459,8 +460,7 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
       }) satisfies Pick<WorkflowListing, 'steps'>;
     assert.throws(
       () => draftOf(hiredIn('ada')),
-      (err: Error) =>
-        err.message.includes('Step implement') && err.message.includes('hire ada') && err.message.includes('build outside any factory'),
+      (err: unknown) => err instanceof HiredStep && err.step === 'implement' && err.hired === 'ada',
     );
     const unhired = toPut(draftOf(hiredIn(null)));
     assert.equal('hired' in unhired[0], false, 'a step put carries no hire');

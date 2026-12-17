@@ -61,7 +61,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
   const merge = !awaiting
     ? null
     : awaiting.direct
-      ? 'It waits on your decision: only the last choice prunes it.'
+      ? 'Undecided: only the last choice prunes it.'
       : 'Nobody merged it: only the last choice prunes it.';
   const most = files ? (worktrees ? 'Its worktrees and its files' : 'Its files') : 'Its worktrees';
   const choices: PruneChoice[] = [
@@ -70,7 +70,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
           {
             key: 'worktrees' as const,
             label: 'Its worktrees',
-            says: `The folders its steps worked in. Its record, its branches${files ? ' and its files' : ''} are kept.`,
+            says: `Step folders. Record, branches${files ? ' and files' : ''} kept.`,
             how: { artifacts: false, unmerged: false },
             unavailable: merge,
           },
@@ -81,7 +81,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
           {
             key: 'files' as const,
             label: most,
-            says: 'And the files its steps handed on: a closeout that names one then says it was pruned. Its record and branches are kept.',
+            says: 'Plus handed-on files. Record and branches kept.',
             how: { artifacts: true, unmerged: false },
             unavailable: merge,
           },
@@ -91,7 +91,7 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
       ? [
           {
             key: 'unmerged' as const,
-            label: `${most}, though ${awaiting.direct ? 'nobody decided it' : 'nobody merged it'}`,
+            label: `${most}, ${awaiting.direct ? 'undecided' : 'unmerged'}`,
             says: warning,
             how: { artifacts: files, unmerged: true },
             unavailable: null,
@@ -107,11 +107,10 @@ export function pruneOffer(run: Prunable, awaiting: Awaiting | null) {
  * a run that worked on its base branch itself, what it would be decided on is gone.
  */
 function unmergedWarning(awaiting: Awaiting) {
-  const after = 'No branch is ever deleted, and none of its steps can be tried again, sent round or approved.';
-  if (awaiting.direct)
-    return `It worked on ${awaiting.branches[0] ?? 'its base branch'} itself and nobody has decided it: once pruned, the files you would read to decide it are gone. ${after}`;
+  const after = 'Branches stay; no step can run again.';
+  if (awaiting.direct) return `Undecided work on ${awaiting.branches[0] ?? 'its base branch'}: its files go for good. ${after}`;
   const branches = awaiting.branches.length ? awaiting.branches.join(', ') : `the run's branches`;
-  return `Its work was never merged: once pruned, ${branches} ${awaiting.branches.length > 1 ? 'are' : 'is'} the only copy of it. ${after}`;
+  return `Never merged: ${branches} ${awaiting.branches.length > 1 ? 'are' : 'is'} the only copy. ${after}`;
 }
 
 /**

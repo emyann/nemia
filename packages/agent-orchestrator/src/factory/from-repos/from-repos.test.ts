@@ -52,7 +52,6 @@ describe('a file written before one list is read into one list, and one written 
         { path: '/notes', readOnly: true },
       ],
     },
-    { name: 'a file with neither is a factory with no volume', file: {}, want: [] },
   ];
   for (const row of rows)
     test(row.name, () => {

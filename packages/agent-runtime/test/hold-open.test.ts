@@ -250,12 +250,11 @@ const board = () => {
   return { engine, sessions, tasks, write };
 };
 
-/** `fn` rejects with `InputRefused` or `FileRefused` and a message matching `pattern`, and `id`'s journal is as long as it was. */
-const refuses = async (b: ReturnType<typeof board>, id: string, fn: () => Promise<unknown>, pattern: RegExp) => {
+/** `fn` rejects with `InputRefused` for `reason`, and `id`'s journal is as long as it was. */
+const refuses = async (b: ReturnType<typeof board>, id: string, reason: string, fn: () => Promise<unknown>) => {
   const before = b.tasks.get(id)?.length ?? 0;
-  await assert.rejects(fn, (e: Error & { _tag?: string }) => {
-    assert.ok(e._tag === 'InputRefused' || e._tag === 'FileRefused', e.message);
-    assert.match(e.message, pattern);
+  await assert.rejects(fn, (e: Error & { _tag?: string; reason?: string }) => {
+    assert.deepEqual([e._tag, e.reason], ['InputRefused', reason]);
     return true;
   });
   assert.equal(b.tasks.get(id)?.length ?? 0, before, 'nothing journalled');
@@ -304,20 +303,20 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
       Runner.layer({ ...testOps(), refuses: (t) => (t.config?.budgetUsd !== undefined ? 'keeps no cap' : undefined) }),
     );
     const run = <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => Effect.runPromise(Effect.result(e).pipe(Effect.provide(layer)));
-    const refusedWith = async (e: Effect.Effect<unknown, unknown, Journal | Runner>, pattern: RegExp) => {
+    const refusedWith = async (e: Effect.Effect<unknown, unknown, Journal | Runner>, reason: string) => {
       const r = await run(e);
       assert.equal(r._tag, 'Failure');
       const err = (r as { failure: unknown }).failure;
       assert.ok(err instanceof InputRefused, String(err));
-      assert.match(err.message, pattern);
+      assert.equal(err.reason, reason);
     };
     const id = ((await run(file({ brief: 'b', cwd: '/r' }))) as { success: string }).success;
-    await refusedWith(answer(id, 'go on'), /^`t-.*` was not filed to be held open/);
-    await refusedWith(close(id), /^`t-.*` was not filed to be held open/);
-    await refusedWith(answer('t-nope', 'go on'), /^`t-nope` is not a task in this store/);
+    await refusedWith(answer(id, 'go on'), 'WrongState');
+    await refusedWith(close(id), 'WrongState');
+    await refusedWith(answer('t-nope', 'go on'), 'UnknownTask');
     const held = ((await run(file({ brief: 'b', cwd: '/r', holdOpen: true }))) as { success: string }).success;
-    await refusedWith(answer(held, ' '), /^`text` is empty/);
-    await refusedWith(answer(held, 'go on'), /has not started an attempt yet/);
+    await refusedWith(answer(held, ' '), 'BadArgument');
+    await refusedWith(answer(held, 'go on'), 'WrongState');
     const count = async (task: string) =>
       ((await run(Effect.flatMap(Journal, (j) => j.read(TaskId.read(task))))) as { success: Event[] }).success.length;
     assert.equal(await count(held), 1, 'nothing journalled');
@@ -330,65 +329,40 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
         ),
       ),
     );
-    await refusedWith(answer(unrecorded, 'go on'), /harness recorded no session for it/);
+    await refusedWith(answer(unrecorded, 'go on'), 'WrongState');
     assert.equal(await count(unrecorded), 4, 'nothing journalled');
     await run(Effect.flatMap(Journal, (j) => Effect.forEach(signedJournal(), (e) => j.append(TaskId.read(held), e))));
-    await refusedWith(answer(held, 'go on', { budgetUsd: 2 }), /^keeps no cap$/);
-    await refusedWith(answer(held, 'go on', { model: 'opus' }), /^`config\.model` cannot be given to one turn/);
-    await refusedWith(answer(held, 'go on', { budgetUsd: 0 }), /^`budgetUsd: 0` is not an amount of dollars/);
+    await refusedWith(answer(held, 'go on', { budgetUsd: 2 }), 'BadArgument');
+    await refusedWith(answer(held, 'go on', { model: 'opus' }), 'BadArgument');
+    await refusedWith(answer(held, 'go on', { budgetUsd: 0 }), 'BadArgument');
     assert.equal(await count(held), 4);
     assert.equal((await run(answer(held, 'go on')))._tag, 'Success');
     assert.equal(await count(held), 5);
   });
   const b = board();
-  const answering: Array<[string, () => Promise<unknown>, RegExp]> = [
-    ['empty words', () => Effect.runPromise(b.engine.answer('t-w', '')), /^`text` is empty\. Give the words/],
-    ['words that are only whitespace', () => Effect.runPromise(b.engine.answer('t-w', '  \n')), /^`text` is empty/],
+  const answering: Array<[string, () => Promise<unknown>]> = [
+    ['empty words', () => Effect.runPromise(b.engine.answer('t-w', ''))],
+    ['words that are only whitespace', () => Effect.runPromise(b.engine.answer('t-w', '  \n'))],
     ...[0, -1, Number.NaN, Infinity, '5' as unknown as number].map(
       (budgetUsd) =>
         [
           `a budget that is not dollars: ${String(budgetUsd)}`,
           () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { budgetUsd } })),
-          /^`budgetUsd: .*` is not an amount of dollars\. Give dollars above 0/,
-        ] satisfies [string, () => Promise<unknown>, RegExp],
+        ] satisfies [string, () => Promise<unknown>],
     ),
-    [
-      'a budget beside config',
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { budgetUsd: 1 } as never)),
-      /^`budgetUsd` is the harness's configuration: give it under `config`, as `answer\(id, text, \{ config: \{ budgetUsd: … \} \}\)`\.$/,
-    ],
-    [
-      "any other key of a turn's",
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { model: 'opus' } })),
-      /^`config\.model` cannot be given to one turn/,
-    ],
-    [
-      "a turn's configuration that is no object",
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: 'cheap' as never })),
-      /^`config: "cheap"` is not a turn's configuration/,
-    ],
+    ['a budget beside config', () => Effect.runPromise(b.engine.answer('t-w', 'go', { budgetUsd: 1 } as never))],
+    ["any other key of a turn's", () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { model: 'opus' } }))],
+    ["a turn's configuration that is no object", () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: 'cheap' as never }))],
   ];
-  for (const [name, fn, pattern] of answering)
+  for (const [name, fn] of answering)
     test(`answer refuses ${name}`, () => {
       b.write('t-w', signedJournal());
-      return refuses(b, 't-w', fn, pattern);
+      return refuses(b, 't-w', 'BadArgument', fn);
     });
-  const cases: Array<[string, Event[], Partial<Extract<Event, { kind: 'filed' }>>, RegExp, RegExp]> = [
-    [
-      't-plain',
-      signedJournal(),
-      { holdOpen: undefined },
-      /was not filed to be held open.*File it with `holdOpen: true` to answer it/,
-      /to close it/,
-    ],
-    ['t-new', [], {}, /has not started an attempt yet/, /has not started an attempt yet/],
-    [
-      't-running',
-      signedJournal().slice(0, 2),
-      {},
-      /attempt 1 is running\. `say` tells a running session something/,
-      /attempt 1 is running\. `stop` ends it now/,
-    ],
+  const cases: Array<[string, Event[], Partial<Extract<Event, { kind: 'filed' }>>]> = [
+    ['t-plain', signedJournal(), { holdOpen: undefined }],
+    ['t-new', [], {}],
+    ['t-running', signedJournal().slice(0, 2), {}],
     [
       't-between',
       [
@@ -404,61 +378,30 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
         },
       ],
       {},
-      /attempt 1 ended `failed`, and the task is between attempts/,
-      /between attempts/,
     ],
-    [
-      't-answered',
-      [...signedJournal(), { kind: 'input', at: new Date().toISOString(), text: 'go' }],
-      {},
-      /has been answered already/,
-      /has been answered already/,
-    ],
-    [
-      't-closed',
-      [...signedJournal(), { kind: 'closed', at: new Date().toISOString() }],
-      {},
-      /has been closed: the next pass settles it/,
-      /has been closed/,
-    ],
-    [
-      't-stopping',
-      [...signedJournal(), { kind: 'stop-requested', at: new Date().toISOString() }],
-      {},
-      /has been asked to stop/,
-      /has been asked to stop/,
-    ],
-    [
-      't-settled',
-      [...signedJournal(), { kind: 'settled', at: new Date().toISOString(), outcome: 'succeeded', note: 'closed' }],
-      {},
-      /has settled \(succeeded\)/,
-      /has settled/,
-    ],
+    ['t-answered', [...signedJournal(), { kind: 'input', at: new Date().toISOString(), text: 'go' }], {}],
+    ['t-closed', [...signedJournal(), { kind: 'closed', at: new Date().toISOString() }], {}],
+    ['t-stopping', [...signedJournal(), { kind: 'stop-requested', at: new Date().toISOString() }], {}],
+    ['t-settled', [...signedJournal(), { kind: 'settled', at: new Date().toISOString(), outcome: 'succeeded', note: 'closed' }], {}],
   ];
-  for (const [id, events, filed, answeringIt, closing] of cases) {
+  for (const [id, events, filed] of cases) {
     test(`answer and close refuse \`${id}\`, each saying what to do`, async () => {
       b.write(id, events, filed);
-      await refuses(b, id, () => Effect.runPromise(b.engine.answer(id, 'go')), new RegExp(`^\`${id}\`.*${answeringIt.source}`));
-      await refuses(b, id, () => Effect.runPromise(b.engine.close(id)), new RegExp(`^\`${id}\`.*${closing.source}`));
+      await refuses(b, id, 'WrongState', () => Effect.runPromise(b.engine.answer(id, 'go')));
+      await refuses(b, id, 'WrongState', () => Effect.runPromise(b.engine.close(id)));
     });
   }
   test('answer refuses a signed attempt whose harness recorded no session: no conversation to continue, and `close` closes it', async () => {
     const unrecorded = signedJournal().map((e) => (e.kind === 'ended' ? (({ nativeId: _, ...rest }) => rest)(e) : e)) as Event[];
     b.write('t-unrecorded', unrecorded);
-    await refuses(
-      b,
-      't-unrecorded',
-      () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')),
-      /attempt 1 ended, .*recorded no session for it.*`close` it/,
-    );
+    await refuses(b, 't-unrecorded', 'WrongState', () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')));
     assert.equal((await Effect.runPromise(b.engine.view('t-unrecorded'))).phase, 'input-required');
     await Effect.runPromise(b.engine.close('t-unrecorded'));
     assert.equal(b.tasks.get('t-unrecorded')!.at(-1)!.kind, 'closed');
   });
   test('answer and close refuse a task not in this store', async () => {
-    await refuses(b, 't-nope', () => Effect.runPromise(b.engine.answer('t-nope', 'go')), /^`t-nope` is not a task in this store/);
-    await refuses(b, 't-nope', () => Effect.runPromise(b.engine.close('t-nope')), /^`t-nope` is not a task in this store/);
+    await refuses(b, 't-nope', 'UnknownTask', () => Effect.runPromise(b.engine.answer('t-nope', 'go')));
+    await refuses(b, 't-nope', 'UnknownTask', () => Effect.runPromise(b.engine.close('t-nope')));
   });
   test('the control: the same board closes a task that waits', async () => {
     b.write('t-waits', signedJournal());

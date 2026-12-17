@@ -853,18 +853,28 @@ function writableNameRefusal(said: string, name: string, worked: readonly string
   const named = worked.filter((r) => path.basename(r) === name);
   if (!named.length) {
     const names = [...new Set(worked.map((r) => path.basename(r)))].sort().join(', ');
-    return `${said} names \`${name}\`, and no folder of the factory has that name — its folders are ${names}. Name one of them by its directory's name, or delete the name. Nothing was started.`;
+    return {
+      words: `${said} names \`${name}\`, and no folder of the factory has that name — its folders are ${names}. Name one of them by its directory's name, or delete the name. Nothing was started.`,
+      reason: 'FieldValueNotFound' as const,
+    };
   }
   if (named.length > 1)
-    return `${said} names \`${name}\`, and ${named.length} folders of the factory have that name: ${named.join(', ')}. A step names a folder only when one alone has its name: rename one of the folders, then file the factory again on its new path. Nothing was started.`;
+    return {
+      words: `${said} names \`${name}\`, and ${named.length} folders of the factory have that name: ${named.join(', ')}. A step names a folder only when one alone has its name: rename one of the folders, then file the factory again on its new path. Nothing was started.`,
+      reason: 'FieldValueDuplicate' as const,
+    };
   if (named[0] === own || mounts.some((m) => m.path === named[0])) return undefined;
-  return `${said} names \`${name}\`, and ${named[0]} is no directory now, so the run would not mount it. Start the run again once it is there, or delete the name. Nothing was started.`;
+  return {
+    words: `${said} names \`${name}\`, and ${named[0]} is no directory now, so the run would not mount it. Start the run again once it is there, or delete the name. Nothing was started.`,
+    reason: 'FieldValueInvalid' as const,
+  };
 }
 
 /**
  * Why a run of `workflow` in `factory` on the repository `repo` (none for a folder run), mounting `mounts` (`factoryMounts`, each a
  * directory now), cannot start, or undefined: a step's `writable:` names a folder by a name no folder of the factory has, or two have, or
- * one that is no directory at start (`writableNameRefusal`); or names any in a run started in no factory, which mounts none.
+ * one that is no directory at start (`writableNameRefusal`); or names any in a run started in no factory, which mounts none. Answered as
+ * its words and the cause's reason.
  * @param steps The workflow's steps, by their names and `writable:`.
  * @param workflow The workflow's folder name.
  * @param factory The factory, by its name and its volumes, or undefined for a run started in none.
@@ -883,10 +893,13 @@ export function writableRefusal(
   for (const step of steps.filter((s) => s.writable?.length)) {
     const said = writableSaid(workflow, step);
     if (!factory)
-      return `${said} names folders of the run's factory, and this run is started in none, so it mounts no folder. Start it in a factory — nemia start --factory <name> — or delete the line. Nothing was started.`;
+      return {
+        words: `${said} names folders of the run's factory, and this run is started in none, so it mounts no folder. Start it in a factory — nemia start --factory <name> — or delete the line. Nothing was started.`,
+        reason: 'FieldValueNotSupported' as const,
+      };
     for (const name of step.writable ?? []) {
-      const why = writableNameRefusal(said, name, worked, own, mounts);
-      if (why) return why;
+      const refusal = writableNameRefusal(said, name, worked, own, mounts);
+      if (refusal) return refusal;
     }
   }
   return undefined;

@@ -47,9 +47,10 @@ export type SkillPage = SkillRead & { text: string; version: string | null };
 
 /**
  * Where a write or a copy may go: the store's `skills/` or a repository's the store knows, or, with `anywhere`, any
- * `skills/`; and, for a copy, `over`, the version of the skill it replaces.
+ * `skills/`; for a copy, `over`, the version of the skill it replaces; and, under `dryRun`, every check is made and nothing is written.
+ * `base` is the folder of skills a change reads the skill from where the place holds none yet: the version is judged there.
  */
-export type SkillWhere = { readonly anywhere?: boolean; readonly over?: string };
+export type SkillWhere = { readonly anywhere?: boolean; readonly over?: string; readonly dryRun?: boolean; readonly base?: string };
 
 /**
  * A layer of the Skill door, as plain synchronous methods: the skills a workflow's agents are given, found where a start finds them
@@ -95,10 +96,15 @@ export type SkillDoorShape = {
 };
 
 /** A skill's name a write or a copy is given, as `SkillName.OnCreate` checks it. */
-const nameChecked = checked(SkillName.OnCreate, (name: unknown) => `the skill ${JSON.stringify(name)}`);
+const nameChecked = checked(SkillName.OnCreate, (name: unknown) => ({
+  words: `the skill ${JSON.stringify(name)}`,
+  kind: 'Skill',
+  ...(typeof name === 'string' ? { name } : {}),
+  field: 'metadata.name',
+}));
 
 /** The model's `Skill`, refused `Invalid` naming the invariant it breaks. */
-const skillChecked = checked(Skill, (skill: { name: string }) => `skills/${skill.name}`);
+const skillChecked = checked(Skill, (skill: { name: string }) => ({ words: `skills/${skill.name}`, kind: 'Skill', name: skill.name }));
 
 /**
  * The skill `name` as the model holds it, from a whole draft: each value as `renderSkill` writes it — its description trimmed, its
@@ -152,7 +158,7 @@ export function skillDoorOver(layer: SkillLayer) {
                 }),
               );
           }
-          const refused = definitionVersionRefusal('skill', name, 'write', yield* door.there(name, at), version);
+          const refused = definitionVersionRefusal('skill', name, 'write', yield* door.there(name, where?.base ?? at), version);
           if (refused !== null)
             return yield* Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Skill', name } }));
           return yield* door.write(name, named, version, at, where);
@@ -196,10 +202,32 @@ export function skillFiles(home: string) {
       there: (name, at) => skillThere(path.join(at, name)),
       write: (name, change, version, at, where) =>
         Effect.flatMap(knownIn(home), (known) =>
-          fromThrow(() => writeSkill(home, at, { ...change, name }, { version: version ?? null, anywhere: where?.anywhere, known })),
+          fromThrow(() =>
+            writeSkill(
+              home,
+              at,
+              { ...change, name },
+              {
+                version: version ?? null,
+                anywhere: where?.anywhere,
+                known,
+                ...(where?.dryRun === true && { dryRun: true }),
+                ...(where?.base !== undefined && { base: where.base }),
+              },
+            ),
+          ),
         ),
       copy: (name, from, to, where) =>
-        Effect.flatMap(knownIn(home), (known) => fromThrow(() => copySkill(home, from, to, name, { ...where, known }))),
+        Effect.flatMap(knownIn(home), (known) =>
+          fromThrow(() =>
+            copySkill(home, from, to, name, {
+              known,
+              ...(where?.anywhere !== undefined && { anywhere: where.anywhere }),
+              ...(where?.over !== undefined && { over: where.over }),
+              ...(where?.dryRun === true && { dryRun: true }),
+            }),
+          ),
+        ),
       remove: (name, at) => {
         const dir = path.join(at, name);
         fs.rmSync(dir, { recursive: true, force: true });

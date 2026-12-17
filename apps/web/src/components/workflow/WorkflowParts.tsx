@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { storeQuery } from '../../lib/api/store.ts';
 import { type WorkflowRow } from '../../lib/api/workflows.ts';
-import { FACTORY_WAY, fromWord, type ListPlace } from '../../lib/factories';
+import { fromWord, type ListPlace } from '../../lib/factories';
 import { repoName } from '../../lib/factory';
 import { container } from '../../lib/meaning';
 
@@ -31,16 +31,11 @@ export function YoursFolder() {
 
 /**
  * Why `workflow` has no builder, or nothing for one of yours that reads: the board writes only yours, and nothing into a checkout, nor,
- * read in the named factory `factory`, into a factory's folder — a factory's own tree changing the factory's way (`FACTORY_WAY`); and
- * the builder puts back the steps a folder reads as, so one of yours that does not read is fixed by hand first.
+ * read in the named factory `factory`, into a factory's folder — a factory's own workflow is written from its step's editor, so it has
+ * none to explain; and the builder puts back the steps a folder reads as, so one of yours that does not read is fixed by hand first.
  */
 export function NoBuilder({ workflow: { from, error }, factory }: { workflow: WorkflowRow; factory?: string }) {
-  if (from === 'factory')
-    return (
-      <p data-no-builder data-way="factory" className="text-body-small text-on-surface-variant">
-        No builder: {FACTORY_WAY}.
-      </p>
-    );
+  if (from === 'factory') return null;
   if (from === 'repo' && factory !== undefined)
     return (
       <p data-no-builder className="text-body-small text-on-surface-variant">

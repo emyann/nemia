@@ -147,14 +147,6 @@ const atItsGate = async (keys: Parameters<typeof planned>[0] = {}) => {
   return { run, ...b };
 };
 
-/** Refused as `tag`, exit 2, its words naming each of `facts`. */
-const refusedAs =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
-    return true;
-  };
 /**
  * Refused about the run `run`, by its `details` and not its words: the served object it names and each cause, a reason and the key it
  * is about (`steps[<name>]` for a step).
@@ -665,15 +657,12 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
     assert.ok(l.steps[0].note?.startsWith('approve it: '), l.steps[0].note);
   });
   s.test('REFUSED: `nemia approve` and `nemia retry --message` name the take-back of the ask, and leave it where it is', async () => {
-    const naming =
-      (...facts: string[]) =>
-      (err: Error & { exitCode?: number; _tag?: string }) => {
-        assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-        for (const fact of facts) assert.ok(err.message.includes(fact), err.message);
-        return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
-      };
-    await assert.rejects(runWith(b.e, approveRun(id, 'plan')), naming('at its gate', `nemia retry ${id} plan --off`, 'then approve it'));
-    await assert.rejects(runWith(b.e, retryRun(id, 'plan', { mode: 'continue', message: 'store it first' })), naming('awaiting approval'));
+    const naming = (err: Error & { exitCode?: number; _tag?: string }) => {
+      assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
+      return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
+    };
+    await assert.rejects(runWith(b.e, approveRun(id, 'plan')), naming);
+    await assert.rejects(runWith(b.e, retryRun(id, 'plan', { mode: 'continue', message: 'store it first' })), naming);
     assert.ok(askText(ROOT, id, 'retry-plan-2') !== undefined, 'left where it is, for a person to take back');
   });
   s.test('`nemia retry --off` takes the ask back, set aside with who and when, and the approval files what follows', async () => {
@@ -690,7 +679,6 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
       handled(RETRY, { runId: id, step: 'plan', off: true }, { e: b.e, env: ENV }),
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-        assert.ok(err.message.includes(`nemia retry ${id} plan`), err.message);
         return aboutRun(err, id, { reason: 'NotAsked', field: 'steps[plan]' });
       },
       'a second take-back finds nothing asked',
@@ -701,7 +689,6 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   s.test('REFUSED: handed on, a second approval says so, and offers no send-back that would be refused', async () => {
     await assert.rejects(runWith(b.e, approveRun(id, 'plan')), (err: Error & { exitCode?: number; _tag?: string }) => {
       assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-      assert.ok(!err.message.includes('nemia retry'), err.message);
       return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
     });
   });
@@ -749,33 +736,35 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
   };
   const fromCard = (name: string, gates?: string[]) =>
     runPlaced(startFromInbox({ name, callerRepo: repo, isolate: false, ...(gates ? { gates } : {}) }));
-  for (const [row, refusing, tag, facts] of [
+  for (const [row, refusing, tag, reason, field] of [
     [
       'a --gate naming a step the workflow does not have, naming its steps',
       () => starting('plan', 'desing'),
       'Invalid',
-      ['--gate desing', 'no step "desing"', 'plan, implement, review'],
+      'FieldValueInvalid',
+      'payload.gates',
     ],
-    ['a --gate given twice', () => starting('plan', 'plan'), 'Invalid', ['--gate plan', 'twice', 'one --gate']],
-    ['the CLI: --gate with no step', () => typed('--gate'), 'Invalid', ['--gate takes the step']],
-    ['the CLI: --gate followed by a flag', () => typed('--gate', '--no-worktree'), 'Invalid', ['--gate takes the step']],
-    ['the CLI: --gate naming no step', () => typed('--gate', 'reveiw'), 'Invalid', ['--gate reveiw', 'no step "reveiw"']],
+    ['a --gate given twice', () => starting('plan', 'plan'), 'Invalid', 'FieldValueInvalid', 'payload.gates'],
+    ['the CLI: --gate with no step', () => typed('--gate'), 'Invalid', 'FieldValueInvalid'],
+    ['the CLI: --gate followed by a flag', () => typed('--gate', '--no-worktree'), 'Invalid', 'FieldValueInvalid'],
+    ['the CLI: --gate naming no step', () => typed('--gate', 'reveiw'), 'Invalid', 'FieldValueInvalid', 'payload.gates'],
     [
       "a card's `gate:` naming no step, in the card's words",
       () => fromCard(card('plan-the-flag-e5f6', 'desing')),
       'Invalid',
-      ['plan-the-flag-e5f6.md: `gate: desing`', 'no step "desing"', 'plan, implement, review', 'Correct the line, or delete it'],
+      'FieldValueInvalid',
     ],
     [
       'a card started with a --gate naming no step',
       () => fromCard(card('plan-the-flag-g7h8', 'plan'), ['desing']),
       'Invalid',
-      ['--gate desing', 'no step "desing"'],
+      'FieldValueInvalid',
+      'payload.gates',
     ],
-  ] as Array<[string, () => Promise<unknown>, 'Invalid', string[]]>) {
+  ] as Array<[string, () => Promise<unknown>, 'Invalid', reason?: string, field?: string]>) {
     test(`REFUSED ${row}, no run written`, async () => {
       const before = runsWritten();
-      await assert.rejects(refusing(), refusedAs(tag, ...facts));
+      await assert.rejects(refusing(), refusedFor(tag, reason, { field }));
       assert.equal(runsWritten(), before);
     });
   }
@@ -789,43 +778,32 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   beforeAll(async () => {
     gate = await heldAtGate();
   });
-  for (const [row, step, words, tag, facts] of [
-    [
-      'a step not gated, naming the gate there is',
-      'implement',
-      undefined,
-      'Conflict',
-      () => ['implement has no gate', `${gate.id} is gated at plan`],
-    ],
-    [
-      'a step the run does not have, naming its steps',
-      'desing',
-      undefined,
-      'Conflict',
-      () => [`${gate.id} has no step "desing"`, 'plan, implement, review'],
-    ],
-    ['empty words', 'plan', '', 'Conflict', () => ['--message is empty']],
-  ] as Array<[string, string, string | undefined, 'NotFound' | 'Conflict' | 'Invalid', () => string[]]>) {
+  for (const [row, step, words, tag, reason, field] of [
+    ['a step not gated, naming the gate there is', 'implement', undefined, 'Conflict', 'NotWaiting', 'steps[implement]'],
+    ['a step the run does not have, naming its steps', 'desing', undefined, 'Conflict', 'FieldValueNotFound', 'steps[desing]'],
+    ['empty words', 'plan', '', 'Conflict', 'FieldValueRequired', 'payload.message'],
+  ] as Array<[string, string, string | undefined, 'NotFound' | 'Conflict' | 'Invalid', reason?: string, field?: string]>) {
     test(`REFUSED ${row}`, async () => {
-      await assert.rejects(runWith(gate.e, approveRun(gate.id, step, words)), refusedAs(tag, ...facts()));
+      await assert.rejects(runWith(gate.e, approveRun(gate.id, step, words)), refusedFor(tag, reason, { field }));
       assert.deepEqual(asksOf(gate.id), []);
     });
   }
-  for (const [row, given, facts] of [
-    ['a budget of no dollars', [{ step: 'review', usd: 0 }], ['review', '--budget <step>=<amount>']],
-    ['a budget for the gate itself', [{ step: 'plan', usd: 5 }], ['"plan"', 'implement, review']],
-    ['a budget for a step the run does not have', [{ step: 'nosuch', usd: 5 }], ['"nosuch"']],
+  for (const [row, given, reason, field] of [
+    ['a budget of no dollars', [{ step: 'review', usd: 0 }], 'FieldValueInvalid', 'payload.budgets'],
+    ['a budget for the gate itself', [{ step: 'plan', usd: 5 }], 'FieldValueInvalid', 'payload.budgets'],
+    ['a budget for a step the run does not have', [{ step: 'nosuch', usd: 5 }], 'FieldValueInvalid', 'payload.budgets'],
     [
       'two budgets for one step',
       [
         { step: 'implement', usd: 5 },
         { step: 'implement', usd: 6 },
       ],
-      ['implement', 'two'],
+      'FieldValueInvalid',
+      'payload.budgets',
     ],
-  ] as Array<[string, Array<{ step: string; usd: number }>, string[]]>) {
+  ] as Array<[string, Array<{ step: string; usd: number }>, reason?: string, field?: string]>) {
     test(`REFUSED ${row}, Invalid`, async () => {
-      await assert.rejects(runWith(gate.e, approveRun(gate.id, 'plan', undefined, given)), refusedAs('Invalid', ...facts));
+      await assert.rejects(runWith(gate.e, approveRun(gate.id, 'plan', undefined, given)), refusedFor('Invalid', reason, { field }));
       assert.deepEqual(asksOf(gate.id), []);
     });
   }
@@ -833,21 +811,18 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     for (const typed of ['review=0', 'review', '=5', 'review=five'])
       await assert.rejects(
         stage.main(['approve', gate.id, 'plan', '--budget', typed], gate.e),
-        refusedAs('Invalid', '--budget <step>=<amount>'),
+        refusedFor('Invalid', 'FieldValueInvalid', { field: 'payload.budgets' }),
       );
     assert.deepEqual(asksOf(gate.id), []);
   });
   test('REFUSED a run not there', async () => {
-    await assert.rejects(
-      runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')),
-      refusedAs('NotFound', 'no such run: no-such-run-zz9z', 'nemia get runs'),
-    );
+    await assert.rejects(runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')), refusedFor('NotFound', undefined));
   });
   test('REFUSED a step not signed off yet: still running', async () => {
     const running = await heldAtGate('working');
     await assert.rejects(
       runWith(running.e, approveRun(running.id, 'plan')),
-      refusedAs('Conflict', 'plan has not signed off yet', 'still running', 'approve it then'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }),
     );
     assert.deepEqual(asksOf(running.id), []);
   });
@@ -855,7 +830,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     await runWith(gate.e, approveRun(gate.id, 'plan', 'yes'));
     await assert.rejects(
       runWith(gate.e, approveRun(gate.id, 'plan', 'yes, again')),
-      refusedAs('Conflict', 'try 1 of plan is already approved', 'with words', 'on the next tick'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }),
     );
     assert.equal(JSON.parse(askText(ROOT, gate.id, 'approve-plan-1') ?? '').message, 'yes');
   });
@@ -864,7 +839,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     await runWith(sentBack.e, retryRun(sentBack.id, 'plan', { mode: 'continue', message: 'store it first' }));
     await assert.rejects(
       runWith(sentBack.e, approveRun(sentBack.id, 'plan')),
-      refusedAs('Conflict', 'try 2 of plan is already asked for', '(--continue, at ', 'an approval of try 1'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }),
     );
     assert.deepEqual(asksOf(sentBack.id), ['retry-plan-2']);
   });
@@ -880,16 +855,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   test("REFUSED a file at the approval's name that is not one: named, with how to clear it, never read as approved", async () => {
     const stray = await heldAtGate();
     plantAsk(ROOT, stray.id, 'approve-plan-1', 'yes please');
-    await assert.rejects(
-      runWith(stray.e, approveRun(stray.id, 'plan')),
-      refusedAs(
-        'Conflict',
-        'try 1 of plan cannot be approved',
-        'approve-plan-1 is already there',
-        `nemia approve ${stray.id} plan --off`,
-        'then approve again',
-      ),
-    );
+    await assert.rejects(runWith(stray.e, approveRun(stray.id, 'plan')), refusedFor('Conflict', 'NotWaiting', { field: 'steps[plan]' }));
     const back = await handled(APPROVE, { runId: stray.id, step: 'plan', off: true }, { e: stray.e, env: ENV });
     assert.deepEqual(
       [back.stray, back.loop, typeof back.takenBack?.at],
@@ -908,23 +874,15 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
 
 describe('`nemia approve` as typed, REFUSED before it reads a run', () => {
   const typed = (...flags: string[]) => stage.main(['approve', 'no-such-run-zz9z', 'plan', ...flags]);
-  for (const [row, flags, facts] of [
-    [
-      'a flag it does not take',
-      ['--mesage', 'yes'],
-      ['nemia approve does not take --mesage', '--answer <n>=<letter>', '--message "<words>"'],
-    ],
-    ['--message with no words', ['--message'], ['--message takes the words', 'quoted']],
-    [
-      '--message= empty',
-      ['--message='],
-      ['--message is empty', 'nemia approve no-such-run-zz9z plan --message "<words>"', 'or leave --message out'],
-    ],
-    ['--message twice', ['--message', 'a', '--message', 'b'], ['nemia approve takes --message once']],
-    ['a word it does not take', ['yes'], ['nemia approve does not take yes']],
-  ] as Array<[string, string[], string[]]>) {
+  for (const [row, flags, reason, field] of [
+    ['a flag it does not take', ['--mesage', 'yes'], 'FieldValueNotSupported'],
+    ['--message with no words', ['--message'], 'FieldValueInvalid'],
+    ['--message= empty', ['--message='], undefined],
+    ['--message twice', ['--message', 'a', '--message', 'b'], 'FieldValueInvalid'],
+    ['a word it does not take', ['yes'], 'FieldValueNotSupported'],
+  ] as Array<[string, string[], reason?: string, field?: string]>) {
     test(`REFUSED ${row}`, async () => {
-      await assert.rejects(typed(...flags), refusedAs('Invalid', ...facts));
+      await assert.rejects(typed(...flags), refusedFor('Invalid', reason, { field }));
     });
   }
 });

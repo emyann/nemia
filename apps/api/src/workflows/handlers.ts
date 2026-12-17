@@ -1,28 +1,30 @@
 /**
  * The workflows group's handlers (`objects`' `Api`): a namespace's workflows as objects. `default` is the person's library, and the
- * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's first (origin
- * `factory`) in one made from a template.
+ * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's first
+ * (origin `factory`) in one made from a template.
  *
- * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed` (served.ts), and
- * only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires), into the object
- * (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works out of it — the
- * folder's markdown as written (`sources`), the settings its page declares, the steps resolved in graph order, each with the output it
- * signs off with, the typed graph (`inputGraphOf`), and its revision, which a run started on it pins.
+ * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed`
+ * (served.ts), and only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires),
+ * into the object (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works
+ * out of it — the folder's markdown as written (`sources`), the settings its page declares, the steps resolved in graph order, each
+ * with the output it signs off with, the typed graph (`inputGraphOf`), and its revision, which a run started on it pins.
  *
- * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that attach
- * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way: made with its steps
- * (the builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
+ * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that
+ * attach it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way — but
+ * a replace of a factory's own workflow there, which is saved as a proposal its caller approves in one call (`workflowSaved`,
+ * `saveProgram`); a builtin's or the person's is written at the library, a checkout's in its repository: made with its steps (the
+ * builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
  * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs`
- * and `body` written into WORKFLOW.md as given, a part left out kept
- * (`workflowPageOf`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
- * the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory attaches it. The builder's
- * refusal of a step is an `Invalid` naming the steps (`steps`).
+ * and `body` written into WORKFLOW.md as given, a part left out kept (`workflowPageOf`, which a proposal's apply writes by too); —
+ * a stale one is a 409 — and removed at the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory
+ * attaches it. The builder's refusal of a step is an `Invalid` naming the steps (`steps`).
  *
- * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that
- * name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's agents.
+ * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of
+ * that name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's
+ * agents.
  */
 import path from 'node:path';
-import { Result, Schema } from 'effect';
+import { Predicate, Result, Schema } from 'effect';
 import {
   definitionRevisionsNow,
   factoryDraftIn,
@@ -37,12 +39,16 @@ import {
   workflowPageOf,
   type FolderLoaded,
   workflowTable,
+  saveApprovedFor,
+  saveProgram,
+  workflowStepsWritten,
 } from 'agent-orchestrator';
 import { BUILTIN_WORKFLOWS } from 'agent-orchestrator';
 import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orchestrator/workflow';
 import {
   Api,
   API_VERSION,
+  DEFAULT_NAMESPACE,
   Invalid,
   NotFound,
   type DefinitionFiles,
@@ -159,6 +165,7 @@ const specAt = (dir: string) => {
     read = workflowSpecAt(dir);
   } catch (err) {
     if (err instanceof WorkflowError || (err instanceof Error && err.name.startsWith('YAML'))) return { nodes: [] };
+    if (Predicate.isError(err) && 'code' in err && err.code === 'ENOENT') return { nodes: [] };
     throw err;
   }
   const spec = Schema.decodeUnknownResult(WorkflowSpec)(read);
@@ -168,7 +175,8 @@ const specAt = (dir: string) => {
 /**
  * A folder sent as its files (`POST /api/workflows/read`), judged by the package's reader on the request's repository and yours, and
  * answered as a GET of the same folder answers its spec, as its files hold it (`workflowSpecOf`): its name and its spec, writing nothing.
- * On a request that reads no repository (the default factory with no `?repo=`), its steps' agents and skills are looked for in yours alone:
+ * On a request that reads no repository (the default factory with no `?repo=`), its steps' agents and skills are looked for in
+ * yours alone:
  * a read names no repository it needs. Read for a factory (`?factory=`), as a run of it there reads it (`factoryDraftIn`): each step the
  * factory hires an agent into read as if its file named that agent, and a templated factory's agents looked for in its tree. Refused
  * `Invalid` without a name, and as the reader refuses.
@@ -405,6 +413,90 @@ async function previewed(
 }
 
 /**
+ * A factory's own workflow `name` saved from `payload`: the change filed as a proposal and approved by the caller in one call
+ * (`saveProgram`), which judges it whole before it writes anything — each step file as the library's write checks it, the
+ * `metadata.resourceVersion` it was read at (a stale one is a Conflict), the caller's approval — and answers the workflow as it
+ * is now, its
+ * `status.savedAs` naming the applied proposal. `schemas` are folded into `spec.files`, the folder's other files whole, so a file neither
+ * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow with its steps as the save
+ * would leave them.
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param namespace The factory the workflow is in.
+ * @param name The workflow's name.
+ * @param payload The write: the version read, the spec and the schemas pasted.
+ * @param dryRun Whether to judge only.
+ */
+async function workflowSaved(s: Served, namespace: string, name: string, payload: WorkflowWrite, dryRun: boolean) {
+  const route = `PUT /api/namespaces/${namespace}/workflows/${name}`;
+  const given = payload.metadata?.resourceVersion;
+  if (given === undefined)
+    throw new Invalid({
+      message: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not saved over: ${SHAPE}.`,
+      details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
+    });
+  const schemas = schemasOf(payload.schemas, route, SHAPE);
+  if ('reason' in schemas) throw readerRefused(schemas);
+  const files = filesOf(payload.spec.files, schemas, route);
+  const dir = treeWorkflowsHeld(s, 'factory').find((held) => held.name === name)?.item.dir ?? '';
+  const whole =
+    files === undefined && schemas.length === 0
+      ? undefined
+      : [
+          ...(files ??
+            keepsFilesOf(
+              dir,
+              schemas.map((f) => f.file),
+            )),
+          ...schemas.map((f) => ({ path: f.file, text: f.text })),
+        ];
+  const spec = { ...payload.spec, ...(whole !== undefined && { files: whole }) };
+  const body = {
+    objects: [{ kind: 'Workflow', verb: 'update', metadata: { name, resourceVersion: given }, spec }],
+    title: `Save ${name}`,
+  };
+  const saved = await s.inRequest(saveProgram(s.caller, namespace, body, { home: s.home }, dryRun));
+  const one = await workflowAt(s, namespace, name, 'factory');
+  if (dryRun) {
+    const nodes = await s.inRequest(workflowStepsWritten({ home: s.home }, namespace, name, spec, false));
+    return nodes === undefined ? one : ({ ...one, spec: { ...one.spec, nodes } } satisfies Workflow as Workflow);
+  }
+  return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Workflow as Workflow;
+}
+
+/**
+ * The workflow `name` a namespace serves, and, where it is a factory's own, whether the caller's save of it would be approved by
+ * the caller
+ * (`status.savesApproved`, from `saveApprovedFor`, the approval a save is judged by), so a client offers Propose only where
+ * another approves.
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param namespace The namespace the request names.
+ * @param name The workflow's name.
+ * @param asked The origin asked for, or undefined for the one the name resolves to.
+ */
+async function workflowGot(s: Served, namespace: string, name: string, asked: Origin | undefined) {
+  const one = await workflowAt(s, namespace, name, asked);
+  if (one.status.origin !== 'factory') return one;
+  const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, name, { home: s.home }));
+  return { ...one, status: { ...one.status, savesApproved } } satisfies Workflow as Workflow;
+}
+
+/**
+ * A write sent to the namespace's workflow: refused naming its way (`writeGoes`) unless it replaces a factory's own, which is saved
+ * (`workflowSaved`).
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param namespace The namespace the write was sent to.
+ * @param name The workflow's name.
+ * @param payload The write.
+ * @param dryRun Whether to judge only.
+ */
+async function workflowReplaced(s: Served, namespace: string, name: string, payload: WorkflowWrite, dryRun: boolean) {
+  const there = thereOf(heldIn(s), name);
+  if (namespace === DEFAULT_NAMESPACE) namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'replace', there);
+  writeGoes({ kind: 'Workflow', name }, 'factory', 'replace', there);
+  return workflowSaved(s, namespace, name, payload, dryRun);
+}
+
+/**
  * How many workflows the namespace's list answers: the count `GET /api/namespaces/:namespace/workflows` makes of them.
  * @param s What the request is served with.
  * @param namespace The namespace the workflows are in.
@@ -427,7 +519,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       ),
     )
     .handle('get', ({ params: { namespace, name }, query }) =>
-      answeredWriteIn(namespace, (s) => workflowAt(s, namespace, name, originIn(s, query.origin))),
+      answeredWriteIn(namespace, (s) => workflowGot(s, namespace, name, originIn(s, query.origin))),
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
@@ -439,10 +531,8 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
         );
       }),
     )
-    .handle('replace', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'replace', thereOf(heldIn(s), name));
-      }),
+    .handle('replace', ({ params: { namespace, name }, payload, query }) =>
+      answeredWriteIn(namespace, (s) => workflowReplaced(s, namespace, name, payload, query.dryRun === 'All')),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {

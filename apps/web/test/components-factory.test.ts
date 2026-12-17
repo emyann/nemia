@@ -95,7 +95,7 @@ test('REFUSED: the start of a card that names no factory draws no start form bef
 test("a factory's Proposals page lists its rows, what waits first; a read that fails says what to do by its kind, never a dev command", async () => {
   const { FactoryProposals } = await import('../src/components/factory/FactoryProposals.tsx');
   const { proposalsQuery } = await import('../src/lib/api/proposals.ts');
-  const { ReadRefusal, UnreadAnswer } = await import('../src/lib/api/read.ts');
+  const { ReadRefusal, UnreadAnswer, troubleOf } = await import('../src/lib/api/read.ts');
   const drawn = (seed: (client: InstanceType<typeof QueryClient>) => void) => {
     const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     seed(client);
@@ -138,7 +138,7 @@ test("a factory's Proposals page lists its rows, what waits first; a read that f
   ] as const) {
     const line = failed(error);
     assert.match(line, new RegExp(`data-read-trouble="${kind}"`), error.name);
-    assert.ok(line.includes(error.message), error.name);
+    assert.ok(line.includes(troubleOf(error).words.replaceAll("'", '&#x27;')), error.name);
     assert.ok(!line.includes('npm run'), error.name);
   }
 });

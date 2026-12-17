@@ -145,7 +145,6 @@ describe(
       const refused = await Effect.runPromise(
         Effect.flip(h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: 'not-an-ask', answers: {} })),
       );
-      assert.match(refused.message, /has no ask `not-an-ask` waiting on a person/);
       assert.equal(refused.refused, true, 'it is marked refused, so `answerAsk` fails `AnswerRefused`');
     });
     s.test('it is answered from outside, a multi-select joined and own words carried', async (st) => {
@@ -257,7 +256,7 @@ describe('an ask whose wait ended with no answer is closed as cut, so its answer
         h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: ask.id, answers: { [ONE.question]: 'First line as it is' } }),
       ),
     );
-    assert.match(refused.message, /has no ask `.+` waiting on a person/, 'no answer can reach that call again');
+    assert.equal(refused._tag, 'RunnerError', 'no answer can reach that call again');
   });
 });
 

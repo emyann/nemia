@@ -33,6 +33,7 @@ import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { story } from '../../test/story.ts';
 import { decisionOf } from '../../test/screens.ts';
@@ -161,16 +162,12 @@ const judgedInbox = async (memo = informerMemo()) =>
     }),
   );
 
-/**
- * Refused by kind and exit 2, its message naming each of `named` — the command, flag or field its fix names, and the card or path it is
- * about — never its sentence, which is nobody's to check. Read off the message, never `String(err)`, which starts with `Error: `.
- */
-const refusedWith =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...named: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
+/** Refused by kind and exit 2, with exactly these `details`: the served object it is about, never its words. */
+const refusedAs =
+  (tag: 'NotFound' | 'Conflict', details: object) => (err: Error & { exitCode?: number; _tag?: string; details?: object }) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
-    for (const n of named) assert.ok(err.message.includes(n), `${n} is not named in: ${err.message}`);
+    assert.deepEqual(err.details, details);
     return true;
   };
 /** Refused with exactly these `details`: the served object it is about and what made it. */
@@ -333,11 +330,10 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       assert.equal(card.factory, 'shop');
       assert.equal(cardAt(file), '---\nfactory: shop\n---\nBuild the page\n');
       const idea = '---\nfactory: nemia\nworkflow: build\n---\nShip it\n';
-      await assert.rejects(added({ idea, factory: 'shop' }), (err: Error & { _tag?: string }) => {
-        assert.equal(err._tag, 'Invalid');
-        assert.ok(err.message.includes('/api/namespaces/nemia/cards'), err.message);
-        return true;
-      });
+      await assert.rejects(
+        added({ idea, factory: 'shop' }),
+        refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.namespace' }),
+      );
       await assert.rejects(added({ idea }), (err: Error & { _tag?: string }) => err._tag === 'Invalid', 'nor in default');
       assert.deepEqual(inInbox(), [path.basename(file)], 'nothing filed');
     },
@@ -393,8 +389,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       );
       const before = runsWritten();
       const holding = { kind: 'Card', name: card.name, users: [id] };
-      await assert.rejects(main(['start', file], noEngine()), refusedWith('Conflict'));
-      await assert.rejects(main(['start', file], noEngine()), detailed(holding));
+      await assert.rejects(main(['start', file], noEngine()), refusedAs('Conflict', holding));
       await assert.rejects(async () => await runPlaced(startFromInbox({ name: card.name, callerRepo: repo })), detailed(holding));
       await assert.rejects(verb('inbox', 'queue', card.name), detailed(holding));
       assert.equal(runsWritten(), before, 'a card is started once');
@@ -544,58 +539,67 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
   const waits = path.join(dir, 'd.md');
   const withRepo = path.join(dir, 'with-repo.md');
   const byPath = path.join(dir, 'by-path.md');
-  const adds: Record<string, [() => unknown, ...named: string[]]> = {
-    'an empty idea': [() => add(''), 'the idea has nothing in it', 'nemia inbox add "<idea>"'],
-    'an idea of spaces': [() => add('   '), 'the idea has nothing in it', 'nemia inbox add "<idea>"'],
-    "an empty file's text": [() => added({ idea: fs.readFileSync(empty, 'utf8') }), 'the idea has nothing in it'],
+  const adds: Record<string, [() => unknown, ReturnType<typeof refusedFor>]> = {
+    'an empty idea': [() => add(''), refusedFor('Invalid', 'FieldValueRequired')],
+    'an idea of spaces': [() => add('   '), refusedFor('Invalid', 'FieldValueRequired')],
+    "an empty file's text": [() => added({ idea: fs.readFileSync(empty, 'utf8') }), refusedFor('Invalid', 'FieldValueRequired')],
     'a file whose card names a card twice in its `after:`': [
       () => added({ idea: fs.readFileSync(waits, 'utf8') }),
-      '`after: b-1x2y, b-1x2y`',
-      'names b-1x2y twice',
+      refusedFor('Invalid', 'FieldValueDuplicate', { field: 'after' }),
     ],
     'an --after naming a card twice, to addToInbox': [
       () => addToInbox({ text: 'an idea', after: ['b-1x2y', 'b-1x2y'] }),
-      'names b-1x2y twice',
+      refusedFor('Invalid', 'FieldValueDuplicate', { field: 'after' }),
     ],
-    "an --after that is no card's name, to addToInbox": [() => addToInbox({ text: 'an idea', after: ['../up'] }), '`after: ../up`'],
-    'a repo given, to addToInbox': [() => addToInbox({ text: 'an idea', repo: ROOT }), ROOT, 'nemia edit factories/<factory>'],
+    "an --after that is no card's name, to addToInbox": [
+      () => addToInbox({ text: 'an idea', after: ['../up'] }),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'after' }),
+    ],
+    'a repo given, to addToInbox': [
+      () => addToInbox({ text: 'an idea', repo: ROOT }),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', field: 'spec.repo' }),
+    ],
     'a file whose frontmatter says repo:': [
       () => added({ idea: fs.readFileSync(withRepo, 'utf8') }),
-      `\`repo: ${ROOT}\``,
-      'nemia edit factories/<factory>',
+      refusedFor('Invalid', 'FieldValueNotSupported', { field: 'repo' }),
     ],
-    '--workflow given as a path': [() => add('an idea', '--workflow', './flows/dev'), './flows/dev', 'Nothing was filed.'],
-    'a file whose workflow: is a path': [() => added({ idea: fs.readFileSync(byPath, 'utf8') }), '../workflows/dev', 'Nothing was filed.'],
-    'a workflow its factory does not attach, naming the attach': [
+    '--workflow given as a path': [
+      () => add('an idea', '--workflow', './flows/dev'),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'workflow' }),
+    ],
+    'a file whose workflow: is a path': [
+      () => added({ idea: fs.readFileSync(byPath, 'utf8') }),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'workflow' }),
+    ],
+    'a workflow its factory does not attach': [
       () => add('an idea', '--factory', 'f', '--workflow', 'ui'),
-      'nemia edit factories/f',
-      'Nothing was filed.',
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', field: 'spec.workflow' }),
     ],
     "a factory that is not a factory's name, to addToInbox": [
       () => addToInbox({ text: 'an idea', factory: 'Pipao' }),
-      '`factory: Pipao`',
-      'pipao, say',
-      'nemia get factories',
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'factory' }),
     ],
   };
-  for (const [name, [refused, ...named]] of Object.entries(adds))
+  for (const [name, [refused, refusal]] of Object.entries(adds))
     test(`nemia inbox add: ${name}`, async () => {
-      await assert.rejects(async () => await refused(), refusedWith('Invalid', ...named));
+      await assert.rejects(async () => await refused(), refusal);
       assert.deepEqual(inInbox(), [], 'nothing filed');
     });
-  const rms: Record<string, [() => unknown, ...named: string[]]> = {
-    '.hidden': [() => rm('.hidden'), "`.hidden` is not a card's name", 'hidden file'],
-    'a path under runs/, to dropFromInbox': [() => dropFromInbox('../runs/r-outside'), "`../runs/r-outside` is not a card's name"],
+  const rms: Record<string, [() => unknown, name: string]> = {
+    '.hidden': [() => rm('.hidden'), '.hidden'],
+    'a path under runs/, to dropFromInbox': [() => dropFromInbox('../runs/r-outside'), '../runs/r-outside'],
   };
-  for (const name of ['../runs/r-outside.json', '../runs/r-outside', 'sub/card', '..'])
-    rms[name] = [() => rm(name), `\`${name}\` is not a card's name`, 'no slash', 'the name nemia get cards lists'];
-  for (const [name, [refused, ...named]] of Object.entries(rms))
+  for (const name of ['../runs/r-outside.json', '../runs/r-outside', 'sub/card', '..']) rms[name] = [() => rm(name), name];
+  for (const [name, [refused, card]] of Object.entries(rms))
     test(`nemia delete cards/<name>: ${name}`, async () => {
       if (!file) {
         ({ file } = addToInbox({ text: 'Stay where you are' }));
         writeRecord('r-outside');
       }
-      await assert.rejects(async () => await refused(), refusedWith('Invalid', ...named));
+      await assert.rejects(
+        async () => await refused(),
+        refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name: card, field: 'metadata.name' }),
+      );
       assert.ok(runText(ROOT, 'r-outside') !== undefined, 'the record outside the inbox is still there');
       assert.ok(held(file), 'and so is the card');
     });
@@ -613,7 +617,6 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
   let loose!: ReturnType<typeof addToInbox>;
   let nope!: ReturnType<typeof addToInbox>;
   let sourced!: ReturnType<typeof addToInbox>;
-  let cards!: string[];
   beforeAll(async () => {
     emptyInbox();
     repo = aRepoWith('dev', 'ui');
@@ -623,7 +626,6 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     nope = addToInbox({ text: 'Store the flag', workflow: 'nope' });
     writeRecord('source-a1');
     sourced = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
-    cards = [...[kept, other, loose, nope, sourced].map((c) => c.card.name), 'hand-written-a1b2'].sort();
     fs.mkdirSync(INBOX, { recursive: true });
     fs.writeFileSync(
       path.join(INBOX, 'hand-written-a1b2.md'),
@@ -646,118 +648,71 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     }
   };
   const fromInbox = (opts: Parameters<typeof startFromInbox>[0]) => runPlaced(startFromInbox(opts));
-  const rows: Record<string, () => [() => unknown, 'NotFound' | 'Invalid', ...named: string[]]> = {
-    'a card not there, naming those there are': () => [
-      () => starting(path.join(INBOX, 'cache-the-view.md')),
-      'NotFound',
-      'no card cache-the-view in',
-      `Its cards are: ${cards.join(', ')}.`,
-      'nemia start <name>',
-      'nemia inbox add "<idea>"',
-    ],
+  const gone = (name: string) => refusedAs('NotFound', { kind: 'Card', name });
+  const notName = (name: string) => refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name, field: 'metadata.name' });
+  const rows: Record<string, () => [() => unknown, (err: never) => boolean]> = {
+    'a card not there': () => [() => starting(path.join(INBOX, 'cache-the-view.md')), gone('cache-the-view')],
     'a name with no card, typed without its .md, never started as a run asked to do its own path': () => [
       () => starting(path.join(INBOX, 'cache-the-views')),
-      'NotFound',
-      'no card cache-the-views in',
-      `Its cards are: ${cards.join(', ')}.`,
+      gone('cache-the-views'),
     ],
     'a file in the inbox that is not a card, not read as a brief': () => [
       () => starting(path.join(INBOX, 'notes.txt'), '--workflows', 'dev'),
-      'NotFound',
-      'no card notes.txt in',
+      gone('notes.txt'),
     ],
     'a card in a folder inside the inbox': () => [
       () => starting(path.join(INBOX, 'drafts', 'idea.md'), '--workflows', 'dev'),
-      'Invalid',
-      "`drafts/idea` is not a card's name",
-      'no slash',
+      notName('drafts/idea'),
     ],
-    'a name that leaves the inbox': () => [
-      () => fromInbox({ name: '../runs/x', callerRepo: repo }),
-      'Invalid',
-      "`../runs/x` is not a card's name",
-      'no slash',
-    ],
-    'a name with a slash': () => [() => fromInbox({ name: 'a/b', callerRepo: repo }), 'Invalid', "`a/b` is not a card's name"],
-    'no name': () => [() => fromInbox({ name: '', callerRepo: repo }), 'Invalid', 'this name is empty', 'nemia get cards lists'],
+    'a name that leaves the inbox': () => [() => fromInbox({ name: '../runs/x', callerRepo: repo }), notName('../runs/x')],
+    'a name with a slash': () => [() => fromInbox({ name: 'a/b', callerRepo: repo }), notName('a/b')],
+    'no name': () => [() => fromInbox({ name: '', callerRepo: repo }), notName('')],
     'no workflow from the card or the flag, naming those the repository has': () => [
       () => starting(kept.file),
-      'Invalid',
-      `${kept.card.file}: no workflow`,
-      `${path.join(repo, 'workflows')} offers: dev, ui.`,
-      `nemia start ${kept.card.name} --workflows dev`,
-      '`workflow: dev`',
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'workflow' }),
     ],
     'no workflow, on a repository that has none': () => [
       () => fromInbox({ name: loose.card.name, callerRepo: fs.mkdtempSync(path.join(ROOT, 'bare-')) }),
-      'Invalid',
-      `${loose.card.file}: no workflow`,
-      'offers none',
-      `nemia start ${loose.card.name} --workflows <name>`,
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'workflow' }),
     ],
     'a workflow given as a path': () => [
       () => starting(kept.file, '--workflows', path.join(repo, 'workflows', 'dev')),
-      'Invalid',
-      `--workflows ${path.join(repo, 'workflows', 'dev')}`,
-      'Nothing was started.',
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name: kept.card.name, field: 'spec.workflow' }),
     ],
     '--repo, the card naming its factory and workflow, never a repository': () => [
       () => starting(other.file, '--repo', repo),
-      'Invalid',
-      'does not take --repo',
-      'nemia edit factories/<factory>',
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: other.card.name, field: 'query.repo' }),
     ],
-    "the card's workflow does not load": () => [
-      () => starting(nope.file),
-      'Invalid',
-      `${nope.card.file}: \`workflow: nope\``,
-      `no workflow folder at ${path.join(INBOX, 'nope')},`,
-      `named nope in ${path.join(repo, 'workflows')}.`,
-      'workflows are: dev, ui',
-    ],
+    "the card's workflow does not load": () => [() => starting(nope.file), refusedFor('Invalid', 'FieldValueInvalid')],
     "the flag's workflow does not load": () => [
       () => starting(kept.file, '--workflows', 'nope'),
-      'Invalid',
-      'no workflow folder at ',
-      `named nope in ${path.join(repo, 'workflows')}.`,
-      'workflows are: dev, ui',
+      refusedFor('Invalid', 'FieldValueInvalid'),
     ],
     'a card that does not read: `after:` naming a card twice': () => [
       () => starting(path.join(INBOX, 'hand-written-a1b2.md')),
-      'Invalid',
-      'hand-written-a1b2.md: `after:',
-      `names ${kept.card.name} twice`,
+      refusedFor('Invalid', 'FieldValueDuplicate', { field: 'after' }),
     ],
     'a blank brief, to startFromInbox': () => [
       () => fromInbox({ name: kept.card.name, workflow: 'dev', brief: '  \n', callerRepo: repo }),
-      'Invalid',
-      `${kept.card.file}: the brief`,
-      'is empty',
-      'Give what the run is asked to do',
-      'leave it out',
+      refusedFor('Invalid', 'FieldValueRequired'),
     ],
     '--brief twice': () => [
       () => starting(kept.file, '--workflows', 'dev', '--brief', 'x', '--brief', 'y'),
-      'Invalid',
-      'nemia start takes --brief once',
+      refusedFor('Invalid', 'FieldValueInvalid'),
     ],
     'an --after start() refuses': () => [
       () => starting(kept.file, '--workflows', 'dev', '--after', 'no-such-run-zz99'),
-      'Invalid',
-      '--after no-such-run-zz99',
-      'nemia get runs',
+      refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Run', name: 'no-such-run-zz99', field: 'payload.after' }),
     ],
     'a `from:` run also waited on': () => [
       () => fromInbox({ name: sourced.card.name, workflow: 'dev', callerRepo: repo, after: ['source-a1'] }),
-      'Invalid',
-      'from: source-a1',
-      '--after source-a1',
+      refusedFor('Invalid', 'FieldValueDuplicate', { field: 'spec.from' }),
     ],
   };
   for (const [name, later] of Object.entries(rows))
     test(name, async () => {
-      const [refused, tag, ...named] = later();
-      await assert.rejects(async () => await refused(), refusedWith(tag, ...named));
+      const [refused, refusal] = later();
+      await assert.rejects(async () => await refused(), refusal);
       assert.equal(runsWritten(), before, 'no run written');
       assert.deepEqual(inbox(), there, 'every card still in the inbox');
     });
@@ -931,16 +886,12 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
   test('a malformed selector', () =>
     assert.throws(
       () => atRoot(selectorsIn({ selector: ['team==core=x'] }) as Effect.Effect<unknown, unknown>),
-      refusedWith('Invalid', '-l'),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'query.selector' }),
     ));
   test('a reserved key', () => {
     assert.throws(
       () => addToInbox({ text: 'Cache the views', workflow: 'dev', labels: ['reason=x'] }),
-      refusedWith('Invalid', '--label', 'reason'),
-    );
-    assert.throws(
-      () => addToInbox({ text: 'Cache the views', workflow: 'dev', labels: ['reason=x'] }),
-      detailed({ kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.labels' }),
     );
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
@@ -950,8 +901,7 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
     await assert.rejects(verb('inbox', 'queue', 'queued-a1b2'), detailed({ kind: 'Card', name: 'queued-a1b2' }));
   });
   test('a queue of a card that is not there is NotFound, naming the card', async () => {
-    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), refusedWith('NotFound'));
-    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), detailed({ kind: 'Card', name: 'no-such-card-k2q9' }));
+    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), refusedAs('NotFound', { kind: 'Card', name: 'no-such-card-k2q9' }));
   });
 });
 
@@ -964,12 +914,12 @@ test('REFUSED: a card filed with a label its factory does not take, nothing file
 
   assert.throws(
     () => addToInbox({ text: 'Store it', factory: 'lv', labels: ['work=store'] }),
-    refusedWith('Invalid', 'work=store', 'feature'),
+    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'lv', field: 'labels' }),
   );
   assert.equal(cards(), 0, 'nothing filed');
   assert.throws(
     () => addToInbox({ text: '---\nlabels:\n  work: store\n---\nStore it\n', factory: 'lv' }),
-    refusedWith('Invalid', 'work=store'),
+    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'lv', field: 'labels' }),
     "the text's own labels: are given too",
   );
   assert.equal(cards(), 0, 'nothing filed');
@@ -998,7 +948,7 @@ test('REFUSED: a card filed with a label its factory does not take, nothing file
   const before = cards();
   assert.throws(
     () => addToInbox({ text: `---\nfrom: ${parent.id}\n---\nFrom a run\n`, factory: 'lv' }),
-    refusedWith('Invalid', 'work=store'),
+    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'lv', field: 'labels' }),
     'a label its from: run hands down is judged, a new card having none that stands',
   );
   assert.equal(cards(), before, 'nothing filed');

@@ -622,10 +622,10 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(faceOf(presenceOf(up, false, 0, [])), 'idle');
   });
   test('the composer invites what where she is asks for, and offers the stop while she answers', () => {
-    assert.equal(composerWords(UP), 'Tell Nemia what to do, or ask');
-    assert.equal(composerWords({ ...UP, answering: true }), 'She is answering. Write the next one, or stop her');
-    assert.equal(composerWords({ ...UP, down: true }), 'Write now; she reads it when she is up');
-    assert.equal(composerWords({ ...UP, resting: true }), 'Write to her; your message wakes her');
+    assert.equal(composerWords(UP), 'Ask Nemia');
+    assert.equal(composerWords({ ...UP, answering: true }), 'Write the next one, or stop her');
+    assert.equal(composerWords({ ...UP, down: true }), 'Write now; she reads it later');
+    assert.equal(composerWords({ ...UP, resting: true }), 'Write to wake her');
     assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }), 'Resting', 'her header says she rests, never down');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true, cannotStart: 'x' }), 'Stuck', 'her header says she is stuck');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true }), 'Down', 'down with no reason given is not stuck');
@@ -638,7 +638,7 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     );
     assert.equal(composerWords({ ...UP, asksWaiting: 1 }, true), 'Or answer in your own words', 'a question of hers waits on them');
     assert.equal(composerWords({ ...UP, answering: true }, true), 'Or answer in your own words', 'her turn is held by the question');
-    assert.equal(composerWords({ ...UP, down: true }, true), 'Write now; she reads it when she is up', 'no session holds the question');
+    assert.equal(composerWords({ ...UP, down: true }, true), 'Write now; she reads it later', 'no session holds the question');
   });
   test("the composer's button is the stop while she answers, and the send every other time", () => {
     assert.equal(composerButton({ ...UP, answering: true }), 'stop');

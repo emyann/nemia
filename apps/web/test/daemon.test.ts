@@ -61,21 +61,15 @@ describe('daemonSentence and daemonWords: what is said of the daemon, kind by ki
     assert.equal(said(held({ passedAt: at(12), lastHeardAt: at(0.1) })), null);
   });
   test('no daemon has held the store: nothing ticks, and the api the board names starts one', () => {
-    assert.equal(
-      said(free('none')),
-      'Nothing ticks this store, so no run moves: no daemon has held it. Start one with npm start in apps/api.',
-    );
+    assert.equal(said(free('none')), 'Not ticking: no daemon yet. Start one with npm start in apps/api.');
   });
   test('a daemon.json that does not read: nothing is known to tick, and the next daemon takes it over', () => {
-    assert.equal(
-      said(free('unreadable')),
-      'Nothing ticks this store, so no run moves: its daemon.json does not read as a daemon’s. Start one with npm start in apps/api — it takes the store over.',
-    );
+    assert.equal(said(free('unreadable')), 'Not ticking: daemon.json unreadable. Start one with npm start in apps/api (it takes over).');
   });
   test('REFUSED: a daemon that stopped is said by its kind, the api or a nemia up, with when', () => {
     assert.equal(
       said(held({ kind: 'stopped', ticking: false, stoppedAt: at(12), lastHeardAt: at(12) })),
-      'Nothing ticks this store, so no run moves: the nemia up of pid 4242 stopped 12 minutes ago. Start one with npm start in apps/api.',
+      'Not ticking: the nemia up of pid 4242 stopped 12 minutes ago. Start one with npm start in apps/api.',
     );
     assert.match(
       said(held({ kind: 'stopped', by: 'api', url: 'http://127.0.0.1:8787', ticking: false, stoppedAt: at(12) }))!,
@@ -90,13 +84,13 @@ describe('daemonSentence and daemonWords: what is said of the daemon, kind by ki
   test('REFUSED: a daemon whose process is gone is said, with when it was last heard from', () => {
     assert.equal(
       said(held({ kind: 'gone', by: 'api', ticking: false, identity: 'gone', lastHeardAt: at(3) })),
-      'Nothing ticks this store, so no run moves: the api of pid 4242 is gone, last heard from 3 minutes ago. Start one with npm start in apps/api.',
+      'Not ticking: the api of pid 4242 is gone, last heard 3 minutes ago. Start one with npm start in apps/api.',
     );
   });
   test('REFUSED: a daemon alive but silent past its stale mark is said as stalled, and the next daemon takes it over', () => {
     assert.equal(
       said(held({ kind: 'stalled', ticking: false, passedAt: at(20), lastHeardAt: at(20) })),
-      'Nothing ticks this store, so no run moves: the nemia up of pid 4242 is alive but silent, last heard from 20 minutes ago. Start one with npm start in apps/api — it takes the store over.',
+      'Not ticking: the nemia up of pid 4242 is silent, last heard 20 minutes ago. Start one with npm start in apps/api (it takes over).',
     );
   });
   test("the command is the api's own start, its own part, for the page to set as code", () => {

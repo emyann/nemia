@@ -14,6 +14,7 @@ import { staged, story } from './story.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { told } from './typed.ts';
+import { refusedFor } from './assessed.ts';
 
 const ROOT = scratch('wf-factory-nodes-');
 const ENV: Record<string, string | undefined> = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1' };
@@ -43,12 +44,7 @@ describe('a workflow node whose workflow the factory does not offer refuses the 
   const start = () => stage.runPlaced(startRun({ brief: 'hand it on', repo, workflowDir: courier, isolate: false, factory: 'acme' }));
   s.test('REFUSED: the node names a workflow the factory has not attached, the node and the attach named, no run written', async () => {
     const before = runsWritten();
-    await assert.rejects(start, (err: Error & { _tag?: string; exitCode?: number }) => {
-      assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-      assert.ok(err.message.includes('hand-on'), err.message);
-      assert.ok(err.message.includes('nemia edit factories/acme'), err.message);
-      return true;
-    });
+    await assert.rejects(start, refusedFor('Invalid', 'Unoffered', { kind: 'Workflow', name: 'courier', field: 'steps[hand-on]' }));
     assert.deepEqual(runsWritten(), before, 'no run written');
   });
 });

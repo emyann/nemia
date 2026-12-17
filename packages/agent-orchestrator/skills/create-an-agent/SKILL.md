@@ -62,8 +62,9 @@ claude:
 ## Its instructions
 
 The body is its instructions, appended to Claude Code's own prompt (`harnessPrompt: keep`; `no-coding` drops the harness's coding section,
-`replace` puts the instructions in its place). Keep them generic and short: who it is, what it is accountable for, what it never does, how
-it ends a turn, what its closeout holds. The procedure belongs in a skill, and a rule the machinery holds (a fence, a gate) needs no
+`replace` puts the instructions in its place). Keep them generic: who it is, what it is accountable for, the method it follows on every
+try, what it never does, how it ends a turn, what its closeout holds. A procedure only some tries need, or one several roles share,
+belongs in a skill, and a rule the machinery holds (a fence, a gate) needs no
 sentence. A resumed session keeps the body it started with: an edit reaches the next run, never one in flight.
 
 ## The five layers

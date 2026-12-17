@@ -31,7 +31,7 @@ import { refusalLines, type Pass } from '../tick/tick.verb.ts';
 import { freshWorkingSet, workingSetGiven } from '../tick/working-set.verb.ts';
 import { runController } from '../controller/run.verb.ts';
 import { beat, ceilings, heldServes, heldUrl, passed, releaseStore, stillHeld, takeStore, type TakenStore } from './daemon.store.ts';
-import { Invalid } from '../refusal/refusal.ts';
+import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { takenFromLine, type HolderKind } from './daemon.ts';
 import { subscriptionController } from '../controller/subscription.verb.ts';
 import { DAEMON_STARTED, startedLine } from '../feed/index.ts';
@@ -354,6 +354,7 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
   if (why === undefined) return undefined;
   return new Invalid({
     message: `${why} The daemon would file every session under WF_MEMORY_LIMIT=${memory}, and each would be refused its start: unset WF_MEMORY_LIMIT${parent === undefined ? '' : ' and WF_CGROUP_PARENT'} to start without a limit, or start the daemon where systemd's user manager runs.`,
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'env.WF_MEMORY_LIMIT' }] },
   });
 };
 
@@ -442,7 +443,9 @@ const skillListsKept = Effect.gen(function* () {
 const stillOwned = (home: string, held: TakenStore['held'], holder: HolderKind) =>
   Effect.suspend(() => {
     const by = stillHeld(home, held);
-    return by ? Effect.fail(new Error(takenFromLine(by, home, holder))) : Effect.void;
+    return by
+      ? Effect.fail(new Conflict({ message: takenFromLine(by, home, holder), details: { causes: [{ reason: 'StoreHeld' }] } }))
+      : Effect.void;
   });
 
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
-import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness } from './database-schema.ts';
+import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness, unsaid } from './database-schema.ts';
 
 /** A migration that runs `statement`. */
 const running = (statement: string) =>
@@ -46,13 +46,15 @@ test('REFUSED: a hand edit of the document', () => {
 test('REFUSED: a new table with no sentence', async () => {
   const more = { ...KEYSPACE_MIGRATIONS, '0099_extra': running('CREATE TABLE extra (id INTEGER PRIMARY KEY)') };
   const schema = await Effect.runPromise(databaseSchema(more));
-  assert.throws(() => schemaDocument(schema), /TABLE_ABOUT[\s\S]*extra/);
+  assert.deepEqual(unsaid(schema), { missing: ['extra'], gone: [] });
+  assert.throws(() => schemaDocument(schema));
 });
 
 test('REFUSED: a sentence for a table that is gone', async () => {
   const schema = await Effect.runPromise(databaseSchema());
   const without = { ...schema, tables: schema.tables.filter((t) => t.name !== 'files') };
-  assert.throws(() => schemaDocument(without), /TABLE_ABOUT[\s\S]*files/);
+  assert.deepEqual(unsaid(without), { missing: [], gone: ['files'] });
+  assert.throws(() => schemaDocument(without));
 });
 
 test('an integer primary key is not null, and an autoincrement one says so', async () => {

@@ -7,17 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { refusedFor } from '../../test/assessed.ts';
 import { TRY_STEP, triesDir, tryDir, writeTryFolder } from './try.store.ts';
 
-/** What `fn` was refused with, by its message; empty when it was not. */
-function refusal(fn: () => unknown) {
-  try {
-    fn();
-  } catch (err) {
-    return (err as Error).message;
-  }
-  return '';
-}
+const linked = refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Agent', name: 'scribe' });
 
 test("a try's folder is tries/<agent> in the store, its one step file try.md, written and answered", () => {
   const home = scratch('wf-try-');
@@ -48,20 +41,9 @@ test("REFUSED, nothing written through: a tries/, a try's folder or a step file 
   fs.mkdirSync(path.join(linkedFile, 'tries', 'scribe'), { recursive: true });
   fs.writeFileSync(path.join(away, 'elsewhere.md'), 'Not a try.\n');
   fs.symlinkSync(path.join(away, 'elsewhere.md'), path.join(linkedFile, 'tries', 'scribe', 'try.md'));
-  const said = (at: string) => `${at} is a link, and a try's folder is written by the store: make it a folder of its own, or remove it.`;
-  assert.equal(
-    refusal(() => writeTryFolder('scribe', 'Try it.\n', linkedTries)),
-    said(path.join(linkedTries, 'tries')),
-  );
-  assert.equal(
-    refusal(() => writeTryFolder('scribe', 'Try it.\n', linkedDir)),
-    said(path.join(linkedDir, 'tries', 'scribe')),
-  );
-  const file = path.join(linkedFile, 'tries', 'scribe', 'try.md');
-  assert.equal(
-    refusal(() => writeTryFolder('scribe', 'Try it.\n', linkedFile)),
-    said(file),
-  );
+  assert.throws(() => writeTryFolder('scribe', 'Try it.\n', linkedTries), linked);
+  assert.throws(() => writeTryFolder('scribe', 'Try it.\n', linkedDir), linked);
+  assert.throws(() => writeTryFolder('scribe', 'Try it.\n', linkedFile), linked);
   assert.deepEqual(fs.readdirSync(away), ['elsewhere.md'], 'nothing is written where a link points');
   assert.equal(fs.readFileSync(path.join(away, 'elsewhere.md'), 'utf8'), 'Not a try.\n');
 });

@@ -85,10 +85,12 @@ export const unapprovedOf: UnapprovedOf = (stories, dark, light, canaries) => ({
  * What an approval of the candidates does.
  * @param named The pictures the review named, each from its closeout's candidate path.
  * @param held The pictures the tree holds a candidate of.
+ * @param inPlace The pictures with no candidate left whose approved picture already holds what their candidate held.
  */
-export const approvalOf: ApprovalOf = (named, held) => {
-  const unknown = named.filter((one) => !held.includes(one));
+export const approvalOf: ApprovalOf = (named, held, inPlace) => {
+  const unknown = named.filter((one) => !held.includes(one) && !inPlace.includes(one));
+  const settled = named.filter((one) => !held.includes(one) && inPlace.includes(one));
   const unnamed = held.filter((one) => !named.includes(one));
   const approved = unknown.length === 0 && unnamed.length === 0;
-  return { kind: approved ? 'approve' : 'refused', move: approved ? held : [], unknown, unnamed };
+  return { kind: approved ? 'approve' : 'refused', move: approved ? held : [], unknown, settled, unnamed };
 };

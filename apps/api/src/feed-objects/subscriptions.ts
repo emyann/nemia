@@ -11,7 +11,8 @@
  *   end. A name that names no file is a 400
  *   before anything is read; a task never filed on the store's engine a 404 (`NotFound`); one not long-lived, a selector the feed's
  *   grammar refuses, minutes not above zero and an `agent` that is no name a 422 (`Invalid`), in the package's words; a name Nemia's
- *   own or a task settled a 409 (`Conflict`). Its 201 is `{ name, subscription }`, as written.
+ *   own or a task settled a 409 (`Conflict`), and a name taken a 409 with the reason `AlreadyExists`. Its 201 is
+ *   `{ name, subscription }`, as written. `?dryRun=All` runs every one of those checks and writes nothing, answering the same.
  * - `DELETE /api/subscriptions/:name` — the subscription taken away, its file removed; it reads no body. None by that name is a 404
  *   (`NotFound`). Its 200 is `{ name }`.
  */
@@ -52,10 +53,10 @@ export const subscriptionsHandlers = readsBounded(Api, 'subscriptions', (handler
       ),
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(subscriptionObject(name))))
-    .handle('put', ({ params: { name }, payload }) =>
+    .handle('put', ({ params: { name }, payload, query }) =>
       Effect.andThen(
         misnamed(name),
-        answeredWrite((s) => s.inRequest(SUBSCRIBE.handler({ ...payload, name }))),
+        answeredWrite((s) => s.inRequest(SUBSCRIBE.handler({ ...payload, name, ...(query.dryRun === 'All' ? { dryRun: true } : {}) }))),
       ),
     )
     .handle('unsubscribe', ({ params: { name } }) =>

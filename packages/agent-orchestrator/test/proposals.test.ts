@@ -68,13 +68,11 @@ const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
     _tag: string;
     exitCode?: number;
     reason?: string;
-    message?: string;
     details?: StatusDetails;
   };
   return {
     _tag: err._tag,
     exitCode: err.exitCode,
-    message: err.message,
     details: err.details,
     reason: err.reason ?? err.details?.causes?.[0]?.reason,
   };
@@ -694,18 +692,15 @@ test("a status move alone leaves a Factory proposal fresh: its version is its ge
   assert.equal((await run(approveProgram(OWNER, 'moving', proposed.metadata.name, PLACE))).status.phase, 'applied');
 });
 
-test('REFUSED as it is written: a workflow the Workflow door refuses leaves the proposal failed, naming nothing written, and the tree as it was', async () => {
+test('REFUSED as it is filed: a workflow the Workflow door refuses is Invalid at once, no proposal filed and the tree as it was', async () => {
   const tree = factory('failing');
   const was = planIn(tree);
   const object = await devChanged('failing', 'x\n');
   const spec = object.spec;
   const placeless = { ...object, spec: { ...spec, nodes: spec.nodes.map((st) => ({ ...st, keys: { budget: 5 } })) } };
-  const p = await run(proposeProgram(OWNER, 'failing', { title: 'A change', objects: [placeless] }, PLACE));
-  const after = await run(approveProgram(OWNER, 'failing', p.metadata.name, PLACE));
-  assert.equal(after.status.phase, 'failed');
-  assert.deepEqual(after.status.written, []);
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'failing', { title: 'A change', objects: [placeless] }, PLACE)))._tag, 'Invalid');
+  assert.deepEqual(await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.list('failing'))), []);
   assert.equal(planIn(tree), was);
-  assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed(undefined))), [], 'no pass applies a failed proposal again');
 });
 
 test('a run-end proposal stays approved while its run goes or sits failed, applies on the pass after it succeeds, and is dropped once its run is called off', async () => {
@@ -1109,15 +1104,38 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const lined: ProposedObject = { ...settings, spec: { costLines: { build: 80 } } };
   const costLines = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [lined] }, PLACE));
   assert.equal(costLines._tag, 'Invalid');
-  assert.ok(costLines.message?.includes('nemia edit factories/'), costLines.message);
+  assert.deepEqual(costLines.details, {
+    kind: 'Proposal',
+    causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects[Factory/refuse]' }],
+  });
   const shapeless: ProposedObject = { ...object, spec: { nodes: 'none' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [shapeless] }, PLACE)))._tag, 'Invalid');
   for (const apart of [{ readme: '# dev\n' }, { description: 'one\ntwo' }]) {
     const resolved: ProposedObject = { ...object, spec: { ...(object.spec as object), ...apart } };
     const refused = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [resolved] }, PLACE));
     assert.equal(refused._tag, 'Invalid', `a Workflow's spec with ${Object.keys(apart).join()}, which its page does not take so`);
-    assert.ok(refused.message?.includes('WORKFLOW.md') || refused.message?.includes('nemia explain workflows'), refused.message);
+    assert.deepEqual(refused.details, {
+      kind: 'Proposal',
+      causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects[Workflow/dev]' }],
+    });
   }
+  const brokenStep: ProposedObject = {
+    ...object,
+    spec: {
+      ...(object.spec as { nodes: { name: string; keys: Record<string, unknown> }[] }),
+      nodes: (object.spec as { nodes: { name: string; keys: Record<string, unknown> }[] }).nodes.map((n) => ({
+        ...n,
+        keys: { ...n.keys, bogus: 1 },
+      })),
+    },
+  };
+  const checked = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [brokenStep] }, PLACE));
+  assert.deepEqual(
+    [checked._tag, checked.reason],
+    ['Invalid', 'FieldValueNotSupported'],
+    'a step that does not check is refused when filed',
+  );
+  assert.deepEqual(await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.list('refuse'))), [], 'and nothing is filed');
   const moved: ProposedObject = { ...object, metadata: { ...object.metadata, resourceVersion: 'not-it' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [moved] }, PLACE)))._tag, 'Conflict');
   assert.equal((await refusalOf(proposeProgram(OWNER, 'default', { title: 'A change', objects: [object] }, PLACE)))._tag, 'Invalid');
@@ -1126,7 +1144,10 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     proposeProgram(OWNER, 'plain', { title: 'A change', objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
   );
   assert.equal(untemplated._tag, 'Invalid', 'a factory made from no template has no tree a proposal writes');
-  assert.doesNotMatch(String(untemplated.message), /nemia propose yours/, 'it names no command that is not there');
+  assert.deepEqual(untemplated.details, {
+    kind: 'Proposal',
+    causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }],
+  });
   assert.equal(
     await run(applyProgram('refuse', 'no-such-1', PLACE, () => Effect.succeed(undefined))),
     undefined,

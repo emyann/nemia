@@ -13,7 +13,7 @@ import { root } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { Api, type ApiGetName, READS, readsUnbounded, TABLE_ACCEPT } from 'objects';
+import { type Status, Api, type ApiGetName, READS, readsUnbounded, TABLE_ACCEPT } from 'objects';
 import { app } from '../src/app.ts';
 import { BOARD_ROUTE } from '../src/board/board.ts';
 import { MOUNT } from '../src/objects/index.ts';
@@ -61,9 +61,12 @@ const filled = (path: string) => path.replace(/:[A-Za-z]+/g, 'nothing-here');
 /** The query an endpoint is asked with, by its path, where its default would hold the request open: a long poll's bound, cut to 1ms. */
 const ASKED: Readonly<Record<string, string>> = { '/api/feed/wait': '?for=1ms' };
 
-/** Whether `body` is the api's 404 for a path no route serves (`noRoute`), by the words it says that in. */
-const saysNoRoute = (body: unknown) =>
-  typeof body === 'object' && body !== null && 'message' in body && String(body.message).includes('is no route of this api');
+/** Whether `body` is the api's 404 for a path no route serves (`noRoute`), by the cause it carries: a path not found. */
+const saysNoRoute = (body: unknown) => {
+  const status = body as Status | null;
+  const cause = status?.details?.causes?.[0];
+  return status?.reason === 'NotFound' && cause?.reason === 'FieldValueNotFound' && cause.field === 'path';
+};
 
 test('every endpoint of the Api is served by the mount: neither the 404 for no route nor a 500 with no words', async () => {
   assert.ok(ENDPOINTS.length >= 100, `${ENDPOINTS.length} endpoints read off the Api`);

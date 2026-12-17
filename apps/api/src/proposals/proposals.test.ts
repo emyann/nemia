@@ -327,7 +327,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
 describe("a Workflow proposed as the namespace serves it reports the access of its fence keys alone, its agents' denies and hire never read as a change", () => {
   const accessOf = async (change: (step: ServedStep) => ServedStep) => {
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await fencedChanged(change)] });
-    assert.equal(res.status, 201);
+    assert.equal(res.status, 201, await res.clone().text());
     const proposal = (await res.json()) as Proposal;
     return { access: proposal.status.changes.map((c) => c.access), widens: proposal.status.widens };
   };
@@ -340,9 +340,9 @@ describe("a Workflow proposed as the namespace serves it reports the access of i
       widens: false,
     });
   });
-  test("a step's allow added: widens", async () => {
-    const added = (s: ServedStep) => (s.name === 'design' ? { ...s, keys: { ...s.keys, allowedTools: ['Bash(npm test)'] } } : s);
-    assert.deepEqual(await accessOf(added), { access: ['widens'], widens: true });
+  test("a step's own deny taken off: widens", async () => {
+    const taken = (s: ServedStep) => (s.name === 'design' ? { ...s, keys: { ...s.keys, disallowedTools: [] } } : s);
+    assert.deepEqual(await accessOf(taken), { access: ['widens'], widens: true });
   });
 });
 
@@ -447,10 +447,32 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
-    assert.ok(((await res.json()) as { message: string }).message.includes('nemia get workflows dev'), 'the fix names the read');
+    assert.deepEqual(((await res.json()) as { reason: string; details?: unknown }).details, {
+      kind: 'Workflow',
+      name: 'dev',
+      causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+    });
   } finally {
     fs.writeFileSync(plan, was);
   }
+});
+
+test('a proposal asked with ?dryRun=All is judged whole and files nothing: 201 with the proposal, 422 for a step file with a problem, and the list stays empty', async () => {
+  const before = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  const object = await devChanged('Plan it again.');
+  const dry = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [object] });
+  assert.equal(dry.status, 201);
+  assert.equal(((await dry.json()) as Proposal).kind, 'Proposal');
+  const broken = {
+    ...object,
+    spec: { ...object.spec, nodes: object.spec.nodes.map((s) => ({ name: s.name, file: '---\nkind: step\nnoSuchKey: 1\n---\nPlan.\n' })) },
+  };
+  const refused = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [broken] });
+  assert.equal(refused.status, 422);
+  const causes = ((await refused.json()) as { details?: { causes?: unknown[] } }).details?.causes ?? [];
+  assert.ok(causes.length > 0, 'one cause for each problem');
+  const after = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  assert.equal(after, before, 'a dry run files nothing');
 });
 
 test("roles and their bindings are the person's: written, read, listed and removed by them, refused a session's token 403, and Nemia's built-in roles read-only", async () => {

@@ -27,14 +27,12 @@ test('REFUSED: a place that cannot be listed, naming the folder and what to chec
   fs.chmodSync(dir, 0o000);
   t.onTestFinished(() => fs.chmodSync(dir, 0o700));
   if (process.getuid?.() === 0) return t.skip('root lists any folder');
-  let message = '';
+  let caught: unknown;
   try {
     foldersIn(dir);
   } catch (err) {
-    assert.ok(err instanceof Error, String(err));
-    message = err.message;
+    caught = err;
   }
-  assert.ok(message.includes('EACCES'), message);
-  assert.ok(message.endsWith('Check its permissions.'), message);
-  assert.ok(message.startsWith(`${dir} could not be listed`), message);
+  assert.ok(caught instanceof Error, String(caught));
+  assert.equal((caught.cause as NodeJS.ErrnoException).code, 'EACCES');
 });

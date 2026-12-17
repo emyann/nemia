@@ -96,12 +96,12 @@ const serverObject = (
 
 /**
  * The library's server `name` recorded in the user library from `write`, a header sent as the mask keeping the value held, refused
- * `Invalid` as a factory's server write is.
+ * `Invalid` as a factory's server write is. With `dryRun` nothing is recorded, and the answer is the record as it would be stored.
  * @param home The store's root.
  * @param name The server's name.
  * @param write The server's write as it was sent.
  */
-export function libraryServerWritten(home: string, name: string, write: McpServerWrite) {
+export function libraryServerWritten(home: string, name: string, write: McpServerWrite, { dryRun = false }: { dryRun?: boolean } = {}) {
   const bad = serverNameRefusal(name) ?? writeRefusal(write);
   if (bad !== undefined) throw new Invalid({ message: bad, details: { kind: 'McpServer', name } });
   const { type, ...rest } = write;
@@ -109,8 +109,34 @@ export function libraryServerWritten(home: string, name: string, write: McpServe
   const refused = factoryServerRefusal(server);
   if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was recorded.`, details: { kind: 'McpServer', name } });
   const mine = libraryServers(home);
-  writeLibraryServers(home, { ...mine, [name]: headersKept(server, mine[name]) });
+  const kept = headersKept(server, mine[name]);
+  if (!dryRun) writeLibraryServers(home, { ...mine, [name]: kept });
+  return kept;
 }
+
+/**
+ * The user library's server `name` as an object, from the record a write would store (`libraryServerWritten` under `dryRun`), with the
+ * factories that add it as they stand: what a read after the write would answer, with nothing read back.
+ * @param home The store's root.
+ * @param name The server's name.
+ * @param server The record the write would store.
+ */
+export const libraryServerPreviewed = Effect.fn('libraryServerPreviewed')(function* (
+  home: string,
+  name: string,
+  server: ReturnType<typeof libraryServerWritten>,
+) {
+  const catalogs = yield* (yield* CatalogDoor).catalogs.list();
+  return yield* serverObject(
+    home,
+    name,
+    specOf(server),
+    'user',
+    recordedAt(home, DEFAULT_NAMESPACE),
+    yield* atRevisions('McpServer', home),
+    installedOf(home, name, server, catalogs),
+  );
+});
 
 /**
  * A page of the library's MCP servers (`McpServerList`), cut by the list's query as every list is (`objectsListed`).

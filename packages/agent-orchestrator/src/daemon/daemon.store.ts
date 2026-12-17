@@ -415,7 +415,11 @@ export function takeStore(
   for (let tries = 0; ; tries++) {
     const replaced = daemonStanding(home, now);
     const holder = holderAgainst(replaced, process.pid);
-    if (holder) throw new Conflict({ message: holdRefusal(holder, by === 'api' ? 'api' : 'up', home, now.at) });
+    if (holder)
+      throw new Conflict({
+        message: holdRefusal(holder, by === 'api' ? 'api' : 'up', home, now.at),
+        details: { causes: [{ reason: 'StoreHeld' }] },
+      });
     if (replaced.kind !== 'none') {
       writeDaemon(home, held);
       return { held, replaced };

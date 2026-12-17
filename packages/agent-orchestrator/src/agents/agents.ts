@@ -429,7 +429,7 @@ function harnessPromptOf(file: string, written: string | undefined, former: stri
     : '';
   return refuse({
     reason: 'FieldValueNotSupported',
-    field: 'keep',
+    field: written === undefined ? 'systemPrompt' : 'harnessPrompt',
     message: `${file}: \`${line}\` is not one of ${HARNESS_PROMPTS.join(', ')}.${slip} \`keep\` keeps Claude Code's own prompt and appends the agent's instructions after it; \`no-coding\` keeps it less its coding instructions; \`replace\` puts the agent's instructions in its place. Without the line, it is \`keep\`.`,
   });
 }

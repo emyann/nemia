@@ -722,10 +722,10 @@ export type Round = {
 };
 
 /**
- * What a person's `nemia refresh --base` asks: the step that merges (the loop's target), its try that does, the base branch, and its
- * commit.
+ * What `nemia refresh --base` asks, of any caller its role allows: the step that merges (the loop's target), its try that does, the base
+ * branch, its commit, and the files the trial merge conflicts in.
  */
-export type MergeOf = { target: string; try: number; onto: string; sha: string };
+export type MergeOf = { target: string; try: number; onto: string; sha: string; conflicts?: readonly string[] };
 
 /**
  * A person's `nemia retry --round`, as its ask file says it: the looping step, the round it asks for, the cap `--budget` raises, and when.

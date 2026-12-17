@@ -192,23 +192,14 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     assert.equal(sent[2]?.url, '/api/namespaces/acme/cards', 'an idea whose own factory: line names one, none picked, is filed in it');
 
     answer = () => answered(422, statusOf(422, 'the idea names no directory'));
-    await assert.rejects(
-      fileCard(card),
-      (err: Error) => err instanceof WriteRefusal && err.status === 422 && err.message === 'the idea names no directory',
-    );
+    await assert.rejects(fileCard(card), (err: Error) => err instanceof WriteRefusal && err.status === 422 && err.reason === 'Invalid');
     answer = () => answered(502, 'Bad Gateway', 'Bad Gateway');
-    await assert.rejects(
-      fileCard(card),
-      (err: Error) => err instanceof WriteRefusal && err.status === 502 && err.message.includes('POST /api/namespaces/pair/cards'),
-    );
+    await assert.rejects(fileCard(card), (err: Error) => err instanceof WriteRefusal && err.status === 502 && err.reason === null);
     answer = () => answered(201, { ...cardAnswer('x'), metadata: {} }, 'Created');
     await assert.rejects(
       fileCard(card),
       (err: Error) =>
-        err instanceof UnreadAnswer &&
-        err.route === 'POST /api/namespaces/pair/cards' &&
-        err.message.includes('at metadata.name') &&
-        /before filing it again/.test(err.message),
+        err instanceof UnreadAnswer && err.route === 'POST /api/namespaces/pair/cards' && err.place?.path.join('.') === 'metadata.name',
     );
   });
   test("a card is dropped by its namespace and name in the path, sent as `{}` in JSON; a refusal rejects with the api's words", async (t) => {
@@ -226,11 +217,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     answer = () => answered(500, 'oops', 'Internal Server Error');
     await assert.rejects(
       dropCard({ name: 'gone-k2q9', factory: null }),
-      (err: Error) =>
-        err instanceof WriteRefusal &&
-        err.status === 500 &&
-        err.message.includes('DELETE /api/namespaces/default/cards/gone-k2q9') &&
-        err.message.includes('500 Internal Server Error'),
+      (err: Error) => err instanceof WriteRefusal && err.status === 500 && err.reason === null,
     );
   });
   test('a card is started by its own verb, with the workflow and the brief, and resolves with the run: the card stays', async (t) => {
@@ -261,15 +248,12 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     answer = () => answered(502, 'Bad Gateway', 'Bad Gateway');
     await assert.rejects(
       queueCard({ name: 'bare', factory: null }, { off: true }),
-      (err: Error) => err instanceof WriteRefusal && err.message.includes('POST /api/namespaces/default/cards/bare/unqueue'),
+      (err: Error) => err instanceof WriteRefusal && err.status === 502 && err.reason === null,
     );
     answer = () => answered(200, {});
     await assert.rejects(
       queueCard({ name: 'bare', factory: null }),
-      (err: Error) =>
-        err instanceof UnreadAnswer &&
-        err.route === 'POST /api/namespaces/default/cards/bare/queue' &&
-        /before asking again/.test(err.message),
+      (err: Error) => err instanceof UnreadAnswer && err.route === 'POST /api/namespaces/default/cards/bare/queue',
     );
   });
   test('REFUSED: a card started in a factory says the factory alone in the query, never a repository, nor an origin in the body', async (t) => {

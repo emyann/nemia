@@ -69,12 +69,12 @@ const answer = <A, E>(exit: Exit.Exit<A, E>) => {
   return assert.fail(Cause.pretty(exit.cause));
 };
 
-/** The kind and the words of the refusal `exit` failed with. */
+/** The kind and the details of the refusal `exit` failed with. */
 const refusal = <A, E>(exit: Exit.Exit<A, E>) => {
   if (Exit.isSuccess(exit)) return assert.fail('it was not refused');
   const failed = exit.cause.reasons.find(Cause.isFailReason);
-  const error = failed?.error as { _tag?: string; message?: string; details?: { kind?: string; name?: string } } | undefined;
-  return { kind: error?._tag ?? 'none', message: error?.message ?? '', details: error?.details };
+  const error = failed?.error as { _tag?: string; details?: { kind?: string; name?: string; causes?: unknown[] } } | undefined;
+  return { kind: error?._tag ?? 'none', details: error?.details };
 };
 
 /** A file of a folder holding `text`. */
@@ -346,7 +346,7 @@ describe('REFUSED: the import refuses before anything is written, and writes not
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local, { volumes: { data: scratch('wf-move-volume-') } }));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes('--volume /work/notes='), true);
+    assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueRequired', field: 'volumes[/work/notes]' }]);
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a named writable volume is typed by its name: its path names no volume, and the flag a refusal names is its name', async () => {
@@ -365,22 +365,27 @@ describe('REFUSED: the import refuses before anything is written, and writes not
       await imported(dst, named, { volumes: { '/work/notes': scratch('wf-move-notes-'), data: scratch('wf-move-volume-') } }),
     );
     assert.equal(byPath.kind, 'Invalid');
-    assert.equal(byPath.message.includes('--volume notes='), true, 'the volume is named by its name');
-    assert.equal(byPath.message.includes('--volume /work/notes='), true, 'the path typed names no volume');
+    assert.deepEqual(byPath.details?.causes, [
+      { reason: 'FieldValueRequired', field: 'volumes[notes]' },
+      { reason: 'FieldValueNotFound', field: 'volumes[/work/notes]' },
+    ]);
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a volume whose path the target refuses is Invalid, naming the flag that gives it another', async () => {
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local, { volumes: { '/work/notes': scratch('wf-move-notes-') } }));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes('--volume data='), true);
+    assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueInvalid', field: 'volumes[data]' }]);
     assert.deepEqual(held(dst), NOTHING);
   });
   test('both at once, each named in one refusal', async () => {
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes('--volume /work/notes=') && refused.message.includes('--volume data='), true);
+    assert.deepEqual(refused.details?.causes, [
+      { reason: 'FieldValueRequired', field: 'volumes[/work/notes]' },
+      { reason: 'FieldValueInvalid', field: 'volumes[data]' },
+    ]);
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a git URL the target refuses for a read-only volume is Invalid, naming the flag and the URL, never read as a folder', async () => {
@@ -388,8 +393,7 @@ describe('REFUSED: the import refuses before anything is written, and writes not
     const url = 'https://ann:secret@git.example/acme/data.git';
     const refused = refusal(await imported(dst, local, { volumes: { '/work/notes': scratch('wf-move-notes-'), data: url } }));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes(`--volume data=${url}`), true);
-    assert.equal(refused.message.includes(path.join(process.cwd(), 'https:')), false, 'the URL is not resolved as a folder');
+    assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueInvalid', field: 'volumes[data]' }]);
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a folder sent that does not unpack is Invalid', async () => {

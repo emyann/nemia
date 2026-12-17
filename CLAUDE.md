@@ -49,7 +49,9 @@ holds what every change needs.
   10 s and 2 GB for the whole repository. The types are tsrs's, the Rust port of TypeScript 7.1's compiler, through oxlint's type-aware
   path (`tsrs-lint`, `typeAware` and `typeCheck` in `.oxlintrc.json`): each file it lints is type-checked under its package's tsconfig,
   the web's `test/e2e/` under its own, and the tests of the runtime, the orchestrator and the api under their package's
-  `test/tsconfig.json`, which leaves the source's `noUncheckedIndexedAccess` off; every tsconfig extends the root `tsconfig.base.json`
+  `test/tsconfig.json`, which leaves the source's `noUncheckedIndexedAccess` off (a test beside its source reaches it through its
+  package's solution-style `src/tsconfig.json`, so the pre-commit hook's lint of it alone does too:
+  `tools/guards/test/pre-commit.boundary.test.ts`); every tsconfig extends the root `tsconfig.base.json`
   (`noImplicitReturns`, which asks a value on every path of a function whose type is inferred). A file the lint ignores (the kit, the
   route tree) is type-checked only where code that is linted uses it. `tools/guards/test/suite.test.ts` refuses a test file no
   tsconfig holds. No file imports `typescript` and no `package.json` lists it (`tools/guards/test/no-typescript.test.ts`): source is
@@ -180,7 +182,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `packages/agent-orchestrator/docs/features.md` — what is still to build, in order.
 - `packages/agent-runtime/docs/open-issues.md` — what is still wrong or half-verified.
 - `.claude/skills/` — the repository's skills. Ours: `look` and `see-a-dashboard` (a dashboard of the side Grafana, rendered and
-  read); `change-a-contract`, `change-the-board` and `code-review` are the nemia factory's home's; the factory's own `running-tests-before-a-push` and `say-what-it-is-for` (in its tree, out of git, given to implement in build and quick) say how to choose and run the tests a change reaches and how to read a refused `ci`, and how an exported function, a served field and an endpoint say what they are for. Vendored
+  read); `change-a-contract` and `change-the-board` are the nemia factory's home's; the factory's own `running-tests-before-a-push` and `say-what-it-is-for` (in its tree, out of git, given to implement in build and quick) say how to choose and run the tests a change reaches and how to read a refused `ci`, and how an exported function, a served field and an endpoint say what they are for. Vendored
   unchanged, pinned in `skills-lock.json`
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx

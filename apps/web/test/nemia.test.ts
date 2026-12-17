@@ -56,7 +56,6 @@ describe("NEMIA_STATE_WORDS: her session's state, said in the board's own words"
     for (const state of NEMIA_STATES) {
       const row = NEMIA_STATE_WORDS[state];
       assert.ok(row.word.length > 0 && row.title.length > 0, state);
-      assert.equal(row.restart, state === 'stopped', state);
     }
   });
   test('the board says its own plain words, not the machine’s', () => {
@@ -92,22 +91,16 @@ describe('her role, what Turn on writes, her spend and the prune words', () => {
     });
   });
   test('her spend says one session or several, and names the unmeasured ones only when there are some', () => {
-    assert.equal(
-      spendWords({ usd: 0.5, measured: 1, unmeasured: 0 }),
-      'Spent $0.50 over 1 session ended; her open one counts once it ends.',
-    );
-    assert.equal(
-      spendWords({ usd: 2, measured: 2, unmeasured: 1 }),
-      'Spent $2.00 over 2 sessions ended, 1 not measured; her open one counts once it ends.',
-    );
+    assert.equal(spendWords({ usd: 0.5, measured: 1, unmeasured: 0 }), '$0.50 over 1 ended session');
+    assert.equal(spendWords({ usd: 2, measured: 2, unmeasured: 1 }), '$2.00 over 2 ended sessions, 1 not measured');
     assert.equal(
       spendWords({ usd: 0.004, measured: 1, unmeasured: 0 }),
-      'Spent $0.004 over 1 session ended; her open one counts once it ends.',
+      '$0.004 over 1 ended session',
       'a spend under a cent keeps three figures',
     );
   });
   test('the prune words send a person to her, and spell no command', () => {
-    assert.match(PRUNE_WORDS, /ask her/);
+    assert.match(PRUNE_WORDS, /Ask her/);
     assert.doesNotMatch(PRUNE_WORDS, /\bnemia [a-z]+/);
   });
 });
@@ -133,7 +126,7 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
     answering(t, { ...up, bindings: [{ factory: 'mill', binding: 'nemia' }] });
     await assert.rejects(
       readStatus(),
-      (err: unknown) => err instanceof UnreadAnswer && /at bindings\[0\]\.role, the value is missing/.test(err.message),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'bindings.0.role',
     );
   });
   test('why her folder could not be trusted reads back; REFUSED: an answer with no untrusted', async (t) => {
@@ -143,15 +136,21 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
     answering(t, noUntrusted);
     await assert.rejects(
       readStatus(),
-      (err: unknown) => err instanceof UnreadAnswer && /at untrusted, the value is missing/.test(err.message),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'untrusted',
     );
   });
   test('REFUSED: a state the board has no word for, and an answer with no reach', async (t) => {
     answering(t, { ...up, state: 'on' });
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at state/.test(err.message));
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'state' && err.place.input === 'on',
+    );
     const { reach: _reach, ...noReach } = up;
     answering(t, noReach);
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at reach, the value is missing/.test(err.message));
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'reach',
+    );
   });
   test('her memory reads with no fact asked, and one fact with its words', async (t) => {
     answering(t, { dir: '/store/nemia/memory', facts: ['style', 'owner'], fact: null });

@@ -10,6 +10,7 @@
  * measure, written in the change's closeout and never in the suite.
  */
 import { describe, test } from 'vitest';
+import { refusedFor } from './assessed.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -149,9 +150,8 @@ function hostOf(start: string, linger: number) {
 
 const restart = (host: ReturnType<typeof hostOf>) => runWith(engineOf(engine().layer), restartService({}, host));
 
-/** Refused as a `Conflict` that exits 2, its message as `check` says. */
-const conflict = (check: (message: string) => boolean) => (err: Error & { exitCode?: number; _tag?: string }) =>
-  err._tag === 'Conflict' && err.exitCode === 2 && check(err.message);
+/** Refused as a `Conflict` that exits 2, its first cause `reason`. */
+const conflict = (reason: string) => refusedFor('Conflict', reason);
 
 describe('nemia service restart on a stub systemctl: the unit started once it has ended the old daemon, or a refusal that says so', () => {
   test("the systemctl the live host runs is the stub, never the machine's own", () => {
@@ -167,19 +167,13 @@ describe('nemia service restart on a stub systemctl: the unit started once it ha
     assert.equal(readPause(ROOT), null, "the first pass lifted the restart's pause");
   });
   test('a start that leaves the unit with no process: Conflict naming the start command, never "was started"', async () => {
-    await assert.rejects(
-      restart(hostOf('none', 0)),
-      conflict((m) => /systemctl --user start nemia\.service/.test(m) && !/was started/.test(m)),
-    );
+    await assert.rejects(restart(hostOf('none', 0)), conflict('ServiceFailed'));
     assert.ok(stubLog().includes('start nothing'));
     assert.match(readPause(ROOT)?.by ?? '', /nemia service restart/, "the restart's pause stands");
     resumePause(ROOT);
   });
   test("a start systemd refuses: Conflict carrying systemd's line and the start command", async () => {
-    await assert.rejects(
-      restart(hostOf('fail', 0)),
-      conflict((m) => /Job for nemia\.service failed\./.test(m) && /systemctl --user start nemia\.service/.test(m)),
-    );
+    await assert.rejects(restart(hostOf('fail', 0)), conflict('ServiceFailed'));
     resumePause(ROOT);
   });
 });

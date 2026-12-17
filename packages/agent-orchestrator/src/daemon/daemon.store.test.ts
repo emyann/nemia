@@ -11,6 +11,7 @@
  * in tick.verb.ts).
  */
 import { afterAll, beforeAll, describe, test, vi, type TestContext } from 'vitest';
+import { refusedFor } from '../../test/assessed.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,11 +66,11 @@ const main = (argv: string[], e?: Parameters<typeof cli>[1]) => cli(argv, e, und
 
 const FILE = path.join(ROOT, 'daemon.json');
 
-/** Refused by name: exit 2, and the message — never `String(err)`, which starts with `Error: `. */
-const refusedWith =
-  (...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number }) =>
-    err.exitCode === 2 && patterns.every((p) => p.test(err.message));
+/** Refused by code: its class, exit 2, and its first cause's `reason` and `field`, never its words. */
+const refusedWith = (tag: string, reason: string, field?: string) => refusedFor(tag, reason, field === undefined ? {} : { field });
+
+/** Refused as a store another process holds: `Conflict`, `StoreHeld`. */
+const storeHeld = refusedWith('Conflict', 'StoreHeld');
 
 /** A live process that is not this one, to hold the store: killed when the file's tests are done. */
 const sleeper = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120_000)'], { stdio: 'ignore' });
@@ -409,21 +410,13 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       for (const over of [{}, { passedAt: null, startedAt: minutesAgo(0.1) }, { passedAt: minutesAgo(14) }]) {
         const text = holdBy(LIVE, over);
         const e = engineOf();
-        await assert.rejects(
-          main(['up'], e),
-          refusedWith(
-            new RegExp(`^nemia up: ${ROOT} is held by the nemia up of pid ${LIVE}, started \\S+ in /elsewhere, every 4000ms — `),
-            new RegExp(`stop it with kill ${LIVE} — that pid is the node process that ticks, not an npm wrapper`),
-          ),
-          JSON.stringify(over),
-        );
-        await assert.rejects(
-          main(['tick'], e),
-          refusedWith(
-            new RegExp(`^nemia tick: ${ROOT} is held by the nemia up of pid ${LIVE}, `),
-            new RegExp(`a pass by hand beside it would be a second writer\\. .*kill ${LIVE} `),
-          ),
-        );
+        await assert.rejects(main(['up'], e), storeHeld, JSON.stringify(over));
+        await assert.rejects(main(['tick'], e), storeHeld);
+        for (const verb of ['up', 'tick'])
+          await assert.rejects(main([verb], e), (err: Error & { _tag?: string; details?: unknown }) => {
+            assert.deepEqual([err._tag, err.details], ['Conflict', { causes: [{ reason: 'StoreHeld' }] }]);
+            return true;
+          });
         assert.equal(e.passes, 0, 'neither ticked');
         assert.equal(fs.readFileSync(FILE, 'utf8'), text, 'nor wrote the file');
       }
@@ -441,8 +434,8 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
     const text = holdBy(LIVE, { startedMono: monoAgo(30), passedMono: monoAgo(0.05), beatMono: monoAgo(0.05) });
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 20 * 60_000 });
     const e = engineOf();
-    await assert.rejects(main(['up'], e), refusedWith(new RegExp(`^nemia up: ${ROOT} is held by the nemia up of pid ${LIVE}, `)));
-    await assert.rejects(main(['tick'], e), refusedWith(new RegExp(`^nemia tick: ${ROOT} is held by the nemia up of pid ${LIVE}, `)));
+    await assert.rejects(main(['up'], e), storeHeld);
+    await assert.rejects(main(['tick'], e), storeHeld);
     assert.equal(e.passes, 0, 'neither ticked');
     assert.equal(fs.readFileSync(FILE, 'utf8'), text, 'nor wrote the file');
     assert.match((await listed(engineOf())).daemon, new RegExp(`^nemia up: ticking, pid ${LIVE}, every 4000ms — `));
@@ -526,12 +519,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
     });
     const { threw } = await typed(t, ['up', '10'], e);
     assert.ok(threw instanceof Error && threw !== STOP, String(threw));
-    assert.match(
-      threw.message,
-      new RegExp(
-        `^nemia up: ${ROOT} was taken over by the nemia up of pid ${LIVE}, started \\S+ in /elsewhere — this one stops rather than be a second writer\\.$`,
-      ),
-    );
+    storeHeld(threw);
     assert.equal(e.passes, 1, 'no second pass');
     assert.equal(fs.readFileSync(FILE, 'utf8'), theirs, 'neither its heartbeat nor its stop written over the holder');
   });
@@ -577,18 +565,12 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
     async () => {
       const text = holdBy(LIVE, { procStart: undefined });
       const e = engineOf();
-      const unconfirmed = new RegExp(
-        `its pid, once checked: ${LIVE} could not be confirmed here as the process that wrote daemon\\.json \\(the file names no process start\\), .* if ps -p ${LIVE} -o lstart=,args= shows a nemia up started at \\S+, kill ${LIVE}`,
-      );
       await assert.rejects(
         main(['up'], e),
-        refusedWith(new RegExp(`^nemia up: ${ROOT} is held by the nemia up of pid ${LIVE}, `), unconfirmed),
+        storeHeld,
         'a file with no process start, as one written where there is no /proc reads everywhere: the pid is alive, so it holds',
       );
-      await assert.rejects(
-        main(['tick'], e),
-        refusedWith(new RegExp(`^nemia tick: ${ROOT} is held by the nemia up of pid ${LIVE}, `), unconfirmed),
-      );
+      await assert.rejects(main(['tick'], e), storeHeld);
       await assert.rejects(main(['up'], e), (err: Error) => !new RegExp(`kill ${LIVE} —`).test(err.message));
       assert.equal(e.passes, 0);
       assert.equal(fs.readFileSync(FILE, 'utf8'), text);
@@ -634,27 +616,15 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       seeded();
       const text = holdBy(LIVE, { by: 'api', url: 'http://127.0.0.1:8787' });
       const e = engineOf();
-      await assert.rejects(
-        main(['up'], e),
-        refusedWith(
-          new RegExp(`^nemia up: ${ROOT} is held by the api of pid ${LIVE} at http://127\\.0\\.0\\.1:8787, started `),
-          new RegExp(`stop it with kill ${LIVE} — `),
-        ),
-      );
-      await assert.rejects(main(['tick'], e), refusedWith(new RegExp(`^nemia tick: ${ROOT} is held by the api of pid ${LIVE} at `)));
+      await assert.rejects(main(['up'], e), storeHeld);
+      await assert.rejects(main(['tick'], e), storeHeld);
       assert.equal(
         (await listed(engineOf())).daemon,
         `api: ticking, pid ${LIVE} at http://127.0.0.1:8787, every 4000ms — last pass 3s ago (${at(-3000)})`,
       );
       holdBy(LIVE);
       const api = await runPlaced(Effect.scoped(up(e, { every: 10, repo: ROOT, holder: 'api' })).pipe(Effect.flip));
-      assert.ok(
-        refusedWith(
-          new RegExp(`^api: ${ROOT} is held by the nemia up of pid ${LIVE}, started `),
-          new RegExp(`serve a board beside it with --no-tick, or start this api again once it has stopped: stop it with kill ${LIVE} — `),
-        )(api as Error),
-        String(api),
-      );
+      assert.ok(storeHeld(api as Error), String(api));
       assert.equal(e.passes, 0, 'none ticked');
       assert.notEqual(fs.readFileSync(FILE, 'utf8'), text);
       assert.equal(read().by, undefined, 'nor wrote the file: a record that names no holder is a nemia up');
@@ -669,12 +639,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       if (n > 1) throw STOP;
     });
     const threw = await runPlaced(Effect.scoped(up(e, { every: 10, repo: ROOT, holder: 'api' })).pipe(Effect.flip));
-    assert.match(
-      (threw as Error).message,
-      new RegExp(
-        `^api: ${ROOT} was taken over by the nemia up of pid ${LIVE}, started \\S+ in /elsewhere — this one stops rather than be a second writer\\.$`,
-      ),
-    );
+    storeHeld(threw as Error);
     assert.equal(e.passes, 1);
     assert.equal(fs.readFileSync(FILE, 'utf8'), theirs);
     clear();
@@ -754,19 +719,19 @@ describe('REFUSED: `nemia up` and `nemia tick` given words they do not take, eac
     test(`nemia up ${arg}: an interval daemon.json cannot hold, refused before the store is taken`, async () => {
       clear();
       const e = engineOf();
-      await assert.rejects(main(['up', arg], e), refusedWith(/whole milliseconds/, new RegExp(`"${arg}"`)));
+      await assert.rejects(main(['up', arg], e), refusedWith('Invalid', 'FieldValueInvalid'));
       assert.equal(e.passes, 0);
       assert.equal(fs.existsSync(FILE), false, 'the store not taken');
     });
   test("nemia up -5 beside a live daemon: the refusal is the interval's, and the lease is not freed", async () => {
     const text = holdBy(LIVE);
-    await assert.rejects(main(['up', '-5'], engineOf()), refusedWith(/whole milliseconds/));
+    await assert.rejects(main(['up', '-5'], engineOf()), refusedWith('Invalid', 'FieldValueInvalid'));
     assert.equal(fs.readFileSync(FILE, 'utf8'), text);
   });
   test('nemia tick --stats beside a live daemon: pointed at nemia up --stats', async () => {
     const text = holdBy(LIVE);
     const e = engineOf();
-    await assert.rejects(main(['tick', '--stats'], e), refusedWith(new RegExp(`pid ${LIVE}`), /nemia up --stats/));
+    await assert.rejects(main(['tick', '--stats'], e), storeHeld);
     assert.equal(e.passes, 0);
     assert.equal(fs.readFileSync(FILE, 'utf8'), text);
   });
@@ -777,17 +742,14 @@ describe('REFUSED: `nemia up` and `nemia tick` given words they do not take, eac
       (err: Error & { exitCode?: number }) => err.exitCode === 2 && !err.message.includes('--stats'),
     );
   });
-  for (const [argv, names] of [
-    [['tick', '--bogus'], [/--bogus/]],
-    [
-      ['up', '--stats', '20'],
-      [/--stats/, /takes no 20/],
-    ],
+  for (const [argv, reason, field] of [
+    [['tick', '--bogus'], 'FieldValueNotSupported', '--bogus'],
+    [['up', '--stats', '20'], 'FieldValueInvalid', undefined],
   ] as const)
     test(`nemia ${argv.join(' ')}: the word it does not take named`, async () => {
       clear();
       const e = engineOf();
-      await assert.rejects(main([...argv], e), refusedWith(...names));
+      await assert.rejects(main([...argv], e), refusedWith('Invalid', reason, field));
       assert.equal(e.passes, 0);
       assert.equal(fs.existsSync(FILE), false);
     });
@@ -1259,7 +1221,7 @@ test("REFUSED: a daemon refused the lease births no series, so the live daemon's
       Effect.provideService(Metric.MetricRegistry, new Map()),
     ),
   );
-  assert.match((refused as Error).message, /^api: .* is held by the nemia up of pid /);
+  storeHeld(refused as Error);
   assert.equal(e.passes, 0, 'none ticked');
   const named = c.posts.filter((p) => p.path === '/v1/metrics').map((p) => Object.keys(seriesOf(p.body, () => true, true)));
   assert.deepEqual(
@@ -1376,8 +1338,8 @@ describe('REFUSED at start: a daemon with WF_MEMORY_LIMIT set on a host that can
       (err: unknown) => {
         assert.ok(err instanceof Invalid, String(err));
         assert.equal(err.exitCode, 2);
-        assert.ok(err.message.includes('this host has no systemd user manager.'), "the probe's words");
-        assert.ok(err.message.includes('unset WF_MEMORY_LIMIT'), err.message);
+        assert.equal(err.details?.causes?.[0]?.reason, 'FieldValueNotSupported');
+        assert.equal(err.details.causes[0].field, 'env.WF_MEMORY_LIMIT');
         return true;
       },
     );
@@ -1446,7 +1408,7 @@ describe('REFUSED at start: a daemon with WF_MEMORY_LIMIT set on a host that can
           ),
         ),
       ),
-      (err: unknown) => err instanceof Invalid && err.exitCode === 2 && err.message.startsWith('WF_MEMORY_LIMIT=8 GB '),
+      refusedWith('Invalid', 'FieldValueInvalid', 'env.WF_MEMORY_LIMIT'),
     );
     assert.equal(fs.existsSync(FILE), false);
   });

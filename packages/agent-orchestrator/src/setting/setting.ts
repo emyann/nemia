@@ -33,8 +33,20 @@ export type SettingsDeclared = Readonly<Record<string, SettingDeclaration>>;
 /** The values a factory holds, by name. */
 export type SettingsHeld = Readonly<Record<string, SettingValue>>;
 
-/** A refusal of a text's expression, which carries the words that say what to do next. */
-export class SettingError extends Error {}
+/** The code of a refusal of a setting read, and the key it is about. */
+type SettingCode = { readonly reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueRequired'; readonly field: string };
+
+/** A refusal of a text's expression: the words that say what to do next and, where it can, its code and the setting it is about. */
+export class SettingError extends Error {
+  readonly reason: SettingCode['reason'] | undefined;
+  readonly field: string | undefined;
+
+  constructor(message: string, code?: SettingCode) {
+    super(message);
+    this.reason = code?.reason;
+    this.field = code?.field;
+  }
+}
 
 /**
  * The value a setting's expression reads (`contracts/setting-value.contract.ts`): the factory's value where it is of the declared type,
@@ -211,11 +223,17 @@ export function settingsWritten(
     const own = Object.hasOwn(declared, name) ? declared[name] : undefined;
     const given = held !== undefined && Object.hasOwn(held, name) ? held[name] : undefined;
     const read = settingValue(own, given);
-    if (read.kind === 'refused') throw new SettingError(readRefusal(read.reason, name, where, own, given));
+    if (read.kind === 'refused')
+      throw new SettingError(readRefusal(read.reason, name, where, own, given), {
+        reason:
+          read.reason === 'undeclared' ? 'FieldValueNotFound' : read.reason === 'mistyped' ? 'FieldValueInvalid' : 'FieldValueRequired',
+        field: `settings.${name}`,
+      });
     const written = expressionWritten(expression, read.value);
     if (written.kind === 'written') return written.text;
     throw new SettingError(
       `a case or block over ${name} needs a boolean, and ${where} declares ${name} as a ${own?.type}: declare it as a boolean, or write \${{ settings.${name} }}.`,
+      { reason: 'FieldValueInvalid', field: `settings.${name}` },
     );
   });
 }

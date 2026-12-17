@@ -236,11 +236,12 @@ test("a file `artifacts` names from the workspace root is collected into the ste
   const named = ['RESPONSE.md', './.e2e/shot.png', path.join(files, 'trace.zip')];
   b.settle(`${run.id}-implement`, 'succeeded', declaring(named));
 
+  const died = new Error('the pass died');
   const diesFilingTheCheck = {
     ...b.e,
-    file: (spec: Parameters<typeof b.e.file>[0]) => (spec.id?.endsWith('-check') ? Effect.die(new Error('the pass died')) : b.e.file(spec)),
+    file: (spec: Parameters<typeof b.e.file>[0]) => (spec.id?.endsWith('-check') ? Effect.die(died) : b.e.file(spec)),
   } as typeof b.e;
-  await assert.rejects(runWith(diesFilingTheCheck, advanceRun(runRecord(ROOT, run.id))), /the pass died/);
+  await assert.rejects(runWith(diesFilingTheCheck, advanceRun(runRecord(ROOT, run.id))), (err: unknown) => err === died);
   assert.equal(
     fs.readFileSync(path.join(files, 'RESPONSE.md'), 'utf8'),
     '# response\n',

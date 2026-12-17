@@ -73,11 +73,12 @@ export const days = (home: string, tier: Tier) => {
  * @param lines The rolled lines, each appended to its day's file.
  */
 export const appendLines = (home: string, tier: Tier, lines: readonly RollupLine[]) => {
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     const strange = strangeLabels(line.l);
     if (strange.length)
       throw new Invalid({
         message: `A series line may not be labelled ${strange.join(', ')}: its labels are ${SERIES_LABEL_KEYS.join(', ')}. A run's own detail stays in its record.`,
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: `lines[${i}].l` }] },
       });
   }
   if (!lines.length) return;
@@ -278,7 +279,11 @@ const RANGE_TAKES = `--range takes ${Object.keys(RANGES).join(', ')}: nemia seri
  */
 export const rangeOf = (text: string | undefined) => {
   if (text === undefined) return '24h';
-  if (!isRange(text)) throw new Invalid({ message: `${RANGE_TAKES}, not ${JSON.stringify(text)}.` });
+  if (!isRange(text))
+    throw new Invalid({
+      message: `${RANGE_TAKES}, not ${JSON.stringify(text)}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.range' }] },
+    });
   return text;
 };
 

@@ -129,7 +129,7 @@ export function rulesOf(step: string, key: 'disallowedTools' | 'allowedTools', w
       .join(', ');
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'tools',
+      field: key,
       message: `${named} has a comma inside an entry, and the list is split on every comma, so the harness would be given ${pieces} as rules. ${shape} ${w.two}`,
     });
   }
@@ -138,12 +138,12 @@ export function rulesOf(step: string, key: 'disallowedTools' | 'allowedTools', w
     .map((x) => x.trim())
     .filter(Boolean);
   if (!rules.length)
-    refuse({ reason: 'FieldValueRequired', field: 'tools', message: `${named} names no rule. ${shape} Without the line, ${w.absent}.` });
+    refuse({ reason: 'FieldValueRequired', field: key, message: `${named} names no rule. ${shape} Without the line, ${w.absent}.` });
   const odd = rules.find((r) => !RULE.test(r));
   if (odd) {
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'tools',
+      field: key,
       message: `${named} has \`${odd}\`, which is not one rule: ${
         /[()]/.test(odd)
           ? 'a rule has one pair of parentheses, right after the name, closed'

@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
 import {
   AGENT_KEYS,
   AGENT_OWN_KEYS,
@@ -50,24 +49,25 @@ function tree(files: Record<string, string>) {
   return dir;
 }
 
-/** What `fn` is refused with: a `WorkflowError`, exit 2, and its message. */
+/** What `fn` is refused with: a `WorkflowError`, exit 2, and its first cause's code and key. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
     assert.ok(err instanceof WorkflowError, String(err));
     assert.equal(err.exitCode, 2);
-    return err.message;
+    const [cause] = err.causes;
+    return cause.field === undefined ? { reason: cause.reason } : { reason: cause.reason, field: cause.field };
   }
   return assert.fail('it was not refused');
 }
 
-/** A refusal row: its name, what is refused, and what the refusal names — the file, the line, the fix. */
-type Refused = readonly [name: string, refused: () => unknown, ...facts: string[]];
+/** A refusal row: its name, what is refused, and the code and key of the refusal. */
+type Refused = readonly [name: string, refused: () => unknown, cause: { reason: string; field?: string }];
 
-/** Each row of `all` a test of the describe it is called in, refused as `refusal` says and naming each of its facts. */
+/** Each row of `all` a test of the describe it is called in, refused as `refusal` says with the cause it names. */
 function refusedRows(rows: readonly Refused[]) {
-  for (const [name, refused, ...facts] of rows) test(name, () => names(refusal(refused), ...facts));
+  for (const [name, refused, cause] of rows) test(name, () => assert.deepEqual(refusal(refused), cause));
 }
 
 /** Each row of `all` a test of the describe it is called in: its name, and what it asserts. */
@@ -243,10 +243,9 @@ describe('parseAgent: an agent file read as its role keys, its own lines and its
     [
       'the same file with its description unquoted is refused at the description, naming the line quoted',
       () =>
-        names(
+        assert.deepEqual(
           refusal(() => agent('code-reviewer', UNQUOTED)),
-          'code-reviewer.md:3:',
-          '`description: "Use this agent when a change needs a second look. Example: after a feature is written."`',
+          { reason: 'FieldValueInvalid' },
         ),
     ],
   ]);
@@ -297,235 +296,190 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     );
     const claudeCodesToo = 'memory';
     for (const key of WIRING.filter((k) => k !== claudeCodesToo))
-      names(
+      assert.deepEqual(
         refusal(() => agent('implementer', `---\n${key}: something\n---\nImplement it.\n`)),
-        'agents/implementer.md',
-        `\`${key}\``,
-        'wiring',
-        'Move the line to each step',
+        { reason: 'FieldValueNotSupported', field: key },
       );
   });
   refusedRows([
     [
       "`agent:`, a step's key",
       () => agent('reviewer', '---\nagent: implementer\n---\nReview it.\n'),
-      'agents/reviewer.md',
-      '`agent`',
-      "step's key",
+      { reason: 'FieldValueNotSupported', field: 'agent' },
     ],
     [
       'a key no agent has, naming the keys there are',
       () => agent('reviewer', '---\ncolour: red\n---\nReview it.\n'),
-      'agents/reviewer.md',
-      '`colour`',
-      AGENT_KEYS.join(', '),
+      { reason: 'FieldValueNotSupported', field: 'colour' },
     ],
-    ['`guide:`', () => agent('reviewer', '---\nguide: CLAUDE.md\n---\nReview it.\n'), 'agents/reviewer.md', '`guide`'],
+    ['`guide:`', () => agent('reviewer', '---\nguide: CLAUDE.md\n---\nReview it.\n'), { reason: 'FieldValueNotSupported', field: 'guide' }],
     [
       '`maxAttempts:`, naming the retry',
       () => agent('reviewer', '---\nmaxAttempts: 1\n---\nReview it.\n'),
-      '`maxAttempts`',
-      'one attempt',
-      '`nemia retry <run> <step>`',
+      { reason: 'FieldValueNotSupported', field: 'maxAttempts' },
     ],
-    ['`background:`', () => agent('reviewer', '---\nbackground: true\n---\nReview it.\n'), '`background`', 'Agent SDK'],
+    [
+      '`background:`',
+      () => agent('reviewer', '---\nbackground: true\n---\nReview it.\n'),
+      { reason: 'FieldValueNotSupported', field: 'background' },
+    ],
     [
       'a context that is no number of tokens',
       () => agent('reviewer', '---\ncontext: loud\n---\nReview it.\n'),
-      '`context: loud`',
-      'number of tokens',
+      { reason: 'FieldValueInvalid', field: 'context' },
     ],
     [
       'a tool list on codex',
       () => agent('reviewer', '---\nharness: codex\ntools: Read\n---\nReview it.\n'),
-      '`tools: Read`',
-      'codex has none',
+      { reason: 'FieldValueInvalid', field: 'tools' },
     ],
-    ['a key set twice', () => agent('reviewer', '---\nmodel: opus\nmodel: sonnet\n---\nReview it.\n'), '`model`', 'twice'],
+    [
+      'a key set twice',
+      () => agent('reviewer', '---\nmodel: opus\nmodel: sonnet\n---\nReview it.\n'),
+      { reason: 'FieldValueDuplicate', field: 'model' },
+    ],
     [
       'a result schema not there',
       () => agent('reviewer', '---\noutput: review.schema.json\n---\nReview it.\n', () => undefined),
-      '`output: review.schema.json`',
-      'not there',
-      'write it beside agents/reviewer.md',
+      { reason: 'FieldValueNotFound', field: 'output' },
     ],
     [
       'a leftover `card:` line, retired',
       () => agent('reviewer', '---\ndescription: Reviews\ncard: reviewer.skills.json\n---\nReview it.\n'),
-      '`card`',
-      'retired',
-      'generated from its `skills:`',
-      'Delete the line',
+      { reason: 'FieldValueNotSupported', field: 'card' },
     ],
-    ['a `card:` line at any value', () => agent('reviewer', '---\ncard: nothing\n---\n'), 'which is retired'],
+    [
+      'a `card:` line at any value',
+      () => agent('reviewer', '---\ncard: nothing\n---\n'),
+      { reason: 'FieldValueNotSupported', field: 'card' },
+    ],
     [
       'a `skills:` naming a card file',
       () => agent('reviewer', '---\ndescription: Reviews\nskills: reviewer.skills.json\n---\nReview it.\n'),
-      '`skills: reviewer.skills.json`',
-      'retired',
-      'Delete the line, and reviewer.skills.json',
+      { reason: 'FieldValueNotSupported', field: 'skills' },
     ],
     [
       'a `skills:` naming a card file that is beside it',
       () => agent('builder', '---\nskills: builder.skills.json\n---\nx\n', () => '[]'),
-      '`skills: builder.skills.json`',
-      'names a card file, which is retired',
-      "an agent's card is generated",
+      { reason: 'FieldValueNotSupported', field: 'skills' },
     ],
-    ...(
-      [
-        ['maxTurns: 20', '`budget:` and `deadlineSeconds:`'],
-        ['mcpServers: github', 'on an `mcp:` line'],
-        ['hooks: lint', '`.claude/settings.json`'],
-        ['memory: project', "no memory of an agent's own"],
-        ['memory: 4Gi', "a step's own `memory:`"],
-        ['isolation: worktree', '`workspace:`'],
-      ] as const
-    ).map(
-      ([line, fix]) =>
+    ...(['maxTurns: 20', 'mcpServers: github', 'hooks: lint', 'memory: project', 'memory: 4Gi', 'isolation: worktree'] as const).map(
+      (line) =>
         [
           `Claude Code's own subagent key \`${line}\`, saying what does it in a run`,
           () => agent('code-reviewer', `---\ndescription: Reviews.\n${line}\n---\nYou review.\n`),
-          'agents/code-reviewer.md',
-          `\`${line.split(':')[0]}\``,
-          "Claude Code's own subagent key",
-          fix,
+          { reason: 'FieldValueNotSupported', field: line.split(':')[0] },
         ] satisfies Refused,
     ),
     [
       '`mcpServers:`, naming the `mcp:` line that does its work',
       () => agent('scout', '---\ndescription: Looks.\nmcpServers: github\n---\nYou look.\n'),
-      'agents/scout.md',
-      '`mcpServers`',
-      '`.mcp.json`',
-      'as `mcp: playwright`',
+      { reason: 'FieldValueNotSupported', field: 'mcpServers' },
     ],
     [
       '`model: inherit`, with no parent to inherit from',
       () => agent('code-reviewer', WIZARD.replace('model: sonnet', 'model: inherit')),
-      '`model: inherit`',
-      'the model of the conversation that called it',
+      { reason: 'FieldValueInvalid', field: 'model' },
     ],
     [
       'a skill named in neither form',
       () => agent('builder', '---\nskills: write-a-note, ../app:y\n---\nx\n'),
-      '`skills: write-a-note, ../app:y`',
-      '`../app:y`',
-      '`folder:name`',
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
     [
       'two skills of one bare name',
       () => agent('builder', '---\nskills: y, app:y\n---\nx\n'),
-      'gives `y` and `app:y`, two skills named `y`',
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
     [
       'a skill name that is none',
       () => agent('builder', '---\nskills: Review A Change\n---\nx\n'),
-      '`skills: Review A Change`',
-      "not a skill's name",
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
-    ['a skill named twice', () => agent('builder', '---\nskills: a-b, a-b\n---\nx\n'), 'names `a-b` twice'],
-    ['a `skills:` naming none', () => agent('builder', '---\nskills: ","\n---\nx\n'), 'names no skill'],
+    ['a skill named twice', () => agent('builder', '---\nskills: a-b, a-b\n---\nx\n'), { reason: 'FieldValueDuplicate', field: 'skills' }],
+    ['a `skills:` naming none', () => agent('builder', '---\nskills: ","\n---\nx\n'), { reason: 'FieldValueRequired', field: 'skills' }],
     [
       'a harness prompt not one of the three',
       () => agent('builder', '---\nharnessPrompt: terse\n---\nx\n'),
-      '`harnessPrompt: terse`',
-      'keep, no-coding, replace',
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       'a former `systemPrompt:` word not one of the three',
       () => agent('builder', '---\nsystemPrompt: terse\n---\nx\n'),
-      '`systemPrompt: terse`',
-      'keep, no-coding, replace',
+      { reason: 'FieldValueNotSupported', field: 'systemPrompt' },
     ],
     [
       'a former word under the new key, `own`',
       () => agent('builder', '---\nharnessPrompt: own\n---\nx\n'),
-      '`own` is the former word',
-      '`systemPrompt:`',
-      'write `harnessPrompt: replace`',
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       'a former word under the new key, `default`',
       () => agent('builder', '---\nharnessPrompt: default\n---\nx\n'),
-      'write `harnessPrompt: keep`',
+      { reason: 'FieldValueNotSupported', field: 'harnessPrompt' },
     ],
     [
       '`systemPrompt:` and `harnessPrompt:` both set, which are one key',
       () => agent('builder', '---\nsystemPrompt: own\nharnessPrompt: keep\n---\nx\n'),
-      '`harnessPrompt: keep` and `systemPrompt: own`',
-      'both set',
-      'one key',
+      { reason: 'FieldValueDuplicate', field: 'harnessPrompt' },
     ],
     ...['harnessPrompt: replace', 'systemPrompt: own'].map(
       (line) =>
         [
           `\`${line}\` with no instructions: a session with no prompt at all`,
           () => agent('builder', `---\n${line}\n---\n`),
-          `\`${line}\``,
-          "in place of Claude Code's own prompt",
-          'this agent has none',
+          { reason: 'FieldValueInvalid' },
         ] satisfies Refused,
     ),
     [
       'F11: skills given with no `Skill` in its tools',
       () => agent('builder', '---\nskills: write-a-note\ntools: Read, Write\n---\nx\n'),
-      '`skills: write-a-note`',
-      '`tools: Read, Write`',
-      'no `Skill`',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'F11: skills given with `Skill` denied',
       () => agent('builder', '---\nskills: write-a-note\ndisallowedTools: Skill\n---\nx\n'),
-      '`disallowedTools: Skill` denies `Skill`',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'a codex agent with skills, which codex loads none of',
       () => agent('builder', '---\nharness: codex\nskills: write-a-note\n---\nx\n'),
-      '`skills: write-a-note`',
-      'Claude Code skills',
-      'codex loads none',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'a codex agent with a harness prompt',
       () => agent('builder', '---\nharness: codex\nharnessPrompt: no-coding\n---\nx\n'),
-      '`harnessPrompt: no-coding`',
-      'codex is handed its instructions in the brief',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'an mcp: line with an empty name',
       () => agent('scout', '---\ndescription: Looks.\nmcp: a,, b\n---\nYou look.\n'),
-      '`mcp: a,, b` has an empty name',
-      '`.mcp.json`',
+      { reason: 'FieldValueRequired', field: 'mcp' },
     ],
     [
       'an mcp: line with what is no name',
       () => agent('scout', '---\ndescription: Looks.\nmcp: a, b c\n---\nYou look.\n'),
-      'has `b c`',
-      "not a server's name",
+      { reason: 'FieldValueInvalid', field: 'mcp' },
     ],
     [
       'an mcp: line naming a server twice',
       () => agent('scout', '---\ndescription: Looks.\nmcp: a, b, a\n---\nYou look.\n'),
-      'names `a` twice',
-      'Name it once',
+      { reason: 'FieldValueDuplicate', field: 'mcp' },
     ],
     [
       'an mcp: line on a remote agent, which loads no server',
       () => agent('scout', '---\ndescription: Looks.\nharness: a2a:helper\nmcp: playwright\n---\nYou look.\n'),
-      'agents/scout.md: `mcp: playwright`',
-      '`harness: a2a:helper` is a remote A2A agent',
-      'Delete the line',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       '`sandbox:` on an agent that runs on Claude Code',
       () => agent('writer', '---\nsandbox: read-only\n---\nWrite.\n'),
-      "is a codex step's sandbox, and this step runs on claude",
+      { reason: 'FieldValueInvalid', field: 'sandbox' },
     ],
     [
       '`permissionMode:` and `sandbox:` both on a codex agent',
       () => agent('reviewer', '---\nharness: codex\npermissionMode: read-only\nsandbox: read-only\n---\nReview.\n'),
-      'are both set, and on codex they are one key',
+      { reason: 'FieldValueDuplicate' },
     ],
   ]);
 });
@@ -613,43 +567,35 @@ describe('renderAgent: a draft written as its file, and read back as the same ag
 describe('REFUSED: a draft renderAgent will not write, one row per line', () => {
   const keyed = (keys: Record<string, string>, description?: string) => () => renderAgent({ name: 'a', description, keys, body: 'x' });
   refusedRows([
-    ['`agent:` among the keys', keyed({ agent: 'b' }), 'agents/a.md', '`agent`', "step's key"],
-    ['wiring among the keys', keyed({ check: 'npm test' }), '`check` is wiring', 'belongs on the step'],
-    ['a key no agent has', keyed({ modle: 'opus' }), '`modle` is not a key an agent has'],
-    ['the description among the keys', keyed({ description: 'x' }), "`description` is the agent's own line"],
-    ['the role among the keys', keyed({ role: 'x' }), "`role` is the agent's own line", 'give it as the role, once'],
+    ['`agent:` among the keys', keyed({ agent: 'b' }), { reason: 'FieldValueInvalid' }],
+    ['wiring among the keys', keyed({ check: 'npm test' }), { reason: 'FieldValueInvalid' }],
+    ['a key no agent has', keyed({ modle: 'opus' }), { reason: 'FieldValueInvalid' }],
+    ['the description among the keys', keyed({ description: 'x' }), { reason: 'FieldValueNotSupported', field: 'description' }],
+    ['the role among the keys', keyed({ role: 'x' }), { reason: 'FieldValueNotSupported', field: 'role' }],
     [
       'the former `systemPrompt` among the keys',
       () => renderAgent({ name: 'builder', keys: { systemPrompt: 'own' } as never, body: 'x' }),
-      '`systemPrompt`',
-      "`harnessPrompt`'s former name",
-      'nothing writes',
+      { reason: 'FieldValueNotSupported', field: 'systemPrompt' },
     ],
     [
       'the former `systemPrompt` as its own line',
       () => renderAgent({ name: 'builder', systemPrompt: 'own', keys: {}, body: 'x' } as never),
-      '`systemPrompt`',
-      "`harnessPrompt`'s former name",
+      { reason: 'FieldValueNotSupported', field: 'systemPrompt' },
     ],
     [
       '`mcp` among the keys',
       () => renderAgent({ name: 'scout', keys: { mcp: 'a' } as never, body: 'x' }),
-      'agents/scout.md: `mcp` is the agent',
-      'not one of its role keys',
-      'the MCP servers, once',
+      { reason: 'FieldValueNotSupported', field: 'mcp' },
     ],
     [
       'a `skills:` naming a card file',
       () => renderAgent({ name: 'builder', skills: 'builder.skills.json', keys: {}, body: 'x\n' }),
-      '`skills: builder.skills.json`',
-      'names a card file, which is retired',
-      'reload it, and save again',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'a `card:` line',
       () => renderAgent({ name: 'builder', card: 'builder.skills.json', keys: {}, body: 'x\n' } as never),
-      '`card: builder.skills.json`',
-      'names a card file, which is retired',
+      { reason: 'FieldValueInvalid' },
     ],
   ]);
 });
@@ -964,17 +910,12 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     [
       'an agent there is not, listing the agents there are',
       () => parseWorkflow('build', '---\nkind: step\nplace: git\nagent: builder\n---\nBuild it.\n', undefined, two),
-      'build',
-      '`agent: builder` is not an agent here',
-      'implementer, reviewer',
-      'write agents/builder.md',
+      { reason: 'FieldValueNotFound', field: 'agent' },
     ],
     [
       'an agent there is not, where there are none',
       () => parseWorkflow('build', '---\nkind: step\nplace: git\nagent: builder\n---\nBuild it.\n'),
-      '`agent: builder`',
-      'There are none',
-      'agents/',
+      { reason: 'FieldValueNotFound', field: 'agent' },
     ],
     [
       "an empty body, and so is its agent's",
@@ -985,8 +926,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           agentsOf({ quiet: '---\nmodel: opus\n---\n' }),
         ),
-      'the body is empty',
-      "agents/quiet.md's",
+      { reason: 'FieldValueRequired' },
     ],
     [
       'its own agent, hired another, naming the fire that takes the hire back',
@@ -999,11 +939,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           hire('reviewer'),
         ),
-      '`agent: implementer`',
-      'acme',
-      'reviewer',
-      'nemia delete hires/build.implement -n acme',
-      'Nothing was started',
+      { reason: 'FieldValueInvalid', field: 'agent' },
     ],
     [
       'its own agent, hired the same',
@@ -1016,8 +952,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           hire('implementer'),
         ),
-      '`agent: implementer` fills this step in every factory',
-      'hires implementer',
+      { reason: 'FieldValueInvalid', field: 'agent' },
     ],
     [
       'a field both the step and its agent declare, naming both declarers',
@@ -1036,22 +971,18 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
             'dev',
           ),
         ),
-      'judge: `findings` is declared',
-      'agent reviewer (agents/reviewer.md, `output: review.schema.json`)',
-      'step judge (judge.md, `output: judge.schema.json`)',
-      'Delete it from one of the two',
+      { reason: 'FieldValueInvalid', field: 'steps[judge].findings' },
     ],
     [
       "a Claude Code agent's mode taken onto codex by the step's own line",
       () =>
         parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\nharness: codex\neffort: high\n---\n', undefined, fenced),
-      'build: `harness: codex` runs its agent implementer on codex',
-      'agents/implementer.md fences it for claude',
+      { reason: 'FieldValueInvalid', field: 'harness' },
     ],
     [
       "a codex agent's sandbox taken onto Claude Code by the step's own line",
       () => parseWorkflow('review', '---\nkind: step\nplace: git\nagent: reviewer\nharness: claude\n---\n', undefined, fenced),
-      "is a codex step's sandbox, and this step runs on claude",
+      { reason: 'FieldValueInvalid', field: 'sandbox' },
     ],
     [
       '`permissionMode:` and `sandbox:` both on a step on codex',
@@ -1062,7 +993,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           fenced,
         ),
-      'are both set',
+      { reason: 'FieldValueDuplicate' },
     ],
     ...['permissionMode: read-only', 'sandbox: read-only'].map(
       (line) =>
@@ -1070,8 +1001,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           `a fenced agent run on codex with a fence of its own, \`${line}\``,
           () =>
             parseWorkflow('build', `---\nkind: step\nplace: git\nagent: implementer\nharness: codex\n${line}\n---\n`, undefined, fenced),
-          'build: `harness: codex` runs its agent implementer on codex',
-          'agents/implementer.md fences it for claude',
+          { reason: 'FieldValueInvalid', field: 'harness' },
         ] satisfies Refused,
     ),
     [
@@ -1083,7 +1013,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           fenced,
         ),
-      'review: `harness: claude` runs its agent reviewer on claude',
+      { reason: 'FieldValueInvalid', field: 'harness' },
     ],
     [
       'a fence written for the wrong harness',
@@ -1094,20 +1024,17 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           fenced,
         ),
-      'build: `harness: codex` runs its agent',
+      { reason: 'FieldValueInvalid', field: 'harness' },
     ],
     [
       "F11: a step's own `tools:` that takes `Skill` from an agent that gives skills",
       () => loadWorkflows(team(skilled, skills, '---\nkind: step\nagent: builder\ntools: Read\n---\n')),
-      'build: `agent: builder`: `skills: write-a-note`',
-      '`tools: Read`',
-      'no `Skill`',
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       "F11: a step's own deny list that takes `Skill`",
       () => loadWorkflows(team(skilled, skills, '---\nkind: step\nagent: builder\ndisallowedTools: Skill\n---\n')),
-      'build: ',
-      'denies `Skill`',
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       'a Claude Code agent with skills, run on codex by its step',
@@ -1115,22 +1042,18 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
         loadWorkflows(
           team('---\nskills: write-a-note\n---\nYou build.\n', skills, '---\nkind: step\nagent: builder\nharness: codex\n---\n'),
         ),
-      'build: `agent: builder`: `skills: write-a-note`',
-      'Claude Code skills',
-      'codex loads none',
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       'a Claude Code agent with a harness prompt, run on codex by its step',
       () =>
         loadWorkflows(team('---\nharnessPrompt: replace\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
-      'build: `agent: builder`: `harnessPrompt: replace`',
-      "shapes Claude Code's own prompt",
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       'the former `systemPrompt: own` judged as the word it is now, run on codex',
       () => loadWorkflows(team('---\nsystemPrompt: own\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
-      'build: `agent: builder`: `harnessPrompt: replace`',
-      "shapes Claude Code's own prompt",
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       'F13: a harness prompt on a step that continues another session, which keeps its own',
@@ -1142,69 +1065,51 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
             '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\n',
           ),
         ),
-      'build: `agent: builder`: `harnessPrompt: no-coding`',
-      'a session the step starts',
-      "`resume: plan` continues plan's",
+      { reason: 'FieldValueInvalid', field: 'steps[build]' },
     ],
     [
       "a step's mcp: line with an empty name, under the step's name",
       () => lookOf(scoutWith(''), 'mcp: a,, b\n'),
-      'look: `mcp: a,, b` has an empty name',
-      '`.mcp.json`',
+      { reason: 'FieldValueRequired', field: 'mcp' },
     ],
     [
       "a step's mcp: line with what is no name",
       () => lookOf(scoutWith(''), 'mcp: a, b c\n'),
-      'look: `mcp: a, b c` has `b c`',
-      "not a server's name",
+      { reason: 'FieldValueInvalid', field: 'mcp' },
     ],
     [
       "a step's mcp: line naming a server twice",
       () => lookOf(scoutWith(''), 'mcp: a, a\n'),
-      'look: `mcp: a, a` names `a` twice',
-      'Name it once',
+      { reason: 'FieldValueDuplicate', field: 'mcp' },
     ],
-    [
-      'an mcp: line on a step with no agent',
-      () => lookOf(undefined, 'mcp: playwright\n'),
-      'look: `mcp: playwright`',
-      'this step has none',
-      '`agent: <name>`',
-      'or delete the line',
-    ],
+    ['an mcp: line on a step with no agent', () => lookOf(undefined, 'mcp: playwright\n'), { reason: 'FieldValueInvalid', field: 'mcp' }],
     [
       'an mcp: line on a step a remote agent runs',
       () => lookOf(scoutWith(''), 'harness: a2a:helper\nmcp: playwright\n'),
-      'look: `mcp: playwright`',
-      '`.mcp.json`',
-      '`harness: a2a:helper` is a remote A2A agent',
-      'Delete the line',
+      { reason: 'FieldValueInvalid' },
     ],
     [
       'an agent that names a server, filling a step a remote agent runs',
       () => lookOf(scoutWith('mcp: playwright\n'), 'harness: a2a:helper\n'),
-      'look: `agent: scout`: `mcp: playwright`',
-      '`harness: a2a:helper` is a remote A2A agent',
-      'Delete the line',
+      { reason: 'FieldValueInvalid' },
     ],
   ]);
   test("REFUSED: a hired agent there is not, in the factory's words, never an `agent:` line", () => {
     const unknown = refusal(() =>
       parseWorkflow('implement', '---\nkind: step\nplace: git\n---\nBuild it.\n', undefined, two, undefined, hire('scout')),
     );
-    names(unknown, 'acme', '`scout`', 'implementer, reviewer', 'nemia apply -f hire.yaml -n acme', 'agents/scout.md');
+    assert.deepEqual(unknown, { reason: 'FieldValueNotFound', field: 'agent' });
     const none = refusal(() =>
       parseWorkflow('implement', '---\nkind: step\nplace: git\n---\nBuild it.\n', undefined, undefined, undefined, hire('scout')),
     );
-    names(none, 'acme', 'There are none', 'nemia apply -f hire.yaml -n acme');
+    assert.deepEqual(none, { reason: 'FieldValueNotFound', field: 'agent' });
     const refused: Agents = new Map([
       ['scout', new WorkflowError([{ reason: 'FieldValueInvalid', message: 'agents/scout.md: `after` is wiring.' }])],
     ]);
     const broken = refusal(() =>
       parseWorkflow('implement', '---\nkind: step\nplace: git\n---\nBuild it.\n', undefined, refused, undefined, hire('scout')),
     );
-    names(broken, 'acme', 'its file is refused', 'agents/scout.md: `after` is wiring.');
-    for (const words of [unknown, none, broken]) assert.doesNotMatch(words, /`agent: scout`/);
+    assert.deepEqual(broken, { reason: 'FieldValueInvalid', field: 'agent' });
   });
   test('and let through where no list is recorded: a model named in any word, codex, no model', () => {
     assert.equal(loadWorkflows(team('---\nmodel: sonnet\n---\nx\n', {})).length, 1);
@@ -1231,7 +1136,10 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         assert.equal((agents.get('implementer') as Agent).body, 'Implement it.');
         const broken = agents.get('broken');
         assert.ok(broken instanceof WorkflowError);
-        names(broken.message, 'agents/broken.md', '`check` is wiring');
+        assert.deepEqual(
+          broken.causes.map(({ reason, field }) => ({ reason, field })),
+          [{ reason: 'FieldValueNotSupported', field: 'check' }],
+        );
         assert.equal(loadAgents(path.join(dir, 'nowhere')).size, 0, 'no folder, no agents');
       },
     ],
@@ -1246,13 +1154,9 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const agents = loadAgents(path.join(dir, 'agents'));
         const linked = agents.get('implementer');
         assert.ok(linked instanceof WorkflowError, 'refused, though the file it points at is a good agent');
-        names(
-          linked.message,
-          path.join(dir, 'agents', 'implementer.md'),
-          'is a link',
-          'Replace the link with a file of its own',
-          'rm <file> && cp <target> <file>',
-          'or take it out of the folder',
+        assert.deepEqual(
+          linked.causes.map(({ reason, field }) => ({ reason, field })),
+          [{ reason: 'FieldValueInvalid', field: undefined }],
         );
         assert.ok(!(agents.get('reviewer') instanceof WorkflowError), 'the agent beside it is read');
       },
@@ -1270,17 +1174,13 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         });
         fs.symlinkSync(path.join(dir, 'elsewhere', 'linked.md'), path.join(dir, 'agents', 'linked.md'));
         assert.equal(loadWorkflows(path.join(dir, 'dev'))[0].model, 'opus', 'a broken agent beside it stops no step that does not name it');
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(path.join(dir, 'bad'))),
-          'build: `agent: broken`',
-          'whose file is refused',
-          'agents/broken.md: `retries` is wiring',
+          { reason: 'FieldValueInvalid', field: 'steps[build].agent' },
         );
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(path.join(dir, 'linked'))),
-          'build: `agent: linked`',
-          path.join(dir, 'agents', 'linked.md'),
-          'is a link',
+          { reason: 'FieldValueInvalid', field: 'steps[build].agent' },
         );
       },
     ],
@@ -1298,9 +1198,9 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         assert.ok(!(agents.get('implementer') instanceof WorkflowError), 'and stops no agent beside it');
         assert.equal(loadWorkflows(path.join(dir, 'dev')).length, 1, 'nor a workflow that does not name it');
         fs.writeFileSync(path.join(dir, 'dev', 'review.md'), '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\n');
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(path.join(dir, 'dev'))),
-          'which is retired',
+          { reason: 'FieldValueInvalid', field: 'steps[review].agent' },
         );
       },
     ],
@@ -1313,10 +1213,9 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         });
         assert.equal(agentsDir(path.join(dir, 'dev')), path.join(dir, 'agents'));
         assert.deepEqual(workflowsIn(dir), ['dev']);
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(dir)),
-          'it holds workflows, each a folder of steps: dev',
-          path.join(dir, 'dev'),
+          { reason: 'FieldValueRequired' },
         );
       },
     ],
@@ -1328,20 +1227,16 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
           'workflows/agents/implementer.md': 'Implement it.\n',
         });
         const folder = path.join(repo, 'workflows', 'agents');
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(folder)),
-          folder,
-          'is agents/',
-          'no workflow has its name',
-          'Name a workflow beside it',
+          { reason: 'FieldValueInvalid' },
         );
-        names(
+        assert.deepEqual(
           refusal(() => workflowFolder('agents', path.join(repo, 'elsewhere'), repo)),
-          folder,
-          'is agents/',
+          { reason: 'FieldValueInvalid' },
         );
         const before = fs.readFileSync(path.join(folder, 'implementer.md'), 'utf8');
-        names(
+        assert.deepEqual(
           refusal(() =>
             writeWorkflow(
               ROOT,
@@ -1353,8 +1248,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
               },
             ),
           ),
-          folder,
-          'is agents/',
+          { reason: 'FieldValueInvalid' },
         );
         assert.deepEqual(fs.readdirSync(folder), ['implementer.md'], 'nothing written');
         assert.equal(fs.readFileSync(path.join(folder, 'implementer.md'), 'utf8'), before);
@@ -1372,7 +1266,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const written = writeWorkflow(ROOT, folder, steps, undefined, { anywhere: true });
         assert.deepEqual(written.kept, ['build.md'], 'the file with its comment is kept');
         assert.deepEqual(written.steps, steps);
-        names(
+        assert.deepEqual(
           refusal(() =>
             writeWorkflow(
               ROOT,
@@ -1384,8 +1278,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
               },
             ),
           ),
-          '`agent: builder` is not an agent here',
-          'implementer',
+          { reason: 'FieldValueNotFound', field: 'steps[build].agent' },
         );
         assert.equal(
           fs.readFileSync(path.join(folder, 'build.md'), 'utf8'),
@@ -1405,23 +1298,12 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const draft = (keys: object) => [
           { name: 'review', kind: 'step' as const, after: [], place: 'git' as const, agent: 'reviewer', body: '', ...keys },
         ];
-        names(
+        assert.deepEqual(
           refusal(() => writeWorkflow(ROOT, folder, draft({ permissionMode: 'read-only' }), undefined, { anywhere: true })),
-          '`permissionMode: read-only`',
-          'the former name of `sandbox:`',
-          'Send the sandbox as `sandbox:` instead',
+          { reason: 'FieldValueNotSupported', field: 'steps[review]' },
         );
         const kept = refusal(() => writeWorkflow(ROOT, folder, draft({ permissionMode: 'dontAsk' }), undefined, { anywhere: true }));
-        names(
-          kept,
-          '`permissionMode: dontAsk` on a step that runs on codex',
-          'the former name of `sandbox:`',
-          'clear it, and set the sandbox',
-        );
-        assert.ok(
-          !kept.includes('`sandbox: dontAsk`'),
-          `a Claude Code mode is not refused as the sandbox a file would read it as: ${kept}`,
-        );
+        assert.deepEqual(kept, { reason: 'FieldValueNotSupported', field: 'steps[review]' });
         assert.equal(
           fs.readFileSync(path.join(folder, 'review.md'), 'utf8'),
           '---\nkind: step\nplace: git\nagent: reviewer\n---\n',
@@ -1490,29 +1372,27 @@ describe("skillEntryOf: a skill's card entry read off its SKILL.md's keys as YAM
         }),
     ],
   ]);
-  const cases: Array<[string, string]> = [
-    ['name: a', "the A2A protocol marks a skill's description REQUIRED"],
-    ['description: ""', 'has no `description:`'],
-    ['description: d\ndescription: e', '`description` is set twice'],
-    ['description: {a: b}', '`description` is one line of text, not a list or a map'],
-    ['description: d\ntags: {a: b}', '`tags` is a map, and it is a list'],
-    ['description: d\ntags:\n  - [a]', 'is not a list of words'],
-    ['description: ["a list"]', '`description` is one line of text, not a list'],
-    ['description: d\ntags: code', '`tags: code` is one line of text, and `tags` is a list'],
-    ['description: d\ntags: []', '`tags` is an empty list, which says as little as none'],
-    ['description: d\nexamples: []', '`examples` is an empty list'],
-    ['description: d\ntags: ["", "x"]', 'is not a list of words'],
+  const cases: Array<[string, string, string]> = [
+    ['name: a', 'FieldValueRequired', 'description'],
+    ['description: ""', 'FieldValueRequired', 'description'],
+    ['description: d\ndescription: e', 'FieldValueDuplicate', 'description'],
+    ['description: {a: b}', 'FieldValueInvalid', 'description'],
+    ['description: d\ntags: {a: b}', 'FieldValueInvalid', 'tags'],
+    ['description: d\ntags:\n  - [a]', 'FieldValueInvalid', 'tags'],
+    ['description: ["a list"]', 'FieldValueInvalid', 'description'],
+    ['description: d\ntags: code', 'FieldValueInvalid', 'tags'],
+    ['description: d\ntags: []', 'FieldValueInvalid', 'tags'],
+    ['description: d\nexamples: []', 'FieldValueInvalid', 'examples'],
+    ['description: d\ntags: ["", "x"]', 'FieldValueInvalid', 'tags'],
   ];
   refusedRows([
     ...cases.map(
-      ([front, why]) => [`REFUSED: ${JSON.stringify(front)}`, () => entry(front), 'skills/a-skill/SKILL.md', why] satisfies Refused,
+      ([front, reason, field]) => [`REFUSED: ${JSON.stringify(front)}`, () => entry(front), { reason, field }] satisfies Refused,
     ),
     [
       'REFUSED: no frontmatter at all',
       () => skillEntryOf('skills/a-skill/SKILL.md', 'a-skill', 'No frontmatter.\n'),
-      'skills/a-skill/SKILL.md',
-      'has no frontmatter',
-      "a skill's card entry is read from it",
+      { reason: 'FieldValueRequired' },
     ],
   ]);
 });
@@ -1668,30 +1548,25 @@ describe("agentCard: what an agent says it can do, in A2A's shape — not an Age
     [
       'REFUSED: a card with no skills, naming the line its entries are generated from',
       () => agentCard(scribe, 'abc123', []),
-      'agents/scribe.md',
-      'its card has no skills',
-      '`skills:`',
+      { reason: 'FieldValueRequired', field: 'skills' },
     ],
     [
       'REFUSED: a card for an agent with no description',
       () => agentCard(bare, 'abc123', cardSkills(scribe, found)),
-      'agents/scribe.md has no `description:`',
+      { reason: 'FieldValueRequired', field: 'description' },
     ],
-    ['REFUSED: an entry made of nothing', () => cardSkills(bare, found), 'agents/scribe.md has no `description:`'],
+    ['REFUSED: an entry made of nothing', () => cardSkills(bare, found), { reason: 'FieldValueRequired', field: 'description' }],
     [
       'REFUSED: a skill no folder has, naming the file to write',
       () => cardSkills({ ...scribe, skills: ['write-a-note', 'no-such-skill'] }, found),
-      'agents/scribe.md gives the skill `no-such-skill`',
-      'write skills/no-such-skill/SKILL.md',
-      path.join(root, 'skills'),
+      { reason: 'FieldValueNotFound', field: 'skills' },
     ],
   ]);
   test('REFUSED: a skill whose SKILL.md says nothing it can be listed by', () => {
     fs.writeFileSync(path.join(root, 'skills', 'file-it', 'SKILL.md'), '---\nname: File it away\n---\nHow to file.\n');
-    names(
+    assert.deepEqual(
       refusal(() => cardSkills(scribe, found)),
-      path.join('file-it', 'SKILL.md has no `description:`'),
-      '`description: <what it does, one line>`',
+      { reason: 'FieldValueRequired', field: 'description' },
     );
   });
 });

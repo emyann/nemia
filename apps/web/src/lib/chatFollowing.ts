@@ -203,7 +203,7 @@ const chatFollower: Follower<ChatFollowed, ChatChange> = {
   },
   words: {
     unread: 'Her chat could not be read.',
-    refused: 'The api refused to follow her chat any further. Reload the page to read it again.',
+    refused: 'Chat stream refused. Reload the page.',
   },
 };
 

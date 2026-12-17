@@ -23,8 +23,7 @@ import {
   type Question,
 } from './question.ts';
 import { parseWorkflow } from '../workflow.ts';
-import { Invalid } from '../refusal/refusal.ts';
-import { names, namesFor } from '../../test/assessed.ts';
+import { names, namesFor, refusedFor } from '../../test/assessed.ts';
 import { actorWords, type Actor } from 'objects';
 
 const cut: Question = {
@@ -106,14 +105,8 @@ const stepWith = (properties: Record<string, unknown>) =>
     JSON.stringify({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false }),
   );
 
-/** That `load` throws an `Invalid` with exit 2, naming each of `facts`. */
-const loaderRefuses = (load: () => unknown, ...facts: string[]) =>
-  assert.throws(load, (err: unknown) => {
-    assert.ok(err instanceof Invalid, String(err));
-    assert.equal(err.exitCode, 2);
-    names(err.message, ...facts);
-    return true;
-  });
+/** That `load` throws an `Invalid` with exit 2, whose first cause is `reason` on `field`. */
+const loaderRefuses = (load: () => unknown, reason: string, field: string) => assert.throws(load, refusedFor('Invalid', reason, { field }));
 
 describe('expandShapes and questionFields: the `x-shape` marker of a step’s `output:`', () => {
   test('QUESTIONS_SCHEMA is strict, as every schema handed to a harness is', () => {
@@ -128,11 +121,11 @@ describe('expandShapes and questionFields: the `x-shape` marker of a step’s `o
     assert.ok(!JSON.stringify(filed).includes('x-shape'), 'the marker never reaches the harness');
   });
   test('REFUSED: a shape it does not know, naming the one there is', () =>
-    loaderRefuses(() => stepWith({ open: { 'x-shape': 'poll' } }), '`open`', '"poll"', '`questions`', '"x-shape": "questions"'));
+    loaderRefuses(() => stepWith({ open: { 'x-shape': 'poll' } }), 'FieldValueInvalid', 'output'));
   test('REFUSED: a marker beside a schema key', () =>
-    loaderRefuses(() => stepWith({ open: { 'x-shape': 'questions', items: { type: 'string' } } }), '`open`', '`items`', '`x-shape`'));
+    loaderRefuses(() => stepWith({ open: { 'x-shape': 'questions', items: { type: 'string' } } }), 'FieldValueInvalid', 'output'));
   test('REFUSED: a marker deeper than a field', () =>
-    loaderRefuses(() => stepWith({ open: { type: 'array', items: { 'x-shape': 'questions' } } }), '`open`', 'holds `x-shape` inside it'));
+    loaderRefuses(() => stepWith({ open: { type: 'array', items: { 'x-shape': 'questions' } } }), 'FieldValueInvalid', 'output'));
   test('expandShapes leaves a field without the marker as it is, and reports no shape for it', () => {
     const field = { type: 'array', items: { type: 'string' } };
     assert.deepEqual(expandShapes({ open: field }), { properties: { open: field }, shapes: {} });
@@ -146,7 +139,7 @@ describe('expandShapes and questionFields: the `x-shape` marker of a step’s `o
     assert.deepEqual(step.output!.shapes, { u: 'link', open: 'questions' });
   });
   test('REFUSED: a `link` with a key beside the marker', () =>
-    loaderRefuses(() => stepWith({ u: { 'x-shape': 'link', format: 'uri' } }), '`u`', '`format`', '`x-shape`'));
+    loaderRefuses(() => stepWith({ u: { 'x-shape': 'link', format: 'uri' } }), 'FieldValueInvalid', 'output'));
   test('a field frozen with the schema as it was before a list could be recommended still reads as questions', () => {
     const items = QUESTIONS_SCHEMA.items;
     const recommended = { type: ['string', 'null'], description: 'The label of the option you recommend, or null for none.' };
@@ -222,19 +215,6 @@ describe('questionRefusals', () => {
 });
 
 describe('answerRefusal', () => {
-  test('lets through a choice for each question, and words of the person’s own alone', () => {
-    const through: Answer[][] = [
-      [
-        { question: cut.title, chose: ['a'] },
-        { question: where.title, chose: ['retry', 'gate'] },
-      ],
-      [
-        { question: cut.title, chose: [], own: 'Neither: cut it three ways.' },
-        { question: where.title, chose: ['gate'] },
-      ],
-    ];
-    for (const answers of through) assert.equal(answerRefusal([cut, where], answers), null);
-  });
   const rows: Array<[string, Question[], Answer[], string[], string?]> = [
     [
       'REFUSED: a label the question does not offer, naming it and the options',

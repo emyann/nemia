@@ -116,7 +116,8 @@ a run's task ids carry the run and the step, so its output already names the wor
 /**
  * A refusal of the command line, thrown as `Invalid` (exit 2): never returns.
  * @param message What was wrong, and the command to type instead.
+ * @param field The flag it is about, where the caller knows it.
  */
-export const usage = (message: string): never => {
-  throw new Invalid({ message });
+export const usage = (message: string, field?: string): never => {
+  throw new Invalid({ message, details: { causes: [{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }) }] } });
 };

@@ -58,13 +58,12 @@ import {
   type MoveCards,
   type FactoryUpgradePlan,
   type FactoryWordsWrite,
-  type FactoryWritten,
   type FactoryResolveWrite,
   type FactoryUpgradeWrite,
   type TemplateGiven,
 } from 'objects';
 import type { Served } from '../layer.ts';
-import { factoryNamed, queryOf } from './parts/index.ts';
+import { factoryNamed, previewedIf, queryOf } from './parts/index.ts';
 import { permissionsRead } from './permissions.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
@@ -88,17 +87,6 @@ const words = (method: string, name: string, write?: FactoryWordsWrite) =>
   answered(async (s: Served) => {
     factoryNamed(`${method} /api/factories/${name}/words`, name, 'params.name');
     return s.inRequest(FACTORY_WORDS.handler({ factory: name, ...(write === undefined ? {} : { ...flagsOf(write), put: true }) }));
-  });
-
-/**
- * `write`, one of the package's writes of the factory `name` (`route` the request, named in a refusal of the name), run in the request,
- * then the factory as it reads after it, with what the write says it did (`written`).
- */
-const writtenThen = (route: string, name: string, write: (s: Served) => Promise<FactoryWritten>) =>
-  answeredWrite(async (s: Served) => {
-    factoryNamed(route, name, 'params.name');
-    const written = await write(s);
-    return { ...(await s.inRequest(factoryObject(s.home, name))), written };
   });
 
 /**
@@ -254,12 +242,22 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return s.inRequest(factoryObject(s.home, name));
       }),
     )
-    .handle('put', ({ params: { name }, payload }) =>
-      writtenThen(`PUT /api/factories/${name}`, name, async (s) => {
-        const { file, was } = await s.inRequest(
-          FACTORY_PUT.handler({ factory: name, spec: payload.spec, resourceVersion: payload.metadata.resourceVersion }),
+    .handle('put', ({ params: { name }, payload, query }) =>
+      answeredWrite(async (s: Served) => {
+        factoryNamed(`PUT /api/factories/${name}`, name, 'params.name');
+        return s.inRequest(
+          previewedIf(
+            query.dryRun,
+            Effect.gen(function* () {
+              const { file, was } = yield* FACTORY_PUT.handler({
+                factory: name,
+                spec: payload.spec,
+                resourceVersion: payload.metadata.resourceVersion,
+              });
+              return { ...(yield* factoryObject(s.home, name)), written: { file, was } };
+            }),
+          ),
         );
-        return { file, was };
       }),
     )
     .handle('setAccess', ({ params: { name }, payload, query }) =>

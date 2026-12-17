@@ -119,6 +119,13 @@ export const attachedCalls = <E, R>(list: (ids?: readonly string[]) => Effect.Ef
 /** The engine's list, as the live host reads the attached calls through it (`attachedCalls`). */
 const engineList = (ids?: readonly string[]) => Effect.flatMap(EngineService, (e) => asked('list', e.list(ids)));
 
+/** An `Invalid` about one flag or variable, its cause on `field`. */
+const flagged = (
+  message: string,
+  field: string,
+  reason: 'FieldValueInvalid' | 'FieldValueRequired' | 'FieldValueDuplicate' | 'FieldValueNotSupported' | 'Reserved' = 'FieldValueInvalid',
+) => new Invalid({ message, details: { causes: [{ reason, field }] } });
+
 /**
  * The timeout a take-over gives the calls in flight: `--timeout` where given (`timeoutOf`), else the store's at `home` (`timeoutAt`).
  * Refused (`Invalid`): a `--timeout` that does not read, naming `by`'s flag, or a timeout file that does not read.
@@ -130,7 +137,7 @@ export const timeoutGiven = (args: Args, home: string, by: string) =>
   tried(() => {
     if (typeof args.timeout !== 'string') return timeoutAt(home).ms;
     const ms = timeoutOf(args.timeout);
-    if (ms === undefined) throw new Invalid({ message: `${by}: --timeout takes ${timeoutRefusal(args.timeout)}, like --timeout 10m.` });
+    if (ms === undefined) throw flagged(`${by}: --timeout takes ${timeoutRefusal(args.timeout)}, like --timeout 10m.`, 'timeout');
     return ms;
   });
 
@@ -183,11 +190,12 @@ type Placed = { name: string; system: ServiceSystem; file: string; unit: string 
 /** The service named by `args` on this machine, or refused (`Invalid`): no system to install one with, or a name the store forbids. */
 function placed(args: Args, host: ServiceHost) {
   const system = systemOf(host.machine());
-  if ('refusal' in system) throw new Invalid({ message: system.refusal });
+  if ('refusal' in system) throw flagged(system.refusal, 'system', 'FieldValueNotSupported');
   const name = typeof args.name === 'string' ? args.name : undefined;
   const { root, defaultRoot } = host.roots();
   const wrong = nameRefusal(name, root, defaultRoot);
-  if (wrong !== null) throw new Invalid({ message: wrong });
+  if (wrong !== null)
+    throw flagged(wrong, 'name', name === undefined ? 'FieldValueRequired' : name === DEFAULT_NAME ? 'Reserved' : 'FieldValueInvalid');
   const named = name ?? DEFAULT_NAME;
   return {
     name: named,
@@ -257,9 +265,10 @@ function pidOf(text: unknown) {
   if (text === undefined) return undefined;
   const pid = typeof text === 'string' && /^\d+$/.test(text) ? Number(text) : 0;
   if (pid > 0) return pid;
-  throw new Invalid({
-    message: `nemia service install: --take-over takes the pid of the daemon that holds the store, like --take-over 12345.`,
-  });
+  throw flagged(
+    `nemia service install: --take-over takes the pid of the daemon that holds the store, like --take-over 12345.`,
+    'take-over',
+  );
 }
 
 /**
@@ -287,12 +296,10 @@ const bindable = (value: string) => isIP(value) !== 0 && !value.includes('%');
 function sizedEnv(args: Args, at: Placed, host: ServiceHost, given: ReadonlyMap<string, string>) {
   if (args.size === undefined) return { env: [], lines: [], slice: null };
   if (args.size !== 'auto')
-    throw new Invalid({
-      message: `nemia service install: --size takes auto, which sizes the sessions to this machine: ${SHAPES.install}.`,
-    });
+    throw flagged(`nemia service install: --size takes auto, which sizes the sessions to this machine: ${SHAPES.install}.`, 'size');
   const machine = host.size();
   const wrong = sizeRefusal(machine);
-  if (wrong !== null) throw new Invalid({ message: wrong });
+  if (wrong !== null) throw flagged(wrong, 'size');
   const sized = sizedFor(machine);
   const held = given.get('WF_MEMORY_LIMIT');
   const heldBytes = held === undefined ? undefined : memoryBytesOf(held.trim());
@@ -346,9 +353,10 @@ function sessionsCeiling(at: Placed, host: ServiceHost, machine: MachineSize, re
   const floor = memoryReserved({ WF_MEMORY_RESERVED: given.get('WF_MEMORY_RESERVED') });
   const floorBytes = (floor === undefined ? undefined : memoryBytesOf(floor)) ?? reservedMiB * 2 ** 20;
   if (floorBytes >= totalBytes)
-    throw new Invalid({
-      message: `nemia service install: --env WF_MEMORY_RESERVED=${floor ?? ''} keeps all of this machine's ${machine.memoryMiB} MiB, which leaves the sessions nothing: give --env WF_MEMORY_RESERVED a floor under it, or leave it out for an eighth of the machine.`,
-    });
+    throw flagged(
+      `nemia service install: --env WF_MEMORY_RESERVED=${floor ?? ''} keeps all of this machine's ${machine.memoryMiB} MiB, which leaves the sessions nothing: give --env WF_MEMORY_RESERVED a floor under it, or leave it out for an eighth of the machine.`,
+      'env.WF_MEMORY_RESERVED',
+    );
   const ceilingBytes = totalBytes - floorBytes;
   const ceilingSaid = `MemoryMax=${Math.floor(ceilingBytes / 2 ** 20)} MiB (${ceilingBytes} bytes), what the machine allocates to them: its memory less the floor kept`;
   if (given.has('WF_CGROUP_PARENT')) {
@@ -380,23 +388,31 @@ function boundEnv(args: Args, given: ReadonlySet<string>) {
   const acknowledged = args.public === true;
   if (args.bind === undefined) {
     if (acknowledged)
-      throw new Invalid({
-        message: `nemia service install: --public acknowledges a public or wildcard --bind, and none was given: --bind <addr> --public, or leave --public out.`,
-      });
+      throw flagged(
+        `nemia service install: --public acknowledges a public or wildcard --bind, and none was given: --bind <addr> --public, or leave --public out.`,
+        'public',
+      );
     return [] satisfies [string, string][];
   }
   if (typeof args.bind !== 'string' || !bindable(args.bind))
-    throw new Invalid({
-      message: `nemia service install: --bind takes an IP address of this machine for the daemon to listen on, never a host name: --bind 100.64.0.7 for a private network's, --bind 0.0.0.0 --public for every interface, or --bind :: --public for every IPv6 one (no brackets). nemia service addresses lists this machine's.`,
-    });
+    throw flagged(
+      `nemia service install: --bind takes an IP address of this machine for the daemon to listen on, never a host name: --bind 100.64.0.7 for a private network's, --bind 0.0.0.0 --public for every interface, or --bind :: --public for every IPv6 one (no brackets). nemia service addresses lists this machine's.`,
+      'bind',
+    );
   const kind = kindOfBind(args.bind);
   if (bindExposure(kind, acknowledged) === 'unacknowledged')
-    throw new Invalid({
-      message: `nemia service install: --bind ${args.bind} is a ${kind} address, which anyone who reaches this machine's network can reach: add --public to acknowledge it (${BIND_PUBLIC_VARIABLE}=1 is written), or bind a private one, which nemia service addresses lists.`,
-    });
+    throw flagged(
+      `nemia service install: --bind ${args.bind} is a ${kind} address, which anyone who reaches this machine's network can reach: add --public to acknowledge it (${BIND_PUBLIC_VARIABLE}=1 is written), or bind a private one, which nemia service addresses lists.`,
+      'public',
+      'FieldValueRequired',
+    );
   const twice = BIND_KEYS.find((k) => given.has(k));
   if (twice !== undefined)
-    throw new Invalid({ message: `nemia service install: --bind writes ${twice}, and --env gives it too: give one of them.` });
+    throw flagged(
+      `nemia service install: --bind writes ${twice}, and --env gives it too: give one of them.`,
+      'bind',
+      'FieldValueDuplicate',
+    );
   return [
     ['NEMIA_BIND', args.bind],
     ['WF_EXPOSED', '1'],
@@ -411,7 +427,7 @@ function boundEnv(args: Args, given: ReadonlySet<string>) {
 function specOf(at: Placed, args: Args, host: ServiceHost) {
   const given = Array.isArray(args.env) ? (args.env as readonly string[]) : [];
   const wrong = envRefusal(given);
-  if (wrong !== null) throw new Invalid({ message: wrong });
+  if (wrong !== null) throw flagged(wrong, 'env');
   const keys = new Set(envPairs(given).map(([k]) => k));
   const sized = sizedEnv(args, at, host, new Map(envPairs(given)));
   const bound = boundEnv(args, keys);
@@ -424,7 +440,7 @@ function specOf(at: Placed, args: Args, host: ServiceHost) {
     logs: launchdLogs(host.dirs().home, at.name),
   };
   const bad = specRefusal(spec);
-  if (bad !== null) throw new Invalid({ message: bad });
+  if (bad !== null) throw flagged(bad, 'env');
   return { spec, lines: sized.lines, slice: sized.slice } satisfies { spec: ServiceSpec; lines: string[]; slice: SliceFile | null };
 }
 
@@ -531,6 +547,7 @@ export const uninstallService = Effect.fn('uninstallService')(function* (args: A
     if (readUnit(at.file) === null)
       throw new NotFound({
         message: `nemia service uninstall: no service ${at.name} is installed (no ${at.file}): there is nothing to remove.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'name' }] },
       });
     const run = ops(at, host);
     run.remove();

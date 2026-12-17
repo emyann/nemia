@@ -644,7 +644,11 @@ describe('a decision with nothing to try, nothing to decide, or no run: pruned, 
     assert.equal(gitCount(), before, 'no git call for a cancelled run');
   });
   test('REFUSED: an unknown run is `NotFound`, naming it, and a name that leaves the store a refusal too', async () => {
-    await assert.rejects(decisionOf('no-such-run'), (err: Error) => err instanceof NotFound && /no-such-run/.test(err.message));
+    await assert.rejects(decisionOf('no-such-run'), (err: Error & { details?: unknown }) => {
+      assert.ok(err instanceof NotFound);
+      assert.deepEqual(err.details, { kind: 'Run', name: 'no-such-run' });
+      return true;
+    });
     await assert.rejects(decisionOf('../escape'), (err: unknown) => isRefusal(err));
   });
 });

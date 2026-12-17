@@ -30,6 +30,7 @@ import { appliedKey } from '../src/factory/door/index.ts';
 import { factoryTyped } from './factory-typed.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { refusedAbout } from './assessed.ts';
 
 const ROOT = scratch('wf-upgrade-switch-');
 const FACTORIES = path.join(ROOT, 'factories');
@@ -62,12 +63,6 @@ const rewrite = (folder: string, file: string, from: string, to: string) => {
   assert.ok(text.includes(from), `${file} holds ${from}`);
   fs.writeFileSync(path.join(folder, file), text.replace(from, to));
 };
-
-/** Refused by kind and exit 2, its message matching each of `patterns`. */
-const refusedWith =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
 /** The factory `name`, read as the controller reads it. */
 const factory = (name: string) =>
@@ -174,7 +169,7 @@ describe('a switch onto another template: previewed with no common base, held to
     const filedAs = factoryText(ROOT, 'crew');
     await assert.rejects(
       stage.main(['factory', 'upgrade', 'crew', '--to', '1.0.0', '--template', dirs.other]),
-      refusedWith('Invalid', /--plan/),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'crew' }),
     );
     assert.equal(factoryText(ROOT, 'crew'), filedAs, 'refused, nothing written');
     const filed = (await stage.main(['factory', 'upgrade', 'crew', '--to', '1.0.0', '--template', dirs.other, '--plan', plan])) as {
@@ -264,10 +259,10 @@ test('a base whose status names no template is refused a switch until a pass nam
   };
   unnamed();
   const before = bytesUnder(FACTORIES);
-  await assert.rejects(stage.main(diff), refusedWith('Conflict', /nemia up/));
+  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'later' }));
   await assert.rejects(
     stage.main(['factory', 'upgrade', 'later', '--to', '1.0.0', '--template', dirs.other, '--plan', 'sha256:0']),
-    refusedWith('Conflict', /nemia up/),
+    refusedAbout('Conflict', { kind: 'Factory', name: 'later' }),
   );
   assert.deepEqual(bytesUnder(FACTORIES), before, 'refused, nothing written');
   assert.equal((await reconciled(factory('later'))).template, 'team', 'one pass names it');
@@ -296,11 +291,7 @@ test('a base unnamed whose template cannot be read is named by no pass, and the 
   assert.deepEqual([gone.conditions[0]?.reason, gone.template], ['TemplateInvalid', undefined], 'a folder gone names nothing');
   const before = bytesUnder(FACTORIES);
   const diff = ['factory', 'upgrade', 'moved', '--to', '1.0.0', '--template', dirs.other, '--dry-run'];
-  await assert.rejects(
-    stage.main(diff),
-    (err: Error & { exitCode?: number; _tag?: string }) =>
-      refusedWith('Conflict', /put the template back/i)(err) && err.message.includes(dirs.team),
-  );
+  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'moved' }));
   assert.deepEqual(bytesUnder(FACTORIES), before, 'refused, nothing written');
   fs.renameSync(aside, dirs.team);
   assert.equal((await reconciled(factory('moved'))).template, 'team', 'put back, one pass names it');

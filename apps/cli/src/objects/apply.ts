@@ -3,7 +3,8 @@
  * get -o yaml` prints of a page). Each object is read first where it is served, its kind's resource resolved among those discovery lists;
  * `applyOf` (`contracts/apply.contract.ts`) then says what to do with it by whether it was found, whether its spec and, where the kind's
  * write carries them, its labels are those served, and what the kind takes over the api (`KIND_CALLS`). Each prints
- * `<plural>/<name> created|configured|unchanged`.
+ * `<plural>/<name> created|configured|unchanged`. Under `--dry-run` each write is sent as a dry run (`dryRun=All`): the api runs
+ * every check the write would and writes nothing, and each line ends `(dry run)`, or is the refusal the write gets.
  *
  * Refused, exit 2, each naming the command to type next: an item of a List the api served, which lacks its files' content (`partial`:
  * `nemia get <resource> <name> -o yaml` prints it whole); an object of a kind that is made no other way than its own (the Card's `nemia
@@ -14,7 +15,17 @@
  */
 import fs from 'node:fs';
 import { parseAllDocuments } from 'yaml';
-import { API_VERSION, type APIResource, DEFAULT_NAMESPACE, filesHeld, filesLeftOut, LISTED_WITHOUT } from 'objects';
+import {
+  API_VERSION,
+  type APIResource,
+  APPLY_SPEC,
+  DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
+  filesHeld,
+  filesLeftOut,
+  LISTED_WITHOUT,
+} from 'objects';
+import { parsed } from '../commands/commanded.ts';
 import type { ApplyOf } from '../../contracts/apply.contract.ts';
 import { asked, discovered, MINIMAL } from '../objects.ts';
 import { Refused } from '../refused.ts';
@@ -36,7 +47,7 @@ export const applyOf: ApplyOf = (found, writes, whole) => {
   return writes.update ? 'update' : 'no-update';
 };
 
-const APPLY_HELP = `nemia apply -f <file|-> [-n <namespace>]
+const APPLY_HELP = `nemia apply -f <file|-> [-n <namespace>] [--no-trust] [--dry-run]
 
 Write the objects a file holds, each as the api serves its kind: made where it is missing, written where the file changes it, left
 alone where it does not. The file is YAML or JSON: one object, a stream of documents, or a List (nemia get -o yaml prints one).
@@ -45,6 +56,7 @@ Each prints <plural>/<name> created, configured or unchanged.
   -f, --filename <file|->      the file to read, - for stdin
   -n, --namespace <namespace>  the namespace (a factory) of an object whose file names none; default where neither does
   --no-trust                   leave a writable Volume it makes untrusted, as the harness asks (nemia factory trust <factory> trusts it later)
+  --dry-run                    check every object as its write would, and write nothing: each prints (dry run), or the refusal its write gets
 `;
 
 /**
@@ -102,25 +114,15 @@ function documentsOf(text: string, file: string, verb = 'apply') {
  */
 export const objectsOf = (text: string, file: string, verb = 'apply') => documentsOf(text, file, verb).map(({ object }) => object);
 
-/** What `args` ask of apply: the file, and the namespace `-n` names. */
-function parsed(args: readonly string[]) {
-  let file: string | undefined;
-  let namespace: string | undefined;
-  let noTrust = false;
-  for (let at = 0; at < args.length; at++) {
-    const arg = args[at] ?? '';
-    const value = args[at + 1];
-    if (arg === '--no-trust') noTrust = true;
-    else if (arg === '-f' || arg === '--filename' || arg === '-n' || arg === '--namespace') {
-      if (value === undefined) throw new Refused(`nemia apply: ${arg} takes a value after it; see \`nemia apply --help\``);
-      if (arg === '-f' || arg === '--filename') file = value;
-      else namespace = value;
-      at++;
-    } else throw new Refused(`nemia apply: ${arg} is no option of apply; see \`nemia apply --help\``);
-  }
-  if (file === undefined) throw new Refused('nemia apply: name the file to write, `nemia apply -f <file>`, or `-f -` for stdin');
-  return { file, namespace, noTrust };
-}
+/**
+ * The proposal a write was recorded as, where its answer says one (`status.savedAs`: a factory's workflow, saved as an applied proposal).
+ * @param answered What the write answered.
+ */
+const savedAs = (answered: unknown) => {
+  const status = typeof answered === 'object' && answered !== null && 'status' in answered ? answered.status : undefined;
+  const filed = typeof status === 'object' && status !== null && 'savedAs' in status ? status.savedAs : undefined;
+  return typeof filed === 'string' ? filed : undefined;
+};
 
 /** What happened to one object, as apply prints it. */
 type Said = 'created' | 'configured' | 'unchanged';
@@ -255,6 +257,7 @@ async function applied(
   resources: readonly APIResource[],
   namespace: string | undefined,
   noTrust: boolean,
+  dryRun: boolean,
 ) {
   const read = readOf(object, resources, namespace);
   const { resource, name } = read;
@@ -273,12 +276,15 @@ async function applied(
     { create: create !== undefined, update: update !== undefined, upsert: writes?.upsert === true },
     whole,
   );
-  const at = { ...appliedAt(read, served), noTrust };
+  const at = { ...appliedAt(read, served), noTrust, dryRun };
   const said = (word: Said) => `${resource.name}/${name} ${word}`;
   if (action === 'no-create' || action === 'no-update') throw refusal(read, action, writes?.madeBy);
   if (action === 'create' && create !== undefined) await asked('apply', create(at), undefined, undefined, MINIMAL);
-  if (action === 'update' && update !== undefined) await asked('apply', update(at), undefined, undefined, MINIMAL);
-  return said(action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created');
+  const written = action === 'update' && update !== undefined ? await asked('apply', update(at), undefined, undefined, MINIMAL) : undefined;
+  const filed = savedAs(written);
+  const word = action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created';
+  const line = filed === undefined ? said(word) : `${said(word)} (proposal ${filed})`;
+  return dryRun ? `${line} (dry run)` : line;
 }
 
 /**
@@ -299,21 +305,26 @@ export function textOf(file: string, verb = 'apply') {
 /**
  * `nemia apply -f <file|->`, on the words after `apply`: each object of the file applied, and the exit code, the highest of its refusals'
  * (`Refused`): 2 for a usage refusal, 1 for a stale version (`Conflict`), 2 for a name taken (`AlreadyExists`), 0 where none was refused.
- * @param args The words typed after `apply`: `-f` and `-n` with their values, or `--help`.
+ * @param args The words typed after `apply`: `-f` and `-n` with their values, `--no-trust`, `--dry-run`, or `--help`.
  */
 export async function apply(args: readonly string[]) {
   if (args.includes('--help') || args.includes('-h')) {
     process.stdout.write(APPLY_HELP);
     return 0;
   }
-  const { file, namespace, noTrust } = parsed(args);
+  const words = parsed(APPLY_SPEC, args);
+  const file = typeof words?.file === 'string' ? words.file : undefined;
+  if (file === undefined) throw new Refused('nemia apply: name the file to write, `nemia apply -f <file>`, or `-f -` for stdin');
+  const namespace = typeof words?.namespace === 'string' ? words.namespace : undefined;
+  const noTrust = words?.noTrust === true;
+  const dryRun = words?.dryRun === DRY_RUN_ALL;
   const objects = documentsOf(textOf(file), file);
   if (objects.length === 0) throw new Refused(`nemia apply: ${file} holds no object: write one, then \`nemia apply -f ${file}\``);
   const resources = await discovered('apply');
   let code = 0;
   for (const object of objects) {
     try {
-      process.stdout.write(`${await applied(object, resources, namespace, noTrust)}\n`);
+      process.stdout.write(`${await applied(object, resources, namespace, noTrust, dryRun)}\n`);
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
       process.stderr.write(`${err.message}\n`);

@@ -511,10 +511,9 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
       const config = { mounts: [{ path: at, readOnly: true }] };
       const refused = await Effect.runPromise(e.file({ brief: 'b', cwd: tmp('cwd'), harness: 'claude', config })).then(
         () => undefined,
-        (err: Error & { _tag?: string }) => err,
+        (err: Error & { _tag?: string; reason?: string }) => err,
       );
-      assert.equal(refused?._tag, 'FileRefused', at);
-      mountRefused(refused?.message, at, 'read-only', at);
+      assert.deepEqual([refused?._tag, refused?.reason], ['FileRefused', 'BadArgument'], at);
     }
     for (const at of UNRULED_MOUNTS) {
       const says = claudeRefuses({ brief: 'b', cwd: '/r', config: { mounts: [{ path: at, readOnly: false }] } });
@@ -581,18 +580,10 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
     const e = builtEngine(Engine.layer({ root: tmp('root'), harnesses: { claude: 'claude', codex, other } }));
     const claude = { appendSystemPromptFile: '/a/prompt.md' };
     for (const harness of ['codex', 'other']) {
-      await assert.rejects(
-        Effect.runPromise(e.file({ brief: 'b', cwd: '/r', harness, config: { claude } })),
-        (err: Error & { _tag?: string }) => {
-          assert.equal(err._tag, 'FileRefused', err.message);
-          assert.ok(
-            err.message.startsWith(`\`claude\` gives Claude Code flags of its own, and the \`${harness}\` harness is not Claude Code`),
-            err.message,
-          );
-          assert.ok(err.message.includes('File the task on `claude`'), err.message);
-          return true;
-        },
-      );
+      await assert.rejects(Effect.runPromise(e.file({ brief: 'b', cwd: '/r', harness, config: { claude } })), {
+        _tag: 'FileRefused',
+        reason: 'BadArgument',
+      });
     }
     const codexSays = codex.refuses!({ brief: 'b', cwd: '/r', config: { claude } }) ?? '';
     assert.match(codexSays, /^`claude: \{"appendSystemPromptFile":"\/a\/prompt\.md"\}` gives /);
@@ -600,7 +591,7 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
     assert.equal(codex.refuses!({ brief: 'b', cwd: '/r' }), undefined);
     await assert.rejects(
       Effect.runPromise(e.file({ brief: 'b', cwd: '/r', harness: 'codex', config: { codex: { x: 1 } } as never })),
-      /`codex\.x` is not one of Codex's arguments/,
+      { _tag: 'FileRefused', reason: 'BadArgument' },
       "Codex's bag holds its own arguments, and a key that is none of them is refused",
     );
   });

@@ -12,7 +12,8 @@
  * (`nemia inbox add`); a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
  * where none is, as a McpServer; a Proposal is read here and made
  * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
- * the Template, the Event, the UngrantedCall and the User take no write, and the last two no watch.
+ * the Template, the Event, the UngrantedCall and the User take no write, and the last two no watch. Under `--dry-run` each write is sent
+ * as a dry run (`dryRun=All`): the api checks it as it would write it and writes nothing.
  */
 import { Effect, Schema } from 'effect';
 import {
@@ -40,7 +41,10 @@ import {
   SubscriptionSpec,
   VolumeSpec,
   WorkflowSpec,
+  WorkflowWriteSpec,
+  DRY_RUN_ALL,
 } from 'objects';
+import { Refused } from '../refused.ts';
 import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
 
 /** What every kind's metadata carries: a Run served before it had one carries no `resourceVersion`. */
@@ -71,13 +75,21 @@ type Applied = {
   readonly resourceVersion: string | undefined;
   /** Whether `--no-trust` was given: a writable volume it makes is left untrusted. */
   readonly noTrust?: boolean;
+  /** Whether `--dry-run` was given: each write is sent as a dry run, which checks it and writes nothing. */
+  readonly dryRun?: boolean;
 };
+
+/**
+ * The query a write of `applied` adds: `dryRun=All` under `--dry-run`, nothing otherwise.
+ * @param applied The object a write is made of.
+ */
+const dry = (applied: Applied) => (applied.dryRun === true ? ({ dryRun: DRY_RUN_ALL } as const) : {});
 
 /** The spec of a file read as the kind's own (`spec`, what apply compares), and its writes, each of the object it names. */
 export type Prepared = {
   readonly spec: unknown;
-  readonly create?: (applied: Applied) => Call<Served>;
-  readonly update?: (applied: Applied) => Call<Served>;
+  readonly create?: (applied: Applied) => Call<unknown>;
+  readonly update?: (applied: Applied) => Call<unknown>;
 };
 
 /** What `nemia apply` can do with a kind: read a file's spec as its own, or say why it cannot. */
@@ -252,6 +264,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
         update: (a) => (c) =>
           c.cards.update({
             ...params(a),
+            query: dry(a),
             payload: {
               metadata: {
                 ...(a.labels !== undefined ? { labels: a.labels } : {}),
@@ -273,7 +286,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       Schema.decodeUnknownSync(FactorySpec),
       { create: false, update: true, upsert: false, labels: false, madeBy: 'nemia factory add <name>' },
       (spec) => ({
-        update: (a) => (c) => c.factories.put({ params: { name: a.name }, payload: { metadata: versioned(a), spec } }),
+        update: (a) => (c) => c.factories.put({ params: { name: a.name }, query: dry(a), payload: { metadata: versioned(a), spec } }),
       }),
     ),
   },
@@ -297,7 +310,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
           : c.mcpservers.delete({ params: { namespace, name } }),
     },
     writes: writable(Schema.decodeUnknownSync(McpServerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.mcpservers.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.mcpservers.put({ ...params(a), query: dry(a), payload: spec }),
     })),
   },
   Schedule: {
@@ -306,7 +319,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.schedules.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.schedules.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(ScheduleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.schedules.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.schedules.put({ ...params(a), query: dry(a), payload: spec }),
     })),
   },
   Trigger: {
@@ -315,7 +328,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.triggers.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.triggers.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(TriggerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.triggers.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.triggers.put({ ...params(a), query: dry(a), payload: spec }),
     })),
   },
   Hire: {
@@ -324,7 +337,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.hires.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.hires.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(HireSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.hires.put({ ...params(a), payload: { agent: spec.agent ?? '' } }),
+      update: (a) => (c) => c.hires.put({ ...params(a), query: dry(a), payload: { agent: spec.agent ?? '' } }),
     })),
   },
   LibraryAdd: {
@@ -333,7 +346,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(LibraryAddSpec), { create: false, update: true, upsert: true, labels: false }, () => ({
-      update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name } }),
+      update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name }, query: dry(a) }),
     })),
   },
   SkillUse: {
@@ -342,7 +355,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.skilluses.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.skilluses.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(SkillUseSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.skilluses.put({ params: { namespace: a.namespace, name: a.name }, payload: spec }),
+      update: (a) => (c) => c.skilluses.put({ params: { namespace: a.namespace, name: a.name }, query: dry(a), payload: spec }),
     })),
   },
   Volume: {
@@ -351,7 +364,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.volumes.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.volumes.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(VolumeSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.volumes.put({ ...params(a), query: a.noTrust === true ? { noTrust: 'true' } : {}, payload: { spec } }),
+      update: (a) => (c) =>
+        c.volumes.put({
+          ...params(a),
+          query: { ...(a.noTrust === true ? { noTrust: 'true' as const } : {}), ...dry(a) },
+          payload: { spec },
+        }),
     })),
   },
   Program: {
@@ -383,15 +401,29 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
           }),
         ),
     },
-    writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
+    writes: writable(Schema.decodeUnknownSync(WorkflowWriteSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
-          : c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: {}, spec } })
+          : Effect.flatMap(
+              Effect.try({
+                try: () => Schema.decodeUnknownSync(WorkflowSpec)(spec),
+                catch: () =>
+                  new Refused(
+                    `nemia apply: a workflow is not made in a factory's namespace, and a step sent as its file is no step of a new one: propose it, nemia propose -f <file> -n ${a.namespace} --title '<one line>'`,
+                  ),
+              }),
+              (plain) =>
+                c.workflows.create({
+                  params: { namespace: a.namespace },
+                  query: dry(a),
+                  payload: { metadata: { name: a.name }, spec: plain },
+                }),
+            ),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
-          : c.workflows.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: versioned(a), spec } })
+          : c.workflows.replace({ ...params(a), query: dry(a), payload: { metadata: versioned(a), spec } }),
     })),
   },
   Agent: {
@@ -427,12 +459,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(AgentSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.agents.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
-          : c.agents.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          ? c.agents.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: {}, spec } })
+          : c.agents.create({ params: { namespace: a.namespace }, query: dry(a), payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.agents.replaceLibrary({ params: { name: a.name }, payload: { metadata: versioned(a), spec } })
-          : c.agents.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          ? c.agents.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: versioned(a), spec } })
+          : c.agents.replace({ ...params(a), query: dry(a), payload: { metadata: versioned(a), spec } }),
     })),
   },
   Skill: {
@@ -452,12 +484,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(SkillSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.skills.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
-          : c.skills.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          ? c.skills.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: {}, spec } })
+          : c.skills.create({ params: { namespace: a.namespace }, query: dry(a), payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.skills.replaceLibrary({ params: { name: a.name }, payload: { metadata: versioned(a), spec } })
-          : c.skills.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          ? c.skills.replaceLibrary({ params: { name: a.name }, query: dry(a), payload: { metadata: versioned(a), spec } })
+          : c.skills.replace({ ...params(a), query: dry(a), payload: { metadata: versioned(a), spec } }),
     })),
   },
   Template: {
@@ -471,18 +503,19 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { all: (name) => (c) => c.subscriptions.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.subscriptions.unsubscribe({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(SubscriptionSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) =>
-        c.subscriptions
-          .put({
-            params: { name: a.name },
-            payload: {
-              task: spec.task,
-              selectors: [...spec.selectors],
-              digestEvery: spec.digestEvery,
-              ...(spec.scope === undefined ? {} : { agent: spec.scope.agent }),
-            },
-          })
-          .pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } }))),
+      update: (a) => (c) => {
+        const sent = c.subscriptions.put({
+          params: { name: a.name },
+          query: dry(a),
+          payload: {
+            task: spec.task,
+            selectors: [...spec.selectors],
+            digestEvery: spec.digestEvery,
+            ...(spec.scope === undefined ? {} : { agent: spec.scope.agent }),
+          },
+        });
+        return a.dryRun === true ? sent : sent.pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } })));
+      },
     })),
   },
   Proposal: {
@@ -501,7 +534,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.roles.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.roles.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.roles.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.roles.put({ ...params(a), query: dry(a), payload: spec }),
     })),
   },
   ClusterRole: {
@@ -510,7 +543,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { all: (name) => (c) => c.clusterroles.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.clusterroles.delete({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.clusterroles.put({ params: { name: a.name }, payload: spec }),
+      update: (a) => (c) => c.clusterroles.put({ params: { name: a.name }, query: dry(a), payload: spec }),
     })),
   },
   RoleBinding: {
@@ -519,7 +552,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.rolebindings.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.rolebindings.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(RoleBindingSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.rolebindings.put({ ...params(a), payload: spec }),
+      update: (a) => (c) => c.rolebindings.put({ ...params(a), query: dry(a), payload: spec }),
     })),
   },
   ClusterRoleBinding: {
@@ -531,7 +564,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       Schema.decodeUnknownSync(ClusterRoleBindingSpec),
       { create: false, update: true, upsert: true, labels: false },
       (spec) => ({
-        update: (a) => (c) => c.clusterrolebindings.put({ params: { name: a.name }, payload: spec }),
+        update: (a) => (c) => c.clusterrolebindings.put({ params: { name: a.name }, query: dry(a), payload: spec }),
       }),
     ),
   },

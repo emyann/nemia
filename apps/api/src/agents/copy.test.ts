@@ -57,21 +57,15 @@ const held = () =>
     .sort();
 
 /** A copy refused with `status` and words `pattern` matches, and yours as it was. */
-async function refused(body: unknown, status: number, expected: { reason: string; field: string } | RegExp) {
+async function refused(body: unknown, status: number, expected: { reason: string; field?: string }) {
   const before = held();
   const res = await copy(body);
-  const {
-    message: error,
-    reason,
-    details,
-  } = (await res.json()) as {
-    message: string;
+  const { reason, details } = (await res.json()) as {
     reason?: string;
     details?: { causes?: { field?: string }[] };
   };
-  assert.equal(res.status, status, error);
-  if (expected instanceof RegExp) assert.match(error, expected);
-  else assert.deepEqual([reason, details?.causes?.[0]?.field], [expected.reason, expected.field]);
+  assert.equal(res.status, status, reason);
+  assert.deepEqual([reason, details?.causes?.[0]?.field], [expected.reason, expected.field]);
   assert.deepEqual(held(), before, 'nothing written');
 }
 
@@ -134,7 +128,7 @@ describe('a person copies an agent into theirs with its skill, reads where it ca
       assert.equal(sources.find((s) => s.name === 'counted')?.error?.includes('maxTurns'), true, 'one that does not read says why');
       const missing = await app.request(`/api/agent-sources?path=${encodeURIComponent(path.join(folder, 'nowhere'))}`);
       assert.equal(missing.status, 404);
-      assert.match(((await missing.json()) as { message: string }).message, /is not a folder/);
+      assert.equal(((await missing.json()) as { reason: string }).reason, 'NotFound');
     },
   );
 });
@@ -142,10 +136,10 @@ describe('a person copies an agent into theirs with its skill, reads where it ca
 describe('a copy the store refuses — a key another harness writes, a file not there, a body it does not take — its status and the fact it names, and nothing written', () => {
   test("REFUSED at shipped defaults: a key the store refuses in another harness's agent file — a 422 naming it and the copy to edit, nothing written", async () => {
     const file = source('counted', ['description: Counts.', 'maxTurns: 5']);
-    await refused({ file }, 422, /maxTurns[\s\S]*delete that line there, and copy from that path/);
+    await refused({ file }, 422, { reason: 'Invalid', field: 'file' });
   });
   test('REFUSED at shipped defaults: a file that is not there is a 404 naming `nemia agents sources`; a `keep` that is no list a 400 naming `payload.keep`; a copy in a namespace no route', async () => {
-    await refused({ file: path.join(from, 'agents', 'nobody.md') }, 404, /nemia agents sources lists the agents the store knows/);
+    await refused({ file: path.join(from, 'agents', 'nobody.md') }, 404, { reason: 'NotFound', field: 'file' });
     const before = held();
     const res = await copy({ file: source('scout', ['description: x']), keep: 'scouting' });
     assert.equal(res.status, 400);

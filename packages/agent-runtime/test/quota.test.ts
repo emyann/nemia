@@ -397,17 +397,14 @@ describe("the engine's quota: asked of its default harness or the one named, the
     async () => {
       const untyped = <F>(f: F) => f as (...args: unknown[]) => EngineShape['quota'] extends (...a: never[]) => infer R ? R : never;
       const cases: Array<[() => ReturnType<EngineShape['quota']>, string]> = [
-        [() => engine.quota('fake'), 'the `fake` harness reports no quota. Ask one that does: claude.'],
-        [() => engine.quota('nope'), '`nope` is not a harness this engine has. Its harnesses are: claude, fake.'],
-        [() => untyped(engine.quota)(42), "takes one harness's name, or nothing for the default harness (`claude`); it was handed 42."],
-        [
-          () => untyped(engine.quota)('claude', 'fake'),
-          'takes one harness\'s name, or nothing for the default harness (`claude`); it was handed "claude", "fake".',
-        ],
+        [() => engine.quota('fake'), 'Unsupported'],
+        [() => engine.quota('nope'), 'Unsupported'],
+        [() => untyped(engine.quota)(42), 'BadArgument'],
+        [() => untyped(engine.quota)('claude', 'fake'), 'BadArgument'],
       ];
-      for (const [asked, words] of cases) {
+      for (const [asked, reason] of cases) {
         const refused = await Effect.runPromise(Effect.flip(asked()));
-        assert.deepEqual([refused._tag, refused.message], ['QuotaRefused', words]);
+        assert.deepEqual([refused._tag, (refused as { reason?: string }).reason], ['QuotaRefused', reason]);
       }
       assert.equal(stand.seen.asks, 0, 'no refused quota asked anything');
     },

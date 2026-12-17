@@ -231,7 +231,7 @@ async function refusalOf(args: Args, host: ServiceHost, env?: NodeJS.ProcessEnv)
     (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
   );
   assert.equal(err.exitCode, 2, err.message);
-  return { tag: err._tag ?? '', message: err.message, details: err.details } satisfies { tag: string; message: string; details: unknown };
+  return { tag: err._tag ?? '', details: err.details } satisfies { tag: string; details: unknown };
 }
 
 /** What is left under `releases/` beside the releases: no build folder, no hidden link. */
@@ -339,11 +339,12 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
   test('a check that fails: the pointer stays, no release nor build folder remains, and the log is kept', async () => {
     await run({ tag: 'v1', repo: REPO }, idle().host);
     tagged('v3', 'three', scripts({ check: 1 }));
-    const { tag, message, details } = await refusalOf({ tag: 'v3', repo: REPO }, idle().host);
+    const { tag, details } = await refusalOf({ tag: 'v3', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
     assert.deepEqual(details, {});
-    const log = /read (\S+)\.$/.exec(message)?.[1] ?? '';
-    assert.ok(log.startsWith(path.join(releasesDir(ROOT), '.logs', 'v3-')) && fs.existsSync(log), log);
+    const kept = fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).find((file) => file.startsWith('v3-'));
+    assert.ok(kept, 'the log is kept');
+    const log = path.join(releasesDir(ROOT), '.logs', kept);
     assert.match(fs.readFileSync(log, 'utf8'), /\$ npm ci[\s\S]*\$ npm run build[\s\S]*\$ npm run release:check/);
     assert.equal(currentRelease(ROOT)?.tag, 'v1');
     assert.equal(fs.existsSync(releaseDir('v3', ROOT)), false);
@@ -390,11 +391,9 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
     world.onSignal = () => (world.lease = lease(OLD, 'stopped'));
     world.onStart = () => ((world.lease = lease(NEW)), (world.later = [lease(NEW, 'stopped')]), (world.unitPid = NEW));
     const { host, events } = hostOf(world);
-    const { tag, message } = await refusalOf({ tag: 'v2', repo: REPO }, host);
+    const { tag, details } = await refusalOf({ tag: 'v2', repo: REPO }, host);
     assert.equal(tag, 'Conflict');
-    assert.ok(message.includes(`pid ${NEW}`), message);
-    assert.match(message, /journalctl --user -u nemia\.service/);
-    assert.match(message, /nemia resume/);
+    assert.deepEqual(details, { causes: [{ reason: 'ServiceFailed' }] });
     assert.ok(!events.includes('resume'), events.join('\n'));
     fs.rmSync(UNIT, { force: true });
   });
@@ -518,9 +517,11 @@ describe("the new tree's nemia doctor carry runs on the store before the switch:
   s.test('a carry that exits 1 is Invalid, and releases/current stays where it was with no release placed', async () => {
     tagged('v10', 'ten', scripts(), 1);
     fs.rmSync(CARRIED, { force: true });
-    const { tag, message } = await refusalOf({ tag: 'v10', repo: REPO }, idle().host);
+    const { tag } = await refusalOf({ tag: 'v10', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
-    assert.ok(message.includes(CARRY_FAILED), `the carry's last line is said beside the log: ${message}`);
+    const kept = fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).find((file) => file.startsWith('v10-'));
+    assert.ok(kept, 'the log is kept');
+    assert.match(fs.readFileSync(path.join(releasesDir(ROOT), '.logs', kept), 'utf8'), new RegExp(CARRY_FAILED.replace(/[()]/g, '\\$&')));
     assert.equal(currentRelease(ROOT)?.tag, before);
     assert.equal(fs.existsSync(releaseDir('v10', ROOT)), false);
     assert.deepEqual(leftovers(), []);

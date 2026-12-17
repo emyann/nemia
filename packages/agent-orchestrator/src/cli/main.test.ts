@@ -277,50 +277,20 @@ describe("REFUSED at shipped defaults, by a store verb's own words: a word or a 
     b = board();
     run = await runPlaced(startRun({ brief: 'not cancelled', repo: aRepo(), workflowDir: oneStep() }));
   });
-  const rows: Array<[string, () => [string[], string[]]]> = [
-    [
-      "cancel, a word after the run's id",
-      () => [
-        ['cancel', run.id, 'extra'],
-        ['nemia cancel', "one run's id", 'not extra.'],
-      ],
-    ],
-    [
-      "cancel, a flag after the run's id",
-      () => [
-        ['cancel', run.id, '--now'],
-        ['nemia cancel', "one run's id", 'not --now.'],
-      ],
-    ],
-    [
-      'logs, a flag where the run stands',
-      () => [
-        ['logs', '--x', 'implement'],
-        ['nemia logs', "one run's id and one step's name", 'not --x.'],
-      ],
-    ],
-    [
-      'logs, a flag where the step stands',
-      () => [
-        ['logs', 'r-1', '--x'],
-        ['nemia logs', "one run's id and one step's name", 'not --x.'],
-      ],
-    ],
-    [
-      "cancel, a flag before the run's id",
-      () => [
-        ['cancel', '--now', run.id],
-        ['nemia cancel', "one run's id", 'not --now.'],
-      ],
-    ],
+  const rows: Array<[string, () => [string[], string]]> = [
+    ["cancel, a word after the run's id", () => [['cancel', run.id, 'extra'], 'extra']],
+    ["cancel, a flag after the run's id", () => [['cancel', run.id, '--now'], '--now']],
+    ['logs, a flag where the run stands', () => [['logs', '--x', 'implement'], '--x']],
+    ['logs, a flag where the step stands', () => [['logs', 'r-1', '--x'], '--x']],
+    ["cancel, a flag before the run's id", () => [['cancel', '--now', run.id], '--now']],
   ];
   for (const [row, later] of rows)
     test(row, () => {
-      const [argv, said] = later();
+      const [argv, stray] = later();
       return assert.rejects(answered(b.e, ...argv), (err: Error & { _tag?: string; exitCode?: number }) => {
         assert.equal(err._tag, 'Invalid');
         assert.equal(err.exitCode, 2);
-        for (const fix of said) assert.ok(err.message.includes(fix), `${err.message} names ${fix}`);
+        assert.deepEqual((err as { details?: { causes?: unknown } }).details?.causes, [{ reason: 'FieldValueNotSupported', field: stray }]);
         return true;
       });
     });
@@ -348,4 +318,23 @@ test('nemia approve of a loop out of rounds: what it accepted, and the file it w
   };
   assert.deepEqual([approved.step, approved.try, approved.message, approved.loop], ['review', 1, 'as it stands', true]);
   assert.ok(askText(ROOT, loop.id, 'accept-review-1') !== undefined, approved.file);
+});
+
+test('REFUSED: the checkout on a store that runs an install is Conflict, InstalledStore on NEMIA_ON_INSTALLED, before any command', async () => {
+  const root = path.join(scratch('wf-main-trial-'), 'store');
+  const release = path.join(root, 'releases', 'v1');
+  fs.mkdirSync(release, { recursive: true });
+  fs.writeFileSync(
+    path.join(release, 'release.json'),
+    JSON.stringify({ tag: 'v1', commit: 'abcdef1234567890', source: '/src', builtAt: '2026-10-06T07:00:00.000Z' }),
+  );
+  fs.symlinkSync('v1', path.join(root, 'releases', 'current'));
+  const { NEMIA_ON_INSTALLED: _set, ...ambient } = process.env;
+  await assert.rejects(
+    main(['claude-token', 'status'], undefined, undefined, stand().place, { ...ambient, WF_ROOT: root }),
+    (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.deepEqual([err._tag, err.details], ['Conflict', { causes: [{ reason: 'InstalledStore', field: 'env.NEMIA_ON_INSTALLED' }] }]);
+      return true;
+    },
+  );
 });

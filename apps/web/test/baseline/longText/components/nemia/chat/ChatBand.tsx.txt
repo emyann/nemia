@@ -1,4 +1,0 @@
-apps/web/src/components/nemia/chat/ChatBand.tsx#Since {}. The board tries again every few seconds; nothing you wrote is lost.
-apps/web/src/components/nemia/chat/ChatBand.tsx#{} Nothing is lost; what she says arrives a moment later.
-apps/web/src/components/nemia/chat/ChatBand.tsx#{} Your factories still tick; gates still come to you. What you write waits for her.
-apps/web/src/components/nemia/chat/ChatBand.tsx#{}. It reads again every few seconds; what you write is kept here until the api takes it.

@@ -62,7 +62,7 @@ export const Resting: StoryObj<typeof ChatPanel> = {
   render,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-band="cannot-start"]')).toBeNull();
-    await expect(canvasElement.querySelector('[placeholder]')?.getAttribute('placeholder')).toBe('Write to her; your message wakes her');
+    await expect(canvasElement.querySelector('[placeholder]')?.getAttribute('placeholder')).toBe('Write to wake her');
   },
 };
 

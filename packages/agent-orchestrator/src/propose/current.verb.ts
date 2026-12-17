@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { ProposableKind } from 'objects';
+import type { ProposableKind, WorkflowWriteSpec } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import { factoryAdds, libraryAddObject, refOf } from '../library/library.verb.ts';
@@ -20,16 +20,14 @@ import { factoryWriteOf } from '../workflows/workflows.verb.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
-import { workflowDirAt } from '../folder/folder.store.ts';
-import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { workflowDirAt, workflowPageOf } from '../folder/folder.store.ts';
+import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { homeSkillsOf } from '../skills/read.store.ts';
-import { stepDraftOf, workflowSpecOf } from './workflow-spec.ts';
+import { nodeDraftOf, workflowSpecOf } from './workflow-spec.ts';
 import { agentSpecOf } from './agent-spec.ts';
 import { skillSpecOf } from './skill-spec.ts';
 import { textIn } from '../folder/folder.ts';
 import { stepFilesOf } from '../folder/write.store.ts';
-import { WorkflowError } from '../step/step.ts';
-import type { WorkflowNode } from 'objects';
 import { FactoryDoor, factoryOrNone, templatedOf } from '../factory/door/factories.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory/factory.model.ts';
 import { factoryObject } from '../factory/object/factory.verb.ts';
@@ -46,8 +44,9 @@ export type ProposalPlace = { readonly home: string };
 export type Current = { readonly version: string | null; readonly spec?: unknown; readonly specVersion?: number };
 
 /**
- * Whether a proposal read the object at a version a write still follows: the version served now, or one between the revision of its spec's
- * records and the version served now, where only what its status reads moved since; a version past the one served is never one read.
+ * Whether a proposal read the object at a version a write still follows: the version served now, or one between the revision of its
+ * spec's records and the version served now, where only what its status reads moved since; a version past the one served is never
+ * one read.
  * @param now The object as it is now.
  * @param read The `resourceVersion` the proposal read it at, none where it names none.
  */
@@ -127,23 +126,47 @@ export function workflowSpecAt(dir: string) {
 }
 
 /**
- * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the shape
- * `currentOf` reads a folder in (`workflowSpecOf`): each step as the file its write would write (`stepFilesOf`), against the agents the
- * write finds in the places it is judged in (`factoryWriteOf`), its agent's denies and the agent its factory hires into it left to them.
- * So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Undefined where a step does not render,
- * which the apply refuses in its own words.
+ * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the
+ * shape `currentOf` reads a folder in (`workflowSpecOf`): each step as the file its write would write (`stepFilesOf`), against the
+ * agents the write finds in the places it is judged in (`factoryWriteOf`), its agent's denies and the agent its factory hires into
+ * it left to them. So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Where `judged`,
+ * first the Workflow door's own write is run as a dry run, the check a write of the library and an apply run, against the folder's
+ * version now, the places and the hires of the factory: a step with problems is refused (`Invalid`, a positioned cause for each)
+ * before a proposal of it is filed. Where the proposal also writes what the steps are judged against (an agent, a skill, a hire,
+ * the factory), or the factory holds an upgrade's resolutions (a proposal that resolves them is applied against the tree the upgrade
+ * composes), they are not, unless it is a save: the apply judges each object in order, after those, and a step that does not render
+ * is left as it was sent (undefined).
  * @param place Where the factory's tree is.
  * @param factory The factory's name.
  * @param name The Workflow's name.
- * @param steps The steps proposed, as the Workflow object says them.
+ * @param spec The Workflow proposed, each step as its keys and note or as its whole file.
+ * @param judged Whether the door's check is run now: false where the proposal writes what the steps are judged against.
  */
-export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, steps: readonly WorkflowNode[]) =>
+export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, spec: WorkflowWriteSpec, judged: boolean) =>
   Effect.gen(function* () {
     const holder = yield* treeDir(place.home, factory, 'workflows');
     const dir = yield* tried(() => workflowDirAt(path.join(holder, name)));
     const { places, fills } = yield* factoryWriteOf(place.home, factory, name);
+    const steps = spec.nodes.map(nodeDraftOf);
+    if (judged) {
+      const door = (yield* WorkflowDoor).workflows;
+      const there = yield* door.there(dir, places);
+      const page = workflowPageOf(dir, spec);
+      yield* door.write(
+        dir,
+        {
+          steps,
+          dryRun: true,
+          ...(page !== undefined && { page }),
+          ...(spec.files !== undefined && { files: spec.files, whole: true }),
+        },
+        there.kind === 'folder' ? there.version : undefined,
+        places,
+        fills,
+      );
+    }
     const agents = yield* (yield* AgentDoor).agents.found({ dir, places });
-    const files = renderedOrNone(() => stepFilesOf(steps.map(stepDraftOf), agents, fills));
+    const files = judged ? stepFilesOf(steps, agents, fills) : renderedOrNone(() => stepFilesOf(steps, agents, fills));
     return files === undefined ? undefined : workflowSpecOf(files.map(([step, text]) => ({ name: `${step}.md`, text }))).nodes;
   });
 
@@ -156,6 +179,35 @@ const renderedOrNone = <A>(render: () => A) => {
     throw err;
   }
 };
+
+/**
+ * A Workflow's spec `now` as a proposal that sends `sent` reads it: each step `sent` gives as its whole file read as the file it is on
+ * disk now, the rest as they are, so a proposal's diff, its counted lines and the `before` an undo puts back compare file with file.
+ * Any other kind's spec, and a Workflow sent with no step as a file, as it is.
+ * @param place Where the factory's tree is.
+ * @param factory The factory's name.
+ * @param kind The kind of the object.
+ * @param name The object's name.
+ * @param now The spec the object holds now.
+ * @param sent The spec the proposal sends.
+ */
+export const asSent = (place: ProposalPlace, factory: string, kind: ProposableKind, name: string, now: unknown, sent: unknown) =>
+  Effect.gen(function* () {
+    const held = typeof now === 'object' && now !== null ? (now as { nodes?: readonly { name: string }[] }) : undefined;
+    const given = typeof sent === 'object' && sent !== null ? (sent as { nodes?: readonly object[] }) : undefined;
+    if (kind !== 'Workflow' || !Array.isArray(held?.nodes) || !Array.isArray(given?.nodes)) return now;
+    const files = new Set(given.nodes.flatMap((node) => ('file' in node && 'name' in node ? [String(node.name)] : [])));
+    if (files.size === 0) return now;
+    const holder = yield* treeDir(place.home, factory, 'workflows');
+    const dir = yield* tried(() => workflowDirAt(path.join(holder, name)));
+    const nodes = held.nodes.map((node) => {
+      if (!files.has(node.name)) return node;
+      const at = path.join(dir, `${node.name}.md`);
+      const text = fs.existsSync(at) ? textIn(fs.readFileSync(at)) : null;
+      return text === null ? node : { name: node.name, file: text };
+    });
+    return { ...held, nodes };
+  });
 
 /**
  * The Workflow `name` of the factory's tree, now: its version read in the places its write is judged in (`factoryWriteOf`), the factory's

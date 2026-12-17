@@ -38,7 +38,6 @@ import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels
 import { CardDoor, cardNameAt, type CardEntry } from '../cards/cards.store.ts';
 import { CardName } from './inbox.model.ts';
 import { firstPiece } from '../piece/piece.ts';
-import { WorkflowError } from '../step/step.ts';
 import { FactoryDoor, factoryOrNone, labelValuesJudged } from '../factory/door/factories.store.ts';
 import { unattachedRefusal, type Factory } from '../factory/factory.ts';
 import { runId } from '../record/record.store.ts';
@@ -288,7 +287,10 @@ const queued = (done: InboxQueued) => done;
 const queueRefused = (why: string, card: InboxCard, startedAs: readonly string[]) =>
   startedAs.length || card.queued !== undefined
     ? new Conflict({ details: { kind: 'Card', name: card.name, ...(startedAs.length ? { users: startedAs } : {}) }, message: why })
-    : new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
+    : new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueRequired', field: 'spec.workflow' }] },
+        message: why,
+      });
 
 /**
  * Throws what refuses the queue of `card`, in `file`, on `workflow` when one is given: `queueRefusal`'s reasons by their kind
@@ -301,7 +303,18 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
   const why = queueRefusal(card, file, startedAs, listed?.queued?.place ?? null, workflow);
   if (why) throw queueRefused(why, card, startedAs);
   const whyFactory = queueFactoryRefusal(card, file, yield* filedNames(), yield* setting('defaultFactoryStarts'));
-  if (whyFactory) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: whyFactory }]);
+  if (whyFactory) {
+    throw new Invalid({
+      details: {
+        kind: 'Card',
+        name: card.name,
+        causes: [
+          { reason: card.factory === DEFAULT_NAMESPACE ? 'FieldValueNotSupported' : 'FieldValueRequired', field: 'metadata.namespace' },
+        ],
+      },
+      message: whyFactory,
+    });
+  }
 });
 
 /**
@@ -322,7 +335,11 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
  */
 export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, how: { off?: boolean; workflow?: string } = {}) {
   const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
+  if (refused) {
+    return yield* Effect.fail(
+      new Invalid({ details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] }, message: refused }),
+    );
+  }
   const door = yield* CardDoor;
   const card$ = CardName.read(name);
   const file = yield* door.cards.where(card$);
@@ -370,7 +387,11 @@ export type InboxDropped = { removed: true; file: string } | { removed: false; c
  */
 export const dropFromInbox = Effect.fn('dropFromInbox')(function* (name: string) {
   const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
+  if (refused) {
+    return yield* Effect.fail(
+      new Invalid({ details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] }, message: refused }),
+    );
+  }
   const door = yield* CardDoor;
   const file = yield* door.cards.where(CardName.read(name));
   const removed = yield* door.cards

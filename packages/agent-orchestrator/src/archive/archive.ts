@@ -20,8 +20,8 @@ export const ARCHIVE_LIMIT = 256 * 1024 * 1024;
 /** A tar's block, in bytes. */
 const BLOCK = 512;
 
-/** What a refused entry says: the entry as the archive names it, and why. */
-type EntryRefusal = { entry: string; why: string };
+/** What a refused entry says: the entry as the archive names it, why, and its cause where it is no plain `FieldValueInvalid`. */
+type EntryRefusal = { entry: string; why: string; reason?: 'FieldValueDuplicate' | 'FieldValueNotSupported' };
 
 /** The bytes of `text` in UTF-8. */
 const byteLength = (text: string) => Buffer.byteLength(text, 'utf8');
@@ -189,7 +189,12 @@ function entriesOf(tar: Uint8Array) {
         refused: [...read.refused, { entry: header.path, why: `is cut short: ${header.size} bytes, and the archive ends first` }],
       };
     const why = entryRefusal(header.path, header.type);
-    if (why) read.refused.push({ entry: header.path, why });
+    if (why)
+      read.refused.push({
+        entry: header.path,
+        why,
+        ...(header.type !== FILE_TYPE && header.type !== FOLDER_TYPE ? { reason: 'FieldValueNotSupported' as const } : {}),
+      });
     else if (header.type === FOLDER_TYPE) read.folders.push(header.path.replace(/\/$/, ''));
     else read.files.push({ entry: header.path, path: header.path, mode: header.mode, bytes: tar.slice(body, body + header.size) });
     at = body + Math.ceil(header.size / BLOCK) * BLOCK;
@@ -216,7 +221,11 @@ function clashes(entries: Entries) {
   const files = new Set<string>();
   for (const file of entries.files) {
     if (files.has(file.path) || entries.folders.includes(file.path))
-      entries.refused.push({ entry: file.entry, why: 'is given twice, and a path of an archive is one entry' });
+      entries.refused.push({
+        entry: file.entry,
+        why: 'is given twice, and a path of an archive is one entry',
+        reason: 'FieldValueDuplicate',
+      });
     files.add(file.path);
   }
   const under = [...entries.files.map((f) => f.path), ...entries.folders];
@@ -263,7 +272,7 @@ export function unpackArchive(bytes: Uint8Array, limit = ARCHIVE_LIMIT, source =
       details: {
         kind: 'Template',
         ...(name === undefined ? {} : { name }),
-        causes: entries.refused.map((r) => ({ reason: 'FieldValueInvalid', field: `files[${r.entry}]`, message: r.why })),
+        causes: entries.refused.map((r) => ({ reason: r.reason ?? 'FieldValueInvalid', field: `files[${r.entry}]`, message: r.why })),
       },
       message: `${source} was refused, and nothing was written:\n${entries.refused.map((r) => `  ${r.entry}: ${r.why}`).join('\n')}`,
     });

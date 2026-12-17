@@ -12,7 +12,7 @@ import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Card } from 'objects';
+import type { Card, Status } from 'objects';
 import { addToInbox, StoreRoot } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
@@ -73,7 +73,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
 
       const missing = await app().request('/api/runs/nobody-z9/record?include=concluded');
       assert.equal(missing.status, 404);
-      assert.match(((await missing.json()) as { message: string }).message, /nobody-z9/);
+      assert.deepEqual(((await missing.json()) as Status).details, { kind: 'Run', name: 'nobody-z9' });
     },
   );
   s.test(
@@ -82,9 +82,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
       writeRun({ id: '../escape' });
       const res = await app().request('/api/runs/..%2Fescape/record?include=concluded');
       assert.equal(res.status, 422);
-      const { message: error } = (await res.json()) as { message: string };
-      assert.match(error, /"\.\.\/escape" is not a run's id/);
-      assert.doesNotMatch(error, /The brief of/);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
     },
   );
   s.test(
@@ -109,7 +107,11 @@ describe("context without a wait: a run's concluded section read, a card's from:
       const before = cardText(root, card.name) ?? '';
       const unknown = await put(['nobody-z9']);
       assert.equal(unknown.status, 404);
-      assert.match(((await unknown.json()) as { message: string }).message, /nobody-z9/);
+      assert.deepEqual(((await unknown.json()) as Status).details, {
+        kind: 'Run',
+        name: 'nobody-z9',
+        causes: [{ reason: 'FieldValueNotFound', field: 'spec.from' }],
+      });
       assert.equal(cardText(root, card.name) ?? '', before, 'a refused from: writes nothing');
 
       const off = await put([]);

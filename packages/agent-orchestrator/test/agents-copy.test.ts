@@ -452,7 +452,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(agents, { recursive: true });
     fs.chmodSync(agents, 0o555);
     sub.onTestFinished(() => fs.chmodSync(agents, 0o755));
-    await assert.rejects(copy({ file: reviewer(team) }, home), /EACCES/);
+    await assert.rejects(copy({ file: reviewer(team) }, home), (err: NodeJS.ErrnoException) => err.code === 'EACCES');
     assert.deepEqual(fs.readdirSync(skills), ['review-a-change']);
     assert.deepEqual(fs.readdirSync(agents), []);
     assert.ok(!fs.existsSync(path.join(home, 'agent-sources')));
@@ -464,7 +464,9 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(path.join(skills, 'review-a-change'), { recursive: true });
     fs.cpSync(path.join(team, 'skills', 'review-a-change'), path.join(skills, 'review-a-change'), { recursive: true });
     fs.writeFileSync(path.join(home, 'agent-sources'), 'not a folder\n');
-    await assert.rejects(copy({ file: reviewer(team) }, home), /EEXIST|ENOTDIR/);
+    await assert.rejects(copy({ file: reviewer(team) }, home), (err: NodeJS.ErrnoException) =>
+      ['EEXIST', 'ENOTDIR'].includes(err.code ?? ''),
+    );
     assert.deepEqual(fs.readdirSync(skills), ['review-a-change'], "the library's own skill stays, the one this copy wrote goes");
     assert.deepEqual(fs.readdirSync(agents), [], 'neither the agent nor its schema stays');
   });

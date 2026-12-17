@@ -1,6 +1,0 @@
-apps/web/src/lib/prune.ts#And the files its steps handed on: a closeout that names one then says it was pruned. Its record and branches are kept.
-apps/web/src/lib/prune.ts#It waits on your decision: only the last choice prunes it.
-apps/web/src/lib/prune.ts#It worked on {} itself and nobody has decided it: once pruned, the files you would read to decide it are gone. {}
-apps/web/src/lib/prune.ts#Its work was never merged: once pruned, {} {} the only copy of it. {}
-apps/web/src/lib/prune.ts#No branch is ever deleted, and none of its steps can be tried again, sent round or approved.
-apps/web/src/lib/prune.ts#The folders its steps worked in. Its record, its branches{} are kept.

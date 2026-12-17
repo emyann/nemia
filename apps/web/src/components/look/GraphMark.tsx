@@ -496,7 +496,7 @@ function Handoffs({ facts, picked, size }: { facts: Facts; picked: string; size:
             style={{ left: Math.min(...xs) + 6, top: lane.y }}
           >
             <CutTag edge>
-              <span className="inline-flex items-center gap-1 bg-surface px-1 text-on-surface-variant" style={{ height: high }}>
+              <span className="inline-flex items-center gap-1 bg-background px-1 text-on-surface-variant" style={{ height: high }}>
                 <Glyph name="packet" size={glyphOnly ? 8 : 12} />
                 {!glyphOnly && (
                   <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono leading-none whitespace-nowrap">

@@ -52,9 +52,9 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * `causes[0].reason`, never on `message`". The fix the sweep prints: assert the reason, its causes and its details, never the message.
  *
  * 437 lines in 132 files, as the sweep read them the day the rule was written, outside `packages/agent-orchestrator/`. The orchestrator
- * is swept too: it was seeded with 277 such lines in 142 files, and the five area parts of the errors cut (runs, workflows, definitions, planning,
- * operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding) or an approval's
- * `message`; the part that moves the file asserts it otherwise or lowers the count.
+ * is swept too: it was seeded with 277 such lines in 142 files, and the five area parts of the errors cut (runs, workflows,
+ * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
+ * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
  *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);

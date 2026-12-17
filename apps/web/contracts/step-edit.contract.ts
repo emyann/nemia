@@ -9,9 +9,12 @@
  * `problemsPlaced` puts each problem on a line of the file being edited where it is about that file and that line is in it; every other
  * one, a problem of another step, or of no line, is listed above the file's problems, at the head of the check's list, with no line to
  * go to. None is dropped and none is made up.
+ *
+ * `editPress` says what the page's press does with a clean text: yours is saved, a factory's own is saved as a proposal the caller
+ * approves at once, or proposed where the api's read says someone else approves it, and a builtin or the repository's is never written.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
-import type { CauseCode } from 'objects';
+import type { CauseCode, DefinitionOrigin } from 'objects';
 import { byLine } from '../src/lib/byLine.ts';
 
 /** What the last check said of a text: the text it was asked about, how many problems it answered, and whether it was a conflict. */
@@ -187,3 +190,41 @@ const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lin
 
 /** `problemsPlaced`'s type, which `src/lib/stepEdit.ts` takes: each problem of a check put on the file's lines or above it. */
 export type ProblemsPlaced = Implementation<typeof problemsPlacedSpec>;
+
+/**
+ * What the edit page's press does with a clean text, one word each: `save` writes it (yours) or files it as a proposal the caller
+ * approves at once (a factory's own); `propose` files it as a proposal for another to approve; `none` writes nothing (a builtin, the
+ * repository's).
+ */
+export type EditPress = 'save' | 'propose' | 'none';
+
+/** Whether a workflow of `origin` is one the board writes: yours, or a factory's own. */
+const written = (origin: DefinitionOrigin) => origin === 'user' || origin === 'factory';
+
+const editPressSpec = spec<(origin: DefinitionOrigin, savesApproved: boolean | undefined) => EditPress>({
+  ensures: {
+    yoursSaves: {
+      description: 'A workflow of yours is saved: you write your own library',
+      condition: ({ input: [origin], output }) => origin !== 'user' || output === 'save',
+    },
+    shippedAndRepositoryWriteNothing: {
+      description: "A workflow Nemia comes with, or the repository's, is never written from the board",
+      condition: ({ input: [origin], output }) => written(origin) || output === 'none',
+    },
+    factorySavesUnlessAnotherApproves: {
+      description: "A factory's own workflow is saved unless the api's read says someone else approves the change",
+      condition: ({ input: [origin, savesApproved], output }) => origin !== 'factory' || savesApproved === false || output === 'save',
+    },
+    proposeOnlyWhereAnotherApproves: {
+      description: "Propose is offered exactly where the workflow is a factory's own and the api's read says the caller cannot approve it",
+      condition: ({ input: [origin, savesApproved], output }) =>
+        (output === 'propose') === (origin === 'factory' && savesApproved === false),
+    },
+  },
+});
+
+/**
+ * `editPress`'s type, which `src/lib/stepEdit.ts` takes: what the edit page's press does, from where the workflow comes from and whether
+ * the api's read says the caller's own save would be approved (`status.savesApproved`, absent but on a factory's own workflow).
+ */
+export type EditPressOf = Implementation<typeof editPressSpec>;

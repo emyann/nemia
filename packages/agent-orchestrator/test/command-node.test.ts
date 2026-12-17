@@ -18,7 +18,9 @@ import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
 import { names } from './assessed.ts';
 import { stepsNow } from './steps-now.ts';
-import { advanceRun, runWith, startRun } from '../src/runner.ts';
+import { Effect } from 'effect';
+import { advanceRun, runObject, runWith, startRun, stepTry } from '../src/runner.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { told } from './typed.ts';
@@ -54,6 +56,18 @@ const nodeFiled = async (lines = '') => {
   return run.id;
 };
 
+/** What the run page reads of the node `file-notes` of the run `id`: its current try, and its status as the run object serves it. */
+const pageOf = async (id: string) => {
+  const e = stage.board().e;
+  const object = await stage.runWith(
+    e,
+    Effect.provideService(runObject(filesStore.runs.read(id), { memo: { said: new Map() } }), StoreRoot, ROOT),
+  );
+  assert.ok(!('unjudged' in object), 'the run is judged');
+  const tried = await stage.runWith(e, Effect.provideService(stepTry(id, 'file-notes'), StoreRoot, ROOT));
+  return { tried, status: object.status.steps.find((step) => step.name === 'file-notes') };
+};
+
 /** One pass of the tick over the run `id`, read through the store as the daemon reads it. */
 const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(filesStore.runs.read(id)));
 
@@ -70,11 +84,15 @@ describe('a command node that exits 0 ends its run', () => {
     assert.equal(node?.agent?.name, 'reviewer');
   });
   s.test('it exits 0: the run has succeeded, and nothing is unsigned', async () => {
-    stage.board().end(`${id}-file-notes`, 'succeeded', { exitCode: 0 });
+    stage.board().end(`${id}-file-notes`, 'succeeded', { exitCode: 0, terminationMessage: '{"summary":"Filed 2 notes","filed":2}' });
     await tick(id);
     const d = (await decidedOn(stage, id)).decision;
     assert.equal(d.kind, 'awaiting');
     assert.deepEqual(d.kind === 'awaiting' ? [d.outcome, d.unsigned, d.failed] : d, ['succeeded', [], []]);
+  });
+  s.test("the run page reads the line its answer gave as the try's summary", async () => {
+    const { tried, status } = await pageOf(id);
+    assert.deepEqual([tried.closeout?.outcome, tried.closeout?.summary, status?.lastLine], ['done', 'Filed 2 notes', null]);
   });
 });
 
@@ -83,10 +101,14 @@ describe('a command node that exits non-zero is a failed command, offered its co
   let id = '';
   s.test('it exits 1: the run has failed on the node, which is not unsigned', async () => {
     id = await nodeFiled();
-    stage.board().end(`${id}-file-notes`, 'failed', { exitCode: 1 });
+    stage.board().end(`${id}-file-notes`, 'failed', { exitCode: 1, printed: { stderr: 'notes: nothing to file\n' } });
     await tick(id);
     const d = (await decidedOn(stage, id)).decision;
     assert.deepEqual(d.kind === 'awaiting' ? [d.outcome, d.unsigned, d.failed] : d, ['failed', [], ['file-notes']]);
+  });
+  s.test("the run page reads its exit and the last line it printed as the step's last line, and no closeout", async () => {
+    const { tried, status } = await pageOf(id);
+    assert.deepEqual([tried.closeout, status?.lastLine], [null, 'exit 1: notes: nothing to file']);
   });
   s.test('what a person is offered for it runs the command again, naming its exit and where its lines are', async () => {
     const offers = (await decidedOn(stage, id)).commands.filter((c) => c.step === 'file-notes');

@@ -46,6 +46,7 @@ import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } fr
 import { runNamespace } from '../run-list/index.ts';
 import { prunedWords } from '../record/record.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
+import { commandWordsIn } from '../resource/tries.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
 
@@ -267,7 +268,11 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
   const current = currentOf(home, at, name);
   const tries = triesIn(home, at, name, current);
   const latest = tries.find((t) => t.current);
-  const lastLine = !listed && atHarness(current) ? yield* Effect.promise(() => lastLineOf(e, views, taskId, memoSaid)) : null;
+  const lastLine = listed
+    ? null
+    : atHarness(current)
+      ? yield* Effect.promise(() => lastLineOf(e, views, taskId, memoSaid))
+      : commandWordsIn(judgedStep ?? bare(name), taskId, views, at.printed);
   const status: RunStepStatus = {
     name,
     ...stepSaid(judged, name),

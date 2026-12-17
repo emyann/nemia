@@ -34,6 +34,16 @@ describe('a command node signs off by its exit', () => {
     assert.equal(said?.output, undefined);
   });
 
+  test('exit 0 with an answer that gives its summary: done, that its summary, kept in its output', () => {
+    const said = closeoutOn({ exitCode: 0, terminationMessage: '{"summary":"Approved 3 candidates","approved":3}' });
+    assert.deepEqual([said?.outcome, said?.summary], ['done', 'Approved 3 candidates']);
+    assert.deepEqual(said?.output, { summary: 'Approved 3 candidates', approved: 3 });
+  });
+
+  test('exit 0 with no answer: its summary is its exit', () => {
+    assert.equal(closeoutOn({ exitCode: 0 })?.summary, 'exit 0');
+  });
+
   test('exit 0 with an answer: done, its output the answer', () => {
     assert.deepEqual(closeoutOn({ exitCode: 0, terminationMessage: '{"filed":2}' })?.output, { filed: 2 });
   });

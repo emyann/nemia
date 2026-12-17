@@ -162,11 +162,10 @@ const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lin
       condition: ({ input: [problems], output }) =>
         output.placed.every((q) => problems.some((p) => same(p, q))) && output.above.every((q) => problems.some((p) => same(p, q))),
     },
-    /** Left `bounded` by the solver (out of work, a count over two lists): held by `test/step-edit.test.ts`. */
-    eachDrawnOnce: {
-      description: 'As many problems are drawn as the check answered: none twice',
-      condition: ({ input: [problems], output }) => output.placed.length + output.above.length === problems.length,
-    },
+    /**
+     * Not stated here: that as many problems are drawn as the check answered, none twice, is a count over two lists the solver runs out of
+     * work on. `test/step-edit.test.ts` holds it (`eachDrawnOnce`).
+     */
     placedOnThisFile: {
       description: "A problem drawn on a line is about this step's file and a line it has",
       condition: ({ input: [, step, lines], output }) => output.placed.every((p) => onTheFile(p, step, lines)),

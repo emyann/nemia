@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { markdown } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, Language, LanguageSupport, defineLanguageFacet, syntaxHighlighting } from '@codemirror/language';
 import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint';
 import { Compartment, EditorState, type Extension, RangeSetBuilder } from '@codemirror/state';
 import {
@@ -17,6 +16,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { parser } from '@lezer/markdown';
 import { Body, Segment, SegmentedButton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 
@@ -52,6 +52,14 @@ export type MarkdownEditorProps = {
   /** What Read draws in place of the text; with none, Read is off. */
   read?: ReactNode;
 };
+
+/**
+ * Markdown as Lezer reads it, with no language of its own inside a fence: `@codemirror/lang-markdown` would bring the HTML, CSS and
+ * JavaScript grammars along, which a step's file does not need.
+ */
+const markdown = new LanguageSupport(
+  new Language(defineLanguageFacet({ commentTokens: { block: { open: '<!--', close: '-->' } } }), parser, [], 'markdown'),
+);
 
 /** A segment's words on one line, with no check mark before them. */
 const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
@@ -207,7 +215,7 @@ const startOf = (changed: (next: string) => void, seen: (line: number, lines: nu
   highlightActiveLine(),
   history(),
   keymap.of([...defaultKeymap, ...historyKeymap]),
-  yamlFrontmatter({ content: markdown() }),
+  yamlFrontmatter({ content: markdown }),
   syntaxHighlighting(highlight),
   lintGutter(),
   theme,

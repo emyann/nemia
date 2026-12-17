@@ -43,9 +43,14 @@ export type ReaderPart =
   | { readonly kind: 'replies'; readonly count: number }
   | { readonly kind: 'values'; readonly count: number };
 
-/** The reader's outline: its parts in order, and the names of the fields given empty and of those not given, neither drawn. */
+/**
+ * The reader's outline: a part for each field that holds something (in the schema's order), then the replies and the values where there
+ * are any, which the reader draws in that order, and the names of the fields given empty and of those not given, neither drawn.
+ */
 export type ReaderOutline = {
-  readonly parts: readonly ReaderPart[];
+  readonly fields: readonly { readonly field: string; readonly count: number | null }[];
+  readonly replies: number | null;
+  readonly values: number | null;
   readonly empty: readonly string[];
   readonly missing: readonly string[];
 };
@@ -116,9 +121,6 @@ const digestOfSpec = spec<(fields: readonly DigestField[], values: readonly Dige
 /** `digestOf`'s type, which src/lib/closeoutDigest.ts takes. */
 export type DigestOf = Implementation<typeof digestOfSpec>;
 
-/** The field parts of an outline, in order. */
-const fieldParts = (parts: readonly ReaderPart[]) => parts.filter((p) => p.kind === 'field');
-
 /** Whether two lists of names hold the same names in the same order. */
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b.at(i));
 
@@ -131,41 +133,24 @@ const outlineOfSpec = spec<(fields: readonly DigestField[], replies: number, val
     fields.every((f) => f.count === null || Number.isInteger(f.count)),
   ensures: {
     onePartPerFieldThatHolds: {
-      description: 'The outline has one part for each field that holds something, and none for another',
-      condition: ({ input: [fields], output }) => fieldParts(output.parts).length === fields.filter(holds).length,
+      description: 'The outline has one field part for each field that holds something, and none for another',
+      condition: ({ input: [fields], output }) => output.fields.length === fields.filter(holds).length,
     },
     eachPartIsItsField: {
       description: 'Each field part is a field that holds something, with its length where it is a list, in the schema order',
       condition: ({ input: [fields], output }) =>
-        fieldParts(output.parts).every((p, i) => {
+        output.fields.every((p, i) => {
           const field = fields.filter(holds).at(i);
-          return field !== undefined && p.kind === 'field' && p.field === field.name && p.count === field.count;
+          return field !== undefined && p.field === field.name && p.count === field.count;
         }),
     },
     repliesWhereAny: {
-      description: 'A replies part, with their count, stands exactly where the closeout replied to a finding',
-      condition: ({ input: [, replies], output }) => {
-        const part = output.parts.find((p) => p.kind === 'replies');
-        return replies > 0 ? part !== undefined && part.count === replies : part === undefined;
-      },
+      description: 'The replies are counted exactly where the closeout replied to a finding, and none otherwise',
+      condition: ({ input: [, replies], output }) => (replies > 0 ? output.replies === replies : output.replies === null),
     },
     valuesWhereAny: {
-      description: 'A values part, with their count, stands exactly where the closeout handed a value on',
-      condition: ({ input: [, , values], output }) => {
-        const part = output.parts.find((p) => p.kind === 'values');
-        return values > 0 ? part !== undefined && part.count === values : part === undefined;
-      },
-    },
-    fieldsThenRepliesThenValues: {
-      description: 'The fields come first, then the replies, then the values',
-      condition: ({ output }) =>
-        output.parts.every(
-          (p, i) =>
-            i === 0 ||
-            (p.kind === 'field' && output.parts.at(i - 1)?.kind === 'field') ||
-            (p.kind === 'replies' && output.parts.at(i - 1)?.kind === 'field') ||
-            (p.kind === 'values' && output.parts.at(i - 1)?.kind !== 'values'),
-        ),
+      description: 'The values are counted exactly where the closeout handed a value on, and none otherwise',
+      condition: ({ input: [, , values], output }) => (values > 0 ? output.values === values : output.values === null),
     },
     emptyNamesTheEmpty: {
       description: 'The note names each field given empty, in the schema order, and no other',

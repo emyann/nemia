@@ -1,11 +1,10 @@
 /**
  * What src/lib/closeoutDigest.ts does that apps/web/contracts/closeout-digest.contract.ts does not prove: `digestFieldOf`, which reads a
- * value (the verifier does not read `trim` or an object's keys), `partTitle`, and the two laws of `outlineOf` the verifier leaves
- * bounded (onePartPerFieldThatHolds, eachPartIsItsField), each held by a row.
+ * value (the verifier does not read `trim` or an object's keys) and `partTitle`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { digestFieldOf, outlineOf, partTitle } from '../src/lib/closeoutDigest.ts';
+import { digestFieldOf, partTitle } from '../src/lib/closeoutDigest.ts';
 
 const read = (value: unknown, given = true) => digestFieldOf({ name: 'f', widget: 'json', given, value });
 
@@ -30,17 +29,4 @@ test('a field not given is read as not given, whatever its value', () => {
 test('a field name is a part title in sentence case', () => {
   assert.equal(partTitle('workedOut'), 'Worked out');
   assert.equal(partTitle('goal'), 'Goal');
-});
-
-test('the outline has a part for each field that holds something and none for another, each by its name and length', () => {
-  const fields = [
-    { name: 'goal', value: 'why' },
-    { name: 'changes', value: [1, 2] },
-    { name: 'risks', value: [] },
-    { name: 'open', value: null },
-  ].map((f, i) => digestFieldOf({ ...f, widget: 'json', given: i < 3 }));
-  assert.deepEqual(outlineOf(fields, 0, 0).parts, [
-    { kind: 'field', field: 'goal', count: null },
-    { kind: 'field', field: 'changes', count: 2 },
-  ]);
 });

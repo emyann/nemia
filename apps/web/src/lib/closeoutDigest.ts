@@ -7,7 +7,7 @@ import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-
 import type { FieldWidget } from './fieldWidget';
 import { reasonWords } from './waitLine.ts';
 
-export type { ReaderPart } from '../../contracts/closeout-digest.contract.ts';
+export type { ReaderOutline, ReaderPart } from '../../contracts/closeout-digest.contract.ts';
 
 /** Whether a field holds something: given, and not empty. */
 const holds = (f: DigestField) => f.given && !f.empty;
@@ -37,11 +37,9 @@ export const digestOf: DigestOf = (fields, values) => {
  * @param values How many values it handed on.
  */
 export const outlineOf: OutlineOf = (fields, replies, values) => ({
-  parts: [
-    ...fields.filter(holds).map((f) => ({ kind: 'field' as const, field: f.name, count: f.count })),
-    ...(replies > 0 ? [{ kind: 'replies' as const, count: replies }] : []),
-    ...(values > 0 ? [{ kind: 'values' as const, count: values }] : []),
-  ],
+  fields: fields.filter(holds).map((f) => ({ field: f.name, count: f.count })),
+  replies: replies > 0 ? replies : null,
+  values: values > 0 ? values : null,
   empty: fields.filter((f) => f.given && f.empty).map((f) => f.name),
   missing: fields.filter((f) => !f.given).map((f) => f.name),
 });

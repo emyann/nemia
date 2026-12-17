@@ -5,7 +5,7 @@
  * portaled sheet matches no page variant). A field left empty is not drawn and a note names it; so is a field the closeout did not give.
  */
 import { useState } from 'react';
-import { digestFieldOf, outlineOf, partTitle, type ReaderPart } from '@/lib/closeoutDigest';
+import { digestFieldOf, outlineOf, partTitle, type ReaderOutline, type ReaderPart } from '@/lib/closeoutDigest';
 import { reasonWords } from '@/lib/waitLine';
 import type { StepView } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
@@ -21,6 +21,14 @@ export type Gave = Exclude<StepPartModel['gave'], 'none'>;
 /** A part's key in the outline: a field's name under `field:`, or `replies` or `values`. */
 const keyOf = (part: ReaderPart) => (part.kind === 'field' ? `field:${part.field}` : part.kind);
 
+/** The outline's parts in the order the reader draws them: its fields, then its replies, then its values. */
+const partsOf = (outline: ReaderOutline) =>
+  [
+    ...outline.fields.map((f) => ({ kind: 'field' as const, field: f.field, count: f.count })),
+    ...(outline.replies === null ? [] : [{ kind: 'replies' as const, count: outline.replies }]),
+    ...(outline.values === null ? [] : [{ kind: 'values' as const, count: outline.values }]),
+  ] satisfies ReaderPart[];
+
 /** A part's title: a field's name in sentence case, `Replies` or `Values`. */
 const titleOf = (part: ReaderPart) => (part.kind === 'field' ? partTitle(part.field) : part.kind === 'replies' ? 'Replies' : 'Values');
 
@@ -35,8 +43,9 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
   const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
+  const parts = partsOf(outline);
   const [picked, pick] = useState<string | null>(null);
-  const shown = outline.parts.find((p) => keyOf(p) === picked) ?? outline.parts[0];
+  const shown = parts.find((p) => keyOf(p) === picked) ?? parts[0];
   const key = shown ? keyOf(shown) : null;
   const choose = (next: unknown) => pick(String(next));
   return (
@@ -74,14 +83,14 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
             className="flex flex-col gap-4 @xl/reader:flex-row @xl/reader:items-start"
           >
             <TabList aria-label="Parts" className="hidden w-52 shrink-0 flex-col @xl/reader:flex after:hidden">
-              {outline.parts.map((part) => (
+              {parts.map((part) => (
                 <Tab key={keyOf(part)} id={keyOf(part)}>
                   {labelOf(part)}
                 </Tab>
               ))}
             </TabList>
             <Select aria-label="Part" value={key} onChange={choose} className="@xl/reader:hidden" data-reader-select>
-              {outline.parts.map((part) => (
+              {parts.map((part) => (
                 <SelectItem key={keyOf(part)} id={keyOf(part)} label={labelOf(part)} />
               ))}
             </Select>

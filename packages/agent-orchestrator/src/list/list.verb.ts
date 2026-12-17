@@ -145,6 +145,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
+    answerOf: (taskId) => views.get(taskId)?.state.attempts.at(-1)?.terminationMessage,
     holds: holdsOf(run, parent),
   });
   return {

@@ -2,6 +2,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { overlaid, resolveSettings, substitute } from './index.ts';
+import { SettingError } from '../../setting/setting.ts';
 
 const DECLARED = {
   model: { type: 'string', description: 'the model', default: 'sonnet' },
@@ -84,7 +85,7 @@ describe("a template's settings given values: typed, defaulted, substituted, and
   test('a setting the manifest does not declare is refused, in a string at any depth', () => {
     assert.throws(
       () => substitute({ a: ['${{ settings.m }}'] }, {}, { n: 3 }),
-      (err: Error) => err instanceof Error && err.message.includes('m') && err.message.includes('spec.settings'),
+      (err: SettingError) => err instanceof SettingError && err.reason === 'FieldValueNotFound' && err.field === 'settings.m',
     );
   });
 });

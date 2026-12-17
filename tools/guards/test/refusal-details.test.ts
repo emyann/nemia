@@ -1,9 +1,7 @@
 /**
  * Every refusal the orchestrator throws carries `details` (`packages/agent-orchestrator/CLAUDE.md`, *Refusals*): the served object it is
  * about, and what made it. A refusal built with no `details` in its first argument is counted per file of
- * `packages/agent-orchestrator/src`,
- * and `refusal-details.baseline.ts` holds what is still owed, which only shrinks: a file over its entry is refused, a file under its
- * entry is told the count to write, and an entry for a file with none is refused.
+ * `packages/agent-orchestrator/src` and refused, with no baseline.
  *
  * The judgement is a pure function over texts (`undetailed`, `breaks`), proven on planted ones; it parses the text rather than counting
  * parentheses, since a message holds an unbalanced one or the word `details`.
@@ -14,9 +12,6 @@ import { isIdentifier, isNewExpression, isObjectLiteralExpression, isPropertyAss
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
 import { files, textOf } from 'test-kit/repo';
-import { UNDETAILED } from './refusal-details.baseline.ts';
-
-const BASELINE = 'tools/guards/test/refusal-details.baseline.ts';
 
 /** The orchestrator's refusal classes (`src/refusal/refusal.ts`). */
 const CLASSES: ReadonlySet<string> = new Set(['NotFound', 'AlreadyExists', 'Conflict', 'Invalid', 'Forbidden']);
@@ -47,25 +42,13 @@ export const undetailed = (file: string, text: string) => {
 };
 
 /**
- * What `counts` and `baseline` disagree on, each a sentence naming the fix.
+ * What `counts` refuses, each a sentence naming the fix.
  * @param counts Each file's count of refusals with no details, only the files with some.
- * @param baseline Each file's count still owed.
  */
-export const breaks = (counts: Readonly<Record<string, number>>, baseline: Readonly<Record<string, number>>) => [
-  ...Object.entries(counts).flatMap(([file, count]) => {
-    const owed = baseline[file];
-    if (owed === undefined || count > owed)
-      return [
-        `${file} builds ${count} refusals with no details, ${owed ?? 0} owed: give each \`details\` (kind and name of the served object), never raise ${BASELINE}`,
-      ];
-    return count < owed
-      ? [`${file} builds ${count} refusals with no details, ${owed} owed: write ${count} in ${BASELINE}, which only shrinks`]
-      : [];
-  }),
-  ...Object.entries(baseline)
-    .filter(([file]) => !counts[file])
-    .map(([file]) => `${file} builds no refusal without details: take it off ${BASELINE}, which only shrinks`),
-];
+export const breaks = (counts: Readonly<Record<string, number>>) =>
+  Object.entries(counts).map(
+    ([file, count]) => `${file} builds ${count} refusals with no details: give each \`details\` (kind and name of the served object)`,
+  );
 
 /** Each source file of the orchestrator's `src` that builds refusals with no details, with how many. */
 export const tally = (read: (file: string) => string | undefined = textOf) =>
@@ -79,10 +62,14 @@ export const tally = (read: (file: string) => string | undefined = textOf) =>
       }),
   );
 
-test('every refusal the orchestrator builds carries details, but those the baseline counts, which only shrinks', () => {
-  const counts = tally();
-  assert.ok(Object.keys(counts).length > 0 || Object.keys(UNDETAILED).length === 0, 'the orchestrator source is read');
-  assert.deepEqual(breaks(counts, UNDETAILED), []);
+test('every refusal the orchestrator builds carries details', () => {
+  let read = 0;
+  const counts = tally((file) => {
+    read++;
+    return textOf(file);
+  });
+  assert.ok(read > 100, 'the orchestrator source is read');
+  assert.deepEqual(breaks(counts), []);
 });
 
 test('REFUSED: a refusal built with no details, whatever its message holds, and passed when it carries them', () => {
@@ -104,10 +91,7 @@ test('REFUSED: a refusal built with no details, whatever its message holds, and 
   assert.equal(undetailed('src/x.ts', refused.join('\n')), refused.length);
 });
 
-test('REFUSED: a file over its entry, one with none, one under its entry, an entry for a clean file; an exact match passes', () => {
-  assert.equal(breaks({ 'a.ts': 3 }, { 'a.ts': 2 }).length, 1, 'over');
-  assert.equal(breaks({ 'a.ts': 1 }, {}).length, 1, 'no entry');
-  assert.equal(breaks({ 'a.ts': 1 }, { 'a.ts': 2 }).length, 1, 'under');
-  assert.equal(breaks({}, { 'a.ts': 2 }).length, 1, 'an entry for a clean file');
-  assert.deepEqual(breaks({ 'a.ts': 2 }, { 'a.ts': 2 }), []);
+test('REFUSED: a file with any refusal built with no details; none passes', () => {
+  assert.equal(breaks({ 'a.ts': 1 }).length, 1);
+  assert.deepEqual(breaks({}), []);
 });

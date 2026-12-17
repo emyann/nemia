@@ -4,6 +4,7 @@
  * name.
  */
 import { describe, test } from 'vitest';
+import { refusedFor } from '../../../test/assessed.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -212,9 +213,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     setKey(dir, 'workflows/dev/review.md', 'mcp', 'docs server, playwright');
     assert.throws(
       () => loadWorkflows(path.join(rendered(dir).tree, 'workflows', 'dev'), {}, fills),
-      (err: Error) =>
-        err instanceof Error && err.message.includes('review: `mcp: docs server, playwright`') && err.message.includes('`docs server`'),
-      "a name the template writes that is no server's is refused as the step file is read, as its own line would be",
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[review].mcp' }),
     );
   });
   test("an agent's overridable: line has its place in a template: exported in the agent's spec, rendered back as the line it was, and none stays none", () => {
@@ -392,9 +391,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.equal(read.text('nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8'));
     assert.throws(
       () => read.text('../outside.md'),
-      (err: Error & { _tag?: string }) =>
-        err._tag === 'Invalid' &&
-        err.message === `../outside.md is no file of the template ${dir}: name a file of the template, by its path in it.`,
+      refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Template', field: 'files[../outside.md]' }),
     );
   });
   test('REFUSED by name, nothing to write: rules that open with a frontmatter block, in RULES.md or in the manifest', () => {

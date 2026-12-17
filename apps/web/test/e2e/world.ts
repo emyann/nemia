@@ -359,6 +359,14 @@ export function dropStoredFactory(name: string) {
   inApi('t.dropFactory(root, input);', name);
 }
 
+/**
+ * The proposals of the factory `factory` taken out of the seeded store, there or not: what a page does to take back the proposals it filed.
+ * @param factory The factory's name.
+ */
+export function dropStoredProposals(factory: string) {
+  inApi('t.dropProposals(root, input);', factory);
+}
+
 /** Every kind's files the seed wrote as a store before the keyspace taken up into its records, as each door's first read would. */
 export function storeTakenUp() {
   inApi('t.kindsTakenUp(root);');

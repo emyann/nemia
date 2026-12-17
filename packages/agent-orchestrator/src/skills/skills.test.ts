@@ -25,7 +25,6 @@ import {
   type SkillDraft,
 } from './skills.ts';
 import { TEAM } from '../../test/team.ts';
-import { names } from '../../test/assessed.ts';
 
 const DRAFT: SkillDraft = {
   name: 'tidy-notes',
@@ -39,13 +38,14 @@ const DRAFT: SkillDraft = {
 /** A SKILL.md's frontmatter as YAML reads it. */
 const keysOf = (text: string) => yaml.load(splitFrontmatter('SKILL.md', text).block!) as Record<string, unknown>;
 
-/** The refusal `fn` throws, a `WorkflowError`, by its message. */
+/** The refusal `fn` throws, a `WorkflowError`, by its first cause's code and key. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
     assert.ok(err instanceof WorkflowError, String(err));
-    return err.message;
+    const [cause] = err.causes;
+    return cause.field === undefined ? { reason: cause.reason } : { reason: cause.reason, field: cause.field };
   }
   return assert.fail('it was not refused');
 }
@@ -98,19 +98,23 @@ describe('a SKILL.md written from a draft, and its preload switched: every other
     assert.equal(skillDraftOf('SKILL.md', 'tidy-notes', text).preload, true);
     assert.equal(renderSkill({ ...DRAFT, preload: false }, was).includes('preload'), false, 'a draft that says false takes the line away');
   });
-  for (const [what, draft, ...facts] of [
-    ['no description', { ...DRAFT, description: '  ' }, '`description:`', 'REQUIRED'],
-    ['empty tags', { ...DRAFT, tags: [] }, '`tags`', 'empty list'],
-    ['empty examples', { ...DRAFT, examples: [' '] }, '`examples`', 'empty list'],
-    ['a line break in the description', { ...DRAFT, description: 'one\npreload: true' }, '`description`', 'line break'],
-    ['a line break in the title', { ...DRAFT, title: 'one\rtwo' }, '`title`', 'line break'],
-    ['a line break in a tag', { ...DRAFT, tags: ['a', 'b\nc'] }, '`tags`', 'line break'],
-    ['a name that is no skill’s', { ...DRAFT, name: 'Tidy Notes' }, 'lowercase'],
+  for (const [what, draft, cause] of [
+    ['no description', { ...DRAFT, description: '  ' }, { reason: 'FieldValueRequired', field: 'description' }],
+    ['empty tags', { ...DRAFT, tags: [] }, { reason: 'FieldValueInvalid', field: 'tags' }],
+    ['empty examples', { ...DRAFT, examples: [' '] }, { reason: 'FieldValueInvalid', field: 'examples' }],
+    [
+      'a line break in the description',
+      { ...DRAFT, description: 'one\npreload: true' },
+      { reason: 'FieldValueInvalid', field: 'description' },
+    ],
+    ['a line break in the title', { ...DRAFT, title: 'one\rtwo' }, { reason: 'FieldValueInvalid', field: 'title' }],
+    ['a line break in a tag', { ...DRAFT, tags: ['a', 'b\nc'] }, { reason: 'FieldValueInvalid', field: 'tags' }],
+    ['a name that is no skill’s', { ...DRAFT, name: 'Tidy Notes' }, { reason: 'FieldValueInvalid' }],
   ] as const)
-    test(`REFUSED: a draft the card reader would refuse, in its words: ${what}`, () => {
-      names(
+    test(`REFUSED: a draft the card reader would refuse, by its code: ${what}`, () => {
+      assert.deepEqual(
         refusal(() => renderSkill(draft)),
-        ...facts,
+        cause,
       );
     });
   test('withPreload changes that one key and nothing else of the file; a preload: inside another key is not the skill’s', () => {
@@ -121,10 +125,9 @@ describe('a SKILL.md written from a draft, and its preload switched: every other
       withPreload('SKILL.md', on, false),
       '---\nname: x\ndescription: "Does x."\nmetadata:\n  a: 1\n---\n\nBody, with its blank line above.\n',
     );
-    names(
+    assert.deepEqual(
       refusal(() => withPreload('SKILL.md', 'no frontmatter', true)),
-      'SKILL.md',
-      'frontmatter',
+      { reason: 'FieldValueRequired', field: 'preload' },
     );
     const nested = '---\ndescription: d\nmetadata:\n  preload: true\n---\n';
     assert.deepEqual(keysOf(withPreload('SKILL.md', nested, false)), keysOf(nested));

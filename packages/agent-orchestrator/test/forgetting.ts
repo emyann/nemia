@@ -10,7 +10,7 @@
  * had its say, the error it ends with names those left, exit 2, or 1 where one failed otherwise than by a refusal.
  */
 import type { Effect } from 'effect';
-import { type Args, Invalid, parseArgv, PRUNE, RM, sizeOf } from '../src/runner.ts';
+import { type Args, decideRun, Invalid, parseArgv, PRUNE, RM, sizeOf } from '../src/runner.ts';
 import { listRuns } from '../testing.ts';
 import type { Forgot } from '../src/run.ts';
 
@@ -18,7 +18,15 @@ import type { Forgot } from '../src/run.ts';
  * What a command typed printed, a line each; of `nemia delete runs`, what the handler answered of each run it forgot, in the order named
  * (`forgot`); and the error it ended with, if it did.
  */
-export type Typed = { printed: string[]; forgot: Forgot[]; error: (Error & { exitCode?: number; _tag?: string }) | undefined };
+export type Typed = {
+  printed: string[];
+  forgot: Forgot[];
+  refused: Array<{ runId: string; error: Refused }>;
+  error: (Error & { exitCode?: number; _tag?: string }) | undefined;
+};
+
+/** A run's refusal as the handler raised it: what a caller reads is its `_tag`, `exitCode` and `details`. */
+export type Refused = Error & { exitCode?: number; _tag?: string; details?: { causes?: Array<{ reason: string; field?: string }> } };
 
 /** What the two handlers need, the same of each: the store, its engine and its place, which a stage's `runWith` gives. */
 type Needs = Effect.Services<ReturnType<typeof RM.handler>>;
@@ -26,7 +34,7 @@ type Needs = Effect.Services<ReturnType<typeof RM.handler>>;
 /** An entry's handler run over the test's engine and place, as its stage runs one. */
 export type Run = <A, E>(effect: Effect.Effect<A, E, Needs>) => Promise<A>;
 
-/** The words of an error, and whether it is a refusal (exit 2) rather than a failure. */
+/** An error's message, as the command's line says it after the run's id, and whether it is a refusal (exit 2) rather than a failure. */
 const saidOf = (err: unknown) =>
   ({
     words: err instanceof Error ? err.message : String(err),
@@ -55,9 +63,18 @@ function read(entry: typeof PRUNE, rest: readonly string[]) {
   try {
     const args = parseArgv(entry.spec, [...rest]) ?? {};
     const wrong = entry.check?.(args);
-    read = wrong ? { refused: { printed: [], forgot: [], error: new Invalid({ message: wrong }) } } : { args };
+    read = wrong
+      ? {
+          refused: {
+            printed: [],
+            forgot: [],
+            refused: [],
+            error: new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid' }] } }),
+          },
+        }
+      : { args };
   } catch (err) {
-    read = { refused: { printed: [], forgot: [], error: new Invalid({ message: err instanceof Error ? err.message : String(err) }) } };
+    read = { refused: { printed: [], forgot: [], refused: [], error: err as Typed['error'] } };
   }
   return read;
 }
@@ -69,6 +86,7 @@ async function rmTyped(run: Run, rest: readonly string[]) {
   const printed: string[] = [];
   const forgot: Forgot[] = [];
   const left: string[] = [];
+  const refused: Typed['refused'] = [];
   let failed = false;
   for (const runId of ids) {
     try {
@@ -78,13 +96,14 @@ async function rmTyped(run: Run, rest: readonly string[]) {
       forgot.push(done.forgot);
     } catch (err) {
       const { words, refusal } = saidOf(err);
+      if (refusal) refused.push({ runId, error: err as Refused });
       printed.push(lineOf(runId, 'forgotten', words));
       left.push(runId);
       failed ||= !refusal;
     }
   }
   {
-    const made: Typed = { printed, forgot, error: ended('rm', 'forgotten', left, failed) };
+    const made: Typed = { printed, forgot, refused, error: ended('rm', 'forgotten', left, failed) };
     return made;
   }
 }
@@ -99,6 +118,7 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
   const ids = named.length ? named : listRuns(home).map((r) => r.id);
   const printed: string[] = [];
   const left: string[] = [];
+  const refused: Typed['refused'] = [];
   const ready: { runId: string; bytes: number }[] = [];
   let failed = false;
   for (const runId of ids) {
@@ -108,9 +128,17 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
       ready.push({ runId, bytes: preview.worktrees.reduce((sum, w) => sum + w.bytes, 0) + (preview.artifacts?.bytes ?? 0) });
     } catch (err) {
       const { words, refusal } = saidOf(err);
-      const nothing = words.startsWith('Nothing to prune');
+      const nothing = (err as Refused).details?.causes?.[0]?.reason === 'NothingToPrune';
       if (nothing && named.length) printed.push(`${runId}  ${words}`);
-      if (nothing || (!named.length && /\bit is not over\b/.test(words))) continue;
+      const notOver =
+        !named.length &&
+        (err as Refused).details?.causes?.[0]?.reason === 'NotPrunable' &&
+        (await run(decideRun(runId)).then(
+          ({ decision }) => decision.kind === 'running',
+          () => false,
+        ));
+      if (nothing || notOver) continue;
+      if (refusal) refused.push({ runId, error: err as Refused });
       printed.push(lineOf(runId, 'pruned', words));
       if (!named.length) continue;
       left.push(runId);
@@ -120,7 +148,7 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
   if (!ready.length) {
     if (!left.length) printed.push(named.length ? 'nothing to prune' : 'nothing to prune: no run that is over has a worktree left');
     {
-      const made: Typed = { printed, forgot: [], error: ended('prune', 'pruned', left, failed) };
+      const made: Typed = { printed, forgot: [], refused, error: ended('prune', 'pruned', left, failed) };
       return made;
     }
   }
@@ -129,7 +157,7 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
     const flags = [...(how.unmerged ? ['--unmerged'] : []), ...(how.artifacts ? ['--artifacts'] : []), '--yes'];
     printed.push(`nothing removed: nemia prune ${[...(named.length ? ready.map((r) => r.runId) : []), ...flags].join(' ')} removes them`);
     {
-      const made: Typed = { printed, forgot: [], error: ended('prune', 'pruned', left, failed) };
+      const made: Typed = { printed, forgot: [], refused, error: ended('prune', 'pruned', left, failed) };
       return made;
     }
   }
@@ -146,7 +174,7 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
     }
   }
   {
-    const made: Typed = { printed, forgot: [], error: ended('prune', 'pruned', left, failed) };
+    const made: Typed = { printed, forgot: [], refused, error: ended('prune', 'pruned', left, failed) };
     return made;
   }
 }

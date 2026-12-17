@@ -523,7 +523,7 @@ test.skipIf(live ? false : 'set AE_LIVE=1 to run against Claude Code (spends mon
       .readdirSync(files, { recursive: true })
       .map(String)
       .filter((f) => f.endsWith('.png'));
-    const logs = await Effect.runPromise(engine.logs(id)).catch((e: Error) => e.message);
+    const logs = await Effect.runPromise(engine.logs(id)).catch((e: unknown) => String(e));
     console.log(`logs ${JSON.stringify(logs).slice(-3000)}`);
     console.log(`settled ${view?.state.settled}; it said ${JSON.stringify(said)}; ${files} holds ${JSON.stringify(pictures)}`);
     assert.equal(view?.state.settled, 'succeeded', `settled: ${view?.phase}`);

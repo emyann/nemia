@@ -110,9 +110,13 @@ function removable(dir: string, held: Held | undefined, users: readonly string[]
   if (path.posix.dirname(dir) !== MEMORY_WORKFLOWS)
     throw new Invalid({
       message: `${dir} is not a workflow of yours (${MEMORY_WORKFLOWS}/<name>): only yours are removed here.`,
-      details: about,
+      details: { ...about, causes: [{ reason: 'FieldValueNotSupported' }] },
     });
-  if (held === undefined) throw new NotFound({ message: `${dir} is not there: it was removed already.`, details: about });
+  if (held === undefined)
+    throw new NotFound({
+      message: `${dir} is not there: it was removed already.`,
+      details: { ...about, causes: [{ reason: 'FieldValueNotFound', field: 'name' }] },
+    });
   if (users.length) throw new Conflict({ message: workflowInUse(dir, users), details: { ...about, users: [...users] } });
   return held;
 }

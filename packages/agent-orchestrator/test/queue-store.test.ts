@@ -48,7 +48,7 @@ import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
 import { decidedOn, decisionOn } from './screens.ts';
 import { runLines } from '../src/object/lines.verb.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import type { StoreRoot as StoreRootNeeded } from '../src/config/root.store.ts';
 import {
   advanceRun,
@@ -155,12 +155,11 @@ const stoppedBy = (stop: Error) => {
   return { e, own };
 };
 
-/** Refused as `tag`, exit 2, its words naming each of `facts`. */
+/** Refused as `tag`, exit 2, with exactly these `details` where they are given: a plain status's, never its words. */
 const refusedAs =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', details?: object) => (err: Error & { exitCode?: number; _tag?: string; details?: object }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    names(err.message, ...facts);
+    if (details !== undefined) assert.deepEqual(err.details, details);
     return true;
   };
 
@@ -443,7 +442,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
       for (const steps of shapes)
         await assert.rejects(
           async () => await runPlaced(startRun({ brief: 'watch it', repo: aRepo(), workflowDir: folderOf(steps) })),
-          refusedAs('Invalid', 'supervise: `slot: none`', '(WF_MAX_RUNS)', "a slot is a run's, not a step's"),
+          refusedFor('Invalid', 'FieldValueNotSupported', { field: 'steps[supervise].slot' }),
           Object.keys(steps).join(' + '),
         );
       assert.equal(runsWritten(), before, 'nothing written');
@@ -509,7 +508,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
       ENV.WF_MAX_RUNS = 'two';
       await assert.rejects(
         stage.main(['ls']),
-        refusedAs('Invalid', 'WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'),
+        refusedFor('Invalid', 'FieldValueInvalid', { field: 'env.WF_MAX_RUNS' }),
         "a shell's own value that is not a count",
       );
 
@@ -717,19 +716,19 @@ describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs
       'the store taken is said once per start; daemon.store.test.ts has the rest of it',
     );
   });
-  const rows: Array<[name: string, env: Record<string, string>, argv: string[] | 'pass', facts: string[], engineAskedFirst: boolean]> = [
-    ['WF_MAX_RUNS=two, by `nemia up`', { WF_MAX_RUNS: 'two' }, ['up'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], false],
-    ['WF_MAX_RUNS=two, by `nemia tick`', { WF_MAX_RUNS: 'two' }, ['tick'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], true],
-    ['WF_MAX_RUNS=two, by `nemia get runs`', { WF_MAX_RUNS: 'two' }, ['ls'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], true],
-    ['WF_MAX_CONCURRENT=-3, by `nemia up`', { WF_MAX_CONCURRENT: '-3' }, ['up'], ['WF_MAX_CONCURRENT=-3', 'WF_MAX_CONCURRENT=4'], false],
-    ['WF_MAX_CONCURRENT=-3, by `nemia tick`', { WF_MAX_CONCURRENT: '-3' }, ['tick'], ['WF_MAX_CONCURRENT=-3', 'WF_MAX_CONCURRENT=4'], true],
-    ['WF_KEPT_TURNS=some, by `nemia up`', { WF_KEPT_TURNS: 'some' }, ['up'], ['WF_KEPT_TURNS=some', 'WF_KEPT_TURNS=1'], false],
-    ['WF_KEPT_TURNS=some, by `nemia tick`', { WF_KEPT_TURNS: 'some' }, ['tick'], ['WF_KEPT_TURNS=some', 'WF_KEPT_TURNS=1'], true],
-    ['WF_VERIFY_REST=true, by `nemia up`', { WF_VERIFY_REST: 'true' }, ['up'], ['WF_VERIFY_REST=true', 'WF_VERIFY_REST=1'], false],
-    ['WF_VERIFY_REST=true, by `nemia tick`', { WF_VERIFY_REST: 'true' }, ['tick'], ['WF_VERIFY_REST=true', 'WF_VERIFY_REST=1'], false],
-    ['WF_VERIFY_REST=true, by a pass', { WF_VERIFY_REST: 'true' }, 'pass', ['WF_VERIFY_REST=true', 'WF_VERIFY_REST=1'], false],
+  const rows: Array<[name: string, env: Record<string, string>, argv: string[] | 'pass', engineAskedFirst: boolean]> = [
+    ['WF_MAX_RUNS=two, by `nemia up`', { WF_MAX_RUNS: 'two' }, ['up'], false],
+    ['WF_MAX_RUNS=two, by `nemia tick`', { WF_MAX_RUNS: 'two' }, ['tick'], true],
+    ['WF_MAX_RUNS=two, by `nemia get runs`', { WF_MAX_RUNS: 'two' }, ['ls'], true],
+    ['WF_MAX_CONCURRENT=-3, by `nemia up`', { WF_MAX_CONCURRENT: '-3' }, ['up'], false],
+    ['WF_MAX_CONCURRENT=-3, by `nemia tick`', { WF_MAX_CONCURRENT: '-3' }, ['tick'], true],
+    ['WF_KEPT_TURNS=some, by `nemia up`', { WF_KEPT_TURNS: 'some' }, ['up'], false],
+    ['WF_KEPT_TURNS=some, by `nemia tick`', { WF_KEPT_TURNS: 'some' }, ['tick'], true],
+    ['WF_VERIFY_REST=true, by `nemia up`', { WF_VERIFY_REST: 'true' }, ['up'], false],
+    ['WF_VERIFY_REST=true, by `nemia tick`', { WF_VERIFY_REST: 'true' }, ['tick'], false],
+    ['WF_VERIFY_REST=true, by a pass', { WF_VERIFY_REST: 'true' }, 'pass', false],
   ];
-  for (const [name, env, argv, facts, engineAskedFirst] of rows)
+  for (const [name, env, argv, engineAskedFirst] of rows)
     test(`REFUSED: ${name}`, async () => {
       await started('first', at(1));
       const held = daemonFile();
@@ -738,11 +737,10 @@ describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs
       Object.assign(ENV, env);
       vi.spyOn(console, 'log');
       try {
-        await assert.rejects(argv === 'pass' ? runWith(e, tickRun()) : stage.main(argv, e), (err: Error & { exitCode?: number }) => {
-          assert.equal(err.exitCode, 2, err.message);
-          names(err.message, ...facts);
-          return true;
-        });
+        await assert.rejects(
+          argv === 'pass' ? runWith(e, tickRun()) : stage.main(argv, e),
+          refusedFor('Invalid', 'FieldValueInvalid', { field: `env.${Object.keys(env)[0]}` }),
+        );
       } finally {
         for (const key of Object.keys(env)) delete ENV[key];
         ENV.WF_VERIFY_REST = '1';
@@ -900,7 +898,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     const folder = path.join(solo, 'workflows', 'dev');
     await assert.rejects(
       queuedBy(card.card.name, '--workflow', folder),
-      refusedAs('Invalid', `--workflow ${folder}`, 'Nothing was queued.'),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name: card.card.name, field: 'spec.workflow' }),
     );
     assert.equal(cardAt(card.file), before);
     await handled(INBOX_RM, { name: card.card.name }, { e: stage.board().e, place: stage.place().place, env: ENV });
@@ -1162,85 +1160,64 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
   });
   const cards = () => Object.fromEntries(cardNames(ROOT).map((name) => [name, cardText(ROOT, name) ?? '']));
   const queue = (...argv: string[]) => queuedBy(...argv);
-  const rows: Array<[string, () => [() => Promise<unknown>, 'NotFound' | 'Conflict' | 'Invalid', string[], shipped?: boolean]]> = [
+  const rows: Array<[string, () => [() => Promise<unknown>, (err: never) => boolean, shipped?: boolean]]> = [
+    ['a name with no card', () => [() => queue('no-such-card'), refusedAs('NotFound', { kind: 'Card', name: 'no-such-card' })]],
+    ['no name', () => [() => queue(), refusedFor('Invalid', 'FieldValueInvalid')]],
     [
-      'a name with no card',
+      'a name that leaves the inbox',
       () => [
-        () => queue('no-such-card'),
-        'NotFound',
-        ['no card no-such-card in the inbox', bare.card.name, 'nemia inbox queue <name>', 'nemia inbox add "<idea>"'],
+        () => queue('../runs/x'),
+        refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name: '../runs/x', field: 'metadata.name' }),
       ],
     ],
-    ['no name', () => [() => queue(), 'Invalid', ['the name of the card', 'nemia inbox queue <name> [--workflow <name>] [--off]']]],
-    ['a name that leaves the inbox', () => [() => queue('../runs/x'), 'Invalid', ["`../runs/x` is not a card's name"]]],
     [
       'a card with no workflow',
       () => [
         () => queue(bare.card.name),
-        'Invalid',
-        [`${bare.card.name}.md: no workflow`, `nemia inbox queue ${bare.card.name} --workflow <w>`],
+        refusedFor('Invalid', 'FieldValueRequired', { kind: 'Card', name: bare.card.name, field: 'spec.workflow' }),
       ],
     ],
-    [
-      '--off and --workflow at once',
-      () => [() => queue(bare.card.name, '--off', '--workflow', 'dev'), 'Invalid', ['--off', '--workflow', 'give one of them']],
-    ],
-    [
-      '--workflow with no value',
-      () => [() => queue(bare.card.name, '--workflow'), 'Invalid', ['--workflow takes the workflow the card starts on']],
-    ],
-    [
-      'a second name',
-      () => [() => queue(bare.card.name, 'another'), 'Invalid', ['nemia inbox queue queues one card', 'another is a second']],
-    ],
+    ['--off and --workflow at once', () => [() => queue(bare.card.name, '--off', '--workflow', 'dev'), refusedAs('Invalid')]],
+    ['--workflow with no value', () => [() => queue(bare.card.name, '--workflow'), refusedFor('Invalid', 'FieldValueInvalid')]],
+    ['a second name', () => [() => queue(bare.card.name, 'another'), refusedFor('Invalid', 'FieldValueNotSupported')]],
     [
       '--workflow given as a path',
-      () => [() => queue(bare.card.name, '--workflow', './flows/dev'), 'Invalid', ['./flows/dev', 'Nothing was queued.']],
-    ],
-    [
-      'a workflow its factory does not attach, naming the attach',
-      () => [() => queue(bare.card.name, '--workflow', 'triage'), 'Invalid', ['nemia edit factories/solo', 'Nothing was queued.']],
-    ],
-    [
-      'a card already queued',
       () => [
-        () => queue('queued-a1b2'),
-        'Conflict',
-        ['queued-a1b2.md: already queued', '1 in the queue', 'nemia inbox queue queued-a1b2 --off'],
+        () => queue(bare.card.name, '--workflow', './flows/dev'),
+        refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', name: bare.card.name, field: 'spec.workflow' }),
       ],
     ],
     [
+      'a workflow its factory does not attach',
+      () => [
+        () => queue(bare.card.name, '--workflow', 'triage'),
+        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: bare.card.name, field: 'spec.workflow' }),
+      ],
+    ],
+    ['a card already queued', () => [() => queue('queued-a1b2'), refusedAs('Conflict', { kind: 'Card', name: 'queued-a1b2' })]],
+    [
       "a card a run's record names as started",
-      () => [() => queue('kept-a1b2'), 'Conflict', ['kept-a1b2.md: this card was started as started-already-zz99', 'nemia inbox add']],
+      () => [() => queue('kept-a1b2'), refusedAs('Conflict', { kind: 'Card', name: 'kept-a1b2', users: ['started-already-zz99'] })],
     ],
     [
       'and its start, of the same kind',
       () => [
         async () => await runPlaced(startFromInbox({ name: 'kept-a1b2', callerRepo: repo })),
-        'Conflict',
-        ['kept-a1b2.md: this card was started as started-already-zz99'],
+        refusedAs('Conflict', { kind: 'Card', name: 'kept-a1b2', users: ['started-already-zz99'] }),
       ],
     ],
     [
       'a start of a card not there',
       () => [
         async () => await runPlaced(startFromInbox({ name: 'no-such-card', callerRepo: repo })),
-        'NotFound',
-        ['no card no-such-card in the inbox', 'nemia start '],
+        refusedAs('NotFound', { kind: 'Card', name: 'no-such-card' }),
       ],
     ],
     [
       'as shipped, a card that names no factory',
       () => [
         () => queue('loose'),
-        'Invalid',
-        [
-          'nemia get card loose: this card names no factory',
-          '`factory: <name>`',
-          'one of solo',
-          'nemia inbox queue loose.',
-          'Nothing was queued.',
-        ],
+        refusedFor('Invalid', 'FieldValueRequired', { kind: 'Card', name: 'loose', field: 'metadata.namespace' }),
         true,
       ],
     ],
@@ -1248,17 +1225,16 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
       'as shipped, a card that names default',
       () => [
         () => queue('history'),
-        'Invalid',
-        ['`default` is the default factory', '`factory: <name>` in ', 'nemia get card history, one of solo.', 'Nothing was queued.'],
+        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: 'history', field: 'metadata.namespace' }),
         true,
       ],
     ],
   ];
   for (const [name, later] of rows)
     test(name, async (c) => {
-      const [refused, tag, facts, shipped] = later();
+      const [refused, refusal, shipped] = later();
       if (shipped) asShipped(c);
-      await assert.rejects(refused, refusedAs(tag, ...facts));
+      await assert.rejects(refused, refusal);
       assert.deepEqual(cards(), before, 'nothing written');
       assert.equal(listRuns(ROOT).length, runs, 'nothing started');
     });

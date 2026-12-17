@@ -118,14 +118,14 @@ const idle: ServiceHost = {
 
 const run = (args: Args) => runWith(engineOf(engine().layer), upgrade(args, idle, ENV, FIRST));
 
-/** The refusal an upgrade fails with: its tag and message, its exit 2. */
+/** The refusal an upgrade fails with: its tag and details, its exit 2. */
 async function refusalOf(args: Args) {
   const err = await run(args).then(
     () => assert.fail('the upgrade was expected to be refused'),
     (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
   );
   assert.equal(err.exitCode, 2, err.message);
-  return { tag: err._tag ?? '', message: err.message, details: err.details };
+  return { tag: err._tag ?? '', details: err.details };
 }
 
 /** What is left under `releases/` beside the releases and the logs: no build folder, no hidden link. */
@@ -162,9 +162,12 @@ describe('an archive install upgraded from its download base: the newest by defa
   });
   s.test('REFUSED: an archive whose nemia version fails is never pointed at', async () => {
     published('v1.2.1', { exit: 1 });
-    const { tag, message } = await refusalOf({ tag: 'v1.2.1' });
+    const { tag } = await refusalOf({ tag: 'v1.2.1' });
     assert.equal(tag, 'Invalid');
-    assert.ok(message.includes(path.join(releasesDir(ROOT), '.logs')), message);
+    assert.ok(
+      fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).some((log) => log.startsWith('v1.2.1-')),
+      'the build log is kept',
+    );
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
     assert.equal(fs.existsSync(releaseDir('v1.2.1', ROOT)), false);
   });

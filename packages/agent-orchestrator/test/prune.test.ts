@@ -29,7 +29,7 @@ import { prunedWords } from '../src/record/record.ts';
 import { prunedKept } from '../src/forget/prune/prune.ts';
 import { artifactOf } from '../src/resource/files.store.ts';
 import { staged, story } from './story.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { placeHeld, placeOver, unreadBy } from './place-over.ts';
 import {
   acceptRun,
@@ -165,9 +165,9 @@ const typed = async (e: Engine, ...argv: string[]) => {
   const log = vi.spyOn(console, 'log');
   try {
     await stage.main(argv, e);
-    return { printed, forgot: [], error: undefined } satisfies Typed;
+    return { printed, forgot: [], refused: [], error: undefined } satisfies Typed;
   } catch (err) {
-    return { printed, forgot: [], error: err as Error & { exitCode?: number; _tag?: string } } satisfies Typed;
+    return { printed, forgot: [], refused: [], error: err as Error & { exitCode?: number; _tag?: string } } satisfies Typed;
   } finally {
     printed.push(...log.mock.calls.flatMap((a) => [a.join(' ')]));
     log.mockRestore();
@@ -394,10 +394,10 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       assert.equal(again.kind, 'nothing');
       names(again.nothing, pruned.at, pruned.artifacts.at, 'nemia prune --artifacts');
       assert.deepEqual(runRecord(ROOT, id).pruned, pruned, 'a prune with nothing to do leaves the marker as it was');
-      await assert.rejects(runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })), (err: Error) => {
-        names(err.message, `${id} was pruned at ${pruned.at}`, pruned.artifacts!.at, 'a retry');
-        return true;
-      });
+      await assert.rejects(
+        runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
+        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: id }),
+      );
     },
   );
   s.test(
@@ -440,10 +440,10 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       const marked = runRecord(ROOT, inPlace.id).pruned!;
       assert.deepEqual(marked.worktrees, []);
       assert.equal(marked.at, marked.artifacts!.at, 'pruned once its files go');
-      await assert.rejects(runWith(b.e, retryRun(inPlace.id, 'implement', { mode: 'continue' })), (err: Error) => {
-        names(err.message, `${inPlace.id} was pruned at ${marked.at}`, 'nemia prune --artifacts', 'a retry');
-        return true;
-      });
+      await assert.rejects(
+        runWith(b.e, retryRun(inPlace.id, 'implement', { mode: 'continue' })),
+        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: inPlace.id }),
+      );
       names(await prunedSaid(inPlace.id), `pruned at ${marked.at}`, 'nemia prune --artifacts');
       names((await runWith(b.e, prune(inPlace.id, { artifacts: true }))).nothing, inPlace.repo!, marked.at, 'nemia prune --artifacts');
     },
@@ -711,15 +711,11 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       assert.ok((await runWith(b.e, decideRun(run.id))).answering.implement !== undefined, 'an answer is offered before the run is pruned');
       assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia get runs` says it waits on you');
       assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
-      const at = runRecord(ROOT, run.id).pruned!.at;
-      const refusedNaming = (verb: string) => (err: Error) => {
-        names(err.message, `${run.id} was pruned at ${at}`, 'nemia prune', verb);
-        return true;
-      };
-      await assert.rejects(runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue' })), refusedNaming('a retry'));
-      await assert.rejects(runWith(b.e, roundRun(run.id, 'implement')), refusedNaming('a round'));
-      await assert.rejects(runWith(b.e, approveRun(run.id, 'implement')), refusedNaming('an approval'));
-      await assert.rejects(runWith(b.e, acceptRun(run.id, 'implement', 'as it stands')), refusedNaming('an acceptance'));
+      const refusedNaming = () => refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: run.id });
+      await assert.rejects(runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue' })), refusedNaming());
+      await assert.rejects(runWith(b.e, roundRun(run.id, 'implement')), refusedNaming());
+      await assert.rejects(runWith(b.e, approveRun(run.id, 'implement')), refusedNaming());
+      await assert.rejects(runWith(b.e, acceptRun(run.id, 'implement', 'as it stands')), refusedNaming());
       const d = await runWith(b.e, decideRun(run.id));
       assert.deepEqual([d.retrying, d.rounding, d.offers, d.answering], [[], [], [], {}], 'and nothing is offered');
       assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia get runs` waits on nobody');
@@ -761,7 +757,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       assert.deepEqual([d.offers, d.answering, d.gates], [[], {}, {}]);
       await assert.rejects(
         runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 5 })),
-        /was pruned at/,
+        refusedFor('Conflict', 'RunPruned', { kind: 'Run', name: run.id }),
         'the raise is refused',
       );
       const said = await decisionOn(stage, run.id);
@@ -864,20 +860,14 @@ describe('REFUSED before anything is read: what `nemia prune` does not take, and
   });
   test('REFUSED: a flag it does not take, and one near a flag it does, exit 2, naming the flag', async () => {
     const flag = await typed(b.e, 'prune', '--force');
-    assert.equal(flag.error?.exitCode, 2);
-    names(flag.error?.message, 'nemia prune does not take --force');
+    assert.ok(refusedFor('Invalid', 'FieldValueNotSupported', { field: '--force' })(flag.error!));
     const near = await typed(b.e, 'prune', '--artifact');
-    assert.equal(near.error?.exitCode, 2, 'a flag near it is not taken for it');
-    names(near.error?.message, '--artifact.', '--artifacts');
+    assert.ok(refusedFor('Invalid', 'FieldValueNotSupported', { field: '--artifact' })(near.error!), 'a flag near it is not taken for it');
   });
   for (const id of ['../x', 'r-1.pruned'])
     test(`REFUSED: ${id}, an id that is not a name, exit 2, naming nemia prune`, async () => {
       names(idRefusal(id, 'prune'), 'nemia prune');
-      await assert.rejects(runWith(b.e, prune(id)), (err: Error & { exitCode?: number }) => {
-        assert.equal(err.exitCode, 2);
-        names(err.message, 'nemia prune');
-        return true;
-      });
+      await assert.rejects(runWith(b.e, prune(id)), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', field: 'name' }));
     });
   test('`sizeOf` says a size as a person reads it', () => {
     assert.equal(sizeOf(3 * 1024 ** 3), '3.00 GB');

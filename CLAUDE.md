@@ -49,7 +49,9 @@ holds what every change needs.
   10 s and 2 GB for the whole repository. The types are tsrs's, the Rust port of TypeScript 7.1's compiler, through oxlint's type-aware
   path (`tsrs-lint`, `typeAware` and `typeCheck` in `.oxlintrc.json`): each file it lints is type-checked under its package's tsconfig,
   the web's `test/e2e/` under its own, and the tests of the runtime, the orchestrator and the api under their package's
-  `test/tsconfig.json`, which leaves the source's `noUncheckedIndexedAccess` off; every tsconfig extends the root `tsconfig.base.json`
+  `test/tsconfig.json`, which leaves the source's `noUncheckedIndexedAccess` off (a test beside its source reaches it through its
+  package's solution-style `src/tsconfig.json`, so the pre-commit hook's lint of it alone does too:
+  `tools/guards/test/pre-commit.boundary.test.ts`); every tsconfig extends the root `tsconfig.base.json`
   (`noImplicitReturns`, which asks a value on every path of a function whose type is inferred). A file the lint ignores (the kit, the
   route tree) is type-checked only where code that is linted uses it. `tools/guards/test/suite.test.ts` refuses a test file no
   tsconfig holds. No file imports `typescript` and no `package.json` lists it (`tools/guards/test/no-typescript.test.ts`): source is

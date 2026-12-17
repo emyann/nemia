@@ -22,7 +22,8 @@ const dry = (url: string) => `${url}?dryRun=All`;
 type Answer = { status: number; body: any };
 const answered = async (method: string, url: string, body?: unknown) => {
   const res = await send(method, url, body);
-  return { status: res.status, body: await res.json() } satisfies Answer;
+  const answer: Answer = { status: res.status, body: await res.json() };
+  return answer;
 };
 
 /** Every file under the store, by path and bytes. */
@@ -206,4 +207,13 @@ describe('the namespaced writes, which always refuse, under ?dryRun=All', () => 
     ] as const)
       assert.equal(takes(method, route), true, `${method} ${route}`);
   });
+});
+
+test('a new library workflow answers the workflow it would make, and writes nothing', async () => {
+  const before = snapshot();
+  const spec = { description: 'Tidy it.', nodes: [{ name: 'build', keys: { kind: 'step', place: 'folder' }, body: 'Build it.' }] };
+  const asked = await answered('PUT', dry('/api/workflows/dry-new'), { metadata: {}, spec });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.deepEqual(asked.body.spec, spec);
+  assert.deepEqual(snapshot(), before, 'a dry run writes nothing');
 });

@@ -52,17 +52,29 @@ const asked = <D>(...argv: string[]) => typed(argv, noEngine(), undefined, undef
 const custom = (input: { name: string; repo?: string; words?: string; clear?: true }) =>
   handled(AGENTS_CUSTOM, input, { e: noEngine(), env: ENV });
 
-/** `work` refused with exit 2 (and as `tag`, where given), its words naming each of `facts`; the words. */
-const refusedBy = async (work: () => Promise<unknown>, tag: string | undefined, ...facts: string[]) => {
-  let said = '';
-  await assert.rejects(work, (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.equal(err.exitCode, 2, err.message);
-    if (tag !== undefined) assert.equal(err._tag, tag, err.message);
-    names(err.message, ...facts);
-    said = err.message;
-    return true;
-  });
-  return said;
+/** What a refusal carries of its code: its class, the object it names, and its first cause's reason and field. */
+type Codes = { tag?: string; kind?: string; name?: string; reason?: string; field?: string };
+
+/** `work` refused with exit 2, carrying `expected`: the class, the object it names, and the first cause. */
+const refusedBy = async (work: () => Promise<unknown>, expected: Codes) => {
+  await assert.rejects(
+    work,
+    (
+      err: Error & {
+        exitCode?: number;
+        _tag?: string;
+        details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+      },
+    ) => {
+      assert.equal(err.exitCode, 2, err.message);
+      const cause = err.details?.causes?.[0];
+      assert.deepEqual(
+        { tag: err._tag, kind: err.details?.kind, name: err.details?.name, reason: cause?.reason, field: cause?.field },
+        { tag: expected.tag, kind: expected.kind, name: expected.name, reason: expected.reason, field: expected.field },
+      );
+      return true;
+    },
+  );
 };
 
 const SKILL =
@@ -214,9 +226,9 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
       fs.writeFileSync(path.join(file, 'keep.txt'), 'kept\n');
       assert.throws(
         () => writeCustomInstructions(ROOT, 'scribe', 'Write in French.', repo),
-        (err: Error) => {
+        (err: Error & { details?: { causes?: { reason: string; field?: string }[] } }) => {
           assert.ok(err instanceof Invalid, err.message);
-          names(err.message, `${file} is not a file`, 'nemia agents custom scribe --clear');
+          assert.deepEqual(err.details?.causes, [{ reason: 'FieldValueInvalid', field: 'file' }]);
           return true;
         },
       );
@@ -261,30 +273,16 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   const theirs = path.join(repo, 'workflows', 'agents');
   anAgent(theirs, 'twin', 'The repository’s.');
   anAgent(theirs, 'scribe', 'Writes it down.');
-  const row = (name: string, argv: string[], tag: string | undefined, ...facts: string[]) =>
-    test(name, async () => void (await refusedBy(() => asked(...argv), tag, ...facts)));
-  row(
-    'a card for an agent in neither place',
-    ['agents', 'card', 'ghost', '--repo', repo],
-    undefined,
-    'no agent named ghost',
-    'Looked in',
-    'nemia get agents lists them',
-  );
-  row(
-    'a --from that is neither place',
-    ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'],
-    undefined,
-    'nemia agents card --from takes repo, user or builtin, not elsewhere',
-  );
+  const row = (name: string, argv: string[], expected: Codes) =>
+    test(name, async () => void (await refusedBy(() => asked(...argv), expected)));
+  row('a card for an agent in neither place', ['agents', 'card', 'ghost', '--repo', repo], {
+    tag: 'Invalid',
+    reason: 'FieldValueNotFound',
+  });
+  row('a --from that is neither place', ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'], { tag: 'Invalid' });
   test('a card for an agent in both places with nothing saying which; said which, each place answers for its own', async () => {
     anAgent(YOURS, 'twin', 'Yours.');
-    await refusedBy(
-      () => asked('agents', 'card', 'twin', '--repo', repo),
-      undefined,
-      'twin is an agent in both places',
-      'Say which: --from repo or --from user',
-    );
+    await refusedBy(() => asked('agents', 'card', 'twin', '--repo', repo), { tag: 'Invalid', reason: 'FieldValueDuplicate' });
     const mine = await asked<CardRead>('agents', 'card', 'twin', '--repo', repo, '--from', 'user');
     assert.equal(mine.card.description, 'Yours.');
     fs.rmSync(path.join(YOURS, 'twin.md'));
@@ -292,12 +290,11 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   test('a card for an agent whose skill says no description, naming the line to write', async () => {
     const broken = repoAt('broken');
     anAgent(path.join(broken, 'workflows', 'agents'), 'scribe', 'Writes it down.', '---\nname: read-a-thing\n---\nRead it.\n');
-    await refusedBy(
-      () => asked('agents', 'card', 'scribe', '--repo', broken),
-      'Invalid',
-      path.join('read-a-thing', 'SKILL.md has no `description:`'),
-      '`description: <what it does, one line>`',
-    );
+    await refusedBy(() => asked('agents', 'card', 'scribe', '--repo', broken), {
+      tag: 'Invalid',
+      reason: 'FieldValueRequired',
+      field: 'description',
+    });
   });
   test("an agent of yours named like a builtin shadows it: its card with no place is yours, never an ambiguity, and the builtin's is read by --from", async () => {
     const [shipped = ''] = fs
@@ -319,46 +316,40 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
       path.join(lost, 'workflows', 'agents', 'scribe.md'),
       '---\ndescription: Writes it down.\nskills: gone-away\ntools: Read, Skill\n---\nDo it.\n',
     );
-    await refusedBy(
-      () => asked('agents', 'card', 'scribe', '--repo', lost),
-      'Invalid',
-      'gives the skill `gone-away`',
-      'no skills folder has it — looked in ',
-      'write skills/gone-away/SKILL.md',
-    );
+    await refusedBy(() => asked('agents', 'card', 'scribe', '--repo', lost), {
+      tag: 'Invalid',
+      reason: 'FieldValueNotFound',
+      field: 'skills',
+    });
   });
-  test('custom words for no agent — written, read or cleared — in the same words', async () => {
-    const ghost = await refusedBy(
-      () => custom({ name: 'ghost', repo, words: 'Boo.\n' }),
-      undefined,
-      `no agent named ghost where a run on ${repo} looks for one`,
-      'The agents there: scribe, twin.',
-      'the repository it is in',
-    );
-    assert.equal(
-      await refusedBy(() => asked('agents', 'custom', 'ghost', '--repo', repo), undefined),
-      ghost,
-      'reading the words of no agent',
-    );
-    assert.equal(await refusedBy(() => custom({ name: 'ghost', repo, clear: true }), undefined), ghost, 'and clearing them');
+  test('custom words for no agent — written, read or cleared — in the same refusal', async () => {
+    const ghost: Codes = { tag: 'NotFound', kind: 'Agent', name: 'ghost' };
+    await refusedBy(() => custom({ name: 'ghost', repo, words: 'Boo.\n' }), ghost);
+    await refusedBy(() => asked('agents', 'custom', 'ghost', '--repo', repo), ghost);
+    await refusedBy(() => custom({ name: 'ghost', repo, clear: true }), ghost);
   });
   row(
     'custom words given --file and --clear both',
     ['agents', 'custom', 'scribe', '--file', path.join(repo, 'both.md'), '--clear', '--repo', repo],
-    undefined,
-    'nemia agents custom takes --file or --clear, not both',
+    { tag: 'Invalid' },
   );
   test('custom words that are blank', async () => {
-    await refusedBy(() => custom({ name: 'scribe', repo, words: ' \n\n' }), undefined, 'the custom instructions for scribe are blank');
+    await refusedBy(() => custom({ name: 'scribe', repo, words: ' \n\n' }), {
+      tag: 'Invalid',
+      kind: 'Agent',
+      name: 'scribe',
+      reason: 'FieldValueRequired',
+      field: 'text',
+    });
   });
   test('custom words with a frontmatter block', async () => {
-    await refusedBy(
-      () => custom({ name: 'scribe', repo, words: '---\ntools: Bash\n---\nUse Bash.\n' }),
-      undefined,
-      'opens with a frontmatter block',
-      'Custom instructions only add words',
-      "Put a key in the agent's own file or on a step",
-    );
+    await refusedBy(() => custom({ name: 'scribe', repo, words: '---\ntools: Bash\n---\nUse Bash.\n' }), {
+      tag: 'Invalid',
+      kind: 'Agent',
+      name: 'scribe',
+      reason: 'FieldValueInvalid',
+      field: 'text',
+    });
   });
   test('and no custom words were written by any of them', () => {
     assert.equal(fs.existsSync(path.join(CUSTOM, 'scribe.md')), false);

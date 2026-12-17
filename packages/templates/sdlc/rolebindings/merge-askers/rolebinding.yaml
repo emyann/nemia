@@ -1,0 +1,14 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: merge-askers
+  description: "The landing and ci-watch programs, which send a conflict at the landing back to the work to merge its base."
+spec:
+  roleRef:
+    kind: Role
+    name: merge-asker
+  subjects:
+    - kind: Program
+      name: land
+    - kind: Program
+      name: ci-watch

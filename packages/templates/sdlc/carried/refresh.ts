@@ -41,9 +41,18 @@ type Asked = {
 
 /**
  * The refusal of a refresh that leaves a path unmerged outside the paths the factory derives: a conflict the work's own session resolves by
- * merging the base, where the step has one, unlike every other refusal here, which a person answers.
+ * merging the base, where the step has one, unlike every other refusal here, which a person answers. `files` are the paths left unmerged.
  */
-export class Unmerged extends Refusal {}
+export class Unmerged extends Refusal {
+  files: readonly string[] = [];
+}
+
+/** The refusal for `files` left unmerged, saying `message`. */
+function unmergedAt(files: readonly string[], message: string) {
+  const refusal = new Unmerged(message);
+  refusal.files = files;
+  return refusal;
+}
 
 /** How long the factory's install and command may run together, in milliseconds. */
 const COMMAND_BOUND = 300_000;
@@ -144,9 +153,10 @@ function tried(at: string, a: Asked, spent: number) {
     );
   const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U');
   if (unmerged)
-    throw new Unmerged(
+    throw unmergedAt(
+      unmerged.split('\n'),
       `merging \`${a.onto}\` into \`${a.branch}\` leaves ${unmerged.split('\n').join(', ')} unmerged after the factory's refresh, which ` +
-        `resolves only the paths it derives (${a.derives || 'none'}): the work merges its base and goes round again, the review ` +
+        `resolves only the paths it derives (${a.derives || 'none'}): the work merges its base and goes round again, the landing ` +
         `sending it back. Nothing is pushed.\n${a.retry}`,
     );
   const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only');

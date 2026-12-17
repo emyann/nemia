@@ -59,6 +59,7 @@ import { stepTaskId, type StepRecord } from '../src/run.ts';
 import { builtinGitPlace, engine, START, type StartInput } from '../src/runner.ts';
 import { factsOf, handled } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { refusedFor } from './assessed.ts';
 
 /** `record` with its try moved behind and none in its place: the step unfiled, as a person's objection at its gate leaves it. */
 const unfiled = (record: StepRecord) => {
@@ -228,7 +229,7 @@ const rejection = async (fn: () => Promise<unknown>) => {
   try {
     await fn();
   } catch (err) {
-    return { message: (err as Error).message, exitCode: (err as { exitCode?: unknown }).exitCode };
+    return { exitCode: (err as { exitCode?: unknown }).exitCode, details: (err as { details?: unknown }).details };
   }
   assert.fail('it was not refused');
 };
@@ -248,17 +249,19 @@ test('a folder team refuses --repo, --no-worktree and --after a run that is not 
   const before = [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
   const named = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, repoNamed: true, workflowDir: TEAM })));
   assert.equal(named.exitCode, 2);
-  assert.match(named.message, /^--repo .*: this workflow's steps say `place: folder`/);
-  assert.match(named.message, /Start it without --repo/);
+  assert.deepEqual(named.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] });
 
   const inPlace = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: TEAM, isolate: false })));
   assert.equal(inPlace.exitCode, 2);
-  assert.match(inPlace.message, /^--no-worktree: this workflow's steps say `place: folder`/);
+  assert.deepEqual(inPlace.details, { kind: 'Workflow', name: 'note', causes: [{ reason: 'FieldValueInvalid' }] });
 
   const waiting = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: TEAM, after: ['some-run-a1b2'] })));
   assert.equal(waiting.exitCode, 2);
-  assert.ok(waiting.message.startsWith('--after some-run-a1b2: '), waiting.message);
-  assert.ok(waiting.message.includes('no run some-run-a1b2'), waiting.message);
+  assert.deepEqual(waiting.details, {
+    kind: 'Run',
+    name: 'some-run-a1b2',
+    causes: [{ reason: 'FieldValueNotFound', field: 'payload.after' }],
+  });
 
   assert.deepEqual([...runFolderNames(ROOT), ...runIds(ROOT)].sort(), before, 'nothing was written');
   assert.deepEqual(gitAsked(), []);
@@ -413,8 +416,7 @@ test('nemia start from a directory that is no repository: a folder team starts, 
     );
     await assert.rejects(
       started({ brief: 'a note on tides', workflows: TEAM, repo: NOT_A_REPO, repoNamed: true }),
-      (err: Error & { exitCode?: number }) =>
-        err.exitCode === 2 && err.message.startsWith(`--repo ${NOT_A_REPO}: this workflow's steps say \`place: folder\``),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'query.repo' }),
     );
   } finally {
     process.chdir(cwd);
@@ -429,8 +431,7 @@ test('REFUSED: a card filed with a repository, whatever its team — repo: is re
     for (const workflow of ['note', 'change'])
       assert.throws(
         () => addToInbox({ text: 'a note on tides', workflow, repo: NOT_A_REPO }),
-        (err: Error & { exitCode?: number; _tag?: string }) =>
-          err._tag === 'Invalid' && err.exitCode === 2 && err.message.includes(NOT_A_REPO),
+        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', field: 'spec.repo' }),
         workflow,
       );
     assert.deepEqual(cardNames(ROOT), [], 'refused before the card is written');
@@ -452,7 +453,7 @@ test('an old inbox card of a folder team: --repo at its start is refused, as on 
     fs.writeFileSync(file, `---\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
     await assert.rejects(
       started({ card: 'a-note-on-tides-old', at: NOT_A_REPO, repo: NOT_A_REPO, repoNamed: true }),
-      (err: Error & { exitCode?: number }) => err.exitCode === 2 && err.message.includes('--repo'),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: 'a-note-on-tides-old', field: 'query.repo' }),
     );
     assert.ok(cardText(ROOT, 'a-note-on-tides-old') !== null, 'refused before anything is written: the card is still in the inbox');
     const out = await started({ card: 'a-note-on-tides-old', at: NOT_A_REPO });
@@ -728,18 +729,16 @@ test("REFUSED: a step's given/ that is a link is never followed — filed again,
   const record = runRecord(ROOT, run.id);
   record.steps.c = unfiled(record.steps.c);
   plantRun(ROOT, run.id, JSON.stringify(record, null, 2));
-  let said = '';
+  let causes: unknown;
   let filed: string[] = [];
   try {
     const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
     filed = pass.filed;
-    said = pass.notes.join('\n');
   } catch (err) {
-    said = (err as Error).message;
+    causes = (err as { details?: { causes?: unknown } }).details?.causes;
   }
   assert.deepEqual(filed, [], 'c is not filed through a link');
-  assert.match(said, /given is a link, and `given\/` in a step's folder is the run's own/);
-  assert.match(said, /Remove or rename it/);
+  assert.deepEqual(causes, [{ reason: 'FieldValueInvalid', field: 'given' }]);
   assert.equal(
     fs.readFileSync(path.join(outside, 'from', 'a', 'theirs.md'), 'utf8'),
     "not the run's to touch\n",

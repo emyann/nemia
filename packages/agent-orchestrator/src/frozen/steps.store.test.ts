@@ -87,7 +87,7 @@ test('steps frozen before the node kinds read as nodes: each its kind, the route
   assert.deepEqual(node('answer')?.consumes, ['door']);
 });
 
-test('a digest nothing was frozen under is refused naming the path', () => {
+test('a digest nothing was frozen under is not read: the steps file is missing', () => {
   const home = scratch('wf-steps-store-');
-  assert.throws(() => frozenStepsAt(home, HEX), /steps\.json/);
+  assert.throws(() => frozenStepsAt(home, HEX), { code: 'ENOENT' });
 });

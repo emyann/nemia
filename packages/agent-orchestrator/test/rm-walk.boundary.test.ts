@@ -299,7 +299,8 @@ test("`nemia delete runs` forgets a run that is over, at shipped defaults: its w
   );
   assert.throws(
     () => runRecord(ROOT, run.id),
-    (err: Error) => err.message.startsWith('no such run: '),
+    (err: Error & { _tag?: string; details?: { kind?: string; name?: string } }) =>
+      err._tag === 'NotFound' && err.details?.kind === 'Run' && err.details.name === run.id,
   );
 
   const again = await rmTyped(t, b.e, run.id);

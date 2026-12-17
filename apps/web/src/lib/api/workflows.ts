@@ -18,9 +18,10 @@ import {
 } from 'objects';
 import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
-import { files, library, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
+import { files, library, proposals, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { WriteRefusal } from './read.ts';
+import type { EditPress } from '../stepEdit.ts';
 import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
 /**
@@ -65,6 +66,8 @@ export type WorkflowListing = {
   takes?: Array<{ name: string; description: string; optional: boolean }>;
   /** What it hands back, by name. */
   handsBack?: string[];
+  /** Whether the caller's own save would be approved at once (the api's `status.savesApproved`); absent where it says nothing. */
+  savesApproved?: boolean;
   /** The folder's other text files, by their path in it. */
   files?: string[];
   /** The folder's markdown files as written, by their path in it: WORKFLOW.md, each step's file, a README. */
@@ -177,6 +180,7 @@ const workflowViewOf = (workflow: Workflow) =>
     body: workflow.spec.body ?? null,
     steps: workflow.status.steps.map(stepOf),
     nodes: workflow.spec.nodes.map(({ name, keys }) => ({ name, keys: { ...keys } })),
+    ...(workflow.status.savesApproved === undefined ? {} : { savesApproved: workflow.status.savesApproved }),
     sources: workflow.status.sources.map(({ path, text }) => ({ path, text })),
     fileTexts: (workflow.spec.files ?? []).map(({ path, text }) => ({ path, text })),
   }) satisfies WorkflowListing;
@@ -451,23 +455,52 @@ const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) =>
 
 /** What Nemia's check answered of a step's file: it is clean, it has problems, or the workflow changed since it was read. */
 type StepChecked =
-  | { kind: 'clean'; keys: Readonly<Record<string, unknown>>; body: string }
+  | { kind: 'clean'; keys: Readonly<Record<string, unknown>> | null; body: string }
   | { kind: 'problems'; causes: readonly StatusCause[] }
   | { kind: 'conflict'; message: string };
 
 /**
- * Nemia's own check of one step's file text, the api's dry run of the workflow's write (`PUT /api/workflows/<name>?dryRun=All`): every
- * step is sent as its file, this one's as `text`, at the version read, and nothing is written. The board checks nothing itself.
- * Answers the step as the file reads when clean, its keys and note; the problems of a 422; a conflict for a 409; rejects for any other
- * answer.
+ * Where a step's file is written, and by what press: `save` writes it (yours, in the library; a factory's own, filed as a proposal and
+ * approved in one call, in the factory `factory`), `propose` files it as a proposal in `factory` for another to approve.
+ */
+type WrittenAt = { press: Exclude<EditPress, 'none'>; factory: string | undefined };
+
+/** The proposal that changes one workflow whole: each step as its file, at the version read, titled for the step. */
+const stepFileProposal = (workflow: WorkflowListing, step: string, text: string) => ({
+  objects: [
+    {
+      kind: 'Workflow' as const,
+      verb: 'update' as const,
+      metadata: { name: workflow.name, resourceVersion: workflow.version },
+      spec: stepFileWrite(workflow, step, text).spec,
+    },
+  ],
+  title: `Edit ${workflow.name}/${step}`,
+});
+
+/**
+ * Nemia's own check of one step's file text, the api's dry run of the write: for yours the library's (`PUT /api/workflows/<name>`), for a
+ * factory's own the namespace's (`PUT /api/namespaces/<factory>/workflows/<name>`), and for a proposal that of its filing (`POST
+ * /api/namespaces/<factory>/proposals`), each with `?dryRun=All`: every step is sent as its file, this one's as `text`, at the version
+ * read, and nothing is written. The board checks nothing itself. Answers the step as the file reads when clean, its keys and note (no keys
+ * for a proposal, which holds none parsed); the problems of a 422; a conflict for a 409; rejects for any other answer.
  * @param workflow The workflow as read, whose files and version are sent.
  * @param step The step whose file is checked.
  * @param text The step's file as typed.
+ * @param at Where the file is written and by what press.
  * @param signal Aborts the check, for a newer text.
  */
-export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, signal?: AbortSignal) => {
+export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, at: WrittenAt, signal?: AbortSignal) => {
   try {
-    const answer = await served.replace(workflow.name, stepFileWrite(workflow, step, text), undefined, { signal });
+    if (at.press === 'propose' && at.factory !== undefined) {
+      await proposals.create(at.factory, stepFileProposal(workflow, step, text), undefined, { signal });
+      return { kind: 'clean', keys: null, body: '' } satisfies StepChecked as StepChecked;
+    }
+    const body = stepFileWrite(workflow, step, text);
+    const answer =
+      workflow.from === 'factory' && at.factory !== undefined
+        ? await served.save(at.factory, workflow.name, body, undefined, { signal })
+        : await served.replace(workflow.name, body, undefined, { signal });
     const node = answer.spec.nodes.find((one) => one.name === step);
     return { kind: 'clean', keys: node?.keys ?? {}, body: node?.body ?? '' } satisfies StepChecked as StepChecked;
   } catch (error) {
@@ -480,14 +513,28 @@ export const checkStepFile = async (workflow: WorkflowListing, step: string, tex
 };
 
 /**
- * Write one step's file text into the workflow of yours, at the version read (`PUT /api/workflows/<name>`): answers the workflow read
- * back. Rejects with the api's refusal, a `WriteRefusal`.
+ * Write one step's file text, as `checkStepFile` checked it: into yours at the version read (`PUT /api/workflows/<name>`), into a
+ * factory's own by the namespace's save, which files a proposal and approves it (`PUT /api/namespaces/<factory>/workflows/<name>`), or
+ * filed as a proposal that waits (`POST /api/namespaces/<factory>/proposals`). Answers the version the workflow is at now and the
+ * proposal that holds the change, none for yours. Rejects with the api's refusal, a `WriteRefusal`.
  * @param workflow The workflow as read, whose files and version are sent.
  * @param step The step whose file is written.
  * @param text The step's file as typed.
+ * @param at Where the file is written and by what press.
  */
-export const saveStepFile = async (workflow: WorkflowListing, step: string, text: string) =>
-  workflowViewOf(await served.replace(workflow.name, stepFileWrite(workflow, step, text)));
+export const saveStepFile = async (workflow: WorkflowListing, step: string, text: string, at: WrittenAt) => {
+  if (at.press === 'propose' && at.factory !== undefined) {
+    const filed = await proposals.create(at.factory, stepFileProposal(workflow, step, text));
+    return { version: workflow.version, proposal: filed.metadata.name as string | null };
+  }
+  const body = stepFileWrite(workflow, step, text);
+  if (workflow.from === 'factory' && at.factory !== undefined) {
+    const saved = await served.save(at.factory, workflow.name, body);
+    return { version: saved.metadata.resourceVersion, proposal: saved.status.savedAs ?? null };
+  }
+  const view = workflowViewOf(await served.replace(workflow.name, body));
+  return { version: view.version, proposal: null as string | null };
+};
 
 /**
  * Make a folder of yours with its first step (`POST /api/namespaces/default/workflows`). Rejects with a `BuildRefusal`, as a save does: a

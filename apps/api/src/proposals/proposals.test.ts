@@ -457,6 +457,24 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
   }
 });
 
+test('a proposal asked with ?dryRun=All is judged whole and files nothing: 201 with the proposal, 422 for a step file with a problem, and the list stays empty', async () => {
+  const before = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  const object = await devChanged('Plan it again.');
+  const dry = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [object] });
+  assert.equal(dry.status, 201);
+  assert.equal(((await dry.json()) as Proposal).kind, 'Proposal');
+  const broken = {
+    ...object,
+    spec: { ...object.spec, nodes: object.spec.nodes.map((s) => ({ name: s.name, file: '---\nkind: step\nnoSuchKey: 1\n---\nPlan.\n' })) },
+  };
+  const refused = await ask(`${ns}/proposals?dryRun=All`, 'POST', { title: 'A change', objects: [broken] });
+  assert.equal(refused.status, 422);
+  const causes = ((await refused.json()) as { details?: { causes?: unknown[] } }).details?.causes ?? [];
+  assert.ok(causes.length > 0, 'one cause for each problem');
+  const after = ((await (await app().request(`${ns}/proposals`)).json()) as { items: unknown[] }).items.length;
+  assert.equal(after, before, 'a dry run files nothing');
+});
+
 test("roles and their bindings are the person's: written, read, listed and removed by them, refused a session's token 403, and Nemia's built-in roles read-only", async () => {
   sessionRunning();
   const role = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'], ownRun: true }] };

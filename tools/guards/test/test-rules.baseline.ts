@@ -50,10 +50,43 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * says "its words are nobody's to check", and `packages/objects/CLAUDE.md` that "a caller switches on `reason` and
  * `causes[0].reason`, never on `message`". The fix the sweep prints: assert the reason, its causes and its details, never the message.
  *
- * 437 lines in 132 files, as the sweep reads them the day the rule was written. `packages/agent-orchestrator/` is not swept
- * (`WORDS_NOT_SWEPT` in `test-rules.test.ts`): nine parts of `errors-the-orchestrator-s-re-hqf2` are moving its tests to codes now,
- * and its part of this cut seeds what is left here; it holds 311 such lines in 154 files today. A few counted reads are no assertion
- * (a guard building its own finding) or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
+ * 437 lines in 132 files, as the sweep read them the day the rule was written, outside `packages/agent-orchestrator/`. The orchestrator
+ * is swept too: it was seeded with 277 such lines in 142 files, and the five area parts of the errors cut (runs, workflows,
+ * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
+ * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count. Part `planning` left one line:
+ * `inbox.test.ts`' `cardOrWhy`, whose `why` is a refusal's words passed on unchanged, and the one test that holds it is the thrown message.
+ *
+ * The run walks' tests assert `_tag`, `exitCode`, `details` and `causes[].reason` and `field`. What stays there, and why:
+ * `steps.verb.test.ts` (2) holds a refusal's words as the subject, the folder-rooted sentence `unloadedOf` builds, since it is what an
+ * operator reads; `faces.test.ts` (6) holds a defect's words, a die that is no refusal (the verb lead, a thrown `Error`), and two lines
+ * that read a run id out of the sentence which names it, since the refusal carries no id apart from its words;
+ * `start-judged.test.ts` (1) is `wordsOf`, which feeds the checks of the refusal's own sentences: that it names the fix, that the
+ * trust note says what a step trusts and withholds, and the store's words that `storeRefused` passes through; `waiting.test.ts` (1)
+ * asserts the message of a defect the test itself raised (`the disk is full`), passed through unchanged; `broken-runs.test.ts` (1)
+ * builds the expected warning from the refusal's words, as the warning embeds them; `child.boundary.test.ts` (1) and
+ * `test-place.test.ts` (1) hold the test kit's own `Error`, whose sentence is its whole behaviour; `runtime-client.test.ts` (2) the
+ * verb or engine lead of a refusal (`stop: `, `engine: `), which is the client's own wording, the passed-through defect being asserted
+ * by identity; `slots.test.ts` (1) and `steered.test.ts` (1) defects that name the run or the missing layer, which carry no code;
+ * `rest/informer.verb.test.ts` (1) and `rest/kept.test.ts` (1) the defect `WF_VERIFY_REST` dies with, which names the run that
+ * differs and is no refusal; `tick/working-set.test.ts` (1) the same verify defect, naming the run; and
+ * `summary/reads.verb.test.ts` (1) the loader's words, passed into a warning a person reads.
+ * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 10 lines in 4 files, each one whose
+ * subject is the words and not the refusal: `workflow.test.ts` keeps the sentence that names the workflows a folder holds (line
+ * 280), the sentence that says which key a node kind takes (`NODE_KEY_MEANINGS`, 461), the rows of `workflowFolder` told apart only
+ * by where they say they looked (762), the agent file's own line a refusal says, which its cause cannot (the cause stands on the
+ * step's `agent:` line, 790), the words a person reads, kept free of a date, a card or a version (910), and the three
+ * `rules.json` refusals of one cause at `skills` (952); `start-place.boundary.test.ts` keeps a place's own words passed through
+ * unchanged (135), as the runtime's kept lines are;
+ * `gap.test.ts`' helper (53) tells the gap's kinds apart by their words, since the gap's cause names no field and a later card gives
+ * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
+ * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
+ *
+ * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps five lines, each said: `daemon.store.test.ts`
+ * twice, where the fix `kill <pid>` is absent from an unconfirmed holder's refusal and where `--stats` is said only to one who asked
+ * for it (no code says either: both are words); `version.store.test.ts`, where the `unreadable` note a version read keeps is the
+ * message; `observe-render.boundary.test.ts`, a tool outside the packages that has no refusal model; and `old-store.test.ts`, a fifth
+ * beyond the approved four, where `nemia decide` dies with a plain `Error` whose fix names the run (an `Effect.die`, which carries
+ * no cause).
  *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
@@ -69,6 +102,29 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,
+  'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 2,
+  'packages/agent-orchestrator/src/folder/version.store.test.ts': 1,
+  'packages/agent-orchestrator/src/inbox/inbox.test.ts': 1,
+  'packages/agent-orchestrator/src/rest/informer.verb.test.ts': 1,
+  'packages/agent-orchestrator/src/rest/kept.test.ts': 1,
+  'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 2,
+  'packages/agent-orchestrator/src/summary/reads.verb.test.ts': 1,
+  'packages/agent-orchestrator/src/tick/working-set.test.ts': 1,
+  'packages/agent-orchestrator/src/workflow/gap.test.ts': 1,
+  'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
+  'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
+  'packages/agent-orchestrator/test/faces.test.ts': 6,
+  'packages/agent-orchestrator/test/factory-start.test.ts': 2,
+  'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
+  'packages/agent-orchestrator/test/old-store.test.ts': 1,
+  'packages/agent-orchestrator/test/runtime-client.test.ts': 2,
+  'packages/agent-orchestrator/test/slots.test.ts': 1,
+  'packages/agent-orchestrator/test/start-judged.test.ts': 1,
+  'packages/agent-orchestrator/test/start-place.boundary.test.ts': 1,
+  'packages/agent-orchestrator/test/steered.test.ts': 1,
+  'packages/agent-orchestrator/test/test-place.test.ts': 1,
+  'packages/agent-orchestrator/test/waiting.test.ts': 1,
+  'packages/agent-orchestrator/test/workflow.test.ts': 6,
   'packages/agent-runtime/src/core/engine/bodies.test.ts': 1,
   'packages/agent-runtime/src/harness/mounts.test.ts': 1,
   'packages/agent-runtime/test/a2a-handler.test.ts': 1,

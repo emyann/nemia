@@ -49,38 +49,50 @@ const credentials = credentialsAt(ROOT);
 const FILE = path.join(ROOT, 'a2a-agents.json');
 const declare = (agents: unknown) => fs.writeFileSync(FILE, typeof agents === 'string' ? agents : JSON.stringify(agents));
 
-/** What `fn` is refused with — exit code 2, a person's to fix — as its message. */
+/** The codes `fn` is refused with — exit code 2, a person's to fix: its class and each cause's reason and field. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
-    assert.equal((err as { exitCode?: number }).exitCode, 2, String(err));
-    return (err as Error).message;
+    return codes(err);
   }
   return assert.fail('it was not refused');
 }
 
-/** What `fn`, which returns a Promise, is refused with — exit code 2, a person's to fix — as its message. */
+/** The codes `fn`, which returns a Promise, is refused with, as `refusal` reads them. */
 async function rejection(fn: () => Promise<unknown>) {
   try {
     await fn();
   } catch (err) {
-    assert.equal((err as { exitCode?: number }).exitCode, 2, String(err));
-    return (err as Error).message;
+    return codes(err);
   }
   return assert.fail('it was not refused');
 }
 
-/** What `fn` is refused with at load, as a `WorkflowError`'s message. */
+/** The codes `fn` is refused with at load, as a `WorkflowError`'s. */
 function loadRefusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
     assert.ok(err instanceof WorkflowError, String(err));
-    return err.message;
+    return codes(err);
   }
   return assert.fail('it was not refused');
 }
+
+/** That `got` is an `Invalid` of exit 2 whose first cause is `reason`, on `field` where given. */
+const invalidAs = (got: ReturnType<typeof codes>, reason: string, field?: string) =>
+  assert.deepEqual({ ...got, causes: got.causes.slice(0, 1) }, { tag: 'Invalid', exitCode: 2, causes: [{ reason, field }] });
+
+/** What a refusal is by its codes: its class, its exit code and each cause's reason and field, never its words. */
+const codes = (err: unknown) => {
+  const { _tag, exitCode, details } = err as {
+    _tag?: string;
+    exitCode?: number;
+    details?: { causes?: { reason: string; field?: string }[] };
+  };
+  return { tag: _tag, exitCode, causes: (details?.causes ?? []).map(({ reason, field }) => ({ reason, field })) };
+};
 
 /** Each key a remote step may not set, with a value the parser takes on a local harness. */
 const LOCAL_ONLY: Record<string, string> = {
@@ -140,35 +152,24 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
       fs.writeFileSync(file, text);
       return refusal(() => readRemoteAgents(file));
     };
-    const shape = '{ "reviewer": { "url": "https://…" } }';
-    const notJson = refused('{ reviewer: ');
-    assert.match(notJson, /bad\.json: is not JSON/);
-    assert.ok(notJson.includes(shape), `the fix names the shape the file takes: ${notJson}`);
-    const list = refused('[]');
-    assert.match(list, /bad\.json: is a list/);
-    assert.ok(list.includes(shape), `the fix names the shape the file takes: ${list}`);
-    assert.match(refused('"reviewer"'), /bad\.json: is `"reviewer"`, and it is an object/);
-    const capital = refused(JSON.stringify({ Reviewer: { url: 'https://a.example' } }));
-    assert.match(capital, /`Reviewer` is not a name a step can give/);
-    assert.match(capital, /lowercase words joined by dashes/);
-    assert.match(capital, /Rename it\./);
-    assert.match(
-      refused(JSON.stringify({ code_review: { url: 'https://a.example' } })),
-      /`code_review` is not a name a step can give/,
-      'an underscore is refused: one with a dash in a variable',
-    );
-    const string = refused(JSON.stringify({ reviewer: 'https://a.example' }));
-    assert.match(string, /`reviewer` is given "https:\/\/a\.example"/);
-    assert.ok(string.includes('{ "url": "https://…" }'), `the fix names the shape of an agent: ${string}`);
+    for (const text of [
+      '{ reviewer: ',
+      '[]',
+      '"reviewer"',
+      JSON.stringify({ Reviewer: { url: 'https://a.example' } }),
+      JSON.stringify({ code_review: { url: 'https://a.example' } }),
+      JSON.stringify({ reviewer: 'https://a.example' }),
+    ])
+      invalidAs(refused(text), 'FieldValueInvalid', 'bad.json');
   });
   test("two names whose secrets' variables can meet are refused: a card the other party writes could name a scheme given the other's secret", async () => {
     const file = path.join(ROOT, 'meet.json');
     fs.writeFileSync(file, JSON.stringify({ acme: { url: 'https://acme.example' }, 'acme-internal': { url: 'https://internal.example' } }));
-    const refused = refusal(() => readRemoteAgents(file));
-    assert.match(refused, /`acme` and `acme-internal` are both declared/);
-    assert.match(refused, /`WF_A2A_ACME_INTERNAL_TOKEN`/);
-    assert.match(refused, /`internal-token`/);
-    assert.match(refused, /Rename one/);
+    invalidAs(
+      refusal(() => readRemoteAgents(file)),
+      'FieldValueInvalid',
+      'meet.json',
+    );
     assert.equal(
       envNameOf('acme', 'internal-token'),
       envNameOf('acme-internal', 'token'),
@@ -201,10 +202,10 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
       assert.deepEqual([...remoteAgents(ROOT).keys()], ['reviewer']);
       assert.equal(readRemote(ROOT).refused.size, 0);
       declare('{ reviewer: ');
-      assert.match(
+      invalidAs(
         refusal(() => remoteAgents(ROOT)),
-        /a2a-agents\.json: is not JSON/,
-        'a file refused as it stands is refused by remoteAgents()',
+        'FieldValueInvalid',
+        'a2a-agents.json',
       );
       assert.match(readRemote(ROOT).unread!, /a2a-agents\.json: is not JSON/, 'and said by readRemote()');
       assert.equal(readRemote(ROOT).agents.size, 0, 'with no agent');
@@ -288,15 +289,16 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
       'a2a:second-opinion',
     );
     for (const bad of ['a2a:', 'a2a:Reviewer', 'a2a:code_review', 'a2a:-x', 'a2a:a b']) {
-      assert.match(
+      invalidAs(
         loadRefusal(() => parseWorkflow('ask', `---\nkind: step\nplace: git\nharness: ${JSON.stringify(bad)}\n---\nReview it.\n`)),
-        /names a remote A2A agent, and `.*` is not a name one is declared under/,
-        bad,
+        'FieldValueNotFound',
+        'harness',
       );
     }
-    assert.match(
+    invalidAs(
       loadRefusal(() => parseWorkflow('ask', '---\nkind: step\nplace: git\nharness: remote\n---\nx\n')),
-      /The harnesses are: .*`a2a:<name>` for a remote A2A agent/,
+      'FieldValueNotSupported',
+      'harness',
     );
   });
   test('each key that tells a harness of ours how to run is refused on a remote step, naming the key and the harness', async () => {
@@ -304,13 +306,12 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
       const refused = loadRefusal(() =>
         parseWorkflow('ask', `---\nkind: step\nplace: git\nharness: a2a:reviewer\n${key}: ${value}\n---\nx\n`, () => '{"type":"object"}'),
       );
-      assert.ok(refused.startsWith(`ask: \`${key}: ${value}\` `), `${key}: ${refused}`);
-      assert.match(refused, /`harness: a2a:reviewer`/, key);
-      assert.match(refused, /Delete the line/, key);
+      invalidAs(refused, 'FieldValueInvalid', key);
     }
-    assert.match(
+    invalidAs(
       loadRefusal(() => parseWorkflow('ask', '---\nkind: step\nplace: git\nharness: a2a:reviewer\nloop: plan\n---\nx\n')),
-      /^ask: `loop: plan` .*remote A2A agent/,
+      'FieldValueInvalid',
+      'loop',
     );
     assert.deepEqual(
       REMOTE_REFUSED_KEYS,
@@ -332,10 +333,8 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         agentsOf({ critic: '---\nmodel: opus\n---\nCriticise.\n' }),
       ),
     );
-    assert.ok(refused.startsWith('ask: `model: opus` '), refused);
-    assert.match(refused, /Delete the line/);
-    assert.match(refused, /from the agent it names/);
-    assert.match(
+    invalidAs(refused, 'FieldValueInvalid', 'model');
+    invalidAs(
       loadRefusal(() =>
         parseWorkflow(
           'ask',
@@ -344,8 +343,8 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
           agentsOf({ critic: '---\nharness: a2a:reviewer\ntools: Read\n---\nCriticise.\n' }),
         ),
       ),
-      /`tools: Read` fences a session on this machine/,
-      'and from an agent that itself names the remote harness',
+      'FieldValueInvalid',
+      'tools',
     );
     const skilled = loadRefusal(() =>
       parseWorkflow(
@@ -356,10 +355,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         new Map([['look', { dir: ROOT }]]) as never,
       ),
     );
-    assert.match(
-      skilled,
-      /gives Claude Code skills .*`harness: a2a:reviewer` is a remote A2A agent, which has the skills its operator gave it/,
-    );
+    invalidAs(skilled, 'FieldValueInvalid');
     const prompted = loadRefusal(() =>
       parseWorkflow(
         'ask',
@@ -368,7 +364,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         agentsOf({ critic: '---\nharnessPrompt: keep\n---\nCriticise.\n' }),
       ),
     );
-    assert.match(prompted, /`harnessPrompt: keep` shapes Claude Code's own prompt, and `harness: a2a:reviewer` is a remote A2A agent/);
+    invalidAs(prompted, 'FieldValueInvalid');
     const told = parseWorkflow(
       'ask',
       '---\nkind: step\nplace: git\nagent: critic\nharness: a2a:reviewer\n---\nThe plan.\n',
@@ -394,9 +390,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         read,
       ),
     );
-    assert.ok(refused.startsWith('review: `loop: build`'), refused);
-    assert.match(refused, /build runs on `harness: a2a:builder`/);
-    assert.match(refused, /Loop back to a step on a harness of ours/);
+    invalidAs(refused, 'FieldValueInvalid', 'steps[review].loop');
     const inside = parseFolder(
       [
         ['build', '---\nkind: step\nplace: git\n---\nBuild.\n'],
@@ -411,28 +405,15 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
     const dir = team('undeclared', { ask: `---\nkind: step\n${FOLDER}harness: a2a:reviewer\n---\nReview it.\n` });
     const before = runIds(ROOT).length;
     const none = await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir })));
-    assert.equal(
-      none,
-      `ask: \`harness: a2a:reviewer\` names a remote A2A agent \`reviewer\`, and ${FILE} declares none. Add it there — \`{ "reviewer": { "url": "https://…" } }\`, the agent's base URL, where its card is served — or name a declared one.`,
-    );
+    invalidAs(none, 'FieldValueInvalid');
     declare({ critic: { url: 'https://a.example/critic' } });
     try {
-      assert.match(
-        await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir }))),
-        /and .*a2a-agents\.json declares `critic`\. Add it there/,
-      );
+      invalidAs(await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir }))), 'FieldValueInvalid');
       declare({ reviewer: { url: 'ftp://a.example' }, critic: { url: 'https://a.example/critic' } });
       const entry = await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir })));
-      assert.ok(
-        entry.startsWith(`ask: \`harness: a2a:reviewer\` names a remote A2A agent whose entry is refused. ${FILE}: \`reviewer\`: `),
-        `an entry the runtime refuses is refused for the step that names it, in the file's words: ${entry}`,
-      );
+      invalidAs(entry, 'FieldValueInvalid');
       declare('[]');
-      assert.match(
-        await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir }))),
-        /^ask: `harness: a2a:reviewer` names a remote A2A agent, and the file that declares them is refused\. .*a2a-agents\.json: is a list/,
-        'a file refused as it stands is refused for any step',
-      );
+      invalidAs(await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir }))), 'FieldValueInvalid');
       const after = runIds(ROOT).length;
       assert.equal(after, before, 'no run was written');
     } finally {

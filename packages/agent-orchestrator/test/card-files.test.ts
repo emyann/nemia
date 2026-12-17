@@ -140,7 +140,11 @@ describe("a card's files reach the run started from it", () => {
           files: [{ file: file.id, name: 'shot.png' }],
         }),
       ),
-      (err: Error & { _tag?: string }) => err._tag === 'Invalid' && err.message.includes('/api/namespaces/elsewhere/cards'),
+      (err: Error & { _tag?: string; details?: unknown }) => {
+        assert.equal(err._tag, 'Invalid');
+        assert.deepEqual(err.details, { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.namespace' }] });
+        return true;
+      },
     );
     assert.deepEqual(cardNames(ROOT), before, 'no card is filed');
     const named = await served(INBOX_ADD.handler({ idea: '---\nfactory: default\n---\nFiled where it says\n' }));

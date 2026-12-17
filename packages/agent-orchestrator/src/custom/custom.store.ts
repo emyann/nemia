@@ -73,7 +73,10 @@ export function writeCustomInstructions(home: string, name: string, text: string
     throw new Invalid({ message: refused, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'text' }] } });
   const there = fs.lstatSync(file, { throwIfNoEntry: false });
   if (there && !there.isFile() && !there.isSymbolicLink())
-    throw new Invalid({ message: notAFileRefusal(file, name), details: { kind: 'Agent', name } });
+    throw new Invalid({
+      message: notAFileRefusal(file, name),
+      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'file' }] },
+    });
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.rmSync(file, { force: true });
   fs.writeFileSync(file, text.trim() + '\n');

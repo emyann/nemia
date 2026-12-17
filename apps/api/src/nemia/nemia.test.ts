@@ -25,7 +25,7 @@ const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-orig
 /** The api's answer to `method` on `url` with `body`, as the board sends it. */
 async function asked(method: string, url: string, body?: unknown) {
   const res = await app.request(url, { method, headers: BOARD, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  return { status: res.status, body: (await res.json()) as unknown };
+  return { status: res.status, body: await res.json() };
 }
 
 /** The error's text of a refusal's body. */

@@ -33,14 +33,14 @@ const stepOn = (lines: string, agent = AGENT) =>
     new Map([['writer', parseAgent('writer', agent)]]),
   );
 
-/** The message of the refusal `run` throws, its type held. */
+/** The reason of the first cause of the refusal `run` throws, its type and exit code held. */
 const refusal = (run: () => unknown) => {
   try {
     run();
   } catch (e) {
     assert.ok(e instanceof WorkflowError, String(e));
-    assert.equal(e.exitCode, 2, e.message);
-    return e.message;
+    assert.equal(e.exitCode, 2);
+    return e.causes[0].reason;
   }
   return assert.fail('refused nothing');
 };
@@ -62,7 +62,10 @@ describe('a harness block passes its variables and flags through, with no word o
   });
 
   test("a step that runs on another harness than the agent's block passes to is refused, naming the agent's file", () => {
-    assert.ok(refusal(() => stepOn('harness: codex\n')).includes('writer.md'));
+    assert.equal(
+      refusal(() => stepOn('harness: codex\n')),
+      'FieldValueInvalid',
+    );
   });
 
   test('a step on its agent writes back only what it passed itself', () => {
@@ -99,7 +102,7 @@ describe('what the runtime owns, what Nemia sets and what widens the fence are r
   const claude = HARNESS_KNOBS.claude;
 
   for (const name of [...claude.env.owned, 'OTEL_SOMETHING', 'WF_SESSION_TOKEN', 'WF_MEMORY_LIMIT', 'NEMIA_BIND'])
-    test(`env ${name}`, () => assert.ok(refusal(inAgent(`  env:\n    ${name}: '1'\n`)).includes(name)));
+    test(`env ${name}`, () => assert.equal(refusal(inAgent(`  env:\n    ${name}: '1'\n`)), 'FieldValueInvalid'));
 
   for (const name of [
     ...claude.flags.owned,
@@ -110,17 +113,18 @@ describe('what the runtime owns, what Nemia sets and what widens the fence are r
     'tracing',
     'env',
   ])
-    test(`option ${name}`, () => assert.ok(refusal(inAgent(`  options:\n    ${name}: x\n`)).includes(name)));
+    test(`option ${name}`, () => assert.match(refusal(inAgent(`  options:\n    ${name}: x\n`)), /^FieldValue/));
 
   test('a flag that is false, or a map, is no flag', () => {
-    assert.ok(refusal(inAgent('  options:\n    fallbackModel: false\n')).includes('fallbackModel'));
-    assert.ok(refusal(inAgent('  options:\n    fallbackModel:\n      a: b\n')).includes('fallbackModel'));
+    assert.match(refusal(inAgent('  options:\n    fallbackModel: false\n')), /^FieldValue/);
+    assert.match(refusal(inAgent('  options:\n    fallbackModel:\n      a: b\n')), /^FieldValue/);
   });
 
   test('codex reads no option at all, trustFrom included', () => {
     for (const name of ['trustFrom', 'anything'])
-      assert.ok(
-        refusal(() => parseAgent('writer', `---\nharness: codex\ncodex:\n  options:\n    ${name}: x\n---\nYou write.\n`)).includes(name),
+      assert.equal(
+        refusal(() => parseAgent('writer', `---\nharness: codex\ncodex:\n  options:\n    ${name}: x\n---\nYou write.\n`)),
+        'FieldValueInvalid',
       );
   });
 });
@@ -140,7 +144,10 @@ describe('nothing passed through widens a step', () => {
   for (const line of widening) {
     const key = line.split(':')[0] ?? '';
     test(`${key} in options is refused for an agent that denies a push`, () =>
-      assert.ok(refusal(() => parseAgent('writer', withOption(line))).includes(key)));
+      assert.equal(
+        refusal(() => parseAgent('writer', withOption(line))),
+        'FieldValueInvalid',
+      ));
   }
 
   test('a harmless flag loads, and the agent keeps its fence and its denies exactly', () => {

@@ -340,8 +340,8 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     },
     {
       name: 'REFUSED: not there is NotFound',
-      walk: (side) => act(side.door.workflows.remove(yoursOn(side, 'dev'), undefined, [])),
-      says: { refused: 'NotFound' },
+      walk: (side) => refusal(side.door.workflows.remove(yoursOn(side, 'dev'), undefined, [])),
+      says: { refused: 'NotFound', details: { kind: 'Workflow', name: 'dev', causes: [{ reason: 'FieldValueNotFound', field: 'name' }] } },
     },
   ],
   'workflows.hints': [

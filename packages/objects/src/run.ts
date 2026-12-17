@@ -735,11 +735,12 @@ export const RunStatus = Schema.Struct({
   ),
   /**
    * The parts of the board's frame, present on a list asked by a field (`?fieldSelector=status.state…` or `status.outcome…`) alone and
-   * measured to its `metadata.asOf`: a plain list and its watch never carry them, and a run read alone carries `wallMs` and `clock` alone. Its state in the list
-   * (`RUN_STATES`); its wall time in ms, from its creation until its work stopped or until `asOf`; where that time went (`clock`, frozen at
-   * its finish for a finished run, null where a task of it does not read); each step's cost and when its present wait on a person began
-   * (`stepCosts`, `waitingSince`, for a waiting run, null otherwise or where it is not dated); when its work stopped and how it ended
-   * (`finishedAt`, `outcome`, for a finished run, null otherwise).
+   * measured to its `metadata.asOf`: a plain list and its watch never carry them, and a run read alone carries
+   * `wallMs` and `clock` alone. Its state in the list (`RUN_STATES`); its wall time in ms, from its creation until its work
+   * stopped or until `asOf`; where that time went (`clock`, frozen at its finish for a finished run, null where a task of it
+   * does not read); each step's cost and when its present wait on a person began (`stepCosts`,
+   * `waitingSince`, for a waiting run, null otherwise or where it is not dated); when its work stopped and how it ended (`finishedAt`,
+   * `outcome`, for a finished run, null otherwise).
    */
   state: Schema.optionalKey(
     Schema.Literals(RUN_STATES).annotate({

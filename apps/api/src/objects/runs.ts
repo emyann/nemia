@@ -1,7 +1,8 @@
 /**
  * The runs group's handlers (`objects`' `Api`): the runs as a `RunList` (`runList`), across namespaces and in one, or as the `Table` its
  * page prints (`runTable`) where the request asks for one; a run in its namespace (`get`) and across them (`show`), the run object off the
- * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`); what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
+ * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`);
+ * what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
  * time went (`runTimelineOf`), its record (`recordOf`,
  * raw); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a run started (`create`,
  * `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with

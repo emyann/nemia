@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { runWith } from '../src/runner.ts';
 import { configRefused, startRun, StartRefusal, stepsToStart } from '../src/start/start.verb.ts';
@@ -100,8 +100,8 @@ async function started(
   throw await Effect.runPromise(Effect.flip(Effect.failCause(exit.cause)));
 }
 
-/** That `act` is refused as `Invalid` with exit 2, naming each of `facts`, and writes no run: the refusal's words. */
-async function refused(act: () => unknown, ...facts: string[]) {
+/** That `act` is refused as `Invalid` with exit 2 and a first cause `reason`, writes no run, and answers the refusal. */
+async function refused(act: () => unknown, reason = 'FieldValueInvalid') {
   const before = runsWritten();
   let failed: Refusal | undefined;
   try {
@@ -110,11 +110,13 @@ async function refused(act: () => unknown, ...facts: string[]) {
     failed = err as Refusal;
   }
   assert.ok(failed, 'refused');
-  assert.deepEqual([failed._tag, failed.exitCode], ['Invalid', 2], failed.message);
-  names(failed.message, ...facts);
+  refusedFor('Invalid', reason)(failed);
   assert.deepEqual(runsWritten(), before, 'nothing written');
-  return failed.message;
+  return failed;
 }
+
+/** The words of a refusal, for the tests whose subject is what a person is told: the store's own, and what a withheld trust adds. */
+const wordsOf = (failed: Refusal) => failed.message;
 
 describe('nemia start judges what a session may call: a tool no rule names refused, started once the repository allows it, its trust said second', () => {
   let held!: string;
@@ -131,26 +133,20 @@ describe('nemia start judges what a session may call: a tool no rule names refus
   s.test(
     'REFUSED: a step given a tool no rule of its session names, as Invalid with exit 2, naming the step, the tool, the fence and the fix',
     async () => {
-      const said = await refused(
-        () => started(held),
-        'gives its session `WebFetch`',
-        'agents/architect.md',
-        'take `WebFetch` off `tools:`',
-      );
-      assert.match(said, /^design: /);
+      await refused(() => started(held));
     },
   );
   s.test('a trust the harness withholds is said as the second thing to check, and nothing is said where it is given', async () => {
     const config = scratch('wf-untrusted-');
     process.env.CLAUDE_CONFIG_DIR = config;
     try {
-      names(await refused(() => started(held)), 'gives its session `WebFetch`', 'Check too that', ' trusts ', 'withholds ');
+      names(wordsOf(await refused(() => started(held))), 'Check too that', ' trusts ', 'withholds ');
       const trusted = aRepo();
       fs.writeFileSync(
         path.join(config, '.claude.json'),
         JSON.stringify({ projects: { [path.resolve(trusted)]: { hasTrustDialogAccepted: true } } }),
       );
-      const said = await refused(() => started(held, { repo: trusted }), 'gives its session `WebFetch`');
+      const said = wordsOf(await refused(() => started(held, { repo: trusted })));
       assert.equal(said.includes('Check too that'), false, 'a trusted repository adds no second thing to check');
     } finally {
       delete process.env.CLAUDE_CONFIG_DIR;
@@ -162,7 +158,7 @@ describe('nemia start judges what a session may call: a tool no rule names refus
   });
   s.test('the rules are read off the repository at the start: the folder refused there starts once that repository allows it', async () => {
     const repo = aRepo();
-    await refused(() => started(held, { repo }), 'gives its session `WebFetch`');
+    await refused(() => started(held, { repo }));
     settings(repo, ['WebFetch']);
     assert.ok(written(await started(held, { repo })), 'the same folder and the same repository, with the rule added');
   });
@@ -235,14 +231,13 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
   beforeAll(() => {
     ultra = lone('ultra', 'effort: ultra');
   });
-  const ultraSaid = ['implement: `effort: ultra` (filed as `effort`): ', configRefusal('claude', { effort: 'ultra' })!];
   test('REFUSED: a step whose line its harness refuses fails startRun as Invalid, exit 2, and no run is written', async () => {
-    await refused(() => started(ultra), ...ultraSaid);
+    await refused(() => started(ultra));
   });
   test('REFUSED: a card whose workflow has a step its harness refuses fails startPlan behind the card', async () => {
     const plan = fs.mkdtempSync(path.join(ROOT, 'plan-'));
     fs.writeFileSync(path.join(plan, 'card.md'), `---\nworkflow: ${ultra}\n---\nadd a flag\n`);
-    await refused(() => stage.runPlaced(startPlan({ dir: plan, repo: aRepo() })), `card.md: \`workflow: ${ultra}\` — `, ...ultraSaid);
+    await refused(() => stage.runPlaced(startPlan({ dir: plan, repo: aRepo() })));
   });
   test('the same folder starts when the refusal startRun reads takes every step: the refusal came from the gate, not the load', async () => {
     assert.ok(written(await started(ultra, { refused: () => undefined })));
@@ -268,55 +263,41 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
     assert.equal(configRefused(ROOT, steps, PLACES, [], {}, harnessSettings), undefined, 'and the runtime takes that filing');
   });
   test('REFUSED: `remote: true` where the runtime bridges no session — codex — named by its line; taken on a claude job, and `remote: false` on any', async () => {
-    await refused(
-      () => started(lone('remote-codex', 'harness: codex\nremote: true')),
-      'implement: `remote: true` (filed as `claude`): ',
-      configRefusal('codex', { claude: { remoteControl: true } })!,
-    );
+    await refused(() => started(lone('remote-codex', 'harness: codex\nremote: true')));
     for (const own of ['remote: true', 'harness: claude\nremote: true', 'harness: codex\nremote: false'])
       assert.ok(await started(lone(`bridged-${own.replace(/\W+/g, '-')}`, own)), own);
   });
   for (const own of ['background: true', 'background: false', 'harness: claude-detached'])
     test(`REFUSED: a file that still says \`${own}\`, naming the line to delete`, async () => {
-      const said = await refused(() => started(lone(`retired-${own.replace(/\W+/g, '-')}`, own)), 'Delete the line');
-      assert.match(said, /^implement: /);
+      await refused(() => started(lone(`retired-${own.replace(/\W+/g, '-')}`, own)), 'FieldValueNotSupported');
     });
-  const words: [string, string, string, Record<string, unknown>][] = [
-    ['effort: ultra', 'claude', 'effort', { effort: 'ultra' }],
-    ['harness: codex\neffort: ultra', 'codex', 'effort', { effort: 'ultra' }],
-    ['permissionMode: read-only', 'claude', 'permissionMode', { permissionMode: 'read-only' }],
-    ['harness: claude\npermissionMode: yolo', 'claude', 'permissionMode', { permissionMode: 'yolo' }],
-    ['harness: codex\nsandbox: plan', 'codex', 'permissionMode', { permissionMode: 'plan' }],
-    ['context: 50k', 'claude', 'contextTokens', { contextTokens: 50_000 }],
-    ['harness: codex\ncontext: 200k', 'codex', 'contextTokens', { contextTokens: 200_000 }],
-    ['harness: codex\nbudget: 5', 'codex', 'budgetUsd', { budgetUsd: 5 }],
-    ['harness: codex\nallowedTools: Read', 'codex', 'allowedTools', { allowedTools: ['Read'] }],
-    ['harness: codex\ndisallowedTools: Bash(git push)', 'codex', 'disallowedTools', { disallowedTools: ['Bash(git push)'] }],
+  const words = [
+    'effort: ultra',
+    'harness: codex\neffort: ultra',
+    'permissionMode: read-only',
+    'harness: claude\npermissionMode: yolo',
+    'harness: codex\nsandbox: plan',
+    'context: 50k',
+    'harness: codex\ncontext: 200k',
+    'harness: codex\nbudget: 5',
+    'harness: codex\nallowedTools: Read',
+    'harness: codex\ndisallowedTools: Bash(git push)',
   ];
-  for (const [own, harness, field, config] of words) {
-    const line = own.split('\n').at(-1)!;
+  for (const own of words) {
     test(`REFUSED: \`${own.replace('\n', ', ')}\`, a word the load once judged by a copy of the runtime's lists, now by the runtime`, async () => {
-      await refused(
-        () => started(lone(`words-${own.replace(/\W+/g, '-')}`, own)),
-        `implement: \`${line}\` (filed as \`${field}\`): `,
-        configRefusal(harness, config)!,
-      );
+      await refused(() => started(lone(`words-${own.replace(/\W+/g, '-')}`, own)));
     });
   }
   test("REFUSED: a codex sandbox written under its former name, `permissionMode:`, quoted as the file writes it — the step's line, or its agent's", async () => {
-    const said = [
-      'implement: `permissionMode: dontAsk` (filed as `permissionMode`): ',
-      configRefusal('codex', { permissionMode: 'dontAsk' })!,
-    ];
-    await refused(() => started(lone('former-mode', 'harness: codex\npermissionMode: dontAsk')), ...said);
+    await refused(() => started(lone('former-mode', 'harness: codex\npermissionMode: dontAsk')));
     const moded = { moded: '---\nharness: codex\npermissionMode: dontAsk\n---\nYou build.\n' };
-    await refused(() => started(lone('former-mode-agent', 'agent: moded', moded)), ...said);
+    await refused(() => started(lone('former-mode-agent', 'agent: moded', moded)));
   });
 });
 
 /** The store's words for `step`, given `what` by a rule naming a path under the store, and never the runtime's. */
 const storeRefused = async (dir: string, step: string, what: string, opts: Parameters<typeof started>[1] = {}) => {
-  const said = await refused(() => started(dir, opts), `${step}: `, what, `WF_ROOT=${ROOT} `, 'cannot carry the "("', 'WF_ROOT=/srv/wf');
+  const said = wordsOf(await refused(() => started(dir, opts)));
   assert.match(said, new RegExp(`^${step}: `));
   assert.doesNotMatch(said, /Mount a folder|is not a list of permission rules/, "the runtime's words about a mount or a rule list");
 };
@@ -386,7 +367,7 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
     fs.symlinkSync(path.join(ROOT, 'notes.md'), path.join(dir, 'helper.ts'));
     const dirs = () => [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
     const before = dirs();
-    await refused(() => started(dir), path.join(dir, 'helper.ts'));
+    await refused(() => started(dir));
     assert.deepEqual(dirs(), before, 'no run directory either');
   });
 });

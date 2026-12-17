@@ -1484,6 +1484,11 @@
       "type": "CauseCode"
     },
     {
+      "term": "Stranded",
+      "meaning": "a card or a schedule a takeover would strand: its workflow is one the template does not offer.",
+      "type": "CauseCode"
+    },
+    {
       "term": "LeftBehind",
       "meaning": "what an adoption would leave behind of the folder's own files.",
       "type": "CauseCode"

@@ -29,7 +29,6 @@ import {
 import { composeBrief, PRECEDENCE, remoteBrief, toldLayers } from '../src/run.ts';
 import { headedLayers } from '../src/workflow/index.ts';
 import { scratch } from 'test-kit/scratch';
-import { names } from './assessed.ts';
 
 const ROOT = scratch('wf-render-');
 
@@ -43,14 +42,14 @@ function tree(files: Record<string, string>) {
   return dir;
 }
 
-/** What `fn` is refused with: a `WorkflowError`, exit 2, and its message. */
+/** What `fn` is refused with: a `WorkflowError`, exit 2, by its causes: each one's reason and field. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
     assert.ok(err instanceof WorkflowError, String(err));
     assert.equal(err.exitCode, 2);
-    return err.message;
+    return err.causes.map((c) => [c.reason, c.field]);
   }
   return assert.fail('it was not refused');
 }
@@ -684,15 +683,14 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       },
     ],
     [
-      'REFUSED: a skill named `git`, which no folder has, since Nemia keeps no place skill, naming each place looked in',
+      'REFUSED: a skill named `git`, which no folder has, since Nemia keeps no place skill',
       () => {
         const home = tree({});
         const repo = tree({});
         const dir = team('---\nskills: git\n---\nYou build.\n', {});
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(dir, { repo, home })),
-          'build: `agent: builder` gives the skill `git`',
-          'no skills folder has it',
+          [['FieldValueNotFound', 'steps[build].skills']],
         );
         const own = team('---\nskills: git\n---\nYou build.\n', { 'workflows/skills/git/SKILL.md': SKILL('git') });
         assert.equal(
@@ -718,20 +716,13 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       },
     ],
     [
-      'REFUSED: a skill no place has, naming each place looked in, in order',
+      'REFUSED: a skill no place has',
       () => {
         const repo = tree({});
         const dir = team('---\nskills: draw-a-map\n---\nYou build.\n', {});
-        const looked = [
-          path.join(path.dirname(dir), 'skills'),
-          path.join(repo, '.claude', 'skills'),
-          path.join(ROOT, 'workflows', 'skills'),
-        ].join(', ');
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(dir, { repo, home: ROOT })),
-          'build: `agent: builder` gives the skill `draw-a-map`',
-          'no skills folder has it',
-          `looked in ${looked}`,
+          [['FieldValueNotFound', 'steps[build].skills']],
         );
       },
     ],
@@ -745,26 +736,15 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
           '.claude/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
         });
         const dir = path.join(repo, 'workflows', 'team');
-        names(
+        assert.deepEqual(
           refusal(() => loadWorkflows(dir, { repo })),
-          'build: `agent: builder` gives the skill `write-a-note`',
-          'write-a-note is a skill in both',
-          "one repository's two places for skills",
-          'Keep one of them',
-          path.join(repo, 'workflows', 'skills', 'write-a-note'),
-          path.join(repo, '.claude', 'skills', 'write-a-note'),
+          [['FieldValueInvalid', 'steps[build].skills']],
         );
         fs.rmSync(path.join(repo, '.claude', 'skills'), { recursive: true });
         fs.mkdirSync(path.join(repo, '.claude', 'agents'), { recursive: true });
         fs.writeFileSync(path.join(repo, '.claude', 'agents', 'builder.md'), '---\n---\nAnother builder.\n');
         const both = refusal(() => loadWorkflows(dir, { repo }));
-        names(
-          both,
-          'builder is an agent in both',
-          path.join(repo, '.claude', 'agents', 'builder.md'),
-          "one repository's two places for agents",
-          'nothing says which runs',
-        );
+        assert.deepEqual(both, [['FieldValueInvalid', 'steps[build].agent']]);
         assert.equal(loadWorkflows(dir).length, 1, "read with no repository, the clash is no one repository's");
       },
     ],

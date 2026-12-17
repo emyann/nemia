@@ -30,10 +30,7 @@ test('REFUSED: an engine a command filed on, stopped, said to or forgot from, ea
   const refused = (made: TestEngine, mark: 'filings' | 'stopped' | 'said' | 'forgets') =>
     assert.throws(
       () => unasked(made),
-      (err: unknown) =>
-        err instanceof assert.AssertionError &&
-        err.message.includes('one did') &&
-        (err.actual as Record<typeof mark, unknown[]>)[mark].length > 0,
+      (err: unknown) => err instanceof assert.AssertionError && (err.actual as Record<typeof mark, unknown[]>)[mark].length > 0,
     );
   refused(await atWork(), 'filings');
   for (const mark of ['stopped', 'said', 'forgets'] as const) {

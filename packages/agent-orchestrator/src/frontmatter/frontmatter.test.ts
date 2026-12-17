@@ -131,7 +131,7 @@ describe('the former form is refused at its first line YAML reads otherwise, and
   const refusedAt = (block: string, line: number) =>
     assert.throws(
       () => readFrontmatter('t', block),
-      (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.message.startsWith(`t:${line}:`),
+      (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.causes[0].line === line,
     );
   test('YAML refuses it', () => {
     assert.equal(inFormerForm('agent: coder\ncheck: a: b\n'), true);
@@ -148,14 +148,14 @@ describe('the former form is refused at its first line YAML reads otherwise, and
     ] as const) {
       assert.throws(
         () => readFrontmatter('t', block),
-        (e: unknown) => e instanceof WorkflowError && e.message.startsWith(`t:${line}:`),
+        (e: unknown) => e instanceof WorkflowError && e.causes[0].line === line,
       );
     }
   });
   test('a document marker inside the block', () => {
     assert.throws(
       () => readFrontmatter('t', '---\nkind: step\n'),
-      (e: unknown) => e instanceof WorkflowError && e.message.startsWith('t:2:'),
+      (e: unknown) => e instanceof WorkflowError && e.causes[0].line === 2,
     );
   });
   test('prose is not a map of keys', () => {

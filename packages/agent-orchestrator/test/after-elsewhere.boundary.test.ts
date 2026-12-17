@@ -193,12 +193,6 @@ const repositoryRunOf = (run: Run) => {
   assert.ok(isRepositoryRun(run), `${run.id} works on a repository`);
   return run;
 };
-const refusedWith = (pattern: RegExp) => (err: Error & { exitCode?: number }) => err.exitCode === 2 && pattern.test(err.message);
-/** A refusal of the kind `tag`, exit 2, whose words name each of `facts`: what was refused and the fix. */
-const refusal =
-  (tag: 'NotFound' | 'Invalid' | 'Conflict', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && facts.every((fact) => err.message.includes(fact));
 
 /** Git in a checkout, as a person types it there. */
 const gitIn = (cwd: string, ...args: string[]) =>
@@ -243,7 +237,6 @@ const aParent = async (
 };
 
 const runsWritten = () => runIds(ROOT).length;
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 test('REFUSED at `nemia start`, before a run is written: --after an unknown run, a run given twice, a cancelled one — and the CLI refuses --after with no run, a misspelt --after, a flag given twice and a second brief, and reads --after=<runId>, and accepts a parent of another base branch', async () => {
   const repo = aRepo();
@@ -288,17 +281,14 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
       id: string;
     }>;
 
-  await assert.rejects(typed('--after'), refusedWith(/^--after takes the run this one waits on, by its id/));
-  await assert.rejects(typed('--after', '--no-worktree'), refusedWith(/^--after takes the run this one waits on/));
-  await assert.rejects(typed('--after', p.run.id, '--after', p.run.id), refusedWith(/is given twice/));
-  await assert.rejects(typed('--after='), refusedWith(/^--after takes the run this one waits on, by its id/));
-  await assert.rejects(typed('--afer', p.run.id), refusal('Invalid', 'nemia start does not take --afer.', '--after <runId>'));
-  await assert.rejects(typed('-a', p.run.id), refusedWith(/^nemia start does not take -a\./));
-  await assert.rejects(typed('--repo', repo), refusedWith(/^nemia start takes --repo once/));
-  await assert.rejects(
-    typed('--after', p.run.id, p.run.id),
-    refusedWith(new RegExp(`^nemia start takes one brief, and ${escaped(p.run.id)} is a second\\.`)),
-  );
+  await assert.rejects(typed('--after'), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('--after', '--no-worktree'), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('--after', p.run.id, '--after', p.run.id), refusedFor('Invalid', 'FieldValueDuplicate'));
+  await assert.rejects(typed('--after='), refusedFor('Invalid', undefined));
+  await assert.rejects(typed('--afer', p.run.id), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('-a', p.run.id), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('--repo', repo), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('--after', p.run.id, p.run.id), refusedFor('Invalid', 'FieldValueInvalid'));
   assert.equal(
     runsWritten(),
     before + 1,

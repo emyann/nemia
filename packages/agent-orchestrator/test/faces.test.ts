@@ -32,6 +32,7 @@ import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM_DEV } from './team.ts';
 import { givenPlace } from './placed.ts';
+import { codesOf, refusedFor } from './assessed.ts';
 import { staged, type Board } from './story.ts';
 import {
   Conflict,
@@ -103,7 +104,7 @@ const recovered = <A>(e: Engine, program: EffectOf<A, Refusal, EngineService | P
     e,
     program.pipe(
       Effect.map(() => 'answered'),
-      Effect.catchTag(tag, (r) => Effect.succeed(r.message)),
+      Effect.catchTag(tag, (r) => Effect.succeed(codesOf(r))),
     ),
   );
 
@@ -286,15 +287,15 @@ describe("each verb's program, given its services, answers what its plain face a
       assert.ok(said instanceof Invalid, `the program fails with an Invalid, not ${String(said)}`);
       const caught = await runPlaced(
         tickRun({ repo: ROOT }).pipe(
-          Effect.catchTag('Invalid', (r) => Effect.succeed(r.message)),
+          Effect.catchTag('Invalid', (r) => Effect.succeed(codesOf(r))),
           Effect.provide(Service.layer(e)),
         ),
       );
-      assert.match(String(caught), /WF_MAX_CONCURRENT=-3/);
+      assert.equal((caught as ReturnType<typeof codesOf>).details?.causes?.[0]?.field, 'env.WF_MAX_CONCURRENT');
       const err = await rejection(runWith(e, tickRun({ repo: ROOT })), 'a pass under a ceiling that does not read');
       assert.ok(err instanceof Invalid, `an Invalid, not ${String(err)}`);
       assert.equal(err.exitCode, 2);
-      assert.equal(err.message, caught);
+      assert.deepEqual(codesOf(err), caught);
     } finally {
       ENV.WF_MAX_CONCURRENT = undefined;
     }
@@ -396,8 +397,9 @@ describe("each verb's program, given its services, answers what its plain face a
   });
   test('REFUSED as a typed failure: a run not there is a `NotFound`, and a state that forbids the verb a `Conflict`, in the words its face rejects with', async () => {
     const b = stage.board();
-    assert.match(await recovered(b.e, approveRun('no-such-run', 'x'), 'NotFound'), /no such run: no-such-run/);
-    assert.match(await recovered(b.e, acceptRun('no-such-run', undefined, ENOUGH), 'NotFound'), /no such run: no-such-run/);
+    const noSuchRun = { tag: 'NotFound', exitCode: 2, details: { kind: 'Run', name: 'no-such-run' } };
+    assert.deepEqual(await recovered(b.e, approveRun('no-such-run', 'x'), 'NotFound'), noSuchRun);
+    assert.deepEqual(await recovered(b.e, acceptRun('no-such-run', undefined, ENOUGH), 'NotFound'), noSuchRun);
 
     const run = await started(looped());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -411,7 +413,7 @@ describe("each verb's program, given its services, answers what its plain face a
       const err = await rejection(face, what);
       assert.ok(err instanceof Conflict, `${what}: a Conflict, not ${String(err)}`);
       assert.equal(err.exitCode, 2, what);
-      assert.equal(await recovered(b.e, program, 'Conflict'), err.message, what);
+      assert.deepEqual(await recovered(b.e, program, 'Conflict'), codesOf(err), what);
     }
     assert.ok(!(askNames(ROOT, run.id).length > 0), 'nothing written');
   });
@@ -427,7 +429,12 @@ describe("each verb's program, given its services, answers what its plain face a
         ['nemia say', sayRun('garbled', 'implement', 'hello', { caller: OWNER })],
         ['nemia cancel', cancelRun('garbled')],
       ];
-      for (const [what, program] of programs) assert.match(await recovered(e, program, 'Invalid'), /is not JSON/, what);
+      for (const [what, program] of programs)
+        assert.deepEqual(
+          await recovered(e, program, 'Invalid'),
+          { tag: 'Invalid', exitCode: 2, details: { kind: 'Run', name: 'garbled', causes: [{ reason: 'FieldValueInvalid' }] } },
+          what,
+        );
       assert.ok(!(askNames(ROOT, 'garbled').length > 0) && markerText(ROOT, 'garbled', 'cancelled') === undefined, 'nothing written');
     } finally {
       dropRun(ROOT, 'garbled');
@@ -468,7 +475,7 @@ describe("each verb's program, given its services, answers what its plain face a
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const taskId = `${run.id}-implement`;
     const unheard = await recovered(b.e, sayRun(run.id, 'implement', 'Start with the parser.', { caller: OWNER }), 'Conflict');
-    assert.ok(unheard.startsWith(`say: \`${taskId}\``) && unheard.includes('has not started an attempt'), unheard);
+    assert.deepEqual(unheard, { tag: 'Conflict', exitCode: 2, details: { causes: [{ reason: 'WrongState' }] } });
 
     b.settle(taskId, 'working');
     const lost = new Error(`say: ae/${taskId}/1 was not given the words`);
@@ -642,15 +649,14 @@ describe("each verb's program, given its services, answers what its plain face a
     const e = stage.board().e;
     const err = await rejection(runWith(e, decideRun('no-such-run')), 'decide of no run');
     assert.ok(err instanceof NotFound, `a NotFound, not ${String(err)}`);
-    assert.equal(err.exitCode, 2);
-    assert.match(err.message, /no such run: no-such-run/);
+    refusedFor('NotFound', undefined, { kind: 'Run', name: 'no-such-run' })(err);
     const caught = await runPlaced(
       decideRun('no-such-run').pipe(
-        Effect.catchTag('NotFound', (r) => Effect.succeed(r.message)),
+        Effect.catchTag('NotFound', (r) => Effect.succeed(codesOf(r))),
         Effect.provide(Service.layer(e)),
       ),
     );
-    assert.equal(caught, err.message);
+    assert.deepEqual(caught, codesOf(err));
   });
   test('the start program answers what its plain face answers on the same store: a repository run with an input, a gate and a parent, and a folder run', async () => {
     const repo = aRepo();
@@ -698,7 +704,7 @@ describe("each verb's program, given its services, answers what its plain face a
       const err = await rejection(runPlaced(startRun(opts)), what);
       assert.ok(err instanceof Invalid, `${what}: the face throws the Invalid itself, not ${String(err)}`);
       assert.equal(err.exitCode, 2, what);
-      assert.equal(caught.message, err.message, what);
+      assert.deepEqual(codesOf(caught), codesOf(err), what);
       assert.deepEqual(runFolderNames(ROOT).sort(), before, `${what}: nothing written`);
     }
   });

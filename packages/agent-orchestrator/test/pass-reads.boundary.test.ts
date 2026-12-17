@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Effect } from 'effect';
-import { Invalid } from '../src/refusal/refusal.ts';
+import { refusedFor } from './assessed.ts';
 import type { TaskPhase } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { scratch } from 'test-kit/scratch';
@@ -555,19 +555,12 @@ row(STANDING, 'REFUSED: a standing.json that is not the one the tick writes is r
   await onePass((await theStore()).b);
   const { standingFile } = await import('../src/standing/standing.store.ts');
   const was = fs.readFileSync(standingFile(ROOT), 'utf8');
-  const refused = (said: string) => (err: unknown) => {
-    assert.ok(err instanceof Invalid, String(err));
-    assert.equal(err.exitCode, 2);
-    assert.ok(err.message.startsWith(standingFile(ROOT)), err.message);
-    assert.ok(err.message.includes(said), err.message);
-    assert.ok(err.message.includes('remove it'), err.message);
-    return true;
-  };
+  const refused = refusedFor('Invalid', 'FieldValueInvalid', { field: 'standing.json' });
   try {
     fs.writeFileSync(standingFile(ROOT), JSON.stringify({ ...JSON.parse(was), v: 2 }));
-    assert.throws(() => readStanding(ROOT), refused(': its v '));
+    assert.throws(() => readStanding(ROOT), refused);
     fs.writeFileSync(standingFile(ROOT), was.slice(0, -1));
-    assert.throws(() => readStanding(ROOT), refused(' is not JSON: '));
+    assert.throws(() => readStanding(ROOT), refused);
   } finally {
     fs.writeFileSync(standingFile(ROOT), was);
   }

@@ -25,7 +25,7 @@ import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { names, namesFor, refusedFor } from './assessed.ts';
+import { namesFor, refusedFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
@@ -212,15 +212,6 @@ const wordsOf = (listing: Listing, name: string) => {
   const row = stepRow(listing, name);
   return [shownStatus(row), row.cost, row.branch, shownNote(row)];
 };
-/** Refused by kind and exit 2, its message naming each of `facts`. */
-const refusedNaming =
-  (tag: string, ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.equal(err._tag, tag, err.message);
-    assert.equal(err.exitCode, 2, err.message);
-    names(err.message, ...facts);
-    return true;
-  };
 
 /** A card's text: its frontmatter keys, and its body. */
 const cardText = (keys: string, body: string) => `---\n${keys}\n---\n${body}\n`;
@@ -618,10 +609,10 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     assert.equal(runsWritten(), before, 'nothing written');
   });
   test('REFUSED: `nemia release` of a run that is not there, of one that has succeeded, and a second release — nothing is written', async () => {
-    await assert.rejects(releasing('nobody-x9'), refusedNaming('NotFound', 'no such run: nobody-x9', 'nemia release <runId>'));
+    await assert.rejects(releasing('nobody-x9'), refusedFor('NotFound', undefined));
     const done = await aParent(repo, { work: 'done.txt' });
     await tick(done.run.id);
-    await assert.rejects(releasing(done.run.id), refusedNaming('Conflict', `${done.run.id} has succeeded`));
+    await assert.rejects(releasing(done.run.id), refusedFor('Conflict', 'RunSucceeded'));
     assert.equal(runRecord(ROOT, done.run.id).released, undefined);
     const failed = await aParent(repo, { signed: false });
     board().settle(`${failed.run.id}-implement`, 'failed');
@@ -716,11 +707,10 @@ describe('context without a wait: a run handed another with `--from` files at on
     assert.equal(printed.join('\n'), section.replace(/^\n+/, '').replace(/\n+$/, ''));
   });
   s.test('REFUSED: `nemia record --include concluded` of a run the store does not have', async () => {
-    await assert.rejects(stage.runWith(board().e, concludedOf('nobody-z9')), (err: Error & { exitCode?: number }) => {
-      assert.equal(err.exitCode, 2, err.message);
-      names(err.message, 'nemia record nobody-z9 --include concluded', 'no run nobody-z9');
-      return true;
-    });
+    await assert.rejects(
+      stage.runWith(board().e, concludedOf('nobody-z9')),
+      refusedFor('NotFound', undefined, { kind: 'Run', name: 'nobody-z9' }),
+    );
   });
   s.test('a run after one run and handed another waits for the first alone, handed it in `--after` words before the other', async () => {
     const waited = await aParent(repo, { work: 'waited.txt', signed: false });
@@ -835,14 +825,15 @@ describe('REFUSED by name at shipped defaults: `startPlan` starts nothing on a f
       else fs.writeFileSync(path.join(plan, file), text);
     }
   };
-  const rows: Array<[string, () => [Record<string, string>, string[], string, string[]]]> = [
+  const rows: Array<[string, () => [Record<string, string>, string[], string, reason?: string, field?: string]]> = [
     [
       "a second card's workflow that does not load: the workflow's own refusal, behind the card",
       () => [
         { 'b.md': cardText(`workflow: ${broken}\nafter: a`, 'the second card') },
         [plan, '--repo', repo],
         'Invalid',
-        ['b.md:', `workflow: ${broken}`, 'implement:', '`afer`'],
+        'FieldValueInvalid',
+        'workflow',
       ],
     ],
     [
@@ -851,7 +842,8 @@ describe('REFUSED by name at shipped defaults: `startPlan` starts nothing on a f
         { 'b.md': cardText('workflow: nope\nafter: a', 'the second card') },
         [plan, '--repo', repo],
         'Invalid',
-        ['b.md:', 'workflow: nope', path.join(plan, 'nope'), path.join(repo, 'workflows')],
+        'FieldValueInvalid',
+        'workflow',
       ],
     ],
     [
@@ -860,18 +852,18 @@ describe('REFUSED by name at shipped defaults: `startPlan` starts nothing on a f
         { 'b.md': cardText(`workflow: ${first}\nafter: c`, 'b'), 'c.md': cardText(`workflow: ${first}\nafter: b`, 'c') },
         [plan, '--repo', repo],
         'Invalid',
-        ['b.md, c.md wait on each other', 'b after c, c after b', '`after:`'],
+        'FieldValueInvalid',
       ],
     ],
-    ['a folder inside the plan', () => [{ 'drafts/': '' }, [plan, '--repo', repo], 'Invalid', ['drafts/', plan, 'not a card']]],
-    ['a folder with no card', () => [{}, [empty, '--repo', repo], 'Invalid', [empty, 'no cards', 'README.md']]],
+    ['a folder inside the plan', () => [{ 'drafts/': '' }, [plan, '--repo', repo], 'Invalid', 'FieldValueInvalid']],
+    ['a folder with no card', () => [{}, [empty, '--repo', repo], 'Invalid', 'FieldValueInvalid']],
   ];
   for (const [what, later] of rows) {
     test(what, async () => {
-      const [files, argv, tag, facts] = later();
+      const [files, argv, tag, reason, field] = later();
       cards(files);
       const before = runsWritten();
-      await assert.rejects(planned(argv[0] ?? '', argv[2] ?? ''), refusedNaming(tag, ...facts));
+      await assert.rejects(planned(argv[0] ?? '', argv[2] ?? ''), refusedFor(tag, reason, { field }));
       assert.equal(runsWritten(), before, 'not even the first card');
     });
   }

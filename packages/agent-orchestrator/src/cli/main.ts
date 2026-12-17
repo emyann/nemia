@@ -104,7 +104,11 @@ function tickLines(pass: Pass) {
 async function tickVerb(env: Env, args: Args, e: Engine, place: Place) {
   const stats = args.stats === true;
   const held = storeRefusal(wfRoot(env), 'tick');
-  if (held) throw new Conflict({ message: stats ? `${held} What its last pass cost is read without a pass: nemia up --stats.` : held });
+  if (held)
+    throw new Conflict({
+      message: stats ? `${held} What its last pass cost is read without a pass: nemia up --stats.` : held,
+      details: { causes: [{ reason: 'StoreHeld' }] },
+    });
   const { cost } = tickLines(await runWith(e, placedIn(env, place, withProposalsPass(tickRun({ repo: path.resolve('.') })))));
   if (stats) for (const line of cost ? breakdownLines(cost) : ['this pass was not measured']) console.log(line);
   return;
@@ -274,7 +278,8 @@ export async function main(
   if (named === undefined) return console.log(HELP);
   const exempt = named.name === 'version' || named.rest.includes('--help');
   const trial = exempt ? null : trialRefusal(runningRelease(), currentRelease(wfRoot(env)), wfRoot(env), env);
-  if (trial !== null) throw new Conflict({ message: trial });
+  if (trial !== null)
+    throw new Conflict({ message: trial, details: { causes: [{ reason: 'InstalledStore', field: 'env.NEMIA_ON_INSTALLED' }] } });
   const e = given ?? engine(env);
   const command = TABLE.find((c) => c.name === named.name && c.only?.side !== 'api');
   if (command === undefined) return console.log(HELP);

@@ -77,7 +77,7 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'subscriptions.put': [
     { name: 'put, then listed', walk: ({ door }) => (put(door, 'watch'), listed(door)), says: ['watch'] },
     {
-      name: 'REFUSED: a name taken is a Conflict, the first kept',
+      name: 'REFUSED: a name taken is AlreadyExists, the first kept',
       walk: ({ door }) => {
         put(door, 'watch');
         return {
@@ -85,7 +85,7 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
           listed: done(door.subscriptions.list()).listed.map(({ name, subscription }) => ({ name, subscription })),
         };
       },
-      says: { again: { refused: 'Conflict' }, listed: [{ name: 'watch', subscription: aSubscription() }] },
+      says: { again: { refused: 'AlreadyExists' }, listed: [{ name: 'watch', subscription: aSubscription() }] },
     },
     {
       name: "REFUSED: a name that is no subscription's is Invalid, nothing put",

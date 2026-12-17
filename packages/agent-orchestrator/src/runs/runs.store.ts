@@ -32,10 +32,15 @@ export type RunsLayer = RunStore;
 export type RunDoorShape = DoorOf<RunsLayer, RunId>;
 
 /** A run written back: what the model's `Run` refuses of it, its invariants among it. */
-const runChecked = checked(RunModel, (run: Run) => `run ${run.id}'s record`);
+const runChecked = checked(RunModel, (run: Run) => ({ words: `run ${run.id}'s record`, kind: 'Run', name: run.id }));
 
 /** A new run's id, as `RunId.OnCreate` checks it: what `runId` mints, never what a stored record only has to read as. */
-const idChecked = checked(RunId.OnCreate, (id: string) => `a new run under ${JSON.stringify(id)}`);
+const idChecked = checked(RunId.OnCreate, (id: string) => ({
+  words: `a new run under ${JSON.stringify(id)}`,
+  kind: 'Run',
+  name: id,
+  field: 'metadata.name',
+}));
 
 /**
  * The door `door` checked: a new run's and a run written back's checked before the layer writes, and the pass's settle with its record.

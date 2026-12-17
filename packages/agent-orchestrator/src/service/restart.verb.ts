@@ -51,10 +51,12 @@ function planOf(service: ServiceAt, host: ServiceHost) {
           ? `pid ${lease.file.pid} holds the store: ${takeOverLine(lease.file.pid, service.name)} writes the service and hands the store to it.`
           : 'nemia service install writes and starts it.'
       }`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'name' }] },
     });
   if (lease.kind === 'stalled')
     throw new Conflict({
       message: `${BY}: ${daemonLine(lease, Date.now())}. Stop it, then ${SHAPE} starts the service.`,
+      details: { causes: [{ reason: 'StoreHeld' }] },
     });
   const holder = holderOfLease(lease, service.state);
   if (lease.kind === 'ticking' && holder === 'service')
@@ -64,6 +66,7 @@ function planOf(service: ServiceAt, host: ServiceHost) {
   if (lease.kind === 'ticking')
     throw new Conflict({
       message: `${BY}: pid ${lease.file.pid} holds the store and is not ${service.unit}'s process, so it cannot be started again: ${takeOverLine(lease.file.pid, service.name)} hands the store to the service, which ${BY} restarts from then on.`,
+      details: { causes: [{ reason: 'StoreHeld' }] },
     });
   return { kind: 'start', old: lease.kind === 'stopped' && service.state?.pid === lease.file.pid ? lease.file.pid : null } satisfies
     | { kind: 'restart'; pid: number }

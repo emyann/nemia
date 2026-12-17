@@ -11,7 +11,8 @@
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
  * one way on both: a name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a
  * cursor from 0 and selectors the feed takes, a delivery as the model's `Delivery` with cursors from 0, or `Invalid` names what is broken
- * and nothing is written; a name taken is `Conflict`, checked and created in one transaction, and a drop of none `NotFound`. A delivery's
+ * and nothing is written; a name taken is `AlreadyExists`, checked and created in one transaction, and a drop of none `NotFound`.
+ * A delivery's
  * cursor is not held at or above its `from`: a feed cut under it sets it to 0 (`deliver.verb.ts`). The walks of
  * `test/subscription-walks.ts` hold both to one table.
  *
@@ -32,7 +33,7 @@ import { countRead } from '../meter/tally.store.ts';
 import { FeedLineSchema } from '../feed/feed.store.ts';
 import { lineAsRead } from '../feed/index.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
 import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
@@ -59,7 +60,7 @@ export type SubscriptionDoorShape = {
   readonly subscriptions: {
     /** The subscriptions that read, sorted by name, and each record left out, or read by less than it asked for, with its words. */
     readonly list: () => Effect.Effect<{ listed: Listed[]; left: Left[] }, Refusal>;
-    /** Put the subscription `name`, created only where none is: a name taken is `Conflict`, and left as it is. */
+    /** Put the subscription `name`, created only where none is: a name taken is `AlreadyExists`, and left as it is. */
     readonly put: (name: SubscriptionName, subscription: Subscription) => Effect.Effect<void, Refusal>;
     /** Remove the subscription `name`, never its deliverer's record: `NotFound` where there is none. */
     readonly drop: (name: SubscriptionName) => Effect.Effect<void, Refusal>;
@@ -81,8 +82,9 @@ export type SubscriptionDoorShape = {
  * @param name The subscription's name that is taken.
  */
 const subscriptionTaken = (name: string) =>
-  new Conflict({
+  new AlreadyExists({
     message: `a subscription is already named ${name}: nemia delete subscriptions/${name} removes it first, or name this one otherwise.`,
+    details: { kind: 'Subscription', name },
   });
 
 /**
@@ -90,10 +92,18 @@ const subscriptionTaken = (name: string) =>
  * @param name The name the drop asked for.
  */
 export const noSubscription = (name: string) =>
-  new NotFound({ message: `no subscription is named ${name}: nemia apply -f subscription.yaml puts one.` });
+  new NotFound({
+    message: `no subscription is named ${name}: nemia apply -f subscription.yaml puts one.`,
+    details: { kind: 'Subscription', name },
+  });
 
 /** A name a subscription or a delivery is written under, as `SubscriptionName.OnCreate` checks it. */
-const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => `a subscription under ${JSON.stringify(name)}`);
+const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => ({
+  words: `a subscription under ${JSON.stringify(name)}`,
+  kind: 'Subscription',
+  name,
+  field: 'metadata.name',
+}));
 
 /** A cursor text a write carries: one the feed's codec reads as a row (`feedCursorRead`), as the writers hand out. */
 const CursorText = Schema.String.check(
@@ -120,7 +130,11 @@ const DeliveryWrite = Schema.Struct({
 const selectorsChecked = (name: string, selectors: readonly string[]) =>
   fromThrow(() => {
     const refusal = selectorsRefusal(selectors);
-    if (refusal !== undefined) throw new Invalid({ message: `the subscription ${name} is not written: ${refusal}` });
+    if (refusal !== undefined)
+      throw new Invalid({
+        message: `the subscription ${name} is not written: ${refusal}`,
+        details: { kind: 'Subscription', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.selectors' }] },
+      });
   });
 
 /**
@@ -135,7 +149,10 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
       put: (name, subscription) =>
         Effect.gen(function* () {
           yield* nameChecked(name);
-          yield* checked(SubscriptionPut, () => `the subscription ${name}`)({ name, ...subscription });
+          yield* checked(SubscriptionPut, () => ({ words: `the subscription ${name}`, kind: 'Subscription', name }))({
+            name,
+            ...subscription,
+          });
           yield* selectorsChecked(name, subscription.selectors);
           return yield* door.subscriptions.put(name, subscription);
         }),
@@ -145,7 +162,7 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
       write: (name, delivery) =>
         Effect.gen(function* () {
           yield* nameChecked(name);
-          yield* checked(DeliveryWrite, () => `the delivery of ${name}`)({ name, ...delivery });
+          yield* checked(DeliveryWrite, () => ({ words: `the delivery of ${name}`, kind: 'Subscription', name }))({ name, ...delivery });
           return yield* door.deliveries.write(name, delivery);
         }),
     },
@@ -264,8 +281,11 @@ const counted = (value: string) => {
 };
 
 /** A write raced by another between its read and its write, as a refusal. */
-const raced = (err: KeyRefused) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+const raced = (name: string) => (err: KeyRefused) =>
+  new Conflict({
+    message: `${err.key} was written by another while it was written here: run again.`,
+    details: { kind: 'Subscription', name, causes: [{ reason: 'Raced', field: err.key }] },
+  }) satisfies Refusal as Refusal;
 
 /**
  * The subscription a record holds, listed, or the words of why it is left out, told to `left`.
@@ -344,13 +364,13 @@ export function subscriptionRecords(
           const doc = JSON.stringify({ ...subscription, createdAt: now() });
           yield* keyspace
             .within((tx) => tx.put('subscriptions', { verb: 'create', namespace: '', name, expected: null, columns: { doc }, files: [] }))
-            .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? subscriptionTaken(name) : raced(err))));
+            .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? subscriptionTaken(name) : raced(name)(err))));
         }),
       drop: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return yield* noSubscription(name);
-          const dropped = yield* keyspace.within((tx) => dropDocRow(tx, 'subscriptions', name)).pipe(Effect.mapError(raced));
+          const dropped = yield* keyspace.within((tx) => dropDocRow(tx, 'subscriptions', name)).pipe(Effect.mapError(raced(name)));
           if (!dropped) return yield* noSubscription(name);
         }),
     },
@@ -370,13 +390,15 @@ export function subscriptionRecords(
       write: (name, delivery) =>
         Effect.gen(function* () {
           const keyspace = yield* open;
-          yield* keyspace.within((tx) => putDocRow(tx, 'deliveries', name, { doc: JSON.stringify(delivery) })).pipe(Effect.mapError(raced));
+          yield* keyspace
+            .within((tx) => putDocRow(tx, 'deliveries', name, { doc: JSON.stringify(delivery) }))
+            .pipe(Effect.mapError(raced(name)));
         }),
       drop: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return;
-          yield* keyspace.within((tx) => dropDocRow(tx, 'deliveries', name)).pipe(Effect.mapError(raced));
+          yield* keyspace.within((tx) => dropDocRow(tx, 'deliveries', name)).pipe(Effect.mapError(raced(name)));
         }),
     },
   } satisfies SubscriptionDoorShape;

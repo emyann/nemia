@@ -77,12 +77,14 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       });
       const taken = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
-      assert.equal(taken.body.reason, 'Conflict');
+      assert.equal(taken.body.reason, 'AlreadyExists');
+      assert.deepEqual(taken.body.details, { kind: 'Subscription', name: 'watch' });
       assert.deepEqual(await asked('DELETE', 'watch'), { status: 200, body: { name: 'watch' } });
       assert.equal(held('watch') !== undefined, false, 'the record removed');
       const again = await asked('DELETE', 'watch');
       assert.equal(again.status, 404);
       assert.equal(again.body.reason, 'NotFound');
+      assert.deepEqual(again.body.details, { kind: 'Subscription', name: 'watch' });
       assert.deepEqual((await asked('DELETE', 'own')).status, 200);
     },
   );
@@ -99,15 +101,16 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       const nowhere = await asked('PUT', 'a', { task: 'nowhere' });
       assert.equal(nowhere.status, 404);
       assert.equal(nowhere.body.reason, 'NotFound');
+      assert.deepEqual(causeOf(nowhere.body), { reason: 'FieldValueNotFound', field: 'payload.task' });
       const job = await asked('PUT', 'a', { task: 'job' });
       assert.equal(job.status, 422);
-      assert.equal(job.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(job.body), { reason: 'FieldValueInvalid', field: 'payload.task' });
       const zero = await asked('PUT', 'a', { task: 'nemia', digestEvery: 0 });
       assert.equal(zero.status, 422);
-      assert.equal(zero.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(zero.body), { reason: 'FieldValueInvalid', field: 'payload.digestEvery' });
       const nokey = await asked('PUT', 'a', { task: 'nemia', selectors: ['message=boom'] });
       assert.equal(nokey.status, 422);
-      assert.equal(nokey.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(nokey.body), { reason: 'FieldValueInvalid', field: 'payload.selectors' });
       assert.equal(held('a') !== undefined, false, 'nothing written');
     },
   );
@@ -152,7 +155,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     async () => {
       const nonsense = await asked('PUT', 'd', { task: 'nemia', agent: 'not/a-name' });
       assert.equal(nonsense.status, 422);
-      assert.equal(nonsense.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(nonsense.body), { reason: 'FieldValueInvalid', field: 'payload.agent' });
       const numbered = await asked('PUT', 'd', { task: 'nemia', agent: 7 });
       assert.equal(numbered.status, 400);
       assert.equal(causeOf(numbered.body)?.field, 'payload.agent');

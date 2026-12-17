@@ -356,29 +356,29 @@ describe('queueable, triedLine: what a card may be queued for, and what its last
     const refused = { at, repo: '/code/app', why: 'no workflow gone in /code/app/workflows.', refused: true };
     assert.equal(
       triedLine({ factory: 'solo', factoryRepo: null, error: null, tried: refused }, 'then'),
-      'Not started at then on /code/app: no workflow gone in /code/app/workflows. It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.',
+      'Not started at then on /code/app: no workflow gone in /code/app/workflows. Edit the card, or requeue it.',
       'a factory that wires no repository for it: the try names where it was, and no daemon is told to run elsewhere',
     );
     assert.equal(
       triedLine({ factory: 'solo', factoryRepo: '/code/app', error: null, tried: refused }, 'then'),
-      "Not started at then on /code/app, its factory's repository for its workflow: no workflow gone in /code/app/workflows. It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.",
+      "Not started at then on /code/app, its factory's repository for its workflow: no workflow gone in /code/app/workflows. Edit the card, or requeue it.",
       'tried on the repository its factory wires for its workflow, from a daemon anywhere',
     );
     assert.equal(
       triedLine({ factory: 'solo', factoryRepo: '/r/b', error: null, tried: refused }, 'then'),
-      'Not started at then on /code/app: no workflow gone in /code/app/workflows. It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.',
+      'Not started at then on /code/app: no workflow gone in /code/app/workflows. Edit the card, or requeue it.',
       'a try on another repository than its wiring gives now (the wiring changed since) is not said to be the wired one',
     );
     const unfactored = 'card.md: this card names no factory, and a card is started only in the factory named for it.';
     assert.equal(
       triedLine({ factory: null, factoryRepo: null, error: null, tried: { ...refused, why: unfactored } }, 'then'),
-      `Not started at then: ${unfactored} It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.`,
+      `Not started at then: ${unfactored} Edit the card, or requeue it.`,
       'a card that names no factory is refused wherever a daemon runs: no repository is named to run one in',
     );
     const gone = 'card.md: `workflow: a/b` names a path; a card names a workflow by its name.';
     assert.equal(
       triedLine({ factory: null, factoryRepo: null, error: gone, tried: { ...refused, repo: '/code/gone', why: gone } }, 'then'),
-      'Not started at then. It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.',
+      'Not started at then. Edit the card, or requeue it.',
     );
     assert.equal(
       triedLine(
@@ -390,7 +390,7 @@ describe('queueable, triedLine: what a card may be queued for, and what its last
         },
         'then',
       ),
-      'Failed at then on /code/app: git: not a git repository. Not a refusal: the tick tries it again on every pass, where it keeps its place.',
+      'Failed at then on /code/app: git: not a git repository. Retried each pass; it keeps its place.',
     );
   });
 });
@@ -452,7 +452,7 @@ describe("cardPlace, cardFiling, factoriesOffered: a card's factory and place, t
   });
   test('REFUSED: no place for a card naming a factory the store does not list, or one whose file does not read — each says why', () => {
     assert.deepEqual(cardPlace(entry('a', null, { factory: 'gone' }), FACTORIES, FILE_FACTORY), {
-      why: "The card names the factory gone, which the store does not have: file it by that name with nemia factory add <name> --volume <path|url>:rw, or change the card's factory: line.",
+      why: 'No factory named gone. File it with nemia factory add <name> --volume <path|url>:rw.',
     });
     assert.deepEqual(
       cardPlace(
@@ -461,7 +461,7 @@ describe("cardPlace, cardFiling, factoriesOffered: a card's factory and place, t
         FILE_FACTORY,
       ),
       {
-        why: 'The card names the factory bad, whose file does not read: /store/factories/bad.json is not JSON',
+        why: "Factory bad's file does not read: /store/factories/bad.json is not JSON",
       },
     );
   });

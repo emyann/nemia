@@ -34,7 +34,7 @@ const OUTCOME = {
     },
   ],
   needs: 'Which of the two should the tab open on?\n\n1. **The outcome**, then the summary.\n2. The summary, then the outcome.',
-  reason: 'The session ended without the closing statement it was asked for. It may have finished; it did not say so.',
+  reason: 'Ended without a closeout. It may have finished.',
 } as const;
 
 /** The repository the seeded runs say they are of: none on disk, as theirs is not. */

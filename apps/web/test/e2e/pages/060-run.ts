@@ -257,7 +257,7 @@ export default {
     );
     await settled(page);
     await photograph(page, path.join(OUT, `run-activity-${await themeOf(page)}.png`), { fullPage: true });
-    await talk.getByRole('button', { name: 'Back to the step', exact: true }).click();
+    await talk.getByRole('button', { name: 'Back', exact: true }).click();
     await expectVisible(partOf(inspector, SESSION.step).locator('[data-part-said]'), `Back shows ${SESSION.step}'s part again`);
     await expectCount(talk, 0, 'and its conversation is gone');
 

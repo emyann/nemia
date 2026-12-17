@@ -25,11 +25,11 @@ export default {
       const row = partOf(page, raised).locator(`[data-part-asks] [data-offer="raise"][data-step="${raised}"]`);
       await expectVisible(row.locator(`fieldset[data-question="${tone.title}"]`), `${raised}'s raise asks its question as a field`);
       await expectCount(row.getByRole('textbox', { name: `Your answer to ${raised}` }), 0, 'answered by choosing, not in a box of words');
-      const button = row.getByRole('button', { name: 'Raise the budget and answer' });
-      if (await button.isEnabled()) throw new Refused('Raise the budget and answer waits for the answer — it was enabled with none');
+      const button = row.getByRole('button', { name: 'Raise and answer' });
+      if (await button.isEnabled()) throw new Refused('Raise and answer waits for the answer — it was enabled with none');
       if ((await button.locator('xpath=..').getAttribute('title')) !== `Not answered: ${tone.title}`)
         throw new Refused(`the button says what is not answered — it says ${await button.locator('xpath=..').getAttribute('title')}`);
-      await row.getByRole('button', { name: 'Choose the recommended answers' }).click();
+      await row.getByRole('button', { name: 'Use recommended' }).click();
       await expectVisible(row.locator('button[type="submit"]:enabled'), 'answered, the raise is offered');
       const amount = await row.getByRole('textbox', { name: new RegExp(`^The cap to raise ${raised} to, in dollars`) }).inputValue();
       if (amount !== '$2.00') throw new Refused(`the box starts at the first whole dollar above ${ASKING.spent} — it starts at ${amount}`);

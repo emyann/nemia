@@ -17,7 +17,7 @@ describe('queuedSaid: each wait says its own words and its numbers', () => {
       ['memory', '2Gi', '1.5Gi', '2.5Gi', 'person'],
     ],
     ['a slot', { for: 'slot', pool: 'claude', ceiling: 4 }, ['slot', 'claude', '4']],
-    ['paused', { for: 'paused' }, ['paused', 'resumes']],
+    ['paused', { for: 'paused' }, ['paused']],
   ];
   for (const [name, wait, facts] of rows)
     test(name, () => {

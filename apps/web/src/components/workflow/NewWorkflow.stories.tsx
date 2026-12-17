@@ -31,7 +31,7 @@ export const Opened: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'New workflow' }));
     const part = within(document.body);
     await waitFor(() => expect(part.getByRole('textbox', { name: 'Workflow name' })).toBeVisible());
-    await expect(part.getByRole('textbox', { name: 'What it is told' })).toBeVisible();
+    await expect(part.getByRole('textbox', { name: 'Instructions' })).toBeVisible();
     await expect(part.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toHaveLength(0);
     await expect(part.getByRole('button', { name: 'Make it' })).toBeDisabled();
     atRest();

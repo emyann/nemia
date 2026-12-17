@@ -806,7 +806,7 @@ test('a StructuredOutput call is drawn as the closeout, named, with its outcome,
   assert.match(html, /aria-label="Closeout"/);
   assert.match(html, />Closeout</);
   assert.match(html, /data-session-outcome="blocked"/);
-  assert.match(html, /<button[^>]*data-session-to-said="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Read what it said, above</);
+  assert.match(html, /<button[^>]*data-session-to-said="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Read it, above</);
   assert.doesNotMatch(html, /WORD\.txt is not writable|A writable WORD\.txt/, 'what it said is drawn once, in the part');
   assert.doesNotMatch(html, /data-session-step=/, 'never a line of work');
 });
@@ -1387,7 +1387,7 @@ test("a try that ended with no statement says the machine's reason in its detail
   ]);
   assert.match(
     html,
-    /<p data-reason="true"[^>]*>The session ended without the closing statement it was asked for\. It may have finished; it did not say so\.<\/p>/,
+    /<p data-reason="true"[^>]*>Ended without a closeout\. It may have finished\.<\/p>/,
   );
   assert.doesNotMatch(await partOf(withStep(run, step)), /data-part-said/, 'nothing said, so no Said');
 });
@@ -1404,7 +1404,7 @@ test('a try whose statement could not be read says so in its Said, why, and show
   ]);
   assert.match(
     html,
-    /<p data-reason="true"[^>]*>It gave a closing statement that could not be read \(unparseable: Unterminated string in JSON\)\. Here it is as it came\.<\/p>/,
+    /<p data-reason="true"[^>]*>Its closeout did not read \(unparseable: Unterminated string in JSON\)\. Shown as it came\.<\/p>/,
   );
   assert.match(
     html,
@@ -1454,7 +1454,7 @@ test("a closeout's file `wf prune --artifacts` removed is its path and when it w
   assert.match(pruned, /data-artifact="pruned"/);
   assert.ok(pruned.includes('>/wf/runs/r-1/artifacts/shoot/shot.png</span>'), pruned);
   const time = renderToStaticMarkup(when(at));
-  assert.ok(pruned.includes(`> — its files were removed at ${time}, by a prune of its files</span>`), pruned);
+  assert.ok(pruned.includes(`> — pruned ${time}</span>`), pruned);
   assert.ok(!textsOf(pruned).join(' ').includes(at), 'the moment is drawn as `when` draws it, never as the api spells it');
   assert.doesNotMatch(pruned, /<a |<img /);
   assert.match(bare, /data-artifact="path"/, 'a path the prune did not reach is the path, as before');
@@ -1858,7 +1858,7 @@ test("a step's node says how many calls its current try was denied, whole, and w
   assert.doesNotMatch(nodeMarkup(needing('unverified · done', {}, { waitingOnYou: [] })), /data-denied/);
 });
 
-test('Choose the recommended answers chooses each recommended option, keeps words already written, takes back None of these, and leaves a question with none as it was', () => {
+test('Use recommended chooses each recommended option, keeps words already written, takes back None of these, and leaves a question with none as it was', () => {
   assert.deepEqual(unanswered([cut, where], {}), [cut.title, where.title], 'nothing is answered before the person answers');
   const typed = { [cut.title]: { chose: ['b'], own: 'Mine.', way: null } };
   const filled = recommendedDraft([cut, where], typed);
@@ -1989,7 +1989,7 @@ test("a step's node says what its tries cost, of its cap where it has one — in
   assert.equal(costOf(past)?.[1], 'over', 'a job its harness ended a little past its cap, which finished: red');
   assert.match(
     past,
-    /<p [^>]*data-cost="over" title="What its tries have cost of its \$3 budget: the cap or more — its harness ends a job at its cap, a little past it where a call was under way, and this step finished; nothing waits on a raise"/,
+    /<p [^>]*data-cost="over" title="Cost of its \$3 budget: over; the step finished"/,
     'and nothing waits on a raise',
   );
   assert.equal(gateDrawn(past), false, 'a finished step past its cap holds nothing');
@@ -2107,11 +2107,11 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
 
   const tokens = textsOf(rows.get('tokens')!.html);
   assert.ok(
-    tokens.includes('over budget $4.25 of $3') && tokens.join(' ').includes(': the button below raises it.') && tokens.includes('$4.25'),
+    tokens.includes('over budget $4.25 of $3') && tokens.join(' ').includes('Spends nothing more until its cap passes') && tokens.includes('$4.25'),
     tokens.join(' | '),
   );
   assert.equal(box('tokens'), '$5.00', 'the amount box starts above what it cost, whatever order a server render writes its attributes in');
-  assert.deepEqual(buttons('tokens'), [['submit', false, 'Raise the budget and try again']]);
+  assert.deepEqual(buttons('tokens'), [['submit', false, 'Raise budget']]);
   assert.deepEqual(
     radios('tokens'),
     [
@@ -2121,7 +2121,7 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
     ],
     'its check refused: its check again is a way on, which needs no raise, and a nudge is first',
   );
-  assert.ok(rows.get('tokens')!.html.includes('Its check again costs nothing, and needs no raise.'), rows.get('tokens')!.html);
+  assert.ok(rows.get('tokens')!.html.includes('A recheck costs nothing.'), rows.get('tokens')!.html);
   assert.deepEqual(said('tokens'), ['What to tell tokens, if anything', false]);
   assert.equal(boxClosed('tokens'), false);
   assert.match(input('tokens'), /aria-label="The cap to raise tokens to, in dollars"/);
@@ -2136,12 +2136,12 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
     /<div data-asks="true"[^>]*><p>asks:<\/p> <div data-markdown="true" class="[^"]*max-h-72 overflow-y-auto[^"]*"><p[^>]*>Warm colours, or cool ones\?<\/p>/,
     'the question as markdown, in a box that scrolls',
   );
-  assert.ok(palette.join(' ').includes(': the button below raises it.'), palette.join(' | '));
+  assert.ok(palette.join(' ').includes('Spends nothing more until its cap passes'), palette.join(' | '));
   assert.equal(box('palette'), '$2.00');
   assert.deepEqual(said('palette'), ['Your answer to palette', false], 'and the answer with the raise');
   assert.deepEqual(
     buttons('palette'),
-    [['submit', true, 'Raise the budget and answer']],
+    [['submit', true, 'Raise and answer']],
     "the button waits for the answer, as an answer row's does",
   );
   assert.deepEqual(radios('palette'), [
@@ -2159,14 +2159,14 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
     ],
     'a check that did not finish past its budget: its check again first',
   );
-  assert.deepEqual(buttons('types'), [['submit', false, 'Run its check again']]);
+  assert.deepEqual(buttons('types'), [['submit', false, 'Recheck']]);
   assert.equal(boxClosed('types'), true, 'which files no session: no amount');
   assert.deepEqual(said('types'), ['What to tell types, if anything', true], 'and nobody to tell');
 
   const review = textsOf(rows.get('review')!.html);
-  assert.ok(review.join(' ').includes(", with its loop's next round: the button below raises it."), review.join(' | '));
+  assert.ok(review.join(' ').includes(", with its loop's next round."), review.join(' | '));
   assert.equal(box('review'), '$3.00', 'in dollars, as the board writes money');
-  assert.deepEqual(buttons('review'), [['submit', false, 'Raise the budget and go round again']]);
+  assert.deepEqual(buttons('review'), [['submit', false, 'Raise budget']]);
   assert.deepEqual(radios('review'), [], 'a round has no mode');
   assert.equal(said('review'), null, 'and nothing to tell: a round carries no message');
   assert.doesNotMatch(
@@ -2528,14 +2528,14 @@ test('what a step was told is drawn by layer, in the order it reads them, each s
     order,
     'instructions, custom, policy, task',
   );
-  assert.ok(at('Instructions — writer&#x27;s') < at('You are the writer.'));
+  assert.ok(at('writer&#x27;s instructions') < at('You are the writer.'));
   assert.ok(order[0] < at('data-skill="alpha"') && at('data-skill="alpha"') < order[1], "the agent's skill under its instructions");
   assert.ok(order[2] < at('data-skill="gamma"') && at('data-skill="gamma"') < order[3], "the step's added skill under its policy");
   assert.ok(at('Be terse.') > order[1] && at('Be terse.') < order[2]);
   assert.equal(html.split('Write the note.').length - 1, 1, 'the policy is drawn once: the brief is not drawn whole beside the layers');
-  assert.match(html, /What it was told/);
-  assert.match(html, /in the session&#x27;s system prompt/);
-  assert.match(toldMarkup({ told: null, layers: { ...LAYERS, via: 'brief' }, filed: false }), /at the head of its brief/);
+  assert.match(html, />Told</);
+  assert.match(html, /in the system prompt/);
+  assert.match(toldMarkup({ told: null, layers: { ...LAYERS, via: 'brief' }, filed: false }), /atop the brief/);
 });
 
 test("the factory's rules are a layer of their own, between your custom instructions and the step's policy, drawn only where the run froze some", () => {
@@ -2552,14 +2552,14 @@ test("the factory's rules are a layer of their own, between your custom instruct
     'custom, factory, policy',
   );
   const layer = html.slice(order[1], order[2]);
-  assert.match(layer, /<h4[^>]*>4\. The factory&#x27;s rules<\/h4>/);
+  assert.match(layer, /<h4[^>]*>4\. Factory rules<\/h4>/);
   assert.match(layer, /Never push on a <strong>Friday<\/strong>\./, 'its words, as the markdown they are');
   assert.equal(html.split('Friday').length - 1, 1, 'drawn once');
-  assert.match(html, /The agent&#x27;s instructions, yours and the factory&#x27;s rules were\s+frozen at the start of the run/);
+  assert.match(html, /Frozen at start, in the system prompt\. Higher number wins\./);
 
   const none = toldMarkup({ told: null, layers: LAYERS, filed: true });
   assert.doesNotMatch(none, /data-layer="factory"|factory&#x27;s rules/, 'a run that froze none draws no layer for them, nor names them');
-  assert.match(none, /The agent&#x27;s instructions and yours were\s+frozen at the start of the run/);
+  assert.match(none, /Frozen at start, in the system prompt/);
 });
 
 test("the folder's files are a layer of their own, third, numbered as the session is told them, and drawn only where the step reads a folder", () => {
@@ -2576,16 +2576,16 @@ test("the folder's files are a layer of their own, third, numbered as the sessio
     'instructions, custom, folder, factory, policy, task',
   );
   const layer = html.slice(order[2], order[3]);
-  assert.match(layer, /<h4[^>]*>3\. The folder&#x27;s files<\/h4>/);
-  assert.match(layer, /The session reads them itself/, 'the layer says the session reads them, the board having none to draw');
+  assert.match(layer, /<h4[^>]*>3\. Folder files<\/h4>/);
+  assert.match(layer, /Read by the session itself/, 'the layer says the session reads them, the board having none to draw');
   assert.doesNotMatch(layer, /data-markdown/, 'nothing of them is frozen on the run, so none is drawn as words');
   const heads = [
-    /<h4[^>]*>1\. Instructions — writer&#x27;s<\/h4>/,
-    /<h4[^>]*>2\. Your custom instructions<\/h4>/,
-    /<h4[^>]*>5\. The step&#x27;s policy<\/h4>/,
+    /<h4[^>]*>1\. writer&#x27;s instructions<\/h4>/,
+    /<h4[^>]*>2\. Custom instructions<\/h4>/,
+    /<h4[^>]*>5\. Policy<\/h4>/,
   ];
   for (const head of heads) assert.match(html, head);
-  assert.match(html, /the higher number wins, and the task is above them all\./, 'the fold says what the numbers mean');
+  assert.match(html, /Higher number wins\./, 'the fold says what the numbers mean');
 });
 
 test('the task is drawn in its parts: its text, and each run it was handed a block headed by how, linked to the run — a run handed neither way a plain block', async () => {
@@ -2621,12 +2621,12 @@ test("a layer the run froze none of says so; a step with no agent draws no agent
   assert.doesNotMatch(agentless, /data-layer="instructions"|data-layer="custom"/);
   assert.match(
     agentless,
-    /No agent: its words are all it was told\. Where two of them say different things, the higher number wins, and the task is above them all\.[^]*data-layer="folder"[^]*data-layer="policy"/,
+    /No agent; its own words only\. Higher number wins\.[^]*data-layer="folder"[^]*data-layer="policy"/,
     "a step with no agent is still told the folder's files, and which number wins",
   );
 
   const whole = toldMarkup({ told: 'Write the note.\n\n## What was asked for', layers: null, filed: false });
-  assert.match(whole, /What it would be told now/);
+  assert.match(whole, /Would be told/);
   assert.match(
     whole,
     /<p[^>]*>Write the note\.<\/p>\s*<h4[^>]*>What was asked for<\/h4>/,
@@ -2720,19 +2720,19 @@ test('hiring into a step: the agent hired with Fire; else the picker of the agen
 
   const open = await hireOn({ hired: null, hiring: PICKABLE });
   assert.match(open, /data-hire-picker/);
-  assert.match(open, />Hire into this step in hiring</);
+  assert.match(open, />Agent</);
   assert.match(open, /data-hire="true"[^>]*disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*>Hire</, 'Hire waits for an agent picked');
   assert.match(open, /<option value="ada">ada<\/option><option value="scribe">scribe<\/option>/);
   assert.doesNotMatch(open, /data-fire/);
   assert.match(
     open,
-    /data-new-agent[^>]*href="\/agents\/new\?into=hiring&amp;workflow=w&amp;step=review"[^>]*>New agent, hired into this step</,
+    /data-new-agent[^>]*href="\/agents\/new\?into=hiring&amp;workflow=w&amp;step=review"[^>]*>New agent</,
     'New agent carries the step it comes back to hire into',
   );
   assert.doesNotMatch(open, /data-new-agent-repo/);
 
   const none = await hireOn({ hired: null, hiring: { refused: null, agents: [] } });
-  assert.match(none, /data-hire-none[^>]*>None of your agents reads, so there is no agent to hire into this step in hiring\./);
+  assert.match(none, /data-hire-none[^>]*>No agents to hire\./);
   assert.match(none, /data-new-agent/, 'and New agent writes the first');
 });
 
@@ -2752,12 +2752,12 @@ test("hiring into one of the repository's steps: no New agent; its page says one
   assert.doesNotMatch(page, /data-new-agent=/);
   assert.match(
     page,
-    /data-new-agent-repo[^>]*>A new agent for the factory&#x27;s workflow is added through a card on the[^]*href="\/inbox"[^]*, or by copying the workflow&#x27;s folder into <code[^>]*>\/store\/workflows\/<\/code>/,
+    /data-new-agent-repo[^>]*>New agent: file a card on[^]*href="\/inbox"[^]*, or copy to <code[^>]*>\/store\/workflows\/<\/code>/,
   );
   const none = await hireOn({ hired: null, from: 'repo', hiring: { refused: null, agents: [] } });
   assert.match(
     none,
-    /data-hire-none[^>]*>None of the factory&#x27;s agents reads, so there is no agent to hire into this step in hiring\./,
+    /data-hire-none[^>]*>No agents to hire\./,
   );
   assert.doesNotMatch(
     page + none,
@@ -2803,7 +2803,7 @@ test("REFUSED: the step's bar reads in the address's factory — its folder ther
   const gone = await routedAt(at('gone'), bar, data);
   assert.match(gone, /data-unplaced[^>]*>No factory is named gone\.</);
   assert.doesNotMatch(gone, /data-runs-on|has no step named/, 'no list is read for it');
-  assert.match(await routedAt(at('quay'), bar, data), /data-unplaced[^>]*>The factory quay works on 2 repositories/);
+  assert.match(await routedAt(at('quay'), bar, data), /data-unplaced[^>]*>quay works on 2 repositories/);
 });
 
 test('hiring into a step draws nothing before its read is there', async () => {
@@ -2856,18 +2856,18 @@ test("an agent's custom instructions say a run keeps the words it froze; the sto
   const { CustomInstructions } = await import('../src/components/step/CustomInstructions.tsx');
   const { PolicyRules } = await import('../src/components/nemia/PolicyRules.tsx');
   const hired = await routedWith(createElement(CustomInstructions, { name: 'writer' }));
-  assert.match(hired, /data-custom-frozen[^>]*>A run already started keeps the words it froze/, 'a hired agent: a run keeps what it froze');
-  assert.match(hired, /wherever it is hired/);
+  assert.match(hired, /data-custom-frozen[^>]*>Started runs keep their words/, 'a hired agent: a run keeps what it froze');
+  assert.match(hired, /Told to every[^]*writer[^]*after its instructions/);
   assert.doesNotMatch(hired, /data-custom-told|open session/);
   const hers = await routedWith(createElement(PolicyRules, { agent: 'nemia' }));
   assert.match(hers, /<section id="custom-instructions"/, 'her rules sit beside her custom instruction');
   assert.match(
     hers,
-    /data-custom-told[^>]*>Her open session is told a save or a clear at her keeper’s next beat, within seconds: no restart/,
+    /data-custom-told[^>]*>Her open session gets changes within seconds/,
   );
   assert.doesNotMatch(
     hers,
-    /data-custom-frozen|A run already started|wherever it is hired|runs started from now|next filed|keeps the words it was filed with/,
+    /data-custom-frozen|Started runs keep|Told to every/,
     'no run freezes her words',
   );
 });
@@ -2905,25 +2905,25 @@ test("each layer is drawn as the markdown it is: its source's line breaks joined
 
 test("at a gate, the step's policy is drawn open: its words, the skills it adds, its fence lines, and what was told before it — never the agent's words", () => {
   const html = policyMarkup(FENCED);
-  assert.match(html, /data-gate-policy[^]*data-layer="policy"[^]*The step&#x27;s policy[^]*Write the note\./);
+  assert.match(html, /data-gate-policy[^]*data-layer="policy"[^]*5\. Policy[^]*Write the note\./);
   assert.match(html, /data-skill="gamma"/);
   assert.doesNotMatch(html, /data-skill="alpha"/, "the agent's own skill is the agent's layer");
   assert.match(html, /data-fence="disallowedTools"/);
-  assert.match(html, /Told after writer&#x27;s instructions and your custom instructions; where they conflict, this wins\./);
+  assert.match(html, /Told after writer&#x27;s instructions and your custom instructions; wins where they conflict\./);
   assert.doesNotMatch(html, /You are the writer\.|Be terse\./, "the agent's words and the person's are in the fold, not here");
-  assert.match(policyMarkup({ ...LAYERS, custom: null }), /Told after writer&#x27;s instructions; where they conflict/);
+  assert.match(policyMarkup({ ...LAYERS, custom: null }), /Told after writer&#x27;s instructions; wins where they conflict/);
   assert.match(
     policyMarkup({ ...LAYERS, factory: 'Never push.' }),
-    /Told after writer&#x27;s instructions, your custom instructions and the factory&#x27;s rules; where they conflict, this wins\./,
+    /Told after writer&#x27;s instructions, your custom instructions and the factory&#x27;s rules; wins where they conflict\./,
   );
   assert.match(
     policyMarkup({ ...LAYERS, custom: null, factory: 'Never push.' }),
-    /Told after writer&#x27;s instructions and the factory&#x27;s rules; where they conflict/,
+    /Told after writer&#x27;s instructions and the factory&#x27;s rules; wins where they conflict/,
   );
   assert.doesNotMatch(policyMarkup({ ...LAYERS, factory: 'Never push.' }), /Never push\./, 'the rules are in the fold, not here');
   assert.match(
     policyMarkup({ ...LAYERS, policy: '', addedSkills: [], fence: [] }),
-    /No words of its own: writer&#x27;s instructions are all it was told/,
+    /None: only writer&#x27;s instructions\./,
   );
   assert.equal(
     policyMarkup({ ...LAYERS, agent: null, instructions: null, custom: null }),
@@ -3005,33 +3005,33 @@ test("a step with an agent is read by layer on the builder: its agent, the agent
   );
   assert.match(html, /<details[^>]*>[^]*Read them[^]*You are the writer\.[^]*<\/details>/, 'the instructions are folded');
   assert.equal(html.split('data-field="disallowedTools"').length - 1, 1, 'a policy key is drawn once: never again among the wiring keys');
-  assert.match(html, /May only tighten writer&#x27;s fence/);
-  assert.match(html, /Told after writer&#x27;s instructions and your custom instructions; where they conflict, these words win\./);
+  assert.match(html, /Only tightens writer&#x27;s fence/);
+  assert.match(html, /Told after writer&#x27;s instructions and your custom instructions; wins where they conflict\./);
 
   assert.doesNotMatch(html, /data-layer="factory"/, 'a listing that read no rules draws no layer for them');
   const ruled = await stepFormMarkup({ ...LAYERS, factory: 'Never push on a Friday.' });
   assert.match(ruled, /data-layer="custom"[^]*data-layer="factory"[^]*Never push on a Friday\.[^]*data-layer="policy"/);
   assert.match(
     ruled,
-    /Told after writer&#x27;s instructions, your custom instructions and the factory&#x27;s rules; where they conflict, these words win\./,
+    /Told after writer&#x27;s instructions, your custom instructions and the factory&#x27;s rules; wins where they conflict\./,
   );
 
   const uncustomised = await stepFormMarkup({ ...LAYERS, custom: null });
   assert.match(uncustomised, /data-layer="custom"[^]*None\. Write them on[^]*writer[^]*&#x27;s page\./);
-  assert.match(uncustomised, /Told after writer&#x27;s instructions; where they conflict/);
+  assert.match(uncustomised, /Told after writer&#x27;s instructions; wins where they conflict/);
 
   const unread = await stepFormMarkup({ ...LAYERS, agent: 'critic' });
   assert.match(unread, /data-agent-layers-unread[^>]*>Save to read writer&#x27;s instructions here\./);
   assert.match(
     unread,
-    /Told after writer&#x27;s instructions, and any custom instructions you wrote for it; where they conflict, these words win\./,
+    /Told after writer&#x27;s instructions, and any custom instructions you wrote for it; wins where they conflict\./,
     'unread, the note claims no custom instructions it has not read',
   );
   assert.doesNotMatch(unread, /You are the writer\.|data-layer="instructions"/, "another agent's words are never drawn as this one's");
 
   const agentless = await stepFormMarkup(null, null);
   assert.doesNotMatch(agentless, /data-layer|data-agent-note/);
-  assert.match(agentless, /What it is told/);
+  assert.match(agentless, />Instructions</);
 });
 
 /** A line of a trace in `status`, its icon, title and fact. */

@@ -264,7 +264,7 @@ export function Asks({ step, needs, ...data }: { step?: string; needs: string; '
 }
 
 /**
- * `Choose the recommended answers`, beside the fields: it chooses each recommended option and leaves every other question as it was.
+ * `Use recommended`, beside the fields: it chooses each recommended option and leaves every other question as it was.
  * Nothing where no question recommends one.
  */
 export function RecommendButton({
@@ -317,7 +317,7 @@ function ModeChoice({ name, step, mode, onMode }: { name: string; step: string; 
 }
 
 /**
- * A step's questions, answered by choosing: nothing is chosen until the person chooses, or presses `Choose the recommended answers`, which
+ * A step's questions, answered by choosing: nothing is chosen until the person chooses, or presses `Use recommended`, which
  * chooses each recommended option and leaves every other question as it was. `Answer and continue` waits until every question has a choice
  * or words, then asks for the try with the answers, a note beside them if one was written, as the CLI's `retry --message` would carry them
  * — the api checks them against what the step asks now, and its refusal is shown verbatim.

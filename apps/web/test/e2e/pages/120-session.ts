@@ -45,9 +45,9 @@ export default {
     }
 
     const brief = talk.locator('[data-session-brief]');
-    await expectVisible(brief.getByRole('button', { name: 'What it was told' }), 'the brief is a line, so the session’s words read first');
+    await expectVisible(brief.getByRole('button', { name: 'Told' }), 'the brief is a line, so the session’s words read first');
     await expectCount(talk.getByText('Give the board a look.'), 0, 'folded: the brief’s words are drawn nowhere');
-    await brief.getByRole('button', { name: 'What it was told' }).click();
+    await brief.getByRole('button', { name: 'Told' }).click();
     await expectVisible(talk.getByText('Give the board a look.'), 'opened, they are');
 
     await expectCount(

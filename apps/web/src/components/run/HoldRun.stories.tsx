@@ -32,7 +32,7 @@ export default meta;
 /** Asked, the runs still read. */
 export const Reading: StoryObj<typeof meta> = {
   play: async (context) => {
-    await saysReading('Reading the runs to wait on…')(context);
+    await saysReading('Reading runs…')(context);
   },
 };
 

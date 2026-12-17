@@ -69,7 +69,7 @@ export default {
       }
       await page.setViewportSize(size);
 
-      await asked.getByRole('button', { name: 'Choose the recommended answers' }).click();
+      await asked.getByRole('button', { name: 'Use recommended' }).click();
       await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
       const [approved] = await Promise.all([
         page.waitForResponse(

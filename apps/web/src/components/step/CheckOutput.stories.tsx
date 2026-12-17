@@ -189,7 +189,7 @@ export const NoneFiled: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('No check filed'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('No check yet.'));
     await expect(canvasElement.querySelector('[data-line]')).toBeNull();
   },
 };

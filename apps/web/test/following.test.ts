@@ -74,7 +74,7 @@ describe("followStep: how a step's following ends, in a step's words", () => {
     refused.stream.readyState = 2;
     refused.stream.dispatchEvent(new Event('error'));
     assert.equal(refused.now().live, false, 'the api refused to go on: the EventSource closes, and never opens again');
-    assert.match(refused.now().error!, /^The api refused to follow this conversation any further/);
+    assert.match(refused.now().error!, /^Stopped following/);
 
     const lost = followed();
     lost.stream.send('unreadable', { retrying: false });

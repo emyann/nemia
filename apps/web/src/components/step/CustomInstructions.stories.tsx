@@ -19,5 +19,5 @@ export default meta;
 
 /** The custom instructions still read. */
 export const Reading: StoryObj<typeof meta> = {
-  play: saysReading('Reading the custom instructions…'),
+  play: saysReading('Reading instructions…'),
 };

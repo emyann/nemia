@@ -197,7 +197,7 @@ export const EveryAction: StoryObj<typeof meta> = {
 
     await press('Prune its files…');
     const prune = await waitFor(() => body.getByRole('dialog', { name: `Prune ${OVER.id}` }));
-    await expect(within(prune).getByRole('radiogroup', { name: 'What to give back' })).toBeVisible();
+    await expect(within(prune).getByRole('radiogroup', { name: 'Free' })).toBeVisible();
     await userEvent.click(within(prune).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
 

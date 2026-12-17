@@ -26,7 +26,7 @@ async function expectPolicy(policy: Locator, where: string) {
     `and the deny its file adds, ${planner.deny}`,
   );
   await expectVisible(policy.getByText(`Tightens ${planner.name}'s fence:`), `named as a tightening of ${planner.name}'s fence`);
-  await expectVisible(policy.getByText(`Told after ${planner.name}'s instructions; where they conflict, this wins.`), 'after what');
+  await expectVisible(policy.getByText(`Told after ${planner.name}'s instructions; wins where they conflict.`), 'after what');
   await expectCount(policy.getByText(planner.instructions), 0, `and never ${planner.name}'s own words: they are in the Told fold`);
 }
 
@@ -50,7 +50,7 @@ export default {
     const retried = (r: { request: () => { method: () => string }; url: () => string }) =>
       r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, id, `/steps/${gated}/retry`);
     const gateOf = (p: Page) => p.locator(`section[aria-label="The gate of ${gated}"]`);
-    const wordsOf = (p: Page) => gateOf(p).getByRole('textbox', { name: `Words to approve ${gated} with, if any` });
+    const wordsOf = (p: Page) => gateOf(p).getByRole('textbox', { name: `Words to ${gated}` });
     const approveOf = (p: Page) => gateOf(p).getByRole('button', { name: 'Approve', exact: true });
 
     const banner = page.locator('section[aria-label="Asks of you"]');

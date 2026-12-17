@@ -79,7 +79,7 @@ describe("runClock and clockCounts: a card's and a row's clock, and what its hov
     assert.ok(clock.title.startsWith(`Started ${instantWhole(new Date(startedAt))}.`), clock.title);
     assert.match(clock.title, /^Started \d{1,2} Sep 2026, \d{1,2}:29:00 [AP]M\. /, 'the whole instant, to the second, with its year');
     assert.ok(
-      clock.title.endsWith(`Created ${instantWhole(new Date(createdAt))}, and waited 4h 29m before its first step was filed.`),
+      clock.title.endsWith(`Created ${instantWhole(new Date(createdAt))}; waited 4h 29m to start.`),
       clock.title,
     );
     assert.equal(waitedMs(going), (4 * 60 + 29) * 60_000);

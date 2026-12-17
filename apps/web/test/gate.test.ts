@@ -117,7 +117,7 @@ describe("gateOfSummary, readLink: the card's gate, what it approves and sends b
     const decide = { ...GATE_DECIDE, back: [] } as unknown as NonNullable<RunView['toDecide']>;
     const gate = gateOfSummary(summary({ toDecide: decide }))!;
     assert.equal(gateCardLine(gate), 'approve what plan handed on: it waits on no step to send back');
-    assert.equal(gateBrief(gate, []).sendingBack, 'There is nothing to send back: plan waits on no step.');
+    assert.equal(gateBrief(gate, []).sendingBack, null);
   });
   test('REFUSED: a run a person holds has no gate on its card, whether a to-decide or a step waiting at its gate names it — the package refuses the approval', () => {
     const holding = {
@@ -147,9 +147,9 @@ describe("gateOfStep, gateFacts, needWords: the inspector's gate, the facts unde
     const gate = gateOfStep(run, plan)!;
     assert.deepEqual(gate, { step: 'plan', back: ['plan'], onto: 'main' });
     const brief = gateBrief(gate, ['implement']);
-    assert.equal(brief.waits, 'plan has signed off and waits at its gate: nothing after it is filed until you approve what it handed on.');
-    assert.equal(brief.approving, "Approving files implement, handed plan's closeout and your words, if any.");
-    assert.equal(brief.sendingBack, 'Sending back asks plan for a new try, told your words; it waits at its gate again once it signs off.');
+    assert.equal(brief.waits, 'plan waits for your approval.');
+    assert.equal(brief.approving, 'Approve starts implement.');
+    assert.equal(brief.sendingBack, 'Send back retries plan, told your words.');
     assert.equal(gateOfStep({ ...run, waitingOnYou: [] }, plan), null, 'not waiting on you');
     assert.equal(gateOfStep({ ...run, cancelledAt: '2026-09-19T07:00:00.000Z' }, plan), null, 'called off');
     assert.equal(gateOfStep(run, { ...plan, approve: null }), null, 'no words: no gate offered');
@@ -273,7 +273,7 @@ describe("gateOfStep, gateFacts, needWords: the inspector's gate, the facts unde
       'a harness that said nothing about what for',
     );
     assert.equal(needWords({ step: 'held', kind: 'harness', waitingFor: null, lastLine: null }), 'held is blocked by the harness');
-    assert.equal(decideLine(['wf/r/implement']), 'decide its result: a branch ahead of the base that nothing merges');
-    assert.equal(decideLine(['a', 'b']), 'decide its result: 2 branches ahead of the base that nothing merges');
+    assert.equal(decideLine(['wf/r/implement']), 'decide its result: a branch not merged');
+    assert.equal(decideLine(['a', 'b']), 'decide its result: 2 branches not merged');
   });
 });

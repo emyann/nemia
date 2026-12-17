@@ -38,7 +38,7 @@ export default {
       fed(id, 'removed');
       const run = await visit(page, `/runs/${id}`, opened);
       const step = await visit(page, `/runs/${id}/steps/${ending}`, opened);
-      const said = new RegExp(`^Run ${id} is not in this store: removed, or never was\\. Runs lists the runs the store has\\.$`);
+      const said = new RegExp(`^No run named ${id}\\.$`);
       for (const [{ other }, where] of [
         [run, 'the run page'],
         [step, 'the step page'],

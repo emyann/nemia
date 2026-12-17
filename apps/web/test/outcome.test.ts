@@ -49,7 +49,7 @@ test("with no statement, the machine's reason says why — each reason the engin
   assert.deepEqual(outcomeOf({ closeout: null, unreadable: null, attempts: ended('harness', 'stopped') }, '-'), {
     by: 'machine',
     reason: 'stopped',
-    words: 'Its harness ended the session stopped, and it said nothing of how it went.',
+    words: 'Its harness ended it stopped, with no closeout.',
   });
 });
 
@@ -58,7 +58,7 @@ test("a statement that could not be read is the agent's, unreadable, and says wh
   const o = outcomeOf({ closeout: null, unreadable, attempts: ended('harness', 'succeeded') }, 'No closeout yet.');
   assert.deepEqual(o, {
     by: 'unreadable',
-    words: 'It gave a closing statement that could not be read (not an object). Here it is as it came.',
+    words: 'Its closeout did not read (not an object). Shown as it came.',
   });
   assert.equal(outcomeWord(o), 'unreadable');
   assert.equal(

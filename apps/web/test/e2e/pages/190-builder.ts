@@ -33,7 +33,7 @@ async function pasteSchema(builder: Locator, step: string, text: string) {
   const box = keys.getByRole('textbox', { name: 'The JSON Schema' });
   await expectVisible(box, `${step}'s output offers a box for the schema`);
   await box.fill(text);
-  const file = await keys.getByRole('textbox', { name: 'Written on save as' }).inputValue();
+  const file = await keys.getByRole('textbox', { name: 'Saved as' }).inputValue();
   if (file !== `${step}.schema.json`)
     throw new Refused(`a schema pasted for ${step} is written beside it as ${step}.schema.json — the form says ${file}`);
 }
@@ -43,7 +43,7 @@ async function addStep(builder: Locator, name: string, body: string) {
   await builder.getByRole('button', { name: 'Add a step' }).click();
   const form = builder.getByRole('form', { name: 'Add a step' });
   await form.getByRole('textbox', { name: 'Step name' }).fill(name);
-  await form.getByRole('textbox', { name: 'What it is told' }).fill(body);
+  await form.getByRole('textbox', { name: 'Instructions' }).fill(body);
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expectVisible(builder.locator(`.react-flow__node[data-id="${name}"]`), `the step added, ${name}, is a block on the canvas`);
 }
@@ -244,7 +244,7 @@ export default {
         "plan's form offers its sandbox: plan runs on codex, whose fence is Codex's sandbox",
       );
       await expectCount(keys.locator('[data-field="permissionMode"]'), 0, 'and no permission mode, which codex has not');
-      await keys.getByRole('textbox', { name: 'What it is told' }).fill('Write PLAN.md, briefly.');
+      await keys.getByRole('textbox', { name: 'Instructions' }).fill('Write PLAN.md, briefly.');
       fs.writeFileSync(planFile, byHand);
       const [answered] = await Promise.all([
         stale.waitForResponse(puts(yours.name), { timeout: WAIT_MS }),
@@ -280,7 +280,7 @@ export default {
         builder.locator('.react-flow__node[data-id="plan"] dd', { hasText: /^test -f PLAN\.md$/ }),
         "plan's block shows the check written by hand",
       );
-      const body = await builder.locator('[data-step-form="plan"]').getByRole('textbox', { name: 'What it is told' }).inputValue();
+      const body = await builder.locator('[data-step-form="plan"]').getByRole('textbox', { name: 'Instructions' }).inputValue();
       if (body !== 'Write PLAN.md.')
         throw new Refused(`plan's form reads the body on disk, and the change drawn is let go — it shows ${JSON.stringify(body)}`);
       await idle(stale);
@@ -323,7 +323,7 @@ export default {
         throw new Refused(`the note is the step's own words, not its agent's — it shows ${JSON.stringify(await note.inputValue())}`);
       await expectTexts(
         keys.locator('[data-agent-note]'),
-        [`Told after ${agent}'s instructions; where they conflict, these words win.`],
+        [`Told after ${agent}'s instructions; wins where they conflict.`],
         'and says whose instructions it is told after',
       );
       await expectLayers(keys, agent);
@@ -353,7 +353,7 @@ export default {
       await pickIn(crewed, picker, other);
       await expectTexts(
         keys.locator('[data-agent-note]'),
-        [`Told after ${other}'s instructions, and any custom instructions you wrote for it; where they conflict, these words win.`],
+        [`Told after ${other}'s instructions, and any custom instructions you wrote for it; wins where they conflict.`],
         `moved to ${other}, the note is told after ${other}'s`,
       );
       await expectTexts(
@@ -374,7 +374,7 @@ export default {
       await pickIn(crewed, picker, 'no agent');
       await expectCount(keys.locator('[data-agent-note]'), 0, 'with no agent, nothing is told before its body');
       await expectCount(keys.locator('[data-layer]'), 0, 'and it has no layers');
-      await expectVisible(keys.getByRole('textbox', { name: 'What it is told' }), 'and its body is all it is told');
+      await expectVisible(keys.getByRole('textbox', { name: 'Instructions' }), 'and its body is all it is told');
       await pickIn(crewed, picker, agent);
       const policy = keys.locator('[data-layer="policy"]');
       const skill = 'write-a-decision';
@@ -422,7 +422,7 @@ export default {
       await form.getByRole('textbox', { name: 'Workflow name' }).fill(name);
       await form.getByRole('textbox', { name: 'Description' }).fill(DESCRIBED);
       await form.getByRole('textbox', { name: 'First step' }).fill('plan');
-      await form.getByRole('textbox', { name: 'What it is told' }).fill(plan);
+      await form.getByRole('textbox', { name: 'Instructions' }).fill(plan);
       const make = form.getByRole('button', { name: 'Make it' });
       if (!(await make.isDisabled()))
         throw new Refused('the form makes nothing until a person chooses where the steps work: none is chosen');

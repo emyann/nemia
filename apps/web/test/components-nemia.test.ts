@@ -407,7 +407,7 @@ test("her chat draws a proposal she links as the page's own part, in her frame",
   assert.doesNotMatch(html, /data-proposal-diff/, 'her card draws no diff of its own');
   assert.match(
     html,
-    /<a [^>]*href="\/factories\/acme\/proposals\/nemia-ab12c"[^>]*>Read the whole diff</,
+    /<a [^>]*href="\/factories\/acme\/proposals\/nemia-ab12c"[^>]*>Full diff</,
     'it links the page that draws it whole',
   );
 });

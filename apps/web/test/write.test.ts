@@ -170,7 +170,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { id: 'r-1', pruned: true, lines: [], worktrees: [], artifacts: null, left: 2 });
     await assert.rejects(
       pruneRun('default', 'r-1', { artifacts: false, unmerged: false }),
-      unread('POST /api/namespaces/default/runs/r-1/prune', 'left', 'is 2, where the board reads array', 'before pruning it again.'),
+      unread('POST /api/namespaces/default/runs/r-1/prune', 'left', 'is 2, where the board reads array', 'Check its page first.'),
     );
     answering(t, { id: 'r-1', removed: 'yes', engine: null });
     const err = await rejection(removeRun('default', 'r-1'));
@@ -194,7 +194,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
   test("REFUSED: runs — a hold without the runs it waits on is unread; a refusal in the package's words", async (t) => {
     answering(t, { id: 'r-1', lifted: false, hold: { at: 'now' } });
     const bare = await rejection(putHold('default', 'r-1', ['a-1'], ''));
-    assert.ok(bare instanceof UnreadAnswer && bare.message.includes('before holding it again.'), String(bare));
+    assert.ok(bare instanceof UnreadAnswer && bare.message.includes('Check its page first.'), String(bare));
     answering(t, statusOf(409, 'r-1 waits on a-1, and a-1 already waits on r-1.'), 409);
     const refused = await rejection(putHold('default', 'r-1', ['a-1'], ''));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));

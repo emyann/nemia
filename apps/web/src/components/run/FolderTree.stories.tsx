@@ -133,7 +133,7 @@ export const PrunedAndUnserved: Story = {
   },
   play: async ({ canvasElement }) => {
     const tree = within(canvasElement);
-    await expect(tree.getByText(/by a prune of its files/)).toBeVisible();
+    await expect(tree.getByText(/pruned/)).toBeVisible();
     await expect(tree.getByText('RESPONSE.md')).toBeVisible();
   },
 };

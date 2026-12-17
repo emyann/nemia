@@ -1121,6 +1121,7 @@ const PINNED: Record<string, string[]> = {
     'clearScheduleAt',
     'createFactoryAt',
     'dropFactory',
+    'dropProposals',
     'factoriesNow',
     'factoryNamesAt',
     'factoryText',

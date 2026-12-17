@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expectVisible, idle, Refused } from '../checks.ts';
 import { worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredFactory, dropStoredProposals, store, storeFactory } from '../world.ts';
+import { dropStoredFactory, dropStoredProposals, numberedDefinitions, store, storeFactory } from '../world.ts';
 
 /** The factory the page files, made from a template, its workflow in its own tree. */
 const FACTORY = 'editor-tree';
@@ -32,6 +32,7 @@ export default {
     put(path.join(tree, 'workflows', OWN.name, 'WORKFLOW.md'), '---\ndescription: A workflow only this factory has.\n---\n');
     put(file, '---\nkind: step\nharness: claude\nmodel: sonnet\nplace: git\n---\nPlan the change.\n');
     storeFactory(FACTORY, `${JSON.stringify({ volumes: worked([path.join(store!, 'elsewhere')]), template: TEMPLATE }, null, 2)}\n`);
+    numberedDefinitions();
     try {
       await page.goto(new URL(`/factories/${FACTORY}/workflows/factory/${OWN.name}/${OWN.step}/edit`, page.url()).href, {
         waitUntil: 'load',

@@ -11,7 +11,6 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven } from '../../test/placed.ts';
-import { names } from '../../test/assessed.ts';
 import { startRun } from './start.verb.ts';
 import { startedFacts } from './commands.verb.ts';
 import type { Env } from '../config/config.store.ts';
@@ -105,19 +104,22 @@ describe('REFUSED before any file is written: a reserved key, a closed key and a
   beforeAll(() => {
     repo = aRepo();
   });
-  const rows: Record<string, [edit: string, facts: string[]]> = {
-    'a reserved key': ['reason=x', ['--label', 'reason']],
-    'a closed key': ['workflow=x', ['--label', 'workflow']],
-    'neither form': ['team', ['--label', '"team"', 'key=value']],
-  };
-  for (const [row, [edit, facts]] of Object.entries(rows))
+  const rows: Record<string, string> = { 'a reserved key': 'reason=x', 'a closed key': 'workflow=x', 'neither form': 'team' };
+  for (const [row, edit] of Object.entries(rows))
     test(row, async () => {
       const before = fs.existsSync(RUNS_DIR) ? fs.readdirSync(RUNS_DIR).sort() : [];
       await assert.rejects(
         runPlaced(startRun({ brief: 'refused', repo, workflowDir: folder(), labels: { edits: [edit] } })),
         (err: Error & { _tag?: string; exitCode?: number }) => {
           assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-          names(err.message, ...facts);
+          assert.deepEqual(
+            (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+              reason,
+              field,
+            ]),
+            [['FieldValueInvalid', 'payload.label']],
+            row,
+          );
           return true;
         },
       );
@@ -138,7 +140,13 @@ describe("a start's own --label is judged against its factory's label values; a 
       runPlaced(startRun({ brief: 'refused', repo, factory: 'lv', workflowDir: folder(), labels: { edits: ['work=store'] } })),
       (err: Error & { _tag?: string; exitCode?: number }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-        names(err.message, 'work=store', 'lv', 'feature');
+        assert.deepEqual(
+          (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+            reason,
+            field,
+          ]),
+          [['FieldValueInvalid', 'labels']],
+        );
         return true;
       },
     );

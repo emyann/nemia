@@ -15,7 +15,12 @@
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
  * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file,
  * so the pull request the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing
- * takes the branch from the checkout. It answers `{ "approved": [<paths>] }`.
+ * takes the branch from the checkout. It answers `{ "approved": <count>, "commit": <sha or null> }` (`answerOf`), never the paths,
+ * which its commit already holds: the runtime keeps 4096 bytes of an answer, and one cut there leaves the node unsigned.
+ *
+ * A try after one that committed the approval and then ended unsigned or failed (its push refused, say) runs the command no more,
+ * since the candidates it named are moved and the command would refuse them: where the branch holds a commit of exactly this
+ * approval and none of the named candidates is left (`approvedAt`), it pushes and answers that commit.
  *
  * Refuses, exit 78 (`PERSONS_EXIT`), a try of the step answers nothing for: a workspace with uncommitted changes, which the
  * command would commit as its own; and a closeout that is not there or not JSON.
@@ -24,6 +29,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PERSONS_EXIT, Refusal, git, run } from './exec.ts';
+
+/** The subject of the approval's commit, its body the named paths. */
+const SUBJECT = 'Approve the candidates review named';
 
 /**
  * The paths review named, from its closeout's text: each `candidate` of the top-level `approved`; none where it names none.
@@ -49,6 +57,50 @@ export function namedIn(text: string) {
 export const lineOf = (command: string, paths: readonly string[]) =>
   [command, ...paths.map((one) => `'${one.replaceAll("'", "'\\''")}'`)].join(' ');
 
+/**
+ * The body of the approval's commit: the named paths, a line each, or that none was named.
+ * @param paths The candidates review named.
+ */
+const bodyOf = (paths: readonly string[]) => paths.join('\n') || 'no candidate named';
+
+/**
+ * What the node answers in `WF_ANSWER`: how many candidates it approved and the commit that holds them, or null where it committed
+ * none. Its size does not grow with the count, so the runtime's cap on an answer never cuts it.
+ * @param paths The candidates review named.
+ * @param commit The approval's commit, or null where the command changed nothing.
+ */
+export const answerOf = (paths: readonly string[], commit: string | null) => `${JSON.stringify({ approved: paths.length, commit })}\n`;
+
+/**
+ * The commit of an approval of exactly `paths` that the branch already holds, where none of them is left in the workspace `at`: what a
+ * try after one that committed it and ended unsigned finds. Undefined where none was named, one is still there, or no commit matches.
+ * @param at The workspace.
+ * @param paths The candidates review named.
+ */
+function approvedAt(at: string, paths: readonly string[]) {
+  if (paths.length === 0 || paths.some((one) => fs.existsSync(path.join(at, one)))) return undefined;
+  const log = git('the approvals the branch holds', 'log', '--fixed-strings', `--grep=${SUBJECT}`, '--format=%H%x00%B%x01');
+  const wanted = `${SUBJECT}\n\n${bodyOf(paths)}`;
+  for (const entry of log.split('\x01')) {
+    const [sha, message] = entry.trim().split('\0');
+    if (sha && message?.trim() === wanted) return sha;
+  }
+  return undefined;
+}
+
+/**
+ * Push the branch where the node lands on GitHub, through `pull-request.ts branch` beside this file.
+ * @param github Whether the factory lands on GitHub.
+ */
+function pushed(github: boolean) {
+  if (!github) return;
+  const ran = run('node', [path.join(import.meta.dirname, 'pull-request.ts'), 'branch']);
+  if (ran.status !== 0)
+    throw new Refusal(`pull-request.ts branch refused the push: ${ran.err || ran.out}`, {
+      cause: ran.status === PERSONS_EXIT ? PERSONS_EXIT : undefined,
+    });
+}
+
 function main(argv: string[]) {
   const at = (flag: string) => argv[argv.indexOf(flag) + 1];
   const command = at('--command');
@@ -66,24 +118,29 @@ function main(argv: string[]) {
       'the workspace holds uncommitted changes, which the approval would commit as its own: commit or discard them, then `nemia retry`',
       { cause: PERSONS_EXIT },
     );
+  const already = approvedAt(process.cwd(), named);
+  if (already !== undefined) {
+    console.log(
+      `approve: the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} is already committed at ${already}: the command is not run again`,
+    );
+    pushed(github);
+    if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, answerOf(named, already));
+    return;
+  }
   const ran = spawnSync('sh', ['-c', lineOf(command, named)], { stdio: 'inherit' });
   if (ran.status !== 0)
     throw new Refusal(
       `the approve command exited ${ran.status ?? 'by a signal'}: read what it said above, name the candidates review approves, and \`nemia retry\``,
     );
+  let commit: string | null = null;
   if (git("the workspace's state", 'status', '--porcelain') !== '') {
     git('the change to stage', 'add', '-A');
-    git('the commit', 'commit', '-q', '-m', 'Approve the candidates review named', '-m', named.join('\n') || 'no candidate named');
-    console.log(`approve: committed the approval of ${named.length} candidate${named.length === 1 ? '' : 's'}`);
+    git('the commit', 'commit', '-q', '-m', SUBJECT, '-m', bodyOf(named));
+    commit = git('the commit made', 'rev-parse', 'HEAD');
+    console.log(`approve: committed the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} at ${commit}`);
   } else console.log('approve: the command changed nothing');
-  if (github) {
-    const pushed = run('node', [path.join(import.meta.dirname, 'pull-request.ts'), 'branch']);
-    if (pushed.status !== 0)
-      throw new Refusal(`pull-request.ts branch refused the push: ${pushed.err || pushed.out}`, {
-        cause: pushed.status === PERSONS_EXIT ? PERSONS_EXIT : undefined,
-      });
-  }
-  if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, `${JSON.stringify({ approved: named })}\n`);
+  pushed(github);
+  if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, answerOf(named, commit));
 }
 
 if (import.meta.main) {

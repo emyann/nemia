@@ -181,7 +181,7 @@ test("a repository run's briefs told no place's words print no command and no se
     assert.doesNotMatch(brief, /## Your workspace/, name);
   }
   assert.ok(composed['later.txt'].includes('against `abc123` you can see exactly what changed.'), composed['later.txt']);
-  assert.ok(composed['merge-textual.txt'].includes('at the commit their trial merge read, `def4567890`.'));
+  assert.ok(composed['merge-textual.txt'].includes('at the commit the trial merge read, `def4567890`.'));
   assert.ok(composed['merge-review.txt'].includes('- What the merge resolved, and what `main` changed'));
 });
 

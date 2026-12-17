@@ -77,7 +77,7 @@ export const TEAM_NAMES: Baseline = {
   'packages/agent-orchestrator/src/workflow/unallowed.test.ts': { count: 23, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/agent-fences.test.ts': { count: 3, ...TEAM_MOVES.teamTests },
   'packages/agent-orchestrator/test/factory-rules.test.ts': { count: 43, ...TEAM_MOVES.fixtures },
-  'packages/agent-orchestrator/test/factory-start.test.ts': { count: 109, ...TEAM_MOVES.fixtures },
+  'packages/agent-orchestrator/test/factory-start.test.ts': { count: 91, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/fixtures/former-frontmatter/build-implement.md': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/fixtures/former-frontmatter/build-land.md': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/fixtures/former-frontmatter/quick-implement.md': { count: 1, ...TEAM_MOVES.fixtures },

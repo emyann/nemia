@@ -1,12 +1,13 @@
 /**
- * What `land.ts` does for one condition of one land step's try, decided from what it read: the condition `turn`, the landing's one slot
+ * What `land.ts` and `ci-watch.ts` do for one condition of one land step's try, decided from what it read: the condition `turn`, the
+ * landing's one slot
  * (`turnWrite`; where the base has a merge queue only a run that changes a derived path takes it), and the condition `landed`: on GitHub
  * the run's pull request added to the base's merge queue where it has one, and merged by the program where it has none (`landWrite`),
  * and with no remote the run's result merged in the repository's own checkout (`localWrite`). Pure, reading no process and calling
  * nothing; the laws are proved by `contracts/land-write.contract.ts`, beside the template. It imports only that contract's types, by a
  * whole `import type`, which the run's type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
  */
-import type { LandRead, LandWrite, LocalWrite, TurnWrite } from '../../contracts/land-write.contract.ts';
+import type { LandRead, LandWrite, LocalWrite, SendBackWrite, TurnWrite } from '../../contracts/land-write.contract.ts';
 
 export type {
   Checkout,
@@ -18,6 +19,8 @@ export type {
   Mergeable,
   Pull,
   Queue,
+  SendBackAct,
+  SendBackRead,
   TurnAct,
   TurnRead,
 } from '../../contracts/land-write.contract.ts';
@@ -74,3 +77,12 @@ export const localWrite: LocalWrite = (r) => {
   if (r.onBase) return 'pass';
   return r.checkout === 'ready' ? 'merge' : 'wait';
 };
+
+/** The most times a run is sent back to its implementer for a conflict at its landing: its next conflict waits on a person. */
+export const SEND_BACKS = 2;
+
+/**
+ * Whether a refusal of the landing goes back to the implementer or waits on a person.
+ * @param r Whether the refusal is a content conflict with the base, and how many times the run was sent back for one already.
+ */
+export const sendBackWrite: SendBackWrite = (r) => (r.conflict && r.sent < SEND_BACKS ? 'send' : 'refuse');

@@ -71,7 +71,7 @@ const nameRefusal = (at: string, volumes: readonly Volume[], asked: unknown) => 
   const stored = volumes.find((v) => path.resolve(v.path) === at)?.name;
   if (typeof asked !== 'string' || stored === undefined || asked === stored) return undefined;
   return new Invalid({
-    message: `a volume is named by its folder, and ${at} is stored as ${stored}, not ${asked}: give it the name ${stored}. Nothing was changed.`,
+    message: `a volume is named by its folder, and ${at} is stored as ${stored}, not ${asked}: set metadata.name to ${stored} in the file, and nemia apply it again. Nothing was changed.`,
     details: { kind: 'Volume', name: asked, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
   });
 };

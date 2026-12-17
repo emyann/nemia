@@ -132,7 +132,7 @@ function read<T>(config: Config.Config<T>, name: string, env: Env, refusal: (val
   const provider = ConfigProvider.fromEnvRecord({ ...env }, { preserveEmptyStrings: keepEmpty });
   const parsed = Effect.runSync(Effect.result(config.parse(provider)));
   if (Result.isSuccess(parsed)) return parsed.success;
-  throw new Invalid({ message: refusal(env[name] ?? '') });
+  throw new Invalid({ message: refusal(env[name] ?? ''), details: { causes: [{ reason: 'FieldValueInvalid', field: `env.${name}` }] } });
 }
 
 /**
@@ -283,6 +283,7 @@ export const memoryRequest = (env: Env) => {
   if (asked !== undefined && held !== undefined && asked > held)
     throw new Invalid({
       message: `WF_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a session cannot ask more than it may hold. Lower WF_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_MEMORY_REQUEST=2560Mi), or raise WF_MEMORY_LIMIT.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_MEMORY_REQUEST' }] },
     });
   return value;
 };
@@ -309,6 +310,7 @@ export const checkMemoryRequest = (env: Env) => {
   if (asked !== undefined && held !== undefined && asked > held)
     throw new Invalid({
       message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=3072Mi), or raise WF_MEMORY_LIMIT.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_CHECK_MEMORY_REQUEST' }] },
     });
   return value;
 };
@@ -374,6 +376,7 @@ export const folderRoots = (env: Env) => {
   if (roots.every((root) => path.isAbsolute(root))) return roots.map((root) => path.resolve(root));
   throw new Invalid({
     message: `WF_FOLDER_ROOTS=${value} holds a path that is not absolute. It is the folders the board's folder field lists folder names under, separated by ${path.delimiter}: WF_FOLDER_ROOTS=/srv/code${path.delimiter}/home/me — or unset, for the home of the user the daemon runs as.`,
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_FOLDER_ROOTS' }] },
   });
 };
 
@@ -417,6 +420,7 @@ export const servedNames = (env: Env) => {
   if (names.every((name) => SERVED_NAME.test(name))) return names.map((name) => name.toLowerCase().replace(/\.$/, ''));
   throw new Invalid({
     message: `WF_SERVED_NAMES=${value} is not a list of names this store is reached at. Give each host as a browser's address bar names it, with no scheme, port or wildcard, separated by commas: WF_SERVED_NAMES=nemia.example.ts.net — or unset it, for none besides the loopback and NEMIA_BIND.`,
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_SERVED_NAMES' }] },
   });
 };
 
@@ -568,5 +572,11 @@ export class StoreConfig extends Context.Service<StoreConfig, Settings>()('orche
  */
 export const setting = <K extends keyof Settings>(key: K) =>
   Effect.flatMap(StoreConfig, (config) =>
-    Effect.try({ try: () => config[key], catch: (error) => (error instanceof Invalid ? error : new Invalid({ message: String(error) })) }),
+    Effect.try({
+      try: () => config[key],
+      catch: (error) =>
+        error instanceof Invalid
+          ? error
+          : new Invalid({ message: String(error), details: { causes: [{ reason: 'FieldValueInvalid', field: 'env' }] } }),
+    }),
   );

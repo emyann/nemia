@@ -236,15 +236,16 @@ test('a digest is due once its minutes have passed since its first line, and nev
 test("REFUSED: a subscription whose name is no file name, a selector the feed's grammar refuses, or minutes not above zero", () => {
   assert.equal(subscribeRefusalOf({ name: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60 }), undefined);
   for (const name of ['', '../x', 'a b', 'x.state', '-x'])
-    assert.match(subscribeRefusalOf({ name, selectors: [] }) ?? '', /is no subscription's name/, JSON.stringify(name));
-  assert.match(subscribeRefusalOf({ name: 'n', selectors: ['waits=person', 'message=boom'] }) ?? '', /\bmessage\b.*-l <key>=<value>/);
-  assert.match(subscribeRefusalOf({ name: 'n', selectors: [' '] }) ?? '', /is no selector: it holds no clause/);
+    assert.equal(subscribeRefusalOf({ name, selectors: [] })?.field, 'metadata.name', JSON.stringify(name));
+  assert.equal(subscribeRefusalOf({ name: 'n', selectors: ['waits=person', 'message=boom'] })?.field, 'payload.selectors');
+  assert.equal(subscribeRefusalOf({ name: 'n', selectors: [' '] })?.field, 'payload.selectors');
   for (const digestEvery of [0, -1, Number.NaN])
-    assert.match(
-      subscribeRefusalOf({ name: 'n', selectors: [...DEFAULT_SELECTORS], digestEvery }) ?? '',
-      /^--digest-every takes the minutes/,
+    assert.equal(
+      subscribeRefusalOf({ name: 'n', selectors: [...DEFAULT_SELECTORS], digestEvery })?.field,
+      'payload.digestEvery',
       String(digestEvery),
     );
+  assert.equal(subscribeRefusalOf({ name: 'n', selectors: [...DEFAULT_SELECTORS], agent: '../x' })?.field, 'payload.agent');
 });
 
 test('a silent watch bookmarks its cursor under --json and prints nothing of it in words', () => {

@@ -58,6 +58,7 @@ const FILE_IT = 'file it long-lived: AE_ROOT=$WF_ROOT/engine ae file, with resta
 const reservedRefusal = (name: string) =>
   name === NEMIA_SUBSCRIPTION
     ? new Conflict({
+        details: { kind: 'Subscription', name, causes: [{ reason: 'Reserved', field: 'metadata.name' }] },
         message: `the subscription ${name} is Nemia's own, put and taken away by her keeper: a RoleBinding naming the agent nemia in a factory gives it (nemia apply -f binding.yaml -n <factory>), and the last binding taken away takes it away.`,
       })
     : undefined;
@@ -82,15 +83,27 @@ const askedOf = (input: Partial<SubscribeInput>) => ({
  * The refusal of a task no subscription can tell: one never filed (`NotFound`), one not long-lived (`Invalid`), whose session ends with its
  * turn, or one settled (`Conflict`), which is told nothing more — or undefined.
  */
-function taskRefusal(task: string, state: TaskView['state']) {
+function taskRefusal(name: string, task: string, state: TaskView['state']) {
+  const on = (reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'SessionEnded') => ({
+    kind: 'Subscription' as const,
+    name,
+    causes: [{ reason, field: 'payload.task' }],
+  });
   if (!state.filedAt)
-    return new NotFound({ message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.` });
+    return new NotFound({
+      message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.`,
+      details: on('FieldValueNotFound'),
+    });
   if (state.restartPolicy !== 'Always')
     return new Invalid({
       message: `the task ${task} is not long-lived, so its session ends with its turn and is told nothing: ${FILE_IT}.`,
+      details: on('FieldValueInvalid'),
     });
   if (state.settled)
-    return new Conflict({ message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${FILE_IT}.` });
+    return new Conflict({
+      message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${FILE_IT}.`,
+      details: on('SessionEnded'),
+    });
   return undefined;
 }
 
@@ -101,12 +114,18 @@ function taskRefusal(task: string, state: TaskView['state']) {
 const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   const wanted = askedOf(input);
   const wrong = subscribeRefusalOf(wanted);
-  if (wrong !== undefined) return yield* Effect.fail(new Invalid({ message: wrong }));
+  if (wrong !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: wrong.message,
+        details: { kind: 'Subscription', name: wanted.name, causes: [{ reason: 'FieldValueInvalid', field: wrong.field }] },
+      }),
+    );
   const { name, task, selectors, digestEvery, agent } = wanted;
   const reserved = reservedRefusal(name);
   if (reserved) return yield* Effect.fail(reserved);
   const e = yield* EngineService;
-  const refused = taskRefusal(task, (yield* asked('view', e.view(task))).state);
+  const refused = taskRefusal(name, task, (yield* asked('view', e.view(task))).state);
   if (refused) return yield* Effect.fail(refused);
   const subscription: Subscription = {
     task,
@@ -136,7 +155,13 @@ export const UNSUBSCRIBE: Handled<{ name: string }, UnsubscribeInput> = {
   handler: ({ name }) =>
     Effect.gen(function* () {
       const unnamed = subscriptionNameRefusal(name);
-      if (unnamed !== undefined) return yield* Effect.fail(new Invalid({ message: unnamed }));
+      if (unnamed !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: unnamed,
+            details: { kind: 'Subscription', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+          }),
+        );
       const reserved = reservedRefusal(name);
       if (reserved) return yield* Effect.fail(reserved);
       yield* (yield* SubscriptionDoor).subscriptions.drop(SubscriptionName.read(name));

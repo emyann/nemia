@@ -159,6 +159,8 @@ export {
   type GuardRefusal,
   RUNTIME_REFUSALS,
   type RuntimeRefusal,
+  DAEMON_REFUSALS,
+  type DaemonRefusal,
   CAUSE_CODES,
   type CauseCode,
   CONDITION_WRITE_REFUSALS,

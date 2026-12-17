@@ -448,7 +448,7 @@ test(
     );
     assert.equal(alive(pidIn(cwd, 'pid')), false, 'nothing runs while it waits');
 
-    fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ gate: 'go2' } satisfies Fake));
+    fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ gate: 'go2', exitOn: 'exit2' } satisfies Fake));
     await Effect.runPromise(engine.answer(id, 'the words'));
     await holds(t, () => phase('working'), 'the answer started turn 1');
     await holds(t, () => argvOf(cwd).length === 2, 'the fake codex run again');
@@ -482,6 +482,12 @@ test(
 
     await Effect.runPromise(engine.close(id));
     await holds(t, () => phase('succeeded'), 'closed and settled');
+    fs.writeFileSync(path.join(cwd, 'exit2'), '');
+    await holds(
+      t,
+      async () => (await list(client)).tasks.some((t) => t.id === nameFor(id, 2) && t.status!.state === TaskState.TASK_STATE_COMPLETED),
+      'Codex exited, and its harness lists turn 1 completed',
+    );
     assert.equal((await get(client, nameFor(id, 2))).status!.state, TaskState.TASK_STATE_COMPLETED, 'closed, nothing waits');
   },
 );

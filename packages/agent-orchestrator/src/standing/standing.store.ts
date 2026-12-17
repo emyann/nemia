@@ -67,12 +67,19 @@ export function readStanding(home: string) {
     throw err;
   }
   const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(parsed)) throw new Invalid({ message: `${standingFile(home)} is not JSON: ${REWRITTEN}` });
+  if (Option.isNone(parsed))
+    throw new Invalid({
+      message: `${standingFile(home)} is not JSON: ${REWRITTEN}`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: path.basename(standingFile(home)) }] },
+    });
   const json = parsed.value;
   const decoded = Schema.decodeUnknownResult(StandingFileSchema)(json);
   if (Result.isSuccess(decoded)) return decoded.success satisfies StandingFile | undefined as StandingFile | undefined;
   const { path: at, words } = firstRefusal(StandingFileSchema, json);
-  throw new Invalid({ message: `${standingFile(home)}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${REWRITTEN}` });
+  throw new Invalid({
+    message: `${standingFile(home)}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${REWRITTEN}`,
+    details: { causes: [{ reason: 'FieldValueInvalid', field: path.basename(standingFile(home)) }] },
+  });
 }
 
 /**

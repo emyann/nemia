@@ -69,10 +69,10 @@ export function StepForm({
   );
   const note = (
     <TextField
-      label={agent === null ? 'What it is told' : 'Its words'}
+      label={agent === null ? 'Instructions' : 'Its words'}
       multiline
       value={step.own ? step.own.body : step.body}
-      placeholder={agent === null ? undefined : `Nothing of its own: ${agent}'s instructions are all it is told.`}
+      placeholder={agent === null ? undefined : `None: only ${agent}'s instructions.`}
       onChange={(words) => update((all) => setBody(all, step.name, words))}
     />
   );
@@ -515,7 +515,7 @@ function SchemaInput({
         }}
       >
         <SelectItem id={UNSET} label={given ?? 'not set'} />
-        {stray !== null && <SelectItem id={stray} label={`${stray} — not in the folder`} />}
+        {stray !== null && <SelectItem id={stray} label={`${stray} (missing)`} />}
         {schemas.map((schema) => (
           <SelectItem key={schema} id={schema} label={schema} />
         ))}
@@ -524,7 +524,7 @@ function SchemaInput({
       {pasted && (
         <div className="space-y-2 border border-dashed border-outline p-2">
           <TextField
-            label="Written on save as"
+            label="Saved as"
             value={pasted.file}
             onChange={(file) => update((all) => setSchema(all, step.name, { ...pasted, file }))}
             inputClassName={MONO_INPUT}

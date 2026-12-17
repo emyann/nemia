@@ -1,5 +1,0 @@
-apps/web/src/components/step/Told.tsx#No words of its own: {}'s instructions are all it was told
-apps/web/src/components/step/Told.tsx#The files of the folder this step works in. The session reads them itself, wherever it works, and Nemia composes none of them.
-apps/web/src/components/step/Told.tsx#Told after {} ; where they conflict, this wins. Every layer is under “What it was told”.
-apps/web/src/components/step/Told.tsx#Where two of them say different things, the higher number wins, and the task is above them all.
-apps/web/src/components/step/Told.tsx#{} were frozen at the start of the run and given {} . {}

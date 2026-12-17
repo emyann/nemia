@@ -1,2 +1,0 @@
-apps/web/src/lib/cost.ts#; {} had no cost on {}, so it cost at least this
-apps/web/src/lib/cost.ts#What {} cost, as its harness priced each session: {} measured{}. A session still running is priced once it ends.

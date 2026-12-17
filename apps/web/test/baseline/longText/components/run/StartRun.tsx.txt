@@ -1,2 +1,0 @@
-apps/web/src/components/run/StartRun.tsx#Waits until it succeeds: nothing of it is filed until each has succeeded, and it is handed what each concluded.
-apps/web/src/components/run/StartRun.tsx#What to do: the brief each step is told, under “What was asked for”.

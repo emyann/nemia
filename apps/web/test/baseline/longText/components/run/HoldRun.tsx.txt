@@ -1,3 +1,0 @@
-apps/web/src/components/run/HoldRun.tsx#No other run of its repository may still land: it is held until you lift it.
-apps/web/src/components/run/HoldRun.tsx#Nothing more of it is filed, and nothing is asked of you, until every run ticked has succeeded or been released, or, with none ticked, until you lift the hold. What runs now finishes.
-apps/web/src/components/run/HoldRun.tsx#Reading the runs to wait on…

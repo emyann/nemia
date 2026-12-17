@@ -29,13 +29,13 @@ export function KindsBehind({ run }: { run: RunDetail }) {
         className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-outline px-3 py-2 text-on-surface"
       >
         <p className="text-on-surface-variant">
-          The files have moved past what this run resolved.{' '}
+          Newer files exist.{' '}
           {run.refresh && (
             <Body size="medium" component="span" className="font-mono">
               {run.refresh}
             </Body>
           )}{' '}
-          takes the new revisions for every filing after it.
+          takes them for later steps.
         </p>
         <ul className="flex flex-wrap items-center gap-1.5">
           {kinds.map((k) => (

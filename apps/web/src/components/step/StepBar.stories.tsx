@@ -138,7 +138,7 @@ export const TheCard: StoryObj<typeof meta> = {
       await pick(canvasElement, 'Open conversation');
       await canvas.findByText('The panel is the step’s card now.');
       await waitFor(() => expect(canvas.getByText('Followed as it runs.')).toBeVisible());
-      await userEvent.click(canvas.getByRole('button', { name: 'Back to the step' }));
+      await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     });
     await expect(canvasElement.querySelector('[data-step-part="L"]'), 'Back shows the card again').not.toBeNull();
     await expect(streams, 'its stream was opened while it showed, and Back left none open').toEqual({ opened: 1, open: 0 });
@@ -159,7 +159,7 @@ export const ItsConversation: StoryObj<typeof meta> = {
     const canvas = within(canvasElement);
     await pick(canvasElement, 'Open conversation');
     await canvas.findByText('The panel is the step’s card now.');
-    await expect(canvas.getByRole('button', { name: 'Back to the step' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Open the session' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-step-part]'), "in the card's place").toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));

@@ -287,7 +287,7 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
   };
   return (
     <div data-after-sheet className="space-y-4">
-      <Body size="small">It runs once each of these is done. Cards in the inbox only; a card cannot run after itself.</Body>
+      <Body size="small">Runs once each is done.</Body>
       <CutComboBox
         label="Run it after"
         text={text}
@@ -388,7 +388,7 @@ function ChainSheet({
   });
   return (
     <div data-chain-sheet className="space-y-4">
-      <Body size="small">Each card chosen runs once the cards before it are done. Cards that others wait on cannot be left out.</Body>
+      <Body size="small">Each runs after the one before; awaited cards stay.</Body>
       <ul aria-label="Cards of the chain" className="space-y-1">
         {open.map((card) => (
           <li key={card.name}>

@@ -126,7 +126,7 @@ export const NothingWaits: Story = {
     await expect(chipsOf(page)).toEqual({ waiting: '0 quiet', 'in-flight': '3 alive', finished: '123 rest' });
     const waiting = within(page.querySelector<HTMLElement>('[data-section="waiting"]')!);
     await expect(waiting.getByText('Nothing waits on you.')).toBeVisible();
-    await expect(waiting.getByRole('button', { name: 'Waiting in every factory ›' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(waiting.getByRole('button', { name: 'All factories ›' })).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(tonesOf(page, 'in-flight')).toEqual({ lgll: 'alive', '649a': 'waits', '5zt1': 'waits' }));
     await expect(headsOf(page, 'Runs in flight')).toEqual(['RUN', 'NOW']);
     await expect(headsOf(page, 'Finished runs')).toEqual(['RUN', 'FINISHED', 'CLOCK', 'COST', 'OUTCOME']);

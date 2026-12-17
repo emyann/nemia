@@ -21,7 +21,7 @@ export const CLOSED_LABEL_KEYS: readonly string[] = ['factory', 'workflow'];
  * @param overwrite Whether a label the run has may take another value; false refuses it.
  */
 export const labelRun = (namespace: string, id: string, edits: readonly string[], overwrite = false) =>
-  runs.labels(namespace, id, { labels: edits, overwrite }, 'The labels may be set: read the run again before sending it again.');
+  runs.labels(namespace, id, { labels: edits, overwrite }, 'The labels may be set. Read the run again first.');
 
 /**
  * Edits `card`'s labels by `edits`, as the CLI's label verb for a card does: the Card's `labels` verb, in the card's namespace.

@@ -1,3 +1,0 @@
-apps/web/src/components/step/StepHire.tsx#A new agent for {} workflow is added through a card on the
-apps/web/src/components/step/StepHire.tsx#Hire into this step in {}
-apps/web/src/components/step/StepHire.tsx#{} , so there is no agent to hire into this step in {} .

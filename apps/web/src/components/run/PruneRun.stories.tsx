@@ -33,7 +33,7 @@ export default meta;
 export const Reading: StoryObj<typeof meta> = {
   tags: ['network'],
   play: async (context) => {
-    await saysReading('Reading whether it was merged…')(context);
+    await saysReading('Reading merge state…')(context);
   },
 };
 

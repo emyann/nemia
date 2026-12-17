@@ -117,7 +117,7 @@ function Chip({ artifact, step, size }: { artifact: StepArtifact; step: string |
     return (
       <span data-artifact="pruned">
         <span className="font-mono text-on-surface-variant">{fileKey(artifact)}</span>
-        <span className="text-on-surface-variant"> — its files were removed at {when(artifact.prunedAt)}, by a prune of its files</span>
+        <span className="text-on-surface-variant"> — pruned {when(artifact.prunedAt)}</span>
       </span>
     );
   }

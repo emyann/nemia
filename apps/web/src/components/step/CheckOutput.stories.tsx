@@ -142,7 +142,7 @@ export const Stderr: Story = {
 export const Running: Story = {
   parameters: { msw: [http.get(OUTPUT, ({ request }) => answered(new URL(request.url), { running: true }))] },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('still runs'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('Still running'));
   },
 };
 
@@ -167,7 +167,7 @@ export const Partial: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('end of its log'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent("log's end"));
   },
 };
 
@@ -189,7 +189,7 @@ export const NoneFiled: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('No check filed'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('No check yet.'));
     await expect(canvasElement.querySelector('[data-line]')).toBeNull();
   },
 };

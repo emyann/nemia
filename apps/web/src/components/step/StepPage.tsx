@@ -60,7 +60,7 @@ function SessionRead({ runId, name }: { runId: string; name: string }) {
       <div className="space-y-3 p-4">
         <RunTrail runId={run.id} name={titleOf(run)} step={name} />
         <p className="text-body-medium text-failure">
-          Run {run.id} has no step '{name}'. Its page lists the steps it has.
+          No step '{name}' in run {run.id}.
         </p>
       </div>
     );
@@ -150,22 +150,11 @@ function Session({ run, step }: { run: RunDetail; step: Step }) {
  * empty shell carries (`SessionQuiet`); while it is still being read, the shape of its turns (`SessionReading`).
  */
 export function SessionBody({ step, following, turns }: { step: Step; following: Following; turns: Turn[] }) {
-  if (!step.taskId)
-    return (
-      <SessionQuiet
-        words={runsNoSession(step) ? 'It runs no session, so there is none to show.' : 'Not filed yet, so there is no session to show.'}
-      />
-    );
-  if (!sessionToRead(step)) return <SessionQuiet words="No session of it has started yet, so there is no conversation to show." />;
+  if (!step.taskId) return <SessionQuiet words={runsNoSession(step) ? 'No session.' : 'Not filed yet.'} />;
+  if (!sessionToRead(step)) return <SessionQuiet words="No session yet." />;
   if (following.loading) return <SessionReading words="Reading the conversation…" />;
   if (turns.length || following.partial)
     return <SessionTalk who={step.name} turns={turns} live={following.live} writing={following.partial?.text ?? null} />;
   if (following.error !== null) return null;
-  return (
-    <SessionQuiet
-      words={
-        following.live ? 'Nothing said yet. The page follows the session as it goes.' : 'Its session said nothing the engine can read.'
-      }
-    />
-  );
+  return <SessionQuiet words={following.live ? 'Nothing said yet.' : 'Its session said nothing the engine can read.'} />;
 }

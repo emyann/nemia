@@ -61,30 +61,30 @@ const ROWS: Record<WaitKind, { row: RunView; says: string; opens: string }> = {
   answer: { row: landing('succeeded · BLOCKED'), says: 'Land stopped and needs your word to go on.', opens: 'Read the question' },
   check: {
     row: landing('failed ✗ check (exit 1)'),
-    says: 'Land failed its check. Try it again or call the run off.',
+    says: 'Land failed its check.',
     opens: 'Read the check',
   },
   unfinished: {
     row: landing('failed ✗ check (unfinished)'),
-    says: "Land's check did not finish, so nothing judged its work. Run the check again.",
+    says: "Land's check did not finish. Run it again.",
     opens: 'Read the check',
   },
   unsigned: { row: landing('unsigned'), says: 'Land ended without signing its work. Try it again.', opens: 'Open the run' },
   denied: { row: landing('denied'), says: 'Land was refused a tool it called. Try it again.', opens: 'Open the run' },
-  rounds: { row: landing('rounds exhausted'), says: 'Land is out of rounds. Give it another or decide its result.', opens: 'Open the run' },
+  rounds: { row: landing('rounds exhausted'), says: 'Land is out of rounds.', opens: 'Open the run' },
   budget: {
     row: landing('over budget $4.25 of $3'),
-    says: 'Land is past its budget. Say whether it may spend more.',
+    says: 'Land is past its budget.',
     opens: 'Open the run',
   },
   hold: {
     row: summary([['design', 'waiting']], { moving: false, holding }),
-    says: 'It is held until a run that never succeeds on its own: lift the hold, or release it.',
+    says: 'Held until a run succeeds. Lift or release it.',
     opens: 'Open the run',
   },
   after: {
     row: summary([['design', 'waiting on r-0 (cancelled)']], { moving: false, waiting }),
-    says: 'It waits on a run that will not finish without you.',
+    says: 'Waits on a run that needs you.',
     opens: 'Open the run',
   },
 };

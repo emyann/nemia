@@ -31,7 +31,7 @@ export default {
     const said = (r: { request: () => { method: () => string }; url: () => string }) =>
       r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, SAYING.run, `/steps/${SAYING.step}/say`);
     const boxOf = (p: Page) => p.locator(`section[aria-label="Say something to ${SAYING.step}"]`);
-    const fieldOf = (p: Page) => boxOf(p).getByRole('textbox', { name: `What to say to ${SAYING.step}'s session` });
+    const fieldOf = (p: Page) => boxOf(p).getByRole('textbox', { name: 'Message' });
     const sendOf = (p: Page) => boxOf(p).getByRole('button', { name: 'Send' });
     try {
       const top = page.locator('header[aria-label="The step"]');

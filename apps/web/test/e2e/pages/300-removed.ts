@@ -44,9 +44,7 @@ export default {
       awayAsks = storedAsks(id);
       dropStoredRecord(id);
       fed(id, 'removed');
-      const said = new RegExp(
-        `^${LANDED.title} is no longer in this store: it was removed while this page was open\\. Runs lists the runs the store has\\.$`,
-      );
+      const said = new RegExp(`^${LANDED.title} was removed\\.$`);
       for (const [{ other }, where] of [
         [run, 'the run page'],
         [step, 'the step page'],

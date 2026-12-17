@@ -58,7 +58,7 @@ export default {
       await expectOnScreen(unhired, 'in the window, though Create was pressed at the foot of the form');
       if (!(await unhired.textContent())?.includes(sentence))
         throw new Refused(`and why, in the package's words — it says ${JSON.stringify(await unhired.textContent())}`);
-      await expectVisible(unhired.getByRole('link', { name: 'Back to the step' }), 'with the way back to the step');
+      await expectVisible(unhired.getByRole('link', { name: 'Back' }), 'with the way back to the step');
       const at = new URL(refused.url());
       if (at.pathname !== '/agents/new') throw new Refused(`the person stays on the creator — the page went to ${at.pathname}`);
       if (!fs.existsSync(madeFile)) throw new Refused(`the agent is created all the same — ${madeFile} is not there`);

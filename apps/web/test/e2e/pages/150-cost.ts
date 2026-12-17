@@ -170,9 +170,9 @@ export default {
     const amountOf = (row: Locator, name: string) =>
       row.getByRole('textbox', { name: new RegExp(`^The cap to raise ${name} to, in dollars`) });
     for (const [name, startsAt, button] of [
-      [over.step, over.startsAt, 'Raise the budget and try again'],
-      [held.step, held.startsAt, 'Raise the budget and go round again'],
-      [askingStep.step, askingStep.startsAt, 'Raise the budget and answer'],
+      [over.step, over.startsAt, 'Raise budget'],
+      [held.step, held.startsAt, 'Raise budget'],
+      [askingStep.step, askingStep.startsAt, 'Raise and answer'],
     ] as const) {
       const row = raiseRow(page, name);
       await expectVisible(amountOf(row, name), `a box for the cap to raise ${name} to`);
@@ -202,12 +202,12 @@ export default {
     );
     const answerBox = answering.getByRole('textbox', { name: `Your answer to ${askingStep.step}` });
     await expectVisible(answerBox, `an answer box for ${askingStep.step}, which asks, beside its raise`);
-    const raiseAndAnswer = answering.getByRole('button', { name: 'Raise the budget and answer' });
+    const raiseAndAnswer = answering.getByRole('button', { name: 'Raise and answer' });
     if (await raiseAndAnswer.isEnabled())
-      throw new Refused(`Raise the budget and answer is disabled while there is no answer — it was enabled with none`);
+      throw new Refused(`Raise and answer is disabled while there is no answer — it was enabled with none`);
     await answerBox.fill('Warm ones.');
     if (!(await raiseAndAnswer.isEnabled()))
-      throw new Refused('Raise the budget and answer is enabled once an answer is written — it stayed disabled');
+      throw new Refused('Raise and answer is enabled once an answer is written — it stayed disabled');
     await answerBox.fill('');
     await expectCount(raiseRow(page, held.step).getByRole('radio'), 0, 'a round has no mode to choose');
     await expectCount(
@@ -237,7 +237,7 @@ export default {
       await box.fill(String(COSTLY.refused));
       const [answered] = await Promise.all([
         refused.waitForResponse(retried, { timeout: WAIT_MS }),
-        row.getByRole('button', { name: 'Raise the budget and try again' }).click(),
+        row.getByRole('button', { name: 'Raise budget' }).click(),
       ]);
       const sent = answered.request().postDataJSON() as { mode?: unknown; budget?: unknown } | null;
       if (sent?.mode !== 'continue' || sent.budget !== COSTLY.refused) {

@@ -6,7 +6,7 @@ import { useRunNamespace } from '@/lib/runNamespace';
 import { Pending } from '@/components/look';
 
 /** What a lift does, said before the second press: the package's `unhold`, as the CLI's `hold <run> --off` runs it. */
-const LIFTS = 'It goes on at the next tick, and what its steps asked while it was held is asked again.';
+const LIFTS = 'Goes on next tick; held asks are asked again.';
 
 /**
  * The lift, through the api (`DELETE /api/namespaces/:namespace/runs/:id/hold`), in `namespace` where the caller holds it, else the run's

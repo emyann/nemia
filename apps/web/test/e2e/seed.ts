@@ -596,7 +596,7 @@ export const DIAMOND = {
     bottom: 'waiting on the-other-side-runs-e2e6',
     orphan: 'waiting on called-off-e2e8 (cancelled)',
     /** What `running`'s card says on hover of the minute it waited, created and nothing filed, before its step was: not time at work. */
-    running: 'waited 1m 00s before its first step was filed',
+    running: 'waited 1m 00s to start',
   },
   /**
    * What `running`'s session runs on, as its attempt recorded it: an image under the store's `releases/<tag>/`, and Claude Code's

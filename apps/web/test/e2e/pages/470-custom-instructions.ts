@@ -120,7 +120,7 @@ export default {
     const panel = page.locator('section[data-custom-instructions]');
     try {
       await expectVisible(
-        panel.locator('[data-custom-frozen]', { hasText: 'A run already started keeps the words it froze' }),
+        panel.locator('[data-custom-frozen]', { hasText: 'Started runs keep their words' }),
         'the panel says a run already started keeps the words it froze',
       );
       await expectVisible(panel.locator('[data-custom-file]', { hasText: `${file} — none yet` }), 'and where they would be, none yet');

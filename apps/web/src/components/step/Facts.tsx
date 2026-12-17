@@ -78,10 +78,10 @@ function FactWords({ runId, fact }: { runId: string; fact: GateFact }) {
 export function TrialMerges({ runId, collisions }: { runId: string; collisions: Collisions }) {
   return (
     <section aria-label="Trial merges" className="space-y-1">
-      <Label size="medium" component="h3" colorRole="on-surface-variant">
-        Trial merges, as git says them now: onto {collisions.onto}, and onto each run in flight on it
+      <Label size="medium" component="h3" colorRole="on-surface-variant" title="And onto each run in flight on it.">
+        Trial merges onto {collisions.onto}
       </Label>
-      <FactList runId={runId} facts={collisionFacts(collisions)} label="What the trial merges say" />
+      <FactList runId={runId} facts={collisionFacts(collisions)} label="Merges" />
     </section>
   );
 }
@@ -269,13 +269,7 @@ function modeRow(workflow: string | null, filed: StepFiledView | null) {
   const asFiled = filed && filedFence(filed.fence, workflow);
   if (!filed || !runs) return ranWith(workflow, filed, (f) => filedFence(f.fence, workflow));
   if (runs.by === 'harness') {
-    return (
-      <Marked
-        value={runs.mode}
-        mark="by harness"
-        title={`Its harness ran it in ${runs.mode}, though it was filed with ${filed.fence ?? 'none'}.`}
-      />
-    );
+    return <Marked value={runs.mode} mark="by harness" title={`Ran in ${runs.mode}; filed with ${filed.fence ?? 'none'}.`} />;
   }
   if (workflow === null) return <Marked value={runs.mode} mark="default" />;
   if (asFiled !== workflow) {
@@ -450,11 +444,10 @@ export function Read({ said, peak, rebuilt }: { said: string; peak: PeakMark; re
 }
 
 const PEAK_TITLE: Record<Exclude<PeakMark, null>, string> = {
-  cap: "It reached the step's context: cap: Claude Code compacted the conversation, a summary in place of what it read, or was about to.",
-  large: 'Its context passed 200k tokens on a step with no context: cap. Every response reads all of it.',
+  cap: 'Hit its context: cap; the conversation was compacted.',
+  large: 'Over 200k context, no cap.',
 };
-const REBUILT_TITLE =
-  'A resumed session should read its context from the cache. It wrote it again instead, at twenty times the price of a read: the cache was rebuilt.';
+const REBUILT_TITLE = 'Cache rebuilt: wrote its context again at 20× the price.';
 
 /**
  * The command a step is judged by, and of a step with several, its name, result, exit and how long it ran (`namedRows`); once it

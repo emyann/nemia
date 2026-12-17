@@ -76,9 +76,9 @@ export const CAUSE_WORDS = { memory: 'out of memory', unfinished: 'did not finis
 
 /** Whose failure a check's is, in one word, and what it means on hover: by the move the store says unblocks it. */
 export const CHECK_CAUSES = {
-  machine: { word: 'machine', meaning: 'The machine failed it, not the work: run the check again.' },
-  change: { word: 'change', meaning: 'The change failed it: try the step again, told what the check said.' },
-  person: { word: 'person', meaning: 'Only a person can mend it: do what its check says, then run the check again.' },
+  machine: { word: 'machine', meaning: 'The machine failed it. Run the check again.' },
+  change: { word: 'change', meaning: 'The change failed it. Try the step again.' },
+  person: { word: 'person', meaning: 'Only a person can fix it. Then rerun the check.' },
 } as const satisfies Record<FailedCheck['word'], { word: string; meaning: string }>;
 
 /** A count up to twelve in a word, capitalised; in digits past it. */
@@ -104,7 +104,7 @@ const APPROVE: WaitWords = {
 
 const BUDGET: WaitWords = {
   tag: () => 'past budget',
-  sentence: (wait) => `${named(wait.step)} is past its budget. Say whether it may spend more.`,
+  sentence: (wait) => `${named(wait.step)} is past its budget.`,
   open: opens,
 };
 
@@ -116,55 +116,52 @@ export const PERSON: Record<StepState, PersonWords> = {
   working: { rail: 'working', meaning: 'Its session is running.', ...NONE },
   paused: {
     rail: 'paused',
-    meaning: "Parked between two tool calls by the store's pause; resumes as the same try.",
+    meaning: 'Paused by the store; resumes as the same try.',
     ...NONE,
   },
   'asks-in-session': { rail: 'asking', meaning: 'Its session is asking a person a question.', ...NONE },
   checking: { rail: 'checking', meaning: 'It signed off, and the run is running its check.', ...NONE },
-  verified: { rail: 'verified', meaning: 'Its check passed: the command the run judges it by exited 0.', ...NONE },
-  unverified: { rail: 'done', meaning: 'It signed off and has no check, so only its own word says it worked.', ...NONE },
+  verified: { rail: 'verified', meaning: 'Its check passed.', ...NONE },
+  unverified: { rail: 'done', meaning: 'Signed off with no check.', ...NONE },
   blocked: {
     rail: GATE,
-    meaning: 'It signed off without finishing, and needs your word to go on.',
+    meaning: 'Stopped; needs your word to go on.',
     tag: (wait) => (wait.step ? `answer ${wait.step}` : 'answer'),
     sentence: (wait) => `${named(wait.step)} stopped and needs your word to go on.`,
     open: () => 'Read the question',
   },
   'awaiting-approval': {
     rail: GATE,
-    meaning: 'It signed off at its gate. Nothing after it starts until you approve it, or send it back with words for its next try.',
+    meaning: 'Waiting for your approval.',
     ...APPROVE,
   },
   exhausted: {
     rail: GATE,
-    meaning:
-      'The reviewer asked for another round after the last one its rounds allow. You decide: another round, or go on with what is there.',
+    meaning: 'Out of rounds. Another round, or go on?',
     tag: () => 'out of rounds',
-    sentence: (wait) => `${named(wait.step)} is out of rounds. Give it another or decide its result.`,
+    sentence: (wait) => `${named(wait.step)} is out of rounds.`,
     open: opens,
   },
   'over-budget': {
     rail: GATE,
-    meaning: 'Its tries have cost its budget or more. The run spends nothing more on it until you raise the cap on a try or a round.',
+    meaning: 'Past its budget. Raise the cap to go on.',
     ...BUDGET,
   },
   'budget-exhausted': {
     rail: GATE,
-    meaning: 'Its session was ended at its budget. Nothing more starts for it until you raise the cap on a try.',
+    meaning: 'Stopped at its budget. Raise the cap to go on.',
     ...BUDGET,
   },
   unsigned: {
     rail: 'retry',
-    meaning:
-      'The run did not take its closeout: it gave none, left out a field its output declares, or named a file the run does not have. Try it again.',
+    meaning: 'No closeout the run accepts. Try it again.',
     tag: () => 'try it again',
     sentence: (wait) => `${named(wait.step)} ended without signing its work. Try it again.`,
     open: opens,
   },
   denied: {
     rail: 'retry',
-    meaning:
-      "Its harness refused its try a call, and the step says denials fail. Nothing after it starts until you try it again; a new run's allowedTools: is where the call is let through.",
+    meaning: 'Refused a call. Allow it in a new run.',
     tag: () => 'tool refused',
     sentence: (wait) => `${named(wait.step)} was refused a tool it called. Try it again.`,
     open: opens,
@@ -172,31 +169,28 @@ export const PERSON: Record<StepState, PersonWords> = {
   failed: { rail: 'failed', meaning: 'Its session failed.', ...NONE },
   'failed-check': {
     rail: 'retry',
-    meaning:
-      'Its check failed: the command the run judges it by did not exit 0. Nothing after it starts until you try it again or run its check again.',
+    meaning: 'Its check failed. Try again, or rerun the check.',
     tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check failed'),
-    sentence: (wait) => `${named(wait.step)} failed its check. Try it again or call the run off.`,
+    sentence: (wait) => `${named(wait.step)} failed its check.`,
     open: () => 'Read the check',
   },
   waiting: { rail: 'pending', meaning: 'It has not started yet.', ...NONE },
   'waiting-for-slot': {
     rail: 'queued',
-    meaning:
-      'It has not started yet: the cap on runs in flight holds the run, and it starts once a run in flight settles, oldest held first.',
+    meaning: 'Queued until a run in flight ends.',
     ...NONE,
   },
   held: {
     rail: 'held',
-    meaning: 'A person holds the run, so nothing of it starts and nothing is asked of you until the hold lifts.',
+    meaning: 'A person holds the run.',
     ...NONE,
   },
   cancelled: { rail: 'cancelled', meaning: 'The run was called off.', ...NONE },
-  skipped: { rail: 'skipped', meaning: 'Its route was not taken, so it never runs: the run goes on without it.', ...NONE },
-  sent: { rail: 'sent', meaning: 'It filed its card for another workflow, and that run carries the work on.', ...NONE },
+  skipped: { rail: 'skipped', meaning: 'Its route was not taken.', ...NONE },
+  sent: { rail: 'sent', meaning: 'Filed a card; another run carries on.', ...NONE },
   unreadable: {
     rail: 'unreadable',
-    meaning:
-      "Its task's record holds an entry Nemia did not write, so the run is not judged and does not move on until the record reads again. The run says which entry.",
+    meaning: 'Its record holds an entry Nemia did not write.',
     ...NONE,
   },
   unknown: { rail: 'unknown', meaning: 'There is no record of its task.', ...NONE },
@@ -205,7 +199,7 @@ export const PERSON: Record<StepState, PersonWords> = {
 /** A step `waiting` whose check the store's pause holds: not to come, since it signed off, but held until the factories resume. */
 export const PAUSED: Pick<PersonWords, 'rail' | 'meaning'> = {
   rail: 'paused',
-  meaning: 'It signed off, and its check runs once the factories are resumed.',
+  meaning: 'Signed off; its check runs once resumed.',
 };
 
 /**
@@ -214,7 +208,7 @@ export const PAUSED: Pick<PersonWords, 'rail' | 'meaning'> = {
  */
 export const HELD_TO_COME: Pick<PersonWords, 'rail' | 'meaning'> = {
   rail: PERSON.waiting.rail,
-  meaning: 'It has not started yet: a person holds the run, and nothing of it starts until the hold lifts.',
+  meaning: 'Not started; the run is held.',
 };
 
 /**
@@ -259,13 +253,13 @@ export function verdictWords({ result, exit }: CheckVerdict) {
 export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished', WaitWords> = {
   hold: {
     tag: () => 'held',
-    sentence: () => 'It is held until a run that never succeeds on its own: lift the hold, or release it.',
+    sentence: () => 'Held until a run succeeds. Lift or release it.',
     open: opens,
   },
-  after: { tag: () => 'waits on a run', sentence: () => 'It waits on a run that will not finish without you.', open: opens },
+  after: { tag: () => 'waits on a run', sentence: () => 'Waits on a run that needs you.', open: opens },
   unfinished: {
     tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check unfinished'),
-    sentence: (wait) => `${named(wait.step)}'s check did not finish, so nothing judged its work. Run the check again.`,
+    sentence: (wait) => `${named(wait.step)}'s check did not finish. Run it again.`,
     open: () => 'Read the check',
   },
 };
@@ -323,7 +317,7 @@ export const ENDED: Record<RunOutcome, Ended> = {
   undecided: { word: 'undecided', title: 'Nobody has decided its result.', hue: 'yours' },
   pruned: {
     word: 'pruned',
-    title: 'It was pruned before it ended, so nothing more of it can run. Open it to see what it kept.',
+    title: 'Pruned before it ended.',
     hue: 'grey',
   },
 };
@@ -334,12 +328,12 @@ export const ENDED: Record<RunOutcome, Ended> = {
  * person, and `cancelled` for one called off (`ENDED`).
  */
 export const CARD_WORDS: Record<CardState, { word: string; title: string; hue: Hue }> = {
-  filed: { word: 'filed', title: 'Filed, and not started: Start it, or queue it to start on its own.', hue: 'grey' },
-  queued: { word: 'queued', title: 'Queued: it starts on its own when a run slot is free.', hue: 'grey' },
-  refused: { word: 'refused', title: 'Queued, and its start was refused: edit the card, or take it off the queue.', hue: 'failure' },
-  pending: { word: 'pending', title: 'Its run is started and waits its turn: nothing of it is at work yet.', hue: 'grey' },
+  filed: { word: 'filed', title: 'Not started. Start or queue it.', hue: 'grey' },
+  queued: { word: 'queued', title: 'Starts when a run slot is free.', hue: 'grey' },
+  refused: { word: 'refused', title: 'Start refused. Edit the card or unqueue it.', hue: 'failure' },
+  pending: { word: 'pending', title: 'Its run waits its turn.', hue: 'grey' },
   running: { word: 'working', title: 'Its run is at work.', hue: 'alive' },
-  waiting: { word: 'waiting', title: 'Its run waits on you: open it to see what it asks.', hue: 'yours' },
+  waiting: { word: 'waiting', title: 'Its run waits on you.', hue: 'yours' },
   succeeded: { word: ENDED.succeeded.word, title: `Its run is done. ${ENDED.succeeded.title}`, hue: ENDED.succeeded.hue },
   failed: { word: ENDED.failed.word, title: `Its run failed. ${ENDED.failed.title}`, hue: ENDED.failed.hue },
   stopped: { word: 'stopped', title: 'Its run was stopped before it ended.', hue: 'grey' },
@@ -357,23 +351,23 @@ export const PROPOSAL_WORDS: Record<ProposalPhase, ProposalWords> = {
   waiting: { word: 'waiting', title: 'It waits on your approval: Approve it, or Decline it.', hue: 'yours' },
   approved: {
     word: 'approved',
-    title: 'Approved, and applied when the run that proposed it ends well: Decline it before then to take it back.',
+    title: 'Applies when its run succeeds. Decline to undo.',
     hue: 'grey',
   },
   applying: {
     word: 'applying',
-    title: 'Being applied now: it can no longer be declined, and reads applied or failed in a moment.',
+    title: 'Being applied; it can no longer be declined.',
     hue: 'grey',
   },
   applied: { word: 'applied', title: 'Approved and applied: the factory reads it as written.', hue: 'sage' },
   declined: { word: 'declined', title: 'Declined: nothing of it was written.', hue: 'grey' },
-  stale: { word: 'stale', title: 'An object it changes moved since it was proposed: nothing was written; propose it again.', hue: 'grey' },
-  dropped: { word: 'dropped', title: 'The run that proposed it ended without succeeding: nothing was written.', hue: 'grey' },
+  stale: { word: 'stale', title: 'Its object moved. Propose it again.', hue: 'grey' },
+  dropped: { word: 'dropped', title: 'Its run failed; nothing was written.', hue: 'grey' },
   failed: { word: 'failed', title: 'Approved, and it failed to apply: its message says why.', hue: 'failure' },
 };
 
 /** A sentence a try is given in its box, the same for each case that asks for one: something to tell it, if anything. */
-const TELL_IT = 'Anything to tell it (optional): the next try is told it.';
+const TELL_IT = 'Optional. Told to the next try.';
 
 /** What a try's box is called, for a case that may tell it something. */
 const toTell = (step: string) => `What to tell ${step}, if anything`;
@@ -389,31 +383,29 @@ export const OFFERS = {
     said: 'signed off blocked, and said nothing of what it needs',
     form: (step: string) => `Answer ${step}`,
     field: (step: string) => `Your answer to ${step}`,
-    placeholder: 'Your answer: the next try is told it, under “Your answer”.',
-    note: 'A note beside the answers (optional): the next try is told it.',
+    placeholder: 'Told to the next try.',
+    note: 'Note (optional)',
     button: 'Answer and continue',
   },
   'try-again': {
     said: {
-      unsigned:
-        "gave no closeout the run accepts — none, one short of a field it declares, or one naming a file the run does not have; the CLI's decide says which",
-      unfinished: 'has a check that did not finish: no verdict on the work',
+      unsigned: 'gave no closeout the run accepts',
+      unfinished: 'has a check that did not finish',
       refused: 'was refused by its check',
-      machine: 'failed its check by the machine, not the work: run the check again',
-      person: 'failed its check where only a person can mend it: do what its check says, then run the check again',
+      machine: 'failed its check by the machine',
+      person: 'failed a check only a person can fix',
     },
     form: (step: string) => `Try ${step} again`,
     field: toTell,
     placeholder: TELL_IT,
     button: 'Try again',
     recheck: {
-      placeholder: 'A recheck runs the check again and files no session: there is nobody to tell.',
-      note: 'Not sent with a recheck: it files no session to read it. Choose a session to send it.',
+      placeholder: 'A recheck tells nobody.',
+      note: 'Not sent. Pick a session to send it.',
     },
   },
   denied: {
-    said: (calls: string | null) =>
-      `signed off having been denied a call${calls ? ` (${calls})` : ''}, and says denials: fail. This run's allowedTools: is frozen, so a try is denied the same again: a new session is told to do without it`,
+    said: (calls: string | null) => `was denied a call${calls ? ` (${calls})` : ''}; a new run can allow it`,
     form: (step: string) => `Try ${step} again`,
     field: toTell,
     placeholder: TELL_IT,
@@ -424,23 +416,23 @@ export const OFFERS = {
     form: (step: string) => `Raise ${step}'s budget`,
     field: toTell,
     placeholder: TELL_IT,
-    button: 'Raise the budget and try again',
-    buttons: { round: 'Raise the budget and go round again', recheck: 'Run its check again', answer: 'Raise the budget and answer' },
+    button: 'Raise budget',
+    buttons: { round: 'Raise budget', recheck: 'Recheck', answer: 'Raise and answer' },
   },
   continue: {
-    said: 'asks it: the next tick stops its session, and files the try once it has stopped',
+    said: 'is asked to stop; its next try follows',
     form: (step: string) => `Continue ${step}`,
     field: toTell,
     placeholder: TELL_IT,
     button: 'Continue',
   },
   enough: {
-    said: 'is out of rounds, and waits on you: approve its work as it stands, its findings open, or copy the command that goes round once more',
+    said: 'is out of rounds; approve it as it stands',
     form: (step: string) => `Approve ${step} as it stands`,
-    field: (step: string) => `Why ${step}'s work is good enough as it stands`,
-    placeholder: 'Why the work is good enough with its findings open (required): every step after the loop is handed it.',
+    field: (step: string) => `Why ${step} is good enough`,
+    placeholder: 'Required. Handed to every step after the loop.',
     button: 'Approve as it stands',
-    approved: (step: string) => `of ${step} approved as it stands — what waits on it is filed on the next tick`,
+    approved: (step: string) => `of ${step} approved as it stands`,
   },
 } as const satisfies Record<OfferCase, OfferWords & Readonly<Record<string, unknown>>>;
 
@@ -456,10 +448,10 @@ export const SERIES = {
   addWords: 'Add your words',
   words: (title: string) => `Your own words on ${title}`,
   ways: {
-    else: { title: 'Something else', line: 'An answer none of these gives. Say it in your words.', words: 'Say it in your words' },
+    else: { title: 'Something else', line: 'In your words.', words: 'Say it in your words' },
     none: { title: 'None of these', line: 'None fits. Say why, if you will.', words: 'Why none fits (optional)' },
   },
-  beside: 'Beside your choice, in your words (optional)',
+  beside: 'Your words (optional)',
 } as const;
 
 /** What every offer's words hold (`OFFERS`). */

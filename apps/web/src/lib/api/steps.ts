@@ -109,7 +109,7 @@ export async function readTranscript(runId: string, step: string) {
     if (page.more === true && page.cursor === from)
       throw new UnreadAnswer(
         `GET /api/runs/${runId}/steps/${step}/transcript`,
-        `The api answered a page of the conversation from the cursor it was asked from. ${BUILT_APART}`,
+        `The conversation's page came from the wrong cursor. ${BUILT_APART}`,
       );
   }
   return { ...page, events };
@@ -179,7 +179,7 @@ export const stepFileQuery = (url: string) =>
     queryFn: async () => {
       const [, runId, step, file, folder] = SERVED.exec(url) ?? [];
       if (runId === undefined || step === undefined || file === undefined)
-        throw new UnreadAnswer(url, `${url} is not the address of a step's file the board reads. ${BUILT_APART}`);
+        throw new UnreadAnswer(url, `${url} is not a step file's address. ${BUILT_APART}`);
       const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
       const served = await call((c) => c.steps.file({ params, query: folder === undefined ? {} : { from: 'folder' } }), read(StepFile));
       return new TextDecoder().decode(served.body);

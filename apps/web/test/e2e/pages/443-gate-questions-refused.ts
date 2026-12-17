@@ -42,7 +42,7 @@ export default {
       await idle(refused);
       const gate = refused.locator(`section[aria-label="The gate of ${gated}"]`);
       const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
-      await asked.getByRole('button', { name: 'Choose the recommended answers' }).click();
+      await asked.getByRole('button', { name: 'Use recommended' }).click();
       await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[0].label}"]`).click();
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });
       await expectVisible(

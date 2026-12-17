@@ -1,2 +1,0 @@
-apps/web/src/components/step/session/SessionOwn.tsx#Read what it said
-apps/web/src/components/step/session/SessionOwn.tsx#Read what it said, above

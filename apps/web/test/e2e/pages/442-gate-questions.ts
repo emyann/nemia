@@ -32,11 +32,11 @@ const posted = (verb: string) => (r: { request: () => { method: () => string }; 
 async function answer(page: Page, gate: Locator) {
   const { cut, where } = ASKING;
   const asked = gate.locator(`section[aria-label="What ${ASKING.gated} asks"]`);
-  await asked.getByRole('button', { name: 'Choose the recommended answers' }).click();
+  await asked.getByRole('button', { name: 'Use recommended' }).click();
   const cutChosen = await chosenOn(asked, cut.title);
   if (cutChosen.join() !== cut.recommended || (await chosenOn(asked, where.title)).length)
     throw new Refused(
-      `Choose the recommended answers chooses ${JSON.stringify(cut.recommended)} and leaves the question with no recommendation as it was — it chose ${JSON.stringify(cutChosen)}`,
+      `Use recommended chooses ${JSON.stringify(cut.recommended)} and leaves the question with no recommendation as it was — it chose ${JSON.stringify(cutChosen)}`,
     );
   await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
   await settled(page);
@@ -46,7 +46,7 @@ export default {
   /**
    * A gate whose step asks questions as data: they are drawn in what its part asks of you, and what it gave draws them no more,
    * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice, in the step's inspector
-   * too. `Choose the recommended answers` chooses the one recommended, a click the other; then the approval goes with its note, and the
+   * too. `Use recommended` chooses the one recommended, a click the other; then the approval goes with its note, and the
    * api writes the approval's words in the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
    * with a send-back to the gated step, the objection their note, written as the next try's words. Each write is taken back, and the run
    * with them.
@@ -96,7 +96,7 @@ export default {
       await expectCount(inspector, 0, 'closed, so the rest of the page reads one gate');
 
       await answer(page, gate);
-      const note = gate.getByRole('textbox', { name: `A note beside the answers to ${gated}, if any` });
+      const note = gate.getByRole('textbox', { name: `Note to ${gated}` });
       await note.fill(ASKING.note);
       await expectVisible(
         gate.locator('form[aria-label^="Approve"] button[type="submit"]:enabled'),

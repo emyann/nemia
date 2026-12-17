@@ -494,6 +494,10 @@ The patterns the factory's pages set, which the other areas copy:
 - **Radio tile description** that restates its title is deleted.
 - **A state or a switch:** one word or two, its meaning on hover ("Memory files", hover "Loads its memory files into sessions.").
 - **The concept sentences** (factory, hire, proposal, program) are ten words or fewer, so `KEPT` stays empty.
+- **An absence says only the absence:** "No session yet.", "Not filed yet.", "No run named {name}." It never says why nothing is drawn.
+- **A field's hint is shown once:** in the placeholder or in the supporting text, never both; the placeholder is the short one.
+- **A state's hover is the state and its one move,** each in five words or fewer: "Past its budget. Raise the cap to go on."
+- **A column heading stays a word.** What it measures goes on its hover.
 
 ### File names, counts and marks
 

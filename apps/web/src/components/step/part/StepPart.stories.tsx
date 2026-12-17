@@ -216,9 +216,9 @@ export const Told: StoryObj<{ step: string }> = {
   play: async ({ canvasElement }) => {
     const user = userEvent.setup();
     await user.click(within(canvasElement).getByRole('button', { name: 'Detail' }));
-    await user.click(await within(canvasElement).findByText('What it was told'));
+    await user.click(await within(canvasElement).findByText('Told'));
     const fold = canvasElement.querySelector('[data-told]')!;
-    await expect(fold.querySelector('[data-layer="policy"] h4')?.textContent, 'each layer an h4').toBe("5. The step's policy");
+    await expect(fold.querySelector('[data-layer="policy"] h4')?.textContent, 'each layer an h4').toBe('5. Policy');
     await expect(fold.querySelector('[data-layer="policy"] [data-markdown] h5')?.textContent, 'its `###` one under').toBe(
       'true — on GitHub',
     );

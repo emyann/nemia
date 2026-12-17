@@ -215,7 +215,7 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
       <AfterField after={after} onChange={setAfter} />
       <LabelsField labels={labels} onChange={setLabels} />
       <StartInputs
-        label="Files the card carries"
+        label="Files"
         note={`A picture its text names, ![shot](shot.png), is shown on its page. ${CARD_FILES_MOST} files at most.`}
         files={given}
         onChange={setGiven}

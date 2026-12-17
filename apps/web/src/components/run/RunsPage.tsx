@@ -116,7 +116,7 @@ function AcrossFactories() {
       onPress={() => toggle({ kind: 'waiting' })}
       className="-mx-3 text-on-surface"
     >
-      Waiting in every factory ›
+      All factories ›
     </Button>
   );
 }

@@ -74,16 +74,13 @@ function Tokens({ run }: { run: RunDetail }) {
     <>
       <Body size="medium" component="div" className="space-y-1">
         {run.cost && (
-          <p data-run-spent title={spentTitle(run.cost, "the run's tries")}>
+          <p data-run-spent title={spentTitle(run.cost)}>
             <span className="text-on-surface-variant">cost </span>
             <span className="font-mono">{run.cost.said}</span>
           </p>
         )}
         {run.read && (
-          <p
-            data-run-read
-            title="What every try of every step read: from the cache, written to it, and the largest context one response carried."
-          >
+          <p data-run-read title="Cache reads, cache writes and the largest context.">
             <Read said={run.read.said} peak={run.read.peak} rebuilt={run.read.rebuilt} />
           </p>
         )}
@@ -135,11 +132,11 @@ function Pruned({ pruned: { at, worktrees, artifacts } }: { pruned: NonNullable<
   if (!artifacts) {
     return (
       <span data-pruned title={title}>
-        {when(at)} — removed {count}, {bytesWord(bytes)} freed; its branches, record and files are kept
+        {when(at)} — removed {count}, {bytesWord(bytes)} freed
       </span>
     );
   }
-  const files = `its files, ${bytesWord(artifacts.bytes)} freed; its branches and record are kept`;
+  const files = `its files, ${bytesWord(artifacts.bytes)} freed`;
   return (
     <span data-pruned data-files-pruned title={title}>
       {!worktrees.length ? (

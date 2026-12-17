@@ -154,7 +154,7 @@ export default {
    * A run whose steps ask questions as data. A done step's are drawn read-only in what its part gave, each option it recommends marked. A
    * blocked step's are a form in what its part asks of you: a tile for each answer, radio tiles where it takes one and check tiles where
    * several, Something else and None of these after them, no box for words, nothing chosen, and `Answer and continue` held until each
-   * question has an answer. `Choose the recommended answers` chooses the one recommended and leaves the question without one as it was;
+   * question has an answer. `Use recommended` chooses the one recommended and leaves the question without one as it was;
    * there a tile ticked, then None of these taken, which takes the tile back and opens a box for why that may stay empty, the answers go
    * to the api, which writes them as the next try's message, in the package's words, None of these among them. The page leaves the run
    * before it takes it back, so no poll asks for a run that is gone.
@@ -206,12 +206,12 @@ export default {
       if (await send.isEnabled())
         throw new Refused('Answer and continue is held while a question has no answer — it was enabled with none');
 
-      await form.getByRole('button', { name: 'Choose the recommended answers' }).click();
+      await form.getByRole('button', { name: 'Use recommended' }).click();
       const cutChosen = await chosenOn(form, cut.title);
       const whereChosen = await chosenOn(form, where.title);
       if (cutChosen.join() !== cut.recommended || whereChosen.length !== 0)
         throw new Refused(
-          `Choose the recommended answers chooses ${JSON.stringify(cut.recommended)} and leaves the question with no recommendation as it was — it chose ${JSON.stringify(cutChosen)} and ${JSON.stringify(whereChosen)}`,
+          `Use recommended chooses ${JSON.stringify(cut.recommended)} and leaves the question with no recommendation as it was — it chose ${JSON.stringify(cutChosen)} and ${JSON.stringify(whereChosen)}`,
         );
       if (await send.isEnabled()) throw new Refused(`Answer and continue is still held: "${where.title}" has no answer yet`);
 

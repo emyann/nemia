@@ -139,7 +139,7 @@ function Facts({ entry, compact }: { entry: InboxEntry; compact: boolean }) {
       )}
       {entry.error !== null && (
         <Body size="small" data-card-error className="break-words text-failure">
-          Does not read as a card, so it cannot start: {entry.error}
+          Not a card, cannot start: {entry.error}
         </Body>
       )}
     </>

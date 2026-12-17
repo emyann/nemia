@@ -57,7 +57,7 @@ function Nowhere({ where }: { where: ListPlace }) {
       {where.kind === 'refused'
         ? where.why
         : where.kind === 'pick'
-          ? `The factory ${where.factory} works on ${where.repos.length} repositories, and its workflows are read on one: pick it on the page.`
+          ? `${where.factory} works on ${where.repos.length} repositories. Pick one.`
           : null}
     </p>
   );

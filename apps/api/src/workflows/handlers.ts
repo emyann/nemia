@@ -24,7 +24,7 @@
  * agents.
  */
 import path from 'node:path';
-import { Result, Schema } from 'effect';
+import { Predicate, Result, Schema } from 'effect';
 import {
   definitionRevisionsNow,
   factoryDraftIn,
@@ -164,6 +164,7 @@ const specAt = (dir: string) => {
     read = workflowSpecAt(dir);
   } catch (err) {
     if (err instanceof WorkflowError || (err instanceof Error && err.name.startsWith('YAML'))) return { nodes: [] };
+    if (Predicate.isError(err) && 'code' in err && err.code === 'ENOENT') return { nodes: [] };
     throw err;
   }
   const spec = Schema.decodeUnknownResult(WorkflowSpec)(read);

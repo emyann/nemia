@@ -61,7 +61,13 @@ test('REFUSED: nemia start of a step declaring a field its agent declares exits 
       typed(['start', 'judge it', '--workflows', dir, '--repo', ROOT], undefined, undefined, undefined, ENV),
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2]);
-        assert.deepEqual((err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'steps[judge].findings']]);
+        assert.deepEqual(
+          (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+            reason,
+            field,
+          ]),
+          [['FieldValueInvalid', 'steps[judge].findings']],
+        );
         return true;
       },
     );

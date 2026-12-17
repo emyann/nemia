@@ -321,8 +321,7 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
   const yours = path.resolve(home, 'workflows');
   const folderRefused = agentsFolderRefusal(at);
   const about = { kind: 'Workflow', name: path.basename(at) } as const;
-  if (folderRefused)
-    throw new Invalid({ message: folderRefused, details: { ...about, causes: [{ reason: 'Reserved', field: 'name' }] } });
+  if (folderRefused) throw new Invalid({ message: folderRefused, details: { ...about, causes: [{ reason: 'Reserved', field: 'name' }] } });
   const holder = path.dirname(at);
   const inTree = path.basename(holder) === 'workflows' && known.trees.has(path.dirname(holder));
   if (holder !== yours && !inTree)
@@ -332,7 +331,10 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
         ...about,
         causes: [
           {
-            reason: path.basename(holder) === 'workflows' && known.repos.has(path.dirname(holder)) ? 'ChangeInRepository' : 'FieldValueNotSupported',
+            reason:
+              path.basename(holder) === 'workflows' && known.repos.has(path.dirname(holder))
+                ? 'ChangeInRepository'
+                : 'FieldValueNotSupported',
           },
         ],
       },
@@ -350,8 +352,7 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
         : `${at} is not there: it was removed already.`,
       details: { ...about, causes: [{ reason: stat ? 'FieldValueInvalid' : 'FieldValueNotFound', field: 'name' }] },
     });
-  if (users.length)
-    throw new Conflict({ message: workflowInUse(at, users), details: { ...about, users: [...users] } });
+  if (users.length) throw new Conflict({ message: workflowInUse(at, users), details: { ...about, users: [...users] } });
   const removed = fs
     .readdirSync(at, { recursive: true, encoding: 'utf8' })
     .filter((file) => !fs.lstatSync(path.join(at, file)).isDirectory())

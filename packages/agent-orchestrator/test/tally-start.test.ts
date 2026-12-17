@@ -61,7 +61,13 @@ describe('nemia start of a step that declares a tally: refused where its closeou
     await assert.rejects(started(triage('unheld', 'issues, issues.closed')), (err: unknown) => {
       assert.ok(err instanceof Invalid, String(err));
       assert.equal(err.exitCode, 2);
-      assert.deepEqual((err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'steps[triage]']]);
+      assert.deepEqual(
+        (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+          reason,
+          field,
+        ]),
+        [['FieldValueInvalid', 'steps[triage]']],
+      );
       return true;
     });
     assert.equal(runsWritten(), runs, 'no run was written');

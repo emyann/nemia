@@ -56,7 +56,13 @@ test('REFUSED: nemia start of a workflow with a required take exits 2, naming th
       typed(['start', 'make it', '--workflows', dir, '--repo', ROOT], undefined, undefined, undefined, ENV),
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2]);
-        assert.deepEqual((err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'payload.gates']]);
+        assert.deepEqual(
+          (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+            reason,
+            field,
+          ]),
+          [['FieldValueInvalid', 'payload.gates']],
+        );
         return true;
       },
     );

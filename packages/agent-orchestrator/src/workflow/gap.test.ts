@@ -103,7 +103,10 @@ test('a workflow whose conditions answer in more combinations than a load can ju
     () => gapWorkflow(conditions, { takes: [], handsBack: [] }),
     (e: unknown) => {
       assert.ok(e instanceof WorkflowError);
-      assert.deepEqual(e.causes.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', undefined]]);
+      assert.deepEqual(
+        e.causes.map(({ reason, field }) => [reason, field]),
+        [['FieldValueInvalid', undefined]],
+      );
       return true;
     },
   );

@@ -102,8 +102,19 @@ const ROWS: Row[] = [
     row: 'after: a diamond is a DAG, not a line',
     run: () => validate([step('a'), step('b', ['a']), step('c', ['a']), step('d', ['b', 'c'])]),
   },
-  { row: 'after: REFUSED, a step not here', run: () => validate([step('a'), step('b', ['nope'])]), causes: [['FieldValueNotFound', 'steps[b].after']] },
-  { row: 'cycle: REFUSED, two steps', run: () => validate([step('a', ['b']), step('b', ['a'])]), causes: [['FieldValueInvalid', 'steps[a].after'], ['FieldValueInvalid', 'steps[b].after']] },
+  {
+    row: 'after: REFUSED, a step not here',
+    run: () => validate([step('a'), step('b', ['nope'])]),
+    causes: [['FieldValueNotFound', 'steps[b].after']],
+  },
+  {
+    row: 'cycle: REFUSED, two steps',
+    run: () => validate([step('a', ['b']), step('b', ['a'])]),
+    causes: [
+      ['FieldValueInvalid', 'steps[a].after'],
+      ['FieldValueInvalid', 'steps[b].after'],
+    ],
+  },
   { row: 'cycle: REFUSED, a step on itself', run: () => validate([step('a', ['a'])]), causes: [['FieldValueInvalid', 'steps[a].after']] },
   {
     row: 'resume: implies after',
@@ -268,17 +279,27 @@ const ROWS: Row[] = [
   {
     row: 'place: REFUSED, folder then a step frozen on git',
     run: () => validate(team('folder', undefined)),
-    causes: [['FieldValueInvalid', 'steps[s0].place'], ['FieldValueInvalid', 'steps[s1].place']],
+    causes: [
+      ['FieldValueInvalid', 'steps[s0].place'],
+      ['FieldValueInvalid', 'steps[s1].place'],
+    ],
   },
   {
     row: 'place: REFUSED, two folders after a git step',
     run: () => validate(team(undefined, 'folder', 'folder')),
-    causes: [['FieldValueInvalid', 'steps[s1].place'], ['FieldValueInvalid', 'steps[s2].place'], ['FieldValueInvalid', 'steps[s0].place']],
+    causes: [
+      ['FieldValueInvalid', 'steps[s1].place'],
+      ['FieldValueInvalid', 'steps[s2].place'],
+      ['FieldValueInvalid', 'steps[s0].place'],
+    ],
   },
   {
     row: 'place: REFUSED, folder then git',
     run: () => validate(team('folder', 'git')),
-    causes: [['FieldValueInvalid', 'steps[s0].place'], ['FieldValueInvalid', 'steps[s1].place']],
+    causes: [
+      ['FieldValueInvalid', 'steps[s0].place'],
+      ['FieldValueInvalid', 'steps[s1].place'],
+    ],
   },
   {
     row: 'place: REFUSED, from a folder of files',
@@ -287,7 +308,10 @@ const ROWS: Row[] = [
         ['write', '---\nkind: step\nplace: git\npermissionMode: dontAsk\n---\nWrite.\n'],
         ['review', '---\nkind: step\nafter: write\nplace: folder\n---\nReview.\n'],
       ]),
-    causes: [['FieldValueInvalid', 'steps[review].place'], ['FieldValueInvalid', 'steps[write].place']],
+    causes: [
+      ['FieldValueInvalid', 'steps[review].place'],
+      ['FieldValueInvalid', 'steps[write].place'],
+    ],
   },
   {
     row: 'consumes: the order follows from the thing consumed, with no after: written',
@@ -342,7 +366,10 @@ const ROWS: Row[] = [
       });
       return validate([made('a', 'at', 'bt'), made('b', 'bt', 'at')]);
     },
-    causes: [['FieldValueInvalid', 'steps[a].after'], ['FieldValueInvalid', 'steps[b].after']],
+    causes: [
+      ['FieldValueInvalid', 'steps[a].after'],
+      ['FieldValueInvalid', 'steps[b].after'],
+    ],
   },
   {
     row: 'after: REFUSED, a producer of a thing the node consumes',
@@ -544,7 +571,10 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
         (e: unknown) => {
           assert.ok(e instanceof WorkflowError, String(e));
           assert.equal(e.exitCode, 2, e.message);
-          assert.deepEqual(e.causes.map(({ reason, field }) => [reason, field]), [key === 'body' ? ['FieldValueInvalid', 'steps[ready].waitsFor'] : ['FieldValueNotSupported', `steps[ready].${key}`]]);
+          assert.deepEqual(
+            e.causes.map(({ reason, field }) => [reason, field]),
+            [key === 'body' ? ['FieldValueInvalid', 'steps[ready].waitsFor'] : ['FieldValueNotSupported', `steps[ready].${key}`]],
+          );
           return true;
         },
       );
@@ -561,7 +591,10 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
       () => validate([work, ready, inside]),
       (e: unknown) => {
         assert.ok(e instanceof WorkflowError);
-        assert.deepEqual(e.causes.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'steps[ready].waitsFor']]);
+        assert.deepEqual(
+          e.causes.map(({ reason, field }) => [reason, field]),
+          [['FieldValueInvalid', 'steps[ready].waitsFor']],
+        );
         return true;
       },
     );

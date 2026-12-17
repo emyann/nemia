@@ -299,7 +299,10 @@ describe('a node file refuses a key its kind does not take, naming the key and t
         (e: unknown) => {
           assert.ok(e instanceof WorkflowError);
           assert.equal(e.exitCode, 2);
-          assert.deepEqual(e.causes.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', key]]);
+          assert.deepEqual(
+            e.causes.map(({ reason, field }) => [reason, field]),
+            [['FieldValueInvalid', key]],
+          );
           return true;
         },
       ));

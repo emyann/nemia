@@ -112,7 +112,14 @@ describe('REFUSED before any file is written: a reserved key, a closed key and a
         runPlaced(startRun({ brief: 'refused', repo, workflowDir: folder(), labels: { edits: [edit] } })),
         (err: Error & { _tag?: string; exitCode?: number }) => {
           assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-          assert.deepEqual((err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'payload.label']], row);
+          assert.deepEqual(
+            (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+              reason,
+              field,
+            ]),
+            [['FieldValueInvalid', 'payload.label']],
+            row,
+          );
           return true;
         },
       );
@@ -133,7 +140,13 @@ describe("a start's own --label is judged against its factory's label values; a 
       runPlaced(startRun({ brief: 'refused', repo, factory: 'lv', workflowDir: folder(), labels: { edits: ['work=store'] } })),
       (err: Error & { _tag?: string; exitCode?: number }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-        assert.deepEqual((err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['FieldValueInvalid', 'labels']]);
+        assert.deepEqual(
+          (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+            reason,
+            field,
+          ]),
+          [['FieldValueInvalid', 'labels']],
+        );
         return true;
       },
     );

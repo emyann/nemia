@@ -150,7 +150,7 @@ async function refused(dir: string, tag: string, reason: string, field?: string)
   assert.ok(fs.existsSync(dir), `${dir} kept`);
 }
 
-/** That removing `dir` is refused as a `Conflict` whose one user names each of `facts` (the command that frees it), and the folder is still on disk. */
+/** That removing `dir` is refused as a `Conflict` whose one user names each of `facts` (what frees it), and the folder is still on disk. */
 async function conflicted(dir: string, ...facts: string[]) {
   await assert.rejects(remove(dir), (err: Error & { _tag?: string; details?: { users?: string[] } }) => {
     assert.equal(err._tag, 'Conflict');
@@ -215,7 +215,10 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   fs.writeFileSync(path.join(theirs, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   const yours = path.join(ROOT, 'workflows');
   const fromRepo = WORKFLOWS_REMOVE.handler({ from: 'repo', name: 'shared', version: 'v1', repo });
-  await assert.rejects(runWith(e(), fromRepo), refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Workflow', name: 'shared', field: 'from' }));
+  await assert.rejects(
+    runWith(e(), fromRepo),
+    refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Workflow', name: 'shared', field: 'from' }),
+  );
   assert.ok(fs.existsSync(theirs));
   const nested = folder(path.join('outer', 'inner'), { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   await refused(nested, 'Invalid', 'FieldValueInvalid', 'name');
@@ -237,7 +240,10 @@ test("REFUSED, by the remover itself: a folder outside yours, one nested in it a
   fs.mkdirSync(theirs, { recursive: true });
   const nested = folder(path.join('deep', 'inner'), { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   for (const dir of [theirs, nested]) {
-    assert.throws(() => removeWorkflowAt(ROOT, dir), refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Workflow', name: path.basename(dir) }));
+    assert.throws(
+      () => removeWorkflowAt(ROOT, dir),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Workflow', name: path.basename(dir) }),
+    );
     assert.ok(fs.existsSync(dir));
   }
   const agents = folder('agents', { 'one.md': 'An agent.\n' });
@@ -259,7 +265,10 @@ test("a folder directly under a known tree's workflows/ is removed whole, and on
     fs.writeFileSync(path.join(dir, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   }
   assert.throws(() => removeWorkflowAt(ROOT, inTree), refusedFor('Invalid', 'FieldValueNotSupported'));
-  assert.throws(() => removeWorkflowAt(ROOT, inRepo, [], known), refusedFor('Invalid', 'ChangeInRepository', { kind: 'Workflow', name: 'kept' }));
+  assert.throws(
+    () => removeWorkflowAt(ROOT, inRepo, [], known),
+    refusedFor('Invalid', 'ChangeInRepository', { kind: 'Workflow', name: 'kept' }),
+  );
   assert.ok(fs.existsSync(inRepo));
   assert.deepEqual(removeWorkflowAt(ROOT, inTree, [], known), { dir: inTree, removed: ['only.md'] });
   assert.equal(fs.existsSync(inTree), false);

@@ -38,9 +38,9 @@
  *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
  * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a branch of its own; `person`
- * where no try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice first), a merge
- * left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base; `recheck`
- * where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
+ * where no try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice
+ * first), a merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the
+ * base; `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.

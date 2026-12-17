@@ -501,14 +501,14 @@ describe('REFUSED at shipped defaults: what each command refuses of its command 
       assert.deepEqual(parseRefused(entry('up'), argv), {
         _tag: 'Invalid',
         exitCode: 2,
-        details: { causes: [{ reason: 'FieldValueInvalid' }] },
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: argv[0] === '--x' ? '--x' : '20' }] },
       });
   });
   test('tick, a flag it does not take: the parser refuses it, by its cause', () => {
     assert.deepEqual(parseRefused(entry('tick'), ['--bogus']), {
       _tag: 'Invalid',
       exitCode: 2,
-      details: { causes: [{ reason: 'FieldValueInvalid' }] },
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: '--bogus' }] },
     });
   });
   for (const [row, command, argv, said, not = []] of REFUSALS)

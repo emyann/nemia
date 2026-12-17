@@ -24,14 +24,15 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
 import { commitHere, copyEnvOf, machineNow, statsRecordsOf } from './report.ts';
+import { buildSteps, ROUNDS_RUN, roundsJournaled, roundsRead, roundsRecord } from './rounds.ts';
 import { passOf, recordingOf, serving } from './served.ts';
 
 /** What the seed was asked. */
-export type SeedAsked = { out: string; finished: number; open: number; batch: number };
+export type SeedAsked = { out: string; finished: number; open: number; batch: number; rounds: number };
 
-const USAGE = 'usage: node tools/store-measure/seed.ts --out <dir> [--finished N] [--open N] [--batch N]';
+const USAGE = 'usage: node tools/store-measure/seed.ts --out <dir> [--finished N] [--open N] [--batch N] [--rounds N]';
 
-const FLAGS = ['--out', '--finished', '--open', '--batch'];
+const FLAGS = ['--out', '--finished', '--open', '--batch', '--rounds'];
 
 /** The checkout this file is in. */
 const CHECKOUT = path.resolve(import.meta.dirname, '..', '..');
@@ -74,6 +75,7 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     ['--finished', '10000', 0],
     ['--open', '10', 0],
     ['--batch', '500', 1],
+    ['--rounds', '0', 0],
   ] as const) {
     const text = given[flag] ?? fallback;
     if (!/^\d+$/.test(text) || Number(text) < least)
@@ -91,7 +93,13 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   if (under(out, CHECKOUT)) return `--out ${out} is inside the checkout: name a folder outside it, in the temp folder. ${USAGE}`;
   if (fs.existsSync(out) && fs.readdirSync(out).length > 0)
     return `--out ${out} already holds files: name a folder that is empty or not there. ${USAGE}`;
-  return { out, finished: counts['--finished'], open: counts['--open'], batch: counts['--batch'] } satisfies SeedAsked;
+  return {
+    out,
+    finished: counts['--finished'],
+    open: counts['--open'],
+    batch: counts['--batch'],
+    rounds: counts['--rounds'],
+  } satisfies SeedAsked;
 }
 
 const AGENT = '---\ndescription: Use this when a measure needs a node that runs a command.\n---\nYou run the command.\n';
@@ -192,9 +200,16 @@ function openRecord(id: string, at: number, volume: string, stepsFiles: string) 
 }
 
 /** The events of one task: filed, tried once, and settled; `failed` for a try that ends in failure. */
-function taskEvents(id: string, task: string, step: string, at: number, failed: boolean, cwd: string) {
+function taskEvents(
+  id: string,
+  task: string,
+  step: string,
+  at: number,
+  failed: boolean,
+  cwd: string,
+  closeout: object = { outcome: 'done', summary: `Did ${step}.`, body: BODY, needs: null, artifacts: [] },
+) {
   const iso = (ms: number) => new Date(at + ms).toISOString();
-  const closeout = { outcome: 'done', summary: `Did ${step}.`, body: BODY, needs: null, artifacts: [] };
   return [
     { kind: 'filed', at: iso(0), brief: `Do the ${step}.`, cwd, maxAttempts: 1, harness: 'claude', permissionMode: 'dontAsk' },
     { kind: 'starting', at: iso(100), attempt: 1 },
@@ -238,7 +253,8 @@ export type SeedRecord = {
   commit: string;
   date: string;
   machine: ReturnType<typeof machineNow>;
-  counts: { finished: number; open: number; batch: number };
+  counts: { finished: number; open: number; batch: number; rounds: number };
+  rounds: Awaited<ReturnType<typeof roundsRead>> | null;
   finished: { first: string; last: string } | null;
   open: string[];
   seconds: number;
@@ -296,6 +312,81 @@ function tasksJournaled(written: (task: string, events: readonly unknown[]) => v
   }
 }
 
+/** What the runs are written with: the seed's own handles, as `seeded` holds them. */
+type Writing = {
+  asked: SeedAsked;
+  wf: string;
+  volume: string;
+  now: number;
+  finishedFiles: string;
+  orch: typeof import('agent-orchestrator');
+  rootLayer: ReturnType<typeof import('agent-orchestrator').storeRootLayer>;
+  served: Awaited<ReturnType<typeof serving>>;
+  create: (record: { id: string }) => Promise<unknown>;
+  pass: () => Promise<unknown>;
+  recordedStats: () => Promise<unknown>;
+  keepSteps: (wf: string, steps: readonly object[]) => string;
+  taskEntriesWritten: (wf: string, task: string, events: readonly unknown[]) => void;
+};
+
+/**
+ * Writes the finished runs batch by batch through the doors: a pass after each, their open flags closed, their stats recorded.
+ * @param c The seed's handles.
+ * @param progress Where a line of progress goes.
+ */
+async function finishedWritten(c: Writing, progress: (line: string) => void) {
+  const { asked, wf } = c;
+  const tasks = (id: string, at: number) => tasksJournaled((task, events) => c.taskEntriesWritten(wf, task, events), wf, id, at);
+  for (let from = 1; from <= asked.finished; from += asked.batch) {
+    const to = Math.min(asked.finished, from + asked.batch - 1);
+    for (let n = from; n <= to; n++) {
+      const id = finishedId(n);
+      const at = c.now - (asked.finished - n + 1) * 600_000;
+      await c.create(finishedRecord(id, at, wf, c.volume, c.finishedFiles));
+      tasks(id, at);
+    }
+    try {
+      await c.pass();
+    } catch (err) {
+      throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
+    }
+    for (let n = from; n <= to; n++) await closed(c.orch, c.rootLayer, finishedId(n));
+    await c.recordedStats();
+    progress(`finished ${to} of ${asked.finished}`);
+  }
+}
+
+/**
+ * Writes the run of `--rounds` through the doors, passes once over it, closes it and records its stats as a finished batch's are, then
+ * reads it back through the api and refuses (naming the fix) a run that does not read as finished on its last round.
+ * @param c The seed's handles.
+ * @param progress Where a line of progress goes.
+ */
+async function roundsSeeded(c: Writing, progress: (line: string) => void) {
+  const { asked, wf } = c;
+  const at = c.now - 300_000;
+  const files = c.keepSteps(wf, buildSteps(asked.rounds, NODE_TEXT));
+  await c.create(roundsRecord(asked.rounds, at, wf, c.volume, files, path.join(c.volume, 'workflows', SEED_WORKFLOW)));
+  roundsJournaled(
+    (task, events) => c.taskEntriesWritten(wf, task, events),
+    (task, step, when, closeout, cwd) => taskEvents(ROUNDS_RUN, task, step, when, false, cwd, closeout),
+    wf,
+    at,
+    asked.rounds,
+  );
+  await c.pass();
+  await closed(c.orch, c.rootLayer, ROUNDS_RUN);
+  await c.recordedStats();
+  const read = await roundsRead(c.served.built.app, c.served.token, asked.rounds);
+  const { state, current, pictures } = read;
+  if (state !== 'succeeded' || current.implement !== asked.rounds || current.review !== asked.rounds || pictures.served !== pictures.count)
+    throw new Error(
+      `the run ${ROUNDS_RUN} does not read as a finished build run of ${asked.rounds} rounds (${JSON.stringify(read)}): read rounds.ts against what the api serves for a run`,
+    );
+  progress(`rounds ${asked.rounds}: ${state}`);
+  return read;
+}
+
 /**
  * Write the seed asked: the volume, the factory, the runs and their journals, a pass after each batch, and `seed.json`.
  * @param asked What the seed was asked.
@@ -330,25 +421,24 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
             Effect.provide(rootLayer),
           ) as Effect.Effect<unknown>,
         );
-      const tasks = (id: string, at: number) => tasksJournaled((task, events) => taskEntriesWritten(wf, task, events), wf, id, at);
-      for (let from = 1; from <= asked.finished; from += asked.batch) {
-        const to = Math.min(asked.finished, from + asked.batch - 1);
-        for (let n = from; n <= to; n++) {
-          const id = finishedId(n);
-          const at = now - (asked.finished - n + 1) * 600_000;
-          await create(finishedRecord(id, at, wf, volume, finishedFiles));
-          tasks(id, at);
-        }
-        try {
-          await pass();
-        } catch (err) {
-          throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
-        }
-        for (let n = from; n <= to; n++) await closed(orch, rootLayer, finishedId(n));
-        await recordedStats();
-        progress(`finished ${to} of ${asked.finished}`);
-      }
-      if (asked.finished > 0) await marked(runtime, wf, taskStoreOps, progress);
+      const writing: Writing = {
+        asked,
+        wf,
+        volume,
+        now,
+        finishedFiles,
+        orch,
+        rootLayer,
+        served,
+        create,
+        pass,
+        recordedStats,
+        keepSteps,
+        taskEntriesWritten,
+      };
+      await finishedWritten(writing, progress);
+      const read = asked.rounds > 0 ? await roundsSeeded(writing, progress) : null;
+      if (asked.finished > 0 || asked.rounds > 0) await marked(runtime, wf, taskStoreOps, progress);
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
@@ -361,7 +451,8 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         commit: commitHere(),
         date: new Date().toISOString(),
         machine: machineNow(),
-        counts: { finished: asked.finished, open: asked.open, batch: asked.batch },
+        counts: { finished: asked.finished, open: asked.open, batch: asked.batch, rounds: asked.rounds },
+        rounds: read,
         finished: asked.finished === 0 ? null : { first: finishedId(1), last: finishedId(asked.finished) },
         open,
         seconds: (performance.now() - started) / 1000,

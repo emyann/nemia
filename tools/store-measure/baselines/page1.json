@@ -1,0 +1,348 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 4.76
+  },
+  "commit": "86344e294a83f1a303c28ce436c998a6cc27ecf7",
+  "date": "2026-12-17T22:49:40.919Z",
+  "board": {
+    "indexDigest": "943798a315d90187"
+  },
+  "seed": {
+    "run": "measure-rounds-01",
+    "rounds": 5,
+    "pictures": {
+      "count": 17,
+      "bytes": 3269491
+    }
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "visits": [
+    {
+      "requests": {
+        "board": 44,
+        "api": 28,
+        "picture": 5,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1521102,
+        "api": 28949,
+        "picture": 963765,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 808,
+      "readyMs": 780,
+      "settledMs": 1033.6372429999974
+    },
+    {
+      "requests": {
+        "board": 44,
+        "api": 28,
+        "picture": 5,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1521102,
+        "api": 28950,
+        "picture": 963765,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 760,
+      "readyMs": 723.5,
+      "settledMs": 907.1486090000035
+    },
+    {
+      "requests": {
+        "board": 44,
+        "api": 28,
+        "picture": 5,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1521102,
+        "api": 28950,
+        "picture": 963765,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 684,
+      "readyMs": 657.6000003814697,
+      "settledMs": 790.356326999994
+    },
+    {
+      "requests": {
+        "board": 44,
+        "api": 28,
+        "picture": 5,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1521102,
+        "api": 28950,
+        "picture": 963765,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 860,
+      "readyMs": 822.4000000953674,
+      "settledMs": 1014.9832519999982
+    },
+    {
+      "requests": {
+        "board": 44,
+        "api": 28,
+        "picture": 5,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1521102,
+        "api": 28950,
+        "picture": 963765,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 728,
+      "readyMs": 694.0999999046326,
+      "settledMs": 827.7705700000006
+    }
+  ],
+  "figures": {
+    "requests": {
+      "board": {
+        "p50": 44,
+        "p95": 44,
+        "p99": 44,
+        "max": 44,
+        "count": 5
+      },
+      "api": {
+        "p50": 28,
+        "p95": 28,
+        "p99": 28,
+        "max": 28,
+        "count": 5
+      },
+      "picture": {
+        "p50": 5,
+        "p95": 5,
+        "p99": 5,
+        "max": 5,
+        "count": 5
+      },
+      "stream": {
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2,
+        "count": 5
+      },
+      "other": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 5
+      }
+    },
+    "bytes": {
+      "board": {
+        "p50": 1521102,
+        "p95": 1521102,
+        "p99": 1521102,
+        "max": 1521102,
+        "count": 5
+      },
+      "api": {
+        "p50": 28950,
+        "p95": 28950,
+        "p99": 28950,
+        "max": 28950,
+        "count": 5
+      },
+      "picture": {
+        "p50": 963765,
+        "p95": 963765,
+        "p99": 963765,
+        "max": 963765,
+        "count": 5
+      },
+      "stream": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 5
+      },
+      "other": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 5
+      }
+    },
+    "firstDrawMs": {
+      "p50": 760,
+      "p95": 860,
+      "p99": 860,
+      "max": 860,
+      "count": 5
+    },
+    "readyMs": {
+      "p50": 723.5,
+      "p95": 822.4000000953674,
+      "p99": 822.4000000953674,
+      "max": 822.4000000953674,
+      "count": 5
+    },
+    "settledMs": {
+      "p50": 907.1486090000035,
+      "p95": 1033.6372429999974,
+      "p99": 1033.6372429999974,
+      "max": 1033.6372429999974,
+      "count": 5
+    }
+  },
+  "routes": [
+    {
+      "route": "/api/runs/:run/steps/:step/files/:file",
+      "count": 25,
+      "bytes": 4818825
+    },
+    {
+      "route": "/api/runs/:run/steps/:step?include=tries&fields=*",
+      "count": 20,
+      "bytes": 23780
+    },
+    {
+      "route": "/api/workflow-keys",
+      "count": 5,
+      "bytes": 23395
+    },
+    {
+      "route": "/api/runs/:run/steps/:step?include=told",
+      "count": 20,
+      "bytes": 20505
+    },
+    {
+      "route": "/api/readiness",
+      "count": 5,
+      "bytes": 10890
+    },
+    {
+      "route": "/api/runs/:run",
+      "count": 5,
+      "bytes": 10510
+    },
+    {
+      "route": "/api/factories?limit=500",
+      "count": 5,
+      "bytes": 6165
+    },
+    {
+      "route": "/api/factorycommands",
+      "count": 5,
+      "bytes": 5575
+    },
+    {
+      "route": "/api/runs/:run/record?include=lines",
+      "count": 5,
+      "bytes": 5170
+    },
+    {
+      "route": "/api/runs/:run/record?include=timeline",
+      "count": 5,
+      "bytes": 4995
+    },
+    {
+      "route": "/api/daemon?include=daemon",
+      "count": 5,
+      "bytes": 3865
+    },
+    {
+      "route": "/api/daemon?include=quota",
+      "count": 5,
+      "bytes": 3554
+    },
+    {
+      "route": "/api/namespaces/measure/proposals?limit=500&fieldSelector=status.phase%3Dwaiting",
+      "count": 5,
+      "bytes": 3500
+    },
+    {
+      "route": "/api/runs/:run/decision?diffs=*",
+      "count": 5,
+      "bytes": 3475
+    },
+    {
+      "route": "/api/namespaces/measure/cards?limit=500&fieldSelector=status.inPlay%3Dtrue",
+      "count": 5,
+      "bytes": 2600
+    },
+    {
+      "route": "/api/namespaces/measure/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+      "count": 5,
+      "bytes": 2365
+    },
+    {
+      "route": "/api/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+      "count": 5,
+      "bytes": 2365
+    },
+    {
+      "route": "/api/namespaces/default/agents?limit=500&origin=user",
+      "count": 5,
+      "bytes": 2325
+    },
+    {
+      "route": "/api/nemia",
+      "count": 5,
+      "bytes": 2260
+    },
+    {
+      "route": "/api/nemia/chat",
+      "count": 5,
+      "bytes": 2150
+    },
+    {
+      "route": "/api/server?include=version",
+      "count": 5,
+      "bytes": 2135
+    },
+    {
+      "route": "/api/pause?include=paused",
+      "count": 5,
+      "bytes": 1700
+    },
+    {
+      "route": "/api/models",
+      "count": 5,
+      "bytes": 1470
+    }
+  ]
+}

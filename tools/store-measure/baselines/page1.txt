@@ -1,0 +1,48 @@
+Opening the page of run measure-rounds-01 (5 rounds, 17 pictures, 3192.9 KB) in Chromium 1440x900, 5 cold visits, on 86344e294.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 4.76. Times are read beside the load; requests and bytes are the figures.
+
+| figure | p50 |
+| --- | ---: |
+| requests, all | 79 |
+| requests, board | 44 |
+| requests, api | 28 |
+| requests, picture | 5 |
+| requests, stream | 2 |
+| requests, other | 0 |
+| bytes on the wire, all | 2454.9 KB |
+| bytes, board | 1485.5 KB |
+| bytes, api | 28.3 KB |
+| bytes, picture | 941.2 KB |
+| bytes, stream | 0.0 KB |
+| bytes, other | 0.0 KB |
+| first draw, p50 | 760 ms |
+| title in the page, p50 | 724 ms |
+| settled, p50 | 907 ms |
+
+Routes of the api and its pictures, over every visit:
+
+| route | requests | bytes |
+| --- | ---: | ---: |
+| /api/runs/:run/steps/:step/files/:file | 25 | 4705.9 KB |
+| /api/runs/:run/steps/:step?include=tries&fields=* | 20 | 23.2 KB |
+| /api/workflow-keys | 5 | 22.8 KB |
+| /api/runs/:run/steps/:step?include=told | 20 | 20.0 KB |
+| /api/readiness | 5 | 10.6 KB |
+| /api/runs/:run | 5 | 10.3 KB |
+| /api/factories?limit=500 | 5 | 6.0 KB |
+| /api/factorycommands | 5 | 5.4 KB |
+| /api/runs/:run/record?include=lines | 5 | 5.0 KB |
+| /api/runs/:run/record?include=timeline | 5 | 4.9 KB |
+| /api/daemon?include=daemon | 5 | 3.8 KB |
+| /api/daemon?include=quota | 5 | 3.5 KB |
+| /api/namespaces/measure/proposals?limit=500&fieldSelector=status.phase%3Dwaiting | 5 | 3.4 KB |
+| /api/runs/:run/decision?diffs=* | 5 | 3.4 KB |
+| /api/namespaces/measure/cards?limit=500&fieldSelector=status.inPlay%3Dtrue | 5 | 2.5 KB |
+| /api/namespaces/measure/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 5 | 2.3 KB |
+| /api/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 5 | 2.3 KB |
+| /api/namespaces/default/agents?limit=500&origin=user | 5 | 2.3 KB |
+| /api/nemia | 5 | 2.2 KB |
+| /api/nemia/chat | 5 | 2.1 KB |
+| /api/server?include=version | 5 | 2.1 KB |
+| /api/pause?include=paused | 5 | 1.7 KB |
+| /api/models | 5 | 1.4 KB |

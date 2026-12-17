@@ -6,7 +6,8 @@
 import { describe, test } from 'vitest';
 import { Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
-import { commandCloseout } from './command-node.ts';
+import { answerCut, commandCloseout } from './command-node.ts';
+import { TERMINATION_MESSAGE_BYTES } from 'agent-runtime/vocabulary';
 import type { StepSpec } from '../step/step.ts';
 import { run } from '../../test/assessed.ts';
 
@@ -48,6 +49,15 @@ describe('a command node signs off by its exit', () => {
     test(`REFUSED: ${what} signs nothing`, () => {
       assert.equal(closeoutOn(attempt), undefined);
     });
+
+  test('an answer the runtime cut at its cap signs nothing, and is told as cut', () => {
+    const whole = JSON.stringify({ approved: Array.from({ length: 200 }, (_, i) => `apps/web/test/candidates/story-${i}.png`) });
+    const kept = Buffer.from(whole).subarray(0, TERMINATION_MESSAGE_BYTES).toString('utf8');
+    assert.equal(closeoutOn({ exitCode: 0, terminationMessage: kept }), undefined);
+    assert.equal(answerCut(kept), TERMINATION_MESSAGE_BYTES);
+    assert.equal(answerCut('{"approved":127,"commit":null}'), undefined);
+    assert.equal(answerCut(undefined), undefined);
+  });
 
   test("REFUSED: a task of an earlier try is not the node's current closeout", () => {
     const r = run({ 'file-notes': 'r-1-file-notes' });

@@ -137,19 +137,24 @@ const shown = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` : 
 /**
  * The first thing `schema` refuses in `value`: the path to it, and what is there in place of what the tick writes. It decodes `value`
  * itself, keeping the value it refuses (`reportInput`), and reads the refusal by its `_tag` (objects' `refusedIn`): a missing key `is
- * missing`; anything else is the value found there, then the message the schema declared or the type it expected.
+ * missing`; anything else is the value found there, then the message the schema declared or the type it expected. Its `reason`
+ * is the cause code of the same refusal: `FieldValueRequired` for a missing key, else `FieldValueInvalid`.
  * @param schema The schema the value is read by.
  * @param value The value the schema was given.
  */
 export function firstRefusal(schema: Schema.ConstraintDecoder<unknown>, value: unknown) {
   const decoded = Schema.decodeUnknownResult(schema)(value, { reportInput: true });
   const place = Result.isFailure(decoded) ? refusedIn(decoded.failure.issue)[0] : undefined;
-  if (place === undefined) return { path: [], words: 'is not what nemia writes' };
+  if (place === undefined) return { path: [], words: 'is not what nemia writes', reason: 'FieldValueInvalid' as const };
   const words =
     place._tag === 'MissingKey'
       ? 'is missing'
       : `is ${shown(JSON.stringify(place.input) ?? 'undefined')}, where ${place.message ?? `nemia writes ${place.expected}`}`;
-  return { path: place.path, words };
+  return {
+    path: place.path,
+    words,
+    reason: place._tag === 'MissingKey' ? ('FieldValueRequired' as const) : ('FieldValueInvalid' as const),
+  };
 }
 
 /**
@@ -183,24 +188,47 @@ export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: stri
   return read.success;
 }
 
-/** Why a record does not read as a run: its first field that is not what the tick writes, read against the kind of run it says it is. */
+/**
+ * Why a record does not read as a run: its first field that is not what the tick writes, read against the kind of run it says it is.
+ * Its words, and its cause: `FieldValueRequired` or `FieldValueInvalid`, on the record's key path where a key is wrong, none
+ * where it holds no object.
+ * @param raw The record, as JSON read it.
+ */
 function recordRefusal(raw: unknown) {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'is no run record: it holds no object';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+    return { why: 'is no run record: it holds no object', cause: { reason: 'FieldValueInvalid' } } satisfies RecordCause;
   const kind = fieldOf(raw, 'place') === undefined ? GitRecordSchema : FolderRecordSchema;
-  if (Result.isSuccess(Schema.decodeUnknownResult(kind)(raw))) return 'is no run record';
-  const { path, words } = firstRefusal(kind, raw);
-  return `does not read as a run: its ${path.length ? `\`${path.map(String).join('.')}\`` : 'shape'} ${words}`;
+  if (Result.isSuccess(Schema.decodeUnknownResult(kind)(raw)))
+    return { why: 'is no run record', cause: { reason: 'FieldValueInvalid' } } satisfies RecordCause;
+  const { path, words, reason } = firstRefusal(kind, raw);
+  return {
+    why: `does not read as a run: its ${path.length ? `\`${path.map(String).join('.')}\`` : 'shape'} ${words}`,
+    cause: { reason, ...(path.length ? { field: path.map(String).join('.') } : {}) },
+  } satisfies RecordCause;
 }
+
+/** What a record's refusal is, as a cause: its reason, and the record's key it is about where one is. */
+type RecordCause = {
+  readonly why: string;
+  readonly cause: { readonly reason: 'FieldValueRequired' | 'FieldValueInvalid'; readonly field?: string };
+};
 
 /**
  * A run record that is there and does not read as one: a person's or a program's edit, or a newer `nemia`'s. Said by `runRecord` with the
  * fix, and left out of `listRuns`, so one record nobody can read stops no other run.
  */
 export class UnreadableRecord extends Invalid {
-  constructor(where: string, id: string, why: string) {
+  /**
+   * @param where Where a person finds the record: its key.
+   * @param id The run's id, which the refusal names as its `Run`.
+   * @param why What is wrong with the record, said after where it is.
+   * @param cause The cause the refusal carries: `FieldValueRequired` or `FieldValueInvalid`, and the `field` — the stored
+   * record's key path as `firstRefusal` reads it (`steps.implement.taskId`), none where it is no JSON or no object.
+   */
+  constructor(where: string, id: string, why: string, cause: RecordCause['cause']) {
     super({
+      details: { kind: 'Run', name: id, causes: [cause] },
       message: `run ${id}: its record, ${where}, ${why}. Only the tick writes a record: if a person or another program edited it, put it back as the tick wrote it; if a newer nemia wrote it, read this store with that nemia.`,
-      details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid' }] },
     });
   }
 }
@@ -482,10 +510,13 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       raw = upgradeTries(JSON.parse(text, share));
     } catch (err) {
       if (!(err instanceof SyntaxError)) throw err;
-      throw new UnreadableRecord(where, id, `is not JSON (${err.message})`);
+      throw new UnreadableRecord(where, id, `is not JSON (${err.message})`, { reason: 'FieldValueInvalid' });
     }
     if (typeof raw === 'object' && raw !== null) Object.assign(raw, cancelledByRead(Reflect.get(raw, 'cancelledBy')));
-    if (!isRunRecord(raw)) throw new UnreadableRecord(where, id, recordRefusal(raw));
+    if (!isRunRecord(raw)) {
+      const { why, cause } = recordRefusal(raw);
+      throw new UnreadableRecord(where, id, why, cause);
+    }
     const read = { ...raw };
     for (const key of [
       'approvals',

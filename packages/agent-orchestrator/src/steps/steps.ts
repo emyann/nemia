@@ -17,16 +17,18 @@ export class UnloadedFolder extends Invalid {
   readonly why: string;
   /**
    * @param run The run, named by its id, and by its folder where that is what did not load.
+   * @param field What of the served Run did not read: its `spec.workflowDir` (the folder does not load) or its `spec.steps`
+   * (the frozen steps).
    * @param why The words of the load that failed.
    * @param message The whole message, where the way on is not to mend the folder.
    */
-  constructor(run: Pick<Run, 'id' | 'workflowDir'>, why: string, message?: string) {
+  constructor(run: Pick<Run, 'id' | 'workflowDir'>, field: 'spec.workflowDir' | 'spec.steps', why: string, message?: string) {
     super({
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueInvalid', field }] },
       message:
         message ??
         `run ${run.id}: it froze no workflow at nemia start, and its workflow folder, ${run.workflowDir}, does not load: ` +
           `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia delete runs/${run.id}.`,
-      details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueInvalid', field: 'workflowDir' }] },
     });
     this.why = why;
   }
@@ -63,7 +65,7 @@ const KEPT =
  */
 export const unreadSteps = (run: Pick<Run, 'id' | 'workflowDir'>, hex: string, why: string) => {
   const said = `the steps it froze at nemia start, ${hex}, do not read: ${/[.!?]$/.test(why) ? why : `${why}.`}`;
-  return new UnloadedFolder(run, said, `run ${run.id}: ${said} ${KEPT}`);
+  return new UnloadedFolder(run, 'spec.steps', said, `run ${run.id}: ${said} ${KEPT}`);
 };
 
 /**
@@ -74,6 +76,7 @@ export const unreadSteps = (run: Pick<Run, 'id' | 'workflowDir'>, hex: string, w
 export const noFrozenSteps = (run: Pick<Run, 'id' | 'workflowDir'>) =>
   new UnloadedFolder(
     run,
+    'spec.steps',
     'it has filed, and its record names no frozen steps, so none can be read for it',
     `run ${run.id}: it has filed, and its record names no frozen steps, so none can be read for it. Remove the run, nemia delete runs/${run.id}, and start it again.`,
   );

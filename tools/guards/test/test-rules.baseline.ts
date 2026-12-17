@@ -56,6 +56,20 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * definitions, planning, operations) walk those entries down. A few counted reads are no assertion (a guard building its own finding)
  * or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
  *
+ * The run walks' tests assert `_tag`, `exitCode`, `details` and `causes[].reason` and `field`. What stays there, and why:
+ * `steps.verb.test.ts` (2) holds a refusal's words as the subject, the folder-rooted sentence `unloadedOf` builds, since it is what an
+ * operator reads; `faces.test.ts` (6) holds a defect's words, a die that is no refusal (the verb lead, a thrown `Error`), and two lines
+ * that read a run id out of the sentence which names it, since the refusal carries no id apart from its words;
+ * `start-judged.test.ts` (1) is `wordsOf`, which feeds the checks of the refusal's own sentences: that it names the fix, that the
+ * trust note says what a step trusts and withholds, and the store's words that `storeRefused` passes through; `waiting.test.ts` (1)
+ * asserts the message of a defect the test itself raised (`the disk is full`), passed through unchanged; `broken-runs.test.ts` (1)
+ * builds the expected warning from the refusal's words, as the warning embeds them; `child.boundary.test.ts` (1) and
+ * `test-place.test.ts` (1) hold the test kit's own `Error`, whose sentence is its whole behaviour; `runtime-client.test.ts` (2) the
+ * verb or engine lead of a refusal (`stop: `, `engine: `), which is the client's own wording, the passed-through defect being asserted
+ * by identity; `slots.test.ts` (1) and `steered.test.ts` (1) defects that name the run or the missing layer, which carry no code;
+ * `rest/informer.verb.test.ts` (1) and `rest/kept.test.ts` (1) the defect `WF_VERIFY_REST` dies with, which names the run that
+ * differs and is no refusal; `tick/working-set.test.ts` (1) the same verify defect, naming the run; and
+ * `summary/reads.verb.test.ts` (1) the loader's words, passed into a warning a person reads.
  * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 10 lines in 4 files, each one whose
  * subject is the words and not the refusal: `workflow.test.ts` keeps the sentence that names the workflows a folder holds (line
  * 280), the sentence that says which key a node kind takes (`NODE_KEY_MEANINGS`, 461), the rows of `workflowFolder` told apart only
@@ -67,11 +81,12 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
  * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
  *
- * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps four lines, each said: `daemon.store.test.ts`
+ * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps five lines, each said: `daemon.store.test.ts`
  * twice, where the fix `kill <pid>` is absent from an unconfirmed holder's refusal and where `--stats` is said only to one who asked
  * for it (no code says either: both are words); `version.store.test.ts`, where the `unreadable` note a version read keeps is the
- * message; `observe-render.boundary.test.ts`, a tool outside the packages that has no refusal model; and `old-store.test.ts`, where
- * `nemia decide` dies with a plain `Error` whose fix names the run (an `Effect.die`, which carries no cause).
+ * message; `observe-render.boundary.test.ts`, a tool outside the packages that has no refusal model; and `old-store.test.ts`, a fifth
+ * beyond the approved four, where `nemia decide` dies with a plain `Error` whose fix names the run (an `Effect.die`, which carries
+ * no cause).
  *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
@@ -87,9 +102,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,
-  'packages/agent-orchestrator/src/adopt/adopt.verb.test.ts': 1,
   'packages/agent-orchestrator/src/agents/agents.test.ts': 1,
-  'packages/agent-orchestrator/src/branches/merges.verb.test.ts': 1,
   'packages/agent-orchestrator/src/command/command.test.ts': 2,
   'packages/agent-orchestrator/src/command/labels-selected.test.ts': 2,
   'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 2,
@@ -102,11 +115,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.test.ts': 4,
   'packages/agent-orchestrator/src/factory/words.verb.test.ts': 1,
   'packages/agent-orchestrator/src/folder/version.store.test.ts': 1,
-  'packages/agent-orchestrator/src/former/passed.test.ts': 1,
-  'packages/agent-orchestrator/src/frontmatter/frontmatter.test.ts': 3,
-  'packages/agent-orchestrator/src/frozen/steps.store.test.ts': 1,
-  'packages/agent-orchestrator/src/gate/gate.test.ts': 1,
-  'packages/agent-orchestrator/src/harness/a2a.store.test.ts': 3,
   'packages/agent-orchestrator/src/inbox/inbox.store.test.ts': 2,
   'packages/agent-orchestrator/src/inbox/inbox.test.ts': 3,
   'packages/agent-orchestrator/src/labels/labels.verb.test.ts': 2,
@@ -115,79 +123,57 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/pause/pause-timeout.store.test.ts': 1,
   'packages/agent-orchestrator/src/pause/pause-timeout.verb.test.ts': 1,
   'packages/agent-orchestrator/src/pause/pause.store.test.ts': 1,
-  'packages/agent-orchestrator/src/plan/plan.test.ts': 1,
-  'packages/agent-orchestrator/src/question/question.test.ts': 1,
-  'packages/agent-orchestrator/src/record/record.store.test.ts': 2,
   'packages/agent-orchestrator/src/release/upgrade.archive.boundary.test.ts': 1,
   'packages/agent-orchestrator/src/release/upgrade.verb.test.ts': 1,
   'packages/agent-orchestrator/src/rest/informer.verb.test.ts': 1,
   'packages/agent-orchestrator/src/rest/kept.test.ts': 1,
   'packages/agent-orchestrator/src/skills/read.store.test.ts': 6,
   'packages/agent-orchestrator/src/skills/skills.test.ts': 1,
-  'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 5,
+  'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 2,
   'packages/agent-orchestrator/src/summary/reads.verb.test.ts': 1,
   'packages/agent-orchestrator/src/template/door/templates.store.test.ts': 1,
   'packages/agent-orchestrator/src/template/template.store.test.ts': 1,
   'packages/agent-orchestrator/src/tick/working-set.test.ts': 1,
-  'packages/agent-orchestrator/src/try/try.store.test.ts': 1,
-  'packages/agent-orchestrator/src/views/viewed-once.test.ts': 1,
-  'packages/agent-orchestrator/src/wait/wait.test.ts': 1,
   'packages/agent-orchestrator/src/workflow/gap.test.ts': 1,
-  'packages/agent-orchestrator/test/after-elsewhere.boundary.test.ts': 2,
   'packages/agent-orchestrator/test/agent-fences.test.ts': 2,
-  'packages/agent-orchestrator/test/agent-session.test.ts': 2,
   'packages/agent-orchestrator/test/agents-cli.test.ts': 2,
   'packages/agent-orchestrator/test/agents-copy.test.ts': 2,
-  'packages/agent-orchestrator/test/auto-rules.test.ts': 1,
   'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
   'packages/agent-orchestrator/test/card-files.test.ts': 1,
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
-  'packages/agent-orchestrator/test/closeouts.test.ts': 1,
-  'packages/agent-orchestrator/test/faces.test.ts': 11,
+  'packages/agent-orchestrator/test/faces.test.ts': 6,
   'packages/agent-orchestrator/test/factory-nodes.test.ts': 1,
   'packages/agent-orchestrator/test/factory-rules.test.ts': 1,
   'packages/agent-orchestrator/test/factory-start.test.ts': 2,
   'packages/agent-orchestrator/test/fence.test.ts': 1,
   'packages/agent-orchestrator/test/filing-keys.test.ts': 1,
-  'packages/agent-orchestrator/test/gate.test.ts': 4,
-  'packages/agent-orchestrator/test/hold-git.boundary.test.ts': 1,
-  'packages/agent-orchestrator/test/hold.test.ts': 5,
   'packages/agent-orchestrator/test/mcp-config.test.ts': 1,
   'packages/agent-orchestrator/test/model-lists.test.ts': 1,
-  'packages/agent-orchestrator/test/moved-commands.test.ts': 1,
   'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/old-store.test.ts': 1,
   'packages/agent-orchestrator/test/overrides.test.ts': 1,
-  'packages/agent-orchestrator/test/pass-reads.boundary.test.ts': 3,
   'packages/agent-orchestrator/test/pause.test.ts': 2,
   'packages/agent-orchestrator/test/plugin-install.boundary.test.ts': 1,
-  'packages/agent-orchestrator/test/pool.test.ts': 1,
   'packages/agent-orchestrator/test/proposals.test.ts': 2,
   'packages/agent-orchestrator/test/queue-store.test.ts': 2,
   'packages/agent-orchestrator/test/refusal.test.ts': 1,
-  'packages/agent-orchestrator/test/rendering.test.ts': 1,
-  'packages/agent-orchestrator/test/retry.test.ts': 2,
-  'packages/agent-orchestrator/test/rounds.test.ts': 1,
-  'packages/agent-orchestrator/test/run-models.test.ts': 1,
-  'packages/agent-orchestrator/test/runtime-client.test.ts': 3,
+  'packages/agent-orchestrator/test/runtime-client.test.ts': 2,
   'packages/agent-orchestrator/test/servers-listed.test.ts': 1,
   'packages/agent-orchestrator/test/settings.test.ts': 2,
   'packages/agent-orchestrator/test/skill-catalog.boundary.test.ts': 1,
-  'packages/agent-orchestrator/test/skill-folders.test.ts': 2,
   'packages/agent-orchestrator/test/skill-install.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/skill-life.test.ts': 2,
   'packages/agent-orchestrator/test/slots.test.ts': 1,
-  'packages/agent-orchestrator/test/start-judged.test.ts': 2,
+  'packages/agent-orchestrator/test/start-judged.test.ts': 1,
   'packages/agent-orchestrator/test/start-place.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/stats-review.test.ts': 1,
   'packages/agent-orchestrator/test/steered.test.ts': 1,
   'packages/agent-orchestrator/test/step-skills.test.ts': 2,
   'packages/agent-orchestrator/test/template-trip.test.ts': 1,
   'packages/agent-orchestrator/test/test-place.test.ts': 1,
-  'packages/agent-orchestrator/test/unasked.test.ts': 1,
   'packages/agent-orchestrator/test/upgrade-conflict.test.ts': 1,
   'packages/agent-orchestrator/test/upgrade-switch.test.ts': 2,
-  'packages/agent-orchestrator/test/waiting.test.ts': 3,
+  'packages/agent-orchestrator/test/waiting.test.ts': 1,
   'packages/agent-orchestrator/test/workflow.test.ts': 6,
   'packages/agent-orchestrator/test/write-agent.test.ts': 1,
   'packages/agent-runtime/src/core/engine/bodies.test.ts': 1,

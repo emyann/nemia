@@ -5,7 +5,8 @@
  * and measured tool sets (`CLAUDE_RULES`, its declaration's `rules`), each harness's knobs as one record (`HARNESS_KNOBS`), what its fence
  * words reach (`fenceReach`), the first character of a path its permission rules cannot carry (`unruledIn`), and the folders it reads as
  * its own configuration inside a mounted folder (`configFolderIn`) and what it reads of a folder added beside a session's own
- * (`addedFolderReadsOf`), and a memory limit read off its quantity (`memoryBytesOf`, `memoryQuantityRefusal`), with no Effect and no I/O,
+ * (`addedFolderReadsOf`), a memory limit read off its quantity (`memoryBytesOf`, `memoryQuantityRefusal`), and the most of a command's
+ * termination message kept (`TERMINATION_MESSAGE_BYTES`), with no Effect and no I/O,
  * so a caller that only judges words imports it from anywhere. It loads the harnesses' vocabulary files, `harness/declaration.ts`,
  * `harness/claude/rules.ts`, `harness/choices.ts`, `harness/reach.ts`, `harness/config-folders.ts`, `core/memory.ts` and `core/own.ts`
  * alone (`test/vocabulary-door.test.ts`).
@@ -40,6 +41,7 @@ export {
   type VerbHarness,
 } from './harness/declaration.ts';
 export { passRefusal } from './harness/pass.ts';
+export { TERMINATION_MESSAGE_BYTES } from './harness/command/vocabulary.ts';
 export { REMOTE_DECLARATION } from './a2a/vocabulary.ts';
 export { HARNESS_CHOICES, HARNESS_KNOBS, type HarnessKnobs } from './harness/choices.ts';
 export { fenceReach, unruledIn, type FenceReach } from './harness/reach.ts';

@@ -676,8 +676,6 @@ describe('the folders a step is filed, read by their pure functions and by the m
 /** A step `review` with this frontmatter and a body, as a folder hands it to the parser. */
 const fm = (lines: string) => parseWorkflow('review', `---\nkind: step\nplace: git\n${lines}\n---\nDo the work.\n`);
 
-/** The fix every refusal over a fence that writes nothing names. */
-
 /** A row: what it reads, and whether it is refused (`Invalid`, `FieldValueInvalid`). */
 type Row = { row: string; run: () => unknown; refuses?: string };
 

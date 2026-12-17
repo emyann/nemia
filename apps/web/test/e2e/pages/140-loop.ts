@@ -1,4 +1,4 @@
-import { openFold, partOf, stepBar } from '../board.ts';
+import { openFold, partOf, readCloseout, stepBar } from '../board.ts';
 import { expectBeneath, expectCount, expectInside, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -138,9 +138,11 @@ export default {
       said.getByText(LOOPING.earlier[1].implement, { exact: true }),
       `its Said is round 2's summary (${LOOPING.earlier[1].implement})`,
     );
-    await expectVisible(
-      target.locator('[data-part-gave] li[data-answer]', { hasText: LOOPING.replied }),
-      `and its Gave round 2's reply, as finding → answer · why`,
+    await readCloseout(target.locator('[data-part-gave]'), 'replies', (read) =>
+      expectVisible(
+        read.locator('li[data-answer]', { hasText: LOOPING.replied }),
+        `and its Gave round 2's reply, as finding → answer · why`,
+      ),
     );
     const detail = await openFold(partOf(target, LOOPING.target), 'detail');
     const shown = detail.locator('[data-shown-try="2"]');

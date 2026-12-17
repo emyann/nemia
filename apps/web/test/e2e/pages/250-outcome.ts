@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, themeOf, stepBar } from '../board.ts';
+import { fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -288,26 +288,30 @@ export default {
         review.locator('[data-part-said] [data-outcome="done"][data-by="agent"]'),
         'review says its outcome, done, said by the agent',
       );
-      const findings = review.locator('[data-part-gave] section[data-field="findings"][data-widget="table"]');
-      const files = findings.locator('td[data-cell="file"]');
-      await expectCount(files, 3, 'its findings are a table, a row each');
-      for (const [i, [file, line]] of [
-        ['apps/web/src/components/conversation/ToolContent.tsx', '142'],
-        ['apps/web/test/e2e/pages/250-outcome.ts', 'null'],
-        ['apps/web/src/lib/outcome.ts', '48'],
-      ].entries()) {
-        const text = (await files.nth(i).textContent())?.trim();
-        if (text !== file) throw new Refused(`finding ${i + 1}'s file reads ${file} — it reads ${JSON.stringify(text)}`);
-        const at = (await findings.locator('td[data-cell="line"]').nth(i).textContent())?.trim();
-        if (at !== line)
-          throw new Refused(`finding ${i + 1}'s line reads ${line}, a null one said as null — it reads ${JSON.stringify(at)}`);
-      }
-      await expectVisible(findings.locator('strong', { hasText: 'without an ellipsis' }), "a finding's text is the markdown it is");
-      await expectVisible(review.locator('section[data-field="again"][data-widget="yesNo"] [data-yesno="no"]'), '`again` is a no');
-      await expectVisible(
-        review.locator('section[data-field="again"]', { hasText: 'true when a finding is worth another round' }),
-        "beside what it means, from review's schema",
-      );
+      await readCloseout(review.locator('[data-part-gave]'), 'findings', async (read) => {
+        const findings = read.locator('section[data-field="findings"][data-widget="table"]');
+        const files = findings.locator('td[data-cell="file"]');
+        await expectCount(files, 3, 'its findings are a table, a row each');
+        for (const [i, [file, line]] of [
+          ['apps/web/src/components/conversation/ToolContent.tsx', '142'],
+          ['apps/web/test/e2e/pages/250-outcome.ts', 'null'],
+          ['apps/web/src/lib/outcome.ts', '48'],
+        ].entries()) {
+          const text = (await files.nth(i).textContent())?.trim();
+          if (text !== file) throw new Refused(`finding ${i + 1}'s file reads ${file} — it reads ${JSON.stringify(text)}`);
+          const at = (await findings.locator('td[data-cell="line"]').nth(i).textContent())?.trim();
+          if (at !== line)
+            throw new Refused(`finding ${i + 1}'s line reads ${line}, a null one said as null — it reads ${JSON.stringify(at)}`);
+        }
+        await expectVisible(findings.locator('strong', { hasText: 'without an ellipsis' }), "a finding's text is the markdown it is");
+      });
+      await readCloseout(review.locator('[data-part-gave]'), 'again', async (read) => {
+        await expectVisible(read.locator('section[data-field="again"][data-widget="yesNo"] [data-yesno="no"]'), '`again` is a no');
+        await expectVisible(
+          read.locator('section[data-field="again"]', { hasText: 'true when a finding is worth another round' }),
+          "beside what it means, from review's schema",
+        );
+      });
       await photographInspector(page, review, 'review');
 
       const detail = await openFold(partOf(review, 'review'), 'detail');
@@ -318,33 +322,46 @@ export default {
       await photographInspector(page, review, 'review-raw');
 
       const plan = await outputOf(page, 'plan');
-      await expectVisible(
-        plan.locator('section[data-field="approach"][data-widget="prose"] strong', { hasText: 'JSON' }),
-        "plan's approach is prose, its markdown drawn",
+      const planGave = plan.locator('[data-part-gave]');
+      await readCloseout(planGave, 'approach', (read) =>
+        expectVisible(
+          read.locator('section[data-field="approach"][data-widget="prose"] strong', { hasText: 'JSON' }),
+          "plan's approach is prose, its markdown drawn",
+        ),
       );
-      await expectVisible(
-        plan.locator('section[data-field="files"][data-widget="table"] td[data-cell="path"]', { hasText: 'apps/web/src/lib/outcome.ts' }),
-        'its files a table, the path beside the change',
+      await readCloseout(planGave, 'files', (read) =>
+        expectVisible(
+          read.locator('section[data-field="files"][data-widget="table"] td[data-cell="path"]', { hasText: 'apps/web/src/lib/outcome.ts' }),
+          'its files a table, the path beside the change',
+        ),
       );
-      await expectCount(plan.locator('section[data-field="steps"][data-widget="list"] li'), 3, 'its steps a list');
-      await expectCount(plan.locator('section[data-field="risks"][data-widget="list"] li'), 1, 'and its risks');
+      await readCloseout(planGave, 'steps', (read) =>
+        expectCount(read.locator('section[data-field="steps"][data-widget="list"] li'), 3, 'its steps a list'),
+      );
+      await readCloseout(planGave, 'risks', (read) =>
+        expectCount(read.locator('section[data-field="risks"][data-widget="list"] li'), 1, 'and its risks'),
+      );
       await photographInspector(page, plan, 'plan');
 
       const implement = await outputOf(page, 'implement');
       const gave = implement.locator('[data-part-gave]');
-      await expectVisible(
-        gave.locator('section[data-field="screenshots"][data-widget="list"] li', { hasText: 'runs-light.png' }),
-        'the screenshots implement names are listed where the field names them',
+      await readCloseout(gave, 'screenshots', (read) =>
+        expectVisible(
+          read.locator('section[data-field="screenshots"][data-widget="list"] li', { hasText: 'runs-light.png' }),
+          'the screenshots implement names are listed where the field names them',
+        ),
       );
       await expectDrawn(
         gave.locator('[data-artifacts] [data-artifact="image"]', { hasText: 'runs-light.png' }).locator('img'),
         'and drawn once, as a thumbnail among the files it named',
       );
-      await expectVisible(
-        gave.locator('li[data-answer="fixed"] [data-slot="tag"]', { hasText: 'fixed' }),
-        'its replies answer with a tag: fixed',
-      );
-      await expectVisible(gave.locator(`li[data-answer="won't fix"] [data-slot="tag"]`, { hasText: "won't fix" }), "and won't fix");
+      await readCloseout(gave, 'replies', async (read) => {
+        await expectVisible(
+          read.locator('li[data-answer="fixed"] [data-slot="tag"]', { hasText: 'fixed' }),
+          'its replies answer with a tag: fixed',
+        );
+        await expectVisible(read.locator(`li[data-answer="won't fix"] [data-slot="tag"]`, { hasText: "won't fix" }), "and won't fix");
+      });
       await photographInspector(page, implement, 'implement');
 
       const ask = await outputOf(page, 'ask');

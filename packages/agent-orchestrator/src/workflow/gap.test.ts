@@ -101,7 +101,14 @@ test('a workflow whose conditions answer in more combinations than a load can ju
   }));
   assert.throws(
     () => gapWorkflow(conditions, { takes: [], handsBack: [] }),
-    (e: unknown) => e instanceof WorkflowError && e.message.includes('Split it into workflows'),
+    (e: unknown) => {
+      assert.ok(e instanceof WorkflowError);
+      assert.deepEqual(
+        e.causes.map(({ reason, field }) => [reason, field]),
+        [['FieldValueInvalid', undefined]],
+      );
+      return true;
+    },
   );
 });
 

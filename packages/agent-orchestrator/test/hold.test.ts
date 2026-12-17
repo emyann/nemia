@@ -753,7 +753,7 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
       .sort();
   const rows: Array<[string, () => [argv: string[], tag: string, reason: string | undefined, field?: string]]> = [
     ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', undefined]],
-    ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', 'FieldValueInvalid']],
+    ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', 'FieldValueNotSupported']],
     ['--until with no run', () => [['hold', 'r-x', '--until'], 'Invalid', 'FieldValueInvalid']],
     ['--until followed by a flag', () => [['hold', 'r-x', '--until', '--off'], 'Invalid', 'FieldValueInvalid']],
     ['no run first', () => [['hold', '--until', 'a'], 'Invalid', 'FieldValueInvalid']],

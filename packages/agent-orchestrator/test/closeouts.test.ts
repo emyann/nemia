@@ -809,7 +809,7 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
     ['--input= with nothing after it', typed('--input=')],
     ['--input followed by another flag', typed('--input', '--after', 'r-xyz'), 'FieldValueInvalid'],
     ['--input of a directory, typed', typed('--input', path.join(given, 'a')), 'FieldValueInvalid', 'payload.inputs'],
-    ['a misspelt --inputs', typed('--inputs', a), 'FieldValueInvalid'],
+    ['a misspelt --inputs', typed('--inputs', a), 'FieldValueNotSupported'],
   ];
   for (const [name, refused, reason, field] of rows)
     test(`REFUSED: ${name}`, () => assert.rejects(refused(), refusedFor('Invalid', reason, { field })));

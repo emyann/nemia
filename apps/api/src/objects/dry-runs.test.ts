@@ -37,7 +37,7 @@ const snapshot = () => {
       } else out.set(at, fs.readFileSync(at, 'utf8'));
     }
   };
-  if (fs.existsSync(path.join(root, 'workflows'))) walk(path.join(root, 'workflows'));
+  for (const folder of ['workflows', 'factories']) if (fs.existsSync(path.join(root, folder))) walk(path.join(root, folder));
   return out;
 };
 
@@ -115,6 +115,10 @@ describe('a skill of the library written under ?dryRun=All', () => {
     assert.equal(fs.existsSync(path.join(root, 'workflows', 'skills', name)), false);
     const stale = { ...write, metadata: { resourceVersion: '0' } };
     await sameRefusal('PUT', `/api/skills/${name}`, stale, 409);
+    const real = await answered('PUT', `/api/skills/${name}`, write);
+    assert.equal(real.status, 200, JSON.stringify(real.body));
+    assert.equal(asked.body.status.builtinChanged, false);
+    assert.equal(asked.body.status.builtinChanged, real.body.status.builtinChanged);
   });
 });
 

@@ -405,8 +405,16 @@ function skillReadOf({ name, files }: DefinitionFiles) {
  * @param wrote What the dry write answered: where it would write, and the SKILL.md as it would be.
  * @param held The folder the skill is held in now, none for a skill made.
  * @param sent The other text files the write sends, none where it sends none.
+ * @param copying Whether the write copies a builtin first, which the copy would record as unchanged.
  */
-async function libraryPreviewed(s: Served, name: string, wrote: SkillWritten, held: string | undefined, sent: SkillSpec['files']) {
+async function libraryPreviewed(
+  s: Served,
+  name: string,
+  wrote: SkillWritten,
+  held: string | undefined,
+  sent: SkillSpec['files'],
+  copying: boolean,
+) {
   const file = path.join(wrote.dir, 'SKILL.md');
   const read = skillTextRead(name, file, wrote.text);
   const { spec: base, unread } = skillSpecOf(file, name, wrote.text);
@@ -431,8 +439,22 @@ async function libraryPreviewed(s: Served, name: string, wrote: SkillWritten, he
       volume: null,
       ...installedStatus(s.home, wrote.dir, await s.inRequest(catalogsHeld)),
       factories: await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })),
+      ...(await builtinChangedOf(s, name, copying)),
     },
   } satisfies Skill;
+}
+
+/**
+ * The `builtinChanged` key of a skill of yours that was copied from a builtin: whether the builtin changed since the copy, as the library's
+ * reading says it; none for a skill never copied. A copy made by the write itself is of the builtin as it is now.
+ * @param s The request's services.
+ * @param name The skill's name.
+ * @param copying Whether the write makes the copy.
+ */
+async function builtinChangedOf(s: Served, name: string, copying: boolean) {
+  const now = await builtinVersion(s, name);
+  const copiedAt = copying ? now : builtinCopies(s.home)[name];
+  return copiedAt === undefined || now === undefined ? {} : { builtinChanged: now !== copiedAt };
 }
 
 /**
@@ -470,7 +492,7 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite, dry
     writeGoes({ kind: 'Skill', name }, 'library', 'create', there);
     const made = draftOf(payload.spec, name, route);
     const wrote = await written(s, made, { version: null, dryRun });
-    return dryRun ? libraryPreviewed(s, name, wrote, undefined, made.files) : libraryAt(s, name, 'user');
+    return dryRun ? libraryPreviewed(s, name, wrote, undefined, made.files, false) : libraryAt(s, name, 'user');
   }
   writeGoes({ kind: 'Skill', name }, 'library', 'replace', there);
   const read = payload.metadata.resourceVersion;
@@ -490,7 +512,7 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite, dry
   const wrote = await written(s, change, { version, name, dryRun, ...(builtin && dryRun && { base: BUILTIN_SKILLS }) });
   if (!dryRun) return libraryAt(s, name, 'user');
   const held = path.join(builtin ? BUILTIN_SKILLS : librarySkills(s.home), name);
-  return libraryPreviewed(s, name, wrote, held, 'files' in change ? change.files : undefined);
+  return libraryPreviewed(s, name, wrote, held, 'files' in change ? change.files : undefined, builtin);
 }
 
 export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>

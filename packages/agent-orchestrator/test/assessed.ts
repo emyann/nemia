@@ -113,7 +113,11 @@ export const refusedFor =
  * @param err the refusal, or what was caught in its place.
  */
 export const codesOf = (err: unknown) => {
-  const { _tag, exitCode, details } = err as { _tag?: string; exitCode?: number; details?: unknown };
+  const { _tag, exitCode, details } = err as {
+    _tag?: string;
+    exitCode?: number;
+    details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+  };
   return { tag: _tag, exitCode, details };
 };
 

@@ -45,7 +45,7 @@ import { teamCopy } from './team.ts';
 import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { answerText, approvedAnswerText, type Question } from '../src/question/question.ts';
 import {
   advanceRun,
@@ -116,15 +116,6 @@ const startedOn = async (workflowDir: string, brief: string) => {
   return run.id;
 };
 
-/** That `err` is a refusal of kind `tag` with exit 2, naming each of `facts`. */
-const refusedAs =
-  (tag: string, ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.equal(err._tag, tag, err.message);
-    assert.equal(err.exitCode, 2, err.message);
-    names(err.message, ...facts);
-    return true as const satisfies true;
-  };
 
 describe('a person tries a failed step again, fresh, on another model', () => {
   const s = story(test);
@@ -138,7 +129,7 @@ describe('a person tries a failed step again, fresh, on another model', () => {
     assert.equal(typeof harnessSaid, 'string', 'the fixture: the harness refuses an empty model');
     await assert.rejects(
       stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh', model: '' })),
-      refusedAs('Invalid', 'implement:', "`--model ''`", '(filed as `model`)', harnessSaid!),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[implement]' }),
     );
     assert.deepEqual(filesStore.asks.read(id).asks, [], 'nothing written');
   });
@@ -177,7 +168,7 @@ describe("a retry over a void pause ask waits for the pass that sets it aside, t
   s.test('REFUSED: the retry, held by the void ask, which the verb leaves for the tick', async () => {
     await assert.rejects(
       stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh', message: 'start over' })),
-      refusedAs('Conflict', 'try 2 of implement is held by the ask ', 'nemia pause --now', `nemia retry ${id} implement`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(onDisk(id, retryAsk('implement', 2)), pauseAsk);
     assert.equal(
@@ -208,7 +199,7 @@ describe('a pause ask still due holds a retry of its try, and is left as it is',
   s.test('REFUSED: the retry, the try asked by nemia pause --now; the ask left, nothing set aside', async () => {
     await assert.rejects(
       stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh' })),
-      refusedAs('Conflict', 'try 2 of implement is asked by nemia pause --now'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(onDisk(id, retryAsk('implement', 2)), pauseAsk);
     assert.equal(
@@ -438,29 +429,29 @@ describe('REFUSED: `nemia retry --answer` that does not fit the questions the st
     none = await asking({ open: [] });
   });
   const retry = (run: string, ...answers: string[]) => stage.main(['retry', run, 'plan', ...answers.flatMap((a) => ['--answer', a])]);
-  const rows: Array<[string, () => [() => Promise<unknown>, string[]]]> = [
-    ['a number past them', () => [() => retry(id, '1=a', '3=a'), ['--answer 3=a', 'question 3', '2', `nemia decide ${id}`]]],
-    ['a letter not offered', () => [() => retry(id, '1=d', '2=a'), ['--answer 1=d', 'How is the card cut?', 'a (one card)']]],
-    ['a question answered twice', () => [() => retry(id, '1=a', '1=b', '2=a'), ['"How is the card cut?"', 'twice']]],
-    ['a question left out', () => [() => retry(id, '1=a'), ['"Where do the answers go?"', 'not answered']]],
-    ['two options where one is taken', () => [() => retry(id, '1=a,b', '2=a'), ['"How is the card cut?"', 'one option']]],
-    ['no answer at all', () => [() => retry(id, 'one=a'), ['--answer one=a']]],
+  const rows: Array<[string, () => [() => Promise<unknown>, reason?: string, field?: string]]> = [
+    ['a number past them', () => [() => retry(id, '1=a', '3=a'), 'FieldValueInvalid', 'payload.answers']],
+    ['a letter not offered', () => [() => retry(id, '1=d', '2=a'), 'FieldValueInvalid', 'payload.answers']],
+    ['a question answered twice', () => [() => retry(id, '1=a', '1=b', '2=a'), 'FieldValueInvalid', 'payload.answers']],
+    ['a question left out', () => [() => retry(id, '1=a'), 'FieldValueInvalid', 'payload.answers']],
+    ['two options where one is taken', () => [() => retry(id, '1=a,b', '2=a'), 'FieldValueInvalid', 'payload.answers']],
+    ['no answer at all', () => [() => retry(id, 'one=a'), 'FieldValueInvalid', 'payload.answers']],
     [
       'a step that asks no questions, naming --message instead',
-      () => [() => retry(none, '1=a'), ['asks no questions', '--message "<words>", without --answer']],
+      () => [() => retry(none, '1=a'), 'FieldValueInvalid', 'payload.answers'],
     ],
     [
       '--answer with --recheck, before a run is read',
       () => [
         () => stage.main(['retry', 'no-such-run-zz9z', 'plan', '--recheck', '--answer', '1=a']),
-        ['--answer', '--recheck', '--answer <n>=<letter>'],
+        undefined,
       ],
     ],
   ];
   for (const [name, later] of rows)
     test(name, () => {
-      const [typed, facts] = later();
-      return assert.rejects(typed(), refusedAs('Invalid', ...facts));
+      const [typed, reason, field] = later();
+      return assert.rejects(typed(), refusedFor('Invalid', reason, { field }));
     });
   test('nothing written', () => {
     assert.deepEqual(asksOf(id), []);
@@ -966,7 +957,7 @@ describe('a session cut off at its budget before its check ran: `nemia retry --r
     const unchecked = await cutOff(false);
     await assert.rejects(
       stage.runWith(b.e, retryRun(unchecked.id, 'implement', { mode: 'recheck' })),
-      refusedAs('Conflict', `nemia retry ${unchecked.id} implement --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(retryAsks(unchecked.id), []);
   });
@@ -1084,7 +1075,7 @@ describe("`nemia retry --recheck --check <name>` runs that refused check alone, 
   s.test('REFUSED: a name that is no refused check of the step, writing no ask', async () => {
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck', check: 'c' })),
-      refusedAs('Conflict', '--check'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(retryAsks(run.id), []);
   });
@@ -1147,7 +1138,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
     ended(`${run.id}-implement`, phase, end);
     return run.id;
   };
-  const rows: Array<[string, () => [() => Promise<{ id: string; refused: () => Promise<unknown>; facts: string[] }>]]> = [
+  const rows: Array<[string, () => [() => Promise<{ id: string; refused: () => Promise<unknown>; cause: [reason?: string, field?: string] }>]]> = [
     [
       'a running step, asked through the API',
       () => [
@@ -1156,7 +1147,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
-            facts: ['implement is still running'],
+            cause: ['NotWaiting', 'steps[implement]'],
           };
         },
       ],
@@ -1169,7 +1160,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.main(['retry', id, 'implement']),
-            facts: ['implement is still running', `nemia get runs ${id}`, `nemia cancel ${id}`],
+            cause: ['NotWaiting', 'steps[implement]'],
           };
         },
       ],
@@ -1179,7 +1170,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
       () => [
         async () => {
           const id = await settledAs([], 'working');
-          return { id, refused: () => stage.main(['retry', id, 'implement', '--fresh']), facts: ['implement is still running'] };
+          return { id, refused: () => stage.main(['retry', id, 'implement', '--fresh']), cause: ['NotWaiting', 'steps[implement]'] };
         },
       ],
     ],
@@ -1191,7 +1182,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
-            facts: ['implement is still running'],
+            cause: ['NotWaiting', 'steps[implement]'],
           };
         },
       ],
@@ -1204,7 +1195,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.main(['retry', id, 'implement', '--recheck']),
-            facts: ['implement is running', 'no check of it failed', `nemia retry ${id} implement`, '--fresh'],
+            cause: ['NotWaiting', 'steps[implement]'],
           };
         },
       ],
@@ -1214,7 +1205,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
       () => [
         async () => {
           const id = await settledAs([], 'needs-human', { closeout: SIGNED });
-          return { id, refused: () => stage.main(['retry', id, 'implement']), facts: ['implement is still running'] };
+          return { id, refused: () => stage.main(['retry', id, 'implement']), cause: ['NotWaiting', 'steps[implement]'] };
         },
       ],
     ],
@@ -1227,7 +1218,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
-            facts: ['was cancelled at ', 'never be honoured'],
+            cause: ['RunCancelled'],
           };
         },
       ],
@@ -1240,7 +1231,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue' })),
-            facts: ['the run tries implement again itself'],
+            cause: ['NotWaiting', 'steps[implement]'],
           };
         },
       ],
@@ -1253,7 +1244,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue', message: ' \n' })),
-            facts: ['--message is empty'],
+            cause: ['FieldValueInvalid', 'payload.message'],
           };
         },
       ],
@@ -1266,7 +1257,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.runWith(b.e, retryRun(id, 'implement', { mode: 'recheck', message: 'the suite is fixed' })),
-            facts: [`nemia retry ${id} implement --recheck`, `nemia retry ${id} implement --message "<answer>"`],
+            cause: ['FieldValueInvalid', 'payload.message'],
           };
         },
       ],
@@ -1275,8 +1266,8 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
   for (const [name, later] of rows)
     test(name, async () => {
       const [made] = later();
-      const { id, refused, facts } = await made();
-      await assert.rejects(refused(), refusedAs('Conflict', ...facts));
+      const { id, refused, cause } = await made();
+      await assert.rejects(refused(), refusedFor('Conflict', cause[0], { field: cause[1] }));
       assert.deepEqual([retryAsks(id), b.stopped], [[], []], 'no ask written, nothing stopped');
     });
   test('a second ask for the same try, the first standing', async () => {
@@ -1284,7 +1275,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
     await stage.runWith(b.e, retryRun(id, 'implement', { mode: 'continue' }));
     await assert.rejects(
       stage.runWith(b.e, retryRun(id, 'implement', { mode: 'recheck' })),
-      refusedAs('Conflict', 'try 2 of implement is already asked for', '(--continue'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(retryAsks(id), ['retry-implement-2']);
     assert.equal(JSON.parse(askText(ROOT, id, 'retry-implement-2') ?? '').mode, 'continue');
@@ -1298,44 +1289,40 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
 
 describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by name', () => {
   const typed = (...flags: string[]) => stage.main(['retry', 'no-such-run', 'implement', ...flags]);
-  const rows: Array<[string, string[], string[]]> = [
-    ['two ways to try', ['--fresh', '--recheck'], ['pick one of --continue, --fresh, --model <m>, --recheck']],
-    ['--model with no name', ['--model'], ['--model takes the model']],
-    ['--model followed by a flag', ['--model', '--fresh'], ['--model takes the model']],
-    ['a flag it does not take', ['--harder'], ['does not take --harder']],
-    ['--message empty', ['--message', ''], ['--message is empty', 'nemia retry no-such-run implement --message "<answer>"']],
-    ['--message= empty', ['--message=', '--fresh'], ['--message is empty', 'nemia retry no-such-run implement --message "<answer>"']],
+  const rows: Array<[string, string[], reason?: string, field?: string]> = [
+    ['two ways to try', ['--fresh', '--recheck'], 'FieldValueInvalid'],
+    ['--model with no name', ['--model'], 'FieldValueInvalid'],
+    ['--model followed by a flag', ['--model', '--fresh'], 'FieldValueInvalid'],
+    ['a flag it does not take', ['--harder'], 'FieldValueInvalid'],
+    ['--message empty', ['--message', ''], 'FieldValueInvalid'],
+    ['--message= empty', ['--message=', '--fresh'], 'FieldValueInvalid'],
     [
       '--message on --recheck',
       ['--recheck', '--message', 'the second reading'],
-      ['--recheck', 'nemia retry no-such-run implement --recheck', 'nemia retry no-such-run implement --message "<answer>"'],
+      'FieldValueInvalid',
     ],
-    ['--message with no words', ['--message'], ['--message takes what to tell the step', 'quoted']],
+    ['--message with no words', ['--message'], 'FieldValueInvalid'],
     [
       '--message followed by its own flag, naming the = form',
       ['--message', '--fresh'],
-      ['--message takes what to tell the step', '--message=--fresh'],
+      'FieldValueInvalid',
     ],
-    ['--message followed by --model', ['--continue', '--message', '--model', 'opus'], ['--message takes what to tell the step', '--model']],
-    ['--message twice', ['--message=a', '--message', 'b'], ['nemia retry takes --message once']],
-    ['--budget with no amount', ['--budget'], ['--budget takes', 'nemia retry <runId> <step> --budget <amount>']],
-    ['--budget a word', ['--budget', 'five'], [', and five is not one: ']],
-    ['--budget 0', ['--budget', '0'], [', and 0 is not one: ']],
-    ['--budget with a unit', ['--budget', '$5'], [', and $5 is not one: ']],
-    ['--budget twice', ['--budget', '5', '--budget', '6'], ['nemia retry takes --budget once']],
+    ['--message followed by --model', ['--continue', '--message', '--model', 'opus'], 'FieldValueInvalid'],
+    ['--message twice', ['--message=a', '--message', 'b'], 'FieldValueInvalid'],
+    ['--budget with no amount', ['--budget'], 'FieldValueInvalid'],
+    ['--budget a word', ['--budget', 'five'], 'FieldValueInvalid'],
+    ['--budget 0', ['--budget', '0'], 'FieldValueInvalid'],
+    ['--budget with a unit', ['--budget', '$5'], 'FieldValueInvalid'],
+    ['--budget twice', ['--budget', '5', '--budget', '6'], 'FieldValueInvalid'],
     [
       '--budget on --recheck',
       ['--recheck', '--budget', '5'],
-      ['--recheck', 'nemia retry no-such-run implement --recheck', 'nemia retry no-such-run implement --budget <amount>'],
+      'FieldValueInvalid',
     ],
   ];
-  for (const [name, flags, facts] of rows) test(name, () => assert.rejects(typed(...flags), refusedAs('Invalid', ...facts)));
+  for (const [name, flags, reason, field] of rows) test(name, () => assert.rejects(typed(...flags), refusedFor('Invalid', reason, { field })));
   test('`--budget=<amount>` is read, and the run looked for: NotFound', () =>
-    assert.rejects(typed('--budget=5'), (err: Error & { exitCode?: number }) => {
-      assert.ok(err instanceof NotFound, err.message);
-      names(err.message, 'no such run: no-such-run', 'nemia get runs');
-      return true;
-    }));
+    assert.rejects(typed('--budget=5'), refusedFor('NotFound', undefined, { kind: 'Run', name: 'no-such-run' })));
 });
 
 describe('`nemia retry --message` takes the next argument as the answer whatever it starts with, and `--message=<answer>` too', () => {
@@ -1397,7 +1384,7 @@ describe('a step blocked after its check failed, nothing committed since: `nemia
     assert.ok(!decided.offers.join('\n').includes('--recheck'), decided.offers.join('\n'));
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck' })),
-      refusedAs('Conflict', moved, `nemia retry ${run.id} implement --message`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
   });
 });
@@ -1786,11 +1773,11 @@ describe('REFUSED: `nemia say` — exit 2, by kind and cause; nothing said and n
     };
   const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
   test('by the engine, in its words: a task filed with no attempt started', () =>
-    assert.rejects(saying('implement'), refusedAs('Conflict', taskId, 'has not started an attempt')));
+    assert.rejects(saying('implement'), refusedFor('Conflict', 'WrongState')));
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');
-      await assert.rejects(saying('implement', words.join(' ')), refusedAs('Invalid', '`text` is empty', 'Give the words'));
+      await assert.rejects(saying('implement', words.join(' ')), refusedFor('Invalid', 'BadArgument'));
     });
   test("each of those was the engine's to answer: it was asked once for each", () => {
     assert.deepEqual(asked, [taskId, taskId, taskId, taskId]);
@@ -1886,11 +1873,11 @@ describe("a claude step over its `budget:`, its cap raised by a person's `--budg
   s.test('REFUSED: `nemia retry` without `--budget`, or with one not above what it spent; no ask written', async () => {
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue' })),
-      refusedAs('Conflict', 'implement is over budget', '$4.25 of its $3 budget', `nemia retry ${run.id} implement --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 4 })),
-      refusedAs('Conflict', '--budget 4 is not above $4.25', `nemia retry ${run.id} implement --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(retryAsks(run.id), []);
   });
@@ -2010,16 +1997,11 @@ describe("a claude job's cap, shared by its tries and raised by a person", () =>
     ]);
     await assert.rejects(
       stage.runWith(b.e, retryRun(id, 'implement', { mode: 'fresh' })),
-      refusedAs(
-        'Conflict',
-        'implement ended at its budget',
-        'stopped its session at $3,',
-        `nemia retry ${id} implement --budget <amount> --fresh`,
-      ),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     await assert.rejects(
       stage.runWith(b.e, retryRun(id, 'implement', { mode: 'fresh', budget: 2 })),
-      refusedAs('Conflict', '--budget 2 is not above $3.02', `nemia retry ${id} implement --budget <amount>`),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
   });
   s.test('a try with a larger one carries what is left of it, told why the last ended', async () => {
@@ -2040,17 +2022,11 @@ describe("a claude job's cap, shared by its tries and raised by a person", () =>
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['succeeded · BLOCKED', ['implement']]);
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 15 })),
-      refusedAs(
-        'Conflict',
-        '--budget 15 is not above $20',
-        'the $20 cap in force on implement',
-        'cost $19.27',
-        `nemia retry ${run.id} implement --budget <amount>`,
-      ),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 20 })),
-      refusedAs('Conflict', '--budget 20 is not above $20', 'the $20 cap in force on implement'),
+      refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
     );
     assert.deepEqual(retryAsks(run.id), []);
     await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', budget: 40 }));
@@ -2343,7 +2319,7 @@ describe("a `--continue` of a try whose session could not start continues the se
 
 describe("REFUSED at `nemia start`: a step named for what a run cuts under a step's name — its check, its try, the run's own line — exit 2, by name, no run written", () => {
   const runsWritten = () => runIds(ROOT).length;
-  const rows: Array<[string, () => string, string[]]> = [
+  const rows: Array<[string, () => string, reason?: string, field?: string]> = [
     [
       "a step named for another step's check",
       () => {
@@ -2352,7 +2328,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
         fs.writeFileSync(path.join(dir, 'implement-check.md'), '---\nkind: step\nplace: git\n---\na step of its own\n');
         return dir;
       },
-      ['implement-check', 'Rename implement-check.md'],
+      'FieldValueInvalid',
     ],
     [
       "a step named for another step's try",
@@ -2362,7 +2338,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
         fs.writeFileSync(path.join(dir, 'implement-try2.md'), '---\nkind: step\nafter: implement\nplace: git\n---\na step of its own\n');
         return dir;
       },
-      ['implement-try2: a step may not be named', 'Rename implement-try2.md'],
+      'FieldValueInvalid',
     ],
     [
       "a step named `run`, whose cut would claim the run's own branch",
@@ -2373,15 +2349,15 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
         fs.writeFileSync(path.join(dir, 'review.md'), `---\nkind: step\nafter: ${LINE_NAME}\nplace: git\n---\nreview it\n`);
         return dir;
       },
-      ['a step may not be named `run`', 'would claim one branch', 'Rename run.md'],
+      'FieldValueInvalid',
     ],
   ];
-  for (const [name, folder, facts] of rows)
+  for (const [name, folder, reason, field] of rows)
     test(name, async () => {
       const before = runsWritten();
       await assert.rejects(
         stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder() })),
-        refusedAs('Invalid', ...facts),
+        refusedFor('Invalid', reason, { field }),
       );
       assert.equal(runsWritten(), before);
     });

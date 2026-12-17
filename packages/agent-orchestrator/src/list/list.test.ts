@@ -116,7 +116,8 @@ describe('an unsigned command node whose answer filled the runtime cap says the 
   test('its answer cut at the cap: unsigned, the note naming the cap and the bytes kept', () => {
     const row = implement(listed(CUT));
     assert.equal(row.message, 'unsigned');
-    for (const fact of [`${TERMINATION_MESSAGE_BYTES}-byte cap`, `${TERMINATION_MESSAGE_BYTES} bytes kept`]) assert.ok(row.note?.includes(fact), fact);
+    for (const fact of [`${TERMINATION_MESSAGE_BYTES}-byte cap`, `${TERMINATION_MESSAGE_BYTES} bytes kept`])
+      assert.ok(row.note?.includes(fact), fact);
   });
   test('an answer under the cap, none, or a session step: the listing is the one built with no answer', () => {
     assert.deepEqual(implement(listed('[1, 2]')), implement(listed(undefined)));

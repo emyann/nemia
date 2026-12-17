@@ -172,6 +172,32 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { made: { refused: 'Invalid' }, list: ['default'] },
     },
   ],
+  'factories.preview': [
+    {
+      name: 'a hire previewed answers the file and the factory the rewrite leaves, nothing written',
+      walk: ({ door }) => {
+        filed(door, 'acme', { workflows: ['build'] });
+        const next = aFactory('acme', { workflows: ['build'], hires: { 'build/review': 'reviewer' } });
+        const previewed = done(door.factories.preview(next));
+        const kept = readFiled(door, 'acme').hires;
+        done(door.factories.rewrite(next));
+        return { file: previewed.file, kept, same: JSON.stringify(readFiled(door, 'acme')) === JSON.stringify(previewed.factory) };
+      },
+      says: { file: '/registry/factories/acme', kept: {}, same: true },
+    },
+    {
+      name: 'REFUSED: as the rewrite is — Invalid, NotFound, and the default factory a Conflict',
+      walk: ({ door }) => {
+        filed(door, 'acme', { workflows: ['build'] });
+        return [
+          act(door.factories.preview(aFactory('acme', { workflows: ['build'], hires: { 'ship/land': 'shipper' } }))),
+          act(door.factories.preview(aFactory('nobody'))),
+          act(door.factories.preview(aFactory('default'))),
+        ];
+      },
+      says: [{ refused: 'Invalid' }, { refused: 'NotFound' }, { refused: 'Conflict' }],
+    },
+  ],
   'factories.rewrite': [
     {
       name: 'a hire written is read back',

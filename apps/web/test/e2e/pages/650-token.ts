@@ -15,7 +15,7 @@ async function sent(other: Page, token: string) {
   await other.locator('[data-token-field] input').fill(token);
   const [answered] = await Promise.all([
     other.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/session', { timeout: WAIT_MS }),
-    other.getByRole('button', { name: 'Use this token' }).click(),
+    other.getByRole('button', { name: 'Sign in' }).click(),
   ]);
   return answered.status();
 }
@@ -64,7 +64,7 @@ export default {
       await expectCount(bare.locator('[data-token-field]'), 0, 'and asks for no token: the field is folded away');
       await settled(bare);
       await photograph(bare, path.join(OUT, `token-local-${await themeOf(bare)}.png`));
-      await bare.getByRole('button', { name: 'I was given a token' }).click();
+      await bare.getByRole('button', { name: 'Use a token' }).click();
       await expectVisible(bare.locator('[data-token-field]'), 'its disclosure holds the field for someone handed a token');
       const others = problems().filter(
         (p) =>

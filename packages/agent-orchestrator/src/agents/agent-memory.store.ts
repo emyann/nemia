@@ -100,6 +100,15 @@ function refuseNoAgent(held: Holding, name: string, repo: string | undefined) {
   });
 }
 
+/**
+ * The files a write of `to` over `name` writes and removes: the schema where it differs from the one held, the agent's own file, and the
+ * file a rename leaves.
+ */
+const filesOf = (name: string, to: string, before: Held | undefined, sent: Parameters<AgentLayer['agents']['write']>[3]['schema']) => ({
+  written: [...(sent != null && before?.schema?.text !== sent.text ? [sent.file] : []), `${to}.md`],
+  removed: to !== name && before !== undefined ? [`${name}.md`] : [],
+});
+
 /** A fresh Agent door over maps: no agent held, no custom instructions. */
 export function agentDoorMemory() {
   const store: Holding = { folders: new Map(), custom: new Map() };
@@ -122,7 +131,7 @@ export function agentDoorMemory() {
         const held = folder(at.dir).get(name);
         return held === undefined ? { kind: 'none' } : { kind: 'held', version: versionOf(held) };
       },
-      write: (name, draft, _version, at) => {
+      write: (name, draft, version, at) => {
         placeRefused(at);
         const dir = path.posix.resolve(at.dir);
         const agents = folder(dir);
@@ -135,12 +144,12 @@ export function agentDoorMemory() {
         const before = agents.get(name);
         const schema = at.schema === null ? undefined : (at.schema ?? before?.schema);
         const held: Held = schema === undefined ? { text } : { text, schema };
-        const written = [...(at.schema != null && before?.schema?.text !== at.schema.text ? [at.schema.file] : []), `${draft.name}.md`];
-        const removed = draft.name !== name && before !== undefined ? [`${name}.md`] : [];
-        if (removed.length) agents.delete(name);
+        const answer = { dir, agent: parsed(draft.name, held), text, ...filesOf(name, draft.name, before, at.schema) };
+        if (at.dryRun === true) return { ...answer, version: version ?? '' };
+        if (answer.removed.length) agents.delete(name);
         agents.set(draft.name, held);
         folders.set(dir, agents);
-        return { dir, agent: parsed(draft.name, held), version: versionOf(held), written, removed };
+        return { ...answer, version: versionOf(held) };
       },
       remove: (name, _version, at) => {
         placeRefused(at);

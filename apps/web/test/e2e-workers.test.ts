@@ -13,10 +13,12 @@ import {
   fewerThanAsked,
   PER_WORKER_BYTES,
   queueOf,
+  SeatsShared,
   startsAgain,
   workersFor,
   type PageQueue,
   type Seat,
+  type SharedSeat,
 } from './e2e/workers.ts';
 
 const SEVEN = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
@@ -115,8 +117,11 @@ const TWO: Seat[] = [
   { worker: 1, store: '/tmp/nemia-e2e-b', apiPort: '41002', base: 'http://127.0.0.1:42002' },
 ];
 
-const refusal = (what: string, value: string) => (err: Error) =>
-  new RegExp(`^workers 0 and 1 share one ${what}, ${value.replace(/[.]/g, '\\.')}: each worker seeds a store of its own`).test(err.message);
+const refusal = (shared: SharedSeat, value: string) => (err: unknown) => {
+  assert.ok(err instanceof SeatsShared, String(err));
+  assert.deepEqual([err.shared, err.value, err.workers], [shared, value, [0, 1]]);
+  return true;
+};
 
 test('workers apart in store, api and app pass', () => {
   apart(TWO);
@@ -137,7 +142,7 @@ test('REFUSED: two workers that point at one store, naming both and the store', 
 });
 
 test('REFUSED: two workers that point at one api', () => {
-  assert.throws(() => apart([TWO[0], { ...TWO[1], apiPort: '41001' }]), refusal('api port', '41001'));
+  assert.throws(() => apart([TWO[0], { ...TWO[1], apiPort: '41001' }]), refusal('apiPort', '41001'));
 });
 
 test('REFUSED: two workers that point at one app', () => {

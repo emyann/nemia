@@ -33,6 +33,7 @@ import type { Env } from '../config/config.store.ts';
 import { pausingWords } from '../pause/pause.ts';
 import { LET_GO_MS } from 'agent-runtime';
 import { restartService } from './restart.verb.ts';
+import { takeOverConfirmed } from './takeover.verb.ts';
 import { plistRead, unitRead } from './service.ts';
 import { putPause, readPause, readPauseFile, pauseFile, resumePause } from '../pause/pause.store.ts';
 import { EngineService, engineOf, runWith as runEngine } from '../runtime-client.ts';
@@ -58,6 +59,12 @@ const refusedWith =
   (tag: string, ...patterns: RegExp[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err.exitCode === 2 && err._tag === tag && patterns.every((p) => p.test(err.message));
+
+/** Refused by kind, exit 2, with exactly these `details`: what a client reads, in none of the message's words. */
+const refusedDetails = (tag: string, details: unknown) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+  assert.deepEqual([err._tag, err.exitCode, err.details], [tag, 2, details]);
+  return true;
+};
 
 /** A lease written by the api of `pid`, standing as `kind`, its pid confirmed unless said, with a pass completed when `passed`. */
 const lease = (
@@ -1048,5 +1055,51 @@ describe('--size auto caps the sessions together: a slice at what the machine al
     await install({}, host);
     await runWith(engineOf(engine().layer), uninstallService({}, host));
     assert.equal(fs.existsSync(UNIT), false);
+  });
+});
+
+describe('what a service refusal says by its details: the flag or cause, never its words', () => {
+  const idle = () => hostOf({ lease: { kind: 'none' }, unitPid: null }).host;
+  const on = (reason: string, field: string) => ({ causes: [{ reason, field }] });
+
+  test('REFUSED: a --timeout that does not read is FieldValueInvalid on timeout', async () => {
+    await assert.rejects(
+      Effect.runPromise(timeoutGiven({ timeout: 'soon' }, HOME, 'nemia upgrade')),
+      refusedDetails('Invalid', on('FieldValueInvalid', 'timeout')),
+    );
+  });
+  test('REFUSED: a public --bind without --public is FieldValueRequired on public', async () => {
+    await assert.rejects(install({ bind: '0.0.0.0' }, idle()), refusedDetails('Invalid', on('FieldValueRequired', 'public')));
+  });
+  test('REFUSED: --public with no --bind is FieldValueInvalid on public', async () => {
+    await assert.rejects(install({ public: true }, idle()), refusedDetails('Invalid', on('FieldValueInvalid', 'public')));
+  });
+  test('REFUSED: a --bind that --env gives again is FieldValueDuplicate on bind', async () => {
+    await assert.rejects(
+      install({ bind: '0.0.0.0', public: true, env: ['NEMIA_BIND=127.0.0.1'] }, idle()),
+      refusedDetails('Invalid', on('FieldValueDuplicate', 'bind')),
+    );
+  });
+  test('REFUSED: a --size other than auto is FieldValueInvalid on size', async () => {
+    await assert.rejects(install({ size: 'large' }, idle()), refusedDetails('Invalid', on('FieldValueInvalid', 'size')));
+  });
+  test('REFUSED: the uninstall of a service that is not installed is NotFound, FieldValueNotFound on name', async () => {
+    await assert.rejects(
+      runWith(engineOf(engine().layer), uninstallService({ name: 'absent' }, idle())),
+      refusedDetails('NotFound', on('FieldValueNotFound', 'name')),
+    );
+  });
+  test('REFUSED: a --take-over of a pid when no daemon ticks is Conflict, NotTicking', async () => {
+    await assert.rejects(
+      runWith(engineOf(engine().layer), takeOverConfirmed(OLD, idle())),
+      refusedDetails('Conflict', { causes: [{ reason: 'NotTicking' }] }),
+    );
+  });
+  test('REFUSED: a --take-over of a pid that is not the holder is Conflict, FieldValueInvalid on take-over', async () => {
+    const { host } = hostOf({ lease: lease(OLD), unitPid: null });
+    await assert.rejects(
+      runWith(engineOf(engine().layer), takeOverConfirmed(NEW, host)),
+      refusedDetails('Conflict', on('FieldValueInvalid', 'take-over')),
+    );
   });
 });

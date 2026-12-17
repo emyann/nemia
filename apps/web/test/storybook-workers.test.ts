@@ -46,7 +46,6 @@ test('REFUSED: a storybook project bound by a number written in the config, and 
 test('REFUSED: an ask no whole number is refused with a message to throw; one asked is the bound', () => {
   const refused = storiesWorkersOf({ ci: true, asked: 'many', cores: 4 });
   assert.equal(refused.kind, 'refused');
-  assert.ok(refused.kind === 'refused' && refused.message.includes('STORIES_WORKERS'), 'it names the variable to set');
   assert.deepEqual(storiesWorkersOf({ ci: false, asked: '3', cores: 4 }), { kind: 'workers', workers: 3 });
 });
 

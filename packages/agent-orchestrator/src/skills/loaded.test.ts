@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { describe, test } from 'vitest';
-import { loadedRowsOf, namesIn, skillOriginOf, skillReadsOf, unloadedNamedOf, unloadedSaid } from './loaded.ts';
+import { loadedRowsOf, namesIn, skillOriginOf, skillReadsOf, unloadedSaid } from './loaded.ts';
 
 describe('namesIn', () => {
   test('a whole word in any case names a skill', () => {
@@ -57,11 +57,5 @@ describe('skillOriginOf', () => {
   });
   test("a repository's file beneath its node_modules is its dependencies'", () => {
     assert.strictEqual(skillOriginOf('/r/node_modules/p/skills/x/SKILL.md', roots), 'dependency');
-  });
-});
-
-describe('unloadedNamedOf', () => {
-  test('a skill named, offered and not loaded is said; one loaded or not offered is not', () => {
-    assert.deepStrictEqual(unloadedNamedOf(['a', 'b', 'c'], ['a', 'b'], ['b']), ['a']);
   });
 });

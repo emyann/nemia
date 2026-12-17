@@ -10,25 +10,29 @@ import { headlineOf } from './e2e/visit.ts';
 
 const PICTURE = '  what it looked like: /tmp/out/factory-gate-light-failed.png';
 
+const FIRST = 'the factory-gate page (/) in the light theme: could not be checked: locator.click: Timeout 30000ms exceeded.';
+const WAITING = 'waiting for locator(\'.react-flow__node[data-id="ship-it-e2e3"]\').locator(\'[data-answer="Approve"]\')';
+const BLOCKED = '<span class="text-xs"> · resets 23:16</span> from <div class="flex flex-wrap">…</div> subtree intercepts pointer events';
+
 /** A click Playwright gave up on, as it words one, under the failure's first line and over the picture (`PageFailure`). */
 const CLICK = [
-  'the factory-gate page (/) in the light theme: could not be checked: locator.click: Timeout 30000ms exceeded.',
+  FIRST,
   'Call log:',
-  '  - waiting for locator(\'.react-flow__node[data-id="ship-it-e2e3"]\').locator(\'[data-answer="Approve"]\')',
+  `  - ${WAITING}`,
   '    - locator resolved to <button type="button" data-answer="Approve">Approve</button>',
   '  - attempting click action',
   '    2 × waiting for element to be visible, enabled and stable',
   '      - element is visible, enabled and stable',
   '      - scrolling into view if needed',
   '      - done scrolling',
-  '      - <span class="text-xs"> · resets 23:16</span> from <div class="flex flex-wrap">…</div> subtree intercepts pointer events',
+  `      - ${BLOCKED}`,
   '    - retrying click action',
   '    - waiting 20ms',
   '    40 × waiting for element to be visible, enabled and stable',
   '       - element is visible, enabled and stable',
   '       - scrolling into view if needed',
   '       - done scrolling',
-  '       - <span class="text-xs"> · resets 23:16</span> from <div class="flex flex-wrap">…</div> subtree intercepts pointer events',
+  `       - ${BLOCKED}`,
   '     - retrying click action',
   '       - waiting 500ms',
   PICTURE,
@@ -43,25 +47,13 @@ const dimmed = (message: string) =>
 
 test('a click Playwright gave up on is said in four lines: the page, the theme and the timeout; the element it waited for; what was in the way; and the picture — none of its retrying', () => {
   for (const message of [CLICK, dimmed(CLICK)])
-    assert.deepEqual(headlineOf(message), [
-      'the factory-gate page (/) in the light theme: could not be checked: locator.click: Timeout 30000ms exceeded.',
-      'waiting for locator(\'.react-flow__node[data-id="ship-it-e2e3"]\').locator(\'[data-answer="Approve"]\')',
-      '<span class="text-xs"> · resets 23:16</span> from <div class="flex flex-wrap">…</div> subtree intercepts pointer events',
-      'what it looked like: /tmp/out/factory-gate-light-failed.png',
-    ]);
+    assert.deepEqual(headlineOf(message), [FIRST, WAITING, BLOCKED, 'what it looked like: /tmp/out/factory-gate-light-failed.png']);
 });
 
 test("an assertion's refusal, with no call log, is its first line and the picture — the list under it stays above, said once", () => {
-  const refused = [
-    'the runs page (/runs) in the dark theme: no console error and no failed request — 2 seen:',
-    '    console error: a',
-    '    request failed: GET /api/x',
-    PICTURE,
-  ].join('\n');
-  assert.deepEqual(headlineOf(refused), [
-    'the runs page (/runs) in the dark theme: no console error and no failed request — 2 seen:',
-    'what it looked like: /tmp/out/factory-gate-light-failed.png',
-  ]);
+  const lead = 'the runs page (/runs) in the dark theme: no console error and no failed request — 2 seen:';
+  const refused = [lead, '    console error: a', '    request failed: GET /api/x', PICTURE].join('\n');
+  assert.deepEqual(headlineOf(refused), [lead, 'what it looked like: /tmp/out/factory-gate-light-failed.png']);
 });
 
 test('a failure before any page — the build, a server — is its first line; and no line of the headline runs past 300 characters', () => {

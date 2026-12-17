@@ -740,7 +740,7 @@ run page shows the same numbers (`toldLayers`).
 4. Does it hold for every agent in this body of work, whichever step they do? Then the **factory's rules**.
 5. Does it hold for this one position of this one process alone? Then the **step's policy**.
 
-A procedure is none of them: it belongs in a skill the agent or the step is given. Nor is a rule the machinery can refuse: that belongs
+A procedure the role follows on every try is the role's: its instructions, by question 1. A skill is a procedure some tries need, or one several roles share, given to the agent or the step that needs it. Nor is a rule the machinery can refuse: that belongs
 in a fence, a gate or a test, which holds whether or not the words were read.
 
 A capability is routed the same way, and lands on a fence: one a role needs everywhere — reading a repository through git's read-only

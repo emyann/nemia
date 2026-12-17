@@ -9,7 +9,7 @@ import { useNow } from '@/lib/useNow';
 import type { Actor as ActorRead } from 'objects';
 import { Actor } from '../actor/Actor';
 import { Pending, Reading, ReadingLines, CutPress } from '@/components/look';
-import { troubleOf } from '@/lib/api/read';
+import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */
 const ICONS: Record<'pause' | 'play', LucideIcon> = { pause: Pause, play: Play };
@@ -65,7 +65,7 @@ function WhyForm({ onPut, onClose, isPending }: { onPut: (why: string) => void; 
         onPut(why.trim());
       }}
     >
-      <p className="text-body-small text-on-surface-variant">Until they resume, in every factory: {PAUSE_PARKS}.</p>
+      <p className="text-body-small text-on-surface-variant">Until resumed: {PAUSE_PARKS}.</p>
       <WhyField why={why} setWhy={setWhy} />
       <FormActions label="Pause" onClose={onClose} isPending={isPending} />
     </form>
@@ -113,20 +113,18 @@ export function NowForm({
     >
       {read.error && !read.data ? (
         <p data-pause-now-reading className="text-body-small text-on-surface-variant">
-          What runs could not be read: {troubleOf(read.error).words}
+          {troubleLine('what runs', read.error)}
         </p>
       ) : !read.data ? (
         <div data-pause-now-reading>
-          <Reading label="Reading what runs.">
+          <Reading label="Reading runs…">
             <ReadingLines widths={['w-full', 'w-1/2']} className="text-body-small" />
           </Reading>
         </div>
       ) : (
         <>
           <p className="text-body-small text-on-surface-variant">
-            {read.data.interrupts.length === 0
-              ? 'Nothing is at work: stopping now stops nothing.'
-              : `Stopping now cuts ${read.data.interrupts.length} at work, each going on at Resume:`}
+            {read.data.interrupts.length === 0 ? 'Nothing at work.' : `Cuts ${read.data.interrupts.length}; each goes on at Resume:`}
           </p>
           <Lines lines={read.data.interrupts.map(interruptSentence)} data="data-pause-interrupt" />
           <p data-pause-cost className="text-body-small">
@@ -284,7 +282,7 @@ export function PauseButton() {
         className="flex w-72 flex-col gap-2"
       >
         <Title size="small" component="h2">
-          {asking === 'pause' ? 'Pause all factories' : asking === 'now' ? 'Stop all factories now' : PAUSE_OFFERS[words.state].heading}
+          {asking === 'pause' ? 'Pause' : asking === 'now' ? 'Stop now' : PAUSE_OFFERS[words.state].heading}
         </Title>
         {asking === 'pause' && (
           <WhyForm onPut={(why) => act.mutate({ why, now: false })} onClose={() => setAsking(null)} isPending={act.isPending} />

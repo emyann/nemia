@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { list } from 'agent-orchestrator';
 import { Effect } from 'effect';
-import type { RunList } from 'objects';
+import type { RunList, Status } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
 import {
   askNames,
@@ -159,33 +159,37 @@ const object = async (id = R) => objectOf(app(), id);
 /** The status of `id` as the RunList (`GET /api/runs`) judges it. */
 const summary = async (id = R) => (await listedOf(app(), id)).status;
 
-/** The error a refused ask answered with, its status `status`. */
-const refusedWith = async (res: Response, status: number, said: string) => {
+/** The reason each status of a refusal answers with. */
+const REASON = { 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' } as const;
+
+/** The Status a refused request answered with, at its status `status` and that status's reason. */
+const refusedWith = async (res: Response, status: keyof typeof REASON, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { message: string }).message;
+  const body = (await res.json()) as Status;
+  assert.equal(body.reason, REASON[status], said);
+  return body;
 };
 
 describe('POST …/retry: what it refuses — a message it will not carry, a step not waiting on a person, a body that is not an ask, a run or step not there — and nothing written, no session stopped', () => {
   test('REFUSED at shipped defaults: an empty message, and a message on a recheck, are 422s, each naming the flag it is of', async () => {
-    for (const [step, how, fact] of [
-      ['implement', { mode: 'continue', message: '' }, /^--message is empty/],
-      ['implement', { mode: 'fresh', message: '  \n ' }, /^--message is empty/],
-      ['theme', { mode: 'recheck', message: 'Look again.' }, /^--message carries[^]*--recheck files no session/],
+    for (const [step, how] of [
+      ['implement', { mode: 'continue', message: '' }],
+      ['implement', { mode: 'fresh', message: '  \n ' }],
+      ['theme', { mode: 'recheck', message: 'Look again.' }],
     ] as const)
-      assert.match(await refusedWith(await ask(step, how), 422, JSON.stringify(how)), fact);
+      await refusedWith(await ask(step, how), 422, JSON.stringify(how));
     nothingWritten('a message the package refuses');
   });
   test('REFUSED at shipped defaults: a step not waiting on a person, a session still working however it is asked, a recheck of a session the harness blocked, and a recheck with no check that failed are 409s, each naming why', async () => {
-    const cases: Array<[string, RetryHow, RegExp]> = [
-      ['tokens', { mode: 'continue' }, /^tokens signed off done and declares no check/],
-      ['review', { mode: 'continue', message: 'Start.' }, /^review has not been filed yet/],
-      ['working', { mode: 'continue' }, /^working is still running/],
-      ['working', { mode: 'fresh', message: 'Start again.' }, /^working is still running/],
-      ['held', { mode: 'recheck' }, /^--recheck [^]* held is running, its session blocked/],
-      ['implement', { mode: 'recheck' }, /^--recheck [^]* implement signed off blocked[^]*no check/],
+    const cases: Array<[string, RetryHow]> = [
+      ['tokens', { mode: 'continue' }],
+      ['review', { mode: 'continue', message: 'Start.' }],
+      ['working', { mode: 'continue' }],
+      ['working', { mode: 'fresh', message: 'Start again.' }],
+      ['held', { mode: 'recheck' }],
+      ['implement', { mode: 'recheck' }],
     ];
-    for (const [step, how, fact] of cases)
-      assert.match(await refusedWith(await ask(step, how), 409, `${step} ${JSON.stringify(how)}`), fact);
+    for (const [step, how] of cases) await refusedWith(await ask(step, how), 409, `${step} ${JSON.stringify(how)}`);
     assert.equal(standIn().stopped.length, 0, 'no session stopped');
     nothingWritten('a step the package will not try again');
   });
@@ -207,18 +211,17 @@ describe('POST …/retry: what it refuses — a message it will not carry, a ste
       };
       assert.ok(said.details?.causes?.[0]?.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
     }
-    const refused: Array<[unknown, RegExp]> = [
-      [{ mode: 'continue', model: 'opus' }, /^`model`[^]*goes with "mode": "fresh"/],
-      [{ mode: 'fresh', model: '' }, /^`model` is blank/],
-      [{ mode: 'fresh', model: '  ' }, /^`model` is blank/],
-      [{ mode: 'fresh', off: true }, /^--off takes back an ask/],
+    const refused: unknown[] = [
+      { mode: 'continue', model: 'opus' },
+      { mode: 'fresh', model: '' },
+      { mode: 'fresh', model: '  ' },
+      { mode: 'fresh', off: true },
     ];
-    for (const [body, fact] of refused) assert.match(await refusedWith(await ask('implement', body), 422, JSON.stringify(body)), fact);
-    assert.match(await refusedWith(await ask('implement', { mode: 'continue' }, BOARD, 'r-nope'), 404, 'no run'), /^No run 'r-nope'/);
-    assert.match(
-      await refusedWith(await ask('deploy', { mode: 'continue' }), 404, 'no step'),
-      new RegExp(`^Run '${R}' has no step 'deploy'`),
-    );
+    for (const body of refused) await refusedWith(await ask('implement', body), 422, JSON.stringify(body));
+    const noRun = await refusedWith(await ask('implement', { mode: 'continue' }, BOARD, 'r-nope'), 404, 'no run');
+    assert.deepEqual(noRun.details, { kind: 'Run', name: 'r-nope' });
+    const noStep = await refusedWith(await ask('deploy', { mode: 'continue' }), 404, 'no step');
+    assert.deepEqual(noStep.details, { kind: 'Run', name: R, causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] });
     nothingWritten('a body that is not an ask');
   });
 });
@@ -328,8 +331,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
 
       const again = await ask('implement', { mode: 'fresh', message: 'MySQL.' });
       assert.equal(again.status, 409);
-      const { message: error } = (await again.json()) as { message: string };
-      assert.ok(error.startsWith('try 2 of implement is already asked for (--continue, at '), error);
+      assert.equal(((await again.json()) as Status).reason, 'Conflict');
       assert.deepEqual(asked(), ['retry-implement-2']);
 
       const recheck = await ask('theme', { mode: 'recheck' });
@@ -416,9 +418,8 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       assert.deepEqual(run.status.waitingOnYou, words.waitingOnYou);
 
       const again = await ask('held', { mode: 'continue' });
-      assert.equal(again.status, 409, "asked once: a second Continue is refused in the package's words");
-      const { message: error } = (await again.json()) as { message: string };
-      assert.ok(error.startsWith('try 2 of held is already asked for (--continue, at '), error);
+      assert.equal(again.status, 409, 'asked once: a second Continue is refused');
+      assert.equal(((await again.json()) as Status).reason, 'Conflict');
       assert.equal(standIn().stopped.length, 0, 'and still nothing is stopped');
     },
   );

@@ -31,7 +31,7 @@ import {
   testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
-import type { RunDecision } from 'objects';
+import type { RunDecision, Status } from 'objects';
 import { acceptRun, list, roundRun } from 'agent-orchestrator';
 import { story } from 'test-kit/checkpoints';
 import { objectOf, stepOf } from '../../test/run-reads.ts';
@@ -136,12 +136,12 @@ const acceptOver = (step: string, body: unknown, headers: Record<string, string>
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 
-/** What the package's `acceptRun` refuses, word for word: what `nemia approve` prints of a loop out of rounds. */
+/** The class of what the package's `acceptRun` refuses, which is what `nemia approve` prints of a loop out of rounds. */
 const acceptRefuses = async (step: string, message?: string, run = R) => {
   try {
     await runWith(engine(), acceptRun(run, step, message));
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail(`accept() accepted ${step} of ${run}, and should have refused`);
 };
@@ -159,10 +159,15 @@ const nothingWritten = (why: string, run = R) => {
 
 const WHY = 'The findings are follow-up work.';
 
-/** The error a refused request answered with, its status `status`. */
-const refusedWith = async (res: Response, status: number, said: string) => {
+/** The reason each status of a refusal answers with. */
+const REASON = { 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' } as const;
+
+/** The Status a refused request answered with, at its status `status` and that status's reason. */
+const refusedWith = async (res: Response, status: keyof typeof REASON, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { message: string }).message;
+  const body = (await res.json()) as Status;
+  assert.equal(body.reason, REASON[status], said);
+  return body;
 };
 
 describe('POST …/approve of a loop: what it refuses — a body, a run or step not there, words missing or empty, a loop the package will not end — and nothing written', () => {
@@ -185,46 +190,38 @@ describe('POST …/approve of a loop: what it refuses — a body, a run or step 
     nothingWritten('a body that is not an acceptance');
   });
   test('a run or a step that does not exist is a 404, naming it', async () => {
-    assert.match(await refusedWith(await acceptOver('review', { message: WHY }, BOARD, 'r-nope'), 404, 'no run'), /^No run 'r-nope'/);
-    assert.match(
-      await refusedWith(await acceptOver('deploy', { message: WHY }), 404, 'no step'),
-      new RegExp(`^Run '${R}' has no step 'deploy'`),
-    );
+    const noRun = await refusedWith(await acceptOver('review', { message: WHY }, BOARD, 'r-nope'), 404, 'no run');
+    assert.deepEqual(noRun.details, { kind: 'Run', name: 'r-nope' });
+    const noStep = await refusedWith(await acceptOver('deploy', { message: WHY }), 404, 'no step');
+    assert.deepEqual(noStep.details, { kind: 'Run', name: R, causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] });
     nothingWritten('a run or a step not there');
   });
   test('words left out, empty, or nothing but whitespace are a 422, naming --message, on a loop the package would otherwise accept', async () => {
-    for (const [body, fact] of [
-      [{}, /^--message says why/],
-      [{ message: '' }, /^--message is empty/],
-      [{ message: ' \n ' }, /^--message is empty/],
-    ] as const)
-      assert.match(await refusedWith(await acceptOver('review', body), 422, JSON.stringify(body)), fact);
+    for (const body of [{}, { message: '' }, { message: ' \n ' }])
+      await refusedWith(await acceptOver('review', body), 422, JSON.stringify(body));
     nothingWritten('words missing or empty');
   });
   test("REFUSED at shipped defaults: a round the run files itself, a loop that ended `again: false`, and a run called off are 409s in `acceptAsk`'s words", async () => {
-    const cases: Array<[string, string, RegExp[]]> = [
-      [LEFT, 'review', [/^review asked for another round/, /`rounds: 2` has one left/, /files round 2 itself/]],
-      [ENDED, 'review', [/^review signed off without asking for another round/, /`again: false`/]],
-      [CANCELLED, 'review', [new RegExp(`^${CANCELLED} was cancelled at ${at(20).replace(/\./g, '\\.')}`), /files nothing/]],
+    const cases: Array<[string, string]> = [
+      [LEFT, 'review'],
+      [ENDED, 'review'],
+      [CANCELLED, 'review'],
     ];
-    for (const [run, step, facts] of cases) {
+    for (const [run, step] of cases) {
       const error = await refusedWith(await acceptOver(step, { message: WHY }, BOARD, run), 409, `${run} ${step}`);
-      assert.equal(error, await acceptRefuses(step, WHY, run));
-      for (const fact of facts) assert.match(error, fact, `${run} ${step}`);
+      assert.equal(error.reason, await acceptRefuses(step, WHY, run));
       nothingWritten(`${run} ${step}, which the package will not accept`, run);
     }
   });
   test("REFUSED at shipped defaults: a step with no `loop:` is a 409, read by `nemia approve` as a gate's approval — it names the gate it does not have — and nothing written", async () => {
-    const error = await refusedWith(await acceptOver('implement', { message: WHY }), 409, `${R} implement`);
-    assert.match(error, /^implement has no gate/);
+    await refusedWith(await acceptOver('implement', { message: WHY }), 409, `${R} implement`);
     nothingWritten(`${R} implement, which closes no loop and waits at no gate`);
   });
   test("a round already asked for, written by the package's own `roundRun` as `nemia retry --round` writes it, is a 409 naming round 3", async () => {
     const { file } = await runWith(engine(), roundRun(R, 'review'));
     try {
       const error = await refusedWith(await acceptOver('review', { message: WHY }), 409, 'a round asked for, which the next tick files');
-      assert.equal(error, await acceptRefuses('review', WHY));
-      assert.match(error, /^round 3 of review's loop is already asked for \(at [^)]+\)/);
+      assert.equal(error.reason, await acceptRefuses('review', WHY));
       assert.deepEqual(asked(), [path.basename(file)], 'the round ask alone');
     } finally {
       askNames(root, R).forEach((name) => dropAsk(root, R, name));
@@ -293,8 +290,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
   s.test('a second acceptance is refused (409), naming the try accepted and when, and nothing more is written', async () => {
     assert.ok(took);
     const error = await refusedWith(await acceptOver('review', { message: 'Something else.' }), 409, 'accepted once');
-    assert.ok(error.startsWith(`try 2 of review is already accepted, at ${took.at}`), error);
-    assert.equal(error, await acceptRefuses('review', 'Something else.'));
+    assert.equal(error.reason, await acceptRefuses('review', 'Something else.'));
     assert.deepEqual(asked(), ['accept-review-2']);
   });
 });

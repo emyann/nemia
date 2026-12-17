@@ -13,7 +13,7 @@ import { openRows } from './factory.ts';
 import type { FeedStatus } from './feedStatus.ts';
 import { lastWords, quotaTitle, type WindowWords, windowWords } from './quota.ts';
 import { stepState } from './status.ts';
-import { troubleOf } from './api/read.ts';
+import { troubleLine } from './api/read.ts';
 
 /** What is at work across every factory: the runs in flight, and the sessions working or checking. */
 type AtWork = { runs: number; sessions: number };
@@ -47,7 +47,7 @@ const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? 
  */
 export const atWorkWords = (work: AtWork) => ({
   text: `${counted(work.runs, 'run')} · ${counted(work.sessions, 'session')}`,
-  title: `${counted(work.runs, 'run')} in flight, and ${counted(work.sessions, 'session')} working or checking, across every factory.`,
+  title: `${work.runs} in flight; ${work.sessions} working or checking.`,
 });
 
 /**
@@ -121,11 +121,10 @@ export function daemonDot(daemon: Daemon | undefined, error: Error | null, now: 
       kind: 'error',
       tone: 'down',
       word: 'unread',
-      title: `Whether a daemon ticks this store could not be read: ${troubleOf(error).words}`,
+      title: troubleLine('the daemon', error),
     } satisfies DaemonDot;
   }
-  if (!daemon)
-    return { kind: 'reading', tone: 'reading', word: 'reading', title: 'Reading whether a daemon ticks this store.' } satisfies DaemonDot;
+  if (!daemon) return { kind: 'reading', tone: 'reading', word: 'reading', title: 'Reading daemon…' } satisfies DaemonDot;
   const words = daemonWords(daemon, now);
   if (daemon.ticking && daemon.unobserved.length > 0) {
     return {
@@ -145,9 +144,9 @@ export function daemonDot(daemon: Daemon | undefined, error: Error | null, now: 
 
 /** Whether the board follows the workflow feed, as a word and a sentence, for each place the feed stands. */
 export const FEED_WORDS: Record<FeedStatus, { word: string; title: string }> = {
-  open: { word: 'live', title: 'The board follows the workflow feed: what moves is read again at once.' },
-  connecting: { word: 'connecting', title: 'The board is opening the workflow feed.' },
-  down: { word: 'polling', title: 'The board cannot follow the workflow feed, and reads the runs again every few seconds.' },
+  open: { word: 'live', title: 'Following the feed; changes show at once.' },
+  connecting: { word: 'connecting', title: 'Opening the feed.' },
+  down: { word: 'polling', title: 'Feed lost; reading every few seconds.' },
 };
 
 /** Windows in short: `5-hour 82% · week 40%`. */
@@ -162,8 +161,8 @@ const windowsText = (windows: readonly WindowWords[]) => windows.map((w) => `${w
  * @param now The instant the windows and the last reading are read against.
  */
 export function quotaShort(quota: Quota | undefined, error: Error | null, now: Date) {
-  if (error) return { text: 'unread', marked: false, stale: false, title: `The quota could not be read: ${troubleOf(error).words}` };
-  if (!quota) return { text: 'reading', marked: false, stale: false, title: 'Reading the quota.' };
+  if (error) return { text: 'unread', marked: false, stale: false, title: troubleLine('the quota', error) };
+  if (!quota) return { text: 'reading', marked: false, stale: false, title: 'Reading quota…' };
   const title = quotaTitle(quota, now);
   if (quota.state === 'fresh') {
     const windows = quota.windows.map((w) => windowWords(w, now));

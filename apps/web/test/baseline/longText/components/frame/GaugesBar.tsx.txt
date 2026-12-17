@@ -1,1 +1,0 @@
-apps/web/src/components/frame/GaugesBar.tsx#The daemon, the feed, what is at work, the quota and the version, for every factory.

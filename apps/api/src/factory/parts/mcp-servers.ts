@@ -19,6 +19,7 @@ import {
   libraryServerObjects,
   libraryServerTaken,
   libraryServerThere,
+  libraryServerPreviewed,
   libraryServerWritten,
   libraryUsers,
   FACTORY_SERVER_ADD,
@@ -26,6 +27,7 @@ import {
   mcpServerList,
   mcpServerMetadata,
   mcpServerObject,
+  mcpServerUnread,
   serverNameRefusal,
   serverSignIn,
   serverSignInCallback,
@@ -35,7 +37,7 @@ import {
 } from 'agent-orchestrator';
 import { Api, NotFound } from 'objects';
 import type { Served } from '../../layer.ts';
-import { factoryNamed, queryOf } from './parts.ts';
+import { factoryNamed, previewedIf, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
 import { writeGoes } from '../../definitions/served.ts';
 import { listOrTable, wantsMetadata, wantsTable } from '../../objects/table.ts';
@@ -70,6 +72,23 @@ const libraryServerIn = async (s: Served, name: string) => {
 /** The server `name` of `namespace`, read now. */
 const serverIn = (s: Served, namespace: string, name: string) => s.inRequest(mcpServerObject(s.home, namespace, name));
 
+/**
+ * The server `name` recorded as `payload` says, then answered with what it wrote: as the record reads it after, or, where `dryRun` asks,
+ * as it would, nothing recorded and no state asked of the harness.
+ */
+const serverRecorded = async (
+  s: Served,
+  namespace: string,
+  name: string,
+  payload: Parameters<typeof FACTORY_SERVER_ADD.handler>[0] extends infer I ? Omit<I, 'factory' | 'server'> : never,
+  dryRun: Parameters<typeof previewedIf>[0],
+) => {
+  const added = await s.inRequest(previewedIf(dryRun, FACTORY_SERVER_ADD.handler({ factory: namespace, server: name, ...payload })));
+  const server =
+    dryRun === undefined ? await serverIn(s, namespace, name) : await s.inRequest(mcpServerUnread(s.home, namespace, name, added.server));
+  return { ...server, written: { file: added.file, was: added.replaced?.url ?? null } };
+};
+
 /** The library's server `name` removed, once its users are read: refused where a factory still names it; the server as it was. */
 const libraryRemoved = async (s: Served, name: string) => {
   writeGoes(
@@ -93,7 +112,7 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name } }) => answered(async (s) => libraryServerIn(s, name)))
-    .handle('putLibrary', ({ params: { name }, payload }) =>
+    .handle('putLibrary', ({ params: { name }, payload, query }) =>
       answered(async (s) => {
         writeGoes(
           { kind: 'McpServer', name },
@@ -101,8 +120,9 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
           libraryServerThere(s.home, name) === 'none' ? 'create' : 'replace',
           libraryServerThere(s.home, name),
         );
-        libraryServerWritten(s.home, name, payload);
-        return libraryServerIn(s, name);
+        const dryRun = query.dryRun === 'All';
+        const record = libraryServerWritten(s.home, name, payload, { dryRun });
+        return dryRun ? s.inRequest(libraryServerPreviewed(s.home, name, record)) : libraryServerIn(s, name);
       }),
     )
     .handle('deleteLibrary', ({ params: { name } }) => answered((s) => libraryRemoved(s, name)))
@@ -123,11 +143,10 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
         }),
       ),
     )
-    .handle('put', ({ params: { namespace, name }, payload }) =>
+    .handle('put', ({ params: { namespace, name }, payload, query }) =>
       answered(async (s) => {
         named(routeOf('PUT', namespace, name), namespace, name);
-        const { file, replaced } = await s.inRequest(FACTORY_SERVER_ADD.handler({ factory: namespace, server: name, ...payload }));
-        return { ...(await serverIn(s, namespace, name)), written: { file, was: replaced?.url ?? null } };
+        return serverRecorded(s, namespace, name, payload, query.dryRun);
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

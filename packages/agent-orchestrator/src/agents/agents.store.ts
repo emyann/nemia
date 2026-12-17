@@ -272,8 +272,11 @@ function refuse(
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 }
 
-/** What `writeAgent` did: the agent as it now reads, its version, and its files by name — written, and removed. */
-export type AgentWritten = { dir: string; agent: Agent; version: string; written: string[]; removed: string[] };
+/**
+ * What `writeAgent` did: the agent as it now reads and its file's text, its version, and its files by name — written, and removed; under
+ * `dryRun`, what it would.
+ */
+export type AgentWritten = { dir: string; agent: Agent; text: string; version: string; written: string[]; removed: string[] };
 
 /**
  * A file written beside an agent, named by one of the agent's own keys: the result schema its `output:` names. Its file is a plain `.json`
@@ -387,6 +390,7 @@ type WriteOptions = {
   anywhere?: boolean;
   repo?: string;
   known?: Known;
+  dryRun?: boolean;
 };
 
 /** One sidecar file a write sends, with the frontmatter key that names it in the agent's file. */
@@ -442,31 +446,14 @@ function refuseSidecars(given: readonly Given[], at: string, name: string, old: 
 }
 
 /**
- * An agent written from a draft (`renderAgent`): what the board's Agents page saves, and the inverse of `loadAgents` for one agent. `dir`
- * is a folder of agents, `<workflows>/agents`, and a run is not changed by any of it: a run froze its folder, and the agents its steps
- * name, at `nemia start`, so a write changes what a later `nemia start` freezes and nothing else.
- *
- * `version` is the agent's as it was read (`agentVersion`), or `null` for a new agent; `from` names the agent the draft was read from, when
- * it is renamed. Judged whole before a byte is written, each refusal by name: the place (`agentPlaceRefusal`), each name as a file's
- * (`agentNameRefusal`), a link where a file would be written or removed, a new agent whose name is taken, an agent not there or changed
- * since `version` was read, a rename onto another agent or of one steps still name — saying which — and then the file as it would be,
- * rendered and parsed as `loadAgents` parses one, so every key and value the parser refuses is refused here, in its words. A `card` option
- * is refused: the card is generated from the agent's skills, and a card file sent would be dropped unsaid. With `repo`, the version is read
- * with the skills a start on `repo` finds (`agentSkillsFound`), as the board lists it; without, with those beside the folder.
- *
- * `schema` is the result schema the agent's `output:` names, written beside it with it: a `.json` file's name with no folder, the one that
- * key names, not a link, and not a file another agent names — that one is its agent's to change. Without one, the file that key names is
- * read from the folder as it is. A key whose line is taken off, or pointed at another file, leaves the file it named where it is, so a
- * field cleared by mistake costs no one the schema they wrote; removing the agent takes its files with it (`removeAgent`).
- *
- * Renamed by case where the filesystem does not tell case apart, the file it is renamed from is removed before the one it is renamed to
- * is written, as in `writeWorkflow`.
- * A write that fails puts each file beside the agent back as it was, so an agent not written leaves nothing of itself behind.
- * @param home The store's root, whose place the folder must be in and whose skills the version counts.
- * @param dir The folder of agents the agent is written in.
- * @param draft The agent as the person wrote it, rendered to its file.
+ * Every judgement of a write of an agent, made before a byte is written: the folder, the names, the agent's file as it would be, and the
+ * agent it parses as. `writeAgent` is the one that writes.
+ * @param home The store's root.
+ * @param dir The folder of agents.
+ * @param draft The agent as the person wrote it.
+ * @param options What the write is given besides the agent.
  */
-export function writeAgent(
+function agentWriteJudged(
   home: string,
   dir: string,
   draft: AgentDraft,
@@ -515,18 +502,40 @@ export function writeAgent(
     }
   };
   const agent = parseAgent(name, text, read);
+  return { at, name, old, text, agent, sending, file, versionOf };
+}
 
+/**
+ * The files a write of an agent would touch, by name: the sidecars whose text differs from the folder's, and the agent's own file, written,
+ * and the file a rename leaves, removed.
+ * @param at The folder of agents.
+ * @param name The agent written.
+ * @param old The name it is renamed from, or its own.
+ * @param sending The sidecars sent.
+ */
+function agentFilesWould(at: string, name: string, old: string, sending: readonly AgentSidecar[]) {
+  const written = sending.filter((s) => heldText(at, s.file) !== s.text).map((s) => s.file);
+  return { written: [...written, `${name}.md`], removed: old === name ? [] : [`${old}.md`] };
+}
+
+const heldText = (at: string, f: string) => {
+  try {
+    return fs.readFileSync(path.join(at, f), 'utf8');
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The files of a judged write of an agent written, each sidecar put back as it was where a later write fails.
+ * @param judged What `agentWriteJudged` answered.
+ */
+function agentFilesWritten({ at, name, old, text, sending, file }: ReturnType<typeof agentWriteJudged>) {
   fs.mkdirSync(at, { recursive: true });
   const written: string[] = [];
   const removed: string[] = [];
-  const held = (f: string) => {
-    try {
-      return fs.readFileSync(path.join(at, f), 'utf8');
-    } catch {
-      return undefined;
-    }
-  };
-  const before = sending.map((sidecar) => ({ sidecar, was: held(sidecar.file) }));
+  const renamed = old !== name;
+  const before = sending.map((sidecar) => ({ sidecar, was: heldText(at, sidecar.file) }));
   try {
     for (const { sidecar, was } of before) {
       if (was === sidecar.text) continue;
@@ -551,7 +560,42 @@ export function writeAgent(
     fs.rmSync(file(old));
     removed.push(`${old}.md`);
   }
-  return { dir: at, agent, version: readBack(name, versionOf(name)), written, removed };
+  return { written, removed };
+}
+
+/**
+ * An agent written from a draft (`renderAgent`): what the board's Agents page saves, and the inverse of `loadAgents` for one agent. `dir`
+ * is a folder of agents, `<workflows>/agents`, and a run is not changed by any of it: a run froze its folder, and the agents its steps
+ * name, at `nemia start`, so a write changes what a later `nemia start` freezes and nothing else.
+ *
+ * `version` is the agent's as it was read (`agentVersion`), or `null` for a new agent; `from` names the agent the draft was read from, when
+ * it is renamed. Judged whole before a byte is written, each refusal by name: the place (`agentPlaceRefusal`), each name as a file's
+ * (`agentNameRefusal`), a link where a file would be written or removed, a new agent whose name is taken, an agent not there or changed
+ * since `version` was read, a rename onto another agent or of one steps still name — saying which — and then the file as it would be,
+ * rendered and parsed as `loadAgents` parses one, so every key and value the parser refuses is refused here, in its words. A `card` option
+ * is refused: the card is generated from the agent's skills, and a card file sent would be dropped unsaid. With `repo`, the version is read
+ * with the skills a start on `repo` finds (`agentSkillsFound`), as the board lists it; without, with those beside the folder.
+ *
+ * `schema` is the result schema the agent's `output:` names, written beside it with it: a `.json` file's name with no folder, the one that
+ * key names, not a link, and not a file another agent names — that one is its agent's to change. Without one, the file that key names is
+ * read from the folder as it is. A key whose line is taken off, or pointed at another file, leaves the file it named where it is, so a
+ * field cleared by mistake costs no one the schema they wrote; removing the agent takes its files with it (`removeAgent`).
+ *
+ * Renamed by case where the filesystem does not tell case apart, the file it is renamed from is removed before the one it is renamed to
+ * is written, as in `writeWorkflow`.
+ * A write that fails puts each file beside the agent back as it was, so an agent not written leaves nothing of itself behind.
+ * @param home The store's root, whose place the folder must be in and whose skills the version counts.
+ * @param dir The folder of agents the agent is written in.
+ * @param draft The agent as the person wrote it, rendered to its file.
+ * @param options What the write is given besides the agent (`WriteOptions`): with `dryRun` every judgement above is made and no file is
+ * touched, the answer holding the files it would write and remove, and the version it was sent at.
+ */
+export function writeAgent(home: string, dir: string, draft: AgentDraft, options: WriteOptions) {
+  const judged = agentWriteJudged(home, dir, draft, options);
+  const { at, name, old, text, agent, sending, versionOf } = judged;
+  if (options.dryRun === true) return { dir: at, agent, text, version: options.version ?? '', ...agentFilesWould(at, name, old, sending) };
+  const files = agentFilesWritten(judged);
+  return { dir: at, agent, text, version: readBack(name, versionOf(name)), ...files };
 }
 
 /**

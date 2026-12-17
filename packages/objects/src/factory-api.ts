@@ -117,12 +117,13 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   ),
   HttpApiEndpoint.put('put', '/api/factories/:name', {
     params: factoryParams,
+    query: { dryRun: dryRunQuery },
     payload: FactoryWrite,
     success: FactoryObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written.",
+    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the Factory as the write would leave it, with the file it would write.",
   ),
   HttpApiEndpoint.put('setAccess', '/api/factories/:name/access', {
     params: factoryParams,
@@ -274,12 +275,13 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
   }).annotate(OpenApi.Description, "One MCP server of the store's library, the person's or a builtin, by its name."),
   HttpApiEndpoint.put('putLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
+    query: { dryRun: dryRunQuery },
     payload: McpServerWrite,
     success: McpServerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it.",
+    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
@@ -308,12 +310,13 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: McpServerWrite,
     success: McpServerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced.',
+    'Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -376,12 +379,13 @@ export class SchedulesGroup extends HttpApiGroup.make('schedules').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/schedules/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: ScheduleWrite,
     success: ScheduleObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's schedule of the workflow named in the path, the cron the body sends. Answers the Schedule as it reads after, with the file written and the cron it replaced.",
+    "Writes a factory's schedule of the workflow named in the path, the cron the body sends. Answers the Schedule as it reads after, with the file written and the cron it replaced. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/schedules/:name', {
     params: cardParams,
@@ -417,12 +421,13 @@ export class TriggersGroup extends HttpApiGroup.make('triggers').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/triggers/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: TriggerWrite,
     success: TriggerObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's trigger named in the path: a card labelSelector and its target, or a cron, named by its workflow, which writes the schedule. Answers the Trigger as it reads after, with the file written.",
+    "Writes a factory's trigger named in the path: a card labelSelector and its target, or a cron, named by its workflow, which writes the schedule. Answers the Trigger as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/triggers/:name', {
     params: cardParams,
@@ -455,12 +460,13 @@ export class HiresGroup extends HttpApiGroup.make('hires').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/hires/:name', {
     params: cardParams,
+    query: { dryRun: dryRunQuery },
     payload: HireWrite,
     success: HireObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Hires the agent the body names into the step. Answers the Hire as it reads after, with the file written and the agent it replaced.',
+    'Hires the agent the body names into the step. Answers the Hire as it reads after, with the file written and the agent it replaced. With ?dryRun=All nothing is written: it runs every check the write runs and answers the object as the write would leave it.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/hires/:name', {
     params: cardParams,
@@ -493,11 +499,12 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   }).annotate(OpenApi.Description, 'One add of a library item in a factory, by `<kind>.<name>`, with what it is there.'),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
+    query: { dryRun: dryRunQuery },
     success: LibraryAddObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent.',
+    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
@@ -530,12 +537,13 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
   }).annotate(OpenApi.Description, "Reads one row of a factory's skill list by its skill's name. Answers the SkillUse."),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,
+    query: { dryRun: dryRunQuery },
     payload: SkillUseSpec,
     success: SkillUseObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as NotFound where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent.",
+    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as NotFound where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the SkillUse as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,
@@ -574,13 +582,14 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
           description: 'true to leave a new writable volume untrusted, which a harness that keeps a trust is otherwise asked for.',
         }),
       ),
+      dryRun: dryRunQuery,
     },
     payload: VolumeApply,
     success: VolumeObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written.',
+    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written. With ?dryRun=All every check runs and nothing is cloned, written or trusted: the answer is the Volume as it would read, or the same refusal; whether a git URL clones is not checked.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/volumes/:name', {
     params: cardParams,

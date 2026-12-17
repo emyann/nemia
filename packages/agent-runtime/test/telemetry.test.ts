@@ -379,21 +379,19 @@ describe('REFUSED: labels no session could say, and a collector that is none, ea
   beforeAll(() => {
     ({ engine } = recording());
   });
-  const LABELS: readonly { name: string; labels: unknown; names: readonly string[] }[] = [
-    { name: 'labels that are no object', labels: 'run', names: ['`labels: "run"` is not a set of labels'] },
-    { name: "the runtime's own label", labels: { task: 't' }, names: ['the label `task`', 'give the label another name'] },
-    { name: "a label's name that is no word", labels: { 'service.name': 'x' }, names: ['the label `service.name`', 'a lowercase word'] },
-    { name: 'an empty value', labels: { run: '' }, names: ['the label `run` is ""', '1 to 256 characters'] },
+  const LABELS: readonly { name: string; labels: unknown }[] = [
+    { name: 'labels that are no object', labels: 'run' },
+    { name: "the runtime's own label", labels: { task: 't' } },
+    { name: "a label's name that is no word", labels: { 'service.name': 'x' } },
+    { name: 'an empty value', labels: { run: '' } },
     {
       name: 'a value with a control character',
       labels: { run: `a${String.fromCharCode(10)}b` },
-      names: ['the label `run` is "a\\nb"', 'no control character'],
     },
-    { name: 'a value that is no text', labels: { run: 1 }, names: ['the label `run` is 1', '1 to 256 characters'] },
+    { name: 'a value that is no text', labels: { run: 1 } },
     {
       name: 'more than 16 labels',
       labels: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`l${i}`, 'v'])),
-      names: ['`labels` has 17 entries', 'at most 16'],
     },
   ];
   for (const row of LABELS)
@@ -402,22 +400,20 @@ describe('REFUSED: labels no session could say, and a collector that is none, ea
         Effect.runPromise(engine.file({ brief: 'b', cwd: '/', harness: 'rec', labels: row.labels as never })),
         (err: Error) => {
           assert.equal(tagOf(err), 'FileRefused');
-          for (const name of row.names) assert.ok(err.message.includes(name), `${name} in: ${err.message}`);
+          assert.equal((err as { reason?: string }).reason, 'BadArgument');
           return true;
         },
       );
       assert.deepEqual((await Effect.runPromise(engine.list())).views, [], 'nothing filed');
     });
-  const COLLECTORS: readonly { name: string; telemetry: unknown; names: readonly string[] }[] = [
+  const COLLECTORS: readonly { name: string; telemetry: unknown }[] = [
     ...[{ endpoint: 'localhost:14998' }, { endpoint: '' }, { endpoint: 'file:///tmp/x' }, 'http://localhost:14998'].map((telemetry) => ({
       name: `a collector that is no absolute http(s) URL: ${JSON.stringify(telemetry)}`,
       telemetry,
-      names: [`\`telemetry: ${JSON.stringify(telemetry)}\` names no collector`, 'Give `{ endpoint }`'],
     })),
     ...[false, 1, 'yes'].map((toolDetails) => ({
       name: `a collector's toolDetails that is not true: ${JSON.stringify(toolDetails)}`,
       telemetry: { endpoint: ENDPOINT, toolDetails },
-      names: [`asks for its tools' details with ${JSON.stringify(toolDetails)}`, 'Give `toolDetails: true`'],
     })),
   ];
   for (const row of COLLECTORS)
@@ -426,7 +422,7 @@ describe('REFUSED: labels no session could say, and a collector that is none, ea
         () => builtEngine(EngineService.layer({ root: scratch('ae-telemetry-'), telemetry: row.telemetry as never })),
         (err: Error) => {
           assert.equal(tagOf(err), 'EngineRefused');
-          for (const name of row.names) assert.ok(err.message.includes(name), `${name} in: ${err.message}`);
+          assert.equal((err as { reason?: string }).reason, 'BadArgument');
           return true;
         },
       );

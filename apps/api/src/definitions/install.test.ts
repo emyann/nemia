@@ -14,7 +14,7 @@ import { Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { TemplateRenders, type Running } from 'agent-orchestrator';
 import { BuiltinTemplates, definitionsIndexed } from 'agent-orchestrator/testing';
-import type { Agent, FactoryList, ProposalList, Skill, Workflow, WorkflowStepPage } from 'objects';
+import type { Status, Agent, FactoryList, ProposalList, Skill, Workflow, WorkflowStepPage } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ApiConfig } from '../layer.ts';
 import { StoreRoot } from '../store.ts';
@@ -50,6 +50,7 @@ function pmillIn(home: string) {
   const tree = path.join(home, 'factories', 'pmill', 'tree');
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   write(path.join(tree, 'workflows', 'dev', 'README.md'), '# dev\n\nPlan.\n');
+  write(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
   write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
 }
 
@@ -230,17 +231,21 @@ describe('an install with no repository and no factory named: yours is created, 
     });
     assert.equal(made.status, 201, await made.clone().text());
     const resolve = await send('POST', '/api/factories/pmill/resolve', { conflict: 'nowhere.md', text: 'x' });
-    const said = (await resolve.json()) as { message?: string };
+    const said = (await resolve.json()) as Status;
     assert.notEqual(resolve.status, 422, `the resolve is judged, never refused for want of a repository: ${JSON.stringify(said)}`);
-    assert.ok(!said.message?.includes('?factory='), `no repository is asked for: ${said.message}`);
+    assert.ok(!said.details?.causes?.some((c) => c.field === 'query.factory'), 'no repository is asked for');
   });
   test("REFUSED: a read of the repository's own layer, which this api has none of", async () => {
     for (const kind of ['workflows', 'agents', 'skills']) {
       for (const url of [`${D}/${kind}?origin=repo`, `${D}/${kind}/anything?origin=repo`]) {
         const res = await app.request(url);
-        const body = (await res.json()) as { message?: string };
+        const body = (await res.json()) as Status;
         assert.equal(res.status, 422, `${url}: ${JSON.stringify(body)}`);
-        assert.ok(body.message?.includes('?factory='), `${url} names the factory to pick: ${body.message}`);
+        assert.deepEqual(
+          [body.details?.causes?.[0]?.reason, body.details?.causes?.[0]?.field],
+          ['FieldValueRequired', 'query.factory'],
+          `${url} names the factory to pick`,
+        );
       }
     }
   });

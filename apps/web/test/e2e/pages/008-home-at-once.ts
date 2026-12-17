@@ -62,9 +62,9 @@ export default {
     await page.route(isReadiness, hold);
     try {
       await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' });
-      const waiting = page.getByText('No factory yet');
+      const waiting = page.getByText('No factories');
       await expectVisible(waiting, 'a fresh store, readiness unanswered: Home says no factory yet');
-      await expectCount(page.locator('section[aria-label="No factory yet"][inert]'), 1, 'and nobody can act on it');
+      await expectCount(page.locator('section[aria-label="No factories"][inert]'), 1, 'and nobody can act on it');
       if (new URL(page.url()).pathname !== '/') throw new Refused(`Home stays at / until readiness answers — it is at ${page.url()}`);
       for (const route of held.splice(0)) await route.fulfill({ json: { ready: false, ran: false, pieces: [MISSING_FACTORY] } });
       await page.waitForURL((url) => url.pathname === '/welcome');

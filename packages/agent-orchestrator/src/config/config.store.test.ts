@@ -123,6 +123,7 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
           (err: unknown) => {
             assert.ok(err instanceof Invalid, String(err));
             assert.equal(err.exitCode, 2);
+            assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: `env.${variable}` }] });
             names(err.message, `${variable}=${value} `, fix);
             return true;
           },
@@ -141,7 +142,7 @@ test('REFUSED: WF_MEMORY_REQUEST above WF_MEMORY_LIMIT, which no session could b
       (err: unknown) => {
         assert.ok(err instanceof Invalid, String(err));
         assert.equal(err.exitCode, 2);
-        names(err.message, `WF_MEMORY_REQUEST=${env.WF_MEMORY_REQUEST} `, 'WF_MEMORY_LIMIT');
+        assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_MEMORY_REQUEST' }] });
         return true;
       },
       JSON.stringify(env),
@@ -154,7 +155,7 @@ test('REFUSED: WF_CHECK_MEMORY_REQUEST above WF_MEMORY_LIMIT, which no check cou
     (err: unknown) => {
       assert.ok(err instanceof Invalid, String(err));
       assert.equal(err.exitCode, 2);
-      names(err.message, 'WF_CHECK_MEMORY_REQUEST=9Gi ', 'WF_MEMORY_LIMIT');
+      assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_CHECK_MEMORY_REQUEST' }] });
       return true;
     },
   );

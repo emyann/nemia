@@ -38,7 +38,7 @@ import { runWith } from './builtin-place.ts';
 import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
-import type { RunList } from 'objects';
+import type { Status, RunList } from 'objects';
 import {
   dropMarker,
   freezeFolder,
@@ -940,7 +940,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
 
       const unjudged = async (why: string) => {
         const said = (await unjudgedOf(app, 'r-3')) ?? '';
-        assert.ok(said.startsWith("r-3's steps do not read, so the board does not judge the run"), why);
+        assert.ok(said.startsWith("r-3's steps do not read"), why);
         assert.ok(said.includes(`does not load: no workflow folder at ${gone}`), said);
         const byState = await runListOf(app, 'fieldSelector=status.state!%3Dfinished');
         assert.equal(byState.unjudged?.find((entry) => entry.name === 'r-3')?.state, 'inFlight', why);
@@ -1271,9 +1271,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('an unknown run is refused with a 404 that says where to look', async () => {
     const res = await app.request('/api/runs/no-such-run');
     assert.equal(res.status, 404);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.match(error, /No run 'no-such-run'/);
-    assert.match(error, /GET \/api\/runs/);
+    assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: 'no-such-run' });
   });
   test('a run id cannot name a key outside its own: one holding a `/` names no run, though a record is held at the key it spells', async () => {
     writeRun({ ...r2, id: '../escape' });
@@ -1289,15 +1287,15 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('a log for a run or a step that does not exist is refused with a 404 that says where to look', async () => {
     const noRun = await logOf('/api/runs/no-such-run/steps/implement/log');
     assert.equal(noRun.status, 404);
-    const { message: noRunError } = noRun.body as { message: string };
-    assert.match(noRunError, /No run 'no-such-run'/);
-    assert.match(noRunError, /GET \/api\/runs/);
+    assert.deepEqual((noRun.body as Status).details, { kind: 'Run', name: 'no-such-run' });
 
     const noStep = await logOf('/api/runs/r-8/steps/deploy/log');
     assert.equal(noStep.status, 404);
-    const { message: noStepError } = noStep.body as { message: string };
-    assert.match(noStepError, /Run 'r-8' has no step 'deploy'/);
-    assert.match(noStepError, /GET \/api\/runs\/r-8 lists the steps/);
+    assert.deepEqual((noStep.body as Status).details, {
+      kind: 'Run',
+      name: 'r-8',
+      causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }],
+    });
 
     for (const url of [
       '/api/runs/r-8/steps/constructor/log',
@@ -1318,9 +1316,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
 
     const { status, body } = await logOf('/api/runs/r-10/steps/implement/log');
     assert.equal(status, 502);
-    const { message: error } = body as { message: string };
-    assert.match(error, /Could not read the output of step 'implement' \(task t-10\)/);
-    assert.match(error, /`nemia logs r-10 implement`/);
+    assert.equal((body as Status).reason, 'ReadFailed');
   });
 });
 
@@ -1938,7 +1934,7 @@ describe("a step's check read on the board: its command, and once it refused its
         unblock: 'recheck',
         oomKilled: null,
       },
-      'stopped before it printed: no number, no stderr file, and, as for any check that kept no stdout, its log: the word of its harness, read by the id its end was recorded under with no observe, that its session printed nothing',
+      'stopped before it printed: no number, no stderr, no log',
     );
     for (const name of ['docs', 'notes', 'plan', 'ship'])
       assert.equal(checkOf(name), null, `${name}: no check: in the workflow the run froze`);
@@ -2042,8 +2038,8 @@ describe("a step's check read on the board: its command, and once it refused its
       },
     );
     assert.ok(refused.unreadable);
-    assert.match(refused.unreadable, /Could not read the output of its check \(task r-22-test-check\)/);
-    assert.match(refused.unreadable, /`nemia decide r-22`/);
+    assert.ok(refused.unreadable.includes('r-22-test-check'), 'it names the task');
+    assert.ok(refused.unreadable.includes('nemia decide r-22'), 'and the command that reads it');
   });
   s.test(
     'a refused check whose stderr the engine cannot give still answers with its stdout, and says how to read it from the command line',
@@ -2072,10 +2068,8 @@ describe("a step's check read on the board: its command, and once it refused its
           unreadable: undefined,
         },
       );
-      assert.match(
-        refused.unreadable ?? '',
-        /^Could not read the output of its check \(task r-71-test-check\): .*EISDIR.*`nemia decide r-71`/,
-      );
+      assert.ok(refused.unreadable?.includes('r-71-test-check'), 'it names the task');
+      assert.ok(refused.unreadable?.includes('nemia decide r-71'), 'and the command that reads it');
     },
   );
 });
@@ -2255,7 +2249,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             answer: null,
           },
         ],
-        "each closeout answers its replies read into the api's shape, and never the statement as recorded",
+        "each closeout answers its replies in the api's shape",
       );
       assert.deepEqual(
         [implement.check, (await closeoutOf(app, 'r-50', 'implement'))?.closeout],
@@ -2696,8 +2690,8 @@ describe("a step's files: a closeout's files with where they are served, each se
         const res = await app.request(`${base}/${name}`);
         assert.equal(res.status, 404, `${what}, ${name}: not a regular file under the directory`);
       }
-      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/files/shot.png')).json()) as { message: string };
-      assert.match(noRun.message, /No run 'no-such-run'/, 'no such run');
+      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/files/shot.png')).json()) as Status;
+      assert.deepEqual(noRun.details, { kind: 'Run', name: 'no-such-run' }, 'no such run');
       assert.equal((await app.request('/api/runs/r-52/steps/deploy/files/shot.png')).status, 404, 'no such step');
     },
   );
@@ -2733,11 +2727,8 @@ describe("a step's files: a closeout's files with where they are served, each se
         for (const name of ['shot.png', 'gone.png']) {
           const gone = await app.request(`${base}/${name}`);
           assert.equal(gone.status, 410, name);
-          const body = (await gone.json()) as { message: string; details?: { pruned?: string } };
-          assert.equal(
-            body.message,
-            `Step 'shoot' of run 'r-52' has no file '${name}': ${said}. Its record, its closeouts and its branches are kept; \`nemia decide r-52\` reads them.`,
-          );
+          const body = (await gone.json()) as Status;
+          assert.equal(body.reason, 'Gone');
           assert.equal(body.details?.pruned, files.at);
         }
         assert.equal(
@@ -2754,7 +2745,7 @@ describe("a step's files: a closeout's files with where they are served, each se
       seedFiles();
       const missing = await app.request('/api/runs/r-52/steps/shoot/files/gone.png');
       assert.equal(missing.status, 404, 'its files back, unpruned: a file the directory lacks is missing, a 404, and says so');
-      assert.match(((await missing.json()) as { message: string }).message, /has no file 'gone\.png' in its files directory/);
+      assert.equal(((await missing.json()) as Status).reason, 'NotFound');
       assert.ok(fs.existsSync(path.join(dir, 'shot.png')));
     },
   );
@@ -2920,7 +2911,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
           queued: '7s',
           ran: 'still running, no end yet',
         },
-        'a try filed later is known on the next poll by its view\'s filing, not "not known"',
+        'a try filed later is known on the next poll',
       );
     },
   );

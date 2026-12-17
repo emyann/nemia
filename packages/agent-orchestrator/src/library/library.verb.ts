@@ -290,12 +290,14 @@ export function refOf(addname: string) {
  * @param name The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param ref The item.
+ * @param dryRun Whether to judge only: every refusal is made and no record is written.
  */
 export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
   home: string,
   name: string,
   does: 'add' | 'remove',
   ref: LibraryRef,
+  dryRun = false,
 ) {
   const listing = yield* listedAt(home);
   const { adds } = yield* tried(() => addsIn(listing, home, name));
@@ -304,7 +306,7 @@ export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
   if (refused !== null)
     return yield* Effect.fail(new NotFound({ message: refused.message, details: { kind: 'LibraryAdd', name: `${ref.kind}.${ref.name}` } }));
   const now = does === 'add' ? (added ? adds : [...adds, ref]) : adds.filter((a) => !sameAdd(a, ref));
-  yield* tried(() => writeLibraryAdds(home, name, now));
+  if (!dryRun) yield* tried(() => writeLibraryAdds(home, name, now));
   const at = yield* atRevisions('LibraryAdd', home);
   return yield* tried(() => addObjectIn(listing, home, name, ref, true, at) satisfies LibraryAdd);
 });
@@ -459,8 +461,9 @@ export function addTemplateBuiltins(home: string, name: string, tree: string) {
  * @param factory The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param addname The add's object name, `<kind>.<name>`.
+ * @param dryRun Whether to judge only: nothing is written.
  */
-export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addname: string) =>
+export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addname: string, dryRun = false) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const ref = refOf(addname);
@@ -471,7 +474,7 @@ export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addna
           details: { kind: 'LibraryAdd', name: addname },
         }),
       );
-    return yield* writeLibraryAdd(home, factory, does, ref);
+    return yield* writeLibraryAdd(home, factory, does, ref, dryRun);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 
 /**

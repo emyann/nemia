@@ -46,8 +46,11 @@ import { skillsFor, type Places } from '../skills/read.store.ts';
  */
 export type AgentAt = { readonly dir: string; readonly repo?: string; readonly anywhere?: boolean; readonly skills?: SkillsFound };
 
-/** Where an agent is written, and the result schema its `output:` names, written beside it (`AgentSidecar`), where one is sent. */
-type AgentWriteAt = AgentAt & { readonly schema?: AgentSidecar | null };
+/**
+ * Where an agent is written, and the result schema its `output:` names, written beside it (`AgentSidecar`), where one is sent; with
+ * `dryRun`, every check is made and nothing is written.
+ */
+type AgentWriteAt = AgentAt & { readonly schema?: AgentSidecar | null; readonly dryRun?: boolean };
 
 /** What a removal answers: the folder, and each file removed. */
 export type AgentRemoved = { dir: string; removed: string[] };
@@ -94,10 +97,19 @@ export type AgentDoorShape = {
 };
 
 /** A name the door is given, as `AgentName.OnCreate` checks it. */
-const nameChecked = checked(AgentName.OnCreate, (name: unknown) => `the agent ${JSON.stringify(name)}`);
+const nameChecked = checked(AgentName.OnCreate, (name: unknown) => ({
+  words: `the agent ${JSON.stringify(name)}`,
+  kind: 'Agent',
+  ...(typeof name === 'string' ? { name } : {}),
+  field: 'metadata.name',
+}));
 
 /** The agent a draft renders to, as the model's `Agent` checks it. */
-const agentChecked = checked(AgentRecord, (agent: { name: string }) => `${AGENTS_FOLDER}/${agent.name}.md`);
+const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
+  words: `${AGENTS_FOLDER}/${agent.name}.md`,
+  kind: 'Agent',
+  name: agent.name,
+}));
 
 /**
  * A draft as the door parses it, its `output:` line left out: the result schema it names is a file beside the agent, which the layer
@@ -213,6 +225,7 @@ export function agentFiles(home: string) {
               version: version ?? null,
               ...(version !== undefined || draft.name !== name ? { from: name } : {}),
               ...(at.schema !== undefined && { schema: at.schema }),
+              ...(at.dryRun === true && { dryRun: true }),
               ...placed(at),
               known,
             }),

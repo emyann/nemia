@@ -17,6 +17,9 @@ node bin/ae.ts           # the verbs
 variable nothing reads, a file that does not exist, an `ae` verb the CLI lacks, or a count of tests
 or lines — and when a source file or a brief key goes unmentioned here.
 
+A test kept beside its source, `src/**/*.test.ts`, is type-checked under `test/tsconfig.json`, which `src/tsconfig.json`
+references beside the package's own: a lint of that test alone, as the pre-commit hook runs, finds its project through it.
+
 ## Where this stops
 
 **The engine runs one workload on one harness. Anything that knows about a *second* workload is

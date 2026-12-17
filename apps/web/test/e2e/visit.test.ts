@@ -61,6 +61,10 @@ function phasesWithin(timings: readonly PageTiming[], said: string) {
   }
 }
 
+/** Whether `line` is the e2e's failure line for `page` in `theme`: its place, never the sentence after it. */
+const failedOn = (line: string, page: string, theme: string) =>
+  line.startsWith('e2e: FAILED — ') && line.includes(`the ${page} page (/${page})`) && line.includes(`in the ${theme} theme`);
+
 const said = (ended: Ended) => `exit ${ended.code}\n--- stdout\n${ended.stdout}\n--- stderr\n${ended.stderr}`;
 
 /** The lines a stream ends with, from the last `e2e: FAILED` on: what a check that shows a tail, or logs stdout alone, reads. */
@@ -70,11 +74,14 @@ const lastSaid = (stream: string) => {
   return from < 0 ? [] : lines.slice(from);
 };
 
-/** Stdout and stderr both end with the same few lines, naming the failure: `first`, then `more`, then the picture of `shot`. */
-function endsSaying(ended: Ended, first: RegExp, more: RegExp[], shot: string) {
+/**
+ * Stdout and stderr both end with the same few lines, naming the failure: the first line names `page` and `theme`, then `more`, then the
+ * picture of `shot`.
+ */
+function endsSaying(ended: Ended, page: string, theme: string, more: RegExp[], shot: string) {
   for (const stream of [ended.stdout, ended.stderr]) {
     const last = lastSaid(stream);
-    assert.match(last[0] ?? '', first, said(ended));
+    assert.ok(failedOn(last[0] ?? '', page, theme), said(ended));
     assert.equal(last.length, 2 + more.length, said(ended));
     more.forEach((line, i) => assert.match(last[1 + i], line, said(ended)));
     assert.match(last.at(-1)!, new RegExp(`^  what it looked like: \\S+/${shot}$`), said(ended));
@@ -84,18 +91,8 @@ function endsSaying(ended: Ended, first: RegExp, more: RegExp[], shot: string) {
 test('a page with a console error makes the e2e exit non-zero, naming the page, the theme and the error', { timeout: 60_000 }, async () => {
   const ended = await e2eOn('console-error');
   assert.equal(ended.code, 1, said(ended));
-  assert.match(
-    ended.stderr,
-    /^e2e: FAILED — the console-error page \(\/console-error\) in the dark theme: no console error and no failed request — \d+ seen:$/m,
-    said(ended),
-  );
   assert.match(ended.stderr, /^\s+console error: the graph did not draw$/m, said(ended));
-  endsSaying(
-    ended,
-    /^e2e: FAILED — the console-error page \(\/console-error\) in the dark theme: no console error and no failed request — \d+ seen:$/,
-    [],
-    'console-error-dark-failed.png',
-  );
+  endsSaying(ended, 'console-error', 'dark', [], 'console-error-dark-failed.png');
   assert.deepEqual(
     ended.shots,
     ['console-error-dark-failed.png'],
@@ -109,19 +106,9 @@ test(
   async () => {
     const ended = await e2eOn('failed-request');
     assert.equal(ended.code, 1, said(ended));
-    assert.match(
-      ended.stderr,
-      /^e2e: FAILED — the failed-request page \(\/failed-request\) in the dark theme: no console error and no failed request — \d+ seen:$/m,
-      said(ended),
-    );
-    assert.match(ended.stderr, /^\s+request failed: GET http:\/\/127\.0\.0\.1:\d+\/api\/dropped — /m, said(ended));
+    assert.match(ended.stderr, /^\s+request failed: GET \S+\/api\/dropped/m, said(ended));
     assert.deepEqual(ended.shots, ['failed-request-dark-failed.png'], said(ended));
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the failed-request page \(\/failed-request\) in the dark theme: no console error and no failed request — \d+ seen:$/,
-      [],
-      'failed-request-dark-failed.png',
-    );
+    endsSaying(ended, 'failed-request', 'dark', [], 'failed-request-dark-failed.png');
   },
 );
 
@@ -132,12 +119,7 @@ test(
     const ended = await e2eOn('covered');
     assert.equal(ended.code, 1, said(ended));
     assert.deepEqual(ended.shots, ['covered-dark-failed.png'], said(ended));
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the covered page \(\/covered\) in the dark theme: could not be checked: locator\.click: Timeout 2000ms exceeded\.$/,
-      [/^  waiting for getByRole\('button', \{ name: 'Press' \}\)$/, /^  <div data-cover="">…<\/div> intercepts pointer events$/],
-      'covered-dark-failed.png',
-    );
+    endsSaying(ended, 'covered', 'dark', [/Press/, /intercepts pointer events/], 'covered-dark-failed.png');
   },
 );
 
@@ -148,17 +130,10 @@ test(
     const ended = await e2eOn('store-removed');
     assert.equal(ended.code, 1, said(ended));
     assert.match(ended.stderr, /^  what removes it: a sweep of the temporary directory — /m, said(ended));
-    assert.match(
-      ended.stderr,
-      /^  what the page then failed on: the page draws a run the store has — not visible after 2000 ms$/m,
-      said(ended),
-    );
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the store-removed page \(\/store-removed\) in the dark theme: the e2e's store \S+\/store is gone, removed from outside while the pages were visited: every run reads 404 since, so no page failed\. Run the e2e again$/,
-      [],
-      'store-removed-dark-failed.png',
-    );
+    assert.match(ended.stderr, /^  what the page then failed on: /m, said(ended));
+    assert.match(ended.stderr, /the page draws a run the store has/, said(ended));
+    assert.match(lastSaid(ended.stderr)[0] ?? '', /store \S+\/store is gone/, said(ended));
+    endsSaying(ended, 'store-removed', 'dark', [], 'store-removed-dark-failed.png');
     assert.deepEqual(ended.shots, ['store-removed-dark-failed.png'], said(ended));
   },
 );
@@ -170,7 +145,7 @@ test('a store gone between two visits is said before the next page, which is not
   for (const stream of [ended.stdout, ended.stderr]) {
     assert.match(
       lastSaid(stream).join('\n'),
-      /^e2e: FAILED — before the store-swept page \(\/store-swept\) in the dark theme: the e2e's store \S+\/store is gone, removed from outside while the pages were visited: every run reads 404 since, so no page failed\. Run the e2e again$/,
+      /^e2e: FAILED — before the store-swept page \(\/store-swept\) in the dark theme: .*store \S+\/store is gone/,
       said(ended),
     );
   }

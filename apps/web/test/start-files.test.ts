@@ -6,7 +6,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { WriteRefusal } from '../src/lib/api/read.ts';
+import { ReadRefusal, WriteRefusal } from '../src/lib/api/read.ts';
 import { files, runs } from '../src/lib/api/objects.ts';
 import { apiAnswers } from './network.ts';
 import { refusal as statusOf } from '../.storybook/fixtures/refusal';
@@ -55,10 +55,26 @@ test('a file already sent is named by its id and not uploaded again, and the fir
     'one upload: the second file, not the first again, nor the third',
   );
   assert.ok(refused instanceof WriteRefusal);
-  assert.equal(refused.status, 413);
-  assert.match(refused.message, /second\.png/, 'the refusal names the file');
+  assert.deepEqual([refused.status, refused.reason], [413, 'RequestEntityTooLarge']);
   assert.deepEqual(told, [1], 'the first counted as sent, from its id');
   assert.deepEqual([...sent.keys()], [first], 'nothing set for the refused file');
+});
+
+test("a file's bytes refused are a ReadRefusal of the api's status and Status reason, and one answered with no Status has none", async (t) => {
+  answering(t, [[404, statusOf(404, 'no such file')]]);
+  const refused = await files.bytes('default', 'file_1').then(
+    () => assert.fail('the read was refused'),
+    (error: unknown) => error,
+  );
+  assert.ok(refused instanceof ReadRefusal);
+  assert.deepEqual([refused.status, refused.reason], [404, 'NotFound']);
+  answering(t, [[502, 'Bad Gateway']]);
+  const gateway = await files.bytes('default', 'file_1').then(
+    () => assert.fail('the read was refused'),
+    (error: unknown) => error,
+  );
+  assert.ok(gateway instanceof ReadRefusal);
+  assert.deepEqual([gateway.status, gateway.reason], [502, null]);
 });
 
 test("a start refused with a FieldValueNotFound cause at an input's file forgets that file by the cause alone, and the next press uploads it again", async (t) => {

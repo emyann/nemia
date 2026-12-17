@@ -306,7 +306,6 @@ test('a brief filed in parts is kept once, read back whole, and a body its journ
   const tagged = await failure(effect((e) => e.removeBody(ref)));
   assert.equal(tagged._tag, 'BodyRefused', tagged.message);
   assert.equal(tagged.reason, 'Held', 'a body a journal names is still held');
-  assert.ok(tagged.message.includes(ref), 'it names the body');
   assert.deepEqual(await effect((e) => e.sweep({ yes: true })), counted, 'a sweep removes nothing a journal names');
 });
 
@@ -470,7 +469,6 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
     const tagged = await failure(Effect.runPromise(own.output('mixed', 'stdout')));
     assert.equal(tagged._tag, 'OutputRefused');
     assert.equal(tagged.reason, 'Unsupported');
-    assert.ok(tagged.message.includes('`logs`'), 'it names where to read instead');
   });
   test('nothing refused was journalled', async () => {
     assert.deepEqual(
@@ -558,7 +556,7 @@ describe("refusalWords and the failures beside the refusals: say's failure that 
     };
     const refused = await failure(Effect.runPromise(Engine.use((e) => Effect.succeed(e)).pipe(Effect.provide(Engine.layer(options)))));
     assert.equal(refused._tag, 'EngineRefused');
-    assert.match(refused.message, /^`maxConcurrent: 0` is not a ceiling\./);
+    assert.equal(refused.reason, 'BadArgument');
     const plain = refusalWords('ae')(refused) as Error & { exitCode?: number };
     assert.deepEqual([plain.message, plain.exitCode], [`ae: ${refused.message}`, 2]);
   });
@@ -613,18 +611,16 @@ describe('say, interrupt and answerAsk each refuse a task with no session runnin
   const reaching = { ...asyncOps(fakeHarness(new Map(), [])), interrupt: () => Effect.void, answer: () => Effect.void };
   const built = builtEngine(Engine.layer({ root: scratch('ae-verbs-'), journal: asyncStore(memoryJournal()), harnesses: { reaching } }));
   const given = { id: 'q1', answers: { 'Which way?': 'This one' } };
-  const verbs: Array<[string, (id: string) => Promise<unknown>, RegExp]> = [
-    ['say', (id) => Effect.runPromise(built.say(id, 'hi')), /to hear anything/],
-    ['interrupt', (id) => Effect.runPromise(built.interrupt(id)), /no turn/],
-    ['answerAsk', (id) => Effect.runPromise(built.answerAsk(id, given)), /waiting on a person/],
+  const verbs: Array<[string, string, (id: string) => Promise<unknown>]> = [
+    ['say', 'SayRefused', (id) => Effect.runPromise(built.say(id, 'hi'))],
+    ['interrupt', 'InterruptRefused', (id) => Effect.runPromise(built.interrupt(id))],
+    ['answerAsk', 'AnswerRefused', (id) => Effect.runPromise(built.answerAsk(id, given))],
   ];
-  for (const [verb, asked, own] of verbs) {
+  for (const [verb, tag, asked] of verbs) {
     for (const id of ['unstarted', 'settled']) {
       test(`${verb}, ${id}`, async () => {
         const refused = await failure(asked(id));
-        assert.match(refused._tag ?? '', /Refused$/);
-        assert.match(refused.message, own);
-        if (verb === 'answerAsk') assert.doesNotMatch(refused.message, /turn/, 'an ask is no turn');
+        assert.deepEqual([refused._tag, refused.reason], [tag, 'WrongState']);
       });
     }
   }

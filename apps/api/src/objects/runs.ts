@@ -203,7 +203,7 @@ const acted = <A, E extends ApiError = never>(at: At, work: (s: Served) => Promi
         if (run) await Effect.runPromise(runIn(run, at.namespace));
         if (at.step !== undefined) {
           const step = await taskOfStep(at.name, at.step, s.home);
-          if ('error' in step) throw new NotFound({ message: step.error, details: { kind: 'Run', name: at.name } });
+          if ('error' in step) throw new NotFound({ message: step.error, details: step.details });
         }
         try {
           return await work(s);

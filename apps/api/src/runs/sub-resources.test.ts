@@ -85,7 +85,7 @@ describe("a run's step answers its tries, one try with its closeout and what it 
   test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {
     const { status, body } = await get(`${at}?include=tries,nonesuch`);
     assert.equal(status, 400);
-    assert.ok(String((body as { message: string }).message).includes('nonesuch'), JSON.stringify(body));
+    assert.equal((body as { reason: string }).reason, 'BadRequest', JSON.stringify(body));
   });
   test('REFUSED: a try or a step the run does not have is a 404', async () => {
     assert.equal((await get(`${at}?try=7`)).status, 404, 'no try 7');

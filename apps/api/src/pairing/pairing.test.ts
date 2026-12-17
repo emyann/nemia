@@ -103,7 +103,7 @@ test('an exposed store: a pairing is asked with no token, and the pairings are l
 test('a full pairing: asked, waiting, approved by the person, claimed once, and its token taken by the api', async () => {
   const pairing = await asked('desk');
   const claim = (secret = pairing.secret) => send('POST', `/api/pairings/${pairing.id}/claim`, { secret });
-  assert.deepEqual((await (await claim()).json()) as PairingClaimed, { phase: 'waiting' }, 'waiting until the person approves');
+  assert.deepEqual(await (await claim()).json(), { phase: 'waiting' }, 'waiting until the person approves');
   assert.equal((await claim('not-the-secret')).status, 404, 'a wrong secret');
 
   const approve = (bearer?: string) => send('POST', '/api/pairings/approve', { code: pairing.code.toLowerCase() }, bearer);

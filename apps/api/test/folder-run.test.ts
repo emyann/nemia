@@ -12,14 +12,13 @@
 import { root } from './harness.ts';
 import { listedIn } from './definitions.ts';
 import { describe, test } from 'vitest';
-import { names } from './named.ts';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import type { Card } from 'objects';
+import type { Card, Status } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
 import {
   addFactory,
@@ -323,12 +322,12 @@ describe("a folder run read on the board: listed by its kind and place, its page
         400,
         `${name} names a file on disk: only the refusal stands between it and the response (an encoded .. alone is resolved before the route, so the separator is encoded instead)`,
       );
-      names(((await res.json()) as { message: string }).message, decodeURIComponent(name), '`/`', '`..`');
+      assert.equal(((await res.json()) as Status).reason, 'BadRequest', name);
     }
     for (const name of ['gone.md', 'scratch', 'scratch%2Fnothing.md', 'link.md']) {
       const res = await served(name);
       assert.equal(res.status, 404, `${name} is not a regular file in the folder: absent, a directory, or a link that leads out of it`);
-      assert.match(((await res.json()) as { message: string }).message, /has no file '.*' in its folder/, name);
+      assert.equal(((await res.json()) as Status).reason, 'NotFound', name);
     }
   });
   s.test(
@@ -430,8 +429,7 @@ describe('a folder team as the board finds and files for it, the repository a pl
         body: JSON.stringify({ body: 'a note on tides', workflow: 'notes', from: 'user', repo: notARepo }),
       });
       assert.equal(refused.status, 422, 'a repo is retired for every team');
-      const { message: error } = (await refused.json()) as { message: string };
-      names(error, notARepo, 'nemia edit factories/<factory>');
+      assert.equal(((await refused.json()) as Status).reason, 'Invalid');
       assert.deepEqual(cardNames(root).length, 1, 'nothing more written');
     },
   );

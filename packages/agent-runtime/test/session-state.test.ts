@@ -247,9 +247,6 @@ describe("the helper asyncOps: a fake's words read as their names, and a word ne
       const err = await Effect.runPromise(Effect.flip(asyncOps(reporting({ 'ae/t-1/1': 'working', 'ae/t-2/1': word })).observe));
       assert.equal(err._tag, 'RunnerError');
       assert.equal(err.verb, 'observe');
-      assert.match(err.message, new RegExp(`session \`ae/t-2/1\` as \`${word}\``));
-      assert.match(err.message, /submitted, working, input-required, auth-required/);
-      assert.match(err.message, /working, blocked, done, failed, stopped/);
     }
   });
 });

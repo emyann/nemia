@@ -20,7 +20,7 @@ const ROWS: readonly Row[] = [
   { name: 'Once for each', says: 'Stacked: it runs once for each item of a list.', mark: <MarkOutline kind="step" each /> },
   {
     name: 'Loop',
-    says: 'Goes back to an earlier step, up to a number of rounds.',
+    says: 'Goes back to an earlier step, up to its rounds.',
     mark: (
       <span className={GLYPH}>
         <Repeat size={18} strokeWidth={1.6} aria-hidden="true" />

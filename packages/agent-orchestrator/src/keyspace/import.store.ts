@@ -190,6 +190,7 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
   if (over !== undefined)
     return yield* new Invalid({
       message: `${over.one.file} is larger than a record of the keyspace holds (${RECORD_CEILING} bytes): nothing was imported or moved; move it aside and run again.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: path.relative(home, over.one.file) }] },
     });
   const made = yield* keyspace
     .within((tx) =>
@@ -212,7 +213,12 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
     )
     .pipe(
       Effect.catchTag('KeyRefused', (err) =>
-        Effect.fail(new Conflict({ message: `${err.key} was written while it was imported: run again.` }) satisfies Refusal as Refusal),
+        Effect.fail(
+          new Conflict({
+            message: `${err.key} was written while it was imported: run again.`,
+            details: { causes: [{ reason: 'Raced', field: err.key }] },
+          }) satisfies Refusal as Refusal,
+        ),
       ),
     );
   yield* fromThrow(() => {

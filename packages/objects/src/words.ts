@@ -609,10 +609,10 @@ export type EdgeKind = (typeof EDGE_KINDS)[number];
 
 /**
  * How a refused write's definition changes instead: at the store's library (`/api/skills`, `/api/agents`, `/api/workflows`, in no
- * namespace), or the factory's own way. A break done at once, as `packages/objects/CLAUDE.md` allows: the
- * library's way was the namespace `default`.
+ * namespace), the factory's own way, or, for a definition of a repository, that repository, by a commit there. A break done at once, as
+ * `packages/objects/CLAUDE.md` allows: the library's way was the namespace `default`.
  */
-export const WRITE_WAYS = ['library', 'factory'] as const;
+export const WRITE_WAYS = ['library', 'factory', 'repository'] as const;
 
 /** One of `WRITE_WAYS`. */
 export type WriteWay = (typeof WRITE_WAYS)[number];
@@ -653,9 +653,9 @@ export const KUBERNETES_CAUSES = [
 
 /**
  * Nemia's cause codes for a write of a definition refused where it was sent: the library's change is in the library, the factory's in
- * the factory.
+ * the factory, a repository's in the repository.
  */
-export const WRITE_WAY_CAUSES = ['ChangeInLibrary', 'ChangeInFactory'] as const;
+export const WRITE_WAY_CAUSES = ['ChangeInLibrary', 'ChangeInFactory', 'ChangeInRepository'] as const;
 
 /**
  * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name): the agents and the
@@ -959,6 +959,16 @@ export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unse
 export type SessionRefusal = (typeof SESSION_REFUSALS)[number];
 
 /**
+ * Why a daemon verb is refused where a field alone does not tell: another process holds the store (`StoreHeld`), no daemon ticks the
+ * store where one was named or awaited (`NotTicking`), the service did not come up (`ServiceFailed`), or a source tree acts on a store an
+ * installed release runs (`InstalledStore`). A cause code of the `Status`.
+ */
+export const DAEMON_REFUSALS = ['StoreHeld', 'NotTicking', 'ServiceFailed', 'InstalledStore'] as const;
+
+/** One of `DAEMON_REFUSALS`. */
+export type DaemonRefusal = (typeof DAEMON_REFUSALS)[number];
+
+/**
  * The runtime's own refusal reasons, served as a cause's code where a call the runtime refuses answers a `Status`: the words of
  * `REFUSAL_REASONS` in `agent-runtime`, which this package never imports, so the orchestrator holds the two sets equal.
  */
@@ -1002,6 +1012,8 @@ export const CAUSE_CODES = [
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
+  ...DAEMON_REFUSALS,
+  'Reserved',
   ...RUN_CAUSES,
   'OwnerCredential',
   'NeedUnmet',

@@ -18,8 +18,8 @@ const SAID: readonly HerLine[] = [
 const WROTE = 'Leave the kit cards to me.';
 
 /** What the composer's field invites, by where she is: the stop offered while she answers, and nothing of it once her turn is over. */
-const ANSWERING_WORDS = 'She is answering. Write the next one, or stop her';
-const OPEN_WORDS = 'Tell Nemia what to do, or ask';
+const ANSWERING_WORDS = 'Write the next one, or stop her';
+const OPEN_WORDS = 'Ask Nemia';
 
 /** The composer's field says `words`. */
 async function expectInvites(page: Parameters<PageSpec['expect']>[0], words: string) {

@@ -135,19 +135,18 @@ function FactoriesFrame() {
 function NoFactory({ waiting }: { waiting: boolean }) {
   const { data: store } = useQuery(storeQuery);
   return (
-    <section aria-label="No factory yet" className="flex flex-col gap-2" inert={waiting}>
+    <section aria-label="No factories" className="flex flex-col gap-2" inert={waiting}>
       <Title size="medium" component="h2">
-        No factory yet
+        No factories
       </Title>
       <Body size="medium" component="p" colorRole="on-surface-variant">
-        Make one from the command line
         {store ? (
           <>
-            {' '}
-            with <code>{store.fileFactory}</code>
+            Make one with <code>{store.fileFactory}</code>.
           </>
-        ) : null}
-        . A run started in none is the default factory&apos;s, which shows here while it holds one and no factory is made.
+        ) : (
+          'Make one from the command line.'
+        )}
       </Body>
     </section>
   );
@@ -155,7 +154,7 @@ function NoFactory({ waiting }: { waiting: boolean }) {
 
 /**
  * Home: what waits on you across every factory, then each factory the sidebar lists (`useFactoryLines`); with no factory to list, how to
- * make one. The factories are read before the page is drawn (the route's loader), so `No factory yet` is never said before its answer.
+ * make one. The factories are read before the page is drawn (the route's loader), so `No factories` is never said before its answer.
  * It is inert while the welcome may still be asked (`waiting`), so nobody acts on a page they may be sent from.
  * @param props.waiting Whether the page is inert until the readiness read says whether it stays.
  */

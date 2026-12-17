@@ -28,12 +28,12 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** Offered: Pair this browser, with its icon. */
+/** Offered: Pair browser, with its icon. */
 export const Offered: Story = {
   tags: ['network'],
   parameters: { msw: [http.post('/api/pairings', async () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Pair this browser' })).toBeEnabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Pair browser' })).toBeEnabled();
   },
 };
 
@@ -42,7 +42,7 @@ export const Asking: Story = {
   tags: ['network'],
   parameters: { msw: [http.post('/api/pairings', async () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair this browser' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
     await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Asking…' })).toBeDisabled());
   },
 };
@@ -57,18 +57,18 @@ export const Waiting: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair this browser' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
     await waitFor(() => expect(within(canvasElement).getByText('K7QM-3XRP')).toBeVisible());
-    await waitFor(() => expect(within(canvasElement).getByText('Waiting for the approval…')).toBeVisible());
+    await waitFor(() => expect(within(canvasElement).getByText('Waiting for approval…')).toBeVisible());
   },
 };
 
 /** The press that pairs this browser, once the api has answered the ask. */
 const pressed = async (canvasElement: HTMLElement) => {
-  await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair this browser' }));
+  await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair browser' }));
 };
 
-/** The claim failed after the ask: the browser could not be signed in, the api's words, and the press to pair again. */
+/** The claim failed after the ask: the browser cannot sign in, the api's words, and the press to pair again. */
 export const ClaimFailed: Story = {
   tags: ['network'],
   parameters: {
@@ -80,9 +80,9 @@ export const ClaimFailed: Story = {
   play: async ({ canvasElement }) => {
     await pressed(canvasElement);
     const view = within(canvasElement);
-    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('This browser could not be signed in'));
-    await expect(view.queryByText('Waiting for the approval…')).toBeNull();
-    await expect(view.getByRole('button', { name: 'Pair this browser' })).toBeEnabled();
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Could not sign in; pair again'));
+    await expect(view.queryByText('Waiting for approval…')).toBeNull();
+    await expect(view.getByRole('button', { name: 'Pair browser' })).toBeEnabled();
   },
 };
 
@@ -99,8 +99,8 @@ export const NotKept: Story = {
   play: async ({ canvasElement }) => {
     await pressed(canvasElement);
     const view = within(canvasElement);
-    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('This browser could not be signed in'));
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Could not sign in; pair again'));
     await expect(view.queryByText(/Approved/)).toBeNull();
-    await expect(view.getByRole('button', { name: 'Pair this browser' })).toBeEnabled();
+    await expect(view.getByRole('button', { name: 'Pair browser' })).toBeEnabled();
   },
 };

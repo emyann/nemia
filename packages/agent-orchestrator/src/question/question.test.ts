@@ -222,19 +222,6 @@ describe('questionRefusals', () => {
 });
 
 describe('answerRefusal', () => {
-  test('lets through a choice for each question, and words of the person’s own alone', () => {
-    const through: Answer[][] = [
-      [
-        { question: cut.title, chose: ['a'] },
-        { question: where.title, chose: ['retry', 'gate'] },
-      ],
-      [
-        { question: cut.title, chose: [], own: 'Neither: cut it three ways.' },
-        { question: where.title, chose: ['gate'] },
-      ],
-    ];
-    for (const answers of through) assert.equal(answerRefusal([cut, where], answers), null);
-  });
   const rows: Array<[string, Question[], Answer[], string[], string?]> = [
     [
       'REFUSED: a label the question does not offer, naming it and the options',

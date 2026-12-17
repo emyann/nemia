@@ -42,6 +42,8 @@ function propose(rule: Record<string, unknown>) {
 /** `tries`, as the person reads it on the board. */
 const TRIES = { answer: 'retry', steps: ['implement'], when: ['checked', 'withinBudget'] };
 const WORDS = 'Try implement again on its own once its check passed and it stayed within budget.';
+const DEFAULT_WORDS =
+  'Approve any step on its own once its agent recommends it, its check passed, its review passed, it stayed within budget and nothing waits on you.';
 
 propose(TRIES);
 
@@ -55,12 +57,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
       assert.equal(read.body.isDefault, true);
       assert.deepEqual(
         (read.body.rules as { id: string; words: string }[]).map((r) => [r.id, r.words]),
-        [
-          [
-            'default',
-            'Approve any step on its own once its agent recommends it, its check passed, its review passed, it stayed within budget and nothing waits on you.',
-          ],
-        ],
+        [['default', DEFAULT_WORDS]],
       );
       const proposed = read.body.proposed as { rules: { id: string; confirmed: boolean }[]; guidance: string[] };
       assert.deepEqual(
@@ -136,6 +133,6 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
   s.test("the routes' former spelling, /api/auto/…, is no route: the api's 404, naming where the paths it serves are listed", async () => {
     const res = await asked('PUT', '/api/auto/nemia/rules/tries?x=1', { words: WORDS });
     assert.equal(res.status, 404);
-    assert.match(String(res.body.message), /is no route of this api/);
+    assert.deepEqual([res.body.reason, causeOf(res.body)?.reason, causeOf(res.body)?.field], ['NotFound', 'FieldValueNotFound', 'path']);
   });
 });

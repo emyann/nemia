@@ -130,6 +130,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
   const savedAs =
     press === 'save' && factory !== undefined && edit.proposal !== null && edit.offer === 'unchanged' ? (
       <Body size="small" component="p" data-saved-as>
+        Proposal{' '}
         <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name: edit.proposal }}>
           {edit.proposal}
         </TextLink>

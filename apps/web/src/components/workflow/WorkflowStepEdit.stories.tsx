@@ -215,6 +215,9 @@ export const FactoryPropose: Story = {
     await userEvent.click(propose());
     await waitFor(() => expect(sent.at(-1)).toMatchObject({ route: 'proposal', dry: false }));
     await expect(sent.some((write) => write.route === 'save')).toBe(false);
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[data-story-ground]')?.getAttribute('data-at')).toContain(`/proposals/${SAVED_AS}`),
+    );
     await settled(canvasElement);
   },
 };

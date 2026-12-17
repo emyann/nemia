@@ -12,3 +12,12 @@ export const readingColumn: Decorator = (Story) => (
     </FrameGrid>
   </div>
 );
+
+/** The same column at a phone's width, 360 px, its own container, so the page stacks as it does when narrow. */
+export const narrowColumn: Decorator = (Story) => (
+  <div className="@container/page" style={{ width: 360 }}>
+    <FrameGrid span="reading">
+      <Story />
+    </FrameGrid>
+  </div>
+);

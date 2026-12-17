@@ -28,7 +28,7 @@ export const NeedFirst: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-address-need="gh-sign-in"]')).not.toBeNull(), { timeout: 5000 });
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole('textbox', { name: /Address/ }), 'https://github.com/you/acme.git');
-    await userEvent.click(canvas.getByRole('button', { name: 'Clone it' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Clone' }));
     await expect(args.onClone).toHaveBeenCalledWith('https://github.com/you/acme.git');
   },
 };

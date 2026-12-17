@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 /** No name yet: the press waits on one. */
 export const Blank: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Make an empty factory' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Make factory' })).toBeDisabled();
   },
 };
 
@@ -35,7 +35,7 @@ export const Made: Story = {
     const form = within(canvasElement);
     sent.length = 0;
     await userEvent.type(form.getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(form.getByRole('button', { name: 'Make an empty factory' }));
+    await userEvent.click(form.getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app'), { timeout: 5000 });
     await expect(sent).toEqual([{ route: 'POST /api/factories', body: { name: 'my-app' } }]);
   },
@@ -50,7 +50,7 @@ export const Refused: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvasElement.querySelector('[data-factory-refused]')).toHaveTextContent(TAKEN), { timeout: 5000 });
     await expect(canvasElement.querySelector('[data-factory-refused]')).toHaveAttribute('role', 'alert');
-    await expect(form.getByRole('button', { name: 'Make an empty factory' })).toBeEnabled();
+    await expect(form.getByRole('button', { name: 'Make factory' })).toBeEnabled();
     await expect(args.onMade).not.toHaveBeenCalled();
   },
 };

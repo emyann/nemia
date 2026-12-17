@@ -18,13 +18,7 @@ export function ScratchForm({ onMade }: { onMade: (name: string) => void }) {
         form.make();
       }}
     >
-      <TextField
-        label="Name"
-        supportingText="A lowercase slug, such as my-app"
-        value={form.name}
-        onChange={form.setName}
-        isDisabled={form.pending}
-      />
+      <TextField label="Name" placeholder="my-app" value={form.name} onChange={form.setName} isDisabled={form.pending} />
       {form.refused !== undefined && (
         <p role="alert" data-factory-refused className="m-0 text-body-small break-words text-failure">
           {form.refused}
@@ -32,7 +26,7 @@ export function ScratchForm({ onMade }: { onMade: (name: string) => void }) {
       )}
       <div>
         <CutPress type="submit" data-factory-make isDisabled={!form.ready} pending={form.pending}>
-          Make an empty factory
+          Make factory
         </CutPress>
       </div>
     </form>

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { firstCardStore } from '../../../.storybook/fixtures/firstCard';
 import { YouAreSet } from './YouAreSet';
-import { readingColumn } from '../../../.storybook/reading';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /** "You are set", its reads answered by MSW from typed fixtures (`.storybook/fixtures/firstCard.ts`), one story a state. */
 const meta: Meta<typeof YouAreSet> = {
@@ -48,3 +48,6 @@ export const NotYet: Story = {
     await expect(canvasElement.querySelector('[data-next-step]')).toBeNull();
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...LocalFolder, decorators: [narrowColumn] };

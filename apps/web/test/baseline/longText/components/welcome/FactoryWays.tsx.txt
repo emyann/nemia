@@ -1,4 +1,0 @@
-apps/web/src/components/welcome/FactoryWays.tsx#Give it a name: an empty factory is made, and a short guide says what to put in it.
-apps/web/src/components/welcome/FactoryWays.tsx#Her chat opens beside this page: tell her what you build, and she makes the factory with you.
-apps/web/src/components/welcome/FactoryWays.tsx#How do you want to make it?
-apps/web/src/components/welcome/FactoryWays.tsx#Pick a team built into Nemia, give it a name and what it asks, and every other setting keeps its default.

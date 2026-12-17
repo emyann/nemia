@@ -13,11 +13,8 @@ import { quotaTitle } from '@/lib/quota';
 import { useHarnessActivation } from '@/lib/useHarnessActivation';
 import { useNow } from '@/lib/useNow';
 
-/** The one line the welcome says of a harness, and no more. */
-export const WELCOME_LINE = "The harness you pick runs Nemia's own agent and every session in your factories.";
-
 /**
- * The welcome, at `/welcome`, where a fresh store opens: one card per harness the read declares, with the one line; Activate
+ * The welcome, at `/welcome`, where a fresh store opens: one card per harness the read declares; Activate
  * installs the pinned copy (the same fix as Setup's), followed on the page, a failed one shown under its option with
  * Activate again, then its version tick, its sign-in, and one real turn through it, the quota shown once it passed, as
  * information. Its skip keeps the skip in this browser and leaves for the board; once both ticks passed, Next names the next
@@ -45,10 +42,9 @@ export function WelcomePage() {
     <article data-welcome className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <PageName>Welcome to Nemia</PageName>
-        <p className="text-body-medium text-on-surface-variant">Nothing runs without a harness: activate one, and see it answer.</p>
       </header>
       {chosen === undefined || install === undefined ? (
-        <HarnessChoice level={2} choices={a.choices} lead={WELCOME_LINE} {...failedInstallOf(a)} {...a.starts} />
+        <HarnessChoice level={2} choices={a.choices} {...failedInstallOf(a)} {...a.starts} />
       ) : (
         <HarnessChoice
           level={2}
@@ -71,11 +67,11 @@ export function WelcomePage() {
       )}
       <footer className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outlined" size="small" data-welcome-skip onPress={skip}>
-          Skip for now
+          Skip
         </Button>
         {ready && (
           <CutButton data-welcome-next to={(next === undefined ? undefined : MILESTONE_LINKS[next]) ?? '/'}>
-            {next === undefined ? 'On to the board' : `Next: ${MILESTONE_NAMES[next].toLowerCase()}`}
+            {next === undefined ? 'Done' : `Next: ${MILESTONE_NAMES[next].toLowerCase()}`}
           </CutButton>
         )}
       </footer>

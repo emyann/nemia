@@ -66,7 +66,7 @@ export function AddressPick({
         <TextField
           label="Address"
           placeholder="git@github.com:you/my-app.git"
-          supportingText="Its clone address, https or ssh, as your git host shows it"
+          supportingText="https or ssh."
           value={address}
           onChange={setAddress}
           isDisabled={pending}
@@ -83,7 +83,7 @@ export function AddressPick({
         )}
         <div>
           <CutPress type="submit" data-address-clone isDisabled={!ready || pending} pending={pending}>
-            Clone it
+            Clone
           </CutPress>
         </div>
       </form>
@@ -104,8 +104,8 @@ function NeedsFirst({
   onEnded: () => void;
 }) {
   return (
-    <section data-address-needs aria-label="What this factory needs first" className="flex flex-col gap-3">
-      <p className="m-0 text-body-medium text-on-surface-variant">This factory needs these in place before it clones and runs:</p>
+    <section data-address-needs aria-label="Needed first" className="flex flex-col gap-3">
+      <p className="m-0 text-body-medium text-on-surface-variant">Needed first:</p>
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {missing.map((piece) => (
           <li

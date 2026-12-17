@@ -23,9 +23,9 @@ type Story = StoryObj<typeof meta>;
 export const Named: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Make it' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Make' })).toBeDisabled();
     await userEvent.type(canvas.getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(canvas.getByRole('button', { name: 'Make it' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Make' }));
     await expect(args.onMake).toHaveBeenCalledWith('my-app');
   },
 };

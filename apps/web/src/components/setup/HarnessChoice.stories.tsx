@@ -108,7 +108,7 @@ export const InstallFailed: StoryObj<typeof HarnessChoice> = {
     await expect(option?.querySelector('[data-fix-phase="failed"]')).not.toBeNull();
     await expect(canvas.getByRole('button', { name: 'Activate again' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Activate' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Skip' })).toBeVisible();
   },
 };
 

@@ -16,13 +16,13 @@ const MARK: Record<HarnessCheckState, { word: string; icon: LucideIcon; classNam
 };
 
 /** What each check is, as its row names it. */
-const NAMES: Record<HarnessCheck['name'], string> = { version: 'Version', turn: 'A real turn' };
+const NAMES: Record<HarnessCheck['name'], string> = { version: 'Version', turn: 'Real turn' };
 
-/** What the turn's press says: running while it is, Run again once it ran, else Run the check, with its cap. */
+/** What the turn's press says: running while it is, Run again once it ran, else Run, with its cap. */
 const turnWord = (check: HarnessCheck, pending: boolean) => {
-  const cap = check.capUsd === undefined ? '' : ` (at most ${dollars(check.capUsd)})`;
+  const cap = check.capUsd === undefined ? '' : ` (max ${dollars(check.capUsd)})`;
   if (pending || check.state === 'running') return 'Running…';
-  return `${check.state === 'unrun' ? 'Run the check' : 'Run again'}${cap}`;
+  return `${check.state === 'unrun' ? 'Run' : 'Run again'}${cap}`;
 };
 
 /** What a turn check runs on, said once beside its row. */
@@ -62,7 +62,7 @@ function CheckRow({
           <p className="text-body-medium break-words text-on-surface">{check.message}</p>
           {check.name === 'turn' && check.state === 'passed' && quota !== undefined && (
             <p data-harness-quota className="text-body-small text-on-surface-variant">
-              For your information, the quota: {quota}
+              Quota: {quota}
             </p>
           )}
         </div>
@@ -92,7 +92,7 @@ function CheckRow({
       {check.state === 'failed' && <PieceFixes piece={{ ...install, state: 'missing', fixes: check.fixes }} starts={starts} />}
       {turn?.refused !== undefined && check.name === 'turn' && (
         <p role="alert" data-turn-refused className="text-body-small break-words text-failure">
-          Not started. The api refused it: {turn.refused}
+          Not started: {turn.refused}
         </p>
       )}
     </li>

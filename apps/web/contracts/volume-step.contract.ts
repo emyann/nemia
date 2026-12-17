@@ -1,5 +1,5 @@
 /**
- * What the welcome's volume step, "Where is the work?", shows (`volumeStepOf`, src/lib/volumeStep.ts), at `/welcome/volume` and opened
+ * What the welcome's volume step, "Add a folder", shows (`volumeStepOf`, src/lib/volumeStep.ts), at `/welcome/volume` and opened
  * again from a factory's Settings at `/factories/<factory>/volume`: three ways to give a factory its work and a skip, the way chosen, the
  * offer to make a folder a repository, the trust asked of the volume added, and the work in place. Level-triggered: whether a volume is
  * trusted, and whether the factory already has a trusted writable one, are the factory as the api reads it now, never a flag of this

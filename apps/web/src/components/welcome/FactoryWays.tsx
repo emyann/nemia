@@ -9,13 +9,6 @@ const WAY_TITLES: Readonly<Record<FactoryWay, string>> = {
   scratch: 'From scratch',
 };
 
-/** Each way's one line, saying what happens next. */
-export const WAY_LINES: Readonly<Record<FactoryWay, string>> = {
-  nemia: 'Her chat opens beside this page: tell her what you build, and she makes the factory with you.',
-  template: 'Pick a team built into Nemia, give it a name and what it asks, and every other setting keeps its default.',
-  scratch: 'Give it a name: an empty factory is made, and a short guide says what to put in it.',
-};
-
 /**
  * The three ways to make a first factory, one tile each in the order the step offers them (`FACTORY_WAYS`), Talk to Nemia marked
  * Recommended. Choosing a tile shows its panel and does nothing else, since the arrow keys move a radio's choice: `value` the way chosen,
@@ -24,7 +17,7 @@ export const WAY_LINES: Readonly<Record<FactoryWay, string>> = {
 export function FactoryWays({ value, onChange }: { value: FactoryWay | undefined; onChange: (way: FactoryWay) => void }) {
   return (
     <RadioTileGroup
-      label="How do you want to make it?"
+      label="How to start"
       layout="column"
       value={value ?? null}
       onChange={(chosen) => {
@@ -47,7 +40,6 @@ export function FactoryWays({ value, onChange }: { value: FactoryWay | undefined
               WAY_TITLES[way]
             )
           }
-          description={WAY_LINES[way]}
         />
       ))}
     </RadioTileGroup>

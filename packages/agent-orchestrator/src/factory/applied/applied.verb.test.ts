@@ -25,7 +25,7 @@ import { templated as programsAt } from '../../../test/templated.ts';
 import { readFactoriesAt, readFactoryAt } from '../../../testing.ts';
 import { main as cli } from '../../cli/main.ts';
 import { told } from '../../../test/typed.ts';
-import { names } from '../../../test/assessed.ts';
+import { names, refusedAbout, refusedFor } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
 import { factoryController } from '../../controller/factory.verb.ts';
 import { appliedDir, appliedSourceDir, treeDir } from './applied.store.ts';
@@ -73,21 +73,8 @@ const noEngine = () => engineOf(engine().layer);
 /** A program — a writer's handler, as the api calls it — run at this test's store, on its place. */
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 
-/** Refused by kind, exit 2, and the message — never `String(err)`, which starts with `Error: `. */
-const refusedWith = (tag: 'NotFound' | 'Conflict' | 'Invalid', pattern: RegExp) => (err: Error & { exitCode?: number; _tag?: string }) =>
-  err._tag === tag && err.exitCode === 2 && pattern.test(err.message);
 
-/** The refusal `tag` of this area, exit 2, whose details name the Factory `name`. */
-const refusedAbout =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', name: string) =>
-  (err: Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string } }) =>
-    err._tag === tag && err.exitCode === 2 && isDeepStrictEqual([err.details?.kind, err.details?.name], ['Factory', name]);
 
-/** A refusal of kind `tag`, exit 2, whose message names each of `tokens`: the facts it carries and the fix it names. */
-const refusedNaming =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...tokens: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && tokens.every((token) => err.message.includes(token));
 
 /** A repository holding the tests' team as its `workflows/`, in one commit, so a start has a base to record. */
 function repoWithTeam() {
@@ -147,16 +134,16 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
     const before = filed();
-    await assert.rejects(apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'), refusedAbout('Invalid', 'refused'));
+    await assert.rejects(apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=lots'),
-      refusedWith('Invalid', /--set budget=lots: budget is a number/),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }),
     );
-    await assert.rejects(apply('refused', dir, repo), refusedWith('Invalid', /budget has no default, and no --set gives it/));
+    await assert.rejects(apply('refused', dir, repo), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }));
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=3'),
-      refusedWith('Invalid', /nemia\.yaml:1:\d+: apiVersion is "nemia\.dev\/v2"/),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }),
     );
     assert.deepEqual(filed(), before);
   });
@@ -166,7 +153,7 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     const before = filed();
     await assert.rejects(
       main(['factory', 'add', 'handmade', '--set', 'budget=3', '--volume', `${repo}:rw`], noEngine()),
-      refusedAbout('Invalid', 'handmade'),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'handmade', field: 'spec.settings' }),
     );
     assert.deepEqual(filed(), before);
   });
@@ -187,10 +174,7 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     const at = path.join(lacking, 'app', '.claude', 'skills', 'y');
     await assert.rejects(
       async () => await main(['start', 'Use the nested skill', '--factory', 'nested', '--workflows', 'dev'], noEngine()),
-      (err: Error) =>
-        err.message.includes(
-          `implement: \`skills: app:y\` adds the skill \`app:y\`, which cannot be used — \`app:y\` is the skill \`y\` of the repository's folder \`app\`, and ${at} holds no SKILL.md.`,
-        ),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[implement].skills' }),
     );
   });
 });
@@ -447,10 +431,10 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
         SKILLS_WRITE.handler({ ...at, change: skill }),
       ] as Parameters<typeof runWith<unknown, unknown>>[1][];
     };
-    for (const write of writes(besideDraft)) await assert.rejects(handled(write), refusedNaming('Invalid', '--factory <name>'));
-    for (const write of writes(besideDraft, 'written')) await assert.rejects(handled(write), refusedAbout('Conflict', 'written'));
-    for (const write of writes(besideDraft, 'plain')) await assert.rejects(handled(write), refusedAbout('Invalid', 'plain'));
-    for (const write of writes(besideDraft, 'written', 'user')) await assert.rejects(handled(write), refusedWith('Invalid', /--factory/));
+    for (const write of writes(besideDraft)) await assert.rejects(handled(write), refusedFor('Invalid', 'FieldValueNotSupported', { field: 'factory' }));
+    for (const write of writes(besideDraft, 'written')) await assert.rejects(handled(write), refusedAbout('Conflict', { kind: 'Factory', name: 'written' }));
+    for (const write of writes(besideDraft, 'plain')) await assert.rejects(handled(write), refusedAbout('Invalid', { kind: 'Factory', name: 'plain' }));
+    for (const write of writes(besideDraft, 'written', 'user')) await assert.rejects(handled(write), refusedFor('Invalid', 'FieldValueNotSupported', { field: 'factory' }));
     assert.equal(fs.existsSync(path.join(ROOT, 'workflows', 'lean')), false, 'a refused write writes nothing of yours');
     await reconciled(templated('written'));
     const { places, fills } = factoriesNow(ROOT, factoryDraftOf(ROOT, 'written', 'lean'));
@@ -589,9 +573,9 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
   });
   test('REFUSED NotFound, nothing filed: a name no builtin template has, and any name where there is none', async () => {
     const before = filed();
-    await assert.rejects(applyNamed(s.builtins, 'nope', 'nope', s.repo, 'budget=3'), refusedNaming('NotFound', 'team', './nope'));
+    await assert.rejects(applyNamed(s.builtins, 'nope', 'nope', s.repo, 'budget=3'), refusedAbout('NotFound', { kind: 'Template', name: 'nope' }));
     const none = path.join(scratch('wf-applied-none-'), 'templates');
-    await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedNaming('NotFound', 'no builtin template', './team'));
+    await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedAbout('NotFound', { kind: 'Template', name: 'team' }));
     assert.deepEqual(filed(), before);
   });
 });

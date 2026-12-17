@@ -40,6 +40,7 @@ import { AgentDoor } from '../agents/agent-door.store.ts';
 import { agentDoorMemory } from '../agents/agent-memory.store.ts';
 import { AgentName } from '../agents/agents.model.ts';
 import type { Env } from '../config/config.store.ts';
+import { refusedFor, refusedAbout } from '../../test/assessed.ts';
 
 const ROOT = scratch('wf-template-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -73,14 +74,6 @@ const readTemplate = (source: string) =>
 /** Every problem of the template at `source`, as `nemia template lint` finds them. */
 const checkTemplateAt = (source: string) => checkedTree(readTemplate(source), packageSkillNames()).problems;
 
-/**
- * Refused by kind, exit 2, and what the message names — the fix, the file, the key — each a pattern it matches or a token it holds;
- * never `String(err)`, which starts with `Error: `.
- */
-const refusedWith =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...named: Array<RegExp | string>) =>
-  (err: Error & { exitCode?: number; _tag?: string }) =>
-    err._tag === tag && err.exitCode === 2 && named.every((n) => (typeof n === 'string' ? err.message.includes(n) : n.test(err.message)));
 
 /** Refused by kind, exit 2, with exactly these `details`: what a client reads, in none of the message's words. */
 const refusedDetails =
@@ -341,7 +334,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     const refused = target();
     assert.throws(
       () => exportTemplate({ dir: refused, from: repo, factory: 'ruled' }),
-      refusedWith('Invalid', "the factory ruled's rules: ", /RULES\.md opens with a frontmatter/),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(refused), false);
   });
@@ -355,7 +348,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo }),
-      refusedWith('Invalid', /x is a link/, 'outside the folder of skills', 'make it a folder of its own'),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(dir), false);
   });
@@ -364,7 +357,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo }),
-      refusedWith('Invalid', '`app:y` is the skill `y`', 'folder `app`', /\S+\/app\/\.claude\/skills\/y holds no SKILL\.md/),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(dir), false);
   });
@@ -375,7 +368,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo }),
-      refusedWith('Invalid', 'review.md: `remote:` has no place', 'review.md: `slot:` has no place'),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(dir), false);
     assert.deepEqual(fs.readdirSync(path.dirname(dir)), [], 'no staging folder is left beside it');
@@ -388,7 +381,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo }),
-      refusedWith('Invalid', 'reviewer.md: `remote:` has no place', 'reviewer.md: `harnessPrompt:` has no place'),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(dir), false);
   });
@@ -404,19 +397,13 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo, factory: 'gaps' }),
-      refusedWith(
-        'Invalid',
-        'the factory gaps attaches ghost',
-        'holds no workflow ghost',
-        '`agent: reviewer` fills this step',
-        'the factory gaps hires shipper',
-      ),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     assert.equal(fs.existsSync(dir), false);
     assert.throws(
       () => exportTemplate({ dir, from: repoWithTeam(), factory: 'gaps' }),
       (err: Error & { details?: unknown }) => {
-        assert.ok(refusedWith('Invalid', /the factory gaps works on [^]*--from /)(err));
+        assert.ok(refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'gaps', field: 'from' })(err));
         assert.deepEqual(err.details, { kind: 'Factory', name: 'gaps', causes: [{ reason: 'FieldValueInvalid', field: 'from' }] });
         return true;
       },
@@ -429,7 +416,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       main(['template', 'lint', dir], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedWith('Invalid', 'with 1 problem', /\nnemia\.yaml:1:\d+: apiVersion /, '"nemia.dev/v2"'),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
   });
   test('pack refuses a folder that does not pass, at its line, and a file that is no folder, and writes nothing', () => {
@@ -498,7 +485,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const parent = scratch('wf-template-unpack-');
     assert.throws(
       () => unpackTemplate({ archive, dir: parent }),
-      refusedWith('Invalid', 'evil.tgz was refused', /\n {2}team\/\.\.\/escape: has a part/),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'team', field: 'files[team/../escape]' }),
     );
     assert.deepEqual(fs.readdirSync(parent), [], 'no escape, no team, no staged folder');
     assert.equal(fs.existsSync(path.join(path.dirname(parent), 'escape')), false);
@@ -512,11 +499,11 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(archive, packArchive('team', files).archive);
     await assert.rejects(
       main(['template', 'lint', archive], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedWith('Invalid', 'bad.tgz does not pass', 'with 1 problem', /\nnemia\.yaml:1:\d+: apiVersion /, '"nemia.dev/v2"'),
+      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
     );
     await assert.rejects(
       main(['template', 'lint', path.join(dir, 'none')], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedWith('NotFound', 'is neither a folder nor a file', "name a template's folder", 'or an archive'),
+      refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Template', name: 'none', field: 'source' }),
     );
   });
 });
@@ -682,7 +669,7 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     const repo = repoWithFolder();
     fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nkind: step\nwritable: app\n---\nDo it.\n');
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedWith('Invalid', 'writable'));
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
   });
 });

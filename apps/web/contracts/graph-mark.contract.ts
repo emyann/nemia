@@ -111,9 +111,7 @@ export const markLayoutTestedSpec = spec<
     roomBetweenRows: {
       description: 'Two nodes of one column, one row apart, stand further apart than the room asked under a row for its hand-offs',
       condition: ({ input: [, , , under], output }) =>
-        output.points.every((p) =>
-          output.points.every((q) => p.column !== q.column || q.row !== p.row + 1 || q.y - p.y > (under ?? 0)),
-        ),
+        output.points.every((p) => output.points.every((q) => p.column !== q.column || q.row !== p.row + 1 || q.y - p.y > (under ?? 0))),
     },
     everyNodeDrawnOnce: {
       description: 'Every node of the graph is drawn, once, by its kind: none is folded or left out',

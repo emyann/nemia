@@ -794,6 +794,15 @@ const fadeOf = (more: { before: boolean; after: boolean }) => {
 export const markWidthOf = (workflow: GraphWorkflow, size: MarkSize, starts: readonly MarkStart[]) =>
   factsOf({ size, workflow }).layout.width + (starts.length > 0 && size !== 'xs' ? START_ROOM[size] : 0);
 
+/** The size a graph is drawn at: its own, or with `fit` the largest its box of `width` pixels holds (its own until measured). */
+const sizeFor = (props: GraphMarkProps, width: number) =>
+  props.fit && props.run && width > 0 ? fitted(props.run, props.size, width) : props.size;
+
+/** The picked node's handoffs, where a run has one picked. */
+function PickedHandoffs({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
+  return props.run && typeof props.picked === 'string' ? <Handoffs facts={facts} picked={props.picked} size={props.size} /> : null;
+}
+
 /** The largest size of those from `size` down that the run's graph is whole in, in a box `width` pixels wide; xs where none is. */
 const fitted = (run: GraphRun, size: MarkSize, width: number) => {
   const sizes: readonly MarkSize[] = ['m', 's', 'xs'];
@@ -814,15 +823,16 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
  * handed on yet (null keeps their room with none drawn; the room is kept whatever is picked, so a pick moves no node), and `fit` to
- * draw it at the largest of `size`, s and xs that its box holds, the thing's name read from the glyph alone at xs) or `workflow` (a workflow alone,
+ * draw it at the largest of `size`, s and xs that its box holds, the thing's name read from the glyph alone at xs) or `workflow` (a
+ * workflow alone,
  * which may take `starts`, a glyph at its left for a trigger or a schedule that starts it; `named`, each step's agent under its name at
  * M; and `wrap`, what a node is put inside, a press that opens the step).
  */
 export function GraphMark(given: GraphMarkProps) {
   const outer = useRef<HTMLDivElement>(null);
   const room = useFrameSize(outer, true);
-  const size = given.fit && given.run && room.width > 0 ? fitted(given.run, given.size, room.width) : given.size;
-  const props = { ...given, size } as GraphMarkProps;
+  const size = sizeFor(given, room.width);
+  const props: GraphMarkProps = { ...given, size };
   const { className, run } = props;
   const facts = factsOf(props);
   const { layout } = facts;
@@ -878,7 +888,7 @@ export function GraphMark(given: GraphMarkProps) {
               );
             })}
           {size !== 'xs' && <Words facts={facts} props={props} />}
-          {run && typeof props.picked === 'string' && <Handoffs facts={facts} picked={props.picked} size={size} />}
+          <PickedHandoffs facts={facts} props={props} />
         </div>
       </div>
       {facts.error && (

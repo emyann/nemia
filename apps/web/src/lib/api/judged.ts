@@ -21,7 +21,7 @@ export type AtWork = NonNullable<RunStatusAnswer['atWork']>;
 /** What a run's sessions read and wrote, in tokens, and the sentence that says it. */
 export type RunTokens = NonNullable<RunStatusAnswer['tokens']>;
 
-/** An edge of the run's graph as its pages draw it as a line: what a step waits on, and a loop; what it is handed (`consumes`) is kept apart. */
+/** An edge of the run's graph as its pages draw it as a line: what a step waits on, and a loop; what it is handed is kept apart. */
 type RunViewEdge = Exclude<RunStatusAnswer['graph']['edges'][number], { kind: 'consumes' }>;
 
 /**
@@ -69,7 +69,7 @@ export type RunView = Pick<
     readonly graph: {
       readonly roots: readonly string[];
       readonly edges: readonly RunViewEdge[];
-      /** What each step is handed, the served `consumes` edges: optional only so hand-built fixtures need not name it, as a step's `consumes` is. */
+      /** What each step is handed, the served `consumes` edges: optional only so hand-built fixtures need not name it. */
       readonly handoffs?: readonly ConsumesEdge[];
       /** Every node with its kind, steps included. */
       readonly nodes: RunStatusAnswer['graph']['nodes'];

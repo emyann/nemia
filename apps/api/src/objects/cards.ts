@@ -1,7 +1,8 @@
 /**
  * The cards group's handlers (`objects`' `Api`): the inbox's cards as objects, over the package's entries the inbox's routes and the card
  * start run — a page of them (`cardList`, or `cardTable` as a table), one (`cardObject`) in its namespace or found in any (`getAll`), each
- * with its file as written, written whole (`replaceCard`), written from its text (`nemia edit cards/<name>`), filed (`nemia inbox add`),
+ * with its file as written, written whole (`replaceCard`; under `?dryRun=All` judged and not written, answered as `cardPreviewed`
+ * reads it), written from its text (`nemia edit cards/<name>`), filed (`nemia inbox add`),
  * dropped (`delete`), started (`nemia start <card>`), queued and taken off (`inbox queue`), sent on once started (`inbox resend`), its
  * labels edited (`label cards/<name>`), and its files attached and taken off (`inbox attach`, `inbox detach`), each a File uploaded to its
  * namespace first.
@@ -23,6 +24,7 @@ import {
   actorOf,
   cardList,
   cardObject,
+  cardPreviewed,
   cardTable,
   INBOX_ADD,
   INBOX_ATTACH,
@@ -169,10 +171,11 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) => page(namespace, query))
     .handle('get', ({ params: { namespace, name } }) => answered((s) => cardIn(s, namespace, name)))
     .handle('getAll', ({ params: { name } }) => answered((s) => cardIn(s, undefined, name)))
-    .handle('update', ({ params: { namespace, name }, payload }) =>
+    .handle('update', ({ params: { namespace, name }, payload, query }) =>
       answered(async (s) => {
-        await s.inRequest(replaceCard(name, namespace, payload));
-        return cardIn(s, namespace, name);
+        const dryRun = query.dryRun === 'All';
+        const replaced = await s.inRequest(replaceCard(name, namespace, payload, dryRun));
+        return dryRun ? s.inRequest(cardPreviewed(s.e, howOf(s), name, namespace, replaced.text)) : cardIn(s, namespace, name);
       }),
     )
     .handle('create', ({ params: { namespace }, payload }) =>

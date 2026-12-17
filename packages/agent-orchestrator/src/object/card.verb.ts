@@ -28,6 +28,7 @@ import {
   INBOX_COLUMNS,
   inboxCells,
   type InboxListing,
+  cardKeysListed,
   cardOrWhy,
   cardReadThrough,
   type CardOrWhy,
@@ -373,6 +374,35 @@ export const cardTable = Effect.fn('cardTable')(function* (e: Engine, how: Summa
     yield* setting('defaultFactoryStarts'),
     cardReadThrough(how.memo.cards, how.verify),
   );
+});
+
+/**
+ * The card `name` of `namespace` as it would read once `text` were its file (a dry run of its write): the card's listing as it stands now,
+ * its keys the text decides (`cardKeysListed`) and its files from `text`, its status otherwise as it reads now, and `text` as its
+ * `status.source`. Its revision is the card's now. `text` is one the write judged first: a text that does not parse dies.
+ * @param e The engine.
+ * @param how How the inbox is read.
+ * @param name The card's name.
+ * @param namespace The card's namespace.
+ * @param text The card's text as it would be written.
+ */
+export const cardPreviewed = Effect.fn('cardPreviewed')(function* (
+  e: Engine,
+  how: SummaryHow,
+  name: string,
+  namespace: string,
+  text: string,
+) {
+  const listing = yield* inboxJudged(e, how);
+  const now = yield* cardObjectOf(listing, name, namespace);
+  const read = cardOrWhy(`${name}.md`, text);
+  if (!('card' in read)) return yield* Effect.die(new Error(read.why));
+  const listed = listing.find((l) => l.name === name && l.file === `${name}.md` && namespaceOf(l) === namespace);
+  if (listed === undefined) return now;
+  const { gate: _gate, model: _model, files: _files, ...kept } = listed;
+  const l = { ...kept, ...cardKeysListed(read.card) } satisfies InboxListing;
+  const revision = Number(now.metadata.resourceVersion ?? 0);
+  return cardOf(l, text, now.metadata.creationTimestamp ?? '', { body: read.card.body }, true, yield* filesOf(l, read.card.body), revision);
 });
 
 /** The inbox card `name` as an object (`cardObjectOf`), in `namespace` where one is given, off the inbox as it reads now. */

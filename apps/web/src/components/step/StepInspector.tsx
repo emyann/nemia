@@ -111,14 +111,8 @@ export function ActivityTail({ run, step, following }: { run: RunDetail; step: S
   const turns = useMemo(() => foldTranscript(following.events), [following.events]);
   const tail = turns.slice(-ACTIVITY_TURNS);
 
-  if (!step.taskId)
-    return (
-      <p className="text-on-surface-variant">
-        {runsNoSession(step) ? 'No session.' : 'Not filed yet.'}
-      </p>
-    );
-  if (!sessionToRead(step))
-    return <p className="text-on-surface-variant">No session yet.</p>;
+  if (!step.taskId) return <p className="text-on-surface-variant">{runsNoSession(step) ? 'No session.' : 'Not filed yet.'}</p>;
+  if (!sessionToRead(step)) return <p className="text-on-surface-variant">No session yet.</p>;
 
   return (
     <>

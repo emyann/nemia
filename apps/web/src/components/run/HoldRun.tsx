@@ -11,7 +11,7 @@ import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
 import { Reading, CutPress } from '@/components/look';
-import { Body, Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
+import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
 
 /**
  * The hold's question, wherever it is asked: the runs a hold may wait on (`holdCandidates`), read before the form is drawn — those not
@@ -138,11 +138,7 @@ function WaitFor({
       value={until}
       onChange={onChange}
       isDisabled={isDisabled}
-      supportingText={
-        runs.length === 0 && !older ? (
-          <span data-hold-none>No runs to wait on. Held until you lift it.</span>
-        ) : null
-      }
+      supportingText={runs.length === 0 && !older ? <span data-hold-none>No runs to wait on. Held until you lift it.</span> : null}
       className="gap-1.5"
     >
       {runs.length > 0 && (

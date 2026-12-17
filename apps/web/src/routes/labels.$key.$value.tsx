@@ -96,9 +96,7 @@ function LabelPage() {
             plate={<Plate count={cards.length} title={cards.length === 1 ? 'Card in play' : 'Cards in play'} quiet={cards.length === 0} />}
           >
             {cards.length === 0 ? (
-              <p className="m-0 text-body-medium text-on-surface-variant">
-                No cards in play
-              </p>
+              <p className="m-0 text-body-medium text-on-surface-variant">No cards in play</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {cards.map((card) => (

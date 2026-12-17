@@ -247,8 +247,7 @@ export const concludedQuery = (id: string) =>
  * @param namespace The run's namespace: its factory's, `default` for a run of none.
  * @param id The run's id.
  */
-export const removeRun = (namespace: string, id: string) =>
-  runs.delete(namespace, id, 'The run may be removed. Check Runs first.');
+export const removeRun = (namespace: string, id: string) => runs.delete(namespace, id, 'The run may be removed. Check Runs first.');
 
 /**
  * Lift a person's hold on a run, as the CLI's `hold <run> --off` lifts it: the hold's file removed, and the run goes on at the next tick.

@@ -167,7 +167,7 @@ export const Partial: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent('log\'s end'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-output-said]')).toHaveTextContent("log's end"));
   },
 };
 

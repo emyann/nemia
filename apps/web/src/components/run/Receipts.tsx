@@ -80,10 +80,7 @@ function Tokens({ run }: { run: RunDetail }) {
           </p>
         )}
         {run.read && (
-          <p
-            data-run-read
-            title="Cache reads, cache writes and the largest context."
-          >
+          <p data-run-read title="Cache reads, cache writes and the largest context.">
             <Read said={run.read.said} peak={run.read.peak} rebuilt={run.read.rebuilt} />
           </p>
         )}

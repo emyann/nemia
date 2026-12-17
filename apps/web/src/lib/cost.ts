@@ -32,8 +32,6 @@ export const pastBudget = (step: Pick<Priced, 'budget'>) => step.budget?.over ==
  */
 export function spentTitle(spent: Spent) {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const missing = spent.unmeasured
-    ? `; ${spent.unmeasured} unpriced, so at least this`
-    : '';
+  const missing = spent.unmeasured ? `; ${spent.unmeasured} unpriced, so at least this` : '';
   return `${plural(spent.measured, 'session')} priced${missing}. Running sessions count once they end.`;
 }

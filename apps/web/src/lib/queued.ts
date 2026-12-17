@@ -25,8 +25,7 @@ export const memoryWord = (bytes: number) => {
  */
 export const queuedSaid = (wait: QueuedFor, what = 'It') => {
   if (wait.for === 'paused') return `${what} waits: the server is paused.`;
-  if (wait.for === 'slot')
-    return `${what} waits for a slot: ${wait.pool} has ${wait.ceiling} at work.`;
+  if (wait.for === 'slot') return `${what} waits for a slot: ${wait.pool} has ${wait.ceiling} at work.`;
   const kept = wait.keptBytes === null ? '' : `, and ${memoryWord(wait.keptBytes)} is kept for a person’s turn`;
   return `${what} waits for memory: it needs ${memoryWord(wait.needBytes)}, ${memoryWord(wait.roomBytes)} is free${kept}.`;
 };

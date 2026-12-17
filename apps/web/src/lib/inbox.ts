@@ -160,8 +160,7 @@ export const waitWords = (name: string, waits: readonly CardWait[]) => {
  * The line of a card the triggers of its factory would send to two workflows: which clash, and what to change.
  * @param clash The names of the triggers that select it.
  */
-export const clashWords = (clash: readonly string[]) =>
-  `Waiting: ${clash.join(', ')} clash. Change their labels.`;
+export const clashWords = (clash: readonly string[]) => `Waiting: ${clash.join(', ')} clash. Change their labels.`;
 
 /**
  * Whether the page offers Queue on a card: it names a factory (`unassigned`) and a workflow — a queued card starts on its own, in the

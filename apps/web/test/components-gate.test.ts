@@ -202,10 +202,7 @@ test('a diff is folded under its file, coloured by line, and a capped one says h
 
   const whole = renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 0 } }));
   assert.doesNotMatch(whole, /data-cut|more line/);
-  assert.match(
-    renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 1 } })),
-    />1 more line</,
-  );
+  assert.match(renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 1 } })), />1 more line</);
 });
 
 test('the Decide section copies its commands and runs none: a button per command, and each only copies', () => {
@@ -674,10 +671,7 @@ test('the gate: Approve with a box for the words, which may stay empty, and Send
     [['submit', true, 'Send back']],
     'Send back waits for an objection: the package refuses one with none',
   );
-  assert.match(
-    forms.get('Approve plan')!,
-    /<textarea aria-label="Words to plan"[^>]*placeholder="Your words \(optional\)"/,
-  );
+  assert.match(forms.get('Approve plan')!, /<textarea aria-label="Words to plan"[^>]*placeholder="Your words \(optional\)"/);
   assert.ok(textsOf(forms.get('Approve plan')!).includes('nemia approve r-1 plan'), 'the line the api answers beside the button');
   assert.deepEqual(kitBoxes(forms.get('Send plan back')!), [['What to change, sent back to plan', false]]);
   const radios = kitRadios(forms.get('Send plan back')!);
@@ -708,10 +702,7 @@ test('the approval under a step: the try, when, and the words as they were writt
   );
   const none = renderToStaticMarkup(createElement(Gates.Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
   assert.match(none, /<p data-words="none"[^>]*>with no words<\/p>/);
-  assert.ok(
-    textsOf(html).join(' ').includes('handed your words'),
-    `a gate lets what follows through\n${html}`,
-  );
+  assert.ok(textsOf(html).join(' ').includes('handed your words'), `a gate lets what follows through\n${html}`);
   assert.ok(textsOf(none).join(' ').includes('handed the approval'), none);
   assert.deepEqual(
     [
@@ -949,18 +940,12 @@ test('a gate whose step asks questions draws them before its answer, with the re
   assert.doesNotMatch(html, /data-questions=/, 'the questions are drawn once, as fields, not read-only beside');
   assert.match(html, /<fieldset data-question="How is the card cut\?"/);
   assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(
-    html,
-    /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</,
-  );
+  assert.match(html, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
   assert.match(
     html,
     /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,
   );
-  assert.match(
-    html,
-    /placeholder="Note \(optional\)"/,
-  );
+  assert.match(html, /placeholder="Note \(optional\)"/);
   assert.ok(
     kitButtons(html).some(([type, disabled, words]) => type === 'submit' && disabled && words === 'Send back'),
     'nothing to send back yet: no words, no answers',
@@ -981,10 +966,7 @@ test("the inspector's gate of a step that asks questions draws them too, its App
   assert.match(asked, /<section [^>]*aria-label="What review asks"/, html);
   assert.match(asked, /<fieldset data-question="How is the card cut\?"/);
   assert.match(asked, /<fieldset data-question="Where do the answers go\?"/);
-  assert.match(
-    asked,
-    /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</,
-  );
+  assert.match(asked, /<button data-slot="button"[^>]*data-recommend-all="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Use recommended</);
   assert.match(
     asked,
     /<span title="Not answered: How is the card cut\? · Where do the answers go\?" class="inline-flex"><button data-cut-button="press"[^>]*type="submit"[^>]*disabled=""(?:(?!<\/button>)[\s\S])*>Approve</,

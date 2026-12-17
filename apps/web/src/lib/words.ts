@@ -405,8 +405,7 @@ export const OFFERS = {
     },
   },
   denied: {
-    said: (calls: string | null) =>
-      `was denied a call${calls ? ` (${calls})` : ''}; a new run can allow it`,
+    said: (calls: string | null) => `was denied a call${calls ? ` (${calls})` : ''}; a new run can allow it`,
     form: (step: string) => `Try ${step} again`,
     field: toTell,
     placeholder: TELL_IT,

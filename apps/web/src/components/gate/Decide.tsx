@@ -115,9 +115,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
       <div className="space-y-4">
         {inFolders ? (
           <div data-in-folders className="space-y-1">
-            <Body size="medium">
-              Worked in its own folders only.
-            </Body>
+            <Body size="medium">Worked in its own folders only.</Body>
             <Facts rows={[['work', pathRow(run.work)]]} />
           </div>
         ) : touched.length ? (
@@ -528,7 +526,13 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
       </Body>
       <DiffLines rows={markedRows(unifiedRows(file.lines))} />
       {file.cut > 0 && (
-        <Body size="small" colorRole="on-surface-variant" data-cut={file.cut} title="The CLI's decide prints them all." className="border-t border-outline-variant px-2 py-1">
+        <Body
+          size="small"
+          colorRole="on-surface-variant"
+          data-cut={file.cut}
+          title="The CLI's decide prints them all."
+          className="border-t border-outline-variant px-2 py-1"
+        >
           {file.cut} more line{file.cut === 1 ? '' : 's'}
         </Body>
       )}

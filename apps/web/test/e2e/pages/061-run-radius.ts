@@ -46,10 +46,7 @@ export default {
       await capped.locator('summary').click();
       await expectVisible(capped.locator('[data-line="hunk"]'), `${FAKE.capped}'s diff opens on a click, a hunk's header in it`);
       await expectVisible(capped.locator('[data-line="added"]'), `${FAKE.capped}'s diff shows its added lines`);
-      await expectVisible(
-        capped.locator('[data-cut]', { hasText: /^\d+ more lines$/ }),
-        `${FAKE.capped}'s diff is capped, and says so`,
-      );
+      await expectVisible(capped.locator('[data-cut]', { hasText: /^\d+ more lines$/ }), `${FAKE.capped}'s diff is capped, and says so`);
       const manifest = decide.locator('details[data-diff="package.json"]');
       await manifest.locator('summary').click();
       await expectVisible(manifest.locator('[data-line="removed"]'), "package.json's diff shows the line it removed");

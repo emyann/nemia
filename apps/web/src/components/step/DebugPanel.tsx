@@ -148,12 +148,7 @@ function PathDrawn({
   taken: readonly string[];
   onScrub: (i: number) => void;
 }) {
-  if (read.taskId === null)
-    return (
-      <Body size="medium">
-        {sessionless ? 'No session to show.' : 'Not filed yet.'}
-      </Body>
-    );
+  if (read.taskId === null) return <Body size="medium">{sessionless ? 'No session to show.' : 'Not filed yet.'}</Body>;
   return (
     <div
       data-path={read.taskId}

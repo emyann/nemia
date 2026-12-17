@@ -269,13 +269,7 @@ function modeRow(workflow: string | null, filed: StepFiledView | null) {
   const asFiled = filed && filedFence(filed.fence, workflow);
   if (!filed || !runs) return ranWith(workflow, filed, (f) => filedFence(f.fence, workflow));
   if (runs.by === 'harness') {
-    return (
-      <Marked
-        value={runs.mode}
-        mark="by harness"
-        title={`Ran in ${runs.mode}; filed with ${filed.fence ?? 'none'}.`}
-      />
-    );
+    return <Marked value={runs.mode} mark="by harness" title={`Ran in ${runs.mode}; filed with ${filed.fence ?? 'none'}.`} />;
   }
   if (workflow === null) return <Marked value={runs.mode} mark="default" />;
   if (asFiled !== workflow) {
@@ -453,8 +447,7 @@ const PEAK_TITLE: Record<Exclude<PeakMark, null>, string> = {
   cap: 'Hit its context: cap; the conversation was compacted.',
   large: 'Over 200k context, no cap.',
 };
-const REBUILT_TITLE =
-  'Cache rebuilt: wrote its context again at 20× the price.';
+const REBUILT_TITLE = 'Cache rebuilt: wrote its context again at 20× the price.';
 
 /**
  * The command a step is judged by, and of a step with several, its name, result, exit and how long it ran (`namedRows`); once it

@@ -133,8 +133,7 @@ function RaiseHead({ offer, asks }: { offer: Extract<Answer, { case: 'raise' }>;
         ))}
       <Body size="small" className="break-words">
         Spends nothing more until its cap passes <span className="font-mono">{offer.said}</span>
-        {offer.by === 'round' ? ", with its loop's next round" : ''}.
-        {offer.modes.includes('recheck') && ' A recheck costs nothing.'}
+        {offer.by === 'round' ? ", with its loop's next round" : ''}.{offer.modes.includes('recheck') && ' A recheck costs nothing.'}
       </Body>
     </>
   );

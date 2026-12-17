@@ -40,8 +40,7 @@ const PRECEDENCE_NOTE = 'Higher number wins.';
 const noAgent = `No agent; its own words only. ${PRECEDENCE_NOTE}`;
 
 /** What the layer of the folder's files says: the session reads them where it works, and the board has none of them to draw. */
-export const FOLDER_FILES_SAID =
-  'Read by the session itself; Nemia composes none.';
+export const FOLDER_FILES_SAID = 'Read by the session itself; Nemia composes none.';
 
 /**
  * What a step's policy is told after, in words: agent `agent`'s instructions, then your custom instructions and the factory's rules,
@@ -79,9 +78,7 @@ export function Told({
   return (
     <Body size="medium" component="div" className="contents">
       <details data-told>
-        <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">
-          {filed ? 'Told' : 'Would be told'}
-        </summary>
+        <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">{filed ? 'Told' : 'Would be told'}</summary>
         {layers ? <Layers layers={layers} parts={parts} /> : <Words level={4} text={told ?? ''} />}
       </details>
     </Body>
@@ -129,11 +126,7 @@ function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<T
         <Fence agent={layers.agent} fence={layers.fence} />
       </Layer>
       <Layer name="task" title="Task">
-        {parts?.length ? (
-          <TaskParts parts={parts} />
-        ) : (
-          <Words level={UNDER} text={layers.task} none="Not composed." />
-        )}
+        {parts?.length ? <TaskParts parts={parts} /> : <Words level={UNDER} text={layers.task} none="Not composed." />}
       </Layer>
     </div>
   );
@@ -168,9 +161,7 @@ export function StepPolicy({ layers }: { layers: Frozen<StepLayers> | null }) {
         <Skills word="Adds the skills:" skills={layers.addedSkills} />
         <Fence agent={agent} fence={layers.fence} />
       </Layer>
-      <Body size="small">
-        Told after {toldBefore(agent, layers)}; wins where they conflict.
-      </Body>
+      <Body size="small">Told after {toldBefore(agent, layers)}; wins where they conflict.</Body>
     </div>
   );
 }

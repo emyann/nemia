@@ -15,9 +15,7 @@ export function RunGone(props: { run: RunDetail } | { id: string }) {
   return (
     <Body size="medium" data-run-gone={id} role="status" className="max-w-3xl text-yours">
       <CircleSlash aria-hidden className="mr-1 inline size-3.5 -translate-y-px" />
-      {'run' in props
-        ? `${titleOf(props.run)} was removed.`
-        : `No run named ${id}.`}
+      {'run' in props ? `${titleOf(props.run)} was removed.` : `No run named ${id}.`}
     </Body>
   );
 }

@@ -408,9 +408,7 @@ function GateTaken({ step, taken }: { step: string; taken: { named: string; said
  * @param step the gated step
  */
 export const takenOf = (taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string }, step: string) =>
-  'approved' in taken
-    ? { named: step, said: `approved try ${taken.approved}` }
-    : { named: taken.step, said: askedSaid(taken.asked) };
+  'approved' in taken ? { named: step, said: `approved try ${taken.approved}` } : { named: taken.step, said: askedSaid(taken.asked) };
 
 /**
  * A gated step's gate as a word, for its facts: approved, awaiting approval, or where it holds — once the step has signed off.

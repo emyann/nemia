@@ -195,9 +195,7 @@ export const FilesMarkdown: Story = {
   render: () => filesOf('notes.md'),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await waitFor(() =>
-      expect(page.getByText('Stored as application/octet-stream; shown as text.')).toBeVisible(),
-    );
+    await waitFor(() => expect(page.getByText('Stored as application/octet-stream; shown as text.')).toBeVisible());
     await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
     await settled(canvasElement);
   },

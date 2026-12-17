@@ -37,22 +37,15 @@ describe('sayable: the box is open while a session is in flight, and closed, say
       why({ cancelledAt: '2026-09-14T06:00:00.000Z' }, step('running (working)')),
       "The run was called off; implement's session is stopping.",
     );
-    assert.equal(
-      why(live, step('waiting', null)),
-      'implement is not filed yet. Say it once it runs.',
-    );
+    assert.equal(why(live, step('waiting', null)), 'implement is not filed yet. Say it once it runs.');
     assert.equal(why(live, step('unknown')), "No record of implement's task.");
-    assert.equal(
-      why(live, step('pending')),
-      "implement's session has not started. Say it once it runs.",
-    );
+    assert.equal(why(live, step('pending')), "implement's session has not started. Say it once it runs.");
     const parked = sayable(live, { name: 'theme', taskId: 't-1', phase: 'running', reason: 'Paused', on: null, via: null });
     if (parked.open) assert.fail('the box is open for a parked session');
     assert.match(parked.why, /paused/);
     assert.match(parked.why, /resume/i);
     assert.doesNotMatch(parked.why, /ended/);
-    const ended =
-      "implement's session has ended. Retry it from the run.";
+    const ended = "implement's session has ended. Retry it from the run.";
     for (const status of [
       'succeeded · BLOCKED',
       'verified ✓',

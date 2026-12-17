@@ -239,9 +239,7 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
           {detail.spec ? (
             <Facts rows={specRows(detail.spec, step.filed)} />
           ) : (
-            <Body size="small">
-              No spec: the run's workflow has no such step.
-            </Body>
+            <Body size="small">No spec: the run's workflow has no such step.</Body>
           )}
         </Fold>
         <StepBody body={detail.body} layers={detail.layers} />

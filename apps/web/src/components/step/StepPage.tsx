@@ -150,22 +150,11 @@ function Session({ run, step }: { run: RunDetail; step: Step }) {
  * empty shell carries (`SessionQuiet`); while it is still being read, the shape of its turns (`SessionReading`).
  */
 export function SessionBody({ step, following, turns }: { step: Step; following: Following; turns: Turn[] }) {
-  if (!step.taskId)
-    return (
-      <SessionQuiet
-        words={runsNoSession(step) ? 'No session.' : 'Not filed yet.'}
-      />
-    );
+  if (!step.taskId) return <SessionQuiet words={runsNoSession(step) ? 'No session.' : 'Not filed yet.'} />;
   if (!sessionToRead(step)) return <SessionQuiet words="No session yet." />;
   if (following.loading) return <SessionReading words="Reading the conversation…" />;
   if (turns.length || following.partial)
     return <SessionTalk who={step.name} turns={turns} live={following.live} writing={following.partial?.text ?? null} />;
   if (following.error !== null) return null;
-  return (
-    <SessionQuiet
-      words={
-        following.live ? 'Nothing said yet.' : 'Its session said nothing the engine can read.'
-      }
-    />
-  );
+  return <SessionQuiet words={following.live ? 'Nothing said yet.' : 'Its session said nothing the engine can read.'} />;
 }

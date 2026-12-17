@@ -175,7 +175,7 @@ export function CheckOutput({ read }: { read: CheckRead }) {
 function said(data: Printed, match: string) {
   if (data.taskId === null) return 'No check yet.';
   const of = data.partial
-    ? 'No full stdout kept; this is its log\'s end.'
+    ? "No full stdout kept; this is its log's end."
     : data.total === 0
       ? `Nothing on its ${data.stream}.`
       : match !== ''

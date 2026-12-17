@@ -28,9 +28,7 @@ type Reach = {
 
 /** The words for an agent hired by steps: told to each step it fills, frozen on a run as it starts. */
 const HIRED: Reach = {
-  told: (name) => (
-    <>Told to every {name} after its instructions.</>
-  ),
+  told: (name) => <>Told to every {name} after its instructions.</>,
   takes: {
     mark: 'frozen',
     words: 'Started runs keep their words.',
@@ -38,17 +36,13 @@ const HIRED: Reach = {
   saved: 'Saved. New runs use them.',
   cleared: 'Cleared. New runs get none.',
   clearAsks: 'Clear the words?',
-  placeholder: (name) => 'A house rule, a language, a habit.',
+  placeholder: () => 'A house rule, a language, a habit.',
   unread: (name) => `Unreadable. Fix or clear them to start ${name}:`,
 };
 
 /** The words for the store's own agent, hired by no step: told in her session as it is filed, and to her open session when they change. */
 export const SESSION: Reach = {
-  told: (name) => (
-    <>
-      Told to {name} after her own instruction.
-    </>
-  ),
+  told: (name) => <>Told to {name} after her own instruction.</>,
   takes: {
     mark: 'told',
     words: 'Her open session gets changes within seconds.',
@@ -57,8 +51,7 @@ export const SESSION: Reach = {
   cleared: 'Cleared. She is told now.',
   clearAsks: 'Clear the words?',
   placeholder: () => 'How your factories run; what she may answer at Auto.',
-  unread: () =>
-    'Unreadable: she gets nothing until you fix or clear them:',
+  unread: () => 'Unreadable: she gets nothing until you fix or clear them:',
 };
 
 /**

@@ -1385,10 +1385,7 @@ test("a try that ended with no statement says the machine's reason in its detail
     'unsigned',
     'no statement: the machine’s reason',
   ]);
-  assert.match(
-    html,
-    /<p data-reason="true"[^>]*>Ended without a closeout\. It may have finished\.<\/p>/,
-  );
+  assert.match(html, /<p data-reason="true"[^>]*>Ended without a closeout\. It may have finished\.<\/p>/);
   assert.doesNotMatch(await partOf(withStep(run, step)), /data-part-said/, 'nothing said, so no Said');
 });
 
@@ -1987,11 +1984,7 @@ test("a step's node says what its tries cost, of its cap where it has one — in
 
   const past = nodeMarkup(pricedRun('verified ✓', priced(3.02, 3, true)));
   assert.equal(costOf(past)?.[1], 'over', 'a job its harness ended a little past its cap, which finished: red');
-  assert.match(
-    past,
-    /<p [^>]*data-cost="over" title="Cost of its \$3 budget: over; the step finished"/,
-    'and nothing waits on a raise',
-  );
+  assert.match(past, /<p [^>]*data-cost="over" title="Cost of its \$3 budget: over; the step finished"/, 'and nothing waits on a raise');
   assert.equal(gateDrawn(past), false, 'a finished step past its cap holds nothing');
 });
 
@@ -2107,7 +2100,9 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
 
   const tokens = textsOf(rows.get('tokens')!.html);
   assert.ok(
-    tokens.includes('over budget $4.25 of $3') && tokens.join(' ').includes('Spends nothing more until its cap passes') && tokens.includes('$4.25'),
+    tokens.includes('over budget $4.25 of $3') &&
+      tokens.join(' ').includes('Spends nothing more until its cap passes') &&
+      tokens.includes('$4.25'),
     tokens.join(' | '),
   );
   assert.equal(box('tokens'), '$5.00', 'the amount box starts above what it cost, whatever order a server render writes its attributes in');
@@ -2139,11 +2134,7 @@ test("a step past its budget is offered a raise: its word with the amounts, a bo
   assert.ok(palette.join(' ').includes('Spends nothing more until its cap passes'), palette.join(' | '));
   assert.equal(box('palette'), '$2.00');
   assert.deepEqual(said('palette'), ['Your answer to palette', false], 'and the answer with the raise');
-  assert.deepEqual(
-    buttons('palette'),
-    [['submit', true, 'Raise and answer']],
-    "the button waits for the answer, as an answer row's does",
-  );
+  assert.deepEqual(buttons('palette'), [['submit', true, 'Raise and answer']], "the button waits for the answer, as an answer row's does");
   assert.deepEqual(radios('palette'), [
     ['continue', true],
     ['fresh', false],
@@ -2579,11 +2570,7 @@ test("the folder's files are a layer of their own, third, numbered as the sessio
   assert.match(layer, /<h4[^>]*>3\. Folder files<\/h4>/);
   assert.match(layer, /Read by the session itself/, 'the layer says the session reads them, the board having none to draw');
   assert.doesNotMatch(layer, /data-markdown/, 'nothing of them is frozen on the run, so none is drawn as words');
-  const heads = [
-    /<h4[^>]*>1\. writer&#x27;s instructions<\/h4>/,
-    /<h4[^>]*>2\. Custom instructions<\/h4>/,
-    /<h4[^>]*>5\. Policy<\/h4>/,
-  ];
+  const heads = [/<h4[^>]*>1\. writer&#x27;s instructions<\/h4>/, /<h4[^>]*>2\. Custom instructions<\/h4>/, /<h4[^>]*>5\. Policy<\/h4>/];
   for (const head of heads) assert.match(html, head);
   assert.match(html, /Higher number wins\./, 'the fold says what the numbers mean');
 });
@@ -2755,10 +2742,7 @@ test("hiring into one of the repository's steps: no New agent; its page says one
     /data-new-agent-repo[^>]*>New agent: file a card on[^]*href="\/inbox"[^]*, or copy to <code[^>]*>\/store\/workflows\/<\/code>/,
   );
   const none = await hireOn({ hired: null, from: 'repo', hiring: { refused: null, agents: [] } });
-  assert.match(
-    none,
-    /data-hire-none[^>]*>No agents to hire\./,
-  );
+  assert.match(none, /data-hire-none[^>]*>No agents to hire\./);
   assert.doesNotMatch(
     page + none,
     /this repository/,
@@ -2861,15 +2845,8 @@ test("an agent's custom instructions say a run keeps the words it froze; the sto
   assert.doesNotMatch(hired, /data-custom-told|open session/);
   const hers = await routedWith(createElement(PolicyRules, { agent: 'nemia' }));
   assert.match(hers, /<section id="custom-instructions"/, 'her rules sit beside her custom instruction');
-  assert.match(
-    hers,
-    /data-custom-told[^>]*>Her open session gets changes within seconds/,
-  );
-  assert.doesNotMatch(
-    hers,
-    /data-custom-frozen|Started runs keep|Told to every/,
-    'no run freezes her words',
-  );
+  assert.match(hers, /data-custom-told[^>]*>Her open session gets changes within seconds/);
+  assert.doesNotMatch(hers, /data-custom-frozen|Started runs keep|Told to every/, 'no run freezes her words');
 });
 
 /** `StepPolicy` drawn as a server draws it. */
@@ -2921,10 +2898,7 @@ test("at a gate, the step's policy is drawn open: its words, the skills it adds,
     /Told after writer&#x27;s instructions and the factory&#x27;s rules; wins where they conflict/,
   );
   assert.doesNotMatch(policyMarkup({ ...LAYERS, factory: 'Never push.' }), /Never push\./, 'the rules are in the fold, not here');
-  assert.match(
-    policyMarkup({ ...LAYERS, policy: '', addedSkills: [], fence: [] }),
-    /None: only writer&#x27;s instructions\./,
-  );
+  assert.match(policyMarkup({ ...LAYERS, policy: '', addedSkills: [], fence: [] }), /None: only writer&#x27;s instructions\./);
   assert.equal(
     policyMarkup({ ...LAYERS, agent: null, instructions: null, custom: null }),
     '',

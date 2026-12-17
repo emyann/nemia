@@ -29,10 +29,7 @@ export default {
     const stopped = page.locator('[data-band="stopped"]');
     await expectVisible(stopped, 'a band over the talk says nothing more arrives here');
     await expectVisible(
-      stopped.getByText(
-        `${SESSION.step}'s session has ended. Retry it from the run.`,
-        { exact: false },
-      ),
+      stopped.getByText(`${SESSION.step}'s session has ended. Retry it from the run.`, { exact: false }),
       'with why, and where to go instead',
     );
     await expectCount(page.locator('[data-session-composer]'), 0, 'and no composer at all: the fact is said once, in one voice');

@@ -186,10 +186,7 @@ async function expectRules(page: Page) {
   await expectVisible(rules.locator('h4', { hasText: '4. Factory rules' }), 'the layer is named, by its number');
   await expectVisible(rules.locator('[data-markdown]', { hasText: LAYERED.rulesSay }), 'and says the rules the run froze');
   await expectVisible(rules.locator('strong', { hasText: 'Friday' }), 'as the markdown they are');
-  await expectVisible(
-    fold.getByText('Frozen at start', { exact: false }),
-    'the fold says the rules were frozen with them',
-  );
+  await expectVisible(fold.getByText('Frozen at start', { exact: false }), 'the fold says the rules were frozen with them');
   await expectOnce(write, [
     ["the factory's rules", LAYERED.rulesSay],
     ['the custom instructions', LAYERED.custom],

@@ -144,9 +144,7 @@ const whole = (iso: string) => instantWhole(new Date(iso));
 /** The sentence a clock's title ends on for a run that waited a second or more before its first filing (`waitedMs`); else nothing. */
 const waitedSentence = (run: Pick<RunView, 'createdAt' | 'startedAt'>) => {
   const waited = waitedMs(run) ?? 0;
-  return waited >= 1000
-    ? ` Created ${whole(run.createdAt)}; waited ${durationWords(waited, 'second')} to start.`
-    : '';
+  return waited >= 1000 ? ` Created ${whole(run.createdAt)}; waited ${durationWords(waited, 'second')} to start.` : '';
 };
 
 /** The clock's title past the start: the time at work, the start, the end or that it still goes, the wall time, and the wait before. */

@@ -67,6 +67,8 @@
         "$TURBO_ROOT$/packages/agent-orchestrator/workflows/**",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/vite.config.ts",
+        "$TURBO_ROOT$/.husky/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxfmtrc.json",
         "$TURBO_ROOT$/lint/**",
         "$TURBO_ROOT$/packages/agent-runtime/test/remote-agent.test.ts",

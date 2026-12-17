@@ -319,7 +319,7 @@ const atWork = (id: string, title: string, minutes: number, workflow: 'build' | 
         ...review,
         spec: givenAgent(AGENT),
         attempts: atWorkSince(ago(minutes)),
-        current: { try: 1, round, phase: 'running', reason: 'Running', outcome: null, verdict: null },
+        current: { try: 1, round, phase: 'running', reason: 'Running', outcome: null, summary: null, verdict: null },
       },
     ],
   });

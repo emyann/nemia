@@ -4,10 +4,26 @@ import { settled } from '../../../../.storybook/play';
 import { StepCheck } from './StepCheck';
 
 const PLACED = {
-  above: [{ step: 'other', line: null, column: null, reason: 'FieldValueInvalid', message: 'other: waits on a step that is not there.' }],
+  above: [
+    {
+      step: 'other',
+      key: 'consumes',
+      line: null,
+      column: null,
+      reason: 'FieldValueInvalid',
+      message: 'other: waits on a step that is not there.',
+    },
+  ],
   placed: [
-    { step: 'review', line: 5, column: 11, reason: 'FieldValueInvalid', message: 'review: reads `specs`, which no node produces.' },
-    { step: 'review', line: 6, column: 9, reason: 'FieldValueNotSupported', message: '`medum` is not an effort.' },
+    {
+      step: 'review',
+      key: 'consumes',
+      line: 5,
+      column: 11,
+      reason: 'FieldValueInvalid',
+      message: 'review: reads `specs`, which no node produces.',
+    },
+    { step: 'review', key: 'effort', line: 6, column: 9, reason: 'FieldValueNotSupported', message: '`medum` is not an effort.' },
   ],
 } as const;
 

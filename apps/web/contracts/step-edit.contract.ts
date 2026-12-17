@@ -36,9 +36,13 @@ export type EditState = {
 /** What Save offers, one word each: only `save` turns it on. */
 export type SaveWord = 'readOnly' | 'unchanged' | 'checking' | 'problems' | 'conflict' | 'saving' | 'save';
 
-/** One problem of a check, as the board reads a cause: the step its field names (null for none), its place, its code and words. */
+/**
+ * One problem of a check, as the board reads a cause: the step its field names (null for none), the key it is about, its place, its
+ * code and words.
+ */
 export type Problem = {
   readonly step: string | null;
+  readonly key: string | null;
   readonly line: number | null;
   readonly column: number | null;
   readonly reason: CauseCode;

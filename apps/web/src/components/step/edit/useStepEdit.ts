@@ -38,7 +38,8 @@ function useTexts(source: string) {
     setText(next);
     setAsked(next);
   };
-  return { base, text, asked, saved, type, replace, markSaved: () => (setBase(text), setSaved(true)) };
+  const markSaved = (sent: string) => (setBase(sent), setSaved(sent === text));
+  return { base, text, asked, saved, type, replace, markSaved };
 }
 
 /** Where a page is read: the workflow's address. */
@@ -92,11 +93,12 @@ export function useStepEdit(address: Address, listing: WorkflowListing, source: 
   const { answered, latest, error } = useCheck(address, current, editable, texts.base, texts.asked);
   const conflict = staleText === texts.text || answered?.kind === 'conflict';
   const theirs = useTheirs(address, conflict);
-  const problems = latest?.kind === 'problems' ? latest.causes.map((cause) => problemOf(cause, address.step)) : [];
+  const problems =
+    texts.asked !== texts.base && latest?.kind === 'problems' ? latest.causes.map((cause) => problemOf(cause, address.step)) : [];
   const save = useMutation({
-    mutationFn: () => saveStepFile(current, address.step, texts.text),
-    onSuccess: (view) => {
-      texts.markSaved();
+    mutationFn: (sent: string) => saveStepFile(current, address.step, sent),
+    onSuccess: (view, sent) => {
+      texts.markSaved(sent);
       setVersion(view.version);
       void client.invalidateQueries({ queryKey: ['workflow'] });
       void client.invalidateQueries({ queryKey: ['workflows'] });
@@ -121,7 +123,12 @@ export function useStepEdit(address: Address, listing: WorkflowListing, source: 
   return {
     ...texts,
     offer,
-    word: offer === 'unchanged' && texts.saved ? 'Saved' : statusWord(offer, problems.length),
+    word:
+      offer === 'unchanged' && texts.saved
+        ? 'Saved'
+        : offer === 'checking' && error !== null
+          ? 'Not checked'
+          : statusWord(offer, problems.length),
     placed: problemsPlaced(problems, address.step, texts.text.split('\n').length),
     answered,
     conflict,

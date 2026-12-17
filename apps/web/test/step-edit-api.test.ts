@@ -9,15 +9,20 @@ import { workflow, workflowObject } from './library.fixture.ts';
 import { apiAnswers } from './network.ts';
 import { refusal } from '../.storybook/fixtures/refusal';
 
-const listing = () =>
-  workflow({
+const listing = () => {
+  const [ship] = workflow().steps;
+  if (ship === undefined) throw new Error('the fixture has a step');
+  return workflow({
     name: 'w',
     version: 'v-7',
+    steps: [ship, { ...ship, name: 'land' }],
     sources: [
       { path: 'WORKFLOW.md', text: '# build\n' },
       { path: 'ship.md', text: 'old\n' },
+      { path: 'land.md', text: 'land as it was\n' },
     ],
   });
+};
 
 /** Every request answered with `body` and `status`; what was sent. */
 function answering(body: unknown, status: number) {
@@ -37,7 +42,12 @@ describe("Nemia's check of a step's file", () => {
     assert.equal(sent[0]?.url, '/api/workflows/w?dryRun=All');
     assert.deepEqual(sent[0]?.body, {
       metadata: { resourceVersion: 'v-7' },
-      spec: { nodes: [{ name: 'ship', file: 'new\n' }] },
+      spec: {
+        nodes: [
+          { name: 'ship', file: 'new\n' },
+          { name: 'land', file: 'land as it was\n' },
+        ],
+      },
     });
   });
 

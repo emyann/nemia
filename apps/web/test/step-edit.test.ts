@@ -10,7 +10,7 @@ import { byLine } from '../src/lib/byLine.ts';
 import { problemOf, problemsPlaced } from '../src/lib/stepEdit.ts';
 
 const problem = (step: string | null, line: number | null, message: string) =>
-  ({ step, line, column: null, reason: 'FieldValueInvalid', message }) satisfies Problem;
+  ({ step, key: null, line, column: null, reason: 'FieldValueInvalid', message }) satisfies Problem;
 
 describe('the problems of a check on the file', () => {
   test('the sort holds what the contract assumes of it', () => {
@@ -35,5 +35,6 @@ describe('the problems of a check on the file', () => {
   test("a cause with no field is the edited step's, and one of another step names it", () => {
     assert.equal(problemOf({ reason: 'FieldValueInvalid', message: 'm', line: 2 }, 'a').step, 'a');
     assert.equal(problemOf({ reason: 'FieldValueInvalid', field: 'steps[b].retry' }, 'a').step, 'b');
+    assert.equal(problemOf({ reason: 'FieldValueInvalid', field: 'steps[b].retry' }, 'a').key, 'retry');
   });
 });

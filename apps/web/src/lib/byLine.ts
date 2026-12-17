@@ -3,6 +3,7 @@ import type { CauseCode } from 'objects';
 /** A problem of a check, as the contract of the edit holds it (`contracts/step-edit.contract.ts`). */
 type Placeable = {
   readonly step: string | null;
+  readonly key: string | null;
   readonly line: number | null;
   readonly column: number | null;
   readonly reason: CauseCode;

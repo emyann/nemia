@@ -39,7 +39,7 @@ export const problemsPlaced: ProblemsPlaced = (problems, step, lines) => {
 };
 
 /**
- * One cause of the api's refusal as a problem: the step its field names, its line and column, its code and its words.
+ * One cause of the api's refusal as a problem: the step and the key its field names, its line and column, its code and its words.
  * A cause with no field is about the one file a dry run changes, which the caller names.
  * @param cause The api's cause.
  * @param step The step whose file was sent.
@@ -47,6 +47,7 @@ export const problemsPlaced: ProblemsPlaced = (problems, step, lines) => {
 export const problemOf = (cause: StatusCause, step: string) =>
   ({
     step: cause.field === undefined ? step : (stepOfField(cause.field) ?? null),
+    key: cause.field?.split('.').at(-1) ?? null,
     line: cause.line ?? null,
     column: cause.column ?? null,
     reason: cause.reason,

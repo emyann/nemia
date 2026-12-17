@@ -34,7 +34,7 @@ function One({ problem, step, onGoTo }: { problem: Problem; step: string; onGoTo
         ) : (
           <span className="font-medium">{problem.step ?? 'Whole workflow'}</span>
         )}
-        <span className="font-mono text-on-surface-variant">{problem.reason}</span>
+        {problem.key !== null && <span className="font-mono text-on-surface-variant">{problem.key}</span>}
       </Body>
       <Body size="small" component="p" className="wrap-anywhere">
         <Said text={problem.message} />

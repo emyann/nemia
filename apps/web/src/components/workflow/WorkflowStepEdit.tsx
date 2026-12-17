@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
 import { CutPress, FileView, MarkdownEditor, MarkOutline } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body, Button } from '@/components/ui/ds';
 import { stepQuery, workflowQuery, type PagePlace, type WorkflowListing, type WorkflowStepPage } from '@/lib/api/workflows';
 import { WriteRefusal } from '@/lib/api/read';
@@ -79,7 +80,7 @@ function EditHead({
           Discard
         </Button>
         {edit.offer === 'save' || edit.offer === 'saving' ? (
-          <CutPress pending={edit.offer === 'saving'} isDisabled={edit.offer === 'saving'} onPress={() => edit.save.mutate()}>
+          <CutPress pending={edit.offer === 'saving'} isDisabled={edit.offer === 'saving'} onPress={() => edit.save.mutate(edit.text)}>
             Save
           </CutPress>
         ) : (
@@ -126,6 +127,9 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
         <Body size="small" component="p" role="alert" className="text-failure" data-save-error>
           {edit.save.error.message}
         </Body>
+      )}
+      {edit.answered === undefined && edit.checkError !== null && (
+        <ReadTrouble what="Nemia's check" error={edit.checkError} then="Type again to ask once more." size="small" />
       )}
       {edit.conflict && <StepConflict rows={edit.theirs === null ? null : rowsOf(step, edit.theirs, edit.text)} onTake={edit.take} />}
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 @3xl/page:grid-cols-[minmax(0,1fr)_340px]">

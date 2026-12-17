@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut } from '@/components/look';
 import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { statsViewQuery } from '@/lib/api/stats';
 import { durationWords } from '@/lib/duration';
@@ -106,7 +106,7 @@ function StepsTable({
 }) {
   return (
     <CutFrame size={24}>
-      <div data-table-box className={FRAMED_BOX}>
+      <TableAtCut data-table-box>
         <Table
           aria-label="Steps"
           density="dense"
@@ -137,7 +137,7 @@ function StepsTable({
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableAtCut>
     </CutFrame>
   );
 }

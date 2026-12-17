@@ -5,7 +5,7 @@ import { CutFrame, CutPress, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { dayWords } from '@/lib/instant';
-import { changeOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { changeOf, changeWords, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { QuotaMeter } from './StatsShared';
 
 /** The changes of each day, newest first: the agents and steps named, then the skills. */
@@ -26,12 +26,8 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
   const cost = data.range.costPerRun;
   const before = data.previous?.costPerRun ?? null;
   const change = changeOf(cost === null ? null : Math.round(cost * 100), before === null ? null : Math.round(before * 100));
-  const clause =
-    change.kind === 'times'
-      ? `; cost per run ×${(change.tenths / 10).toFixed(1)} vs ${RANGE_WORDS[range].before}`
-      : change.kind === 'percent' && change.percent !== 0
-        ? `; cost per run ${change.percent > 0 ? '+' : '−'}${Math.abs(change.percent)}% vs ${RANGE_WORDS[range].before}`
-        : '';
+  const words = change.kind === 'percent' && change.percent === 0 ? null : changeWords(change);
+  const clause = words === null ? '' : `; cost per run ${words} vs ${RANGE_WORDS[range].before}`;
   return `${data.range.runs} runs finished${clause}.`;
 }
 

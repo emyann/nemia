@@ -278,8 +278,8 @@ export default {
 
       const again = partOf(page, 'quiet').locator('[data-part-asks] [data-offer="try-again"][data-step="quiet"]');
       await expectVisible(
-        again.filter({ hasText: 'quiet gave no closeout the run accepts — none, one short of a field it declares, or one naming a file' }),
-        'the row that offers a try of an unsigned step says the three ways a closeout is not accepted, and where to read which',
+        again.filter({ hasText: 'quiet gave no closeout the run accepts' }),
+        'the row that offers a try of an unsigned step says no closeout was accepted',
       );
       await photograph(again, path.join(OUT, `outcome-unsigned-offer-${await themeOf(page)}.png`));
 

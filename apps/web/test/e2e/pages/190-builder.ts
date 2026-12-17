@@ -43,7 +43,7 @@ async function addStep(builder: Locator, name: string, body: string) {
   await builder.getByRole('button', { name: 'Add a step' }).click();
   const form = builder.getByRole('form', { name: 'Add a step' });
   await form.getByRole('textbox', { name: 'Step name' }).fill(name);
-  await form.getByRole('textbox', { name: 'Instructions' }).fill(body);
+  await form.getByRole('textbox', { name: 'What it is told' }).fill(body);
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expectVisible(builder.locator(`.react-flow__node[data-id="${name}"]`), `the step added, ${name}, is a block on the canvas`);
 }
@@ -69,7 +69,7 @@ async function expectLayers(keys: Locator, agent: string) {
   await expectCount(keys.locator('[data-field="disallowedTools"]'), 1, 'drawn once: never again among the wiring keys');
   await expectCount(policy.locator('[data-field="mcp"]'), 1, "and the servers it adds to its agent's");
   await expectCount(keys.locator('[data-field="mcp"]'), 1, 'drawn once too');
-  await expectVisible(policy.getByText(`May only tighten ${agent}'s fence: a loosening is refused on save.`), 'which may only tighten');
+  await expectVisible(policy.getByText(`Only tightens ${agent}'s fence.`), 'which may only tighten');
   await expectCount(policy.locator('[data-field="check"], [data-field="model"]'), 0, 'and no wiring key is in it');
   await instructions.locator('summary').click();
   await expectVisible(instructions.locator('[data-markdown]', { hasText: 'You write code.' }), `opened, the fold reads ${agent}'s words`);
@@ -422,7 +422,7 @@ export default {
       await form.getByRole('textbox', { name: 'Workflow name' }).fill(name);
       await form.getByRole('textbox', { name: 'Description' }).fill(DESCRIBED);
       await form.getByRole('textbox', { name: 'First step' }).fill('plan');
-      await form.getByRole('textbox', { name: 'Instructions' }).fill(plan);
+      await form.getByRole('textbox', { name: 'What it is told' }).fill(plan);
       const make = form.getByRole('button', { name: 'Make it' });
       if (!(await make.isDisabled()))
         throw new Refused('the form makes nothing until a person chooses where the steps work: none is chosen');

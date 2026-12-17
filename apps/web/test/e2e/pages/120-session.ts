@@ -30,7 +30,7 @@ export default {
     await expectVisible(stopped, 'a band over the talk says nothing more arrives here');
     await expectVisible(
       stopped.getByText(
-        `${SESSION.step}'s session has ended, so there is nobody to say anything to. To tell the step something, answer it or try it again from the run page`,
+        `${SESSION.step}'s session has ended. Retry it from the run.`,
         { exact: false },
       ),
       'with why, and where to go instead',

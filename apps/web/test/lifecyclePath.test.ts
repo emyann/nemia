@@ -68,7 +68,7 @@ describe("pathPoll, stepStamp: when a task's path is read again, and the stamp t
     assert.equal(pathPoll(read(running), [], true), false, 'a machine whose final states are not known');
   });
   test('the stamp moves with the step’s task, its attempts and its current try, and with nothing else', () => {
-    const current = { try: 1, round: 1, phase: 'running', reason: 'Running', outcome: null, verdict: null } as const;
+    const current = { try: 1, round: 1, phase: 'running', reason: 'Running', outcome: null, summary: null, verdict: null } as const;
     const step = { taskId: 't-1', attempts: { count: 1, latest: null }, current };
     const stamp = stepStamp(step);
     assert.equal(stepStamp({ ...step, attempts: { ...step.attempts } }), stamp);

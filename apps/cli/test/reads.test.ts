@@ -814,7 +814,9 @@ const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-parity': [
     'r-parity  Hold the reads to the old path',
     '   build          unverified · done      · try 2, fresh, on your word',
+    '                  Built it.',
     '   review         succeeded · BLOCKED  ',
+    '                  Half reviewed.',
     '   → waiting on you: review  —  nemia decide r-parity',
   ],
   'r-parked': [
@@ -826,6 +828,7 @@ const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-asking': [
     'r-asking  The run r-asking',
     '   plan           succeeded · BLOCKED    · asks 2 questions',
+    '                  Half.',
     '   → waiting on you: plan  —  nemia decide r-asking',
   ],
   'r-held': [
@@ -836,6 +839,7 @@ const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-merged': [
     'r-merged  The run r-merged',
     '   build          unverified · done    wf/r-merged/build',
+    '                  Built it.',
     '   → result: wf/r-merged/build  —  nemia decide r-merged',
   ],
   'r-after': [

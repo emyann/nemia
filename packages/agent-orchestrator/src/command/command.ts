@@ -14,6 +14,7 @@ import {
   FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   RECORD_WORDS,
+  APPLY_SPEC,
   STEP_WORDS,
   MACHINE_VERBS,
   SERVER_READ_WORDS,
@@ -135,7 +136,7 @@ export const amountIn = (args: Args, key: string) => {
  * permissions`, `nemia factory server sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at
  * a shell. Her fence, the MCP port and the roles read them beside the table. This CLI runs none of them, and answers each with its help.
  */
-export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & {
+export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general' | 'asksAlways'> & {
   readonly spec?: Spec;
 })[] = [
   {
@@ -157,10 +158,15 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   },
   {
     name: 'apply',
-    usage: '-f <file|-> [-n <namespace>]',
-    help: ['write the objects a file holds whole, each as the api serves its kind (nemia apply --help)'],
-    class: 'ask',
+    usage: '-f <file|-> [-n <namespace>] [--no-trust] [--dry-run]',
+    help: [
+      'write the objects a file holds whole, each as the api serves its kind;',
+      '--dry-run checks the file and writes nothing (nemia apply --help)',
+    ],
+    class: { bare: 'ask', readsUnder: '--dry-run' },
+    asksAlways: true,
     general: 'apply',
+    spec: APPLY_SPEC,
   },
   {
     name: 'delete',

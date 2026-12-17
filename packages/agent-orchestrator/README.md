@@ -2766,7 +2766,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   that holds the old key still reads: the record decodes with the key dropped.
 - **`wf decide <run>` says where the branch stands**: ahead of the base branch, merged, gone or unread, and the commands that merge it.
   Where the trial merge collides it says so, and `wf refresh <run> <step> --base` files the step again to merge the base in
-  (*A loop's rounds*, `docs/architecture.md`).
+  (*A loop's rounds*, `docs/architecture.md`). The merge is askable after the steps past the loop were filed, by any caller its role
+  allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultSteps`): the terminal steps' branches, never `main`, which would answer yes to
   everything. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide

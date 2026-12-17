@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: merge-asker
+  description: "Ask a run's work to merge its base, as the programs land and ci-watch do at a conflict."
+spec:
+  rules:
+    - resources: [runs/refresh]
+      resourceNames: []
+      verbs: [create]

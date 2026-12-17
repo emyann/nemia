@@ -123,6 +123,7 @@ const MergeAskSchema = Schema.StructWithRest(
     onto: Schema.NonEmptyString,
     sha: Schema.NonEmptyString,
     at: When,
+    conflicts: Schema.optional(Schema.Array(Schema.String)),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );
@@ -143,8 +144,10 @@ function mergeAskIn(text: string, step: string, n: number) {
     return (read.refused === 'at' ? 'it says no time it was given' : 'it is not an ask nemia refresh --base wrote') satisfies
       | RoundAsk
       | string;
-  const { loop, round, onto, sha, at } = read.read;
-  return { step: loop, round, at, merge: { target: step, try: n, onto, sha } } satisfies RoundAsk | string;
+  const { loop, round, onto, sha, at, conflicts } = read.read;
+  return { step: loop, round, at, merge: { target: step, try: n, onto, sha, ...(conflicts ? { conflicts } : {}) } } satisfies
+    | RoundAsk
+    | string;
 }
 
 /** The asks waiting among a run's (`asksIn`), a person's merges among its rounds. */
@@ -167,7 +170,7 @@ function allAsksIn(asks: readonly AskEntry[]) {
 function askHeld(person: PersonRequest) {
   if (person.of !== 'base') return person.ask;
   const { step, round, at, merge } = person.ask;
-  return { loop: step, round, onto: merge.onto, sha: merge.sha, at };
+  return { loop: step, round, onto: merge.onto, sha: merge.sha, at, ...(merge.conflicts ? { conflicts: merge.conflicts } : {}) };
 }
 
 /** Each kind of ask's reader: what it holds read as that ask, or why it is not one. */

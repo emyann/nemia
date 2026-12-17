@@ -91,7 +91,7 @@ test('the commands whose work waits on the next pass tick, and the start itself 
 });
 
 test('every shipped command is classed once, and no class breaks its rules', () => {
-  assert.deepEqual(classBreaks(TABLE), []);
+  assert.deepEqual(classBreaks([...TABLE, ...CLI_VERBS.map((verb) => ({ ...verb, writes: verb.class !== 'read' }))]), []);
 });
 
 test("each command is served on the CLI alone, on the api alone, or on both and typed (`input`), which the api calls it by from objects' Api", () => {

@@ -421,7 +421,7 @@ export type RoundBriefing = {
   /**
    * On a merge (`by: 'merge'`): the base branch and the commit of it the target merges (`mergeSection`).
    */
-  merge?: { onto: string; sha: string };
+  merge?: { onto: string; sha: string; conflicts?: readonly string[] };
 };
 
 /**

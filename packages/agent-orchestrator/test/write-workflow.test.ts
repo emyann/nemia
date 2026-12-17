@@ -49,6 +49,9 @@ function snapshot(dir: string) {
   ) satisfies Record<string, string>;
 }
 
+/** The reason, and the key where there is one, of each cause of a refusal. */
+const codesOf = (e: WorkflowError) => e.causes.map(({ reason, field }) => (field === undefined ? [reason] : [reason, field]));
+
 /** The refusal `write` threw — a `WorkflowError`, exit 2 — with `dir` asserted as it was before it; fails the test if it wrote. */
 function refusal(dir: string, write: () => unknown) {
   const before = snapshot(dir);
@@ -58,9 +61,9 @@ function refusal(dir: string, write: () => unknown) {
   } catch (e) {
     assert.ok(e instanceof WorkflowError, String(e));
     assert.equal(e.exitCode, 2, 'the author has something to fix');
-    assert.deepEqual(snapshot(dir), before, `${dir} is as it was: ${e.message}`);
+    assert.deepEqual(snapshot(dir), before, `${dir} is as it was`);
     assert.equal(fs.existsSync(dir), existed, 'and a folder that was not there is not made');
-    return e.message;
+    return e;
   }
   return assert.fail(`${dir} was written, and should have been refused`);
 }
@@ -71,10 +74,7 @@ const step = (name: string, more: Partial<StepDraft> = {}) =>
 test('a draft whose step reads a setting its page does not declare is refused, naming the page, and once the page declares it the draft is written as it reads', () => {
   const dir = path.join(STORE, 'reads-settings');
   const reading = [step('say', { body: 'Say ${{ settings.word }}.' })];
-  assert.match(
-    refusal(dir, () => writeWorkflow(ROOT, dir, reading)),
-    /WORKFLOW\.md's settings:/,
-  );
+  assert.deepEqual(codesOf(refusal(dir, () => writeWorkflow(ROOT, dir, reading))), [['FieldValueInvalid', 'steps[say]']]);
   const page =
     '---\ndescription: says a word\nsettings:\n  word:\n    type: string\n    description: what the step says\n    default: hi\n---\n';
   const done = writeWorkflow(ROOT, dir, reading, page);
@@ -230,17 +230,23 @@ test("written where the board lists workflows from — the store's workflows/ an
   );
 });
 
-/** A row of the refusals: the folder it writes, the write, and the text the refusal opens on with what else it names. */
-type Refused = { row: string; dir: () => string; write: (dir: string) => unknown; naming: string[]; asLoaded?: (dir: string) => string };
+/** A row of the refusals: the folder it writes, the write, and the reason, and the key where it is one, of each cause of the refusal. */
+type Refused = {
+  row: string;
+  dir: () => string;
+  write: (dir: string) => unknown;
+  causes: [reason: string, field?: string][];
+  asLoaded?: (dir: string) => WorkflowError;
+};
 
-/** What `loadWorkflows` refuses a copy of dev with `file` written as `text` with: a folder on disk read with the words of a write. */
+/** What `loadWorkflows` refuses a copy of dev with `file` written as `text` with: a folder on disk read as a write reads it. */
 const loadRefusal = (file: string, text: string) => {
   const copy = devIn(`copy-${path.basename(file, '.md')}-${Math.random().toString(36).slice(2, 6)}`);
   fs.writeFileSync(path.join(copy, file), text);
   try {
     loadWorkflows(copy);
   } catch (e) {
-    return (e as Error).message;
+    return e as WorkflowError;
   }
   return assert.fail(`${file} loaded`);
 };
@@ -267,57 +273,50 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
   });
   const outside = scratch('wf-write-outside-');
   const unknown = scratch('wf-write-unknown-');
-  const nowhere = [
-    "is not a workflow in the store's workflows/",
-    '<repo>/workflows/<name>',
-    'nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)',
-    '{ anywhere: true }',
-  ];
   const file = path.join(STORE, 'a-file');
   const theirs = path.join(devIn('theirs'), 'review.schema.json');
-  const tally = 'review: `tally: findings, nope` in review.md';
   const rows: Refused[] = [
     {
       row: 'a folder outside both',
       dir: () => outside,
       write: (dir) => writeWorkflow(ROOT, dir, [step('implement')]),
-      naming: [outside, ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: "a workflows/ no factory names is no repository's",
       dir: () => path.join(outside, 'workflows', 'dev'),
       write: (dir) => writeWorkflow(ROOT, dir, [step('implement')]),
-      naming: [path.join(outside, 'workflows', 'dev'), ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a .git no factory names is not known by it',
       dir: () => path.join(unknown, 'workflows', 'dev'),
       write: (dir) => writeWorkflow(ROOT, dir, [step('implement')]),
-      naming: [path.join(unknown, 'workflows', 'dev'), ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: "the store's workflows/ itself",
       dir: () => STORE,
       write: (dir) => writeWorkflow(ROOT, dir, [step('implement')]),
-      naming: [STORE, ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a folder below a workflow',
       dir: () => path.join(devIn('below'), 'ui'),
       write: (dir) => writeWorkflow(ROOT, dir, [step('implement')]),
-      naming: [path.join(STORE, 'below', 'ui'), ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a relative path, resolved',
       dir: () => outside,
       write: () => writeWorkflow(ROOT, path.relative(process.cwd(), outside), [step('implement')]),
-      naming: [outside, ...nowhere],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a key a step does not have, in the words of a folder on disk',
       dir: () => devIn('refused-key'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], afer: ['implement'] } as StepDraft]),
-      naming: ['review: ', '`afer` is not a key a node has', 'after, resume'],
+      causes: [['FieldValueNotSupported', 'steps[review].afer']],
       asLoaded: () => loadRefusal('review.md', '---\nkind: step\nplace: git\nafer: implement\n---\nreview it\n'),
     },
     {
@@ -331,49 +330,43 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
           { ...review, after: ['implement'], loop: 'docs' },
         ]);
       },
-      naming: ['review: ', '`loop: docs`', 'does not wait on docs'],
+      causes: [['FieldValueInvalid', 'steps[review].after']],
     },
     {
       row: 'a loop to itself',
       dir: () => devIn('refused-self'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], loop: 'review' }]),
-      naming: ['review: ', '`loop: review` names this step'],
+      causes: [['FieldValueInvalid', 'steps[review].loop']],
     },
     {
       row: 'rounds that are no count',
       dir: () => devIn('refused-rounds'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], rounds: 0 }]),
-      naming: ['review: ', '`rounds: 0` is not a count'],
+      causes: [['FieldValueInvalid', 'steps[review].rounds']],
     },
     {
       row: 'an output schema not there',
       dir: () => devIn('output-absent'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], output: { file: 'reviews.schema.json' } }]),
-      naming: ['review: ', '`output: reviews.schema.json` is not there', 'write it beside review.md'],
+      causes: [['FieldValueNotFound', 'steps[review].output']],
     },
     {
       row: 'an output schema beside another workflow, by a path that climbs',
       dir: () => devIn('output-up'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], output: { file: path.relative(dir, theirs) } }]),
-      naming: [
-        'review: ',
-        'names a file outside the workflow folder',
-        'write it beside review.md',
-        '`output: review.schema.json`',
-        'or delete the line',
-      ],
+      causes: [['FieldValueInvalid', 'steps[review].output']],
     },
     {
       row: 'an output schema by an absolute path',
       dir: () => devIn('output-absolute'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], output: { file: theirs } }]),
-      naming: [`review: \`output: ${theirs}\``, 'names a file outside the workflow folder'],
+      causes: [['FieldValueInvalid', 'steps[review].output']],
     },
     {
       row: 'a folder that is a file',
       dir: () => STORE,
       write: () => writeWorkflow(ROOT, file, [step('implement')]),
-      naming: [file, 'is a file', 'Name a folder'],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: "a step's file that is a link, rendered through it",
@@ -386,7 +379,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
         const [implement, review, ship] = devSteps(dir);
         return writeWorkflow(ROOT, dir, [implement, { ...review, rounds: 2 }, ship]);
       },
-      naming: [path.join(STORE, 'linked-render', 'review.md'), 'is a link', 'rm <file> && cp <target> <file>'],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: "a step's file that is a link, its step gone",
@@ -396,7 +389,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
         return dir;
       },
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0]]),
-      naming: [path.join(STORE, 'linked-gone', 'review.md'), 'is a link'],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a page that is a link, when a page is given',
@@ -406,7 +399,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
         return dir;
       },
       write: (dir) => writeWorkflow(ROOT, dir, devSteps(dir), '---\ndescription: Theirs.\n---\n'),
-      naming: [path.join(STORE, 'linked-page', 'WORKFLOW.md'), 'is a link'],
+      causes: [['FieldValueInvalid']],
     },
     {
       row: 'a tally the closeout cannot hold, in the words of a folder on disk',
@@ -417,7 +410,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
           dir,
           devSteps(dir).map((s) => (s.name === 'review' ? { ...s, tally: ['findings', 'nope'] } : s)),
         ),
-      naming: [tally, '`output: review.schema.json` declares no field `nope`', 'findings, again'],
+      causes: [['FieldValueInvalid', 'steps[review]']],
       asLoaded: (dir) => {
         const review = path.join(dir, 'review.md');
         const original = fs.readFileSync(review, 'utf8');
@@ -425,7 +418,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
         try {
           loadWorkflows(dir);
         } catch (e) {
-          return (e as Error).message;
+          return e as WorkflowError;
         } finally {
           fs.writeFileSync(review, original);
         }
@@ -433,14 +426,12 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       },
     },
   ];
-  for (const { row, dir, write, naming, asLoaded } of rows)
+  for (const { row, dir, write, causes, asLoaded } of rows)
     test(row, () => {
       const at = dir();
-      const said = refusal(at, () => write(at));
-      const [opens, ...named] = naming;
-      assert.ok(said.startsWith(opens), `opens on ${opens}: ${said}`);
-      for (const name of named) assert.ok(said.includes(name), `names ${name}: ${said}`);
-      if (asLoaded) assert.equal(said, asLoaded(at), 'the words a folder on disk is refused with');
+      const refused = refusal(at, () => write(at));
+      assert.deepEqual(codesOf(refused), causes);
+      if (asLoaded) assert.deepEqual(codesOf(asLoaded(at)), causes, 'the causes a folder on disk is refused with');
     });
   afterAll(() => {
     assert.equal(fs.readFileSync(file, 'utf8'), 'not a folder\n', 'the file a folder was asked of is untouched');

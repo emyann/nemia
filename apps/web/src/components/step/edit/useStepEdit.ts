@@ -4,7 +4,8 @@ import { fieldChanges } from 'objects';
 import { checkStepFile, saveStepFile, workflowQuery, type PagePlace, type WorkflowListing } from '@/lib/api/workflows';
 import { WriteRefusal } from '@/lib/api/read';
 import { markedRows } from '@/lib/diffRows';
-import { problemOf, problemsPlaced, saveOffer, statusWord } from '@/lib/stepEdit';
+import { problemOf, problemsPlaced, saveOffer, statusWord, type EditPress } from '@/lib/stepEdit';
+import { proposalsKey } from '@/lib/api/proposals';
 
 /** How long the text rests before Nemia's check is asked, in milliseconds. */
 const PAUSE = 500;
@@ -46,11 +47,14 @@ function useTexts(source: string) {
 type Address = { from: string; workflow: string; step: string; place: PagePlace };
 
 /** Nemia's check of the text last asked, the api's dry run: its answer, kept while a newer one is out. */
-function useCheck({ from, workflow, step, place }: Address, listing: WorkflowListing, editable: boolean, base: string, asked: string) {
+function useCheck({ from, workflow, step, place }: Address, listing: WorkflowListing, press: EditPress, base: string, asked: string) {
   const check = useQuery({
-    queryKey: ['step-check', from, workflow, step, place.factory ?? null, place.repo ?? null, listing.version, asked],
-    queryFn: ({ signal }) => checkStepFile(listing, step, asked, signal),
-    enabled: editable && asked !== base,
+    queryKey: ['step-check', from, workflow, step, place.factory ?? null, place.repo ?? null, listing.version, press, asked],
+    queryFn: ({ signal }) =>
+      press === 'none'
+        ? Promise.reject(new Error('A workflow the board does not write is not checked.'))
+        : checkStepFile(listing, step, asked, { press, factory: place.factory }, signal),
+    enabled: press !== 'none' && asked !== base,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
@@ -82,26 +86,33 @@ function useTheirs({ from, workflow, step, place }: Address, conflict: boolean) 
  * @param address The workflow's address, to read and write it by.
  * @param listing The workflow as read.
  * @param source The step's file as read.
- * @param editable Whether the workflow is one the board writes.
+ * @param press What the press does with a clean text (`editPress`): `none` for a workflow the board does not write.
  */
-export function useStepEdit(address: Address, listing: WorkflowListing, source: string, editable: boolean) {
+export function useStepEdit(address: Address, listing: WorkflowListing, source: string, press: EditPress) {
   const client = useQueryClient();
   const texts = useTexts(source);
   const [version, setVersion] = useState(listing.version);
   const [staleText, setStaleText] = useState<string | null>(null);
   const current = { ...listing, version };
-  const { answered, latest, error } = useCheck(address, current, editable, texts.base, texts.asked);
+  const { answered, latest, error } = useCheck(address, current, press, texts.base, texts.asked);
+  const [proposal, setProposal] = useState<string | null>(null);
   const conflict = staleText === texts.text || answered?.kind === 'conflict';
   const theirs = useTheirs(address, conflict);
   const problems =
     texts.asked !== texts.base && latest?.kind === 'problems' ? latest.causes.map((cause) => problemOf(cause, address.step)) : [];
   const save = useMutation({
-    mutationFn: (sent: string) => saveStepFile(current, address.step, sent),
-    onSuccess: (view, sent) => {
-      texts.markSaved(sent);
-      setVersion(view.version);
+    mutationFn: (sent: string) =>
+      press === 'none'
+        ? Promise.reject(new Error('A workflow the board does not write is not saved.'))
+        : saveStepFile(current, address.step, sent, { press, factory: address.place.factory }),
+    onSuccess: (saved, sent) => {
+      setProposal(saved.proposal);
+      if (press !== 'propose') texts.markSaved(sent);
+      setVersion(saved.version);
       void client.invalidateQueries({ queryKey: ['workflow'] });
       void client.invalidateQueries({ queryKey: ['workflows'] });
+      void client.invalidateQueries({ queryKey: ['factory-workflows'] });
+      if (address.place.factory !== undefined) void client.invalidateQueries({ queryKey: proposalsKey(address.place.factory) });
     },
     onError: (refused) => {
       if (refused instanceof WriteRefusal && refused.status === 409) setStaleText(texts.text);
@@ -112,7 +123,7 @@ export function useStepEdit(address: Address, listing: WorkflowListing, source: 
     : answered === undefined
       ? null
       : { text: texts.asked, problems: problems.length, conflict: false };
-  const offer = saveOffer({ editable, base: texts.base, text: texts.text, checked, saving: save.isPending });
+  const offer = saveOffer({ editable: press !== 'none', base: texts.base, text: texts.text, checked, saving: save.isPending });
   const take = () => {
     if (theirs === null) return;
     texts.replace(theirs.text);
@@ -135,6 +146,7 @@ export function useStepEdit(address: Address, listing: WorkflowListing, source: 
     theirs: theirs?.text ?? null,
     take,
     save,
+    proposal,
     checkError: error,
   };
 }

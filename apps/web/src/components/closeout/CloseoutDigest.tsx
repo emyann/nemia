@@ -10,6 +10,7 @@ import { reasonWords } from '@/lib/waitLine';
 import type { StepView } from '@/lib/runView';
 import { Body, Button, Label, Tag } from '@/components/ui/ds';
 import { CutTag } from '@/components/look';
+import { Markdown } from '../markdown/Markdown';
 import { CloseoutReader, type Gave } from './CloseoutReader';
 
 /** The digest of the step `step`'s closeout, `gave` being what its part's model says it gave. */
@@ -34,8 +35,8 @@ export function CloseoutDigest({ step, gave }: { step: StepView; gave: Gave }) {
         </div>
       )}
       {digest.lead && (
-        <Body size="medium" data-digest-lead={digest.lead.field} className="line-clamp-3 break-words whitespace-pre-line">
-          {digest.lead.text}
+        <Body size="medium" component="div" data-digest-lead={digest.lead.field} className="line-clamp-3 break-words">
+          <Markdown>{digest.lead.text}</Markdown>
         </Body>
       )}
       {digest.counts.length > 0 && (

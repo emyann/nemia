@@ -16,8 +16,10 @@ const meta: Meta<{ run: ReturnType<typeof closeoutRun> }> = {
   args: { run: closeoutRun() },
   render: ({ run }) => (
     <Unread>
-      <p className="text-body-medium">The page, under the sheet.</p>
-      <CloseoutReader step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
+      <div style={{ height: 640 }}>
+        <p className="text-body-medium">The page, under the sheet.</p>
+        <CloseoutReader step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
+      </div>
     </Unread>
   ),
 };
@@ -34,7 +36,7 @@ export const Spec: Story = {
     const sheet = await opened();
     await waitFor(() => expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1));
     await expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'goal');
-    await expect(within(sheet).getByRole('tab', { name: /Constraints/ })).toBeVisible();
+    await waitFor(() => expect(within(sheet).getByRole('tab', { name: /Constraints/ })).toBeVisible());
     await expect(within(sheet).queryByRole('tab', { name: /Risks/ }), 'an empty field has no tab').toBeNull();
     await expect(sheet.querySelector('[data-reader-note]')?.textContent).toBe('risks is empty.');
     await expect(sheet.querySelector('[data-missing]')?.textContent).toBe('Not given: decisions.');

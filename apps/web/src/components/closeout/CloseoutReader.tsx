@@ -57,7 +57,7 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
           </span>
         </Body>
       }
-      className="w-full sm:w-3xl"
+      className="sm:w-[min(48rem,calc(100vw-56px))]"
     >
       <div data-closeout-reader={step.name} className="@container/reader flex min-w-0 flex-col gap-4">
         {shown === undefined || key === null ? (

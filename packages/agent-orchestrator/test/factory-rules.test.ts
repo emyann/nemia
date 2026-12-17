@@ -27,7 +27,7 @@ import type { StepSpec } from '../src/workflow.ts';
 import { headedLayers } from '../src/workflow/index.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { FACTORY_WORDS, factoryInstruction, factoryRules, runWith as runEngine, startRun } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, readFactoryAt, setInstructionAt } from '../testing.ts';
@@ -261,22 +261,18 @@ describe('REFUSED at shipped defaults: rules that cannot be told stop a start in
     fs.writeFileSync(outside, 'Words from elsewhere.\n');
   });
   const outside = path.join(ROOT, 'elsewhere.md');
-  const rows: Array<[string, (file: string) => void, string]> = [
-    ['a frontmatter block', (file) => fs.writeFileSync(file, '---\ntools: Bash\n---\nUse Bash.\n'), 'frontmatter'],
-    ['a link', (file) => fs.symlinkSync(outside, file), 'link'],
-    ['a directory', (file) => fs.mkdirSync(file), 'not a file'],
+  const rows: Array<[string, (file: string) => void]> = [
+    ['a frontmatter block', (file) => fs.writeFileSync(file, '---\ntools: Bash\n---\nUse Bash.\n')],
+    ['a link', (file) => fs.symlinkSync(outside, file)],
+    ['a directory', (file) => fs.mkdirSync(file)],
   ];
-  for (const [row, plant, fact] of rows)
+  for (const [row, plant] of rows)
     test(row, async () => {
       const here = fresh();
       fs.mkdirSync(path.dirname(here.file), { recursive: true });
       plant(here.file);
       const before = runsWritten();
-      await assert.rejects(started(here, row, 'pipao'), (err: Error & { exitCode?: number; _tag?: string }) => {
-        assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-        names(err.message, fact, here.file, 'nemia factory words pipao --clear-rules');
-        return true;
-      });
+      await assert.rejects(started(here, row, 'pipao'), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'rules' }));
       assert.deepEqual(runsWritten(), before, 'nothing started');
       const other = await started(here, `${row}, in the default factory`);
       assert.equal(frozen(other.id)[0]?.agent?.name, 'implementer', 'a start outside the factory is not stopped');

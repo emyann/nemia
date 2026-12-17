@@ -107,6 +107,19 @@ export const refusedFor =
   };
 
 /**
+ * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` and `name` and carry no cause: a refusal no
+ * reason tells from its neighbours, asserted by what a caller reads of it. For `assert.rejects`.
+ */
+export const refusedAbout =
+  (tag: string, about: { kind: string; name: string }) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+    assert.equal(err._tag, tag, err.message);
+    assert.equal(err.exitCode, 2, err.message);
+    assert.deepEqual(err.details, about);
+    return true;
+  };
+
+/**
  * A run whose implement is on the try after the run's one sign-off nudge, spent: what `retriesDue` leaves an unsigned step to a person
  * on.
  */

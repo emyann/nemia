@@ -266,7 +266,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     assert.equal(fs.statSync(path.join(appliedDir(ROOT, 'trip'), REVIEW)).mode & 0o222, 0, 'the base is read-only');
     assert.throws(
       () => fs.writeFileSync(path.join(appliedDir(ROOT, 'trip'), 'factory.json'), '{}'),
-      (err: Error) => /EACCES/.test(err.message),
+      (err: NodeJS.ErrnoException) => err.code === 'EACCES',
     );
     assert.deepEqual(readFactoryAt(ROOT, 'trip').workflows, ['dev', 'stats-review', 'triage']);
     fs.writeFileSync(review, fs.readFileSync(review, 'utf8').replace('budget: 7', 'budget: 9'));

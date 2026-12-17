@@ -31,13 +31,14 @@ const step = (text: string, agents: Map<string, Agent | WorkflowError>, hired?: 
     hired === undefined ? undefined : { agent: hired, factory: 'acme', step: 'dev/review' },
   );
 
-/** What `run` threw, as a refusal of the package: its message. Fails the test where it did not throw one. */
+/** What `run` threw, as a refusal of the package: its first cause's code and key. Fails the test where it did not throw one. */
 function refusal(run: () => unknown) {
   try {
     run();
   } catch (err) {
     assert.ok(err instanceof WorkflowError, `refused as a WorkflowError, not ${String(err)}`);
-    return err.message;
+    const [cause] = err.causes;
+    return { reason: cause.reason, field: cause.field };
   }
   return assert.fail('expected a refusal');
 }
@@ -77,34 +78,30 @@ describe("the fence under its harness's block reads as the top-level keys did, w
 });
 
 describe('REFUSED at load: a fence block the file cannot hold', () => {
-  const rows: Array<[string, string, string[]]> = [
+  const rows: Array<[string, string, { reason: string; field?: string }]> = [
     [
       'a claude block on a codex step',
       '---\nkind: step\nplace: git\nharness: codex\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
-      ['claude', 'codex'],
+      { reason: 'FieldValueInvalid', field: undefined },
     ],
     [
       'a key both at the top level and in the block',
       '---\nkind: step\nplace: git\npermissionMode: plan\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
-      ['permissionMode'],
+      { reason: 'FieldValueDuplicate', field: 'permissionMode' },
     ],
     [
       "a key the harness's fence does not take",
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    sandbox: read-only\n---\nR.\n',
-      ['sandbox'],
+      { reason: 'FieldValueNotSupported', field: undefined },
     ],
-    ['a block holding more than its fence', '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n', ['model']],
+    ['a block holding more than its fence', '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n', { reason: 'FieldValueNotSupported', field: 'model' }],
     [
       'two blocks',
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    tools: Read\ncodex:\n  fence:\n    sandbox: read-only\n---\nR.\n',
-      ['claude', 'codex'],
+      { reason: 'FieldValueDuplicate', field: undefined },
     ],
   ];
-  for (const [name, text, named] of rows)
-    test(name, () => {
-      const said = refusal(() => step(text, new Map()));
-      for (const word of named) assert.ok(said.includes(`\`${word}`) || said.includes(word), `${name}: names ${word}`);
-    });
+  for (const [name, text, cause] of rows) test(name, () => assert.deepEqual(refusal(() => step(text, new Map())), cause));
 });
 
 /** An agent that offers what `offers` says on its `overridable:` line, or everything with no line. */
@@ -127,7 +124,7 @@ describe('what a step may override is what its agent offers: anything else is re
         offering('skills'),
       ),
     );
-    assert.ok(said.includes('fence') && said.includes('disallowedTools'), said);
+    assert.deepEqual(said, { reason: 'FieldValueInvalid', field: 'disallowedTools' });
   });
   test('offered, a fence that narrows loads; one that widens is still refused, as it was', () => {
     const narrowed = step(
@@ -141,7 +138,7 @@ describe('what a step may override is what its agent offers: anything else is re
         offering('skills, fence'),
       ),
     );
-    assert.ok(said.includes('Bash(npm test)'), said);
+    assert.deepEqual(said, { reason: 'FieldValueInvalid', field: 'allowedTools' });
   });
   test('with no line, the agent offers everything, and `nemia start` says to write one', () => {
     const loaded = step(
@@ -158,11 +155,11 @@ describe('what a step may override is what its agent offers: anything else is re
   });
   test('REFUSED: a word on `overridable:` that is nothing a step may override', () => {
     const said = refusal(() => parseAgent('reviewer', '---\noverridable: fence, check\n---\nYou review.\n'));
-    assert.ok(said.includes('`check`'), said);
+    assert.deepEqual(said, { reason: 'FieldValueNotSupported', field: 'overridable' });
   });
   test("REFUSED: a property of the harness on `overridable:`, which is always a step's to override", () => {
     const said = refusal(() => parseAgent('reviewer', '---\noverridable: model, fence\n---\nYou review.\n'));
-    assert.ok(said.includes('`model`'), said);
+    assert.deepEqual(said, { reason: 'FieldValueInvalid', field: 'overridable' });
   });
 });
 

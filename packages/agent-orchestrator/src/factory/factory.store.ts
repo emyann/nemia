@@ -307,17 +307,33 @@ export const clonesOf = (volumes: readonly Volume[]) =>
  */
 export function volumesGiven(home: string, name: string, given: readonly string[], cwd: string) {
   let volumes: Volume[] = [];
-  const refusals: string[] = [];
+  const refusals: { message: string; reason: 'FieldValueRequired' | 'FieldValueNotFound' | 'FieldValueInvalid'; field: string }[] = [];
   for (const spelled of given) {
+    const field = `spec.volumes[${spelled}]`;
     const volume = volumeOf(spelled, cwd, home);
-    const refused = typeof volume === 'string' ? volume : volumeRefusal({ name, volumes }, volume, home, (at) => isDirectory(at));
-    if (refused !== undefined) refusals.push(refused);
-    else if (typeof volume !== 'string') volumes = withVolume({ volumes }, volume).volumes;
+    if (typeof volume === 'string') {
+      const mark = spelled.slice(spelled.lastIndexOf(':') + 1);
+      const marked = spelled.includes(':') && (mark === 'ro' || mark === 'rw');
+      refusals.push({
+        message: volume,
+        reason: !marked || !spelled.slice(0, spelled.lastIndexOf(':')).trim() ? 'FieldValueRequired' : 'FieldValueInvalid',
+        field,
+      });
+      continue;
+    }
+    const refused = volumeRefusal({ name, volumes }, volume, home, (at) => isDirectory(at));
+    if (refused === undefined) volumes = withVolume({ volumes }, volume).volumes;
+    else
+      refusals.push({
+        message: refused,
+        reason: volume.origin === undefined && !fs.existsSync(volume.path) ? 'FieldValueNotFound' : 'FieldValueInvalid',
+        field,
+      });
   }
   if (refusals.length)
     throw new Invalid({
-      message: refusals.map((r) => r.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.',
-      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.volumes' }] },
+      message: refusals.map((r) => r.message.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.',
+      details: { kind: 'Factory', name, causes: refusals.map(({ reason, field }) => ({ reason, field })) },
     });
   return volumes;
 }
@@ -704,9 +720,20 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
 function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const notDone = 'Nothing was scheduled.';
   const fires = firesOf(opts, Date.now());
-  if ('error' in fires) return `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`;
+  if ('error' in fires) {
+    const zoneAtFault = opts.tz !== undefined && !('error' in firesOf({ ...opts, tz: undefined }, Date.now()));
+    return {
+      reason: 'FieldValueInvalid',
+      field: zoneAtFault ? 'tz' : 'cron',
+      message: `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`,
+    } as const;
+  }
   if (!opts.brief.trim())
-    return `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`;
+    return {
+      reason: 'FieldValueRequired',
+      field: 'brief',
+      message: `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`,
+    } as const;
   const wired = wiredRepo(factory, opts.workflow);
   const repoNow = factory.schedules[opts.workflow]?.repo;
   const refused = scheduleRepoRefusal({
@@ -715,12 +742,16 @@ function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: strin
     wired: 'repo' in wired || wired.refused === 'none',
   });
   if (refused === null) return undefined;
-  return scheduleRepoRefusalWords(
-    factory,
-    opts.workflow,
-    refused,
-    'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
-  );
+  return {
+    reason: 'FieldValueNotSupported',
+    field: 'repo',
+    message: scheduleRepoRefusalWords(
+      factory,
+      opts.workflow,
+      refused,
+      'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
+    ),
+  } as const;
 }
 
 /**
@@ -743,7 +774,12 @@ export const scheduleOf = (opts: { cron: string; brief: string; repo?: string; t
  */
 export function scheduleRefused(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const bad = scheduleRefusal(factory, opts);
-  return bad === undefined ? undefined : new Invalid({ message: bad, details: { kind: 'Schedule', name: opts.workflow } });
+  return bad === undefined
+    ? undefined
+    : new Invalid({
+        message: bad.message,
+        details: { kind: 'Schedule', name: opts.workflow, causes: [{ reason: bad.reason, field: bad.field }] },
+      });
 }
 
 /** What the move of a store's factory files did: each file it moved, and each it left as it was, with why. */

@@ -110,11 +110,10 @@ test('Nemia resting: bound nowhere, her session resting, no reach, and her memor
   const html = await nemiaWith({});
   assert.match(html, /data-nemia-bindings="0"/);
   assert.match(html, /data-nemia-session="true" data-state="resting"/);
-  assert.match(html, /title="No session of hers is open[^"]*"[^>]*data-nemia-state-word="resting"|data-nemia-state-word="resting"/);
+  assert.match(html, /title="No session; a message starts one\."[^>]*data-nemia-state-word="resting"/);
   assert.doesNotMatch(html, /data-nemia-reach/);
-  assert.doesNotMatch(html, /data-nemia-restart/);
-  assert.match(html, /data-nemia-no-facts[^>]*>She keeps no facts yet\./);
-  assert.match(html, /data-nemia-prune[^>]*>She keeps these facts herself[^<]*ask her to in her session\./);
+  assert.match(html, /data-nemia-no-facts[^>]*>No facts</);
+  assert.match(html, /data-nemia-prune[^>]*>Ask her to forget or correct one\./);
 });
 
 test('Nemia up: bound to Edit, her task and phase, the attach line as code to copy and the rest as words, her spend and allows', async () => {
@@ -137,7 +136,7 @@ test('Nemia up: bound to Edit, her task and phase, the attach line as code to co
     2,
     'her link is drawn once, as a link: never again as her reach line',
   );
-  assert.match(html, /data-nemia-spend[^>]*>Spent \$1\.25 over 2 sessions ended; her open one counts once it ends\./);
+  assert.match(html, /data-nemia-spend[^>]*>\$1\.25 over 2 ended sessions</);
   assert.match(html, /data-nemia-allows[\s\S]*>Bash\(git status\)</);
   assert.match(html, /data-nemia-fact="owner"[\s\S]*data-nemia-fact="style"/);
   assert.doesNotMatch(html, /data-nemia-fact-text|What style says\./, "a fact's words are drawn only while it is open, read or not");
@@ -185,10 +184,7 @@ test("Nemia's folder the keeper could not trust: beside her bindings, the refusa
   assert.match(html, /data-nemia-trust[\s\S]*\/home\/me\/\.claude\.json did not take the trust of her folder/);
   assert.doesNotMatch(trustLineOf(html), /<code|data-copy/, 'no command to copy');
   assert.equal(html.split('data-nemia-trust').length, 2, 'the line is drawn once');
-  assert.match(
-    html,
-    /data-nemia-session="true" data-state="untrusted"[\s\S]*title="Wanted, but not filed: the keeper could not trust her folder\./,
-  );
+  assert.match(html, /data-nemia-session="true" data-state="untrusted"[\s\S]*title="The keeper could not trust her folder\./);
   assert.equal(trustAt(await nemiaWith({ untrusted: UNTRUSTED })), 'bound', 'off, a refusal still standing is said');
   assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-trust/, 'a trusted folder: no line');
   assert.doesNotMatch(
@@ -211,8 +207,7 @@ test("Nemia unkept: her state tag holds the keeper's refusal in its hover", asyn
 test('Nemia stopped from outside: said so, with the way to a fresh session: her next message', async () => {
   const html = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(html, /data-state="stopped"/);
-  assert.match(html, /title="Stopped from outside[^"]*"/);
-  assert.match(html, /data-nemia-restart[^>]*>Her next message in her chat starts a fresh session\./);
+  assert.match(html, /title="Stopped from outside; a message starts her again\."/);
 });
 
 test('Nemia not filed yet, or her folder untrusted, names no task; filed, it names its task and phase', async () => {
@@ -227,7 +222,6 @@ test('Nemia not filed yet, or her folder untrusted, names no task; filed, it nam
   const notFiled = await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1', state: 'due' });
   assert.match(notFiled, /data-state="due"/);
   assert.match(notFiled, /data-nemia-state-word="starting"/);
-  assert.doesNotMatch(notFiled, /data-nemia-restart/);
   assert.doesNotMatch(notFiled, /data-nemia-task|>Task/, 'not filed yet: no task named');
   const starting = await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1', phase: 'pending', state: 'filed' });
   assert.match(starting, /data-state="filed"/);
@@ -260,7 +254,7 @@ test("her session that cannot start is an alert, the daemon lost an alert in the
     createElement(ChatLostBand, { since: '2026-10-15T21:57:00.000Z', now: new Date('2026-10-15T22:00:00.000Z') }),
   );
   assert.match(lost, /data-band="lost"[^>]*role="alert"|role="alert"[^>]*data-band="lost"/);
-  assert.match(lost, /No answer from the daemon/);
+  assert.match(lost, /Daemon not answering/);
   assert.match(lost, /bg-failure-container text-on-failure-container/);
   assert.match(lost, /nothing you wrote is lost/);
   const unlayered = (html: string) => html.replaceAll(/<[a-z]+ data-slot="state-layer"[^>]*>/g, '');
@@ -295,15 +289,15 @@ test("a chat the board cannot read says so as an alarm, in the read's own words,
   const html = renderToStaticMarkup(createElement(ChatUnreadableBand, { why: 'the api answered 503' }));
   assert.match(html, /data-band="unreadable"/);
   assert.match(html, /role="alert"/);
-  assert.match(html, /The board cannot read her chat/);
-  assert.match(html, /the api answered 503\. It reads again every few seconds/);
-  assert.match(html, /what you write is kept here until the api takes it/);
+  assert.match(html, /Chat unreadable/);
+  assert.match(html, /the api answered 503\. Retrying/);
+  assert.match(html, /what you write is kept/);
 });
 
 test('a chat the api cannot stream and reads again on a beat is a quiet note at rest, never the failure that ends a page', () => {
   const html = renderToStaticMarkup(createElement(ChatRetryingBand, { why: 'Her session is not pushed as it is written.' }));
   assert.match(html, /data-band="retrying"[^>]*role="status"|role="status"[^>]*data-band="retrying"/);
-  assert.match(html, /Reading her chat again/);
+  assert.match(html, /Retrying/);
   assert.match(html, /Her session is not pushed as it is written\. Nothing is lost/);
   assert.match(html, /border-rest/, 'a note the board makes of itself is rest, not a write refused');
   assert.doesNotMatch(html, /failure/, 'the colour that says a write was refused says nothing here');

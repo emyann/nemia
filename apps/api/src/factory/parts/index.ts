@@ -7,7 +7,7 @@ export { hiresHandlers } from './hires.ts';
 export { mcpServersHandlers } from './mcp-servers.ts';
 export { libraryAddsHandlers } from './library-adds.ts';
 export { skillUsesHandlers } from './skill-uses.ts';
-export { factoryNamed, queryOf } from './parts.ts';
+export { factoryNamed, previewedIf, queryOf } from './parts.ts';
 export { schedulesHandlers } from './schedules.ts';
 export { triggersHandlers } from './triggers.ts';
 export { volumesHandlers } from './volumes.ts';

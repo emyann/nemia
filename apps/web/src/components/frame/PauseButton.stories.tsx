@@ -65,7 +65,7 @@ export const AsksWhy: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /pause/i }));
     await userEvent.click(within(await popover()).getByRole('button', { name: 'Pause…' }));
     const open = within(await popover());
-    await expect(open.getByRole('heading', { name: 'Pause all factories' })).toBeVisible();
+    await expect(open.getByRole('heading', { name: 'Pause' })).toBeVisible();
     await userEvent.type(open.getByRole('textbox', { name: 'Why (optional)' }), 'merging by hand on main');
     await expect(open.getByRole('button', { name: 'Pause' })).toBeEnabled();
   },
@@ -94,7 +94,7 @@ export const ReadingWhatRuns: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading what runs.'),
+  play: saysReading('Reading runs…'),
 };
 
 /** The pause's popover opened before the pause is read: its sentence the shape of its lines. */
@@ -106,6 +106,6 @@ export const ReadingThePause: Story = {
   ),
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole('button', { name: 'The pause of all factories, not read' }));
-    await saysReading('Reading whether all factories are paused.')(context);
+    await saysReading('Reading pause…')(context);
   },
 };

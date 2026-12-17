@@ -184,3 +184,18 @@ describe('the Hire writes: what a hire or a fire refuses, the factory file as it
     await refused(() => send('PUT', '/api/namespaces/Not%20One/hires/make.code', { agent: 'implementer' }), 422);
   });
 });
+
+describe('a person checks a Hire PUT with ?dryRun=All: the refusals of the write and the Hire it would leave, the factory untouched', () => {
+  test('a good PUT answers the Hire the write answers next, and hires no one; one refused by the write is refused the same', async () => {
+    const before = recordText(root, RECORD) ?? '';
+    const dried = await answered<Hire & { written: { file: string } }>(send('PUT', `${HIRE}?dryRun=All`, { agent: 'dryhand' }));
+    assert.equal(recordText(root, RECORD) ?? '', before, 'a dry run hires no one');
+    const real = await answered<Hire & { written: { file: string } }>(send('PUT', HIRE, { agent: 'dryhand' }));
+    assert.deepEqual([dried.spec, dried.status, dried.written.file], [real.spec, real.status, real.written.file]);
+    const kept = recordText(root, RECORD) ?? '';
+    const bad = await send('PUT', `${HIRE}?dryRun=All`, { agent: 'Not An Agent!' });
+    assert.equal(recordText(root, RECORD) ?? '', kept);
+    assert.equal(bad.status, (await send('PUT', HIRE, { agent: 'Not An Agent!' })).status);
+    assert.ok(bad.status >= 400);
+  });
+});

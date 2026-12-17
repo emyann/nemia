@@ -30,9 +30,7 @@ const failureOf = (keep: Error | null, claimed: Error | null) => (keep ?? claime
 function PairCode({ code, approved }: { code: string; approved: boolean }) {
   return (
     <div data-pair-browser={approved ? 'claimed' : 'waiting'} className="flex flex-col gap-2">
-      <p className="text-body-medium text-on-surface-variant">
-        Approve this browser with its code, at the server's shell or from a board already signed in:
-      </p>
+      <p className="text-body-medium text-on-surface-variant">Approve this code at the server or a signed-in board:</p>
       <p
         data-pair-code
         className="self-start bg-surface-container-high px-3 py-2 font-mono text-body-large tracking-widest text-on-surface select-all"
@@ -40,7 +38,7 @@ function PairCode({ code, approved }: { code: string; approved: boolean }) {
         {code}
       </p>
       <p data-pair-said className="text-body-small text-on-surface-variant" aria-live="polite">
-        {approved ? 'Approved: signing this browser in…' : 'Waiting for the approval…'}
+        {approved ? 'Approved. Signing in…' : 'Waiting for approval…'}
       </p>
     </div>
   );
@@ -87,12 +85,12 @@ export function PairBrowser() {
     <div data-pair-browser={failed ? 'failed' : lapsed ? 'lapsed' : 'idle'} className="flex flex-col gap-2">
       {failed && (
         <p role="alert" data-pair-failed className="text-body-small break-words text-failure">
-          This browser could not be signed in. Pair it again, and approve its new code. The api said: {failure}
+          Could not sign in; pair again. The api said: {failure}
         </p>
       )}
       {lapsed && (
         <p role="alert" data-pair-lapsed className="text-body-small text-failure">
-          That pairing lapsed or was used before it was approved: ask for another one, and approve its code within ten minutes.
+          Pairing lapsed. Pair again; approve within ten minutes.
         </p>
       )}
       {ask.isError && (
@@ -102,7 +100,7 @@ export function PairBrowser() {
       )}
       <div>
         <Button variant="outlined" icon={ask.isPending ? Pending : Link2} data-pair-press isDisabled={ask.isPending} onPress={again}>
-          {ask.isPending ? 'Asking…' : 'Pair this browser'}
+          {ask.isPending ? 'Asking…' : 'Pair browser'}
         </Button>
       </div>
     </div>

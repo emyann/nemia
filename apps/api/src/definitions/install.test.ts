@@ -50,6 +50,7 @@ function pmillIn(home: string) {
   const tree = path.join(home, 'factories', 'pmill', 'tree');
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   write(path.join(tree, 'workflows', 'dev', 'README.md'), '# dev\n\nPlan.\n');
+  write(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
   write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
 }
 

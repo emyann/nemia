@@ -7,6 +7,11 @@
   ],
   "terms": [
     {
+      "term": "Refusal reason",
+      "meaning": "why a refusal, `Refused.reason` (`apps/cli/src/refused.ts`): the api's Status reason where the api refused, else `Timeout` (a read's bound passed with no answer), `Unserved` (no daemon serves the store) or `ReleaseDiffers` (client and daemon of two releases); undefined for a usage refusal.",
+      "type": "ClientReason"
+    },
+    {
       "term": "Merged",
       "meaning": "a run whose base step committed its merge into the base branch, as `nemia stats` counts it (the `merged` column and the cost and time per merged run, in `apps/cli/src/commands/rest/stats-lines.ts`): a branch that is merged, not a run that succeeded.",
       "retired": [

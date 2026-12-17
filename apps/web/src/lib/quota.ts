@@ -4,7 +4,6 @@
  */
 import { format, isSameDay } from 'date-fns';
 import type { Quota, QuotaWindow } from './api/quota.ts';
-import { durationWords } from './duration.ts';
 import { agoWords } from './runWords.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 
@@ -43,9 +42,6 @@ export function windowWords(w: QuotaWindow, now: Date, timeZone?: string) {
   };
 }
 
-/** `3m`, `1m 30s`: a keep, as the hover says how often the api asks, to the minute where it is whole and to the second where not. */
-const keepWord = (ms: number) => durationWords(ms, ms % 60_000 === 0 ? 'minute' : 'second');
-
 /**
  * The last good reading beside a state with no windows of its own: its windows, and `as of 11:20 AM, 25 minutes ago`. Null when there is
  * none.
@@ -74,23 +70,19 @@ export function readingAge(q: Quota, now: Date) {
 }
 
 /**
- * What the hover says of a reading: where it came from, how often it is asked again, and the rule the header shows it by.
+ * What the hover says of a reading: where it came from, the rule the header marks it by, and that dimmed numbers are the last reading.
  * @param q The quota, as the api judged it.
  * @param now The instant it is now, against which each time is said.
  * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
  */
 export function quotaTitle(q: Quota, now: Date, timeZone?: string) {
-  const every = q.keepMs > 0 ? `asked again at most every ${keepWord(q.keepMs)} while a board is open` : 'asked again on every read';
-  const how =
-    q.state === 'unanswered' && q.againAt
-      ? `asked again at ${clockWord(new Date(q.againAt), now, timeZone)} at the soonest, and less often each time the usage service gives nothing`
-      : every;
   const from = q.heard
-    ? `This machine is signed in by a token, whose get_usage gives no plan limits: these are the newest the sessions' own turns were told (rate_limit_event), at ${clockWord(new Date(q.heard.at), now, timeZone)}; ${how}.`
+    ? `Heard from a session at ${clockWord(new Date(q.heard.at), now, timeZone)}`
     : q.state === 'fresh' && q.askedAt
-      ? `Asked of Claude Code (get_usage${q.subscription ? `, ${q.subscription} plan` : ''}) at ${clockWord(new Date(q.askedAt), now, timeZone)}; ${how}.`
-      : `Asked of Claude Code (get_usage); ${how}.`;
-  const rule = `A window ${q.markAt}% used or more is marked.`;
-  const last = lastWords(q, now, timeZone) ? ' The dimmed numbers are the last reading, not now.' : '';
-  return `${from} ${rule}${last}`;
+      ? `Read at ${clockWord(new Date(q.askedAt), now, timeZone)}${q.subscription ? ` (${q.subscription} plan)` : ''}`
+      : q.state === 'unanswered' && q.againAt
+        ? `Next ask at ${clockWord(new Date(q.againAt), now, timeZone)}`
+        : 'No reading now';
+  const last = lastWords(q, now, timeZone) ? ' Dimmed: the last reading.' : '';
+  return `${from}; marked at ${q.markAt}%.${last}`;
 }

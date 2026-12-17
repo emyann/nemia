@@ -81,7 +81,7 @@ async function confirmOpened(page: Page) {
   await pauseOf(page).click();
   await expectVisible(popoverOf(page), 'the button opens its popover');
   await popoverOf(page).getByRole('button', { name: 'Stop now…' }).click();
-  await expectTexts(popoverOf(page).getByRole('heading'), ['Stop all factories now'], 'Stop now… asks before it acts');
+  await expectTexts(popoverOf(page).getByRole('heading'), ['Stop now'], 'Stop now… asks before it acts');
   await expectVisible(popoverOf(page).locator('[data-pause-cost]'), 'once read, the confirm says what it costs');
   return (await apiRead<{ now: NowRead }>(page, '/api/pause?include=now')).now;
 }
@@ -147,7 +147,7 @@ export default {
       await expectVisible(button.and(page.locator('[data-pause="pausing"]')), 'the button says Pausing while they stop');
       await button.click();
       await expectVisible(
-        popover.locator('[data-pause-line]', { hasText: 'each working session is cut at once and parks' }),
+        popover.locator('[data-pause-line]', { hasText: 'sessions are cut now and park' }),
         'the pause says it cut at once, never that it waits on a timeout',
       );
       await expectTexts(popover.locator('[data-pause-finishing] li'), paused.finishing.map(finishingSentence), 'each, stopping or not');

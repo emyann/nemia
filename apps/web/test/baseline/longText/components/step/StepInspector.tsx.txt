@@ -1,2 +1,0 @@
-apps/web/src/components/step/StepInspector.tsx#Back to the step
-apps/web/src/components/step/StepInspector.tsx#No session of it has started, so there is no conversation yet.

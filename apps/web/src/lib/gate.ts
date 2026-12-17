@@ -91,11 +91,9 @@ export const gateNodeLine = (gate: Pick<GateAsk, 'step'>) => `approve ${gate.ste
  * @param next The steps that wait on the gate, filed once it is approved.
  */
 export function gateBrief(gate: GateAsk, next: readonly string[]) {
-  const waits = `${gate.step} has signed off and waits at its gate: nothing after it is filed until you approve what it handed on.`;
-  const approving = `Approving files ${next.length ? next.join(', ') : 'nothing: no step waits on it'}${next.length ? `, handed ${gate.step}'s closeout and your words, if any` : ''}.`;
-  const sendingBack = !gate.back.length
-    ? `There is nothing to send back: ${gate.step} waits on no step.`
-    : `Sending back asks ${gate.step} for a new try, told your words; it waits at its gate again once it signs off.`;
+  const waits = `${gate.step} waits for your approval.`;
+  const approving = next.length ? `Approve starts ${next.join(', ')}.` : 'Nothing waits on it.';
+  const sendingBack = gate.back.length ? `Send back retries ${gate.step}, told your words.` : null;
   return { waits, approving, sendingBack };
 }
 
@@ -225,7 +223,7 @@ export function collisionFacts(collisions: Collisions) {
  * @param branches The result's branches ahead of the base.
  */
 export const decideLine = (branches: readonly string[]) =>
-  `decide its result: ${branches.length === 1 ? 'a branch' : `${branches.length} branches`} ahead of the base that nothing merges`;
+  `decide its result: ${branches.length === 1 ? 'a branch' : `${branches.length} branches`} not merged`;
 
 /**
  * A step's need, for the inspector, in full: what it asks, or what the harness waits for, where to answer it, and what its session said

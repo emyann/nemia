@@ -1,3 +1,0 @@
-apps/web/src/components/gate/ProposalDiff.tsx#Reading the definition as it stands…
-apps/web/src/components/gate/ProposalDiff.tsx#Show it as lines
-apps/web/src/components/gate/ProposalDiff.tsx#Stale: the object changed after this was proposed, so these lines may no longer apply.

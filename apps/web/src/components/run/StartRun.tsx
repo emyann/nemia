@@ -103,7 +103,7 @@ export function StartRun({
         label={card ? 'Brief' : 'Start a run'}
         value={brief}
         onChange={setBrief}
-        placeholder="What to do: the brief each step is told, under “What was asked for”."
+        placeholder="What to do"
         className="w-full"
       />
       <StartInputs {...handed.drawn(start.isPending)} />
@@ -248,7 +248,7 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
         After
       </Body>
       <Body size="small">
-        Waits until it succeeds: nothing of it is filed until each has succeeded, and it is handed what each concluded.
+        Starts once each succeeds, handed what each concluded.
       </Body>
       {runs.error ? (
         <ReadTrouble what="the runs to wait on" error={runs.error} size="small" />

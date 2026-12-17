@@ -48,8 +48,8 @@ export function SessionComposer({ runId, step, line, onSaid }: Props) {
         key={`${send.failureCount}`}
         start={refused}
         marks={MARKS}
-        label={`What to say to ${step}'s session`}
-        placeholder={`Say something to ${step}'s session. It goes on the step's record.`}
+        label="Message"
+        placeholder={`Say something to ${step}`}
         off={false}
         sendLabel="Send"
         onSend={(words) => send.mutate(words)}

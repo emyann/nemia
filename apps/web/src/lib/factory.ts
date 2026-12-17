@@ -145,7 +145,7 @@ const whole = (iso: string) => instantWhole(new Date(iso));
 const waitedSentence = (run: Pick<RunView, 'createdAt' | 'startedAt'>) => {
   const waited = waitedMs(run) ?? 0;
   return waited >= 1000
-    ? ` Created ${whole(run.createdAt)}, and waited ${durationWords(waited, 'second')} before its first step was filed.`
+    ? ` Created ${whole(run.createdAt)}; waited ${durationWords(waited, 'second')} to start.`
     : '';
 };
 

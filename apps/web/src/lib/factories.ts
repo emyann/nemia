@@ -102,10 +102,10 @@ export function startRepo(factory: Wired, workflow: string) {
   const names = [...new Set(factory.worksOn.map(repoName))].sort().join(', ') || 'none';
   const attach = `${factory.commands.attach} (workflowRepos.${workflow}: one of ${names})`;
   const why = {
-    none: `The factory ${factory.name} works on no repository yet, so ${workflow} has none to start on: give it one with ${factory.commands.volume}, marked :rw.`,
-    unwired: `The factory ${factory.name} works on several repositories and names none for ${workflow}: ${attach}.`,
-    unknown: `The factory ${factory.name} names for ${workflow} a folder name none of its repositories has: ${attach}.`,
-    shared: `The factory ${factory.name} names for ${workflow} a folder name two of its repositories share, so it cannot tell which: file it on folders of distinct names, or ${attach}.`,
+    none: `No repository for ${workflow}. Add one with ${factory.commands.volume}, marked :rw.`,
+    unwired: `${factory.name} names no repository for ${workflow}: ${attach}.`,
+    unknown: `${factory.name} names an unknown folder for ${workflow}: ${attach}.`,
+    shared: `Two folders share that name: rename one, or ${attach}.`,
   }[refused];
   return { refused, why } satisfies StartRepo as StartRepo;
 }
@@ -132,7 +132,7 @@ export const startPlace = (factory: Factory) => {
       | null as { factory: string; repos: string[]; repo: string | null } | { why: string } | null;
   if (!factory.worksOn.length) {
     return {
-      why: `The factory ${factory.name} works on no volume to start a run on: give it a writable volume with ${factory.commands.volume}.`,
+      why: `${factory.name} has no writable volume. Add one with ${factory.commands.volume}.`,
     } satisfies { factory: string; repos: string[]; repo: string | null } | { why: string } | null as
       | { factory: string; repos: string[]; repo: string | null }
       | { why: string }

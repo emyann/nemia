@@ -240,8 +240,7 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
             <Facts rows={specRows(detail.spec, step.filed)} />
           ) : (
             <Body size="small">
-              No spec: the workflow the run is judged by does not have this step — the one it froze as it started, or on a record from
-              before runs froze one, its folder.
+              No spec: the run's workflow has no such step.
             </Body>
           )}
         </Fold>

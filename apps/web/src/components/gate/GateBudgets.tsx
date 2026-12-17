@@ -85,8 +85,7 @@ export function GateBudgetRows({
       <Label size="medium" component="h3" colorRole="on-surface-variant">
         {proposed ? (
           <>
-            The budgets <span className="text-on-surface">{step}</span> proposes for the steps after it: change one to set it with your
-            approval
+            Budgets <span className="text-on-surface">{step}</span> proposes. Edit one before you approve.
           </>
         ) : (
           'The budgets the approval set for the steps after it'

@@ -29,12 +29,11 @@ export const pastBudget = (step: Pick<Priced, 'budget'>) => step.budget?.over ==
  * What a cost adds up, on hover: how many ended sessions the harness priced — and for a cost that reads `≥`, how many had no cost on them,
  * so the figure is the least it was; and that a session still running is in it only once it ends, when its harness prices it.
  * @param spent The cost, with how many sessions were measured and how many had no cost.
- * @param of What the cost is of, as the sentence names it: `the run's tries`.
  */
-export function spentTitle(spent: Spent, of: string) {
+export function spentTitle(spent: Spent) {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const missing = spent.unmeasured
-    ? `; ${plural(spent.unmeasured, 'ended session')} had no cost on ${spent.unmeasured === 1 ? 'it' : 'them'}, so it cost at least this`
+    ? `; ${spent.unmeasured} unpriced, so at least this`
     : '';
-  return `What ${of} cost, as its harness priced each session: ${plural(spent.measured, 'session')} measured${missing}. A session still running is priced once it ends.`;
+  return `${plural(spent.measured, 'session')} priced${missing}. Running sessions count once they end.`;
 }

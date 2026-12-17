@@ -21,11 +21,11 @@ import type { Frozen } from '../../lib/frozen';
  *
  * @param agent the agent's name
  */
-export const INSTRUCTIONS = (agent: string) => `1. Instructions — ${agent}'s`;
-export const CUSTOM_INSTRUCTIONS = '2. Your custom instructions';
-export const FOLDER_FILES = "3. The folder's files";
-export const FACTORY_RULES = "4. The factory's rules";
-export const STEP_POLICY = "5. The step's policy";
+export const INSTRUCTIONS = (agent: string) => `1. ${agent}'s instructions`;
+export const CUSTOM_INSTRUCTIONS = '2. Custom instructions';
+export const FOLDER_FILES = '3. Folder files';
+export const FACTORY_RULES = '4. Factory rules';
+export const STEP_POLICY = '5. Policy';
 
 /** The heading level of a layer's words and blocks: one under a layer's own h4, a run's part's h3s being the fold's. */
 const UNDER = 5;
@@ -34,14 +34,14 @@ const UNDER = 5;
 const DEEPER = 6;
 
 /** What the fold says of the numbers it heads its layers with. */
-const PRECEDENCE_NOTE = 'Where two of them say different things, the higher number wins, and the task is above them all.';
+const PRECEDENCE_NOTE = 'Higher number wins.';
 
 /** What the fold says of a step with no agent: Nemia composed no layer above its own words, which are its policy. */
-const noAgent = `No agent: its words are all it was told. ${PRECEDENCE_NOTE}`;
+const noAgent = `No agent; its own words only. ${PRECEDENCE_NOTE}`;
 
 /** What the layer of the folder's files says: the session reads them where it works, and the board has none of them to draw. */
 export const FOLDER_FILES_SAID =
-  'The files of the folder this step works in. The session reads them itself, wherever it works, and Nemia composes none of them.';
+  'Read by the session itself; Nemia composes none.';
 
 /**
  * What a step's policy is told after, in words: agent `agent`'s instructions, then your custom instructions and the factory's rules,
@@ -80,7 +80,7 @@ export function Told({
     <Body size="medium" component="div" className="contents">
       <details data-told>
         <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">
-          {filed ? 'What it was told' : 'What it would be told now'}
+          {filed ? 'Told' : 'Would be told'}
         </summary>
         {layers ? <Layers layers={layers} parts={parts} /> : <Words level={4} text={told ?? ''} />}
       </details>
@@ -102,9 +102,7 @@ function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<T
       ) : (
         <>
           <Body size="small" colorRole="on-surface-variant">
-            {layers.factory === null ? "The agent's instructions and yours" : "The agent's instructions, yours and the factory's rules"}{' '}
-            were frozen at the start of the run and given{' '}
-            {layers.via === 'prompt' ? "in the session's system prompt" : 'at the head of its brief'}. {PRECEDENCE_NOTE}
+            Frozen at start, {layers.via === 'prompt' ? 'in the system prompt' : 'atop the brief'}. {PRECEDENCE_NOTE}
           </Body>
           <Layer name="instructions" title={INSTRUCTIONS(layers.agent)}>
             <Words level={UNDER} text={layers.instructions} />
@@ -130,11 +128,11 @@ function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<T
         <Skills word="Adds the skills:" skills={layers.addedSkills} />
         <Fence agent={layers.agent} fence={layers.fence} />
       </Layer>
-      <Layer name="task" title="The task">
+      <Layer name="task" title="Task">
         {parts?.length ? (
           <TaskParts parts={parts} />
         ) : (
-          <Words level={UNDER} text={layers.task} none="Not composed: the run could not say it" />
+          <Words level={UNDER} text={layers.task} none="Not composed." />
         )}
       </Layer>
     </div>
@@ -166,12 +164,12 @@ export function StepPolicy({ layers }: { layers: Frozen<StepLayers> | null }) {
   return (
     <div data-gate-policy className="flex flex-col gap-2 border border-outline-variant p-3">
       <Layer name="policy" title={STEP_POLICY}>
-        <Words text={layers.policy || null} none={`No words of its own: ${agent}'s instructions are all it was told`} />
+        <Words text={layers.policy || null} none={`None: only ${agent}'s instructions.`} />
         <Skills word="Adds the skills:" skills={layers.addedSkills} />
         <Fence agent={agent} fence={layers.fence} />
       </Layer>
       <Body size="small">
-        Told after {toldBefore(agent, layers)}; where they conflict, this wins. Every layer is under “What it was told”.
+        Told after {toldBefore(agent, layers)}; wins where they conflict.
       </Body>
     </div>
   );
@@ -207,11 +205,11 @@ function TaskParts({ parts }: { parts: Frozen<TaskPart[]> }) {
   );
 }
 
-/** One layer, under its title, an h4. */
-export function Layer({ name, title, children }: { name: string; title: string; children: ReactNode }) {
+/** One layer, under its title, an h4; `hint` is the title's hover. */
+export function Layer({ name, title, hint, children }: { name: string; title: string; hint?: string; children: ReactNode }) {
   return (
     <section data-layer={name} className="flex flex-col gap-1">
-      <Label size="medium" component="h4" colorRole="on-surface-variant">
+      <Label size="medium" component="h4" colorRole="on-surface-variant" title={hint}>
         {title}
       </Label>
       {children}

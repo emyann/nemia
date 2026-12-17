@@ -26,12 +26,12 @@ export type Outcome =
  * `harness` is not here: a harness's own end is a reason only when it said `failed` or `stopped` (`outcomeOf`).
  */
 export const MACHINE_WORDS: Readonly<Partial<Record<AttemptEnd, string>>> = {
-  unsigned: 'The session ended without the closing statement it was asked for. It may have finished; it did not say so.',
-  lost: 'The session was lost: it vanished, or its worker stopped beating, before it said how it went.',
+  unsigned: 'Ended without a closeout. It may have finished.',
+  lost: 'The session was lost before it signed off.',
   unstartable: 'The session never started: its harness vouched that nothing ran.',
-  budget: 'Its harness cut the session off at the spend cap its task gave it, before it said how it went.',
+  budget: 'Cut off at its spend cap.',
   operator: 'A person stopped it before it said how it went.',
-  deadline: 'It ran past its deadline, and was stopped before it said how it went.',
+  deadline: 'Stopped past its deadline.',
 };
 
 /** What is said after an agent's statement when its attempt was cut anyway: it spoke, and then the machine ended it. */
@@ -55,7 +55,7 @@ export function outcomeOf(t: Frozen<Pick<StepTry, 'closeout' | 'unreadable' | 'a
   if (t.unreadable)
     return {
       by: 'unreadable',
-      words: `It gave a closing statement that could not be read (${t.unreadable.error}). Here it is as it came.`,
+      words: `Its closeout did not read (${t.unreadable.error}). Shown as it came.`,
     } satisfies Outcome;
   if (!latest?.ended || !latest.reason) return { by: 'nobody', words: none } satisfies Outcome;
   const words = MACHINE_WORDS[latest.reason];
@@ -64,7 +64,7 @@ export function outcomeOf(t: Frozen<Pick<StepTry, 'closeout' | 'unreadable' | 'a
     return {
       by: 'machine',
       reason: latest.ended,
-      words: `Its harness ended the session ${latest.ended}, and it said nothing of how it went.`,
+      words: `Its harness ended it ${latest.ended}, with no closeout.`,
     } satisfies Outcome;
   }
   return { by: 'nobody', words: none } satisfies Outcome;

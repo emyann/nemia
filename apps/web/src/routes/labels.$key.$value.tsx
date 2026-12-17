@@ -97,7 +97,7 @@ function LabelPage() {
           >
             {cards.length === 0 ? (
               <p className="m-0 text-body-medium text-on-surface-variant">
-                No card with this label is in play: none waits to start, and no run started from one is at work or waits.
+                No cards in play
               </p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -112,7 +112,7 @@ function LabelPage() {
               </ul>
             )}
             <TextLink to="/inbox" search={{ l: selector }} className="w-fit text-body-medium underline">
-              The inbox filtered by {selector}
+              Inbox · {selector}
             </TextLink>
           </Section>
           <Section
@@ -131,11 +131,11 @@ function LabelPage() {
                 <StatTile hue="ink" label="Spent" value={dollars(spent)} breakdown={null} />
               </span>
               <span data-label-cost>
-                <StatTile hue="ink" label="Cost per merged run" value={dollars(cost)} breakdown={null} />
+                <StatTile hue="ink" label="Merged run cost" value={dollars(cost)} breakdown={null} />
               </span>
             </div>
             <TextLink to="/runs" search={{ l: selector }} className="w-fit text-body-medium underline">
-              The runs filtered by {selector}
+              Runs · {selector}
             </TextLink>
           </Section>
         </article>

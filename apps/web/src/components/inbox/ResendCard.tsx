@@ -38,7 +38,7 @@ export function ResendCard({
   return (
     <div data-resend={entry.name} className="space-y-2 border border-outline-variant px-3 py-2">
       <Body size="medium">
-        Send this card on as a card of its own, handed the run it was started as. Where that run waits on you, it is called off.
+        Refiles as a new card; a waiting run is cancelled.
       </Body>
       <RadioGroup
         aria-label={`Where ${entry.name} is sent on to`}

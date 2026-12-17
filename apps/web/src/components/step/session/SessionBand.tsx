@@ -16,7 +16,7 @@ import { ConversationBand } from '@/components/conversation/ConversationBand';
 export function SessionRetryingBand({ why }: { why: string }) {
   return (
     <ConversationBand role="status" what="retrying" icon={<RefreshCwIcon />} title="Reading the session again">
-      {`${why} Nothing is lost; what it says next arrives a moment later.`}
+      {`${why} Nothing is lost.`}
     </ConversationBand>
   );
 }

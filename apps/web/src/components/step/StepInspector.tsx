@@ -62,7 +62,7 @@ export function StepInspector({
   return (
     <section data-step-scope={step.name} aria-label="Its conversation" className="flex flex-col gap-2">
       <Button variant="outlined" size="xsmall" icon={ArrowLeft} onPress={onBack} className="self-start">
-        Back to the step
+        Back
       </Button>
       <SaidAway value={onSaid}>
         <Activity key={`${run.id}/${step.name}`} run={run} step={step} />
@@ -114,11 +114,11 @@ export function ActivityTail({ run, step, following }: { run: RunDetail; step: S
   if (!step.taskId)
     return (
       <p className="text-on-surface-variant">
-        {runsNoSession(step) ? 'It runs no session, so there is no conversation.' : 'Not filed yet, so there is no conversation.'}
+        {runsNoSession(step) ? 'No session.' : 'Not filed yet.'}
       </p>
     );
   if (!sessionToRead(step))
-    return <p className="text-on-surface-variant">No session of it has started, so there is no conversation yet.</p>;
+    return <p className="text-on-surface-variant">No session yet.</p>;
 
   return (
     <>

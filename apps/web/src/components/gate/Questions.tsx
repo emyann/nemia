@@ -279,7 +279,7 @@ export function RecommendButton({
   if (!questions.some((q) => recommendedOf(q).length)) return null;
   return (
     <Button variant="outlined" data-recommend-all onPress={() => onDraft(recommendedDraft(questions, draft))}>
-      Choose the recommended answers
+      Use recommended
     </Button>
   );
 }

@@ -153,7 +153,7 @@ export function CheckOutput({ read }: { read: CheckRead }) {
       {output.error ? (
         <ReadTrouble what="what the check printed" error={output.error} size="small" />
       ) : data === undefined ? (
-        <Reading label="Reading what the check printed">
+        <Reading label="Reading output…">
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-2/3', 'w-1/2', 'w-3/4']} className="gap-1" />
           </Body>
@@ -173,13 +173,13 @@ export function CheckOutput({ read }: { read: CheckRead }) {
 
 /** What the reader says over the lines it shows: whose they are, how many of how many, and whether more may come. */
 function said(data: Printed, match: string) {
-  if (data.taskId === null) return 'No check filed for this try yet: it has printed nothing.';
+  if (data.taskId === null) return 'No check yet.';
   const of = data.partial
-    ? 'The runtime kept no whole stdout of this check: these are the end of its log.'
+    ? 'No full stdout kept; this is its log\'s end.'
     : data.total === 0
       ? `Nothing on its ${data.stream}.`
       : match !== ''
         ? `${data.matched ?? 0} of its ${data.total} lines on ${data.stream} contain “${match}”.`
         : `Lines ${data.lines[0]?.n ?? 0}–${data.lines.at(-1)?.n ?? 0} of its ${data.total} on ${data.stream}.`;
-  return data.running ? `${of} The check still runs, and is read again as it prints.` : of;
+  return data.running ? `${of} Still running.` : of;
 }

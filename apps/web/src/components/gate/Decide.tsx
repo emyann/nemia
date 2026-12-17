@@ -62,11 +62,9 @@ function DecideFrame({ children }: { children: ReactNode }) {
   return (
     <section aria-label="Decide" id="decide" className="scroll-mt-4 space-y-5 border border-outline-variant p-4">
       <div className="space-y-1">
-        <h2 className="font-semibold">Decide</h2>
-        <Body size="small">
-          What there is to decide on this run. Copy a command to run it yourself; each step's own answer is in its part, where the board
-          runs its command as the command line would.
-        </Body>
+        <h2 className="font-semibold" title="Copy a command to run it yourself.">
+          Decide
+        </h2>
       </div>
       {children}
     </section>
@@ -118,7 +116,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
         {inFolders ? (
           <div data-in-folders className="space-y-1">
             <Body size="medium">
-              Worked in folders of its own, and changed nothing anywhere else: what it made is there, to keep or to forget.
+              Worked in its own folders only.
             </Body>
             <Facts rows={[['work', pathRow(run.work)]]} />
           </div>
@@ -136,7 +134,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
 
       <section aria-label="Used" className="space-y-1">
         <Body size="small" component="h3" className={HEADING}>
-          Used, over every step's current try — and what every try of the run cost
+          Used
         </Body>
         <Facts rows={[['used', total.used], ['cost', total.cost], ...readRows(total), ['every try', cost]]} />
       </section>
@@ -173,7 +171,7 @@ export function Offers({
   return (
     <section aria-label="Answer" className="space-y-2">
       <Body size="small" component="h3" className={HEADING}>
-        Answer — each runs its step's command, as the command line would: a try, a round, or an approval
+        Answer
       </Body>
       <ul className="space-y-3">
         {offers.map((offer) => (
@@ -472,8 +470,8 @@ export function Chips({ agentFacing, checkAffecting }: { agentFacing: readonly s
 function InFull({ sensitive, touched }: { sensitive: readonly SensitiveDiff[]; touched: readonly Touched[] }) {
   return (
     <section aria-label="In full" className="space-y-2">
-      <Body size="small" component="h3" className={HEADING}>
-        In full: the check-affecting files — what a change could edit to make its check pass
+      <Body size="small" component="h3" className={HEADING} title="Files a change could edit to pass its check.">
+        Check-affecting files
       </Body>
       {sensitive.map(({ branch, files, error }) => (
         <div key={branch} className="space-y-1.5">
@@ -530,8 +528,8 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
       </Body>
       <DiffLines rows={markedRows(unifiedRows(file.lines))} />
       {file.cut > 0 && (
-        <Body size="small" colorRole="on-surface-variant" data-cut={file.cut} className="border-t border-outline-variant px-2 py-1">
-          {file.cut} more line{file.cut === 1 ? '' : 's'} — the command line&apos;s decide prints them all
+        <Body size="small" colorRole="on-surface-variant" data-cut={file.cut} title="The CLI's decide prints them all." className="border-t border-outline-variant px-2 py-1">
+          {file.cut} more line{file.cut === 1 ? '' : 's'}
         </Body>
       )}
     </details>
@@ -544,8 +542,8 @@ export function LessonChip({ lesson }: { lesson: Lesson }) {
     lesson.state === 'written'
       ? [`lesson · ${lesson.said}`, 'The run changed a file where the next agent reads.', container.sage]
       : lesson.state === 'nothing'
-        ? [lesson.said, 'What this run learned is written nowhere the next agent reads (CLAUDE.md, "When you miss").', ringed.grey]
-        : [`lesson ${lesson.said}`, 'A branch could not be read, so nobody can say what it wrote.', dashed.grey];
+        ? [lesson.said, 'Nothing learned was written where agents read.', ringed.grey]
+        : [`lesson ${lesson.said}`, 'A branch did not read.', dashed.grey];
   return (
     <p>
       <Body

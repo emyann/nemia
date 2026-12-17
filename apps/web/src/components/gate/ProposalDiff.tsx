@@ -51,7 +51,7 @@ function FieldDiff({ change, field, at }: { change: ProposalChange; field: Field
             >
               <span data-diff-set>{setWords(set)}</span>
               <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
-                {lines ? 'Hide the lines' : 'Show it as lines'}
+                {lines ? 'Hide lines' : 'Show lines'}
               </Button>
             </Body>
           )}
@@ -111,7 +111,7 @@ export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: P
             data-diff-stale
             className="border-t border-outline-variant px-3 py-2"
           >
-            Stale: the object changed after this was proposed, so these lines may no longer apply.
+            Stale: the object changed since. Lines may not apply.
           </Body>
         )}
         {open && entry.read === 'trouble' && (
@@ -121,7 +121,7 @@ export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: P
         )}
         {open && entry.read === 'reading' && (
           <div className="border-t border-outline-variant px-3 py-2" data-diff-reading>
-            <Reading label="Reading the definition as it stands…">
+            <Reading label="Reading definition…">
               <Body size="small" component="div">
                 <ReadingLines widths={['w-1/3', 'w-full', 'w-5/6']} />
               </Body>

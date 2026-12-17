@@ -56,7 +56,7 @@ function Tiles({ run }: { run: RunDetail }) {
           breakdown={run.clock ? clockBreakdown(run.clock, clock.words, whenWords(new Date(run.createdAt), asOf)) : null}
         />
       </span>
-      <span data-run-cost title={run.cost ? spentTitle(run.cost, "the run's tries") : undefined}>
+      <span data-run-cost title={run.cost ? spentTitle(run.cost) : undefined}>
         <StatTile
           hue="ink"
           label="Cost"

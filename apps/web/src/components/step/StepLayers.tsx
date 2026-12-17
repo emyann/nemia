@@ -61,9 +61,8 @@ export function AgentLayers({ agent, layers }: { agent: string; layers: StepLaye
         <p className={LINE}>{FOLDER_FILES_SAID}</p>
       </Layer>
       {layers.factory !== null && (
-        <Layer name="factory" title={FACTORY_RULES}>
+        <Layer name="factory" title={FACTORY_RULES} hint="Edited in the factory's Settings.">
           <Words text={layers.factory} />
-          <p className={LINE}>Written on the factory's Settings: every agent hired into it is told them.</p>
         </Layer>
       )}
     </>
@@ -94,11 +93,11 @@ export function PolicyLayer({
         <div className="space-y-1">
           {note}
           <p data-agent-note className={LINE}>
-            Told after {before}; where they conflict, these words win.
+            Told after {before}; wins where they conflict.
           </p>
         </div>
         <p data-fence-note className={LINE}>
-          May only tighten {agent}'s fence: a loosening is refused on save.
+          Only tightens {agent}'s fence.
         </p>
         {children}
       </div>

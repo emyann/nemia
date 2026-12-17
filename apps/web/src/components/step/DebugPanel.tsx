@@ -151,7 +151,7 @@ function PathDrawn({
   if (read.taskId === null)
     return (
       <Body size="medium">
-        {sessionless ? 'It runs no session, so there is no path to show.' : 'Not filed yet, so there is no path to show.'}
+        {sessionless ? 'No session to show.' : 'Not filed yet.'}
       </Body>
     );
   return (

@@ -116,10 +116,10 @@ export function cardPlace(entry: Pick<InboxEntry, 'factory' | 'workflow'>, facto
   const factory = factories.find((f) => f.name === entry.factory);
   if (!factory) {
     return {
-      why: `The card names the factory ${entry.factory}, which the store does not have: file it by that name with ${fileFactory}, or change the card's factory: line.`,
+      why: `No factory named ${entry.factory}. File it with ${fileFactory}.`,
     };
   }
-  if (factory.error !== null) return { why: `The card names the factory ${factory.name}, whose file does not read: ${factory.error}` };
+  if (factory.error !== null) return { why: `Factory ${factory.name}'s file does not read: ${factory.error}` };
   const workflow = offeredName(entry.workflow, factory);
   return { factory, workflow, on: workflow === null ? null : startRepo(factory, workflow) };
 }
@@ -153,7 +153,7 @@ export const waitWords = (name: string, waits: readonly CardWait[]) => {
   };
   const stalled = waits.filter((w) => w.stalled);
   const said = `Waiting on ${waits.map(one).join('; ')}.`;
-  return stalled.length ? `Needs you: ${said} Send the work on, change ${name}'s after:, or start it by hand.` : said;
+  return stalled.length ? `Needs you: ${said} Resend, edit ${name}'s after:, or start it.` : said;
 };
 
 /**
@@ -161,7 +161,7 @@ export const waitWords = (name: string, waits: readonly CardWait[]) => {
  * @param clash The names of the triggers that select it.
  */
 export const clashWords = (clash: readonly string[]) =>
-  `Waiting: triggers ${clash.join(', ')} clash. Change a selector, or the card's labels.`;
+  `Waiting: ${clash.join(', ')} clash. Change their labels.`;
 
 /**
  * Whether the page offers Queue on a card: it names a factory (`unassigned`) and a workflow — a queued card starts on its own, in the
@@ -240,8 +240,8 @@ export function triedLine(
   const on = said ? ` on ${tried.repo}${tried.repo === entry.factoryRepo ? ", its factory's repository for its workflow" : ''}` : '';
   const why = tried.why !== entry.error ? `: ${tried.why.trim()}${/[.!?]$/.test(tried.why.trim()) ? '' : '.'}` : '.';
   return tried.refused
-    ? `Not started at ${at}${on}${why} It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.`
-    : `Failed at ${at}${on}${why} Not a refusal: the tick tries it again on every pass, where it keeps its place.`;
+    ? `Not started at ${at}${on}${why} Edit the card, or requeue it.`
+    : `Failed at ${at}${on}${why} Retried each pass; it keeps its place.`;
 }
 
 /**
@@ -351,12 +351,12 @@ const TAGS: Readonly<Record<string, CardTag>> = {
     word: 'refused',
     hue: 'failure',
     form: 'container',
-    title: 'Its start was refused: edit the card, or cancel its start.',
+    title: 'Start refused. Edit the card or cancel the start.',
     frame: 'failure',
   },
   pending: { word: 'pending', hue: 'grey', form: 'container', title: 'Started: it waits for room to run.', frame: 'none' },
   working: { word: 'working', hue: 'alive', form: 'container', title: 'Its run is at work.', frame: 'alive' },
-  waiting: { word: 'waiting', hue: 'yours', form: 'filled', title: 'Its run waits on you: open it to see what it asks.', frame: 'yours' },
+  waiting: { word: 'waiting', hue: 'yours', form: 'filled', title: 'Its run waits on you.', frame: 'yours' },
   done: { word: 'done', hue: 'sage', form: 'filled', title: 'Its run is done.', frame: 'none' },
   failed: { word: 'failed', hue: 'failure', form: 'container', title: 'Its run failed.', frame: 'none' },
   cancelled: { word: 'cancelled', hue: 'grey', form: 'container', title: 'Its run was called off.', frame: 'none' },
@@ -364,7 +364,7 @@ const TAGS: Readonly<Record<string, CardTag>> = {
     word: 'stuck',
     hue: 'yours',
     form: 'container',
-    title: 'A card it is chained after ended without succeeding: only you can release it.',
+    title: 'A card it follows failed. Only you can release it.',
     frame: 'yours',
   },
 };

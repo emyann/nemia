@@ -1,2 +1,0 @@
-apps/web/src/components/step/session/SessionComposer.tsx#Say something to {}'s session. It goes on the step's record.
-apps/web/src/components/step/session/SessionComposer.tsx#What to say to {}'s session

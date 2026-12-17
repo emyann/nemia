@@ -63,7 +63,7 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
     if (readGone(error))
       return (
         <Body size="medium" colorRole="on-surface-variant" component="p" data-no-proposal={name}>
-          {factory} has no proposal named {name}: it was never made, or its factory is gone.
+          No proposal named {name} in {factory}.
         </Body>
       );
     if (error)
@@ -405,7 +405,7 @@ function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }:
             data-proposal-whole
             className="underline underline-offset-2"
           >
-            Read the whole diff
+            Full diff
           </TextLink>
         </div>
       </CutFrame>

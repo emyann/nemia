@@ -1,5 +1,12 @@
 import type { RunDetail, StepView } from '../../lib/runView';
 import { spentTitle } from '../../lib/cost';
+
+/** What a column measures, on its heading's hover: the headings are a word each. */
+const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {
+  queued: 'Filed to spawned: the wait for a slot.',
+  ran: 'Spawned to ended.',
+  cost: 'Priced per session once it ends; checks are free.',
+};
 import { instantWhole } from '../../lib/instant';
 import { timeToTheSecond } from '../../lib/timeOfDay';
 import { Body, Title } from '@/components/ui/ds';
@@ -30,19 +37,13 @@ export function Timeline({ run }: { run: RunDetail }) {
       <Title size="small" component="h2">
         Timeline
       </Title>
-      <Body size="small">
-        Queued is filed → spawned: the wait for a slot. Ran is spawned → ended. A total sums its tasks, so steps side by side add up to more
-        than its wall, first filed → last ended. A round's counts only the steps its loop files again. Cost is what the harness priced each
-        session at, once it ended; a check costs nothing. A try that answered an earlier try's session ran a turn of it, counted in that
-        session's run time and cost.
-      </Body>
       <div className="overflow-x-auto border border-outline-variant">
         <Body size="small" component="div" className="contents">
           <table className="w-full text-left tabular-nums">
             <thead className="bg-surface-container text-on-surface-variant">
               <tr>
-                {['step', 'try', 'filed', 'spawned', 'ended', 'queued', 'ran', 'cost', 'used'].map((heading) => (
-                  <th key={heading} scope="col" className="px-2 py-1.5 font-medium whitespace-nowrap">
+                {(['step', 'try', 'filed', 'spawned', 'ended', 'queued', 'ran', 'cost', 'used'] as const).map((heading) => (
+                  <th key={heading} scope="col" title={HEADING_TITLES[heading]} className="px-2 py-1.5 font-medium whitespace-nowrap">
                     {heading}
                   </th>
                 ))}
@@ -157,7 +158,6 @@ function SpanRow({
  * sessions cost.
  */
 function TotalRow({ total, named }: { total: TimelineTotal; named: boolean }) {
-  const what = total.round === null ? "the run's tries" : `round ${total.round}'s sessions`;
   return (
     <tr data-total={total.round === null ? 'run' : `round-${total.round}`} data-loop={total.loop ?? undefined} className="font-medium">
       <td colSpan={2} className={CELL}>
@@ -173,7 +173,7 @@ function TotalRow({ total, named }: { total: TimelineTotal; named: boolean }) {
         {total.ran}
       </td>
       {total.cost ? (
-        <td data-cell="cost" title={spentTitle(total.cost, what)} className={`${CELL} font-mono`}>
+        <td data-cell="cost" title={spentTitle(total.cost)} className={`${CELL} font-mono`}>
           {total.cost.said}
         </td>
       ) : (

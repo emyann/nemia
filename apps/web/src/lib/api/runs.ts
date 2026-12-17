@@ -248,7 +248,7 @@ export const concludedQuery = (id: string) =>
  * @param id The run's id.
  */
 export const removeRun = (namespace: string, id: string) =>
-  runs.delete(namespace, id, 'The run may be removed: look on the Runs page before removing it again.');
+  runs.delete(namespace, id, 'The run may be removed. Check Runs first.');
 
 /**
  * Lift a person's hold on a run, as the CLI's `hold <run> --off` lifts it: the hold's file removed, and the run goes on at the next tick.
@@ -257,7 +257,7 @@ export const removeRun = (namespace: string, id: string) =>
  * @param id The run's id.
  */
 export const liftHold = (namespace: string, id: string) =>
-  runs.unhold(namespace, id, "The hold may be lifted: look at the run's page before lifting it again.");
+  runs.unhold(namespace, id, "The hold may be lifted. Check the run's page first.");
 
 /**
  * Hold a run until the runs `until` names land, as the CLI's `hold <run> --until <run>… --why <words>` holds it, `why` sent only where it
@@ -269,7 +269,7 @@ export const liftHold = (namespace: string, id: string) =>
  * @param why Why the run is held, as the person said it; blank for no words.
  */
 export const putHold = (namespace: string, id: string, until: readonly string[], why: string) =>
-  runs.hold(namespace, id, { until, ...(why.trim() ? { why } : {}) }, 'The run may be held: look at its page before holding it again.');
+  runs.hold(namespace, id, { until, ...(why.trim() ? { why } : {}) }, 'The run may be held. Check its page first.');
 
 /**
  * What a prune gives back beyond the run's worktrees, as the CLI's `prune` takes it: `--artifacts`, its files; `--unmerged`, a run nobody
@@ -289,6 +289,6 @@ type Pruned = { id: string; pruned: true; lines: string[]; left: number };
  * @param how What the prune gives back beyond the worktrees: the run's files, and a run nobody merged.
  */
 export async function pruneRun(namespace: string, id: string, how: PruneHow) {
-  const answer = await runs.prune(namespace, id, how, 'The run may be pruned: look at its page before pruning it again.');
+  const answer = await runs.prune(namespace, id, how, 'The run may be pruned. Check its page first.');
   return { id, pruned: true, lines: [...answer.lines], left: answer.left.length } satisfies Pruned;
 }

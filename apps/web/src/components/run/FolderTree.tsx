@@ -16,7 +16,7 @@ function After({ file }: { file: StepArtifact }) {
   if ('pruned' in file)
     return (
       <Body size="small" component="span" colorRole="on-surface-variant">
-        removed at {when(file.prunedAt)}, by a prune of its files
+        pruned {when(file.prunedAt)}
       </Body>
     );
   if (!('url' in file)) return null;

@@ -1,1 +1,0 @@
-apps/web/src/components/inbox/InboxPage.tsx#The inbox is empty. File an idea with New card, or from the command line.

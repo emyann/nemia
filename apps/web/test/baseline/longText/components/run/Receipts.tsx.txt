@@ -1,2 +1,0 @@
-apps/web/src/components/run/Receipts.tsx#What every try of every step read: from the cache, written to it, and the largest context one response carried.
-apps/web/src/components/run/Receipts.tsx#{} — removed {} , {} freed; its branches, record and files are kept

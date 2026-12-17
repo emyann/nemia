@@ -79,12 +79,6 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
   );
 }
 
-/**
- * Whose a workflow that is not yours is, read in the page's factory: the factory's in a named one, where its folder may be the factory's
- * own, and this repository's with none.
- */
-const whose = (page: Pick<WorkflowStepPage, 'factory'>) => (page.factory === null ? "this repository's" : "the factory's");
-
 /** The agents beside the step's workflow, to pick one from, and Hire; or that there is none to pick. */
 function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: boolean; onHire: (agent: string) => void }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -92,14 +86,13 @@ function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: bo
   if (agents.length === 0)
     return (
       <p data-hire-none className="text-body-small text-on-surface-variant">
-        {page.from === 'user' ? 'None of your agents reads' : `None of ${whose(page)} agents reads`}, so there is no agent to hire into this
-        step in {page.factory}.
+        No agents to hire.
       </p>
     );
   return (
     <div className="flex flex-wrap items-start gap-2">
       <Select
-        label={`Hire into this step in ${page.factory}`}
+        label="Agent"
         value={picked}
         onChange={(key) => setPicked(key == null ? null : String(key))}
         isDisabled={pending}
@@ -144,16 +137,16 @@ function NewAgent({ page }: { page: WorkflowStepPage }) {
         data-new-agent
         className={`text-body-small text-on-surface-variant ${LINK}`}
       >
-        New agent, hired into this step
+        New agent
       </RouteLink>
     );
   return (
     <p data-new-agent-repo className="text-body-small text-on-surface-variant">
-      A new agent for {whose(page)} workflow is added through a card on the{' '}
+      New agent: file a card on{' '}
       <RouteLink to="/inbox" className={LINK}>
         Inbox
       </RouteLink>
-      , or by copying the workflow's folder into <YoursFolder />, where New agent hires one into its steps.
+      , or copy to <YoursFolder />.
     </p>
   );
 }

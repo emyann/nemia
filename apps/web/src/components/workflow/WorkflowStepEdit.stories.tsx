@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { EditorView } from '@codemirror/view';
 import { expect, waitFor, within } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
-import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, type Sent } from '../../../.storybook/fixtures/stepEdit';
+import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, type Sent } from '../../../.storybook/fixtures/stepEdit';
 import { WorkflowStepEdit } from './WorkflowStepEdit';
 
 /** What the stand-in api was sent, newest last; each story empties it as it starts. */
@@ -159,17 +159,62 @@ export const ReadOnlyRepo: Story = {
   },
 };
 
-/** A factory's own workflow: read only, its way said in one line. */
-export const ReadOnlyFactory: Story = {
+/** A factory's own workflow, where the caller's save is approved at once: the press is Save, and the proposal it filed is linked. */
+export const FactorySave: Story = {
+  parameters: { msw: editAnswers(sent, { from: 'factory', savesApproved: true }) },
   render: (args) => (
-    <EditGround from="factory" width={440}>
+    <EditGround from="factory" width={1100} savesApproved>
+      <WorkflowStepEdit {...args} from="factory" />
+    </EditGround>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await typeInto(canvasElement, CLEAN.replace('model: sonnet', 'model: opus'));
+    const save = () => within(canvasElement).getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save()).toBeEnabled(), { timeout: 8000 });
+    await expect(canvasElement.querySelector('[data-edit-way]')).toHaveTextContent('Saved as an approved proposal.');
+    await userEvent.click(save());
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ route: 'save', dry: false }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-check-word]')).toHaveTextContent('Saved'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-saved-as]')).toHaveTextContent(SAVED_AS));
+    await settled(canvasElement);
+  },
+};
+
+/** The same save at 440 pixels: the head wraps, the check sits under the editor, and nothing runs past the column. */
+export const FactorySaveNarrow: Story = {
+  parameters: { msw: editAnswers(sent, { from: 'factory', savesApproved: true }) },
+  render: (args) => (
+    <EditGround from="factory" width={440} savesApproved>
       <WorkflowStepEdit {...args} from="factory" />
     </EditGround>
   ),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.cm-content')).not.toBeNull(), { timeout: 10000 });
-    await expect(canvasElement.querySelector('[data-edit-way]')).toHaveTextContent('Read only: they change the factory');
+    await typeInto(canvasElement, CLEAN.replace('model: sonnet', 'model: opus'));
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Save' })).toBeEnabled(), { timeout: 8000 });
+    const [editor, check] = [canvasElement.querySelector('[data-markdown-editor]')!, canvasElement.querySelector('[data-step-check]')!];
+    await expect(check.getBoundingClientRect().top).toBeGreaterThanOrEqual(editor.getBoundingClientRect().bottom);
     await fits(canvasElement);
+    await settled(canvasElement);
+  },
+};
+
+/** A factory's own workflow where another approves: the press is Propose, the check is the proposals' dry run, nothing is saved. */
+export const FactoryPropose: Story = {
+  parameters: { msw: editAnswers(sent, { from: 'factory', savesApproved: false }) },
+  render: (args) => (
+    <EditGround from="factory" width={1100} savesApproved={false}>
+      <WorkflowStepEdit {...args} from="factory" />
+    </EditGround>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await typeInto(canvasElement, CLEAN.replace('model: sonnet', 'model: opus'));
+    const propose = () => within(canvasElement).getByRole('button', { name: 'Propose' });
+    await waitFor(() => expect(propose()).toBeEnabled(), { timeout: 8000 });
+    await expect(canvasElement.querySelector('[data-edit-way]')).toHaveTextContent('Propose files it for another to approve.');
+    await expect(sent.every((write) => write.route === 'proposal' && write.dry)).toBe(true);
+    await userEvent.click(propose());
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ route: 'proposal', dry: false }));
+    await expect(sent.some((write) => write.route === 'save')).toBe(false);
     await settled(canvasElement);
   },
 };

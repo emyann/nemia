@@ -416,7 +416,7 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
   dryRun = false,
 ) {
   const proposal = yield* proposalMade(caller, factory, body, place);
-  if (dryRun) return { ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } } satisfies Proposal as Proposal;
+  if (dryRun) return { ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } } satisfies Proposal;
   return yield* (yield* ProposalDoor).proposals.create(proposal);
 });
 

@@ -85,6 +85,7 @@ import {
   McpServer,
   McpServerList,
   Proposal,
+  type ProposalCreate,
   ProposalList,
   type McpServerWrite,
   Run,
@@ -961,6 +962,9 @@ const PROPOSAL_JUDGED = 'The proposal may be judged: read it again on its page b
 /** What an undo may have done, and what to look at before proposing it again. */
 const PROPOSAL_UNDONE = 'The undo may be proposed: read the proposals again before proposing it again.';
 
+/** The query of a write that may be only checked: `?dryRun=All` for `dry`, none for a write. */
+const dryOf = (dry?: unknown) => (dry ? ({ dryRun: 'All' } as const) : {});
+
 /** A factory's proposals, each a change to its definitions waiting on, or judged by, an approval. */
 export const proposals = {
   /**
@@ -988,6 +992,13 @@ export const proposals = {
       call((c) => c.proposals.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ProposalList)),
     ),
   get: (namespace: string, name: string) => call((c) => c.proposals.get({ params: { namespace, name } }), read(Proposal)),
+  /** A proposal filed in the factory `namespace`, waiting; with `dry`, only judged (`?dryRun=All`), `signal` aborting the call. */
+  create: (namespace: string, body: ProposalCreate, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
+    call(
+      (c) => c.proposals.create({ params: { namespace }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Proposal))),
+      write(Proposal, 'The proposal may be filed: read the proposals before proposing it again.', undefined, refuse),
+      dry?.signal,
+    ),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>
     call(
@@ -1123,10 +1134,14 @@ export const workflows = {
    */
   replace: (name: string, body: WorkflowWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
     call(
-      (c) =>
-        c.workflows
-          .replaceLibrary({ params: { name }, query: dry ? { dryRun: 'All' } : {}, payload: body })
-          .pipe(Effect.flatMap(whole(Workflow))),
+      (c) => c.workflows.replaceLibrary({ params: { name }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Workflow))),
+      write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
+      dry?.signal,
+    ),
+  /** The factory `namespace`'s own workflow `name` saved as a proposal approved in one call; with `dry`, only checked (`?dryRun=All`). */
+  save: (namespace: string, name: string, body: WorkflowWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
+    call(
+      (c) => c.workflows.replace({ params: { namespace, name }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Workflow))),
       write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
       dry?.signal,
     ),

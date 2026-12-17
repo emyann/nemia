@@ -199,6 +199,13 @@ const listing = (
   ...change,
 });
 
+/** Refused with `kind`, its message holding `words`: a harness's own words passed through, which are the thing held. */
+const refusedWithWords = (kind: new (...a: never[]) => Error, words: string) => (e: Error) => {
+  assert.ok(e instanceof kind, `refused with ${e.name}: ${e.message}`);
+  assert.ok(e.message.includes(words), e.message);
+  return true;
+};
+
 /** Refused with `kind`. */
 const refusedWith = (kind: new (...a: never[]) => Error) => (e: Error) => {
   assert.ok(e instanceof kind, `refused with ${e.name}: ${e.message}`);
@@ -822,7 +829,10 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
   });
   test('a listing the harness could not make throws its words, unchanged', async () => {
     const h = harness({ observeFails: 'fake agents: registry unreachable (exit 7)' });
-    await assert.rejects(h.handler.listTasks(listing(), ctx), refusedWith(HarnessFailed));
+    await assert.rejects(
+      h.handler.listTasks(listing(), ctx),
+      refusedWithWords(HarnessFailed, 'fake agents: registry unreachable (exit 7)'),
+    );
   });
 });
 
@@ -1095,7 +1105,10 @@ describe('a running session told words and stopped: the harness asked once, with
   test("a stop the harness failed throws the harness's words, unchanged", async () => {
     const h = harness({ stopFails: 'fake stop s-1: no such session (exit 1)' });
     h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
-    await assert.rejects(h.handler.cancelTask({ tenant: '', id: 'ae/t-1/1', metadata: undefined }, ctx), refusedWith(HarnessFailed));
+    await assert.rejects(
+      h.handler.cancelTask({ tenant: '', id: 'ae/t-1/1', metadata: undefined }, ctx),
+      refusedWithWords(HarnessFailed, 'fake stop s-1: no such session (exit 1)'),
+    );
   });
   test('words to a running session reach the harness with the id it lists, looked for by its one name, and the Task answers as it was seen', async () => {
     const h = harness();
@@ -1150,7 +1163,7 @@ describe('a running session told words and stopped: the harness asked once, with
   test('words the harness could not deliver throw its words, unchanged', async () => {
     const h = harness({ sayFails: 'fake message s-1: inbox closed (exit 3)' });
     h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
-    await assert.rejects(h.handler.sendMessage(said(), ctx), refusedWith(HarnessFailed));
+    await assert.rejects(h.handler.sendMessage(said(), ctx), refusedWithWords(HarnessFailed, 'fake message s-1: inbox closed (exit 3)'));
   });
 });
 
@@ -1296,7 +1309,10 @@ describe('sessionTranscript: read by the id the record names, found or observed 
       transcriptFails: new RunnerError({ verb: 'transcript', message: 'fake: transcript s-1 unreadable (EACCES)' }),
     });
     words.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
-    await assert.rejects(words.handler.sessionTranscript({ name: 'ae/t-1/1' }, ctx), refusedWith(HarnessFailed));
+    await assert.rejects(
+      words.handler.sessionTranscript({ name: 'ae/t-1/1' }, ctx),
+      refusedWithWords(HarnessFailed, 'fake: transcript s-1 unreadable (EACCES)'),
+    );
     const boom = new TypeError('the reader fell over');
     const defect = harness({ transcriptFails: boom });
     defect.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });

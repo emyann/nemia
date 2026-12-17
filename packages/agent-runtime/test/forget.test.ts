@@ -365,7 +365,7 @@ describe('REFUSED: forget refuses, before anything is removed, and `ae forget` a
   test('ae forget refuses an id the store does not list, with exit code 2', async () => {
     const { root } = await settledStore(1);
     const err = await thrownBy(() => printed(root, ['forget', 'nobody']));
-    assert.equal(err.exitCode, 2);
+    assert.deepEqual([err.exitCode, (err as { reason?: string }).reason], [2, 'UnknownTask']);
   });
   for (const rest of [[], ['--yes'], ['x', '--all']])
     test(`ae forget given ${rest.join(' ') || 'nothing'}: no id, or a flag but --yes, with exit code 2`, async () => {

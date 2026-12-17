@@ -1180,12 +1180,12 @@ describe("the pass's refusals: an argument a pass, a step or a settle was never 
     assert.equal((await b.run(settleTask(id, new Map(), 1))).length, 1, 'the door as it is: a count settles');
     assert.ok((await b.run(settleTask(id, new Map()))).length >= 1, "and settleTask's own default does");
   });
-  test('an engine `ae` cannot build from its options is refused with exit code 2, its message led by `ae`', async () => {
+  test('an engine `ae` cannot build from its options is refused with exit code 2', async () => {
     const err = await engineAt({ root: scratch('ae-engine-at-'), maxConcurrent: 0 }).then(
       () => assert.fail('the options were built into an engine'),
-      (e: unknown) => e as Error & { exitCode?: number },
+      (e: unknown) => e as Error & { exitCode?: number; reason?: string },
     );
-    assert.equal(err.exitCode, 2);
+    assert.deepEqual([err.exitCode, err.reason], [2, 'BadArgument']);
   });
 });
 

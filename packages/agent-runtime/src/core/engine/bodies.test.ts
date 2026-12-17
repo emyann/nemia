@@ -427,6 +427,7 @@ test('a body that fails to be put fails the append, and no line is written: the 
   });
 
   const error = await failure(full, append('t1', EVENTS[0], BRIEF_PARTS));
+  assert.equal(error.message, 'no space left on device');
   assert.equal(error._tag, 'JournalError');
   const fresh = Journal.files(dir);
   assert.deepEqual(await run(fresh, read('t1')), []);

@@ -306,7 +306,6 @@ test('a brief filed in parts is kept once, read back whole, and a body its journ
   const tagged = await failure(effect((e) => e.removeBody(ref)));
   assert.equal(tagged._tag, 'BodyRefused', tagged.message);
   assert.equal(tagged.reason, 'Held', 'a body a journal names is still held');
-  assert.ok(tagged.message.includes(ref), 'it names the body');
   assert.deepEqual(await effect((e) => e.sweep({ yes: true })), counted, 'a sweep removes nothing a journal names');
 });
 
@@ -470,7 +469,6 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
     const tagged = await failure(Effect.runPromise(own.output('mixed', 'stdout')));
     assert.equal(tagged._tag, 'OutputRefused');
     assert.equal(tagged.reason, 'Unsupported');
-    assert.ok(tagged.message.includes('`logs`'), 'it names where to read instead');
   });
   test('nothing refused was journalled', async () => {
     assert.deepEqual(
@@ -613,17 +611,16 @@ describe('say, interrupt and answerAsk each refuse a task with no session runnin
   const reaching = { ...asyncOps(fakeHarness(new Map(), [])), interrupt: () => Effect.void, answer: () => Effect.void };
   const built = builtEngine(Engine.layer({ root: scratch('ae-verbs-'), journal: asyncStore(memoryJournal()), harnesses: { reaching } }));
   const given = { id: 'q1', answers: { 'Which way?': 'This one' } };
-  const verbs: Array<[string, (id: string) => Promise<unknown>]> = [
-    ['say', (id) => Effect.runPromise(built.say(id, 'hi'))],
-    ['interrupt', (id) => Effect.runPromise(built.interrupt(id))],
-    ['answerAsk', (id) => Effect.runPromise(built.answerAsk(id, given))],
+  const verbs: Array<[string, string, (id: string) => Promise<unknown>]> = [
+    ['say', 'SayRefused', (id) => Effect.runPromise(built.say(id, 'hi'))],
+    ['interrupt', 'InterruptRefused', (id) => Effect.runPromise(built.interrupt(id))],
+    ['answerAsk', 'AnswerRefused', (id) => Effect.runPromise(built.answerAsk(id, given))],
   ];
-  for (const [verb, asked] of verbs) {
+  for (const [verb, tag, asked] of verbs) {
     for (const id of ['unstarted', 'settled']) {
       test(`${verb}, ${id}`, async () => {
         const refused = await failure(asked(id));
-        assert.match(refused._tag ?? '', /Refused$/);
-        assert.equal(refused.reason, id === 'unstarted' ? 'WrongState' : 'WrongState');
+        assert.deepEqual([refused._tag, refused.reason], [tag, 'WrongState']);
       });
     }
   }

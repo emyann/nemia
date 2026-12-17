@@ -215,6 +215,7 @@ describe('file: every harness-agnostic refusal, in the core and through the engi
 
       const refused = await Effect.runPromise(Effect.flip(door.engine.file(spec)));
       assert.deepEqual([refused._tag, refused.reason], [err._tag, err.reason], 'one function, one refusal');
+      assert.equal(refused.message, err.message, 'one function, one sentence');
       assert.deepEqual(await door.listed(), []);
     });
   }
@@ -283,7 +284,7 @@ type Doors = ReturnType<typeof harnessDoors>;
  * place for), a knob the harness lacks, Claude Code's own flags off Claude Code, and what a harness brought as a spec or as its
  * own `RunnerOps` says. Each on the engine `door` names, with `spec` beside `ok`.
  */
-const HARNESS_REFUSALS: Array<{ name: string; door: keyof Doors; spec: Record<string, unknown>; reason: string }> = [
+const HARNESS_REFUSALS: Array<{ name: string; door: keyof Doors; spec: Record<string, unknown>; reason: string; led?: RegExp }> = [
   {
     name: 'a harness the engine does not have, rather than run the task on the fallback',
     door: 'shipped',
@@ -355,12 +356,14 @@ const HARNESS_REFUSALS: Array<{ name: string; door: keyof Doors; spec: Record<st
     door: 'flags' as const,
     spec: { harness, config: { claude: { remoteControl: true } } },
     reason: 'BadArgument',
+    led: new RegExp(`^\`claude\\.remoteControl\`.*\`${harness}\`.*File the task on \`claude\`, or leave \`claude\\.remoteControl\` off`),
   })),
   {
     name: 'claude.remoteControl on an engine none of whose harnesses bridges a session',
     door: 'codexOnly',
     spec: { config: { claude: { remoteControl: true } } },
     reason: 'BadArgument',
+    led: /the `codex` harness.*Leave `claude\.remoteControl` off: none of this engine's harnesses bridges a session/,
   },
   ...['claude'].flatMap((harness) =>
     [99_999, 1_000_001, 1_000].map((contextTokens) => ({
@@ -425,6 +428,7 @@ describe("file: what only an engine refuses, in its harness's words or a brought
       const before = await journal.list();
       const err = await Effect.runPromise(Effect.flip(engine.file({ ...ok, ...row.spec })));
       assert.deepEqual([err._tag, (err as { reason?: string }).reason], ['FileRefused', row.reason]);
+      if (row.led) assert.match(err.message, row.led, 'the bridge is asked ahead of the bag of Claude Code flags');
       assert.deepEqual(await journal.list(), before, 'nothing was journalled');
     });
   }

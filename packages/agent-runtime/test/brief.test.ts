@@ -21,12 +21,13 @@ const brief = (front: string, body = 'do the thing') => `---\n${front}\n---\n${b
 const parse = (text: string) => parseBrief(text, '/fallback');
 const tmp = () => scratch('ae-brief-');
 
-/** Refused with exit code 2 — never a raw exception, never a default. */
-const refuses = (text: string) =>
+/** Refused with exit code 2 — never a raw exception, never a default; and, where `led` is given, by a sentence that matches it. */
+const refuses = (text: string, led?: RegExp) =>
   assert.throws(
     () => parse(text),
     (e: Error & { exitCode?: number }) => {
       assert.equal(e.exitCode, 2, `exit code 2 for: ${e.message}`);
+      if (led) assert.match(e.message, led);
       return true;
     },
   );
@@ -193,9 +194,10 @@ describe('parseBrief: what it refuses, exit code 2 and the sentence — never a 
       `closeoutSchema: ${path.join(dir, 'missing.json')}`,
       'tools: Read,,Grep',
     ];
-    refuses(brief(lines.join('\n'), ''));
+    refuses(brief(lines.join('\n'), ''), /there is no prompt/);
     while (lines.length) {
-      refuses(brief(lines.join('\n')));
+      const key = lines[0].slice(0, lines[0].indexOf(':'));
+      refuses(brief(lines.join('\n')), new RegExp(`^brief: \`${key}: `));
       lines.shift();
     }
     assert.equal(parse(brief('model: opus')).brief, 'do the thing');

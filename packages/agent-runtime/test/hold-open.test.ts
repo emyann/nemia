@@ -250,11 +250,11 @@ const board = () => {
   return { engine, sessions, tasks, write };
 };
 
-/** `fn` rejects with `InputRefused` or `FileRefused`, and `id`'s journal is as long as it was. */
-const refuses = async (b: ReturnType<typeof board>, id: string, fn: () => Promise<unknown>) => {
+/** `fn` rejects with `InputRefused` for `reason`, and `id`'s journal is as long as it was. */
+const refuses = async (b: ReturnType<typeof board>, id: string, reason: string, fn: () => Promise<unknown>) => {
   const before = b.tasks.get(id)?.length ?? 0;
-  await assert.rejects(fn, (e: Error & { _tag?: string }) => {
-    assert.ok(e._tag === 'InputRefused' || e._tag === 'FileRefused', e._tag);
+  await assert.rejects(fn, (e: Error & { _tag?: string; reason?: string }) => {
+    assert.deepEqual([e._tag, e.reason], ['InputRefused', reason]);
     return true;
   });
   assert.equal(b.tasks.get(id)?.length ?? 0, before, 'nothing journalled');
@@ -303,19 +303,20 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
       Runner.layer({ ...testOps(), refuses: (t) => (t.config?.budgetUsd !== undefined ? 'keeps no cap' : undefined) }),
     );
     const run = <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => Effect.runPromise(Effect.result(e).pipe(Effect.provide(layer)));
-    const refusedWith = async (e: Effect.Effect<unknown, unknown, Journal | Runner>) => {
+    const refusedWith = async (e: Effect.Effect<unknown, unknown, Journal | Runner>, reason: string) => {
       const r = await run(e);
       assert.equal(r._tag, 'Failure');
       const err = (r as { failure: unknown }).failure;
       assert.ok(err instanceof InputRefused, String(err));
+      assert.equal(err.reason, reason);
     };
     const id = ((await run(file({ brief: 'b', cwd: '/r' }))) as { success: string }).success;
-    await refusedWith(answer(id, 'go on'));
-    await refusedWith(close(id));
-    await refusedWith(answer('t-nope', 'go on'));
+    await refusedWith(answer(id, 'go on'), 'WrongState');
+    await refusedWith(close(id), 'WrongState');
+    await refusedWith(answer('t-nope', 'go on'), 'UnknownTask');
     const held = ((await run(file({ brief: 'b', cwd: '/r', holdOpen: true }))) as { success: string }).success;
-    await refusedWith(answer(held, ' '));
-    await refusedWith(answer(held, 'go on'));
+    await refusedWith(answer(held, ' '), 'BadArgument');
+    await refusedWith(answer(held, 'go on'), 'WrongState');
     const count = async (task: string) =>
       ((await run(Effect.flatMap(Journal, (j) => j.read(TaskId.read(task))))) as { success: Event[] }).success.length;
     assert.equal(await count(held), 1, 'nothing journalled');
@@ -328,12 +329,12 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
         ),
       ),
     );
-    await refusedWith(answer(unrecorded, 'go on'));
+    await refusedWith(answer(unrecorded, 'go on'), 'WrongState');
     assert.equal(await count(unrecorded), 4, 'nothing journalled');
     await run(Effect.flatMap(Journal, (j) => Effect.forEach(signedJournal(), (e) => j.append(TaskId.read(held), e))));
-    await refusedWith(answer(held, 'go on', { budgetUsd: 2 }));
-    await refusedWith(answer(held, 'go on', { model: 'opus' }));
-    await refusedWith(answer(held, 'go on', { budgetUsd: 0 }));
+    await refusedWith(answer(held, 'go on', { budgetUsd: 2 }), 'BadArgument');
+    await refusedWith(answer(held, 'go on', { model: 'opus' }), 'BadArgument');
+    await refusedWith(answer(held, 'go on', { budgetUsd: 0 }), 'BadArgument');
     assert.equal(await count(held), 4);
     assert.equal((await run(answer(held, 'go on')))._tag, 'Success');
     assert.equal(await count(held), 5);
@@ -356,7 +357,7 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
   for (const [name, fn] of answering)
     test(`answer refuses ${name}`, () => {
       b.write('t-w', signedJournal());
-      return refuses(b, 't-w', fn);
+      return refuses(b, 't-w', 'BadArgument', fn);
     });
   const cases: Array<[string, Event[], Partial<Extract<Event, { kind: 'filed' }>>]> = [
     ['t-plain', signedJournal(), { holdOpen: undefined }],
@@ -386,21 +387,21 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
   for (const [id, events, filed] of cases) {
     test(`answer and close refuse \`${id}\`, each saying what to do`, async () => {
       b.write(id, events, filed);
-      await refuses(b, id, () => Effect.runPromise(b.engine.answer(id, 'go')));
-      await refuses(b, id, () => Effect.runPromise(b.engine.close(id)));
+      await refuses(b, id, 'WrongState', () => Effect.runPromise(b.engine.answer(id, 'go')));
+      await refuses(b, id, 'WrongState', () => Effect.runPromise(b.engine.close(id)));
     });
   }
   test('answer refuses a signed attempt whose harness recorded no session: no conversation to continue, and `close` closes it', async () => {
     const unrecorded = signedJournal().map((e) => (e.kind === 'ended' ? (({ nativeId: _, ...rest }) => rest)(e) : e)) as Event[];
     b.write('t-unrecorded', unrecorded);
-    await refuses(b, 't-unrecorded', () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')));
+    await refuses(b, 't-unrecorded', 'WrongState', () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')));
     assert.equal((await Effect.runPromise(b.engine.view('t-unrecorded'))).phase, 'input-required');
     await Effect.runPromise(b.engine.close('t-unrecorded'));
     assert.equal(b.tasks.get('t-unrecorded')!.at(-1)!.kind, 'closed');
   });
   test('answer and close refuse a task not in this store', async () => {
-    await refuses(b, 't-nope', () => Effect.runPromise(b.engine.answer('t-nope', 'go')));
-    await refuses(b, 't-nope', () => Effect.runPromise(b.engine.close('t-nope')));
+    await refuses(b, 't-nope', 'UnknownTask', () => Effect.runPromise(b.engine.answer('t-nope', 'go')));
+    await refuses(b, 't-nope', 'UnknownTask', () => Effect.runPromise(b.engine.close('t-nope')));
   });
   test('the control: the same board closes a task that waits', async () => {
     b.write('t-waits', signedJournal());

@@ -427,9 +427,10 @@ describe("a session followed through the seam: the card says it streams, each mo
   });
   test('REFUSED: a subscription to a Task that has ended, in the words that say to read its transcript', async () => {
     const d = driver(Stream.fromIterable<Followed>([{ kind: 'state', state: 'completed' }]));
+    const words = 'session `ae/t-1/1` has ended (completed): there is nothing to follow. Read its transcript (sessionTranscript).';
     await assert.rejects(
       new HarnessHandler('fake', d.ops, async () => []).resubscribe({ tenant: '', id: 'ae/t-1/1' }, ctx).next(),
-      (e) => e instanceof UnsupportedOperationError,
+      (e) => e instanceof UnsupportedOperationError && e.message === words,
     );
     const { got, exit } = await followed(
       a2aOps('fake', d.ops, async () => []),
@@ -438,7 +439,7 @@ describe("a session followed through the seam: the card says it streams, each mo
     assert.deepEqual(got, []);
     assert.ok(Exit.isFailure(exit));
     const error = Cause.squash(exit.cause) as RunnerError;
-    assert.deepEqual([error._tag, error.verb, error.refused], ['RunnerError', 'follow', true]);
+    assert.deepEqual([error._tag, error.verb, error.message, error.refused], ['RunnerError', 'follow', words, true]);
   });
   test("REFUSED: a driver's refusal reaches the follower as a refusal, and its failure as a failure, in its words", async () => {
     const refused = new RunnerError({ verb: 'follow', message: 'fake: this session does not stream.', refused: true });

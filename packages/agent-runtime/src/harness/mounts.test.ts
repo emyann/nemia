@@ -209,6 +209,7 @@ describe('mounts: what a task may be given beyond its cwd — refused before it 
       if (row.at === 'core') {
         const err = await core.run(Effect.flip(file(spec)));
         assert.deepEqual([err._tag, err.reason], ['FileRefused', row.reason], 'one check, one refusal, in the core and through the engine');
+        assert.equal(err.message, refused.message, 'one check, one sentence, in the core and through the engine');
         assert.equal(await core.listed(), inCore, 'nothing journalled by the core');
       }
     });

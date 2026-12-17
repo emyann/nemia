@@ -37,6 +37,7 @@ import {
 } from './remote-server.ts';
 import { scratch } from 'test-kit/scratch';
 import { readEntry } from '../src/a2a/entry.ts';
+import { remoteConfigRefusal } from '../src/a2a/card.ts';
 import { stepClock } from './clock.ts';
 import { builtEngine } from './engine.ts';
 import { story } from 'test-kit/checkpoints';
@@ -527,6 +528,12 @@ const UNMADE: Array<[string, unknown]> = [
 ];
 
 describe('the engine refuses, when it is made or a task is filed, what a remote agent could never take', () => {
+  test('a configuration of neither a URL nor a card is refused as that, not as a card that is not one', () => {
+    const neither = remoteConfigRefusal('remote', {});
+    assert.ok(neither, 'refused');
+    assert.notEqual(neither, remoteConfigRefusal('remote', { card: undefined }));
+    assert.notEqual(neither, remoteConfigRefusal('remote', { url: undefined }));
+  });
   for (const [what, agent] of UNMADE)
     test(`a remote agent it could never reach, whose address carries a secret, or whose card does not decode: ${what}`, async () => {
       const err = await refusal(() =>

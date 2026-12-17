@@ -78,9 +78,11 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * and its part of this cut seeds what is left here; it holds 311 such lines in 154 files today. A few counted reads are no assertion
  * (a guard building its own finding) or an approval's `message`; the part that moves the file asserts it otherwise or lowers the count.
  *
- * `packages/agent-runtime/` is down to 19 lines in 6 files, each one whose subject is a message and not a refusal: the words a driver
- * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `served.test.ts`); the bound and cut of a quoted party's content
- * (`remote-quotes.test.ts`); two paths that must give one refusal, compared word for word (`said.test.ts`); the sentence that
+ * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
+ * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
+ * the bound and cut of a quoted party's content (`remote-quotes.test.ts`); paths that must give one refusal, compared word for word
+ * (`said.test.ts`, `refusal.test.ts`, `mounts.test.ts`); two refusals of one reason told apart only by their words, where the order of
+ * two checks is the thing held (`refusal.test.ts`' `remoteControl` rows, `brief.test.ts`' order of values); the sentence that
  * `refusalWords` composes from a verb and a refusal (`verb-refusals.test.ts`); and the report `waits.ts` writes of what it saw
  * (`waits.test.ts`). The rest assert each refusal's tag, its closed `reason`, its `exitCode` or its class.
  */
@@ -147,10 +149,15 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/web/test/start-files.test.ts': 1,
   'apps/web/test/storybook-workers.test.ts': 1,
   'apps/web/test/write.test.ts': 7,
+  'packages/agent-runtime/src/core/engine/bodies.test.ts': 1,
+  'packages/agent-runtime/src/harness/mounts.test.ts': 1,
+  'packages/agent-runtime/test/a2a-handler.test.ts': 1,
   'packages/agent-runtime/test/a2a.test.ts': 4,
+  'packages/agent-runtime/test/brief.test.ts': 1,
+  'packages/agent-runtime/test/refusal.test.ts': 2,
   'packages/agent-runtime/test/remote-quotes.test.ts': 6,
   'packages/agent-runtime/test/said.test.ts': 1,
-  'packages/agent-runtime/test/served.test.ts': 1,
+  'packages/agent-runtime/test/served.test.ts': 3,
   'packages/agent-runtime/test/verb-refusals.test.ts': 5,
   'packages/agent-runtime/test/waits.test.ts': 2,
   'packages/objects/test/command.test.ts': 1,

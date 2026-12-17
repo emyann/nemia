@@ -447,7 +447,11 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
-    assert.ok(((await res.json()) as { message: string }).message.includes('nemia get workflows dev'), 'the fix names the read');
+    assert.deepEqual(((await res.json()) as { reason: string; details?: unknown }).details, {
+      kind: 'Workflow',
+      name: 'dev',
+      causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+    });
   } finally {
     fs.writeFileSync(plan, was);
   }

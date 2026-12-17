@@ -15,6 +15,7 @@ import { asked, engine, engineOf, runFound, runWith, PlaceService, type EngineSe
  */
 export { runStatusesPassed } from 'agent-orchestrator';
 import type { Run } from 'agent-orchestrator/run';
+import type { StatusDetails } from 'objects';
 
 /**
  * The engine the api reads through — `list`, `view` and `logs` — one for an app, built with its runtime (`live`: the package's
@@ -72,6 +73,9 @@ export const findRun = (home: string, id: string) => Effect.runPromise(Effect.pr
 export const noSuchRun = (id: string) =>
   `No run '${id}' in this store. GET /api/runs (or \`nemia get runs\`) lists the runs it has; check WF_ROOT if you expected it here.`;
 
+/** Why a step has none to read: the words and what the refusal is about, its cause the missing step where it is the one lacking. */
+type NoStep = { error: string; details: StatusDetails };
+
 /**
  * The run and the task a step's routes read — null for a step not filed yet — or why there is no such step to read: no run by
  * that id, or no step by that name on the run's page, which shows those on the record and any the folder has gained (`stepNames`).
@@ -82,17 +86,18 @@ export const noSuchRun = (id: string) =>
 export async function taskOfStep(id: string, step: string, home: string) {
   const run = await findRun(home, id);
   if (!run)
-    return { error: noSuchRun(id) } satisfies { run: Run; taskId: string | null } | { error: string } as
+    return { error: noSuchRun(id), details: { kind: 'Run', name: id } } satisfies { run: Run; taskId: string | null } | NoStep as
       | { run: Run; taskId: string | null }
-      | { error: string };
+      | NoStep;
   if (!(await Effect.runPromise(stepNamesOf(run, home))).includes(step)) {
-    return { error: `Run '${id}' has no step '${step}'. GET /api/runs/${id} lists the steps it has.` } satisfies
-      | { run: Run; taskId: string | null }
-      | { error: string } as { run: Run; taskId: string | null } | { error: string };
+    return {
+      error: `Run '${id}' has no step '${step}'. GET /api/runs/${id} lists the steps it has.`,
+      details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] },
+    } satisfies { run: Run; taskId: string | null } | NoStep as { run: Run; taskId: string | null } | NoStep;
   }
-  return { run, taskId: run.steps[step]?.taskId ?? null } satisfies { run: Run; taskId: string | null } | { error: string } as
+  return { run, taskId: run.steps[step]?.taskId ?? null } satisfies { run: Run; taskId: string | null } | NoStep as
     | { run: Run; taskId: string | null }
-    | { error: string };
+    | NoStep;
 }
 
 /**

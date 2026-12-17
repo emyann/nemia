@@ -75,7 +75,7 @@ test('REFUSED 400: a path that climbs out of the board, encoded or not', async (
 test('REFUSED 404: with no board built, a page answers a 404 naming npm run build', async () => {
   const res = await appWith({ NEMIA_BOARD_DIR: path.join(install, 'nothing-built') }).request('/runs/x');
   assert.equal(res.status, 404);
-  assert.match(((await res.json()) as { message: string }).message, /npm run build/);
+  assert.equal(((await res.json()) as { reason: string }).reason, 'NotFound');
 });
 
 test('a store marked exposed or not: a page answers with no token, a stale cookie included, while /api/runs answers 401 TokenRequired', async () => {

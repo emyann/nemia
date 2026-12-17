@@ -8,11 +8,12 @@
  * said all along that "its words are nobody's to check": such an assertion owns the sentence, so the day it is made clearer the test
  * fails with nothing about the behaviour changed.
  *
- * 100 lines in 40 files today, after the narrowing. It was 1,263 lines in 244 files, as the sweep read them the day the rule was
- * written, 801 of them in the orchestrator, which the card that moved the repository's guards took to none: what is left is the
- * runtime's, the api's and the web's. An assertion whose subject, read with its literals blanked, names a stderr, a why or a reason is
- * counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An assertion over a page's heading, a
- * rendered line or a brief the test wrote itself is not counted for holding the word "refused" inside the sentence it expects.
+ * 65 lines in 21 files today, after the narrowing and the api's tests moved to codes. It was 1,263 lines in 244 files, as the
+ * sweep read them the day the rule was written, 801 of them in the orchestrator, which the card that moved the repository's
+ * guards took to none: what is left is the runtime's and the web's. An assertion whose subject, read with its literals blanked,
+ * names a stderr, a why or a reason is counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An
+ * assertion over a page's heading, a rendered line or a brief the test wrote itself is not counted for holding the word "refused"
+ * inside the sentence it expects.
  *
  * A floor at a bound the shipped code owns has no list here: none is left, so `test-rules.test.ts` refuses every one. A test that
  * needs a bound shorter adds a seam to the code — as `remoteOps`'s `requestMs`, `withFeedLock`'s bound and `ClaudeOptions.sayTimeoutMs`
@@ -25,24 +26,6 @@
 
 /** Each test file by its path from the repository root, and the lines of it that expect a whole sentence of what the code said. */
 export const PINNED_WORDS: Readonly<Record<string, number>> = {
-  'apps/api/src/asks/gate.test.ts': 2,
-  'apps/api/src/decide/decision.test.ts': 1,
-  'apps/api/src/factory/factories.test.ts': 1,
-  'apps/api/src/gauges/feed.test.ts': 1,
-  'apps/api/src/gauges/quota.test.ts': 1,
-  'apps/api/src/inbox/inbox.test.ts': 1,
-  'apps/api/src/inbox/queue.test.ts': 1,
-  'apps/api/src/runs/prune.test.ts': 2,
-  'apps/api/src/skills/skills.test.ts': 3,
-  'apps/api/src/step/step.test.ts': 1,
-  'apps/api/src/steps/transcript.test.ts': 6,
-  'apps/api/src/workflows/builder.test.ts': 1,
-  'apps/api/src/workflows/workflows.test.ts': 1,
-  'apps/api/test/app.test.ts': 6,
-  'apps/api/test/auto.test.ts': 1,
-  'apps/api/test/harness.test.ts': 1,
-  'apps/api/test/nemia-chat.test.ts': 1,
-  'apps/api/test/remote.test.ts': 2,
   'apps/web/test/asks.test.ts': 3,
   'apps/web/test/chat.test.ts': 3,
   'apps/web/test/components-agent.test.ts': 1,
@@ -87,45 +70,8 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * (`waits.test.ts`). The rest assert each refusal's tag, its closed `reason`, its `exitCode` or its class.
  */
 export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
-  'apps/api/src/agents/agents.test.ts': 1,
-  'apps/api/src/agents/instructions.test.ts': 1,
-  'apps/api/src/agents/try.test.ts': 6,
-  'apps/api/src/asks/accept.test.ts': 1,
-  'apps/api/src/asks/gate.test.ts': 2,
-  'apps/api/src/asks/say.test.ts': 1,
-  'apps/api/src/definitions/install.test.ts': 1,
-  'apps/api/src/factory/factories.test.ts': 1,
-  'apps/api/src/factory/instruction.test.ts': 2,
-  'apps/api/src/factory/parts/hires.test.ts': 1,
-  'apps/api/src/factory/parts/mcp-servers.test.ts': 1,
-  'apps/api/src/factory/parts/volumes.test.ts': 1,
-  'apps/api/src/factory/rules.test.ts': 2,
-  'apps/api/src/inbox/inbox.test.ts': 21,
-  'apps/api/src/inbox/queue.test.ts': 1,
-  'apps/api/src/mcp/port.test.ts': 5,
   'apps/api/src/mcp/tools.test.ts': 4,
-  'apps/api/src/objects/run-actions.test.ts': 2,
-  'apps/api/src/objects/words.test.ts': 1,
-  'apps/api/src/runs/actions.test.ts': 1,
-  'apps/api/src/runs/unreadable-try.test.ts': 2,
-  'apps/api/src/runs/unreadable.test.ts': 1,
-  'apps/api/src/skills/skills.test.ts': 1,
-  'apps/api/src/stats/stats.test.ts': 4,
-  'apps/api/src/steps/path.test.ts': 1,
-  'apps/api/src/workflows/builder.test.ts': 4,
-  'apps/api/src/workflows/workflows.test.ts': 1,
-  'apps/api/test/app.test.ts': 1,
-  'apps/api/test/auto.test.ts': 1,
-  'apps/api/test/budget.test.ts': 5,
   'apps/api/test/defect.boundary.test.ts': 1,
-  'apps/api/test/harness.test.ts': 1,
-  'apps/api/test/hold.test.ts': 1,
-  'apps/api/test/main.test.ts': 2,
-  'apps/api/test/nemia-chat.test.ts': 3,
-  'apps/api/test/nemia.test.ts': 1,
-  'apps/api/test/pause.test.ts': 1,
-  'apps/api/test/served.test.ts': 1,
-  'apps/api/test/subscriptions.test.ts': 2,
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,

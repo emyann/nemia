@@ -13,6 +13,7 @@ import { addFactory, recordText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../../app.ts';
+import type { Status } from 'objects';
 
 const notes = path.join(scratch('nemia-api-volumes-'), 'notes');
 fs.mkdirSync(notes);
@@ -39,14 +40,14 @@ async function answered<T>(res: Response | Promise<Response>, status = 200) {
   return body;
 }
 
-/** A request refused with `status`, the factory's file left as it was: its words. */
+/** A request refused with `status`, the factory's file left as it was: the Status it answered. */
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = recordText(root, RECORD) ?? '';
   const answer = await res();
-  const body = (await answer.json()) as { message: string };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
   assert.equal(recordText(root, RECORD) ?? '', before, 'a refused request leaves the factory as it was');
-  return body.message;
+  return body;
 }
 
 /** A Volume's write: the whole spec, as a person applies it, its folder and mark kept and the switches given. */

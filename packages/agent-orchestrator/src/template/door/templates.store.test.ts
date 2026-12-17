@@ -5,6 +5,7 @@
  * pipe, `test/template-tar.boundary.test.ts`'s, through the lint.
  */
 import { describe, test } from 'vitest';
+import { refusedAbout } from '../../../test/assessed.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -144,14 +145,9 @@ test("a template's name is read at its folder among the builtin templates, a pat
   const gone = path.join(dir, 'gone');
   const whole = placed('/abs/x', gone);
   assert.ok(whole._tag === 'Success' && whole.success === '/abs/x', 'a path is not looked for among the builtins');
-  for (const [builtins, tokens] of [
-    [dir, ['team', 'other', dir, './nope']],
-    [gone, ['no builtin template', './nope']],
-  ] as const) {
+  for (const builtins of [dir, gone]) {
     const refused = placed('nope', builtins);
     assert.ok(refused._tag === 'Failure', `nope is refused at ${builtins}`);
-    const err = refused.failure as { _tag: string; exitCode: number; message: string };
-    assert.deepEqual([err._tag, err.exitCode], ['NotFound', 2]);
-    for (const token of tokens) assert.ok(err.message.includes(token), `${err.message} names ${token}`);
+    assert.ok(refusedAbout('NotFound', { kind: 'Template', name: 'nope' })(refused.failure as Error));
   }
 });

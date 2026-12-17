@@ -80,7 +80,7 @@ export function SkillStats({
       </div>
       <Body size="medium" className="m-0">
         {sentence}
-        {changed}.{row.rules.length > 0 && " Skipping it skips its rules."}
+        {changed}.{row.rules.length > 0 && ' Skipping it skips its rules.'}
       </Body>
       <div className="flex flex-col gap-1">
         <Label size="small" component="h3" className="m-0 uppercase">

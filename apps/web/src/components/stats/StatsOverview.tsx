@@ -97,8 +97,7 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
         )}
         {top !== undefined && top.costUsd !== null && top.tries > 0 && (
           <Body size="small" className="m-0 text-on-surface-variant">
-            Mostly {top.step}: {top.tries} tries at {dollars(top.costUsd / top.tries)}{' '}
-            each.
+            Mostly {top.step}: {top.tries} tries at {dollars(top.costUsd / top.tries)} each.
           </Body>
         )}
         {spent === null && (

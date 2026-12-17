@@ -150,9 +150,11 @@ export function UpgradeOutcome({ upgrade, running, reload }: { upgrade: Upgrade;
               The server now runs {running}.
             </p>
             {reload && (
-              <Button variant="outlined" size="xsmall" icon={RotateCcw} title="This page is from the release before." data-upgrade-reload onPress={() => window.location.reload()}>
-                Reload
-              </Button>
+              <span title="This page is from the release before.">
+                <Button variant="outlined" size="xsmall" icon={RotateCcw} data-upgrade-reload onPress={() => window.location.reload()}>
+                  Reload
+                </Button>
+              </span>
             )}
           </div>
         )}
@@ -435,9 +437,7 @@ function ReleaseUnread({ error }: { error: unknown }) {
           <Skeleton shape="rectangle" className="h-10 w-36" />
         </Reading>
       ) : (
-        <p className="text-body-medium break-words text-on-surface-variant">
-          Release not read: {troubleOf(error).words}
-        </p>
+        <p className="text-body-medium break-words text-on-surface-variant">Release not read: {troubleOf(error).words}</p>
       )}
     </section>
   );

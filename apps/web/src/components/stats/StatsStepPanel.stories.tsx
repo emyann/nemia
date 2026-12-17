@@ -41,8 +41,8 @@ export const WithChecks: Story = {
 export const Bare: Story = {
   args: { row: { ...statsStepsWeek.steps[5], denials: [], memory: null } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('This step runs no check.')).toBeVisible();
-    await expect(within(canvasElement).getByText('Nothing was blocked this week.')).toBeVisible();
-    await expect(within(canvasElement).getByText('No try ran a session of its own.')).toBeVisible();
+    await expect(within(canvasElement).getByText('No checks')).toBeVisible();
+    await expect(within(canvasElement).getByText('Nothing blocked this week.')).toBeVisible();
+    await expect(within(canvasElement).getByText('No sessions')).toBeVisible();
   },
 };

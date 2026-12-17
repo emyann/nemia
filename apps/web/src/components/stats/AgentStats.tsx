@@ -141,9 +141,9 @@ export function AgentStats({
       <div className="flex flex-col gap-2 bg-surface-container-high p-4">
         <div className="flex flex-wrap items-center gap-3">
           <span title="Nemia proposes the narrowest permissions.">
-          <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
-            Review access
-          </CutPress>
+            <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
+              Review access
+            </CutPress>
           </span>
         </div>
       </div>

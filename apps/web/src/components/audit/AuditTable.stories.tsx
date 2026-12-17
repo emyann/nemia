@@ -102,5 +102,5 @@ export const Reading: Story = {
       <AuditReading />
     </div>
   ),
-  play: saysReading('Reading the audit log…'),
+  play: saysReading('Reading audit log…'),
 };

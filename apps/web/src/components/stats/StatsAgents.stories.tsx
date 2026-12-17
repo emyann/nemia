@@ -76,12 +76,12 @@ export const Wide: Story = {
     await step('Review access asks Nemia for the narrowest permission', async () => {
       await userEvent.click(canvas.getByRole('button', { name: 'Review access' }));
       await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-        "In the factory acme, from 2026-12-05 to 2026-12-11: Which of interviewer's blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.",
+        "In the factory acme, from 2026-12-05 to 2026-12-11: Propose the narrowest permissions for interviewer's blocked actions.",
       );
       await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveTextContent('cd apps/web');
     });
     await step('the steps that name no agent are counted in a line, not drawn', async () => {
-      await expect(canvas.getByText('5 tries of steps that name no agent are not counted here.')).toBeInTheDocument();
+      await expect(canvas.getByText('5 tries with no agent not shown.')).toBeInTheDocument();
     });
   },
 };

@@ -55,7 +55,7 @@ export function FixRun({
         </header>
         {shown !== undefined && (
           <div data-fix-code={shown} className="flex flex-col gap-1">
-            <span className="text-label-medium text-on-surface-variant">The code to type where the output says</span>
+            <span className="text-label-medium text-on-surface-variant">Code</span>
             <CopyText text={shown} label={`the code ${shown}`} large />
           </div>
         )}
@@ -66,8 +66,8 @@ export function FixRun({
         >
           {output === ''
             ? going
-              ? 'Nothing printed yet.'
-              : 'It printed nothing.'
+              ? 'No output yet.'
+              : 'No output.'
             : linkedParts(output).map((part, i) =>
                 part.kind === 'link' ? (
                   <a

@@ -3,16 +3,9 @@ import { VOLUME_WAYS, type VolumeWay } from '@/lib/volumeStep';
 
 /** Each way's title, as its tile says it. */
 const WAY_TITLES: Readonly<Record<VolumeWay, string>> = {
-  folder: 'A folder on this machine',
-  address: 'A repository by its address',
-  new: 'A new repository',
-};
-
-/** Each way's one line, saying what happens next. */
-export const VOLUME_WAY_LINES: Readonly<Record<VolumeWay, string>> = {
-  folder: 'Type its path: the folders under what you type are offered as you go.',
-  address: 'GitHub, GitLab or any git host: Nemia clones it.',
-  new: 'Give it a name: Nemia makes an empty repository for it.',
+  folder: 'This machine',
+  address: 'By address',
+  new: 'New repository',
 };
 
 /**
@@ -31,7 +24,7 @@ export function VolumeWays({ value, onChange }: { value: VolumeWay | undefined; 
       }}
     >
       {VOLUME_WAYS.map((way) => (
-        <RadioTile key={way} value={way} data-volume-way={way} title={WAY_TITLES[way]} description={VOLUME_WAY_LINES[way]} />
+        <RadioTile key={way} value={way} data-volume-way={way} title={WAY_TITLES[way]} />
       ))}
     </RadioTileGroup>
   );

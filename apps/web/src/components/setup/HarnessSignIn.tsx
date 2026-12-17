@@ -102,19 +102,19 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
     <>
       <Line>
         <a data-sign-in-link href={shown.url} target="_blank" rel="noopener noreferrer" className={`${TEXT_LINK} underline break-all`}>
-          Open {hostOf(shown.url ?? '')} to sign in
+          Open {hostOf(shown.url ?? '')}
         </a>
-        . After you approve, the page shows a code. Paste it here.
+        , approve, then paste the code.
         {shown.until && (
           <>
             {' '}
-            Waiting until <Instant at={shown.until} />.
+            Expires <Instant at={shown.until} />.
           </>
         )}
       </Line>
       <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
         <TextField
-          label="Code from the sign-in page"
+          label="Code"
           name="code"
           type="password"
           value={pasting.pasted}
@@ -139,34 +139,28 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
 function Connected({ shown, pending, onSignIn }: Place) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Line>Signed in{shown.account ? `: ${shown.account}` : ''}. Revoke the old token on your account if you had one.</Line>
+      <Line>Signed in{shown.account ? `: ${shown.account}` : ''}. </Line>
       <Press label="Sign in again" pending={pending} onPress={onSignIn} />
     </div>
   );
 }
 
-/** The harness's name as a person reads it: the first letter capital. */
-const titled = (harness: string) => harness.charAt(0).toUpperCase() + harness.slice(1);
-
-/** What the press of a place that offers or ended is named, and the words beside it. */
-const OFFERS: Record<'offer' | 'ended', (harness: string, shown: HarnessSignInShown) => { label: string; words: string }> = {
-  offer: (harness) => ({
-    label: `Sign in with ${titled(harness)}`,
-    words: `Signs this server in to your ${titled(harness)} account. You approve in your browser and paste back a short code.`,
-  }),
-  ended: (_harness, shown) => ({ label: 'Sign in again', words: shown.why ?? '' }),
+/** What the press of a place that offers or ended is named, and the words beside it: why the last one ended, where one did. */
+const OFFERS: Record<'offer' | 'ended', (shown: HarnessSignInShown) => { label: string; words: string }> = {
+  offer: () => ({ label: 'Sign in', words: '' }),
+  ended: (shown) => ({ label: 'Sign in again', words: shown.why ?? '' }),
 };
 
 /** A place with nothing under way: the press to sign in, why the last one ended where one did, and the way to revoke. */
-function Offer({ harness, shown, pending, onSignIn }: Place) {
-  const offer = OFFERS[shown.at === 'ended' ? 'ended' : 'offer'](harness, shown);
+function Offer({ shown, pending, onSignIn }: Place) {
+  const offer = OFFERS[shown.at === 'ended' ? 'ended' : 'offer'](shown);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <Press label={offer.label} pending={pending} onPress={onSignIn} />
-        <Line muted>{offer.words}</Line>
+        {offer.words && <Line muted>{offer.words}</Line>}
       </div>
-      <Line muted>Replacing a token? Revoke the old one on your account once this works.</Line>
+      <Line muted>Replacing a token? Revoke the old one once this works.</Line>
     </div>
   );
 }

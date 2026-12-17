@@ -1,2 +1,0 @@
-apps/web/src/components/welcome/AddressPick.tsx#Its clone address, https or ssh, as your git host shows it
-apps/web/src/components/welcome/AddressPick.tsx#This factory needs these in place before it clones and runs:

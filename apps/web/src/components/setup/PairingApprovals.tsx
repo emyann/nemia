@@ -41,7 +41,7 @@ function PendingPairing({ pairing, approves }: { pairing: Pairing; approves: App
           }}
         >
           <label className="flex min-w-48 flex-1 flex-col gap-1">
-            <span className="text-label-medium text-on-surface-variant">The code {pairing.client} shows</span>
+            <span className="text-label-medium text-on-surface-variant">Code</span>
             <CutField>
               <input
                 data-pairing-code
@@ -71,7 +71,7 @@ function PendingPairing({ pairing, approves }: { pairing: Pairing; approves: App
       )}
       {refused !== undefined && (
         <p role="alert" data-pairing-refused className="text-body-small break-words text-failure">
-          Not approved. The api refused it: {refused}
+          Not approved: {refused}
         </p>
       )}
     </li>
@@ -89,12 +89,12 @@ export function PairingApprovals({ pairings, ...approves }: { pairings: readonly
     <div data-pairings={waiting.length} className="flex flex-col gap-2">
       {approves.approved !== undefined && (
         <p role="status" data-pairing-approved className="text-body-medium text-on-surface-variant">
-          Approved {approves.approved}: it signs itself in within a few seconds.
+          Approved {approves.approved}. It signs in shortly.
         </p>
       )}
       {waiting.length === 0 ? (
-        <p className="text-body-medium text-on-surface-variant">
-          No client waits to pair. A laptop asks with its client's pair command, a browser with Pair this browser on its sign-in.
+        <p title="A client asks to pair from its sign-in." className="text-body-medium text-on-surface-variant">
+          No clients waiting.
         </p>
       ) : (
         <CutFrame size={12}>
@@ -112,7 +112,7 @@ export function PairingApprovals({ pairings, ...approves }: { pairings: readonly
 /** The pairings while they are read: a framed list of two, each a client's name and when it lapses, and its Approve. */
 export function PairingsReading() {
   return (
-    <Reading label="Reading the pairings…">
+    <Reading label="Reading pairings…">
       <CutFrame size={12}>
         <div className="flex flex-col divide-y divide-outline-variant px-4">
           {[0, 1].map((at) => (

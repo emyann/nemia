@@ -28,7 +28,8 @@ export function NewRepository({
     >
       <TextField
         label="Name"
-        supportingText="Lowercase letters, digits, dots, dashes and underscores, such as my-app: it is made in Nemia's store, under repositories/"
+        placeholder="my-app"
+        supportingText="Lowercase letters, digits, ., - and _."
         value={name}
         onChange={setName}
         isDisabled={pending}
@@ -40,7 +41,7 @@ export function NewRepository({
       )}
       <div>
         <CutPress type="submit" data-new-make isDisabled={!ready || pending} pending={pending}>
-          Make it
+          Make
         </CutPress>
       </div>
     </form>

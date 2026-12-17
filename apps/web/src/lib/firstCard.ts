@@ -15,7 +15,7 @@ export const FIRST_CARD_LABEL = 'onboarding=first-card';
 export const FIRST_RUN_ESTIMATE: RunCost = { ms: 20 * 60_000, dollars: 5 };
 
 /** The estimate as the cost line says it: a range, since nothing measures a small run yet and they vary widely. */
-export const ESTIMATE_WORDS = 'about 10–30 minutes and $2–8 at the harness’s API prices';
+export const ESTIMATE_WORDS = '10–30 minutes, $2–8';
 
 /** A suggested first change: its title, and the card's words it fills the field with. */
 type Suggestion = { readonly title: string; readonly body: string };
@@ -24,15 +24,15 @@ type Suggestion = { readonly title: string; readonly body: string };
 export const SUGGESTIONS: readonly Suggestion[] = [
   {
     title: 'Say what the repository is',
-    body: 'Add one line at the top of the README saying what this repository is for. Change nothing else.',
+    body: 'Add a one-line summary atop the README. Change nothing else.',
   },
   {
     title: 'Ignore editor files',
-    body: 'Add the files editors leave behind (.DS_Store, .idea/, .vscode/, *.swp) to .gitignore, creating it if there is none. Change nothing else.',
+    body: 'Add common editor files to .gitignore. Change nothing else.',
   },
   {
     title: 'Fix a typo',
-    body: 'Find one typo or unclear sentence in the README and fix it. Change nothing else.',
+    body: 'Fix one typo in the README. Change nothing else.',
   },
 ];
 

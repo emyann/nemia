@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import type { VolumeWay } from '@/lib/volumeStep';
-import { VOLUME_WAY_LINES, VolumeWays } from './VolumeWays';
+import { VolumeWays } from './VolumeWays';
+
+/** What each tile is titled. */
+const TITLES: Record<VolumeWay, string> = { folder: 'This machine', address: 'By address', new: 'New repository' };
 
 /** What a story of the tiles draws: the way chosen at first, none for none, and what is told of each choice. */
 type Args = { chosen: VolumeWay | null; onChange: (way: VolumeWay) => void };
@@ -30,13 +33,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** None chosen: three tiles in order, each with its line; the arrow keys move the choice. */
+/** None chosen: three tiles in order, each with its title; the arrow keys move the choice. */
 export const NoneChosen: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const radios = within(canvasElement).getAllByRole('radio');
     await expect(radios.map((r) => r.getAttribute('value'))).toEqual(['folder', 'address', 'new']);
     const tiles = [...canvasElement.querySelectorAll<HTMLElement>('[data-volume-way]')];
-    for (const tile of tiles) await expect(within(tile).getByText(VOLUME_WAY_LINES[tile.dataset.volumeWay as VolumeWay])).toBeVisible();
+    for (const tile of tiles) await expect(within(tile).getByText(TITLES[tile.dataset.volumeWay as VolumeWay])).toBeVisible();
     await userEvent.tab();
     await userEvent.keyboard('{ArrowDown}');
     await expect(args.onChange).toHaveBeenLastCalledWith('address');

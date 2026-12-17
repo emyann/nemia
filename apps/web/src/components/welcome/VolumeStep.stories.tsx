@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { ACME, sent, volumeStore } from '../../../.storybook/fixtures/folders';
 import { VolumeStep } from './VolumeStep';
-import { readingColumn } from '../../../.storybook/reading';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /** What a story of the step draws: the factory the path names (none at the welcome), and whether it was opened from Settings. */
 type Args = { factory?: string; again: boolean };
 
 /**
- * The welcome's volume step, "Where is the work?", its reads and writes answered by MSW from typed fixtures
+ * The welcome's volume step, "Add a folder", its reads and writes answered by MSW from typed fixtures
  * (`.storybook/fixtures/folders.ts`), each story over a store of its own, one story a state.
  */
 const meta: Meta<Args> = {
@@ -62,7 +62,7 @@ export const Choose: Story = {
     const page = await loaded(canvasElement, 'choose');
     await expect(page.querySelectorAll('[data-volume-way]')).toHaveLength(3);
     await expect(page.querySelector('[data-volume-panel]')).toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Skip, set it later' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -71,7 +71,7 @@ export const Skipped: Story = {
   parameters: { msw: volumeStore() },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement, 'choose');
-    await userEvent.click(within(page).getByRole('link', { name: 'Skip, set it later' }));
+    await userEvent.click(within(page).getByRole('link', { name: 'Skip' }));
     const ground = canvasElement.querySelector('[data-story-ground]');
     await waitFor(() => expect(ground?.getAttribute('data-at')).toBe('/'));
   },
@@ -133,7 +133,7 @@ export const MadeARepository: Story = {
     const page = await loaded(canvasElement, 'choose');
     await useFolder(page, '/home/you/code/notes', userEvent);
     await loaded(canvasElement, 'init');
-    await userEvent.click(within(page).getByRole('button', { name: 'Yes, make it one' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Make repository' }));
     await loaded(canvasElement, 'trust');
     await expect(sent.slice(before).map((s) => s.route)).toEqual([
       'POST /api/folders/repository',
@@ -153,7 +153,7 @@ export const Trusted: Story = {
     await userEvent.click(within(page).getByRole('button', { name: 'Trust' }));
     await loaded(canvasElement, 'done');
     await expect(sent[sent.length - 1]?.route).toBe(`POST /api/factories/${ACME}/trust`);
-    await expect(within(page).getByRole('link', { name: 'Next: a first run that succeeded' })).toBeVisible();
+    await expect(within(page).getByRole('link', { name: 'Next: first run' })).toBeVisible();
   },
 };
 
@@ -187,7 +187,7 @@ export const Address: Story = {
     const page = await loaded(canvasElement, 'choose');
     await choose(page, 'address', userEvent);
     await waitFor(() => expect(page.querySelector('[data-address-need="gh-sign-in"]')).not.toBeNull(), { timeout: 5000 });
-    await expect(within(page).getByRole('button', { name: 'Clone it' })).toBeDisabled();
+    await expect(within(page).getByRole('button', { name: 'Clone' })).toBeDisabled();
   },
 };
 
@@ -198,7 +198,7 @@ export const Cloned: Story = {
     const page = await loaded(canvasElement, 'choose');
     await choose(page, 'address', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Address/ }), 'git@github.com:you/acme.git');
-    await userEvent.click(within(page).getByRole('button', { name: 'Clone it' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Clone' }));
     await loaded(canvasElement, 'trust');
     await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: 'git@github.com:you/acme.git', readOnly: false }, noTrust: true });
   },
@@ -212,7 +212,7 @@ export const NewMade: Story = {
     const page = await loaded(canvasElement, 'choose');
     await choose(page, 'new', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make it' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Make' }));
     await loaded(canvasElement, 'trust');
     await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/repositories', `PUT /api/namespaces/${ACME}/volumes/my-app`]);
   },
@@ -234,6 +234,9 @@ export const AgainFromSettings: Story = {
     const page = await loaded(canvasElement, 'choose');
     await choose(page, 'folder', userEvent);
     await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
-    await expect(within(page).getByRole('link', { name: 'Skip, set it later' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...Choose, decorators: [narrowColumn] };

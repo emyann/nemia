@@ -36,7 +36,7 @@ export const Offered: Story = {
     await expect(within(offer).getByText(SDLC.spec.description!)).toBeVisible();
     await expect(form.getByText(SDLC.status.workflows.join(', '))).toBeVisible();
     await expect(form.getByText(SDLC.status.agents.join(', '))).toBeVisible();
-    await expect(form.getByRole('button', { name: 'Make the factory' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Make factory' })).toBeDisabled();
   },
 };
 
@@ -49,7 +49,7 @@ export const Made: Story = {
     const form = within(canvasElement);
     sent.length = 0;
     await userEvent.type(form.getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(form.getByRole('button', { name: 'Make the factory' }));
+    await userEvent.click(form.getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app'), { timeout: 5000 });
     await expect(sent).toEqual([{ route: 'POST /api/factories', body: { name: 'my-app', template: { name: 'sdlc' } } }]);
   },
@@ -61,10 +61,10 @@ export const Refused: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(form.getByRole('button', { name: 'Make the factory' }));
+    await userEvent.click(form.getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-factory-refused]')).toHaveTextContent(TAKEN), { timeout: 5000 });
     await expect(canvasElement.querySelector('[data-factory-refused]')).toHaveAttribute('role', 'alert');
-    await expect(form.getByRole('button', { name: 'Make the factory' })).toBeEnabled();
+    await expect(form.getByRole('button', { name: 'Make factory' })).toBeEnabled();
     await expect(args.onMade).not.toHaveBeenCalled();
   },
 };
@@ -103,7 +103,7 @@ export const Filled: Story = {
     await userEvent.click(form.getByRole('button', { name: 'More parameters' }));
     await userEvent.click(form.getByRole('switch', { name: /landingWaitsOnCi/ }));
     await userEvent.type(form.getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(form.getByRole('button', { name: 'Make the factory' }));
+    await userEvent.click(form.getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app'), { timeout: 5000 });
     await expect(sent).toEqual([
       {

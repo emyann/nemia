@@ -64,7 +64,7 @@ export function FolderPick({
           listed.error !== null && listed.error !== undefined
             ? `No help here: ${troubleOf(listed.error).words}`
             : read?.more
-              ? 'More folders than shown: type more of the name.'
+              ? 'More than shown. Type more.'
               : 'Its whole path, from /.'
         }
         items={offered}
@@ -119,17 +119,15 @@ export function InitOffer({
   return (
     <section data-init-offer={declined ? 'declined' : 'offered'} aria-label="Make it a repository" className="flex flex-col gap-3">
       <p className="m-0 text-body-large text-on-surface">
-        <span className="font-mono break-all">{path}</span> is not a git repository yet.
+        <span className="font-mono break-all">{path}</span> is not a git repository.
       </p>
       {declined ? (
         <p data-init-declined className="m-0 text-body-medium text-on-surface-variant">
-          Runs work in a git repository, each on a branch of its own, so this folder is not added as it is. Make it one, or choose another
-          folder.
+          Not added: runs need a git repository.
         </p>
       ) : (
         <p className="m-0 text-body-medium text-on-surface-variant">
-          Runs work in a git repository. Make it one? Nemia runs <code className="font-mono">git init</code> there and makes one empty first
-          commit: none of your files is committed, and runs see them once you commit them.
+          <code className="font-mono">git init</code> adds one empty commit; your files stay uncommitted.
         </p>
       )}
       {refused !== undefined && (
@@ -139,7 +137,7 @@ export function InitOffer({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <CutPress data-init-yes onPress={onYes} isDisabled={pending} pending={pending}>
-          {declined ? 'Make it a repository' : 'Yes, make it one'}
+          Make repository
         </CutPress>
         {!declined && (
           <Button variant="outlined" data-init-no onPress={onNo} isDisabled={pending}>
@@ -147,7 +145,7 @@ export function InitOffer({
           </Button>
         )}
         <Button variant="outlined" data-init-another onPress={onAnother} isDisabled={pending}>
-          Choose another folder
+          Other folder
         </Button>
       </div>
     </section>

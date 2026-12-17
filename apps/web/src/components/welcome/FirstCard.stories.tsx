@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { filed, firstCardStore, STARTED_RUN } from '../../../.storybook/fixtures/firstCard';
 import { FirstCard } from './FirstCard';
-import { readingColumn } from '../../../.storybook/reading';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /**
  * The welcome's first card, "What first?", its reads and writes answered by MSW from typed fixtures (`.storybook/fixtures/firstCard.ts`),
@@ -108,3 +108,6 @@ export const Refused: Story = {
     await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...Estimate, decorators: [narrowColumn] };

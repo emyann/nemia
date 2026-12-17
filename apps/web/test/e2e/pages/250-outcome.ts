@@ -382,13 +382,18 @@ export default {
       await photographInspector(page, quiet, 'quiet');
 
       const odd = await outputOf(page, 'odd');
-      await expectVisible(
-        odd.locator('section[data-field="matrix"][data-widget="json"] pre'),
-        'an array of arrays is shown as the JSON it came as, under its name',
+      const oddGave = odd.locator('[data-part-gave]');
+      await readCloseout(oddGave, 'matrix', (read) =>
+        expectVisible(
+          read.locator('section[data-field="matrix"][data-widget="json"] pre'),
+          'an array of arrays is shown as the JSON it came as, under its name',
+        ),
       );
-      await expectVisible(
-        odd.locator('section[data-field="weights"]', { hasText: '0.7' }),
-        'and an object is drawn under its name, every value of it read',
+      await readCloseout(oddGave, 'weights', (read) =>
+        expectVisible(
+          read.locator('section[data-field="weights"]', { hasText: '0.7' }),
+          'and an object is drawn under its name, every value of it read',
+        ),
       );
       await photographInspector(page, odd, 'odd');
 

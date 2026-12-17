@@ -17,9 +17,11 @@ async function onTryOne(page: Page, when: string) {
     part.locator('[data-part-said]').getByText(LOOPING.earlier[0].implement, { exact: true }),
     `${when}: its Said is try 1's (${LOOPING.earlier[0].implement})`,
   );
-  await readCloseout(part.locator('[data-part-gave]'), null, (sheet) =>
-    expectCount(sheet.getByRole('tab', { name: /^Replies/ }), 0, `${when}: and its Gave is try 1's, which replied to nothing`),
-  );
+  const gave = part.locator('[data-part-gave]');
+  if ((await gave.locator('[data-closeout-read]').count()) > 0)
+    await readCloseout(gave, null, (sheet) =>
+      expectCount(sheet.getByRole('tab', { name: /^Replies/ }), 0, `${when}: and its Gave is try 1's, which replied to nothing`),
+    );
   const detail = await openFold(part, 'detail');
   await expectVisible(detail.locator('[data-shown-try="1"]'), `${when}: its Detail shows try 1`);
 

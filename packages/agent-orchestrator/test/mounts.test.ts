@@ -364,8 +364,14 @@ describe('where a run mounts less: the default factory and a factory of one repo
   });
 });
 
-/** The refusal of a mount nothing can carry: its one cause, `FieldValueInvalid`, on no field. */
-const INVALID = { reason: 'FieldValueInvalid', field: undefined };
+/** The refusal of a mount the harness cannot hold, or no rule can name: its one cause, `FieldValueNotSupported`, on no field. */
+const UNSUPPORTED = { reason: 'FieldValueNotSupported', field: undefined };
+
+/** The refusals of a step's `writable:`, each its one cause on that field: no folder has the name, two do, none is a directory, or no factory. */
+const WRITABLE_NOT_FOUND = { reason: 'FieldValueNotFound', field: 'writable' };
+const WRITABLE_TWICE = { reason: 'FieldValueDuplicate', field: 'writable' };
+const WRITABLE_NO_DIRECTORY = { reason: 'FieldValueInvalid', field: 'writable' };
+const WRITABLE_NO_FACTORY = { reason: 'FieldValueNotSupported', field: 'writable' };
 
 /** That `opts` is refused as `Invalid`, exit 2, with no run written: the first cause's reason, and its field. */
 const refused = async (opts: Parameters<typeof startRun>[0]) => {
@@ -408,7 +414,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
   test("a harness that cannot hold the factory's read-only mounts, in the runtime's words; with nothing to mount, the same step starts", async () => {
     const { repos, team } = fresh();
     const dir = coded(team, 'trio', 'permissionMode: bypassPermissions\n');
-    assert.deepEqual(await refused({ ...at(dir, repos[0], 'trio') }), INVALID);
+    assert.deepEqual(await refused({ ...at(dir, repos[0], 'trio') }), UNSUPPORTED);
     addFactoryAt(ROOT, { name: 'solo', volumes: [`${repos[0]}:rw`] });
     attachWorkflowAt(ROOT, { factory: 'solo', workflow: 'coded' });
     hireAgentAt(ROOT, { factory: 'solo', agent: 'coder', step: 'coded/code' });
@@ -434,12 +440,12 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     const { plain } = fresh();
     const [own, spaced] = [aRepo(), aRepo('First (Last)-')];
     factoryOf('spaced', [own, spaced]);
-    assert.deepEqual(await refused(at(plain, own, 'spaced')), INVALID);
+    assert.deepEqual(await refused(at(plain, own, 'spaced')), UNSUPPORTED);
   });
   test('REFUSED: a `writable:` name no folder of the factory has, naming the step, its line, the folders and the fix', async () => {
     const { repos, plain } = fresh();
     writing(plain, 'nope');
-    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), INVALID);
+    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), WRITABLE_NOT_FOUND);
   });
   test('REFUSED: a `writable:` name two folders of the factory share, naming both', async () => {
     const { plain } = fresh();
@@ -452,30 +458,30 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     });
     factoryOf('twins', [own, one, two]);
     writing(plain, 'web');
-    assert.deepEqual(await refused(at(plain, own, 'twins')), INVALID);
+    assert.deepEqual(await refused(at(plain, own, 'twins')), WRITABLE_TWICE);
   });
   test('REFUSED: a `writable:` folder that is no directory at start', async () => {
     const { repos, plain } = fresh();
     writing(plain, path.basename(repos[2]));
     fs.rmSync(repos[2], { recursive: true });
-    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), INVALID);
+    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), WRITABLE_NO_DIRECTORY);
   });
   test('REFUSED: a `writable:` in a run started in no factory', async () => {
     const { repos, plain } = fresh();
     writing(plain, path.basename(repos[1]));
-    assert.deepEqual(await refused(at(plain, repos[0])), INVALID);
+    assert.deepEqual(await refused(at(plain, repos[0])), WRITABLE_NO_FACTORY);
   });
   test("REFUSED: a read-only folder no rule can name, beside a step's `writable:` one, is said as the read-only mount it is", async () => {
     const { plain } = fresh();
     const [own, spaced, web] = [aRepo(), aRepo('First (Last)-'), aRepo()];
     factoryOf('spaced-web', [own, spaced, web]);
     writing(plain, path.basename(web));
-    assert.deepEqual(await refused(at(plain, own, 'spaced-web')), INVALID);
+    assert.deepEqual(await refused(at(plain, own, 'spaced-web')), UNSUPPORTED);
   });
   test("REFUSED: a `writable:` folder on a harness that cannot hold a writable mount, quoted by its line, with the factory's fix", async () => {
     const { repos, team } = fresh();
     const dir = coded(team, 'trio', '', `writable: ${path.basename(repos[1])}\n`);
-    assert.deepEqual(await refused(at(dir, repos[0], 'trio')), INVALID);
+    assert.deepEqual(await refused(at(dir, repos[0], 'trio')), UNSUPPORTED);
   });
   test("a `writable:` that names the run's own repository mounts nothing more: that folder is its workspace", async () => {
     const { repos, plain } = fresh();

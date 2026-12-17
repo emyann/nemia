@@ -137,15 +137,15 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
   });
   test('a symbolic link, a hard link, a device, a pax header and a GNU long name are each refused by type', () => {
     for (const type of ['2', '1', '3', '6', 'x', 'g', 'L', 'K'])
-      assert.deepEqual(refusal([MANIFEST, { name: 't/odd', type }]), [{ reason: 'FieldValueInvalid', field: 'files[t/odd]' }], type);
+      assert.deepEqual(refusal([MANIFEST, { name: 't/odd', type }]), [{ reason: 'FieldValueNotSupported', field: 'files[t/odd]' }], type);
   });
   test('a path given twice, and a file another entry stands under, are refused by name', () => {
-    assert.deepEqual(refusal([MANIFEST, MANIFEST]), [{ reason: 'FieldValueInvalid', field: 'files[t/nemia.yaml]' }]);
+    assert.deepEqual(refusal([MANIFEST, MANIFEST]), [{ reason: 'FieldValueDuplicate', field: 'files[t/nemia.yaml]' }]);
     assert.deepEqual(refusal([MANIFEST, { name: 't/a', body: 'x' }, { name: 't/a/b', body: 'y' }]), [
       { reason: 'FieldValueInvalid', field: 'files[t/a]' },
     ]);
     assert.deepEqual(refusal([MANIFEST, { name: 't/a/', type: '5' }, { name: 't/a', body: 'x' }]), [
-      { reason: 'FieldValueInvalid', field: 'files[t/a]' },
+      { reason: 'FieldValueDuplicate', field: 'files[t/a]' },
     ]);
   });
   test('a bad checksum, a body cut short and bytes that are no gzip are refused', () => {

@@ -443,7 +443,7 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     const world: World = { lease: lease(OLD), unitPid: null };
     world.onSignal = () => (world.lease = lease(OLD, 'stopped'));
     const { host, events } = hostOf(world);
-    await assert.rejects(install({ takeOver: String(OLD) }, { ...host, waitMs: 30 }), refusedWith('Conflict', 'NotTicking'));
+    await assert.rejects(install({ takeOver: String(OLD) }, { ...host, waitMs: 30 }), refusedWith('Conflict', 'ServiceFailed'));
     assert.ok(readPause(ROOT) !== null);
     assert.ok(events.includes('systemctl --user start nemia.service') && !events.includes('resume'), events.join('\n'));
   });

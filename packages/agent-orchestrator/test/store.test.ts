@@ -680,7 +680,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   const late = await refusal(runWith(b.e, roundRun(run.id)));
   assert.deepEqual(
     late,
-    { reason: 'NotWaiting', field: 'steps[review]' },
+    { reason: 'HandedOn', field: 'steps[review]' },
     'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back',
   );
 
@@ -696,7 +696,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
     'which is the standing a round is filed from',
   );
   const anyway = await refusal(runWith(b.e, roundRun(run.id)));
-  assert.deepEqual(anyway, { reason: 'NotWaiting', field: 'steps[review]' });
+  assert.deepEqual(anyway, { reason: 'HandedOn', field: 'steps[docs]' });
   assert.deepEqual(roundAsksOf(run.id), [], 'and no ask is written');
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).looped, [], 'nor does a pass go round of its own accord');
 });

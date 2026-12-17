@@ -311,7 +311,7 @@ describe(
         ] as const)
           await assert.rejects(
             stage.runWith(e, retryRun(id, 'ask', asked)),
-            refusedFor('Conflict', 'FieldValueInvalid', {
+            refusedFor('Conflict', 'FieldValueNotSupported', {
               kind: 'Run',
               name: id,
               field: flag === '--model haiku' ? 'payload.model' : 'payload.budget',

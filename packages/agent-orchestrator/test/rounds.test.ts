@@ -532,11 +532,11 @@ describe('REFUSED: `nemia retry --round` and `nemia approve`, and their former s
     test(`nemia ${argv.join(' ')}`, async () => {
       await assert.rejects(stage.main(argv), refusedFor(tag, reason, { field }));
     });
-  refused(['retry', 'no-such-run', 'review', 'again', '--round'], 'Invalid', 'FieldValueInvalid');
+  refused(['retry', 'no-such-run', 'review', 'again', '--round'], 'Invalid', 'FieldValueNotSupported');
   refused(['retry', 'no-such-run', '--round', '--budget', 'lots'], 'Invalid', 'FieldValueInvalid');
   refused(['approve', 'no-such-run', 'review', '--message', ' '], 'Invalid', undefined);
   refused(['approve', 'no-such-run', 'review'], 'NotFound', undefined);
-  refused(['round', 'no-such-run', 'review', 'again'], 'Invalid', 'FieldValueInvalid');
+  refused(['round', 'no-such-run', 'review', 'again'], 'Invalid', 'FieldValueNotSupported');
   refused(['accept', 'no-such-run', 'review', '--message', ' '], 'Invalid', undefined);
   test('a cancelled run: a round would never be honoured, and no ask is written', async () => {
     const id = await startedLoop(looped('rounds: 1\n'));

@@ -26,10 +26,11 @@ import type { Forgot } from '../src/run.ts';
 /** What the api refuses a removal that removed nothing with (`forgetRefusal`): its class, its first cause's reason and the run it names. */
 const refusedWith = (f: Forgot) => {
   const refusal = forgetRefusal(f);
-  return [refusal?._tag, refusal?.details?.causes?.[0]?.reason, refusal?.details?.name] satisfies [
+  return [refusal?._tag, refusal?.details?.causes?.[0]?.reason, refusal?.details?.name, refusal?.details?.users] satisfies [
     string | undefined,
     string | undefined,
     string | undefined,
+    readonly string[] | undefined,
   ];
 };
 
@@ -269,7 +270,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   fs.mkdirSync(odd);
   fs.writeFileSync(path.join(odd, 'mine.txt'), 'mine\n');
   const f = await runWith(b.e, forgetRun(stray.run.id));
-  assert.deepEqual(refusedWith(f), ['Conflict', 'InUse', stray.run.id]);
+  assert.deepEqual(refusedWith(f), ['Conflict', 'InUse', stray.run.id, []]);
   assert.ok(
     fs.existsSync(path.join(odd, 'mine.txt')) && runText(ROOT, stray.run.id) !== undefined,
     "something in the run's directory that git does not list is never deleted behind git's back",
@@ -296,7 +297,7 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   );
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id]);
+  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id, []]);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
   assert.ok(worktreesOf(repo).includes(p.wt) && runText(ROOT, p.run.id) !== undefined);
 
@@ -327,7 +328,7 @@ test('REFUSED at shipped defaults: a worktree on no branch — its session stopp
   const sha = gitIn(p.wt, 'rev-parse', 'HEAD');
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id]);
+  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id, []]);
   assert.ok(worktreesOf(repo).includes(p.wt) && gitIn(p.wt, 'rev-parse', 'HEAD') === sha, 'the worktree, and its commit, where they were');
 
   gitIn(p.wt, 'checkout', '-q', '--detach', p.branch);

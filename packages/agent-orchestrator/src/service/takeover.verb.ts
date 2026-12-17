@@ -157,7 +157,7 @@ const leaseUntil = (
   ms: number,
   done: (lease: DaemonStanding) => boolean,
   refusal: () => string,
-  reason: 'StoreHeld' | 'NotTicking',
+  reason: () => 'StoreHeld' | 'NotTicking' | 'ServiceFailed',
 ) =>
   Effect.repeat(
     Effect.sync(() => host.lease()),
@@ -165,7 +165,7 @@ const leaseUntil = (
   ).pipe(
     Effect.timeoutOrElse({
       duration: ms,
-      orElse: () => Effect.suspend(() => Effect.fail(new Conflict({ message: refusal(), details: { causes: [{ reason }] } }))),
+      orElse: () => Effect.suspend(() => Effect.fail(new Conflict({ message: refusal(), details: { causes: [{ reason: reason() }] } }))),
     }),
   );
 
@@ -280,7 +280,7 @@ export const startedPassed = (host: TakeoverHost, service: Started, by: string, 
       host.waitMs,
       (lease) => lease.kind === 'ticking' && lease.file.pid !== old,
       () => notTickingWords(service, by, old, left),
-      'NotTicking',
+      () => (['other', 'unknown'].includes(unitRunning(service.stateNow(), old)) ? 'NotTicking' : 'ServiceFailed'),
     );
     return ticking.kind === 'ticking' ? yield* firstPassed(ticking.file.pid, host, service, by, left) : null;
   });
@@ -330,7 +330,7 @@ export const takeOver = Effect.fn('takeOver')(function* (pid: number, host: Take
     (lease) => lease.kind === 'stopped' || lease.kind === 'gone' || (lease.kind === 'ticking' && lease.file.pid !== pid),
     () =>
       `${by}: pid ${pid} was sent SIGTERM and still holds the store: check it with ps -p ${pid}, stop it, and ${by === INSTALL_BY ? 'install' : 'run it'} again; ${left}.`,
-    'StoreHeld',
+    () => 'StoreHeld',
   );
   return { pid: yield* startedPassed(host, service, by, pid, left), paused: !own };
 }, Effect.scoped);

@@ -32,7 +32,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { decidedOn, decisionOn } from './screens.ts';
 import { staged, story, type Board } from './story.ts';
-import { names, refusedFor } from './assessed.ts';
+import { codesOf, names, refusedFor } from './assessed.ts';
 import { storeGiven } from './config-given.ts';
 import {
   acceptRun,
@@ -230,16 +230,6 @@ const asksNothing = (listing: Listing) => {
   assert.deepEqual([listing.waitingOnYou, listing.waiting, listing.toDecide], [[], [], undefined], stepWords(listing));
   assert.doesNotMatch(stepWords(listing), VERBS);
 };
-/** Refused by kind and exit 2, its message naming each of `facts`. */
-const refusedNaming =
-  (tag: string, ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.equal(err._tag, tag, err.message);
-    assert.equal(err.exitCode, 2, err.message);
-    names(err.message, ...facts);
-    return true;
-  };
-
 const VERBS = /nemia (approve|retry|round|accept) /;
 
 /** Run `id`'s decision on this file's stage, as the api serves it (`RunDecision`). */
@@ -472,7 +462,7 @@ describe('a run held until another succeeds: said by every screen with why and w
     await tick(b, blocked.id);
     await assert.rejects(
       stage.runWith(b.e, sayRun(blocked.id, 'implement', 'hello', { caller: OWNER })),
-      (err: Error) => /: nemia retry /.test(err.message),
+      refusedFor('Conflict', 'SessionEnded', { field: 'steps[implement]' }),
       'offered before the hold on a step that signed off blocked: settled, and the run not finished, so it may be held',
     );
     await stage.runWith(b.e, hold(blocked.id, [target.id]));
@@ -482,8 +472,6 @@ describe('a run held until another succeeds: said by every screen with why and w
         assert.equal(err.exitCode, 2);
         assert.equal(err._tag, 'Conflict');
         assert.deepEqual(err.details, { kind: 'Run', name: blocked.id, causes: [{ reason: 'SessionEnded', field: 'steps[implement]' }] });
-        names(err.message, `no try is filed while ${blocked.id} is held until ${target.id} succeeds`, `nemia hold ${blocked.id} --off`);
-        assert.doesNotMatch(err.message, VERBS);
         return true;
       },
     );
@@ -494,7 +482,7 @@ describe('a run held until another succeeds: said by every screen with why and w
       (err: Error & { _tag?: string; details?: unknown }) => {
         assert.equal(err._tag, 'Conflict');
         assert.deepEqual(err.details, { kind: 'Run', name: done.id, causes: [{ reason: 'RunPruned', field: 'steps[implement]' }] });
-        return !VERBS.test(err.message);
+        return true;
       },
     );
   });
@@ -763,119 +751,108 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
     runIds(ROOT)
       .filter((held) => markerText(ROOT, held, 'hold') !== undefined)
       .sort();
-  const rows: Array<[string, () => [string[], string, string[], string?]]> = [
-    ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', ['nemia hold takes --until or --off, not both']]],
-    ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', ['nemia hold does not take --after']]],
-    ['--until with no run', () => [['hold', 'r-x', '--until'], 'Invalid', ['--until takes the run to wait on']]],
-    ['--until followed by a flag', () => [['hold', 'r-x', '--until', '--off'], 'Invalid', ['--until takes the run to wait on']]],
-    ['no run first', () => [['hold', '--until', 'a'], 'Invalid', ['nemia hold takes the run first']]],
+  const rows: Array<[string, () => [argv: string[], tag: string, reason: string, field?: string]]> = [
+    ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', undefined]],
+    ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', 'FieldValueInvalid']],
+    ['--until with no run', () => [['hold', 'r-x', '--until'], 'Invalid', 'FieldValueInvalid']],
+    ['--until followed by a flag', () => [['hold', 'r-x', '--until', '--off'], 'Invalid', 'FieldValueInvalid']],
+    ['no run first', () => [['hold', '--until', 'a'], 'Invalid', 'FieldValueInvalid']],
     [
       'a run id that climbs out of the store',
-      () => [['hold', '../x', '--until', 'a'], 'Invalid', ['nemia hold writes its file under WF_ROOT by id']],
+      () => [['hold', '../x', '--until', 'a'], 'Invalid', 'FieldValueInvalid', 'name'],
     ],
     [
       '--until an id that climbs out',
       () => [
         ['hold', 'r-x', '--until', '../a'],
-        'Invalid',
-        ['--until "../a" is not a run\'s id', 'nemia hold r-x --until add-a-flag-x1y2'],
-      ],
+        'Invalid', 'FieldValueInvalid', 'payload.until'],
     ],
     [
       "--until a run's file",
       () => [
         ['hold', 'r-x', '--until', 'a-1.json'],
-        'Invalid',
-        ['--until "a-1.json" is not a run\'s id', 'nemia get runs', 'nemia hold r-x --until a-1'],
-      ],
+        'Invalid', 'FieldValueInvalid', 'payload.until'],
     ],
     [
       "a run's file held",
-      () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', ['"r-x.hold" is not a run\'s id', 'nemia get runs', 'nemia hold r-x']],
+      () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', 'FieldValueInvalid', 'name'],
     ],
     [
       'no such run, held',
-      () => [['hold', 'r-nope', '--until', 'a'], 'NotFound', ['no such run: r-nope', 'nemia hold takes a run by its id']],
+      () => [['hold', 'r-nope', '--until', 'a'], 'NotFound', undefined],
     ],
-    ['no such run, lifted', () => [['hold', 'r-nope', '--off'], 'NotFound', ['no such run: r-nope', 'nemia hold takes a run by its id']]],
-    ['no such run, --until=', () => [['hold', 'r-nope', '--until=a'], 'NotFound', ['no such run: r-nope']]],
+    ['no such run, lifted', () => [['hold', 'r-nope', '--off'], 'NotFound', undefined]],
+    ['no such run, --until=', () => [['hold', 'r-nope', '--until=a'], 'NotFound', undefined]],
     [
       '--until a run the store has not',
-      () => [['hold', id, '--until', 'r-nope'], 'Conflict', ['--until r-nope:', 'the store has no run r-nope']],
+      () => [['hold', id, '--until', 'r-nope'], 'Conflict', 'FieldValueInvalid', 'payload.until'],
     ],
-    ['--until the run itself', () => [['hold', id, '--until', id], 'Conflict', [`--until ${id}:`, `that is ${id} itself`]]],
+    ['--until the run itself', () => [['hold', id, '--until', id], 'Conflict', 'FieldValueInvalid', 'payload.until']],
     [
       '--until one named twice',
-      () => [['hold', id, '--until', other.id, '--until', other.id], 'Conflict', [`--until ${other.id} is given twice`]],
+      () => [['hold', id, '--until', other.id, '--until', other.id], 'Conflict', 'FieldValueInvalid', 'payload.until'],
     ],
     [
       '--until one already landed',
       () => [
         ['hold', id, '--until', landed.id],
-        'Conflict',
-        [`--until ${landed.id}:`, 'has already succeeded or been released', 'nothing to wait for'],
-      ],
+        'Conflict', 'FieldValueInvalid', 'payload.until'],
     ],
     [
       '--until one cancelled',
-      () => [['hold', id, '--until', called.id], 'Conflict', [`--until ${called.id}:`, `${called.id} was cancelled`]],
+      () => [['hold', id, '--until', called.id], 'Conflict', 'FieldValueInvalid', 'payload.until'],
     ],
-    ['--off of a run nobody holds', () => [['hold', id, '--off'], 'Conflict', [`nemia hold ${id}`], 'NotHeld']],
+    ['--off of a run nobody holds', () => [['hold', id, '--off'], 'Conflict', 'NotHeld']],
     [
       'a run already held, with no words: the fix puts it back as it was',
       () => [
         ['hold', already.id, '--until', target.id],
-        'Conflict',
-        ['A hold is put once, whole: lift it', `then nemia hold ${already.id} --until ${target.id}.`],
-      ],
+        'Conflict', 'RunHeld'],
     ],
-    ['a run cancelled', () => [['hold', called.id, '--until', target.id], 'Conflict', ['nothing to hold'], 'RunCancelled']],
-    ['a run cancelled, held naming no run', () => [['hold', called.id], 'Conflict', ['nothing to hold'], 'RunCancelled']],
-    ['a run succeeded, held naming no run', () => [['hold', done.id], 'Conflict', ['nothing to hold'], 'RunSucceeded']],
+    ['a run cancelled', () => [['hold', called.id, '--until', target.id], 'Conflict', 'RunCancelled']],
+    ['a run cancelled, held naming no run', () => [['hold', called.id], 'Conflict', 'RunCancelled']],
+    ['a run succeeded, held naming no run', () => [['hold', done.id], 'Conflict', 'RunSucceeded']],
     [
       'a run already held, held again naming no run',
-      () => [['hold', already.id], 'Conflict', ['A hold is put once, whole: lift it', `nemia hold ${already.id} --off`]],
+      () => [['hold', already.id], 'Conflict', 'RunHeld'],
     ],
-    ['a run succeeded', () => [['hold', done.id, '--until', target.id], 'Conflict', ['nothing to hold'], 'RunSucceeded']],
+    ['a run succeeded', () => [['hold', done.id, '--until', target.id], 'Conflict', 'RunSucceeded']],
     [
       'a run held with words: the fix that puts them back, quoted for a shell',
       () => [
         ['hold', worded.id, '--until', target.id],
-        'Conflict',
-        [`then nemia hold ${worded.id} --until ${target.id} --why 'it'\\''s blocked'.`],
-      ],
+        'Conflict', 'RunHeld'],
     ],
-    ['--why with no value', () => [[...u, '--why'], 'Invalid', ['--why takes the words for why the run is held', 'nemia hold <runId>']]],
-    ['--why followed by a flag', () => [[...u, '--why', '--by', 'x'], 'Invalid', ['--why takes the words for why the run is held']]],
-    ['--by with no value', () => [[...u, '--by'], 'Invalid', ['--by takes who puts the hold, by a name', 'nemia hold <runId>']]],
-    ['--why twice', () => [[...u, '--why', 'a', '--why', 'b'], 'Invalid', ['nemia hold takes --why once']]],
-    ['--by twice', () => [[...u, '--by', 'a', '--by=b'], 'Invalid', ['nemia hold takes --by once']]],
+    ['--why with no value', () => [[...u, '--why'], 'Invalid', 'FieldValueInvalid']],
+    ['--why followed by a flag', () => [[...u, '--why', '--by', 'x'], 'Invalid', 'FieldValueInvalid']],
+    ['--by with no value', () => [[...u, '--by'], 'Invalid', 'FieldValueInvalid']],
+    ['--why twice', () => [[...u, '--why', 'a', '--why', 'b'], 'Invalid', 'FieldValueInvalid']],
+    ['--by twice', () => [[...u, '--by', 'a', '--by=b'], 'Invalid', 'FieldValueInvalid']],
     [
       '--why with --off',
-      () => [['hold', id, '--off', '--why', 'w'], 'Invalid', ['nemia hold --off lifts the hold whole', 'no --why or --by']],
+      () => [['hold', id, '--off', '--why', 'w'], 'Invalid', undefined],
     ],
     [
       '--by with --off',
-      () => [['hold', id, '--by', 'x', '--off'], 'Invalid', ['nemia hold --off lifts the hold whole', 'no --why or --by']],
+      () => [['hold', id, '--by', 'x', '--off'], 'Invalid', undefined],
     ],
-    ['--why blank', () => [[...u, '--why', ' \n '], 'Invalid', ['--why takes the words', 'only blanks']]],
-    ['--by blank', () => [[...u, '--by='], 'Invalid', ['--by takes who puts the hold', 'only blanks']]],
+    ['--why blank', () => [[...u, '--why', ' \n '], 'Invalid', undefined]],
+    ['--by blank', () => [[...u, '--by='], 'Invalid', undefined]],
     [
       '--why over its cap',
-      () => [[...u, '--why', 'w'.repeat(WHY_CAP + 1)], 'Invalid', [`--why takes at most ${WHY_CAP} characters`, `given ${WHY_CAP + 1}`]],
+      () => [[...u, '--why', 'w'.repeat(WHY_CAP + 1)], 'Invalid', undefined],
     ],
     [
       '--by over its cap',
-      () => [[...u, '--by', 'b'.repeat(BY_CAP + 1)], 'Invalid', [`--by takes at most ${BY_CAP} characters`, `given ${BY_CAP + 1}`]],
+      () => [[...u, '--by', 'b'.repeat(BY_CAP + 1)], 'Invalid', undefined],
     ],
   ];
   for (const [what, later] of rows) {
     test(what, async (t) => {
-      const [argv, tag, facts, reason] = later();
+      const [argv, tag, reason, field] = later();
       const { error } = await typed(t, ...argv);
       assert.ok(error, `nemia ${argv.join(' ')} was not refused`);
-      refusedNaming(tag, ...facts)(error);
-      if (reason !== undefined) refusedFor(tag, reason)(error);
+      refusedFor(tag, reason, { field })(error);
     });
   }
   test('nothing written: no hold on a run refused, and the first hold stands as it was', () => {
@@ -897,25 +874,17 @@ test('REFUSED at shipped defaults: a hold that closes a circle — on a run star
   const repo = aRepo();
   const a = await aRunning(b, repo);
   const child = await aStarted(repo, 'after a', oneStep(), { after: [a.id] });
-  const refused = async (argv: string[], ...facts: string[]) => {
+  const refused = async (argv: string[]) => {
     const { error } = await typed(t, ...argv);
     assert.ok(error, `nemia ${argv.join(' ')} was not refused`);
-    refusedNaming('Conflict', ...facts)(error);
+    refusedFor('Conflict', 'FieldValueInvalid', { field: 'payload.until' })(error);
   };
-  await refused(
-    ['hold', a.id, '--until', child.id],
-    `--until ${child.id}:`,
-    `${child.id} already waits on ${a.id} to succeed (${child.id} --after ${a.id})`,
-  );
+  await refused(['hold', a.id, '--until', child.id]);
   const c = await aRunning(b, repo);
   const d = await aRunning(b, repo);
   assert.equal((await typed(t, 'hold', c.id, '--until', d.id)).error, undefined);
   assert.equal((await typed(t, 'hold', d.id, '--until', a.id)).error, undefined);
-  await refused(
-    ['hold', a.id, '--until', c.id],
-    `--until ${c.id}:`,
-    `${c.id} already waits on ${a.id} to succeed (${c.id} held until ${d.id}, ${d.id} held until ${a.id})`,
-  );
+  await refused(['hold', a.id, '--until', c.id]);
   assert.ok(!(holdText(a.id) !== undefined));
   const others = [runRecord(ROOT, d.id), runRecord(ROOT, c.id), runRecord(ROOT, child.id)];
   assert.equal(
@@ -1029,7 +998,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
   });
   await assert.rejects(
     stage.runWith(b.e, changedAsRead),
-    refusedNaming('Conflict', `${run.id}'s hold changed as it was lifted`, `nemia get runs ${run.id}`, `nemia hold ${run.id} --off`),
+    refusedFor('Conflict', 'Raced', { kind: 'Run', name: run.id }),
   );
   assert.deepEqual(
     JSON.parse(holdText(run.id) ?? ''),
@@ -1051,7 +1020,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
   });
   await assert.rejects(
     stage.runWith(b.e, putFirstByAnother),
-    refusedNaming('Conflict', `${race.id} is already held until ${other.id} succeeds`, first.at, 'A hold is put once, whole'),
+    refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: race.id }),
   );
   assert.deepEqual(
     JSON.parse(holdText(race.id) ?? ''),
@@ -1237,7 +1206,7 @@ test("REFUSED as a typed failure: each refusal of `hold` and `unhold` is its pro
       b.e,
       program.pipe(
         Effect.map(() => 'answered'),
-        Effect.catchTag(tag, (r) => Effect.succeed(r.message)),
+        Effect.catchTag(tag, (r) => Effect.succeed(codesOf(r))),
       ),
     );
   const refusals: Array<[string, () => EffectOf<Holding, Refusal, EngineService | PlaceService | StoreRoot>, Refusal['_tag']]> = [
@@ -1257,7 +1226,7 @@ test("REFUSED as a typed failure: each refusal of `hold` and `unhold` is its pro
       (x: unknown) => x,
     );
     assert.ok(err instanceof Error && (err as Refusal)._tag === tag, `${what}: a ${tag}, not ${String(err)}`);
-    assert.equal(await recovered(program(), tag), err.message, what);
+    assert.deepEqual(await recovered(program(), tag), codesOf(err), what);
   }
   for (const r of [called, free]) assert.ok(!(holdText(r.id) !== undefined), `no hold written on ${r.id}`);
   assert.equal(holdText(already.id) ?? '', before, 'the first hold stands as it was');

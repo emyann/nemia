@@ -903,7 +903,11 @@ test('REFUSED: a --size other than auto, a machine too small to size, a --bind t
   ];
   for (const [args, size] of cases) {
     const { host } = hostOf({ lease: { kind: 'none' }, unitPid: null, size });
-    await assert.rejects(install(args, host), refusedWith('Invalid', ...(args.size !== undefined ? (['FieldValueInvalid', 'size'] as const) : args.env !== undefined ? (['FieldValueRequired', 'public'] as const) : (['FieldValueInvalid', 'bind'] as const))), JSON.stringify(args));
+    await assert.rejects(install(args, host), args.size !== undefined
+        ? refusedWith('Invalid', 'FieldValueInvalid', 'size')
+        : args.env !== undefined
+          ? refusedWith('Invalid', 'FieldValueRequired', 'public')
+          : refusedWith('Invalid', 'FieldValueInvalid', 'bind'), JSON.stringify(args));
     assert.equal(fs.existsSync(UNIT), false, JSON.stringify(args));
   }
 });
@@ -911,7 +915,7 @@ test('REFUSED: a --size other than auto, a machine too small to size, a --bind t
 test('REFUSED: a public or wildcard --bind without --public, and --public with no --bind: exit 2, no unit written', async () => {
   for (const args of [{ bind: '0.0.0.0' }, { bind: '::' }, { bind: '203.0.113.5' }, { public: true }] as Args[]) {
     const { host } = hostOf({ lease: { kind: 'none' }, unitPid: null });
-    await assert.rejects(install(args, host), refusedWith('Invalid', ...(args.public === true ? (['FieldValueInvalid', 'public'] as const) : (['FieldValueRequired', 'public'] as const))), JSON.stringify(args));
+    await assert.rejects(install(args, host), args.public === true ? refusedWith('Invalid', 'FieldValueInvalid', 'public') : refusedWith('Invalid', 'FieldValueRequired', 'public'), JSON.stringify(args));
     assert.equal(fs.existsSync(UNIT), false, JSON.stringify(args));
   }
 });

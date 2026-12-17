@@ -200,6 +200,7 @@ export class UnreadableRecord extends Invalid {
   constructor(where: string, id: string, why: string) {
     super({
       message: `run ${id}: its record, ${where}, ${why}. Only the tick writes a record: if a person or another program edited it, put it back as the tick wrote it; if a newer nemia wrote it, read this store with that nemia.`,
+      details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid' }] },
     });
   }
 }

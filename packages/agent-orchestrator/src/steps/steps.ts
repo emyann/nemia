@@ -26,6 +26,7 @@ export class UnloadedFolder extends Invalid {
         message ??
         `run ${run.id}: it froze no workflow at nemia start, and its workflow folder, ${run.workflowDir}, does not load: ` +
           `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia delete runs/${run.id}.`,
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueInvalid', field: 'workflowDir' }] },
     });
     this.why = why;
   }

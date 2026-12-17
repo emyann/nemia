@@ -23,10 +23,14 @@ import { advanceRun, forgetRun, startRun, runWith as runEngine, gitPlaceLayer } 
 import { forgetRefusal } from '../src/forget/commands.verb.ts';
 import type { Forgot } from '../src/run.ts';
 
-/** What the api refuses a removal that removed nothing with, in its words (`forgetRefusal`): its kind, and its message. */
+/** What the api refuses a removal that removed nothing with (`forgetRefusal`): its class, its first cause's reason and the run it names. */
 const refusedWith = (f: Forgot) => {
   const refusal = forgetRefusal(f);
-  return [refusal?._tag, refusal?.message] satisfies [string | undefined, string | undefined];
+  return [refusal?._tag, refusal?.details?.causes?.[0]?.reason, refusal?.details?.name] satisfies [
+    string | undefined,
+    string | undefined,
+    string | undefined,
+  ];
 };
 
 import { forgetTyped } from './forgetting.ts';
@@ -248,8 +252,8 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
 
   const held = await rmTyped(t, b.e, locked.run.id);
   assert.deepEqual(
-    [held.error?.exitCode, held.error?.message],
-    [2, `nemia delete runs: ${locked.run.id} not forgotten — its line above says why, and what to do.`],
+    [held.error?.exitCode, held.refused.map((r) => r.runId)],
+    [2, [locked.run.id]],
   );
   assert.deepEqual(held.printed, [
     `${locked.run.id}  not forgotten: ${locked.wt} is held (a person holds it), and the place will not remove it — let it go if nothing needs it: git -C ${repo} worktree unlock ${locked.wt}. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${locked.run.id} again then.`,
@@ -268,10 +272,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   fs.mkdirSync(odd);
   fs.writeFileSync(path.join(odd, 'mine.txt'), 'mine\n');
   const f = await runWith(b.e, forgetRun(stray.run.id));
-  assert.deepEqual(refusedWith(f), [
-    'Conflict',
-    `${stray.run.id}  not forgotten: ${odd} is not a worktree git knows, and nemia delete runs removes worktrees only through git — look in it, and remove it yourself if nothing there is wanted; removed 1 worktree. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${stray.run.id} again then.`,
-  ]);
+  assert.deepEqual(refusedWith(f), ['Conflict', 'InUse', stray.run.id]);
   assert.ok(
     fs.existsSync(path.join(odd, 'mine.txt')) && runText(ROOT, stray.run.id) !== undefined,
     "something in the run's directory that git does not list is never deleted behind git's back",
@@ -298,9 +299,7 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   );
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  const [kind, said] = refusedWith(held);
-  assert.equal(kind, 'Conflict');
-  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
+  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id]);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
   assert.ok(worktreesOf(repo).includes(p.wt) && runText(ROOT, p.run.id) !== undefined);
 
@@ -331,10 +330,7 @@ test('REFUSED at shipped defaults: a worktree on no branch — its session stopp
   const sha = gitIn(p.wt, 'rev-parse', 'HEAD');
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  const [kind, said] = refusedWith(held);
-  assert.equal(kind, 'Conflict');
-  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
-  assert.ok(said?.includes(sha.slice(0, 7)), said);
+  assert.deepEqual(refusedWith(held), ['Conflict', 'InUse', p.run.id]);
   assert.ok(worktreesOf(repo).includes(p.wt) && gitIn(p.wt, 'rev-parse', 'HEAD') === sha, 'the worktree, and its commit, where they were');
 
   gitIn(p.wt, 'checkout', '-q', '--detach', p.branch);

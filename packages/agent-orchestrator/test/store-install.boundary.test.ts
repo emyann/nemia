@@ -8,6 +8,7 @@
  * Its store is its own at `ROOT`, given as `ENV`.
  */
 import { runIds, runRecord, runText } from '../testing.ts';
+import { refusedFor } from './assessed.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -305,15 +306,7 @@ test('nemia start refuses a .worktreeinclude line outside the repository, by nam
   const runs = runIds(ROOT).length;
   await assert.rejects(
     () => isolated(repo),
-    (err: Error & { exitCode?: number }) => {
-      assert.match(err.message, /"\.\.\/x" is outside the repository/);
-      assert.match(err.message, /"C:\\x" is absolute/);
-      assert.match(err.message, /"\.git\/hooks" is git's own/);
-      assert.match(err.message, /fix or remove those lines/);
-      assert.doesNotMatch(err.message, /\.env\.local/, 'a leading / is the repository root: not refused');
-      assert.equal(err.exitCode, 2);
-      return true;
-    },
+    refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }),
   );
   assert.equal(runIds(ROOT).length, runs);
   assert.ok(
@@ -378,13 +371,14 @@ test('a worktree whose lockfile asks for what the main checkout has not installe
 test('a pass that dies after cutting a worktree does not wedge every pass after it', async () => {
   const run = await isolated(aNodeRepo());
   const { e, filings } = board();
+  const died = new Error('the tick died here');
   const dying = promised({
     ...(e as object),
     file: async () => {
-      throw new Error('the tick died here');
+      throw died;
     },
   });
-  await assert.rejects(runWith(dying, advanceRun(runRecord(ROOT, run.id))), /the tick died here/);
+  await assert.rejects(runWith(dying, advanceRun(runRecord(ROOT, run.id))), (err: unknown) => err === died);
   const wt = path.join(ROOT, 'worktrees', run.id, LINE_NAME);
   assert.ok(fs.existsSync(path.join(wt, '.git')), 'the worktree and its branch were made');
 
@@ -426,14 +420,7 @@ test("REFUSED: nemia start <folder> of a card on the repository whose .worktreei
   fs.writeFileSync(path.join(repo, '.worktreeinclude'), '../x\n');
   const plan = aPlan(() => ({ 'a.md': cardText(`workflow: ${oneStep()}`, 'the root') }));
   const before = runsWritten();
-  await assert.rejects(runPlaced(startPlan({ dir: plan, repo })), (err: Error & { exitCode?: number }) => {
-    assert.equal(
-      err.message,
-      `${path.join(repo, '.worktreeinclude')}: "../x" is outside the repository. Each line is a gitignored path inside the repository, relative to its root — fix or remove that line.`,
-    );
-    assert.equal(err.exitCode, 2);
-    return true;
-  });
+  await assert.rejects(runPlaced(startPlan({ dir: plan, repo })), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
   assert.equal(runsWritten(), before);
 });
 

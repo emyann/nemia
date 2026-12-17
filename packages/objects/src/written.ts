@@ -10,7 +10,7 @@ import { Schema } from 'effect';
  * dollars of a cost line (`replaced`) — null where it replaced nothing.
  */
 export const FactoryWritten = Schema.Struct({
-  file: Schema.String.annotate({ description: 'The file the write wrote.' }),
+  file: Schema.String.annotate({ description: 'The file the write wrote; on a dry run, the file it would write.' }),
   already: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether it was so already and the write changed nothing.' })),
   was: Schema.optionalKey(
     Schema.NullOr(Schema.String).annotate({
@@ -23,6 +23,7 @@ export const FactoryWritten = Schema.Struct({
     }),
   ),
 }).annotate({
-  description: "What this write did, on a write's answer alone: the file it wrote, whether it was so already, and what it replaced.",
+  description:
+    "What this write did, on a write's answer alone: the file it wrote (on a dry run, would write), whether it was so already, and what it replaced.",
 });
 export type FactoryWritten = typeof FactoryWritten.Type;

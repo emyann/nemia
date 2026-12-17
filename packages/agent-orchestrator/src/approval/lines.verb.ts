@@ -8,7 +8,7 @@
  */
 import { Context, Effect, Layer } from 'effect';
 import { RESOURCE_PLURALS, countedAgainst, objectLines, type ObjectLines, type Proposal, type ProposalChange } from 'objects';
-import { currentOf, type ProposalPlace } from '../propose/current.verb.ts';
+import { asSent, currentOf, type ProposalPlace } from '../propose/current.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 
 /** What a process keeps of a proposal's counts: the record's revision, the versions of the definitions counted against, the counts. */
@@ -48,7 +48,17 @@ const nowsOf = (place: ProposalPlace, factory: string, proposal: Proposal) =>
         continue;
       }
       const read = yield* Effect.result(currentOf(place, factory, object.kind, change.name));
-      nows.push(read._tag === 'Success' ? { version: read.success.version ?? '-', spec: read.success.spec } : undefined);
+      nows.push(
+        read._tag === 'Success'
+          ? {
+              version: read.success.version ?? '-',
+              spec: yield* Effect.orElseSucceed(
+                asSent(place, factory, object.kind, change.name, read.success.spec, object.spec),
+                () => read.success.spec,
+              ),
+            }
+          : undefined,
+      );
     }
     return nows;
   });

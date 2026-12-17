@@ -4,12 +4,12 @@
  * order of their names; its page, WORKFLOW.md, as `description`, `needs`, `takes`, `handsBack`, `settings` and `body`; and the folder's
  * other text files (`files`), sorted by name. One reading for the folder on disk (`workflowSpecAt`,
  * `current.verb.ts`) and for a folder composed from an upgrade's merge (`nemia factory resolve`); and the other way, a step of the spec as
- * the draft a write takes (`stepDraftOf`). Pure.
+ * the draft a write takes (`stepDraftOf`), a step sent as its whole file as its text (`nodeDraftOf`). Pure.
  */
-import { isReadme, isWorkflowPage, splitFrontmatter } from '../step/step.ts';
+import { isReadme, isWorkflowPage, splitFrontmatter, type StepText } from '../step/step.ts';
 import { isMarkdown, pageHanding, pageSettingsListed, workflowPageParts } from '../folder/folder.ts';
 import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
-import { NODE_KEY_FORM, type Need, type WorkflowNode } from 'objects';
+import { NODE_KEY_FORM, type Need, type WorkflowNode, type WorkflowNodeText } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
 import { tokensOf } from '../keys/index.ts';
 import { isHarnessBlock, keptAsJson } from '../former/former.ts';
@@ -145,3 +145,11 @@ export const stepDraftOf = (step: WorkflowNode) => {
   }
   return { ...draft, name: step.name, body: step.body } as StepDraft;
 };
+
+/**
+ * A node of a write's spec as the Workflow door takes it: a step sent as its whole file as its text, written byte for byte, any other as
+ * the draft its keys and body make (`stepDraftOf`).
+ * @param node The node as the write's spec says it: its keys and body, or its file.
+ */
+export const nodeDraftOf = (node: WorkflowNode | WorkflowNodeText) =>
+  'file' in node ? ({ name: node.name, text: node.file } satisfies StepText) : stepDraftOf(node);

@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import type { Daemon } from '@/lib/api/daemon';
 import { daemonWords } from '@/lib/daemon';
 import { useNow } from '@/lib/useNow';
-import { troubleOf } from '@/lib/api/read';
+import { troubleLine, troubleOf } from '@/lib/api/read';
 
 /**
  * Over a factory's page when nothing ticks the store: why — no daemon, the api or the CLI's daemon stopped, gone, or silent past its
@@ -15,7 +15,7 @@ export function DaemonLine({ daemon, error }: { daemon: Daemon | undefined; erro
   if (error) {
     return (
       <p data-daemon="error" className="max-w-3xl basis-full text-body-small text-failure" title={troubleOf(error).words}>
-        Whether a daemon ticks this store could not be read: {troubleOf(error).words}
+        {troubleLine('the daemon', error)}
       </p>
     );
   }

@@ -76,10 +76,7 @@ export const readChat = (page: { before?: string; limit?: number } = {}, signal?
  * @param text The person's words.
  */
 export const sendChat = (text: string) =>
-  call(
-    (c) => c.nemia.chatSend({ payload: { text } }),
-    write(ChatSentAnswer, 'The message may be in her outbox already: read her chat again before sending it a second time.'),
-  );
+  call((c) => c.nemia.chatSend({ payload: { text } }), write(ChatSentAnswer, 'May be in her outbox already. Read her chat first.'));
 
 /**
  * An ask of hers answered, each question by its picks.
@@ -87,24 +84,14 @@ export const sendChat = (text: string) =>
  * @param picks The person's pick for each of its questions.
  */
 export const answerChat = (id: string, picks: readonly AskPick[]) =>
-  call(
-    (c) => c.nemia.chatAnswer({ payload: { id, picks } }),
-    write(ChatAnswerAnswer, 'The answer may be filed already: read her chat again, which draws it, before answering a second time.'),
-  );
+  call((c) => c.nemia.chatAnswer({ payload: { id, picks } }), write(ChatAnswerAnswer, 'May be filed already. Read her chat first.'));
 
 /**
  * The person's read mark moved to `through`.
  * @param through The id of the last event the person saw.
  */
 export const markChatRead = (through: string) =>
-  call(
-    (c) => c.nemia.chatRead({ payload: { through } }),
-    write(ChatReadMarkAnswer, 'The mark may be moved already: read her chat again before marking it again.'),
-  );
+  call((c) => c.nemia.chatRead({ payload: { through } }), write(ChatReadMarkAnswer, 'May be moved already. Read her chat first.'));
 
 /** The turn she is answering ended. */
-export const stopChat = () =>
-  call(
-    (c) => c.nemia.chatStop(),
-    write(ChatStopAnswer, 'Her turn may be ended already: read her chat again before stopping her a second time.'),
-  );
+export const stopChat = () => call((c) => c.nemia.chatStop(), write(ChatStopAnswer, 'Her turn may be over. Read her chat first.'));

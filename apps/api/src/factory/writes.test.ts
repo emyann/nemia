@@ -94,3 +94,40 @@ describe('a person writes a factory whole by PUT, at the version it was read at;
     },
   );
 });
+
+describe('a person checks a factory PUT with ?dryRun=All: every refusal of the write, and the Factory it would leave, the file untouched', () => {
+  const s = story(test);
+  const read = (name: string) => answered<Factory>(app.request(`/api/factories/${name}`));
+  const put = (name: string, spec: object, resourceVersion: string, query = '') =>
+    send('PUT', `/api/factories/${name}${query}`, { metadata: { resourceVersion }, spec });
+  const causesOf = async (res: Response) => ({
+    status: res.status,
+    details: ((await res.json()) as { details?: { causes?: unknown } }).details,
+  });
+  s.test('REFUSED: a changed hire is a 422 and a stale version a 409, with the causes the write gives, and the file kept', async () => {
+    const was = await read('kept');
+    const before = fileOf('kept');
+    const changed = { ...was.spec, hires: { 'alpha/write': 'scout' } };
+    for (const [spec, version] of [
+      [changed, was.metadata.resourceVersion],
+      [was.spec, 'stale'],
+    ] as const) {
+      const dry = await causesOf(await put('kept', spec, version, '?dryRun=All'));
+      const real = await causesOf(await put('kept', spec, version));
+      assert.deepEqual(dry, real);
+    }
+    assert.equal(fileOf('kept'), before);
+  });
+  s.test('a good PUT answers the Factory as the write leaves it, with the file it would write, and writes nothing', async () => {
+    const was = await read('mill');
+    const before = fileOf('mill');
+    const spec = { ...was.spec, costLines: { alpha: 9 } };
+    const dry = await answered<Factory & { written: { file: string } }>(put('mill', spec, was.metadata.resourceVersion, '?dryRun=All'));
+    assert.deepEqual(dry.spec.costLines, { alpha: 9 });
+    assert.equal(dry.written.file, '/registry/factories/mill');
+    assert.equal(fileOf('mill'), before, 'the file is as it was');
+    assert.deepEqual((await read('mill')).spec, was.spec, 'and so is the factory read');
+    const real = await answered<Factory>(put('mill', spec, was.metadata.resourceVersion));
+    assert.deepEqual([real.spec, real.metadata.generation], [dry.spec, dry.metadata.generation], 'the write answers what the dry run did');
+  });
+});

@@ -2,7 +2,7 @@
  * The four rules about how a test is written that a machine can check, so that none is prose (root `CLAUDE.md`, *Rules the code
  * keeps*: "**Prose is not a constraint.** If the packages need an agent to do something, the machinery refuses the alternative").
  * Each is stated for the engineer in `packages/templates/sdlc/skills/implement-a-change/SKILL.md`, step 2, and looked for by the
- * reviewer in `packages/templates/sdlc/skills/review-a-change/SKILL.md`, step 5; here they are held.
+ * reviewer in `packages/templates/sdlc/agents/agora/instructions.md`, step 5; here they are held.
  *
  * - **A refusal's words are nobody's to check** — root `CLAUDE.md` says it already: "what a refusal is thrown as and the exit code it
  *   carries are refused when they are wrong, its words are nobody's to check". `pinnedWords` finds an assertion over what the code

@@ -40,7 +40,7 @@ import {
 import { accessOf, accessText } from './access.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
-import { statusOf, statusText } from '../applied/applied.store.ts';
+import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';
 import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, serversKey } from './factory-keys.ts';
 import type { FactoryLayer } from './layer.store.ts';
 import { skillOverridesFolded } from '../../skills/skill-list.store.ts';
@@ -111,6 +111,17 @@ type Context = {
   read: (name: string, notDone: string) => Effect.Effect<Factory, Refusal>;
 };
 
+/**
+ * The rewrite of `factory` judged on the snapshot `snapshot` reads, and written nowhere: the file it would change, and the factory it
+ * would leave.
+ */
+const previewed = (snapshot: Context['snapshot'], factory: Factory) =>
+  Effect.gen(function* () {
+    const snap = yield* snapshot;
+    const { file, factory: next } = yield* fromThrow(() => rewriteFactoryAt(snap, factory));
+    return { file, factory: next };
+  });
+
 /** The factories of the door as records: listed, read, created, rewritten and removed, and the volumes moved, each in one write. */
 const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
   ({
@@ -133,7 +144,8 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
           .within((tx) =>
             Effect.gen(function* () {
               const snap = yield* snapshotOf(home, tx.docList);
-              const { file, text } = yield* fromThrow(() => rewriteFactoryAt(snap, factory));
+              const { file, text, wiring } = yield* fromThrow(() => rewriteFactoryAt(snap, factory));
+              if (wiring !== undefined) yield* fromThrow(() => writeTreeWiring(home, factory.name, wiring));
               if (text !== undefined)
                 yield* tx.docWrite(factoryKey(factory.name), {
                   verb: 'update',
@@ -145,6 +157,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
           )
           .pipe(racedOn(factory.name));
       }),
+    preview: (factory) => previewed(snapshot, factory),
     remove: (name) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
@@ -218,9 +231,10 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
               const snap = yield* snapshotOf(home, tx.docList);
               const filed = readFactoriesAt(snap).some((f) => f.name === name && !('error' in f));
               if (was === mode || !filed) return;
-              const { text: counted } = yield* fromThrow(() =>
+              const { text: counted, wiring } = yield* fromThrow(() =>
                 rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
               );
+              if (wiring !== undefined) yield* fromThrow(() => writeTreeWiring(home, name, wiring));
               if (counted !== undefined)
                 yield* tx.docWrite(factoryKey(name), {
                   verb: 'update',

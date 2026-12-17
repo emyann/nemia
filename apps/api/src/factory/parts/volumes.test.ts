@@ -102,7 +102,7 @@ describe("REFUSED: what a volume's write refuses, the factory file as it was", (
   });
 });
 
-describe('REFUSED: a name that is not the one the add stores the volume under, the volume taken back', () => {
+describe('REFUSED: a name that is not the one the add stores the volume under, refused before anything is written', () => {
   test('a name with a suffix the add does not give is a 422, and the factory holds the volumes it held', async () => {
     const other = path.join(scratch('nemia-api-volumes-taken-'), 'unique');
     fs.mkdirSync(other);
@@ -114,6 +114,6 @@ describe('REFUSED: a name that is not the one the add stores the volume under, t
       body: JSON.stringify({ metadata: {}, spec: { path: other, readOnly: true } }),
     });
     assert.equal(answer.status, 422, await answer.text());
-    assert.deepEqual(held(), before, 'the volume added is taken back');
+    assert.deepEqual(held(), before, 'the factory holds the volumes it held');
   });
 });

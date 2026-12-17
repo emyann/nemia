@@ -162,7 +162,7 @@ export default {
         page.locator('[data-layer="factory"]').getByText(NONE_TOLD, { exact: true }),
         "read in a factory, the factory's row says it tells the step none",
       );
-      await page.getByRole('button', { name: "Read Policy" }).click();
+      await page.getByRole('button', { name: 'Read Policy' }).click();
       await expectVisible(page.getByRole('dialog').getByText('Review the change.'), "Read opens the step's own words in a dialog");
       await page.keyboard.press('Escape');
       await expectCount(page.getByRole('dialog'), 0, 'and Escape closes it');

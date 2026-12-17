@@ -177,7 +177,6 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       body: JSON.stringify({ metadata: {}, spec: { body: 'An idea' } }),
     });
     assert.equal(res.status, 404);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok(error.includes('no-such-card') && error.includes('nemia inbox add'), error);
+    assert.deepEqual(((await res.json()) as objects.Status).details, { kind: 'Card', name: 'no-such-card' });
   });
 });

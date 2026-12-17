@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Skill, SkillDrafted } from 'objects';
+import type { Skill, SkillDrafted, Status } from 'objects';
 import { app } from '../app.ts';
 
 const SKILLS = path.join(root, 'workflows', 'skills');
@@ -42,15 +42,15 @@ test('a SKILL.md reads as the spec a GET of the same file in your library answer
 
 test('REFUSED: a SKILL.md that does not read, naming the file; one that names no skill, with no name sent; no file at all', async () => {
   for (const [what, body, names] of [
-    ['a file that does not read', { files: [{ path: 'SKILL.md', text: '---\nname: tidy\n---\nNo description.\n' }] }, 'SKILL.md'],
-    ['no name anywhere', { files: [{ path: 'SKILL.md', text: TIDY.replace('name: tidy\n', '') }] }, 'name'],
-    ['no file', { files: [] }, 'files'],
+    ['a file that does not read', { files: [{ path: 'SKILL.md', text: '---\nname: tidy\n---\nNo description.\n' }] }, 'payload.files'],
+    ['no name anywhere', { files: [{ path: 'SKILL.md', text: TIDY.replace('name: tidy\n', '') }] }, 'payload.name'],
+    ['no file', { files: [] }, 'payload.files'],
   ] as const) {
     const before = storeNow();
     const res = await read(body);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
-    assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names ${names}`);
+    const refused = (await res.json()) as Status;
+    assert.ok([400, 422].includes(res.status), what);
+    assert.equal(refused.details?.causes?.[0]?.field, names, what);
     assert.deepEqual(storeNow(), before, `${what}: a refused read writes nothing`);
   }
 });

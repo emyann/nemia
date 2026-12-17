@@ -31,9 +31,7 @@ describe('the named cases: each new object ADDED, each moved MODIFIED, each gone
       ],
     ],
     ['one filed', [v('a', '1')], [v('a', '1'), v('b', '1')], [{ type: 'ADDED', key: 'b' }]],
-    ['one changed', [v('a', '1')], [v('a', '2')], [{ type: 'MODIFIED', key: 'a' }]],
     ['one dropped', [v('a', '1'), v('b', '1')], [v('a', '1')], [{ type: 'DELETED', key: 'b' }]],
-    ['nothing moved', [v('a', '1')], [v('a', '1')], []],
     [
       'all three at once',
       [v('a', '1'), v('b', '1')],

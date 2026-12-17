@@ -148,7 +148,6 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       const answer = await asked('PUT', 'b', body);
       assert.equal(answer.status, 400);
       assert.equal(causeOf(answer.body)?.field, field, 'the key it refused');
-      assert.match(String(answer.body.message), /GET \/openapi\/v3\/nemia\/v1/, 'and where the shape is said');
     };
     await refusedAt('not json', 'payload');
     await refusedAt({}, 'payload.task');
@@ -156,7 +155,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     await refusedAt({ task: 'nemia', digestEvery: 'soon' }, 'payload.digestEvery');
     const dotted = await asked('PUT', '..up', { task: 'nemia' });
     assert.equal(dotted.status, 400);
-    assert.match(String(dotted.body.message), /is no subscription's name/);
+    assert.equal(causeOf(dotted.body)?.field, 'params.name');
     assert.equal((await asked('DELETE', '..up')).status, 400);
     assert.equal(held('b') !== undefined, false, 'nothing written');
   });

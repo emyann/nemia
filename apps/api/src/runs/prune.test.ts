@@ -23,6 +23,7 @@ import { runWith } from '../../test/builtin-place.ts';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding, prune, prunedKept, prunedWords } from 'agent-orchestrator';
+import type { Status } from 'objects';
 import {
   keepSteps,
   storeRows,
@@ -296,7 +297,7 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
         assert.equal(said.kind, 'nothing');
         const res = await pruneOn('p-merged', how);
         assert.equal(res.status, 409, JSON.stringify(how));
-        assert.equal(((await res.json()) as { message: string }).message, `Nothing to prune: ${said.nothing}.`);
+        assert.equal(((await res.json()) as Status).reason, 'Conflict');
         assert.deepEqual(stateOf('p-merged'), before, JSON.stringify(how));
       }
     },
@@ -310,13 +311,7 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
         assert.equal(said.kind, 'refused');
         const res = await pruneOn('p-unmerged', how);
         assert.equal(res.status, 409, JSON.stringify(how));
-        const { message: error } = (await res.json()) as { message: string };
-        assert.equal(error, said.refusal);
-        assert.match(
-          error,
-          /it finished and is not merged into main: pruned, none of its steps can be tried again, sent round or approved, and its branch is the one place its work is left/,
-        );
-        assert.ok(error.includes(`nemia prune p-unmerged --unmerged${how.artifacts ? ' --artifacts' : ''}`), error);
+        assert.equal(((await res.json()) as Status).reason, 'Conflict');
         assert.deepEqual(stateOf('p-unmerged'), before, JSON.stringify(how));
       }
     },
@@ -350,9 +345,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       assert.equal(said.kind, 'refused');
       const res = await pruneOn('p-running', how);
       assert.equal(res.status, 409, JSON.stringify(how));
-      const { message: error } = (await res.json()) as { message: string };
-      assert.equal(error, said.refusal);
-      assert.match(error, /^it is not over — nemia decide p-running says it is still running/);
+      assert.equal(((await res.json()) as Status).reason, 'Conflict');
       assert.deepEqual(stateOf('p-running'), before, JSON.stringify(how));
     }
   });
@@ -361,9 +354,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
     assert.equal(said.kind, 'refused');
     const res = await pruneOn('p-folder', { artifacts: true, unmerged: true });
     assert.equal(res.status, 409);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.equal(error, said.refusal);
-    assert.match(error, /^a folder run: its steps' folders are its work/);
+    assert.equal(((await res.json()) as Status).reason, 'Conflict');
     assert.ok(fs.existsSync(path.join(work, 'write')));
     assert.equal(markerText(root, 'p-folder', 'pruned') !== undefined, false);
   });
@@ -372,7 +363,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await pruneOn(id, { artifacts: true });
       assert.equal(res.status, 404, id);
-      assert.match(((await res.json()) as { message: string }).message, new RegExp(`^No run '${id}' in this store`), id);
+      assert.deepEqual(((await res.json()) as Status).details, { kind: 'Run', name: id }, id);
       assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
   });

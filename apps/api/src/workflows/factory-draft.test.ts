@@ -12,7 +12,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Proposal, Workflow, WorkflowCreate } from 'objects';
+import type { Proposal, Workflow, WorkflowCreate, Status } from 'objects';
 import { app } from '../app.ts';
 
 const FACTORY = 'hirer';
@@ -118,13 +118,13 @@ describe("a factory's own workflow, its step filled by a hire, read for the fact
 
 test('REFUSED: a step the factory hires no one into, with `skills:`; and the hired step read with no factory named', async () => {
   for (const [what, url, files, names] of [
-    ['a step with no hire', `/api/workflows/read?factory=${FACTORY}`, filesOf({ 'loose.md': STEP }), 'loose'],
-    ['no factory named', '/api/workflows/read', filesOf(), 'noted'],
+    ['a step with no hire', `/api/workflows/read?factory=${FACTORY}`, filesOf({ 'loose.md': STEP }), 'steps[loose].skills'],
+    ['no factory named', '/api/workflows/read', filesOf(), 'steps[noted].skills'],
   ] as const) {
     const res = await post(url, { name: 'hired', files });
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
-    assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names the step ${names}`);
+    const refused = (await res.json()) as Status;
+    assert.ok([400, 422].includes(res.status), what);
+    assert.equal(refused.details?.causes?.[0]?.field, names, what);
   }
 });
 

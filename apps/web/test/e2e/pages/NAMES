@@ -76,6 +76,8 @@ run-gone
 merge-try
 step-hire
 step-hire-refused
+step-edit
+step-edit-refused
 nemia-untrusted
 nemia-page-turn-on
 nemia

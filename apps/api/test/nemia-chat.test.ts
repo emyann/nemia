@@ -21,7 +21,7 @@ import path from 'node:path';
 import type { Ask, ChatEvent, ChatHistory } from 'agent-orchestrator';
 import { at, said, withHer } from './her.ts';
 import { Effect, Layer } from 'effect';
-import { TOKEN_COOKIE } from 'objects';
+import { TOKEN_COOKIE, type Status } from 'objects';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Beats } from '../src/layer.ts';
 import { FILES_CHECK_MS, RECORD_BEAT_MS, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
@@ -108,7 +108,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
     withHer([]);
     const empty = await asked('POST', '/api/nemia/chat/send', { text: '   ' });
     assert.equal(empty.status, 422);
-    assert.match(String(empty.body.message), /^The message is empty/);
+    assert.equal(empty.body.reason, 'Invalid');
     assert.equal((await asked('POST', '/api/nemia/chat/send', { words: 'hi' })).status, 400);
     const sent = await asked('POST', '/api/nemia/chat/send', { text: 'Hello' });
     assert.equal(sent.status, 201);
@@ -194,12 +194,12 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks: [] })).status, 422, 'the question left out');
       const stray = await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks: [{ question, labels: ['Something else'] }] });
       assert.equal(stray.status, 422);
-      assert.match(String(stray.body.message), /is no choice of/);
+      assert.equal(stray.body.reason, 'Invalid');
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', answers: {} })).status, 400, 'no picks at all');
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks })).status, 200);
       const twice = await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks });
       assert.equal(twice.status, 409);
-      assert.match(String(twice.body.message), /read her chat again/);
+      assert.equal(twice.body.reason, 'Conflict');
     },
   );
   s.test(
@@ -226,7 +226,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
     for (const headers of [{ 'Last-Event-ID': 'page-2' }, { 'Last-Event-ID': '9.0.0.0.0' }]) {
       const res = await app.request('/api/nemia/chat/stream', { headers });
       assert.equal(res.status, 422);
-      assert.match(String(((await res.json()) as { message: string }).message), /is not a cursor a chat read gave/);
+      assert.equal(((await res.json()) as Status).reason, 'Invalid');
     }
   });
 });
@@ -363,7 +363,7 @@ test('a read that fails under an open stream is `unreadable` with retrying, and 
   mended();
   const notice = JSON.parse(beats.find((b) => b.event === 'unreadable')!.data) as { error: string; retrying: boolean };
   assert.equal(notice.retrying, true, 'a read that failed is a notice: the next beat reads again');
-  assert.match(notice.error, /is not a line of the chat's record/, "and it says what the api could not read, in the store's own words");
+  assert.ok(notice.error.length > 0, 'and it says what the api could not read');
   assert.equal(
     beats.findIndex((b) => b.event === 'readable') > beats.findIndex((b) => b.event === 'unreadable'),
     true,

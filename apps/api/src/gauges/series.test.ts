@@ -64,8 +64,7 @@ describe("The board reads the system's series and health off the lines the tick 
   s.test('REFUSED: GET /api/series with a range it does not take, as Invalid: 422, naming the ranges', async () => {
     const { status, body } = await series('?range=2w');
     assert.equal(status, 422);
-    const { message: error } = body as { message: string };
-    for (const fact of ['--range', '24h, 7d, 30d, all', '"2w"']) assert.ok(error.includes(fact), `names ${fact}: ${error}`);
+    assert.deepEqual((body as { details?: unknown }).details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.range' }] });
   });
   s.test("GET /api/stats says the system's health over its days off the hour lines, and null where none was kept", async () => {
     fs.rmSync(METRICS, { recursive: true, force: true });

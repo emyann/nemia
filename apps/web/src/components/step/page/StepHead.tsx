@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body } from '@/components/ui/ds';
-import { GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
+import { CutButton, GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
 import { NODE_KINDS } from 'objects';
 import type { PagePlace, WorkflowListing, WorkflowStepPage } from '@/lib/api/workflows';
 import { fromWord } from '@/lib/factories';
-import { workflowLink } from '@/lib/factoryAddress';
+import { stepEditLink, workflowLink } from '@/lib/factoryAddress';
 import { container } from '@/lib/meaning';
 import { gatesOf } from '@/lib/stepTags';
 import { useFrameSize } from '@/lib/useFrameSize';
@@ -53,6 +53,9 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
     <header ref={room} className="min-w-0 space-y-3">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CutButton {...stepEditLink(place, page.from, page.workflow, page.step)} className="order-last ml-auto">
+            Edit
+          </CutButton>
           <MarkOutline kind={kind} size={20} />
           <Body size="large" component="h1" className="font-mono font-semibold">
             {page.step}

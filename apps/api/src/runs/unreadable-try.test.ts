@@ -19,6 +19,7 @@ import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
 import { keepSteps, plantRun, runsNow, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
+import type { Status } from 'objects';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -160,13 +161,14 @@ describe("a check's or an earlier try's journal that does not read marks its ste
       );
       for (const id of ['r-check', 'r-try', 'r-child']) {
         const res = await app.request(`/api/runs/${id}/decision`);
-        const body = (await res.json()) as { message?: string };
+        const body = (await res.json()) as Status;
         assert.equal(res.status, 502, JSON.stringify(body));
         assert.ok(runs.unreadable.get(id), `${id} is unjudged on the list`);
-        assert.equal(body.message, runs.unreadable.get(id), `${id}'s decision and the list say one thing`);
+        assert.equal(body.reason, 'Unjudged', `${id}'s decision is unjudged`);
         const page = await app.request(`/api/runs/${id}`);
         assert.equal(page.status, 502);
-        assert.equal(((await page.json()) as { message?: string }).message, body.message, `${id}'s decision and its page say one thing`);
+        const pageBody = (await page.json()) as Status;
+        assert.equal(pageBody.reason, 'Unjudged', `${id}'s page is unjudged too`);
       }
       const good = await app.request('/api/runs/r-good/decision');
       assert.equal(good.status, 200, await good.clone().text());

@@ -1,1 +1,0 @@
-apps/web/src/components/stats/AgentStats.tsx#Nemia proposes the narrowest permission for each blocked action, for you to accept or refuse.

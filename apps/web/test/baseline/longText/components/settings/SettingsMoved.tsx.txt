@@ -1,2 +1,0 @@
-apps/web/src/components/settings/SettingsMoved.tsx#, opened from her role under her name at the top of the sidebar.
-apps/web/src/components/settings/SettingsMoved.tsx#Her bindings in one factory are in that factory's settings: the control at the end of the factory's line in the sidebar.

@@ -1,3 +1,0 @@
-apps/web/src/components/stats/StatsChecks.tsx#Reading this factory's checks…
-apps/web/src/components/stats/StatsChecks.tsx#Why do the {} checks fail, and what would catch it sooner?
-apps/web/src/components/stats/StatsChecks.tsx#every check a step ran {} · axis 0 to 30 minutes

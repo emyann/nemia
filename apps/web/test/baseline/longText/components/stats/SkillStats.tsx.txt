@@ -1,1 +1,0 @@
-apps/web/src/components/stats/SkillStats.tsx#Why do tries skip {}, and should its description say when to load it?

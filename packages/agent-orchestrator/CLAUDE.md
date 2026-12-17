@@ -137,8 +137,7 @@ of its kind, never from an older file that looks alike:
   `apps/web/src/components/agent/SkillPage.tsx:50,62` reads it as stale (it sends versioned writes only, as `WorkflowBuilder` does, so it meets none from a definition's write); `LinkRefusal.tsx:17-18`, `PairBrowser.tsx:73` and
   `apps/web/src/components/agent/SkillPage.tsx:50,62` reads it as stale; `LinkRefusal.tsx:17-18`, `PairBrowser.tsx:73` and
   `WorkflowBuilder.tsx:473` (under `apps/web/src/components`) key on status 409.
-- **`tools/guards/test/refusal-details.test.ts` counts what is still owed**: each refusal built with no `details`, per file, against a
-  baseline that only shrinks (`refusal-details.baseline.ts`). A helper that builds refusals for its callers (the `REFUSED` table in `pause.store.ts`)
+- **`tools/guards/test/refusal-details.test.ts` refuses each refusal built with no `details`**, per file, with no baseline. A helper that builds refusals for its callers (the `REFUSED` table in `pause.store.ts`)
   escapes the count: read it too. `refusalOf` in `src/refusal/refusal.ts` builds the class a version judgement chose from the `details` its door gives.
 
 ## Runs, phases and asks

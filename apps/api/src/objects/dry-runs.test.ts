@@ -22,7 +22,8 @@ const dry = (url: string) => `${url}?dryRun=All`;
 type Answer = { status: number; body: any };
 const answered = async (method: string, url: string, body?: unknown) => {
   const res = await send(method, url, body);
-  return { status: res.status, body: await res.json() } satisfies Answer;
+  const answer: Answer = { status: res.status, body: await res.json() };
+  return answer;
 };
 
 /** Every file under the store, by path and bytes. */

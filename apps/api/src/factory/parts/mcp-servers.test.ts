@@ -212,8 +212,8 @@ test("a factory's MCP servers asked as a Table answer a server's columns and a l
 describe('a person checks an MCP server PUT with ?dryRun=All: the refusals of the write and the server it would leave, its state not read, the record untouched', () => {
   test('REFUSED: an Authorization header is refused as the write refuses it, the record kept', async () => {
     const body = { url: 'https://dry.example/mcp', headers: { Authorization: 'Bearer x' } };
-    const message = await refused(() => send('PUT', `${URL}/dry?dryRun=All`, body), 422);
-    assert.equal(message, await refused(() => send('PUT', `${URL}/dry`, body), 422));
+    const dry = await refused(() => send('PUT', `${URL}/dry?dryRun=All`, body), 422);
+    assert.deepEqual(dry, await refused(() => send('PUT', `${URL}/dry`, body), 422));
   });
   test('a good PUT answers the McpServer with its headers masked and no state, and records nothing', async () => {
     const before = held();

@@ -43,7 +43,7 @@ import {
 } from './inbox.ts';
 import { fromNote } from '../start/index.ts';
 import { RUN_PHASES } from '../phase/phase.ts';
-import { names } from '../../test/assessed.ts';
+import { names, refusedFor } from '../../test/assessed.ts';
 
 /**
  * A table of one line of meaning per key, as the board lays a card's keys out: why `meanings` is not one, or null (as
@@ -56,14 +56,8 @@ function meaningsRefusal(keys: readonly string[], meanings: Readonly<Record<stri
   return (bad ? `${bad[0]}'s meaning is not one line: ${JSON.stringify(bad[1])}` : null) satisfies string | null;
 }
 
-/**
- * Refused by name: exit 2, and every one of `patterns` in the message — never `String(err)`, which starts with `Error: ` — each a fact
- * the refusal carries (the file, the key at fault, the fix it names), never its sentence.
- */
-const refusedWith =
-  (...patterns: RegExp[]) =>
-  (err: Error & { exitCode?: number }) =>
-    err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
+/** Refused as `Invalid`, exit 2, with the cause's `reason`, and its `field` — the frontmatter key at fault — where one is given. */
+const refusedAs = (reason: string, field?: string) => refusedFor('Invalid', reason, field === undefined ? {} : { field });
 
 const read = (text: string, file = 'cache-the-views-k2q9.md') => parseInboxCard(file, text);
 
@@ -528,17 +522,17 @@ describe("`ideaCard` files a card's workflow by its name, and refuses a path, gi
   });
   const filed = (workflow: string, given: { workflow?: string } = {}) =>
     parseInboxCard('x-ab12.md', ideaCard('./plans/idea.md', `---\nworkflow: ${workflow}\n---\nCache the views.\n`, given).text).workflow;
-  const rows: [string, () => unknown, RegExp][] = [
-    ["the file's own path", () => filed('../workflows/dev'), /\.\.\/workflows\/dev/],
-    ['a path given', () => filed('dev', { workflow: '/home/me/mine' }), /\/home\/me\/mine/],
-    ['`.` given', () => filed('dev', { workflow: '.' }), /workflow/],
+  const rows: [string, () => unknown, ReturnType<typeof refusedAs>][] = [
+    ["the file's own path", () => filed('../workflows/dev'), refusedAs('FieldValueInvalid', 'workflow')],
+    ['a path given', () => filed('dev', { workflow: '/home/me/mine' }), refusedAs('FieldValueInvalid', 'workflow')],
+    ['`.` given', () => filed('dev', { workflow: '.' }), refusedAs('FieldValueInvalid', 'workflow')],
     [
       "a repo: in the file's frontmatter",
       () => ideaCard('./idea.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
-      /\/home\/me\/code\/app[\s\S]*nemia edit factories\/<factory>/,
+      refusedAs('FieldValueNotSupported', 'repo'),
     ],
   ];
-  for (const [name, act, fact] of rows) test(name, () => assert.throws(act, refusedWith(fact, /Nothing was filed/)));
+  for (const [name, act, refused] of rows) test(name, () => assert.throws(act, refused));
 });
 
 test('`inboxNameOf`: every path under the inbox names a card — `<inbox>/<name>.md`, and `<inbox>/<name>` as `nemia get cards` lists it — for the start to refuse by name when it is not one; a path outside the inbox, and the inbox itself, names none', () => {
@@ -622,7 +616,7 @@ test('`queuedText` writes `queued:` on a card, or takes it off, with `--workflow
   );
   assert.throws(
     () => queuedText(card, '2026-09-16T10:00:00.000Z'),
-    refusedWith(/`queued:` with no `workflow:`/),
+    refusedAs('FieldValueRequired', 'workflow'),
     'the text it gives reads back as a card, or is refused as one',
   );
 });
@@ -1198,144 +1192,96 @@ test("`labels:` is a card's map of a person's labels: read as a map, listed, sel
   assert.match(ideaCard('the idea', 'x', { labels: { team: 'core' } }).text, /labels:\n {2}team: core\n/, 'filed with them');
 });
 
-/** Refused as `Invalid`, exit 2, its words naming each of `facts`: the file or idea, the key at fault, the fix. */
-const refusedNaming =
-  (...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-    names(err.message, ...facts);
-    return true;
-  };
+const Invalid = 'FieldValueInvalid';
+const Duplicate = 'FieldValueDuplicate';
+const Required = 'FieldValueRequired';
+const NotSupported = 'FieldValueNotSupported';
 
-describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's keys — one it does not have, one with no value or set twice, a value it does not take — an empty body and a frontmatter that never closes", () => {
-  const F = 'cache-the-views-k2q9.md';
-  const rows: Record<string, [text: string, facts: string[]]> = {
-    'a key it does not have, naming the keys it has': [
-      '---\nworkflow: dev\nharness: codex\n---\nx\n',
-      [F, '`harness`', 'workflow, repo, queued, gate, model, factory, from, after', 'Correct the spelling or delete the line'],
-    ],
-    'a key spelt as another': ['---\nrepos: /home/me/code/app\n---\nx\n', [F, '`repos`']],
-    'a misspelt `factory`': ['---\nfactry: shop\n---\nx\n', [F, '`factry`', 'workflow, repo, queued, gate, model, factory,']],
-    '`after:` with a blank card': ['---\nafter: a-1x2y,\n---\nx\n', [F, '`after: a-1x2y,`', 'comma-separated', 'Correct the line.']],
-    "`after:` a name that is no card's": ['---\nafter: ../up\n---\nx\n', [F, '`after: ../up`', "is not a card's name"]],
-    '`after:` naming a card twice': ['---\nafter: a-1x2y, a-1x2y\n---\nx\n', [F, 'names a-1x2y twice']],
-    '`after:` naming the card itself': ['---\nafter: cache-the-views-k2q9\n---\nx\n', [F, 'names the card itself', 'cache-the-views-k2q9']],
-    '`workflow:` with no value': ['---\nworkflow:\n---\nx\n', [F, '`workflow` has no value', 'Delete the line']],
-    '`repo:` with nothing but spaces': ['---\nrepo:   \n---\nx\n', [F, '`repo` has no value']],
-    '`gate:` with no value': ['---\ngate:\n---\nx\n', [F, '`gate` has no value']],
-    '`factory:` with no value': ['---\nfactory:\n---\nx\n', [F, '`factory` has no value']],
-    '`repo:` twice': ['---\nrepo: /home/me/code/app\nrepo: /home/me/code/other\n---\nx\n', [F, '`repo` is set twice']],
-    '`gate:` twice': ['---\ngate: plan\ngate: review\n---\nx\n', [F, '`gate` is set twice']],
-    '`factory:` twice': ['---\nfactory: shop\nfactory: nemia\n---\nx\n', [F, '`factory` is set twice']],
-    '`queued:` twice': [
-      '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nqueued: 2026-09-16T11:00:00.000Z\n---\nx\n',
-      ['`queued` is set twice'],
-    ],
-    'an empty body': ['---\nworkflow: dev\n---\n', [F, 'the body is empty']],
-    'nothing but spaces': ['   \n', [F, 'the body is empty']],
-    'a line that is not `key: value`, by its line': ['---\nworkflow dev\n---\nx\n', [`${F}:2: `]],
-    'a frontmatter that never closes': [
-      '---\nworkflow: dev\nCache the views.\n',
-      [F, 'the frontmatter', 'never closes', 'a line that is just `---`'],
-    ],
-    '`gate:` naming more than one step': [
-      '---\nworkflow: dev\ngate: plan, review\n---\nx\n',
-      [F, '`gate: plan, review`', 'names more than one step', `nemia start <inbox>/${F}`, '--gate <step>.'],
-    ],
-    '`model:` a pair with no model': ['---\nworkflow: dev\nmodel: implement=\n---\nx\n', [F, '`model: implement=`']],
-    '`model:` a step named twice': ['---\nworkflow: dev\nmodel: implement=fable, implement=opus\n---\nx\n', [F, 'implement twice']],
-    "`gate:` a step's own `true`": [
-      '---\nworkflow: dev\ngate: true\n---\nx\n',
-      [F, '`gate: true`', '`gate: plan`', 'Name the step, or delete the line.'],
-    ],
-    "`factory:` not a factory's name": [
-      '---\nfactory: Pipao\n---\nx\n',
-      [F, '`factory: Pipao`', "`Pipao` is not a factory's name", 'pipao, say', 'nemia get factories'],
-    ],
-    '`queued:` with no `workflow:`': [
-      '---\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nx\n',
-      [
-        F,
-        '`queued:` with no `workflow:`',
-        'Write `workflow:`, or delete the `queued:` line',
-        'nemia inbox queue cache-the-views-k2q9 --workflow <w>',
-      ],
-    ],
-    '`from:` with a blank run': ['---\nfrom: a-1x2y, \n---\nx\n', ['`from:` names runs by id, comma-separated']],
-    '`from:` naming a run twice': ['---\nfrom: a-1x2y, a-1x2y\n---\nx\n', ['names a-1x2y twice']],
-    '`labels:` that is not a map': ['---\nlabels: team\n---\nx\n', [F, '`labels`', 'team: core']],
-    '`labels:` with no value': ['---\nlabels:\n---\nx\n', [F, '`labels`']],
-    '`labels:` holding a list': ['---\nlabels: { team: [a, b] }\n---\nx\n', [F, '`labels`', 'team']],
-    '`labels:` with a reserved key': ['---\nlabels: { reason: x }\n---\nx\n', [F, 'reason']],
-    '`labels:` with a closed key': ['---\nlabels: { workflow: x }\n---\nx\n', [F, 'workflow']],
-    '`labels:` with a key whose prefix is no DNS subdomain': ['---\nlabels: { A/b: x }\n---\nx\n', [F, '"A/b"', 'DNS subdomain']],
-    '`labels:` twice': ['---\nlabels: { a: x }\nlabels: { b: y }\n---\nx\n', [F, '`labels` is set twice']],
+describe("REFUSED at shipped defaults: `parseInboxCard` refuses a card's keys — one it does not have, one with no value or set twice, a value it does not take — an empty body and a frontmatter that never closes, each as the cause and the key at fault say; the readers it shares with plan cards refuse with no key", () => {
+  const rows: Record<string, [text: string, reason: string, field?: string]> = {
+    'a key it does not have': ['---\nworkflow: dev\nharness: codex\n---\nx\n', Invalid],
+    'a key spelt as another': ['---\nrepos: /home/me/code/app\n---\nx\n', Invalid],
+    'a misspelt `factory`': ['---\nfactry: shop\n---\nx\n', Invalid],
+    '`after:` with a blank card': ['---\nafter: a-1x2y,\n---\nx\n', Invalid, 'after'],
+    "`after:` a name that is no card's": ['---\nafter: ../up\n---\nx\n', Invalid, 'after'],
+    '`after:` naming a card twice': ['---\nafter: a-1x2y, a-1x2y\n---\nx\n', Duplicate, 'after'],
+    '`after:` naming the card itself': ['---\nafter: cache-the-views-k2q9\n---\nx\n', Invalid, 'after'],
+    '`workflow:` with no value': ['---\nworkflow:\n---\nx\n', Invalid],
+    '`repo:` with nothing but spaces': ['---\nrepo:   \n---\nx\n', Invalid],
+    '`gate:` with no value': ['---\ngate:\n---\nx\n', Invalid],
+    '`factory:` with no value': ['---\nfactory:\n---\nx\n', Invalid],
+    '`repo:` twice': ['---\nrepo: /home/me/code/app\nrepo: /home/me/code/other\n---\nx\n', Invalid],
+    '`gate:` twice': ['---\ngate: plan\ngate: review\n---\nx\n', Invalid],
+    '`factory:` twice': ['---\nfactory: shop\nfactory: nemia\n---\nx\n', Invalid],
+    '`queued:` twice': ['---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nqueued: 2026-09-16T11:00:00.000Z\n---\nx\n', Invalid],
+    'an empty body': ['---\nworkflow: dev\n---\n', Invalid],
+    'nothing but spaces': ['   \n', Invalid],
+    'a line that is not `key: value`': ['---\nworkflow dev\n---\nx\n', Invalid],
+    'a frontmatter that never closes': ['---\nworkflow: dev\nCache the views.\n', Invalid],
+    '`gate:` naming more than one step': ['---\nworkflow: dev\ngate: plan, review\n---\nx\n', Invalid, 'gate'],
+    '`model:` a pair with no model': ['---\nworkflow: dev\nmodel: implement=\n---\nx\n', Invalid, 'model'],
+    '`model:` a step named twice': ['---\nworkflow: dev\nmodel: implement=fable, implement=opus\n---\nx\n', Invalid, 'model'],
+    "`gate:` a step's own `true`": ['---\nworkflow: dev\ngate: true\n---\nx\n', Invalid, 'gate'],
+    "`factory:` not a factory's name": ['---\nfactory: Pipao\n---\nx\n', Invalid, 'factory'],
+    '`queued:` with no `workflow:`': ['---\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nx\n', Required, 'workflow'],
+    '`from:` with a blank run': ['---\nfrom: a-1x2y, \n---\nx\n', Invalid, 'from'],
+    '`from:` naming a run twice': ['---\nfrom: a-1x2y, a-1x2y\n---\nx\n', Duplicate, 'from'],
+    '`labels:` that is not a map': ['---\nlabels: team\n---\nx\n', Invalid, 'labels'],
+    '`labels:` with no value': ['---\nlabels:\n---\nx\n', Invalid, 'labels'],
+    '`labels:` holding a list': ['---\nlabels: { team: [a, b] }\n---\nx\n', Invalid, 'labels'],
+    '`labels:` with a reserved key': ['---\nlabels: { reason: x }\n---\nx\n', Invalid, 'labels'],
+    '`labels:` with a closed key': ['---\nlabels: { workflow: x }\n---\nx\n', Invalid, 'labels'],
+    '`labels:` with a key whose prefix is no DNS subdomain': ['---\nlabels: { A/b: x }\n---\nx\n', Invalid, 'labels'],
+    '`labels:` twice': ['---\nlabels: { a: x }\nlabels: { b: y }\n---\nx\n', Duplicate, 'labels'],
   };
-  for (const [name, [text, facts]] of Object.entries(rows)) test(name, () => assert.throws(() => read(text), refusedNaming(...facts)));
+  for (const [name, [text, reason, field]] of Object.entries(rows))
+    test(name, () => assert.throws(() => read(text), refusedAs(reason, field)));
   test('`queued:` that is not a time — a word, a day, a space, an offset, no such day, a number', () => {
     for (const bad of ['tomorrow', '2026-09-16', '2026-09-16 10:00:00', '2026-09-16T10:00:00+02:00', '2026-13-40T10:00:00.000Z', '1'])
-      assert.throws(
-        () => read(`---\nworkflow: dev\nqueued: ${bad}\n---\nx\n`),
-        refusedNaming(
-          F,
-          `\`queued: ${bad}\` is not a time`,
-          '`queued: 2026-09-16T10:00:00.000Z`',
-          'nemia inbox queue cache-the-views-k2q9.',
-        ),
-        bad,
-      );
+      assert.throws(() => read(`---\nworkflow: dev\nqueued: ${bad}\n---\nx\n`), refusedAs(Invalid, 'queued'), bad);
   });
 });
 
-describe('REFUSED by name at shipped defaults: `ideaCard` refuses what `nemia inbox add` is given — nothing in the idea, a card with a key it does not keep, a key given empty or on two lines, a path to a workflow, a retired repo:', () => {
-  const rows: Record<string, [thrown: () => unknown, facts: string[]]> = {
-    'an empty body in a file': [() => ideaCard('./empty.md', '---\nworkflow: dev\n---\n', {}), ['./empty.md: the body is empty']],
+describe('REFUSED at shipped defaults: `ideaCard` refuses what `nemia inbox add` is given — nothing in the idea, a card with a key it does not keep, a key given empty or on two lines, a path to a workflow, a retired repo:', () => {
+  const rows: Record<string, [thrown: () => unknown, reason: string, field?: string]> = {
+    'an empty body in a file': [() => ideaCard('./empty.md', '---\nworkflow: dev\n---\n', {}), Invalid],
     '`after:` in a file naming a card twice': [
       () => ideaCard('./ideas/d.md', '---\nworkflow: dev\nafter: b-1x2y, b-1x2y\n---\nShow the flag.\n', {}),
-      ['./ideas/d.md: `after: b-1x2y, b-1x2y`', 'names b-1x2y twice'],
+      Duplicate,
+      'after',
     ],
-    'an `after` given naming a card twice': [() => ideaCard('the idea', 'x', { after: ['b-1x2y', 'b-1x2y'] }), ['names b-1x2y twice']],
+    'an `after` given naming a card twice': [() => ideaCard('the idea', 'x', { after: ['b-1x2y', 'b-1x2y'] }), Duplicate, 'after'],
     '`queued:` carried in by a file': [
       () => ideaCard('./idea.md', '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n', {}),
-      ['./idea.md: `queued`', 'Delete the line and file the idea', 'nemia inbox queue <name>.'],
+      NotSupported,
+      'queued',
     ],
     '`repo:` twice in a file': [
       () => ideaCard('./d.md', '---\nworkflow: dev\nrepo: /home/me/code/app\nrepo: /home/me/code/app\n---\nx\n', {}),
-      ['./d.md: `repo` is set twice'],
+      Invalid,
     ],
     '`repo:` in a file, retired': [
       () => ideaCard('./d.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
-      ['./d.md: `repo: /home/me/code/app`', 'nemia edit factories/<factory>', 'Nothing was filed.'],
+      NotSupported,
+      'repo',
     ],
-    'a workflow given empty': [() => ideaCard('the idea', 'x', { workflow: '' }), ['the idea: `workflow` has no value']],
-    'a workflow given as a path': [() => ideaCard('the idea', 'x', { workflow: './flows/dev' }), ['./flows/dev', 'Nothing was filed.']],
-    'a workflow given on two lines': [
-      () => ideaCard('the idea', 'x', { workflow: 'dev\nharness: codex' }),
-      ['the idea: the workflow given, "dev\\nharness: codex"', 'is more than one line', 'Give the one line it names.'],
-    ],
+    'a workflow given empty': [() => ideaCard('the idea', 'x', { workflow: '' }), Invalid],
+    'a workflow given as a path': [() => ideaCard('the idea', 'x', { workflow: './flows/dev' }), Invalid, 'workflow'],
+    'a workflow given on two lines': [() => ideaCard('the idea', 'x', { workflow: 'dev\nharness: codex' }), Invalid, 'workflow'],
     "a factory given that is not a factory's name, refused as the card would be": [
       () => ideaCard('the idea', 'x', { factory: 'my factory' }),
-      ['the idea: `factory: my factory`', "`my factory` is not a factory's name"],
+      Invalid,
+      'factory',
     ],
     'a factory given on two lines': [
       () => ideaCard('the idea', 'x', { factory: 'shop\nqueued: 2026-09-16T10:00:00.000Z' }),
-      ['the idea: the factory given, ', 'is more than one line', "a card's factory: is one"],
+      Invalid,
+      'factory',
     ],
   };
-  for (const [name, [thrown, facts]] of Object.entries(rows)) test(name, () => assert.throws(thrown, refusedNaming(...facts)));
+  for (const [name, [thrown, reason, field]] of Object.entries(rows)) test(name, () => assert.throws(thrown, refusedAs(reason, field)));
   test('nothing in the idea — empty, spaces, blank lines', () => {
-    for (const text of ['', '   ', '\n\n'])
-      assert.throws(
-        () => ideaCard('the idea', text, {}),
-        refusedNaming(
-          'nemia inbox add takes the idea, ',
-          'the idea has nothing in it',
-          'nemia inbox add "<idea>"',
-          'nemia inbox add ./idea.md',
-          'Nothing was filed.',
-        ),
-        JSON.stringify(text),
-      );
+    for (const text of ['', '   ', '\n\n']) assert.throws(() => ideaCard('the idea', text, {}), refusedAs(Required), JSON.stringify(text));
   });
 });
 

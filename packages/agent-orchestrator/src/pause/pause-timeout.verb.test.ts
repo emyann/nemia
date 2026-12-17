@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { timeoutFile } from './pause-timeout.store.ts';
 import { TIMEOUT } from './pause-timeout.verb.ts';
 import { storeGiven } from '../../test/config-given.ts';
@@ -36,10 +36,6 @@ describe('nemia pause-timeout: the default with no file, a timeout set and then 
     for (const bad of ['0s', '24h', 'ten']) assert.equal(typeof TIMEOUT.check?.({ timeout: bad }), 'string', bad);
     assert.equal(TIMEOUT.check?.({ timeout: '90s' }), null);
     fs.writeFileSync(timeoutFile(home), 'not json');
-    await assert.rejects(timed(home), (err: Error & { exitCode?: number; _tag?: string }) => {
-      assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-      names(err.message, 'nemia pause-timeout <d>');
-      return true;
-    });
+    await assert.rejects(timed(home), refusedFor('Invalid', 'FieldValueInvalid', { field: 'timeout' }));
   });
 });

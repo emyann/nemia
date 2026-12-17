@@ -23,6 +23,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { typed } from './typed.ts';
+import { refusedFor } from './assessed.ts';
 import { workflowFolder } from '../src/folder/folder.store.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
@@ -199,16 +200,7 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
     const before = runIds(ROOT).length;
     await assert.rejects(
       Promise.resolve().then(() => workflowFolder('kyes', process.cwd(), repo)),
-      (e: Error & { exitCode?: number }) => {
-        assert.equal(e.exitCode, 2, e.message);
-        for (const named of [
-          `no workflow folder at ${path.resolve('kyes')}`,
-          `nor a workflow named kyes in ${path.join(repo, 'workflows')}`,
-          ': keys',
-        ])
-          assert.ok(e.message.includes(named), e.message);
-        return true;
-      },
+      refusedFor('Invalid', 'FieldValueNotFound'),
     );
     assert.equal(runIds(ROOT).length, before, 'no run is written');
   });

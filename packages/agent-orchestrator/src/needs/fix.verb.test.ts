@@ -151,7 +151,7 @@ test("a workflow's fix of a factory whose places are not trusted is refused, nam
   createFactoryAt(ROOT, { name: 'acme', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   const refused = await refusedBy(startFix({ need: 'tool', factory: 'acme', workflow: 'dev' }));
   assert.ok(refused instanceof Invalid);
-  assert.match(refused.message, /nemia factory trust acme/);
+  assert.deepEqual(refused.details, { kind: 'Factory', name: 'acme', causes: [{ reason: 'Untrusted' }] });
   assert.deepEqual(engine().filings, []);
 });
 
@@ -198,7 +198,7 @@ test('a fix whose task the engine holds no filing of is no fix: read by id and f
   const lost = lostRecord();
   const read = await refusedBy(fixOf(lost.id));
   assert.ok(read instanceof NotFound);
-  assert.match(read.message, /nemia doctor fix/);
+  assert.deepEqual(causeOf(read), { reason: 'UnknownTask', field: 'fix' });
   const followed = await refusedBy(Effect.flatMap(followFix(lost.id, 1), (s) => Stream.runCollect(s)));
   assert.ok(followed instanceof NotFound);
 });
@@ -259,7 +259,7 @@ test("a repository need named by its factory alone runs in the factory's reposit
   createFactoryAt(ROOT, { name: 'tooled', volumes: [{ path: repo, readOnly: false }], workflows: [], hires: {}, schedules: {} });
   const refused = await refusedBy(startFix({ need: 'toolchain', factory: 'tooled' }));
   assert.ok(refused instanceof Invalid);
-  assert.match(refused.message, /nemia factory trust tooled/);
+  assert.deepEqual(refused.details, { kind: 'Factory', name: 'tooled', causes: [{ reason: 'Untrusted' }] });
   assert.deepEqual(engine().filings, []);
   await run(trustPlaces([repo]));
   const fix = await run(startFix({ need: 'toolchain', factory: 'tooled' }));

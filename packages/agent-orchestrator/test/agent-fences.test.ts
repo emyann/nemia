@@ -69,7 +69,20 @@ import { CLI_VERBS } from '../src/command/command.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
-import { type Call, deniedPartsOfCall, type Fence, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
+import { refusedFor } from './assessed.ts';
+import {
+  type Call,
+  deniedPartsOfCall,
+  Unmodelled,
+  type Fence,
+  granting,
+  partsOf,
+  partsOfCall,
+  reaches,
+  runsUnder,
+  shown,
+  WORK,
+} from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -190,7 +203,7 @@ test("REFUSED: a rule on an MCP tool's parameter in an allow list is not read as
     ...reviewer,
     allowedTools: [...(reviewer.allowedTools ?? []), 'mcp__playwright__browser_navigate(url:http://127.0.0.1:*)'],
   };
-  const unmodelled = (err: Error) => err.message.includes('in an allow list is not modelled');
+  const unmodelled = (err: Error) => err instanceof Unmodelled && err.kind === 'mcp-allow-parameter';
   assert.throws(() => runs(allowed, call), unmodelled);
   assert.throws(() => unfenced(allowed), unmodelled);
   assert.throws(() => unallowed(allowed, ['npm run lint']), unmodelled);
@@ -1343,11 +1356,7 @@ test('REFUSED: Nemia without her deny of git push is open on each push, and a mo
   for (const mode of ['default', 'dontAsk', 'bypassPermissions', 'acceptEdits']) {
     const file = path.join(dir, `${mode}.md`);
     fs.writeFileSync(file, text.replace('permissionMode: auto', `permissionMode: ${mode}`));
-    assert.throws(
-      () => readNemia(file),
-      (err: Error) => err.message.includes(`her permissionMode is ${mode}`) && err.message.endsWith('permissionMode: auto.'),
-      mode,
-    );
+    assert.throws(() => readNemia(file), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Agent', name: 'nemia' }), mode);
   }
 });
 

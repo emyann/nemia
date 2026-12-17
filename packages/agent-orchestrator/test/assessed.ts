@@ -112,6 +112,25 @@ export const refusedFor =
   };
 
 /**
+ * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` and `name` and carry no cause: a refusal no
+ * reason tells from its neighbours, asserted by what a caller reads of it. For `assert.rejects`.
+ */
+export const refusedAbout =
+  (tag: string, about: { kind: string; name: string }) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+    assert.equal(err._tag, tag, err.message);
+    assert.equal(err.exitCode, 2, err.message);
+    assert.deepEqual(err.details, about);
+    return true;
+  };
+
+/** A refusal of the class `tag`, exit 2, whose `details` name nothing a caller reads. For `assert.rejects`. */
+export const refusedBare = (tag: string) => (err: Error & { exitCode?: number; _tag?: string }) => {
+  assert.equal(err._tag, tag, err.message);
+  assert.equal(err.exitCode, 2, err.message);
+  return true;
+};
+
+/**
  * What a refusal is by its codes: its class, exit code and `details`, never its words. Compares two refusals that must be one, or
  * what a face threw with what its program failed with.
  * @param err the refusal, or what was caught in its place.

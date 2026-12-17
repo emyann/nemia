@@ -68,13 +68,11 @@ const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
     _tag: string;
     exitCode?: number;
     reason?: string;
-    message?: string;
     details?: StatusDetails;
   };
   return {
     _tag: err._tag,
     exitCode: err.exitCode,
-    message: err.message,
     details: err.details,
     reason: err.reason ?? err.details?.causes?.[0]?.reason,
   };
@@ -1106,14 +1104,20 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const lined: ProposedObject = { ...settings, spec: { costLines: { build: 80 } } };
   const costLines = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [lined] }, PLACE));
   assert.equal(costLines._tag, 'Invalid');
-  assert.ok(costLines.message?.includes('nemia edit factories/'), costLines.message);
+  assert.deepEqual(costLines.details, {
+    kind: 'Proposal',
+    causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects[Factory/refuse]' }],
+  });
   const shapeless: ProposedObject = { ...object, spec: { nodes: 'none' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [shapeless] }, PLACE)))._tag, 'Invalid');
   for (const apart of [{ readme: '# dev\n' }, { description: 'one\ntwo' }]) {
     const resolved: ProposedObject = { ...object, spec: { ...(object.spec as object), ...apart } };
     const refused = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [resolved] }, PLACE));
     assert.equal(refused._tag, 'Invalid', `a Workflow's spec with ${Object.keys(apart).join()}, which its page does not take so`);
-    assert.ok(refused.message?.includes('WORKFLOW.md') || refused.message?.includes('nemia explain workflows'), refused.message);
+    assert.deepEqual(refused.details, {
+      kind: 'Proposal',
+      causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects[Workflow/dev]' }],
+    });
   }
   const brokenStep: ProposedObject = {
     ...object,
@@ -1140,7 +1144,10 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     proposeProgram(OWNER, 'plain', { title: 'A change', objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
   );
   assert.equal(untemplated._tag, 'Invalid', 'a factory made from no template has no tree a proposal writes');
-  assert.doesNotMatch(String(untemplated.message), /nemia propose yours/, 'it names no command that is not there');
+  assert.deepEqual(untemplated.details, {
+    kind: 'Proposal',
+    causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }],
+  });
   assert.equal(
     await run(applyProgram('refuse', 'no-such-1', PLACE, () => Effect.succeed(undefined))),
     undefined,

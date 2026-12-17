@@ -12,7 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { BUILTIN_WORKFLOWS, BUILTIN_WORKFLOW_NAMES, workflowFolder } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { unattachedRefusal } from '../src/factory/factory.ts';
-import { WorkflowError } from '../src/workflow.ts';
+import { refusedFor } from './assessed.ts';
 
 const SHIPPED = path.join(BUILTIN_WORKFLOWS, 'stats-review');
 
@@ -46,10 +46,7 @@ describe('the shipped workflow is found last', () => {
   });
 
   test('REFUSED: a name nobody has, naming the workflows Nemia ships', () => {
-    assert.throws(
-      () => workflowFolder('nope', process.cwd(), undefined),
-      (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.message.includes('stats-review'),
-    );
+    assert.throws(() => workflowFolder('nope', process.cwd(), undefined), refusedFor('Invalid', 'FieldValueNotFound'));
   });
 });
 

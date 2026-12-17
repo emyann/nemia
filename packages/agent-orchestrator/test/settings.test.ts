@@ -10,6 +10,7 @@ import { scratch } from 'test-kit/scratch';
 import { loadWorkflowsWith } from '../src/folder/folder.store.ts';
 import { factoryFills } from '../src/factory/rules/rules.store.ts';
 import { WorkflowError, type SkillsFound } from '../src/workflow.ts';
+import { refusedFor } from './assessed.ts';
 
 const ROOT = scratch('wf-settings-');
 
@@ -58,7 +59,7 @@ describe('a workflow declares its settings and the factory holds their values', 
     const dir = folderOf('undeclared', GREETING, STEP.replace('settings.greeting }}.', 'settings.nope }}.'));
     assert.throws(
       () => loadWorkflowsWith(dir, FOUND, fillsOf('undeclared', undefined)),
-      (err) => err instanceof WorkflowError && err.message.includes("WORKFLOW.md's settings:"),
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[greet].settings.nope' }),
     );
   });
 
@@ -66,7 +67,7 @@ describe('a workflow declares its settings and the factory holds their values', 
     const dir = folderOf('mistyped', GREETING, STEP);
     assert.throws(
       () => loadWorkflowsWith(dir, FOUND, fillsOf('mistyped', { greeting: 3 })),
-      (err) => err instanceof WorkflowError && err.message.includes('nemia edit factories/'),
+      refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[greet].settings.greeting' }),
     );
   });
 

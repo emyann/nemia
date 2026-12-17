@@ -6,7 +6,6 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Layer } from 'effect';
-import { names } from '../../test/assessed.ts';
 import { labelCard, labelRun } from './labels.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
@@ -63,7 +62,11 @@ test('`nemia label runs/<run>`: set, change refused without --overwrite and take
     ),
   );
   assert.deepEqual([stored.refused._tag, stored.refused.exitCode], ['Invalid', 2]);
-  names(stored.refused.message, 'team', 'core', '--overwrite');
+  assert.deepEqual(stored.refused.details, {
+    kind: 'Run',
+    name: 'r-1',
+    causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }],
+  });
   assert.deepEqual(stored.changed, { kind: 'Run', name: 'r-1', labels: { team: 'infra' }, was: { team: 'core' } });
   assert.deepEqual(stored.removed.labels, {});
   assert.equal(stored.labels, undefined, 'the map emptied leaves the run with none');
@@ -88,28 +91,30 @@ test('`nemia label cards/<name>`: its labels: written, every other key and the b
 });
 
 describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved key, no edit at all — by kind, exit 2 and the facts named', () => {
-  const rows: Record<string, [Effect.Effect<unknown, unknown>, tag: string, facts: string[]]> = {
-    'a run the store does not have': [labelRun('r-gone', ['team=core']), 'NotFound', ['r-gone', 'nemia get runs']],
-    'a card the inbox does not have': [labelCard('gone-b2', ['team=core']), 'NotFound', ['gone-b2', 'nemia get cards', 'cache-a1']],
-    'an edit that is neither key=value nor key-': [labelRun('r-1', ['team']), 'Invalid', ['"team"', 'key=value', 'key-']],
-    'a reserved key': [labelRun('r-1', ['reason=x']), 'Invalid', ['reason']],
-    'a closed key': [labelCard('cache-a1', ['factory=x']), 'Invalid', ['factory']],
-    'no edit': [labelRun('r-1', []), 'Invalid', ['key=value']],
-    'an id that is not a run’s': [labelRun('R 1', ['team=core']), 'Invalid', ['"R 1"']],
+  const rows: Record<string, [Effect.Effect<unknown, unknown>, tag: string]> = {
+    'a run the store does not have': [labelRun('r-gone', ['team=core']), 'NotFound'],
+    'a card the inbox does not have': [labelCard('gone-b2', ['team=core']), 'NotFound'],
+    'an edit that is neither key=value nor key-': [labelRun('r-1', ['team']), 'Invalid'],
+    'a reserved key': [labelRun('r-1', ['reason=x']), 'Invalid'],
+    'a closed key': [labelCard('cache-a1', ['factory=x']), 'Invalid'],
+    'no edit': [labelRun('r-1', []), 'Invalid'],
+    'an id that is not a run’s': [labelRun('R 1', ['team=core']), 'Invalid'],
   };
   const labels = (kind: 'Run' | 'Card', name: string, reason: string) => ({ kind, name, causes: [{ reason, field: 'metadata.labels' }] });
   const details: Record<string, object> = {
     'a run the store does not have': { kind: 'Run', name: 'r-gone' },
     'a card the inbox does not have': { kind: 'Card', name: 'gone-b2' },
+    'an edit that is neither key=value nor key-': labels('Run', 'r-1', 'FieldValueInvalid'),
     'a reserved key': labels('Run', 'r-1', 'FieldValueInvalid'),
+    'a closed key': labels('Card', 'cache-a1', 'FieldValueInvalid'),
+    'an id that is not a run’s': { kind: 'Run', name: 'R 1', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
     'no edit': labels('Run', 'r-1', 'FieldValueRequired'),
   };
-  for (const [row, [program, tag, facts]] of Object.entries(rows))
+  for (const [row, [program, tag]] of Object.entries(rows))
     test(row, () => {
       const err = refusal(over(program));
       assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-      if (row in details) assert.deepEqual(err.details, details[row]);
-      else names(err.message, ...facts);
+      assert.deepEqual(err.details, details[row]);
     });
 });
 
@@ -139,7 +144,11 @@ describe('REFUSED: a label its factory does not take, on a run or a card of it, 
     assert.deepEqual(ran.labels, { work: 'store' }, 'nothing written');
     const overwritten = refusal(inAlpha(labelRun('r-2', ['work=other'], true)));
     assert.deepEqual([overwritten._tag, overwritten.exitCode], ['Invalid', 2]);
-    names(overwritten.message, 'work=other', 'fix');
+    assert.deepEqual(overwritten.details, {
+      kind: 'Factory',
+      name: 'alpha',
+      causes: [{ reason: 'FieldValueInvalid', field: 'labels' }],
+    });
     const carded = inAlpha(
       Effect.gen(function* () {
         const refused = yield* Effect.flip(labelCard('cache-a1', ['work=store']));

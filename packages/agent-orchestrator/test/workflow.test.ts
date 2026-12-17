@@ -770,8 +770,8 @@ describe("`workflowFolder`: a path from where it is written first, then a name u
 });
 
 describe('a folder whose step or agent is in the former line form does not load: refused naming the file and its line', () => {
-  for (const [row, files, file, line] of [
-    ['a step', { 'team/write.md': '---\nkind: step\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 4],
+  for (const [row, files, file, line, said] of [
+    ['a step', { 'team/write.md': '---\nkind: step\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 4, 4],
     [
       'an agent a step names',
       {
@@ -780,6 +780,7 @@ describe('a folder whose step or agent is in the former line form does not load:
       },
       'agents/writer.md',
       4,
+      3,
     ],
   ] as const)
     test(row, () => {
@@ -794,6 +795,7 @@ describe('a folder whose step or agent is in the former line form does not load:
             [line],
             file,
           );
+          assert.ok(e.message.includes(`${file}:${said}:`), e.message);
           return true;
         },
       );

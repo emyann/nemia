@@ -131,7 +131,8 @@ test('REFUSED: a start whose place refuses its open is refused in the words of t
       },
     }),
   );
-  assert.equal((await refusedWith(PLAIN, repo, refusing)).message, 'this place takes no run today: ask again tomorrow');
+  const refused = await refusedWith(PLAIN, repo, refusing);
+  assert.equal(refused.message, 'this place takes no run today: ask again tomorrow');
   assert.deepEqual([asked, written()], [[repo], before]);
   assert.equal((await started(PLAIN, repo)).repo, repo, 'and the git place opens the same repository');
 });

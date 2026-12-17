@@ -718,15 +718,29 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     );
   });
   s.test('REFUSED: once attached, every step no one fills, a hire line for each', async () => {
-    await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unfilled' });
+    await startRefused(
+      start,
+      'Invalid',
+      { kind: 'Factory', reason: 'Unfilled' },
+      'build',
+      'pipao',
+      'implement, review',
+      'nemia apply -f hire.yaml -n pipao (a Hire named build.review)',
+    );
   });
   s.test("REFUSED: hires into another workflow's steps of the same names fill none of this one's", async () => {
     for (const workflow of ['builder', 'other']) attachWorkflowAt(ROOT, { factory: 'pipao', workflow });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'other/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'builder/review' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'build/review' });
-    const said = await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unfilled' });
-    assert.ok(!said.includes('--step build/review'), 'review is filled');
+    const said = await startRefused(
+      start,
+      'Invalid',
+      { kind: 'Factory', reason: 'Unfilled' },
+      'implement',
+      'nemia apply -f hire.yaml -n pipao',
+    );
+    assert.ok(!said.includes('a Hire named build.review'), 'review is filled');
   });
   s.test('REFUSED: a hire of an agent there is not, naming the agents there are', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: 'build/implement' });

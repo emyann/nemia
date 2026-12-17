@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
+import { Conflict, dryRunQuery, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { Proposal, ProposalCreate, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
 import { Table } from './table.ts';
 
@@ -74,12 +74,13 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/proposals', {
     params: namespaceParams,
+    query: { dryRun: dryRunQuery },
     payload: ProposalCreate,
     success: ProposalCreated,
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
-    "Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. Answers the Proposal with a 201.",
+    "Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.",
   ),
   HttpApiEndpoint.post('undo', '/api/namespaces/:namespace/proposals/:name/undo', {
     params: cardParams,

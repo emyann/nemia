@@ -4,11 +4,22 @@
  * cause of the api's dry run, read by `problemOf`.
  */
 import { stepOfField, type DefinitionOrigin, type StatusCause } from 'objects';
-import type { Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
+import type { EditPress, EditPressOf, Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
 import { byLine } from './byLine';
-import { FACTORY_WAY } from './factories';
 
-export type { Placed, Problem, SaveWord };
+export type { EditPress, Placed, Problem, SaveWord };
+
+/**
+ * What the edit page's press does with a clean text: yours is saved, a factory's own is saved as an approved proposal or, where the
+ * api's read says someone else approves it, proposed; a builtin's or the repository's is never written.
+ * @param origin Where the workflow is read from.
+ * @param savesApproved Whether the api's read says the caller's own save would be approved (`status.savesApproved`); absent for none.
+ */
+export const editPress: EditPressOf = (origin, savesApproved) => {
+  if (origin === 'user') return 'save';
+  if (origin !== 'factory') return 'none';
+  return savesApproved === false ? 'propose' : 'save';
+};
 
 /**
  * What Save offers where an edit stands: only `save` turns it on, for a changed text the last check answered clean.
@@ -73,10 +84,10 @@ const SAVE_WORDS = {
 export const statusWord = (offer: SaveWord, problems: number) =>
   offer === 'problems' ? `${problems} problem${problems === 1 ? '' : 's'}` : SAVE_WORDS[offer];
 
-/** Why a workflow of each origin is or is not edited here: the line the page says. */
+/** Why a workflow of each origin is or is not edited here: the line the page says, one for each press a factory's own offers. */
 export const EDIT_WAYS = {
-  user: { editable: true, line: 'Yours: Save writes it.' },
-  builtin: { editable: false, line: 'Comes with Nemia: read only.' },
-  repo: { editable: false, line: "The repository's file: edit it there." },
-  factory: { editable: false, line: `Read only: ${FACTORY_WAY}.` },
-} as const satisfies Record<DefinitionOrigin, { editable: boolean; line: string }>;
+  user: { line: 'Yours: Save writes it.' },
+  builtin: { line: 'Comes with Nemia: read only.' },
+  repo: { line: "The repository's file: edit it there." },
+  factory: { line: 'Saved as an approved proposal.', proposeLine: 'Propose files it for another to approve.' },
+} as const satisfies Record<DefinitionOrigin, { line: string; proposeLine?: string }>;

@@ -44,7 +44,7 @@ import { readKeys } from '../src/former/former.ts';
 import { MAP_KEYS } from '../src/frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../src/step/step.ts';
 import { checksOf } from '../src/check/index.ts';
-import { refusedFor, refusedAbout } from './assessed.ts';
+import { refusedBare, refusedFor, refusedAbout } from './assessed.ts';
 
 const ROOT = scratch('wf-upgrade-conflict-');
 const FACTORIES = path.join(ROOT, 'factories');
@@ -286,8 +286,8 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       resolve('nowhere.md', '--ours'),
       refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Factory', name: 'crew', field: 'nowhere.md' }),
     );
-    await assert.rejects(resolve(ROUNDS), refusedFor('Invalid', 'FieldValueInvalid'));
-    await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedFor('Invalid', 'FieldValueInvalid'));
+    await assert.rejects(resolve(ROUNDS), refusedBare('Invalid'));
+    await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedBare('Invalid'));
     await assert.rejects(
       resolve(ROUNDS, '--file', path.join(dir, 'gone.md')),
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'crew', field: 'file' }),

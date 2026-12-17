@@ -74,7 +74,7 @@ const step = (name: string, more: Partial<StepDraft> = {}) =>
 test('a draft whose step reads a setting its page does not declare is refused, naming the page, and once the page declares it the draft is written as it reads', () => {
   const dir = path.join(STORE, 'reads-settings');
   const reading = [step('say', { body: 'Say ${{ settings.word }}.' })];
-  assert.deepEqual(codesOf(refusal(dir, () => writeWorkflow(ROOT, dir, reading))), [['FieldValueInvalid', 'steps[say]']]);
+  assert.deepEqual(codesOf(refusal(dir, () => writeWorkflow(ROOT, dir, reading))), [['FieldValueNotFound', 'steps[say].settings.word']]);
   const page =
     '---\ndescription: says a word\nsettings:\n  word:\n    type: string\n    description: what the step says\n    default: hi\n---\n';
   const done = writeWorkflow(ROOT, dir, reading, page);

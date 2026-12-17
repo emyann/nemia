@@ -279,10 +279,7 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
     tag: 'Invalid',
     reason: 'FieldValueNotFound',
   });
-  row('a --from that is neither place', ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'], {
-    tag: 'Invalid',
-    reason: 'FieldValueInvalid',
-  });
+  row('a --from that is neither place', ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'], { tag: 'Invalid' });
   test('a card for an agent in both places with nothing saying which; said which, each place answers for its own', async () => {
     anAgent(YOURS, 'twin', 'Yours.');
     await refusedBy(() => asked('agents', 'card', 'twin', '--repo', repo), { tag: 'Invalid', reason: 'FieldValueDuplicate' });
@@ -334,10 +331,7 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   row(
     'custom words given --file and --clear both',
     ['agents', 'custom', 'scribe', '--file', path.join(repo, 'both.md'), '--clear', '--repo', repo],
-    {
-      tag: 'Invalid',
-      reason: 'FieldValueInvalid',
-    },
+    { tag: 'Invalid' },
   );
   test('custom words that are blank', async () => {
     await refusedBy(() => custom({ name: 'scribe', repo, words: ' \n\n' }), {

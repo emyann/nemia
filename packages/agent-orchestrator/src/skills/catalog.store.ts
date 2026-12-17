@@ -11,7 +11,7 @@ import { agentNameRefusal } from '../agents/agents.ts';
 import type { Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow } from '../keyspace/rows.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
-import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { rootedKeyspace } from '../role/role.store.ts';
 
 /** One item of a catalog as kept: what was read, and never whether it is installed, which is read from the lock when it is asked. */
@@ -62,17 +62,23 @@ export type CatalogDoorShape = {
 /** The name refused (`Invalid`) where it is no object's name. */
 const named = (name: string) => {
   const bad = agentNameRefusal(name);
-  if (bad !== undefined) throw new Invalid({ message: bad });
+  if (bad !== undefined) throw new Invalid({ message: bad, details: { kind: 'Catalog', name } });
 };
 
-/** A write refused because the record was written by another since it was read, or the name is held: as a `Conflict` naming the fix. */
+/**
+ * A write refused because the name is held (`AlreadyExists`), or the record was written by another since it was read (`Conflict`),
+ * each naming the fix.
+ */
 const raced = (name: string, revision: number | undefined) => () =>
-  new Conflict({
-    message:
-      revision === undefined
-        ? `a catalog named ${name} is already held: add this one under another name with nemia catalogs add <source> --name <name>.`
-        : `the catalog ${name} was written by another since it was read: read the catalog again with nemia get catalog ${name}, and write it from that.`,
-  }) satisfies Refusal as Refusal;
+  (revision === undefined
+    ? new AlreadyExists({
+        message: `a catalog named ${name} is already held: add this one under another name with nemia catalogs add <source> --name <name>.`,
+        details: { kind: 'Catalog', name },
+      })
+    : new Conflict({
+        message: `the catalog ${name} was written by another since it was read: read the catalog again with nemia get catalog ${name}, and write it from that.`,
+        details: { kind: 'Catalog', name },
+      })) satisfies Refusal as Refusal;
 
 /** The record `text` holds as the catalog `name`, or why it is none, naming the catalog and the fix. */
 function recordIn(text: string, name: string, revision: number) {
@@ -80,11 +86,14 @@ function recordIn(text: string, name: string, revision: number) {
   const file = Schema.Struct({ since: Schema.String, spec: CatalogSpec, read: StoredRead });
   const fix = 'add the catalog again with nemia catalogs add, after removing it with nemia delete catalog';
   const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Result.isFailure(json)) throw new Invalid({ message: `${key} is not JSON: ${fix}.` });
+  if (Result.isFailure(json)) throw new Invalid({ message: `${key} is not JSON: ${fix}.`, details: { kind: 'Catalog', name } });
   const read = Schema.decodeUnknownResult(file)(json.success);
   if (Result.isFailure(read)) {
     const { path: at, words } = firstRefusal(file, json.success);
-    throw new Invalid({ message: `${key}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+    throw new Invalid({
+      message: `${key}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+      details: { kind: 'Catalog', name },
+    });
   }
   return { name, revision, since: read.success.since, spec: read.success.spec, read: read.success.read } satisfies CatalogRecord;
 }
@@ -153,7 +162,10 @@ function catalogDoorOver(door: CatalogDoorShape) {
     catalogs: {
       ...door.catalogs,
       write: (record) =>
-        Effect.flatMap(checked(CatalogSpec, () => `the catalog ${record.name}`)(record.spec), () => door.catalogs.write(record)),
+        Effect.flatMap(
+          checked(CatalogSpec, () => ({ words: `the catalog ${record.name}`, kind: 'Catalog', name: record.name }))(record.spec),
+          () => door.catalogs.write(record),
+        ),
     },
   } satisfies CatalogDoorShape;
 }

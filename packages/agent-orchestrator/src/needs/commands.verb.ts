@@ -67,6 +67,7 @@ const answersIn = (given: Args[string]) => {
       const at = pair.indexOf('=');
       if (at <= 0)
         throw new Invalid({
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'answer' }] },
           message: `--answer takes <name>=<value>, and was given ${pair}: nemia doctor fix <need> --answer email=me@example.com.`,
         });
       return [pair.slice(0, at), pair.slice(at + 1)];
@@ -82,6 +83,7 @@ const fixStartOf = (args: Args) => {
   const index = args.index === undefined ? undefined : Number(args.index);
   if (index !== undefined && (!Number.isInteger(index) || index < 0))
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'index' }] },
       message: `--index takes a whole number from 0, and was given ${String(args.index)}: nemia doctor fix <need> --index 1.`,
     });
   const answers = answersIn(args.answer);
@@ -231,6 +233,7 @@ export const DOCTOR_CARRY: Command<CarryRan> = {
         const failed = ran.harnesses.filter((h) => h.kind === 'failed').map((h) => h.name);
         return yield* Effect.fail(
           new Invalid({
+            details: { causes: [{ reason: 'NotInstalled' }] },
             message: `nemia doctor carry: ${failed.join(', ')} did not install: read what it printed above, then nemia doctor fix ${failed[0] ?? '<harness>'} runs its install again.`,
           }),
         );
@@ -255,7 +258,7 @@ const READINESS_RETIRED: Command = {
   writes: false,
   class: 'read',
   only: { side: 'cli', why: 'retired: nemia doctor is the read, served on the port' },
-  handler: () => Effect.fail(new Invalid({ message: RETIRED_WORDS })),
+  handler: () => Effect.fail(new Invalid({ message: RETIRED_WORDS, details: { causes: [{ reason: 'FieldValueNotSupported' }] } })),
   print: () => [],
 };
 

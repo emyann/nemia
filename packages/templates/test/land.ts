@@ -97,6 +97,7 @@ export type Flags = {
   derives?: string;
   install?: string;
   localCheck?: string;
+  parallel?: boolean;
   unreadable?: boolean;
 };
 
@@ -168,6 +169,8 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
     flags.install ?? '',
     '--local-check',
     flags.localCheck ?? '',
+    '--parallel',
+    String(flags.parallel ?? false),
     '--once',
   ];
   const ran = spawnSync(process.execPath, args, {

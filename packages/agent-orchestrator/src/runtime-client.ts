@@ -604,7 +604,8 @@ const refusalsOf = (read: RemoteRead) => (read.unread ? [read.unread] : [...read
  */
 export function remoteAgents(root: string) {
   const read = readRemote(root);
-  if (read.unread) throw new Invalid({ message: read.unread });
+  if (read.unread)
+    throw new Invalid({ message: read.unread, details: { causes: [{ reason: 'FieldValueInvalid', field: 'a2a-agents.json' }] } });
   return read.agents satisfies ReadonlyMap<string, RemoteAgent>;
 }
 

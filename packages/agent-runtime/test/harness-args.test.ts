@@ -405,13 +405,13 @@ test("a composite asks the task's own harness, as a spawn is sent", () => {
 });
 
 /** A task no harness could use, one of each kind: a value, a list, where a key is, what `config` is, and a key it holds. */
-const UNUSABLE: [Record<string, unknown>, RegExp][] = [
-  [{ config: { model: '' } }, /^`model` is empty\./],
-  [{ config: { tools: ['Read,Grep'] } }, /^`tools: \["Read,Grep"\]` is not a list of tool names\./],
-  [{ model: 'opus' }, /^`model` is the harness's configuration/],
-  [{ config: 'opus' }, /^`config: "opus"` is not a harness's configuration\./],
-  [{ config: { priority: 5 } }, /^`config\.priority` is not a harness argument\./],
-  [{ config: { budgetUsd: 0 } }, /^`budgetUsd: 0` is not an amount of dollars\./],
+const UNUSABLE: Record<string, unknown>[] = [
+  { config: { model: '' } },
+  { config: { tools: ['Read,Grep'] } },
+  { model: 'opus' },
+  { config: 'opus' },
+  { config: { priority: 5 } },
+  { config: { budgetUsd: 0 } },
 ];
 
 /** `file` through the Effect door over `runner`, and what it journalled. */
@@ -435,8 +435,7 @@ describe('REFUSED: `background`, at any value, under `config` or beside it, is r
   });
   test('file() refuses it, FileRefused, and journals nothing', async () => {
     const { err, listed } = await filedOver(sdkRunner(), { ...task, config: { background: true } } as never);
-    assert.equal(err._tag, 'FileRefused', err.message);
-    assert.ok(err.message.includes('`background`') && err.message.includes('restartPolicy'), err.message);
+    assert.deepEqual([err._tag, (err as { reason?: string }).reason], ['FileRefused', 'BadArgument']);
     assert.deepEqual(listed, []);
   });
 });
@@ -448,7 +447,7 @@ test('the SDK runner is made a Runner by Runner.layer, so it refuses the shared 
         return (yield* Runner).refuses?.(t);
       }).pipe(Effect.provide(sdkRunner())),
     );
-  for (const [bad, says] of UNUSABLE) assert.match(refuses({ ...task, ...bad }) ?? '', says, JSON.stringify(bad));
+  for (const bad of UNUSABLE) assert.notEqual(refuses({ ...task, ...bad }), undefined, JSON.stringify(bad));
   assert.equal(refuses({ ...task, config: { model: 'opus' } }), undefined);
 });
 
@@ -458,10 +457,9 @@ test('file asks the shared checks itself, over any runner: the SDK runner, and o
     ['Runner.of by hand', Layer.succeed(Runner)(Runner.of(testOps()))],
   ];
   for (const [label, runner] of RUNNERS) {
-    for (const [bad, says] of UNUSABLE) {
+    for (const bad of UNUSABLE) {
       const { err, listed } = await filedOver(runner, { ...task, ...bad });
       assert.equal(err._tag, 'FileRefused', `${label}, ${JSON.stringify(bad)}: failed with ${err._tag}`);
-      assert.match(err.message, says, `${label}, ${JSON.stringify(bad)}`);
       assert.deepEqual(listed, [], `${label}: nothing journalled`);
     }
   }

@@ -7,6 +7,7 @@
  * its target: a time write whose
  * name is not its target's is refused `Invalid` (a 422).
  */
+import { Effect } from 'effect';
 import {
   FACTORY_SCHEDULE,
   FACTORY_TRIGGER,
@@ -20,7 +21,7 @@ import {
 import { listOrTable } from '../../objects/table.ts';
 import { Api } from 'objects';
 import type { Served } from '../../layer.ts';
-import { factoryNamed, queryOf } from './parts.ts';
+import { factoryNamed, previewedIf, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
 
@@ -45,7 +46,7 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
         return triggerIn(s, namespace, name);
       }),
     )
-    .handle('put', ({ params: { namespace, name }, payload }) =>
+    .handle('put', ({ params: { namespace, name }, payload, query }) =>
       answered(async (s) => {
         const route = `PUT /api/namespaces/${namespace}/triggers/${name}`;
         factoryNamed(route, namespace, 'params.namespace');
@@ -56,21 +57,38 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
               details: { kind: 'Trigger', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.target.name' }] },
               message: `${route}: a trigger of the time kind is the factory's schedule of its workflow, named by it: PUT it as /api/namespaces/${namespace}/triggers/${target.name}. Nothing was scheduled.`,
             });
-          const { file, replaced } = await s.inRequest(
-            FACTORY_SCHEDULE.handler({
-              factory: namespace,
-              workflow: name,
-              cron: when.cron,
-              brief: when.brief,
-              ...(when.tz === undefined ? {} : { tz: when.tz }),
-            }),
+          return s.inRequest(
+            previewedIf(
+              query.dryRun,
+              Effect.gen(function* () {
+                const { file, replaced } = yield* FACTORY_SCHEDULE.handler({
+                  factory: namespace,
+                  workflow: name,
+                  cron: when.cron,
+                  brief: when.brief,
+                  ...(when.tz === undefined ? {} : { tz: when.tz }),
+                });
+                const trigger = yield* triggerObject(s.home, namespace, name, s.memo.records.factories);
+                return { ...trigger, written: { file, was: replaced?.cron ?? null } };
+              }),
+            ),
           );
-          return { ...(await triggerIn(s, namespace, name)), written: { file, was: replaced?.cron ?? null } };
         }
-        const { file, replaced } = await s.inRequest(
-          FACTORY_TRIGGER.handler({ factory: namespace, name, labelSelector: when.labelSelector, to: target.name }),
+        return s.inRequest(
+          previewedIf(
+            query.dryRun,
+            Effect.gen(function* () {
+              const { file, replaced } = yield* FACTORY_TRIGGER.handler({
+                factory: namespace,
+                name,
+                labelSelector: when.labelSelector,
+                to: target.name,
+              });
+              const trigger = yield* triggerObject(s.home, namespace, name, s.memo.records.factories);
+              return { ...trigger, written: { file, was: replaced?.selector ?? null } };
+            }),
+          ),
         );
-        return { ...(await triggerIn(s, namespace, name)), written: { file, was: replaced?.selector ?? null } };
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

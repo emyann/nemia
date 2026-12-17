@@ -19,7 +19,7 @@ import {
   inFlight,
   LINE_NAME,
   retryable,
-  retryRefusal,
+  retryRefusal as retryRefused,
   stepStatus,
   workspacePlan,
   type RepositoryRun,
@@ -37,6 +37,9 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { waitsOnPerson } from '../src/retry/index.ts';
 import type { StepSpec } from '../src/workflow.ts';
 import { aRead, listing, namesFor, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
+
+/** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
+const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
 
 const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 /** The engine's own phase words — `working`, `needs-human` — or the feed's `running`. */

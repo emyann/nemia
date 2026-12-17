@@ -38,7 +38,7 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { bytesKept, bytesRead } from '../start/files.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 
 /** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
@@ -111,8 +111,17 @@ const proposalNameRefusal = (name: string) =>
  * @param name The proposal's name.
  */
 function proposalNamed(factory: string, name: string) {
-  const bad = factoryNameRefusal(factory) ?? proposalNameRefusal(name);
-  if (bad !== undefined) throw new Invalid({ message: bad });
+  const badFactory = factoryNameRefusal(factory);
+  const bad = badFactory ?? proposalNameRefusal(name);
+  if (bad !== undefined)
+    throw new Invalid({
+      message: bad,
+      details: {
+        kind: 'Proposal',
+        name,
+        causes: [{ reason: 'FieldValueInvalid', field: badFactory === undefined ? 'metadata.name' : 'metadata.namespace' }],
+      },
+    });
 }
 
 /**
@@ -122,7 +131,10 @@ function proposalNamed(factory: string, name: string) {
 function factoryOf(proposal: Proposal) {
   const factory = proposal.metadata.namespace;
   if (factory === undefined)
-    throw new Invalid({ message: `the proposal ${proposal.metadata.name} names no namespace: give it its factory's.` });
+    throw new Invalid({
+      message: `the proposal ${proposal.metadata.name} names no namespace: give it its factory's.`,
+      details: { kind: 'Proposal', name: proposal.metadata.name, causes: [{ reason: 'FieldValueRequired', field: 'metadata.namespace' }] },
+    });
   proposalNamed(factory, proposal.metadata.name);
   return factory;
 }
@@ -133,7 +145,10 @@ function factoryOf(proposal: Proposal) {
  * @param name The name already taken there.
  */
 const takenProposal = (factory: string, name: string) =>
-  new Conflict({ message: `${factory} has a proposal ${name} already: propose again, and the machinery names it anew.` });
+  new AlreadyExists({
+    message: `${factory} has a proposal ${name} already: propose again, and the machinery names it anew.`,
+    details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueDuplicate', field: 'metadata.name' }] },
+  });
 
 /**
  * The refusal of a proposal written back that is not there.
@@ -141,7 +156,10 @@ const takenProposal = (factory: string, name: string) =>
  * @param name The name of the proposal it does not have.
  */
 const noProposal = (factory: string, name: string) =>
-  new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` });
+  new NotFound({
+    message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
+    details: { kind: 'Proposal', name },
+  });
 
 /** The keyspace's prefix of every proposal, and of the factory `factory`'s. */
 const PREFIX = '/registry/proposals/';
@@ -151,20 +169,31 @@ const factoryPrefix = (factory: string) => `${PREFIX}${factory}/`;
 const keyOf = (factory: string, name: string) => `${factoryPrefix(factory)}${name}`;
 
 /** A proposal written: as objects' `Proposal` decodes it. */
-const proposalChecked = checked(Proposal, (proposal: Proposal) => `the proposal ${proposal.metadata.name}`);
+const proposalChecked = checked(Proposal, (proposal: Proposal) => ({
+  words: `the proposal ${proposal.metadata.name}`,
+  kind: 'Proposal',
+  name: proposal.metadata.name,
+}));
 
 /** Why `raw` is no proposal, naming `where` it was read and the fix, or the proposal it decodes to. */
-function decoded(raw: unknown, where: string, fix: string) {
+function decoded(raw: unknown, where: string, fix: string, name: string) {
   const read = Schema.decodeUnknownResult(Proposal)(raw);
   if (Result.isSuccess(read)) return read.success;
   const { path: at, words } = firstRefusal(Proposal, raw);
-  throw new Invalid({ message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+  throw new Invalid({
+    message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+    details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: at.length ? at.join('.') : 'doc' }] },
+  });
 }
 
 /** JSON's value of `text`, or `Invalid` naming `where` it was read and the fix. */
-function parsed(text: string, where: string, fix: string) {
+function parsed(text: string, where: string, fix: string, name: string) {
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.` });
+  if (Option.isNone(json))
+    throw new Invalid({
+      message: `${where} is not JSON: ${fix}.`,
+      details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: 'doc' }] },
+    });
   return json.value;
 }
 
@@ -177,6 +206,11 @@ function expectedOf(proposal: Proposal) {
   if (version === '') return null;
   if (/^[0-9]+$/.test(version)) return Number(version);
   throw new Conflict({
+    details: {
+      kind: 'Proposal',
+      name: proposal.metadata.name,
+      causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+    },
     message: `the proposal ${proposal.metadata.name} carries the version ${version}, which no record of it is at: read it again (nemia get proposals ${proposal.metadata.name} -n ${proposal.metadata.namespace ?? '<factory>'}) and write from what you read.`,
   });
 }
@@ -188,13 +222,20 @@ function refusedAs(err: KeyRefused, proposal: Proposal, factory: string) {
   if (err.refusal === 'missing') return noProposal(factory, name);
   if (err.refusal === 'too-large')
     return new Invalid({
+      details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] },
       message: `the proposal ${name} is larger than a row holds (${RECORD_CEILING} bytes): shorten its title or its body.`,
     });
   if (err.refusal === 'dangling' || err.refusal === 'referenced')
     return new Invalid({
+      details: {
+        kind: 'Proposal',
+        name,
+        causes: [{ reason: err.refusal === 'dangling' ? 'FieldValueNotFound' : 'FieldValueInvalid', field: 'spec.objects' }],
+      },
       message: `the proposal ${name} of ${factory} names the file ${err.pointer ?? 'of its objects'}, which the store does not hold: propose again.`,
     });
   return new Conflict({
+    details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }] },
     message: `the proposal ${name} of ${factory} changed since it was read (it is at ${err.at ?? 'none'}, not ${proposal.metadata.resourceVersion}): read it again and write from what you read.`,
   });
 }
@@ -258,9 +299,9 @@ function linesStored(proposal: Proposal) {
 /** The proposal a row holds with its objects and `before` as given, its revision its `resourceVersion`; `Invalid` where unread. */
 function proposalAssembled(row: ProposalRow, objects: readonly unknown[], before: readonly unknown[] | undefined) {
   const where = `the row ${keyOf(row.namespace, row.name)}`;
-  const raw = parsed(row.doc, where, 'the machinery writes it alone: say so to whoever keeps this nemia');
+  const raw = parsed(row.doc, where, 'the machinery writes it alone: say so to whoever keeps this nemia', row.name);
   if (typeof raw !== 'object' || raw === null)
-    return decoded(raw, where, 'the machinery writes it alone: say so to whoever keeps this nemia');
+    return decoded(raw, where, 'the machinery writes it alone: say so to whoever keeps this nemia', row.name);
   const held = raw as { metadata?: object; spec?: object; status?: object };
   return decoded(
     {
@@ -271,26 +312,31 @@ function proposalAssembled(row: ProposalRow, objects: readonly unknown[], before
     },
     where,
     'the machinery writes it alone: say so to whoever keeps this nemia',
+    row.name,
   );
 }
 
 /** The JSON array a File holds, read from its bytes under `home`; `Invalid` where the File is gone or holds none. */
-const arrayRead = (home: string, namespace: string, id: string) =>
+const arrayRead = (home: string, namespace: string, id: string, name: string) =>
   Effect.gen(function* () {
     const bytes = yield* bytesRead(home, namespace, id).pipe(
       Effect.mapError(
         () =>
           new Invalid({
+            details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueNotFound', field: 'spec.objects' }] },
             message: `the file ${id} of ${namespace} is gone: the proposal that names it cannot be read. Say so to whoever keeps this nemia.`,
           }),
       ),
     );
     const array = yield* fromThrow(() =>
-      parsed(new TextDecoder().decode(bytes), `the file ${id} of ${namespace}`, 'the machinery writes it alone'),
+      parsed(new TextDecoder().decode(bytes), `the file ${id} of ${namespace}`, 'the machinery writes it alone', name),
     );
     if (!Array.isArray(array))
       return yield* Effect.fail(
-        new Invalid({ message: `the file ${id} of ${namespace} holds no list of objects: say so to whoever keeps this nemia.` }),
+        new Invalid({
+          message: `the file ${id} of ${namespace} holds no list of objects: say so to whoever keeps this nemia.`,
+          details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects' }] },
+        }),
       );
     return array as readonly unknown[];
   });
@@ -300,8 +346,8 @@ const rowsRead = (home: string, rows: readonly ProposalRow[]) =>
   Effect.gen(function* () {
     const read: Proposal[] = [];
     for (const row of rows) {
-      const objects = yield* arrayRead(home, row.namespace, row.objects_file);
-      const before = row.result_file === null ? undefined : yield* arrayRead(home, row.namespace, row.result_file);
+      const objects = yield* arrayRead(home, row.namespace, row.objects_file, row.name);
+      const before = row.result_file === null ? undefined : yield* arrayRead(home, row.namespace, row.result_file, row.name);
       read.push(yield* fromThrow(() => proposalAssembled(row, objects, before)));
     }
     return read;
@@ -315,10 +361,10 @@ function rowsListed(rows: readonly ProposalRow[], objects: readonly (ObjectRow &
     const kept = listed('objects');
     const proposal = proposalAssembled(
       row,
-      kept.map((o) => parsed(o.doc, 'a row of proposal_objects', 'the machinery writes it alone')),
+      kept.map((o) => parsed(o.doc, 'a row of proposal_objects', 'the machinery writes it alone', row.name)),
       row.result_file === null
         ? undefined
-        : listed('before').map((o) => parsed(o.doc, 'a row of proposal_objects', 'the machinery writes it alone')),
+        : listed('before').map((o) => parsed(o.doc, 'a row of proposal_objects', 'the machinery writes it alone', row.name)),
     );
     if (countedAgainst({ phase: proposal.status.phase, beforeKept: proposal.status.before !== undefined }) !== 'before') return proposal;
     return {
@@ -463,7 +509,11 @@ export function proposalRecords(
   const named = (factory: string) =>
     fromThrow(() => {
       const bad = factoryNameRefusal(factory);
-      if (bad !== undefined) throw new Invalid({ message: bad });
+      if (bad !== undefined)
+        throw new Invalid({
+          message: bad,
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.namespace' }] },
+        });
     });
   const listed = (factory: string) =>
     Effect.gen(function* () {
@@ -545,6 +595,11 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
           yield* fromThrow(() => {
             if (proposal.metadata.resourceVersion === '')
               throw new Invalid({
+                details: {
+                  kind: 'Proposal',
+                  name: proposal.metadata.name,
+                  causes: [{ reason: 'FieldValueRequired', field: 'metadata.resourceVersion' }],
+                },
                 message: `the proposal ${proposal.metadata.name} was given with no revision: read it first (nemia get proposals ${proposal.metadata.name} -n ${proposal.metadata.namespace ?? '<factory>'}) and move what you read.`,
               });
           });
@@ -552,12 +607,22 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
           if (move.kind === 'refused')
             return yield* Effect.fail(
               new Conflict({
+                details: {
+                  kind: 'Proposal',
+                  name: proposal.metadata.name,
+                  causes: [{ reason: 'FieldValueInvalid', field: 'status.phase' }],
+                },
                 message: `the proposal ${proposal.metadata.name} is ${proposal.status.phase}, and ${event} does nothing to it: ${REFUSED_FIX[event]}.`,
               }),
             );
           if (event === 'decline' && status.declinedBy === undefined)
             return yield* Effect.fail(
               new Invalid({
+                details: {
+                  kind: 'Proposal',
+                  name: proposal.metadata.name,
+                  causes: [{ reason: 'FieldValueRequired', field: 'status.declinedBy' }],
+                },
                 message: `a decline of the proposal ${proposal.metadata.name} names no one: give the status a declinedBy (the caller and the time).`,
               }),
             );
@@ -565,6 +630,11 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
           if (move.to === 'applying' && holder === undefined)
             return yield* Effect.fail(
               new Invalid({
+                details: {
+                  kind: 'Proposal',
+                  name: proposal.metadata.name,
+                  causes: [{ reason: 'FieldValueRequired', field: 'status.applyingBy' }],
+                },
                 message: `a claim of the proposal ${proposal.metadata.name} names no process: give the process that applies it (thisProcess()).`,
               }),
             );

@@ -173,12 +173,15 @@ export function subscribeRefusalOf({
   agent?: string;
 }) {
   const named = subscriptionNameRefusal(name);
-  if (named) return named;
+  if (named) return { field: 'metadata.name', message: named };
   const selected = selectorsRefusal(selectors);
-  if (selected) return selected;
+  if (selected) return { field: 'payload.selectors', message: selected };
   if (digestEvery !== undefined && !(Number.isFinite(digestEvery) && digestEvery > 0))
-    return `--digest-every takes the minutes a digest waits for a wake, above zero, and ${digestEvery} is not: ${SUBSCRIBE_FORM}.`;
+    return {
+      field: 'payload.digestEvery',
+      message: `--digest-every takes the minutes a digest waits for a wake, above zero, and ${digestEvery} is not: ${SUBSCRIBE_FORM}.`,
+    };
   const scoped = agent === undefined ? undefined : agentNameRefusal(agent);
-  if (scoped) return `the scope's agent: ${scoped} ${SUBSCRIBE_FORM}.`;
+  if (scoped) return { field: 'payload.agent', message: `the scope's agent: ${scoped} ${SUBSCRIBE_FORM}.` };
   return undefined;
 }

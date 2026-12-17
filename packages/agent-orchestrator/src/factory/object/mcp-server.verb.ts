@@ -126,6 +126,25 @@ export const mcpServerMetadata = Effect.fn('mcpServerMetadata')(function* (home:
 });
 
 /**
+ * The object of the server `name` of the factory `namespace` as a write of `server` would leave it, its state never asked of the
+ * harness: a dry run's answer, whose `status` holds no state.
+ * @param home The store's root.
+ * @param namespace The factory's name.
+ * @param name The server's name.
+ * @param server The server as the write would record it.
+ */
+export const mcpServerUnread = Effect.fn('mcpServerUnread')(function* (
+  home: string,
+  namespace: string,
+  name: string,
+  server: FactoryServer,
+) {
+  const at = yield* atRevisions('McpServer', home);
+  const { factory } = yield* factoryFiled(home, namespace);
+  return mcpServerOf({ ...server, name, state: null }, namespace, factory.metadata.creationTimestamp, null, at);
+});
+
+/**
  * A page of Nemia's builtin servers (`McpServerList`), as objects with a spec alone and no namespace: those of `dir`, the package's own by
  * default, sorted by name and cut by the list's query as every list is (`objectsListed`). `Invalid` for a selector, a limit or a token
  * that is not one.

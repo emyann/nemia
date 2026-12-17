@@ -66,12 +66,18 @@ export const WAIT: Served<WaitAnswer, WaitInput> = {
   handler: Effect.fnUntraced(function* (input: WaitInput) {
     yield* checked(waitArgsRefusal(input));
     const bound = waitForBound(input.for);
-    if ('refusal' in bound) return yield* Effect.fail(new Invalid({ message: bound.refusal }));
+    if ('refusal' in bound)
+      return yield* Effect.fail(
+        new Invalid({ message: bound.refusal, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.timeout' }] } }),
+      );
     const selectors = parseSelectors(selectorsOf(input));
     if (input.from === undefined) return yield* waitFeed({ selectors, ms: bound.ms });
     const end = yield* (yield* FeedDoor).lines.end();
     const at = feedCursorRead(input.from, end);
-    if (at.kind === 'refused') return yield* Effect.fail(new Invalid({ message: FROM_TAKES }));
+    if (at.kind === 'refused')
+      return yield* Effect.fail(
+        new Invalid({ message: FROM_TAKES, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.from' }] } }),
+      );
     if (at.kind === 'expired') return { ended: 'expired', lines: [], cursor: at.end } satisfies WaitAnswer;
     return yield* waitFeed({ selectors, ms: bound.ms, from: at.id });
   }),

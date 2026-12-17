@@ -104,6 +104,7 @@ export const userGet = (name: string) =>
     if (found === undefined)
       return yield* new NotFound({
         message: `no token signs in a user ${name} and no binding names it: list the users with nemia get users.`,
+        details: { kind: 'User', name },
       });
     return found;
   });

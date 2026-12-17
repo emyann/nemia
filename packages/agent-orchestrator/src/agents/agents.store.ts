@@ -54,7 +54,7 @@ import { appliesOf, withoutAllowedTools, type SkillRule } from '../skills/index.
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
-import { Conflict, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
@@ -255,14 +255,20 @@ export function renderedSkillApplies(home: string, run: Pick<Run, 'agentFiles'>,
 
 /**
  * A write or a removal of an agent refused, in the package's words: `words` thrown as `NotFound` for an agent that is not there, as
- * `Conflict` for one changed since it was read, a name another agent has, or one steps still name — `users` says which, as
- * `<workflow>/<step>` — and as a `WorkflowError`, an `Invalid`, for the rest: a place, a name, a key or a value the parser refuses.
- * Nothing is thrown for no words.
+ * `AlreadyExists` for a name another agent has, as `Conflict` for one changed since it was read or one steps still name — `users` says
+ * which, as `<workflow>/<step>` — and as a `WorkflowError`, an `Invalid`, for the rest: a place, a name, a key or a value the parser
+ * refuses. Nothing is thrown for no words.
  */
-function refuse(words: string | undefined, kind?: typeof NotFound | typeof Conflict, users?: readonly string[]) {
+function refuse(
+  name: string,
+  words: string | undefined,
+  kind?: typeof NotFound | typeof AlreadyExists | typeof Conflict,
+  users?: readonly string[],
+) {
   if (!words) return;
-  if (kind === NotFound) throw new NotFound({ message: words });
-  if (kind === Conflict) throw new Conflict({ message: words, ...(users && { details: { users: [...users] } }) });
+  if (kind === NotFound) throw new NotFound({ message: words, details: { kind: 'Agent', name } });
+  if (kind === AlreadyExists) throw new AlreadyExists({ message: words, details: { kind: 'Agent', name } });
+  if (kind === Conflict) throw new Conflict({ message: words, details: { kind: 'Agent', name, ...(users && { users: [...users] }) } });
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 }
 
@@ -328,7 +334,7 @@ const inUseByRepo = (name: string, users: readonly string[], repo: string, does:
 function refuseRepoUsers(home: string, at: string, name: string, repo: string | undefined, does: string) {
   if (repo === undefined) return;
   const theirs = repoUsers(home, at, name, repo);
-  if (theirs.length) refuse(inUseByRepo(name, theirs, repo, does), Conflict, theirs);
+  if (theirs.length) refuse(name, inUseByRepo(name, theirs, repo, does), Conflict, theirs);
 }
 
 /** The version of the agent `name` as it reads just after it was written, `version`; `NotFound` where it no longer reads. */
@@ -336,13 +342,24 @@ function readBack(name: string, version: string | null) {
   if (version !== null) return version;
   throw new NotFound({
     message: `${AGENTS_FOLDER}/${name}.md does not read back after it was written: something removed it meanwhile. Read the agents again, and write it once more.`,
+    details: { kind: 'Agent', name },
   });
 }
 
 /** A version judged refused (`definitionVersionRefusal`), thrown as the refusal of its kind; nothing for none. */
-function refuseVersion(refused: VersionRefused | null) {
+function refuseVersion(name: string, refused: VersionRefused | null) {
   if (refused !== null)
-    refuse(refused.message, refused.kind === 'NotFound' ? NotFound : refused.kind === 'Conflict' ? Conflict : undefined);
+    refuse(
+      name,
+      refused.message,
+      refused.kind === 'NotFound'
+        ? NotFound
+        : refused.kind === 'AlreadyExists'
+          ? AlreadyExists
+          : refused.kind === 'Conflict'
+            ? Conflict
+            : undefined,
+    );
 }
 
 /** What is at the agent `name` of `at` now, as the version judgement reads it: its version, or nothing. */
@@ -371,6 +388,58 @@ type WriteOptions = {
   repo?: string;
   known?: Known;
 };
+
+/** One sidecar file a write sends, with the frontmatter key that names it in the agent's file. */
+type Given = (typeof SIDECARS)[number] & { sidecar: { file: string; text: string } | null; named: string | undefined };
+
+/**
+ * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, or that another
+ * agent's file names too.
+ * @param given Each kind of sidecar, with the one sent.
+ * @param at The folder of agents written in.
+ * @param name The agent written.
+ * @param old The name it is renamed from, or its own.
+ */
+function refuseSidecars(given: readonly Given[], at: string, name: string, old: string) {
+  const linked = (target: string) => Boolean(fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink());
+  for (const { key, what, a, suggest, sidecar, named: mine } of given) {
+    if (!sidecar) continue;
+    const bad = typeof sidecar.file !== 'string' || !/^[^\\/]+\.json$/.test(sidecar.file) || sidecar.file.startsWith('.');
+    if (bad)
+      refuse(
+        name,
+        `\`${sidecar?.file}\` is not a ${what}'s name: it is a .json file beside the agent, named with no folder — ${suggest(name)}, say.`,
+      );
+    if (sidecar.file !== mine)
+      refuse(
+        name,
+        `${a} is ${sidecar.file}, and ${AGENTS_FOLDER}/${name}.md ${mine === undefined ? 'names none' : `names ${mine}`}: a ${what} travels with the agent whose \`${key}:\` names it. Set \`${key}: ${sidecar.file}\`, or send none.`,
+      );
+    if (linked(path.join(at, sidecar.file)))
+      refuse(
+        name,
+        linkRefusal(
+          path.join(at, sidecar.file),
+          `a ${what} is its agent's own: a write follows a link, and would write into whatever it points at, outside the folder.`,
+        ),
+      );
+    const others = (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }) : [])
+      .filter((e) => e.name.endsWith('.md') && e.name !== `${old}.md` && e.name !== `${name}.md`)
+      .filter((e) => {
+        try {
+          return frontmatterKey(fs.readFileSync(path.join(at, e.name), 'utf8'), key) === sidecar.file;
+        } catch {
+          return false;
+        }
+      })
+      .map((e) => path.basename(e.name, '.md'));
+    if (others.length)
+      refuse(
+        name,
+        `${sidecar.file} is the ${what} of ${others.join(', ')} too, and changing it here would change what ${others.length === 1 ? 'that agent' : 'those agents'} declare. Name one of this agent's own: ${suggest(name)}, say.`,
+      );
+  }
+}
 
 /**
  * An agent written from a draft (`renderAgent`): what the board's Agents page saves, and the inverse of `loadAgents` for one agent. `dir`
@@ -404,68 +473,37 @@ export function writeAgent(
   { version, from, schema, anywhere = false, repo, known, ...rest }: WriteOptions,
 ) {
   const at = path.resolve(dir);
-  if (Object.hasOwn(rest, 'card'))
-    refuse('`card` is not written with an agent: its card is generated from its skills. Send the agent without it.');
-  refuse(agentPlaceRefusal(home, at, anywhere, repo, known));
   const name = draft?.name;
-  refuse(agentNameRefusal(name));
+  if (Object.hasOwn(rest, 'card'))
+    refuse(name, '`card` is not written with an agent: its card is generated from its skills. Send the agent without it.');
+  refuse(name, agentPlaceRefusal(home, at, anywhere, repo, known));
+  refuse(name, agentNameRefusal(name));
   const old = from ?? name;
-  if (from !== undefined) refuse(agentNameRefusal(from));
+  if (from !== undefined) refuse(name, agentNameRefusal(from));
   if (from !== undefined && version === null)
-    refuse(`a new agent is not renamed from another: to rename ${AGENTS_FOLDER}/${from}.md, give the version it was read at.`);
+    refuse(name, `a new agent is not renamed from another: to rename ${AGENTS_FOLDER}/${from}.md, give the version it was read at.`);
   const file = (n: string) => path.join(at, `${n}.md`);
   const linked = (target: string) => Boolean(fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink());
   const linkWhy = "an agent's file is its own: a write follows a link, and would write into whatever it points at, outside the folder.";
-  for (const target of new Set([file(name), file(old)])) if (linked(target)) refuse(linkRefusal(target, linkWhy));
+  for (const target of new Set([file(name), file(old)])) if (linked(target)) refuse(name, linkRefusal(target, linkWhy));
   const renamed = old !== name;
   const versionOf = (n: string) => agentVersion(at, n, skillsAt(home, at, repo));
   const judged = version === null ? name : old;
-  refuseVersion(definitionVersionRefusal('agent', judged, 'write', thereOf(versionOf(judged)), version ?? undefined));
+  refuseVersion(judged, definitionVersionRefusal('agent', judged, 'write', thereOf(versionOf(judged)), version ?? undefined));
   if (renamed) {
     if (fs.existsSync(file(name)) && !sameFile(file(name), file(old)))
       refuse(
+        name,
         `${AGENTS_FOLDER}/${name}.md is there already, and renaming ${old} to it would write over it. Give ${old} another name.`,
-        Conflict,
+        AlreadyExists,
       );
     const users = agentUsers(path.dirname(at), old);
-    if (users.length) refuse(inUse(old, users, `renaming it to ${name}`), Conflict, users);
+    if (users.length) refuse(old, inUse(old, users, `renaming it to ${name}`), Conflict, users);
     refuseRepoUsers(home, at, old, repo, `renaming it to ${name}`);
   }
   const text = renderAgent(keptOffer(draft, version, file(old)));
   const given = SIDECARS.map((kind) => ({ ...kind, sidecar: schema ?? null, named: frontmatterKey(text, kind.key) }));
-  for (const { key, what, a, suggest, sidecar, named: mine } of given) {
-    if (!sidecar) continue;
-    const bad = typeof sidecar.file !== 'string' || !/^[^\\/]+\.json$/.test(sidecar.file) || sidecar.file.startsWith('.');
-    if (bad)
-      refuse(
-        `\`${sidecar?.file}\` is not a ${what}'s name: it is a .json file beside the agent, named with no folder — ${suggest(name)}, say.`,
-      );
-    if (sidecar.file !== mine)
-      refuse(
-        `${a} is ${sidecar.file}, and ${AGENTS_FOLDER}/${name}.md ${mine === undefined ? 'names none' : `names ${mine}`}: a ${what} travels with the agent whose \`${key}:\` names it. Set \`${key}: ${sidecar.file}\`, or send none.`,
-      );
-    if (linked(path.join(at, sidecar.file)))
-      refuse(
-        linkRefusal(
-          path.join(at, sidecar.file),
-          `a ${what} is its agent's own: a write follows a link, and would write into whatever it points at, outside the folder.`,
-        ),
-      );
-    const others = (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }) : [])
-      .filter((e) => e.name.endsWith('.md') && e.name !== `${old}.md` && e.name !== `${name}.md`)
-      .filter((e) => {
-        try {
-          return frontmatterKey(fs.readFileSync(path.join(at, e.name), 'utf8'), key) === sidecar.file;
-        } catch {
-          return false;
-        }
-      })
-      .map((e) => path.basename(e.name, '.md'));
-    if (others.length)
-      refuse(
-        `${sidecar.file} is the ${what} of ${others.join(', ')} too, and changing it here would change what ${others.length === 1 ? 'that agent' : 'those agents'} declare. Name one of this agent's own: ${suggest(name)}, say.`,
-      );
-  }
+  refuseSidecars(given, at, name, old);
   const sending = given.flatMap(({ sidecar }) => sidecar ?? []);
   const read = (f: string) => {
     const sent = sending.find((s) => s.file === f);
@@ -534,16 +572,16 @@ export function removeAgent(
   { version, anywhere = false, repo, known }: { version: string | null; anywhere?: boolean; repo?: string; known?: Known },
 ) {
   const at = path.resolve(dir);
-  refuse(agentPlaceRefusal(home, at, anywhere, repo, known));
-  refuse(agentNameRefusal(name));
+  refuse(name, agentPlaceRefusal(home, at, anywhere, repo, known));
+  refuse(name, agentNameRefusal(name));
   const file = path.join(at, `${name}.md`);
   if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
-    refuse(linkRefusal(file, "an agent's file is its own, and this one is not a file in the folder. Remove the link by hand."));
+    refuse(name, linkRefusal(file, "an agent's file is its own, and this one is not a file in the folder. Remove the link by hand."));
   const now = agentVersion(at, name, skillsAt(home, at, repo));
-  if (now === null) refuse(`${AGENTS_FOLDER}/${name}.md is not there: it was removed already.`, NotFound);
-  refuseVersion(definitionVersionRefusal('agent', name, 'remove', thereOf(now), version ?? undefined));
+  if (now === null) refuse(name, `${AGENTS_FOLDER}/${name}.md is not there: it was removed already.`, NotFound);
+  refuseVersion(name, definitionVersionRefusal('agent', name, 'remove', thereOf(now), version ?? undefined));
   const users = agentUsers(path.dirname(at), name);
-  if (users.length) refuse(inUse(name, users, 'removing it'), Conflict, users);
+  if (users.length) refuse(name, inUse(name, users, 'removing it'), Conflict, users);
   refuseRepoUsers(home, at, name, repo, 'removing it');
   const read = (f: string) => {
     try {

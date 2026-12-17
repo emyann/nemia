@@ -1,5 +1,6 @@
 /**
- * The skills that write, build and review a spec are generic about placing a change: they say "the boundaries the repository's own rules
+ * The instructions of the agents that write a spec and review a change, and the skill that builds one, are generic about placing a
+ * change: they say "the boundaries the repository's own rules
  * define", and never name this repository's layers, the kinds of its orchestrator's files, or the document that holds them; nor does the
  * skill an agent is written by (`create-an-agent`). This repository's words for them live in its `CLAUDE.md` files, which every agent
  * reads. sdlc's agents and schemas, which the nemia factory runs, are held by `packages/templates/test/portable.test.ts`. Each word is
@@ -18,8 +19,8 @@ const REPOSITORY_WORDS = /agent-runtime|agent-orchestrator|apps\/api|runtime-cli
 
 /** Each file of the mechanism, by path from the repository's root, with a name it must hold, and whether its body alone is read. */
 const MECHANISM: Array<{ file: string; holds: string; body: boolean }> = [
-  { file: 'packages/templates/sdlc/skills/write-a-spec/SKILL.md', holds: '# Write a spec', body: true },
-  { file: 'packages/templates/sdlc/skills/review-a-change/SKILL.md', holds: '# Review a change', body: true },
+  { file: 'packages/templates/sdlc/agents/seldon/instructions.md', holds: '**Place each change**', body: false },
+  { file: 'packages/templates/sdlc/agents/agora/instructions.md', holds: '**Check where each change lives**', body: false },
   { file: 'packages/templates/sdlc/skills/implement-a-change/SKILL.md', holds: '# Implement a change', body: true },
   { file: 'packages/agent-orchestrator/skills/create-an-agent/SKILL.md', holds: '# Create an agent in Nemia', body: true },
 ];

@@ -271,7 +271,7 @@
     },
     {
       "term": "Her page",
-      "meaning": "Nemia's own page at `/nemia`, which her role line in the sidebar opens: her bindings, her rules for Admin, her session, how to reach her, what she spent and was allowed, her memory, and Turn Nemia on while no binding names her (`NemiaPage`, `apps/web/src/components/nemia/NemiaPage.tsx`); each factory's bindings of her are a section of that factory's settings (`NemiaCard`, `apps/web/src/components/factory/NemiaCard.tsx`)."
+      "meaning": "Nemia's own page at `/nemia`, which her role line in the sidebar opens: her bindings, her Admin rules, her session, how to reach her, what she spent (Spent) and was allowed (Allowed), her memory, and Turn on while no binding names her (`NemiaPage`, `apps/web/src/components/nemia/NemiaPage.tsx`); each factory's bindings of her are a section of that factory's settings (`NemiaCard`, `apps/web/src/components/factory/NemiaCard.tsx`)."
     },
     {
       "term": "Factory path",

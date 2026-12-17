@@ -42,14 +42,10 @@ export function ChatEmpty({
       <div className="flex flex-col items-start gap-3 px-0.5 pt-4">
         <NemiaFace presence={presence} size={60} />
         <h3 className="text-title-medium text-on-surface">I keep your factories running.</h3>
-        <p className="text-body-medium text-on-surface-variant">
-          Ask what waits on you, tell me what to start, or ask why a run stopped. I act on what you tell me and ask before what is yours to
-          decide.
-        </p>
         <div className="flex flex-wrap gap-2">
           <Tag>{roleWordOf(nemia?.bindings ?? [])}</Tag>
-          <Tag>{factories === 1 ? 'bound in 1 factory' : `bound in ${factories} factories`}</Tag>
-          <Tag at="work">{atWork === 1 ? '1 run at work' : `${atWork} runs at work`}</Tag>
+          <Tag>{factories === 1 ? '1 factory' : `${factories} factories`}</Tag>
+          <Tag at="work">{`${atWork} at work`}</Tag>
         </div>
       </div>
       <div className="flex flex-col gap-2">

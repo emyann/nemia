@@ -105,8 +105,14 @@ export function tableEntry<D extends object, I>(command: Served<D, I>) {
  * `wrong` is none, else `Invalid` in its words. The CLI runs the `check` on what it parsed first; the api hands the entry's `input`
  * straight to its handler, which runs the same words through this, so a request is refused as the command line is.
  * @param wrong What the spec's `check` said was wrong, or null or undefined where nothing was.
+ * @param field The flag or key it is about, where the caller knows it.
  */
-export const checked = (wrong: string | null | undefined) => (wrong ? Effect.fail(new Invalid({ message: wrong })) : Effect.void);
+export const checked = (wrong: string | null | undefined, field?: string) =>
+  wrong
+    ? Effect.fail(
+        new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }) }] } }),
+      )
+    : Effect.void;
 
 /**
  * The selectors an entry of the table is given under `selector`, in the order given — `-l` at the command line, each given again for
@@ -131,7 +137,8 @@ const selectorCheck = (args: Args) => selectorsRefusal(selectorTexts(args)) ?? n
  */
 export const selectorsIn = (args: Args) => {
   const refusal = selectorCheck(args);
-  return (
-    refusal === null ? Effect.succeed(parseSelectors(selectorTexts(args))) : Effect.fail(new Invalid({ message: refusal }))
-  ) satisfies Effect.Effect<Selectors, Invalid>;
+  return Effect.map(checked(refusal, 'query.selector'), () => parseSelectors(selectorTexts(args))) satisfies Effect.Effect<
+    Selectors,
+    Invalid
+  >;
 };

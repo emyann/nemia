@@ -1,4 +1,0 @@
-apps/web/src/lib/pause.ts#nothing new starts, and each working session is cut at once and parks
-apps/web/src/lib/pause.ts#nothing new starts, and each working session runs on to its end
-apps/web/src/lib/pause.ts#nothing new starts, and each working session stops when its current tool call ends, cut once the timeout passes
-apps/web/src/lib/pause.ts#{}'s {} has signed off, and its check waits on the resume

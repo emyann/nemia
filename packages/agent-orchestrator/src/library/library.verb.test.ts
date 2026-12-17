@@ -39,6 +39,7 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
   test('REFUSED: an add of a name the library does not hold, and nothing is written', () => {
     assert.throws(() => factoriesNow(home, writeLibraryAdd(home, 'default', 'add', { kind: 'Agent', name: 'nobody' })), {
       _tag: 'NotFound',
+      details: { kind: 'LibraryAdd', name: 'Agent.nobody' },
     });
     assert.equal(readLibraryAdds(home, 'default'), undefined);
   });

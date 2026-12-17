@@ -21,7 +21,7 @@ import { isRepositoryRun } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { decisionFacts, decisionOn } from './screens.ts';
-import { names, namesFor } from './assessed.ts';
+import { names, namesFor, refusedFor } from './assessed.ts';
 import {
   acceptRun,
   advanceRun,
@@ -565,8 +565,8 @@ describe('REFUSED: `nemia retry --round` and `nemia approve`, and their former s
   test('a cancelled run: a round would never be honoured, and no ask is written', async () => {
     const id = await startedLoop(looped('rounds: 1\n'));
     markCancelled(ROOT, id);
-    await assert.rejects(over(roundRun(id)), refusedAs('Conflict', 'was cancelled at', 'never be honoured'));
-    await assert.rejects(over(roundRun(id, 'review')), refusedAs('Conflict', 'was cancelled at'));
+    await assert.rejects(over(roundRun(id)), refusedFor('Conflict', 'RunCancelled', { kind: 'Run', name: id }));
+    await assert.rejects(over(roundRun(id, 'review')), refusedFor('Conflict', 'RunCancelled', { kind: 'Run', name: id }));
     assert.deepEqual(asksOf(id, 'round'), []);
   });
 });

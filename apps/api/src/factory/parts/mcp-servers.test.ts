@@ -215,3 +215,21 @@ test("a factory's MCP servers asked as a Table answer a server's columns and a l
     await answered(send('DELETE', `${URL}/docs`, {}));
   }
 });
+
+describe('a person checks an MCP server PUT with ?dryRun=All: the refusals of the write and the server it would leave, its state not read, the record untouched', () => {
+  test('REFUSED: an Authorization header is refused as the write refuses it, the record kept', async () => {
+    const body = { url: 'https://dry.example/mcp', headers: { Authorization: 'Bearer x' } };
+    const message = await refused(() => send('PUT', `${URL}/dry?dryRun=All`, body), 422);
+    assert.equal(message, await refused(() => send('PUT', `${URL}/dry`, body), 422));
+  });
+  test('a good PUT answers the McpServer with its headers masked and no state, and records nothing', async () => {
+    const before = held();
+    const body = { url: 'https://dry.example/mcp', headers: { 'X-Toolsets': 'secret' } };
+    const dried = await answered<McpServer & { written: { file: string } }>(send('PUT', `${URL}/dry?dryRun=All`, body));
+    assert.equal(held(), before, 'nothing was recorded');
+    assert.deepEqual([dried.spec.url, dried.spec.headers, dried.status?.state], [body.url, { 'X-Toolsets': HEADER_MASK }, undefined]);
+    assert.equal(dried.written.file, FILE);
+    const real = await answered<McpServer & { written: { file: string } }>(send('PUT', `${URL}/dry`, body));
+    assert.deepEqual([dried.spec, dried.written], [real.spec, real.written]);
+  });
+});

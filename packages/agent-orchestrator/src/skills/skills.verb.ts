@@ -126,6 +126,7 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
         return yield* Effect.fail(
           new Invalid({
             message: 'nemia apply -f skill.yaml the skill to write, its SKILL.md: nemia apply -f skill.yaml.',
+            details: { kind: 'Skill', causes: [{ reason: 'FieldValueRequired', field: 'spec' }] },
           }),
         );
       const judged = SkillName.read(name ?? change.name);

@@ -123,7 +123,7 @@ describe('a record in the store, read and written back through the door: what it
   test('a new run at an id with a record is refused before a byte of the first is written over', () => {
     const run = made('r-exclusive');
     const text = runText(ROOT, run.id);
-    assert.deepEqual(act(door.runs.create({ ...run, brief: 'another' })), { refused: 'Conflict' });
+    assert.deepEqual(act(door.runs.create({ ...run, brief: 'another' })), { refused: 'AlreadyExists' });
     assert.equal(runText(ROOT, run.id), text);
   });
   test('a record read and written back moves no byte, a key no nemia writes included', () => {
@@ -384,7 +384,7 @@ describe("a card's claim: a row of card_claims, written with its run in one tran
   });
   test('REFUSED: the loser of a card leaves no record under its id, and the claim names the first run', () => {
     act(door.runs.create(fromCard('c-won', 'c-twice')));
-    assert.deepEqual(act(door.runs.create(fromCard('c-lost', 'c-twice'))), { refused: 'Conflict' });
+    assert.deepEqual(act(door.runs.create(fromCard('c-lost', 'c-twice'))), { refused: 'AlreadyExists' });
     assert.equal(runText(ROOT, 'c-lost'), undefined);
     assert.equal(fs.existsSync(path.join(runsDir(ROOT), 'c-lost')), false);
     assert.deepEqual(JSON.parse(claimText(ROOT, 'c-twice') ?? ''), { run: 'c-won' });

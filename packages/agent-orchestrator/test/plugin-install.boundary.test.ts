@@ -126,7 +126,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     put(ROOT, 'workflows/skills/greet/SKILL.md', greet('Mine.'));
     await refusedAs(
       runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
-      'Conflict',
+      'AlreadyExists',
       'greet',
       'nemia plugins add kit@plugmarket',
     );
@@ -185,7 +185,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     await refusedAs(runWith(e, SKILLS_UPDATE.handler({ name: 'greet' })), 'Invalid', 'nemia plugins update kit@plugmarket');
     await refusedAs(
       runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
-      'Conflict',
+      'AlreadyExists',
       'nemia plugins update kit@plugmarket',
     );
   });

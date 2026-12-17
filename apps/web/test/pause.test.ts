@@ -26,7 +26,7 @@ describe('pauseWords: what the pause says, from none to Pausing to Paused', () =
     assert.equal(words.text, null);
     assert.equal(words.label, 'Pause all factories');
     assert.match(words.line, /^Pause all factories: nothing new starts/);
-    assert.match(words.line, /each working session stops when its current tool call ends/);
+    assert.match(words.line, /sessions stop after their tool call/);
   });
   test('a pause with tasks at work is Pausing with their count and the checks it holds, and names each task and each check held', () => {
     const words = pauseWords(
@@ -49,12 +49,9 @@ describe('pauseWords: what the pause says, from none to Pausing to Paused', () =
       words.line.startsWith(`Pausing: 2 finishing, 2 checks held — paused since ${clockWord(new Date(AT), NOW)} by ann: merging by hand. `),
       words.line,
     );
-    assert.match(words.line, /each working session runs on to its end/, 'a pause with no timeout lets each session run on');
+    assert.match(words.line, /sessions run to their end/, 'a pause with no timeout lets each session run on');
     assert.deepEqual(words.finishing, ["r-1's plan is finishing: its session is at work", "r-2's ship is finishing: its check runs"]);
-    assert.deepEqual(words.held, [
-      "r-3's ship has signed off, and its check waits on the resume",
-      "r-4's land has signed off, and its check waits on the resume",
-    ]);
+    assert.deepEqual(words.held, ["r-3's ship: check held until resume", "r-4's land: check held until resume"]);
   });
   test('a pause with nothing at work counts the check it holds, and says none where it holds none', () => {
     const words = pauseWords(paused({ held: [{ run: 'r-4', step: 'land' }] }), null, NOW);
@@ -80,7 +77,7 @@ describe('pauseWords: what the pause says, from none to Pausing to Paused', () =
     assert.equal(pauseWords(undefined, null, NOW).state, 'reading');
     const failed = pauseWords(undefined, new ReadRefusal('the api answered 500', 500), NOW);
     assert.equal(failed.state, 'reading');
-    assert.equal(failed.line, 'Whether all factories are paused could not be read: the api answered 500');
+    assert.equal(failed.line, 'Could not read the pause: the api answered 500');
   });
 });
 
@@ -143,7 +140,7 @@ describe('pauseWords under a pause with a timeout: sessions finishing a call and
       ),
       words.line,
     );
-    assert.match(words.line, /current tool call ends, cut once the timeout passes/);
+    assert.match(words.line, /sessions stop after their tool call/);
     assert.deepEqual(words.parked, parked.map(parkedSentence));
   });
   test('the time left is said to the minute as every duration is, "cut now" once none is left, and one session is said so', () => {
@@ -166,8 +163,8 @@ describe('pauseWords under a pause with a timeout: sessions finishing a call and
       /^Pausing: 1 session finishing a tool call, cut now — /,
       'a pause at once is cutting now',
     );
-    assert.match(pauseWords(now, null, NOW).line, /Nothing new starts, and each working session is cut at once and parks\./);
-    assert.doesNotMatch(pauseWords(now, null, NOW).line, /once the timeout passes/, 'a pause at once waits on no timeout');
+    assert.match(pauseWords(now, null, NOW).line, /Nothing new starts; sessions are cut now and park\./);
+    assert.doesNotMatch(pauseWords(now, null, NOW).line, /stop after their tool call/, 'a pause at once waits on no timeout');
     assert.match(pauseWords(early, null, new Date(NOW.getTime() + 600_000)).line, /cut now — /, 'past its timeout, the call is being cut');
     const ahead = new Date(NOW.getTime() - 30_000);
     assert.match(

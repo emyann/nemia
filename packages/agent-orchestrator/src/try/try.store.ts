@@ -30,6 +30,7 @@ export function writeTryFolder(name: string, text: string, home: string) {
   for (const at of [triesDir(home), dir, file]) {
     if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new Invalid({
+        details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] },
         message: `${at} is a link, and a try's folder is written by the store: make it a folder of its own, or remove it.`,
       });
     }
@@ -59,6 +60,7 @@ export function writeTryFolder(name: string, text: string, home: string) {
  */
 export function tryFolder(name: string, version: string, keys: FencedKeys, home: string) {
   const fence = tryFence(name, keys);
-  if (typeof fence === 'string') throw new Invalid({ message: fence });
+  if (typeof fence === 'string')
+    throw new Invalid({ message: fence, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] } });
   return writeTryFolder(name, tryText(name, version, fence), home);
 }

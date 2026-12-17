@@ -103,7 +103,8 @@ export function amountOf(text: string | undefined, takes: string, form: string, 
 }
 
 /** `objects`' refusal of what was typed, as the package's own (`Invalid`); anything else as it is. */
-const asInvalid = (err: unknown) => (err instanceof CommandRefused ? new Invalid({ message: err.message }) : err);
+const asInvalid = (err: unknown) =>
+  err instanceof CommandRefused ? new Invalid({ message: err.message, details: { causes: [{ reason: 'FieldValueInvalid' }] } }) : err;
 
 /**
  * The dollars under `key`, or undefined where none were given.

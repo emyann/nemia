@@ -123,7 +123,8 @@ export const judging = Effect.fn('prune.judging')(function* (
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const refusedId = idRefusal(id, 'prune');
-  if (refusedId) throw new Invalid({ message: refusedId });
+  if (refusedId)
+    throw new Invalid({ message: refusedId, details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } });
   const door = (yield* RunDoor).runs;
   const run = yield* door.read(RunId.read(id));
   const refused = (refusal: string, facts?: PruneFacts) =>

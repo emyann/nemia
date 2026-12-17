@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch, unlocked } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { advanceRun, runWith as runEngine, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -355,16 +355,15 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
   const runsIn = () => (fs.existsSync(runs) ? fs.readdirSync(runs).sort() : []) satisfies string[];
   const outside = path.join(ROOT, 'elsewhere.md');
   const file = path.join(CUSTOM, 'implementer.md');
-  const custom: Array<[string, () => void, string]> = [
+  const custom: Array<[string, () => void]> = [
     [
       'custom instructions with a frontmatter block',
       () => customFor('implementer', '---\ntools: Bash\n---\nUse Bash.\n'),
-      'opens with a frontmatter block',
     ],
-    ['custom instructions that are a link', () => (fs.mkdirSync(CUSTOM, { recursive: true }), fs.symlinkSync(outside, file)), 'is a link'],
-    ['custom instructions that are a directory', () => fs.mkdirSync(file, { recursive: true }), 'is not a file'],
+    ['custom instructions that are a link', () => (fs.mkdirSync(CUSTOM, { recursive: true }), fs.symlinkSync(outside, file))],
+    ['custom instructions that are a directory', () => fs.mkdirSync(file, { recursive: true })],
   ];
-  for (const [row, plant, fact] of custom)
+  for (const [row, plant] of custom)
     test(`${row}, for the step naming the agent; a start naming another starts`, async () => {
       const team = teamCopy('wf-agent-session-team-');
       const solo = path.join(team, 'solo');
@@ -378,11 +377,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
       try {
         await assert.rejects(
           stage.runPlaced(startRun({ brief: row, repo, workflowDir: path.join(team, 'dev') })),
-          (err: Error & { exitCode?: number; _tag?: string }) => {
-            assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-            names(err.message, fact, file);
-            return true;
-          },
+          refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[implement].agent' }),
         );
         assert.deepEqual(runsIn(), before, 'nothing started');
         const other = await stage.runPlaced(startRun({ brief: `${row}, another agent`, repo, workflowDir: solo }));
@@ -395,11 +390,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
     const dir = storeTeam('unskilled', { write: `---\nkind: step\nagent: scribe\n${FOLDER}---\nWrite.\n` });
     const before = runsIn();
     const elsewhere = fs.mkdtempSync(path.join(ROOT, 'elsewhere-'));
-    await assert.rejects(stage.runPlaced(startRun({ brief: 'x', repo: elsewhere, workflowDir: dir })), (err: Error) => {
-      assert.ok(err instanceof WorkflowError, String(err));
-      names(err.message, '`mind-the-tone`', 'no skills folder has it');
-      return true;
-    });
+    await assert.rejects(stage.runPlaced(startRun({ brief: 'x', repo: elsewhere, workflowDir: dir })), refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[write].skills' }));
     assert.deepEqual(runsIn(), before);
   });
 });

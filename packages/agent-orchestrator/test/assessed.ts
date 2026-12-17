@@ -95,7 +95,11 @@ export const refusedFor =
     err: Error & {
       exitCode?: number;
       _tag?: string;
-      details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+      details?: {
+        readonly kind?: string;
+        readonly name?: string;
+        readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+      };
     },
   ) => {
     assert.equal(err._tag, tag, err.message);
@@ -116,7 +120,11 @@ export const codesOf = (err: unknown) => {
   const { _tag, exitCode, details } = err as {
     _tag?: string;
     exitCode?: number;
-    details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+    details?: {
+      readonly kind?: string;
+      readonly name?: string;
+      readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+    };
   };
   return { tag: _tag, exitCode, details };
 };

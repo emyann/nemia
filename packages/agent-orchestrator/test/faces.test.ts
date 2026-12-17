@@ -291,7 +291,7 @@ describe("each verb's program, given its services, answers what its plain face a
           Effect.provide(Service.layer(e)),
         ),
       );
-      assert.equal(caught.details?.causes?.[0]?.field, 'env.WF_MAX_CONCURRENT');
+      assert.equal((caught as ReturnType<typeof codesOf>).details?.causes?.[0]?.field, 'env.WF_MAX_CONCURRENT');
       const err = await rejection(runWith(e, tickRun({ repo: ROOT })), 'a pass under a ceiling that does not read');
       assert.ok(err instanceof Invalid, `an Invalid, not ${String(err)}`);
       assert.equal(err.exitCode, 2);

@@ -463,7 +463,7 @@ type StepChecked =
  * Where a step's file is written, and by what press: `save` writes it (yours, in the library; a factory's own, filed as a proposal and
  * approved in one call, in the factory `factory`), `propose` files it as a proposal in `factory` for another to approve.
  */
-export type WrittenAt = { press: Exclude<EditPress, 'none'>; factory: string | undefined };
+type WrittenAt = { press: Exclude<EditPress, 'none'>; factory: string | undefined };
 
 /** The proposal that changes one workflow whole: each step as its file, at the version read, titled for the step. */
 const stepFileProposal = (workflow: WorkflowListing, step: string, text: string) => ({

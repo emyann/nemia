@@ -996,7 +996,7 @@ export const proposals = {
   create: (namespace: string, body: ProposalCreate, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
     call(
       (c) => c.proposals.create({ params: { namespace }, query: dryOf(dry), payload: body }).pipe(Effect.flatMap(whole(Proposal))),
-      write(Proposal, 'The proposal may be filed: read the proposals before proposing it again.', undefined, refuse),
+      write(Proposal, 'Read the proposals again.', undefined, refuse),
       dry?.signal,
     ),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */

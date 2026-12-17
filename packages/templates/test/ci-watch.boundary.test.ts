@@ -586,6 +586,78 @@ test('a land step sent back twice already waits on a person at its third conflic
   );
 });
 
+/**
+ * The run `r-1` as the api serves it once its implement step finished: the land step, a wait node, served the repository's checkout
+ * `repo` as its workspace and no branch, its `ci` due.
+ */
+const servedLanding = (repo: string, run: string) =>
+  JSON.stringify({
+    items: [
+      {
+        metadata: { name: 'r-1' },
+        spec: { repo },
+        status: {
+          steps: [
+            step('implement', run, { status: 'finished' }, []),
+            step('land', repo, { branch: null }, [served('ci', false, { name: 'ci' })]),
+          ],
+        },
+      },
+    ],
+  });
+
+test('a land step served the checkout whose refresh leaves a path unmerged is sent back to the implementer once: SentBack, nothing pushed', () => {
+  const w = world('other');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(servedLanding(w.repo, run.run), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((x) => [x.step, x.name, x.status, x.reason]),
+    [['land', 'ci', 'Unknown', 'SentBack']],
+  );
+  assert.ok(r.written[0]?.message.includes('other.txt'), r.written[0]?.message);
+  assert.deepEqual(
+    r.asked.filter((a) => a[0] === 'refresh'),
+    [['refresh', 'r-1', '--base']],
+    'the merge is asked once',
+  );
+  assert.equal(remoteTip(w), run.tip);
+  assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
+});
+
+test('a land step served the checkout waits on a person at its third unmerged refresh, or where the merge asked is refused', () => {
+  const w = world('other');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const third = pass(servedLanding(w.repo, run.run), conflicting, { NEMIA_MERGES: '2' }, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(third.code, 0, third.err);
+  assert.deepEqual(
+    third.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
+    [['land', 'False', 'person', 'RefreshRefused']],
+  );
+  assert.ok(third.written[0]?.message.includes('2 merges'), third.written[0]?.message);
+  assert.deepEqual(
+    third.asked.map((a) => a[0]),
+    ['step'],
+  );
+
+  const refused = pass(servedLanding(w.repo, run.run), conflicting, { NEMIA_REFRESH_REFUSED: 'no implement step to file again' }, [
+    '--wait-on-ci',
+    'true',
+    ...REFRESH,
+  ]);
+  assert.deepEqual(
+    refused.written.map((x) => [x.step, x.status, x.unblock]),
+    [['land', 'False', 'person']],
+  );
+  assert.deepEqual(
+    refused.asked.map((a) => a[0]),
+    ['step', 'refresh'],
+  );
+  assert.equal(remoteTip(w), run.tip);
+});
+
 test('REFUSED: a merge left unfinished in the step’s worktree is not refreshed over: False, for a person, nothing pushed', () => {
   const w = world('clean');
   const run = w.runs['r-1'];

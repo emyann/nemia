@@ -23,6 +23,9 @@ export type StatsTab = (typeof STATS_TABS)[number];
 /** The ranges of the page, in days; the first is the default and is left out of the address. */
 export const STATS_RANGES = [7, 14, 30] as const satisfies readonly StatsRange[];
 
+/** What a blocked action is, on the hover of its label. */
+export const BLOCKED_MEANS = 'Tool calls its permissions refused.';
+
 /** What each range is called on its button, and how a line says the window now and the window before it. */
 export const RANGE_WORDS = {
   7: { label: 'Week', noun: 'week', now: 'this week', before: 'last week' },
@@ -77,7 +80,7 @@ export function statsSpanOf(nowMs: number, range: StatsRange) {
  * @param agent The agent whose blocked actions are asked about.
  */
 export function reviewAccessQuestion(agent: string) {
-  return `Which of ${agent}'s blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.`;
+  return `Propose the narrowest permissions for ${agent}'s blocked actions.`;
 }
 
 /**
@@ -90,9 +93,9 @@ export function accessQuestionOf(insight: { action: string; agent: string | null
   if (insight.call === null) return reviewAccessQuestion(who);
   const where = insight.step === null ? '' : ` in ${insight.step}`;
   if (insight.action !== 'allow') {
-    return `${who} was blocked from ${insight.call}${where} again and again. Propose the narrowest permission for it, or say why the block should stay.`;
+    return `${who} is often blocked from ${insight.call}${where}. Narrowest permission?`;
   }
-  return `Should ${who} be allowed ${insight.call}${where}? Propose the narrowest permission, or say why the block should stay.`;
+  return `Should ${who} be allowed ${insight.call}${where}? Propose the narrowest permission.`;
 }
 
 /**

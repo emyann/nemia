@@ -40,7 +40,7 @@ type Which = 'upgrade' | 'back';
  * without colour, its tag's hue and frame's.
  */
 const PHASE: Record<UpgradePhase | 'restarting', { word: string; icon: LucideIcon | null; className: string; hue: FrameHue }> = {
-  pending: { word: 'Waiting to start', icon: null, className: container.grey, hue: 'none' },
+  pending: { word: 'Waiting', icon: null, className: container.grey, hue: 'none' },
   running: { word: 'Upgrading', icon: null, className: ringed.alive, hue: 'alive' },
   restarting: { word: 'Restarting', icon: null, className: ringed.alive, hue: 'alive' },
   succeeded: { word: 'Upgraded', icon: CircleCheck, className: container.sage, hue: 'none' },
@@ -103,12 +103,12 @@ export function UpgradeRun({
         </header>
         <p data-upgrade-said className="text-body-medium break-words text-on-surface-variant">
           {reconnecting
-            ? `The server is restarting onto ${tag}: this page reads it again once it answers.`
+            ? 'Back once the server answers.'
             : !JOB_PHASE_MEANS[phase].began
               ? queuedFor === undefined
-                ? 'The upgrade is filed: it goes before the work, and starts on the server’s next pass.'
+                ? 'Filed. Starts on the server’s next pass.'
                 : queuedSaid(queuedFor, 'The upgrade')
-              : `The release is fetched and checked beside the one the server runs; then the daemon restarts onto ${tag}.`}
+              : `Fetching and checking ${tag}, then restarting.`}
         </p>
         <Output output={output} empty="Nothing printed yet." />
         {unread !== undefined && (
@@ -140,8 +140,7 @@ export function UpgradeOutcome({ upgrade, running, reload }: { upgrade: Upgrade;
         {failed ? (
           <>
             <p data-upgrade-said className="text-body-medium break-words text-on-surface">
-              The upgrade to {upgrade.tag} was refused, and nothing was switched: the server still runs {upgrade.from ?? running}. Its log
-              says why; fix what it names at the server, then press Upgrade again.
+              Still on {upgrade.from ?? running}. Fix what the log names, then retry.
             </p>
             <Output output={upgrade.output} empty="It printed nothing." />
           </>
@@ -149,10 +148,9 @@ export function UpgradeOutcome({ upgrade, running, reload }: { upgrade: Upgrade;
           <div className="flex flex-wrap items-center gap-3">
             <p data-upgrade-said className="text-body-medium break-words text-on-surface">
               The server now runs {running}.
-              {reload ? ' This page is still the board of the release before: reload it to read the new one.' : ''}
             </p>
             {reload && (
-              <Button variant="outlined" size="xsmall" icon={RotateCcw} data-upgrade-reload onPress={() => window.location.reload()}>
+              <Button variant="outlined" size="xsmall" icon={RotateCcw} title="This page is from the release before." data-upgrade-reload onPress={() => window.location.reload()}>
                 Reload
               </Button>
             )}
@@ -168,12 +166,11 @@ function Confirm({ which, tag, onConfirm, onCancel }: { which: Which; tag: strin
   return (
     <div data-upgrade-confirm={which} role="group" aria-label="Confirm" className="flex flex-col gap-2 border-l-2 border-yours pl-3">
       <p className="text-body-medium break-words text-on-surface">
-        {which === 'upgrade' ? `Upgrade the server to ${tag}?` : `Go back to ${tag}?`} The release is checked beside the one it runs, then
-        the daemon restarts onto it: runs pick up where they were, and the board is away for a moment.
+        {which === 'upgrade' ? `Upgrade to ${tag}?` : `Back to ${tag}?`} The board goes away briefly.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <CutPress data-upgrade-confirm-press onPress={onConfirm}>
-          {which === 'upgrade' ? `Upgrade to ${tag}` : `Go back to ${tag}`}
+          {which === 'upgrade' ? `Upgrade to ${tag}` : `Back to ${tag}`}
         </CutPress>
         <Button variant="outlined" size="xsmall" onPress={onCancel}>
           Cancel
@@ -318,8 +315,8 @@ export function ServerReleaseView({
       )}
       {shown.unread !== undefined && (
         <p role="status" data-upgrades-unread className="text-body-small break-words text-on-surface-variant">
-          Whether an upgrade is at work could not be read, so none is offered here: {shown.unread}
-          {/[.!?]$/.test(shown.unread) ? '' : '.'} Upgrade at the machine that serves this board, or reload the page once the api answers.
+          Upgrades unread: {shown.unread}
+          {/[.!?]$/.test(shown.unread) ? '' : '.'} Reload, or upgrade at the server.
         </p>
       )}
       {run}
@@ -366,7 +363,7 @@ function WaitOn({ readiness }: { readiness: Readiness }) {
   const ended = () => void queryClient.invalidateQueries({ queryKey: readinessQuery.queryKey });
   return (
     <div data-upgrade-wait-on className="flex flex-col gap-3">
-      <h3 className="text-title-small font-title-small">What new runs wait on</h3>
+      <h3 className="text-title-small font-title-small">Runs wait on</h3>
       {fixes.map((fix) => (
         <FollowedFix key={fix.id} fix={fix} onEnded={ended} />
       ))}
@@ -433,13 +430,13 @@ function ReleaseUnread({ error }: { error: unknown }) {
         Server release
       </h2>
       {error == null ? (
-        <Reading label="Reading the server’s release…" className="flex flex-col gap-2">
+        <Reading label="Reading release…" className="flex flex-col gap-2">
           <ReadingLines widths={['w-64', 'w-1/2']} className="text-body-medium" />
           <Skeleton shape="rectangle" className="h-10 w-36" />
         </Reading>
       ) : (
         <p className="text-body-medium break-words text-on-surface-variant">
-          The server's release could not be read: {troubleOf(error).words}
+          Release not read: {troubleOf(error).words}
         </p>
       )}
     </section>

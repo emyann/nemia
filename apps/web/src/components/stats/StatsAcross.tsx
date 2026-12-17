@@ -35,7 +35,7 @@ function RowFigure({ label, value, now, before }: { label: string; value: string
         {value}
       </Body>
       <Body size="small" component="span" className="text-on-surface-variant">
-        {change ?? 'no change to show'}
+        {change ?? '—'}
       </Body>
     </div>
   );
@@ -63,9 +63,6 @@ function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
           <TextLink to="/factories/$factory/stats" params={{ factory: row.factory }} search={statsRangeSearch({ range })}>
             {row.factory}
           </TextLink>
-        </Body>
-        <Body size="small" className="m-0 text-on-surface-variant">
-          Its stats
         </Body>
       </div>
       <RowFigure label="Runs" value={String(now.runs)} now={now.runs} before={before?.runs ?? null} />
@@ -110,7 +107,7 @@ function MachinePanel({ machine, range }: { machine: StatsFactories['machine']; 
           </div>
           {!measured && (
             <Body size="small" className="m-0 text-on-surface-variant">
-              Nothing measured on this machine {RANGE_WORDS[range].now}.
+              Nothing measured {RANGE_WORDS[range].now}.
             </Body>
           )}
           {machine.quota.map((row, at) => (
@@ -118,15 +115,15 @@ function MachinePanel({ machine, range }: { machine: StatsFactories['machine']; 
           ))}
           {machine.queued !== null && (
             <div data-stats-queued className="flex flex-col gap-1">
-              <Label size="small" component="span" className="uppercase">
-                Waiting for a slot
+              <Label size="small" component="span" title="Sessions that waited for a free slot." className="uppercase">
+                Queued
               </Label>
               <Body size="small" className="m-0 text-on-surface-variant">
                 {machine.queued === 0
-                  ? `No session waited for a slot ${RANGE_WORDS[range].now}.`
-                  : `At most ${machine.queued} session${machine.queued === 1 ? '' : 's'} at once${
-                      machine.waitMs === null ? '' : `; the longest waited ${durationWords(machine.waitMs, 'minute')}`
-                    }.`}
+                  ? `No waits ${RANGE_WORDS[range].now}.`
+                  : `Up to ${machine.queued} at once${
+                      machine.waitMs === null ? '' : ` · longest ${durationWords(machine.waitMs, 'minute')}`
+                    }`}
               </Body>
             </div>
           )}
@@ -139,7 +136,7 @@ function MachinePanel({ machine, range }: { machine: StatsFactories['machine']; 
 /** What the page draws while its read is out, in the shape of what is coming. */
 function AcrossReading() {
   return (
-    <Reading label="Reading every factory's stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+    <Reading label="Reading stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid min-w-0 gap-6">
         <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-4">
           {[0, 1, 2, 3].map((at) => (
@@ -164,10 +161,7 @@ export function StatsAcross({ range }: { range: StatsRange }) {
   const data = read.data;
   return (
     <div data-stats-across className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Body size="medium" className="m-0 text-on-surface-variant">
-          Every factory side by side, and the machine they share.
-        </Body>
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <RangeButtons range={range} className="w-auto" />
       </div>
       {read.isError && data === undefined ? (

@@ -28,9 +28,9 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
   const change = changeOf(cost === null ? null : Math.round(cost * 100), before === null ? null : Math.round(before * 100));
   const clause =
     change.kind === 'times'
-      ? `, each costing ${(change.tenths / 10).toFixed(1)}× as much as ${RANGE_WORDS[range].before}`
+      ? `; cost per run ×${(change.tenths / 10).toFixed(1)} vs ${RANGE_WORDS[range].before}`
       : change.kind === 'percent' && change.percent !== 0
-        ? `, each costing ${Math.abs(change.percent)}% ${change.percent > 0 ? 'more' : 'less'} than ${RANGE_WORDS[range].before}`
+        ? `; cost per run ${change.percent > 0 ? '+' : '−'}${Math.abs(change.percent)}% vs ${RANGE_WORDS[range].before}`
         : '';
   return `${data.range.runs} runs finished${clause}.`;
 }
@@ -76,7 +76,7 @@ function Summary({ factory, data, range, span }: { factory: string; data: Overvi
         Your {RANGE_WORDS[range].noun}, summarized
       </Title>
       <Body size="small" className="m-0 text-on-surface-variant">
-        {summaryOf(data, range)} Ask Nemia what changed and what to fix first.
+        {summaryOf(data, range)}
       </Body>
       <div className="flex flex-wrap items-center gap-3">
         <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: 'What changed, and what should I fix first?' })}>

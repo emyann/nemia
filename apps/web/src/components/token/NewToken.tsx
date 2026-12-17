@@ -35,7 +35,7 @@ function Made({ made, onDone }: { made: TokenMinted; onDone: () => void }) {
       className="flex flex-col gap-2 border-l-2 border-yours pl-3"
     >
       <Body size="medium" component="p" className="text-on-surface">
-        Your token, shown once:
+        Shown once. Copy it now.
       </Body>
       <CopyId id={made.token} of="token" wrap />
       <div>
@@ -140,7 +140,7 @@ function NewToken() {
 /** The side sheet that holds the new-token form, opened by the head's Create token (`?bar=token-new`). */
 export function NewTokenBar() {
   return (
-    <BarPanel title="New token" description="A token for a program or an operator's session, outside Nemia's runs.">
+    <BarPanel title="New token">
       <NewToken />
     </BarPanel>
   );

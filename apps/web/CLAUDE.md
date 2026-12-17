@@ -287,7 +287,7 @@ here.
 
 ## Where a thing is written
 
-- Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`). What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
+- Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
 
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
   `contracts/mount-read.contract.ts`), on the factories, the open runs and the readiness. Home waits on readiness through `homeEntry`
@@ -449,7 +449,7 @@ here.
   A definition is seen as the board's view of its kind in one place each — `workflowViewOf` (`lib/api/workflows.ts`), `agentViewOf`
   (`agents.ts`), `skillRowOf` and `skillDetailOf` (`skills.ts`) — read in `default` where the board has no factory, else in the factory's
   namespace; the Agents and Skills pages read each origin whole (`?origin=`), shadowed or not, and a page's `$from` is the origin, `factory`
-  among its words, a definition of the factory's own offering no write and saying its way (`FACTORY_WAY`, `lib/factories.ts`). A save of
+  among its words; a factory's own workflow is written from its step's editor as a proposal, its agents and skills offering no write and saying its way (`FACTORY_WAY`, `lib/factories.ts`). A save of
   the builder sends each step as its file writes it (`writtenStepOf`). A step's page, a start and a card's `from:` read
   the factory's tree as `repo` (`sourceOf`), and an address naming `repo` finds a workflow of the factory's (`fromMatches`).
   `test/structure.test.ts` refuses a `*.gen.ts` under `src/lib/api` and a Schema of `src` named as a kind of `objects`.

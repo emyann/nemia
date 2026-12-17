@@ -107,7 +107,7 @@ const board = () => {
 };
 
 /** `implement ⇄ review`: the loop a person merges the base into once it has handed on. */
-const loopingFolder = (rounds = 3) => {
+const loopingFolder = (rounds = 3, waitNode = false) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-loop-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
@@ -115,6 +115,7 @@ const loopingFolder = (rounds = 3) => {
     path.join(dir, 'review.md'),
     `---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: ${rounds}\n---\nreview it\n`,
   );
+  if (waitNode) fs.writeFileSync(path.join(dir, 'land.md'), '---\nkind: wait\nafter: review\nwaitsFor: [turn]\n---\n');
   fs.writeFileSync(
     path.join(dir, 'review.schema.json'),
     JSON.stringify(
@@ -193,7 +194,7 @@ test("a merge send-back leaves the round count unchanged: the loop's target merg
   const listed = await runWith(e, list(e, runRecord(ROOT, id)));
   assert.equal(
     listed.steps.find((s) => s.name === 'implement')!.note,
-    'try 2, merged the base, on your word (nemia refresh --base), the round unchanged',
+    'try 2, merged the base (nemia refresh --base), the round unchanged',
     'nemia get runs says a merge, never a round',
   );
 
@@ -213,4 +214,34 @@ test("a merge send-back leaves the round count unchanged: the loop's target merg
     before + 1,
     'a finding with again: true after the merge is a round, and it is counted',
   );
+});
+
+test('a merge asked once the steps past the loop were filed moves them behind: land runs again on a new try with fresh checks, and no round is spent', async () => {
+  const { repo, id, e, tasks, settle } = await stoppedOnBase(loopingFolder(3, true));
+  const filed = runRecord(ROOT, id).steps.land;
+  assert.ok(filed?.check, 'land waits on its conditions once review handed on');
+  const sha = mainMoves(repo);
+  const before = roundOf(runRecord(ROOT, id), 'review');
+
+  const { ask } = await runWith(e, mergeRun(id));
+  assert.deepEqual(ask.merge.conflicts, ['add.ts'], 'the ask carries the files the trial merge conflicts in');
+  const sent = await runWith(e, advanceRun(runRecord(ROOT, id)));
+  assert.deepEqual(sent.looped, ['review'], sent.notes.join('\n'));
+  const moved = runRecord(ROOT, id).steps.land;
+  assert.deepEqual([moved?.tries?.map((t) => t.cause), moved?.check], [['merge'], undefined]);
+  const brief = tasks.get(`${id}-implement-try2`)!.spec.brief;
+  assert.ok(brief.includes('- add.ts'), brief);
+
+  settle(`${id}-implement-try2`, 'succeeded', SIGNED);
+  await runWith(e, advanceRun(runRecord(ROOT, id)));
+  settle(`${id}-review-try2`, 'succeeded', { ...SIGNED, again: false });
+  await runWith(e, advanceRun(runRecord(ROOT, id)));
+  const again = runRecord(ROOT, id).steps.land;
+  assert.deepEqual(
+    [again?.tries?.length, Boolean(again?.check)],
+    [1, true],
+    'land is filed again on its second try, its checks laid fresh',
+  );
+  assert.equal(roundOf(runRecord(ROOT, id), 'review'), before, 'no round is spent');
+  assert.ok(sha);
 });

@@ -58,6 +58,7 @@ import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
+import { filesDir } from './src/start/files.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey, type AccessTable, type TableName } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
@@ -305,6 +306,33 @@ export const dropFactory = (home: string, name: string) => {
   for (const key of [factoryKey, serversKey, appliedKey, accessKey]) dropRecord(home, key(name));
   fs.rmSync(path.join(factoriesDirAt(home), `${name}.json`), { force: true });
 };
+
+/**
+ * The proposals of the factory `factory` taken away from the store `home`: each one's row and object rows, and the Files that hold its
+ * objects and result, rows and bytes; none is a no-op. What a test does to take back the proposals it filed.
+ * @param home The store's root folder.
+ * @param factory The factory whose proposals go.
+ */
+export const dropProposals = (home: string, factory: string) =>
+  void Effect.runSync(
+    keyspaceNow(home).within((tx) =>
+      Effect.gen(function* () {
+        const rows = yield* tx.rows.all<{ name: string; objects_file: string; result_file: string | null }>(
+          'SELECT name, objects_file, result_file FROM proposals WHERE namespace = ?',
+          [factory],
+        );
+        for (const row of rows) {
+          yield* tx.put('proposals', { verb: 'delete', namespace: factory, name: row.name, expected: null, columns: {}, files: [] });
+          yield* tx.rows.run('DELETE FROM proposal_objects WHERE namespace = ? AND proposal = ?', [factory, row.name]);
+          for (const id of [row.objects_file, row.result_file]) {
+            if (id === null) continue;
+            yield* tx.put('files', { verb: 'delete', namespace: factory, name: id, expected: null, columns: {}, files: [] });
+            fs.rmSync(path.join(filesDir(home, factory), id), { force: true });
+          }
+        }
+      }),
+    ),
+  );
 
 /**
  * Every factory of the store `home` taken away: its records (the factory, its servers and its status) and its folder, the

@@ -10,7 +10,7 @@ import type { DefinitionOrigin, StatusCause, Workflow } from 'objects';
 import { stepQuery, workflowQuery, writtenStepOf, type WorkflowListing } from '../../src/lib/api/workflows';
 import { REVIEW } from './stepPage';
 import { BUILD } from './workflows';
-import { FACTORY, seeded } from './proposals';
+import { FACTORY, proposal, seeded } from './proposals';
 import { refusal } from './refusal';
 
 /** Where the page is read: the stories' factory. */
@@ -53,12 +53,23 @@ const sourcesOf = (review: string) => [
  * @param from The origin it is read from.
  * @param review The text of `review.md` in it.
  * @param version The version it is read at.
+ * @param savesApproved Whether the api's read says the caller's own save would be approved; left out, the api says nothing.
  */
-export const workflowFrom = (from: DefinitionOrigin, review = CLEAN, version = 'v-1') =>
-  ({ ...BUILD, from, version, sources: sourcesOf(review), nodes: BUILD.steps.map((step) => ({ name: step.name, keys: { kind: 'step' } })) }) satisfies WorkflowListing;
+export const workflowFrom = (from: DefinitionOrigin, review = CLEAN, version = 'v-1', savesApproved?: boolean) =>
+  ({
+    ...BUILD,
+    from,
+    version,
+    ...(savesApproved === undefined ? {} : { savesApproved }),
+    sources: sourcesOf(review),
+    nodes: BUILD.steps.map((step) => ({ name: step.name, keys: { kind: 'step' } })),
+  }) satisfies WorkflowListing;
+
+/** The proposal a factory's save names as `savedAs`, and the one a Propose files. */
+export const SAVED_AS = 'person-k3j9d';
 
 /** The Workflow object the api serves for `listing`, its `review` note as `note`. */
-const objectOf = (listing: WorkflowListing, note = 'Read it.') =>
+const objectOf = (listing: WorkflowListing, note = 'Read it.', savedAs?: string) =>
   ({
     apiVersion: 'nemia/v1',
     kind: 'Workflow',
@@ -69,6 +80,8 @@ const objectOf = (listing: WorkflowListing, note = 'Read it.') =>
     },
     status: {
       origin: listing.from,
+      ...(listing.savesApproved === undefined ? {} : { savesApproved: listing.savesApproved }),
+      ...(savedAs === undefined ? {} : { savedAs }),
       dir: listing.dir,
       graph: listing.graph,
       steps: listing.steps.map((step) => ({ ...step, output: step.output ?? null })),
@@ -81,8 +94,11 @@ const objectOf = (listing: WorkflowListing, note = 'Read it.') =>
     },
   }) satisfies Workflow;
 
-/** What the stand-in api was sent: each write of the workflow, with whether it was a dry run and the text of `review.md` it carried. */
-export type Sent = { dry: boolean; review: string };
+/**
+ * What the stand-in api was sent: each write of the workflow, by the route it took (the library's write, a factory's save, a proposal's
+ * filing), with whether it was a dry run and the text of `review.md` it carried.
+ */
+export type Sent = { route: 'library' | 'save' | 'proposal'; dry: boolean; review: string };
 
 /** The problems of a text of `review.md`: each line the check finds wrong, with the cause the api answers for it. */
 const causesOf = (text: string) => {
@@ -102,39 +118,83 @@ const causesOf = (text: string) => {
  * The api as the edit page asks it: a dry run of the write answers 422 with the problems of the text it carries (none: 200), or 409 with
  * `stale`; the write answers the workflow at the next version; a read answers the workflow as `theirs` is. Each write is pushed to `sent`.
  * @param sent Where each write is noted, newest last.
- * @param options Whether the workflow changed since it was read (`stale`), and the text of `review.md` as it is now (`theirs`).
+ * @param options Whether the workflow changed since it was read (`stale`), the text of `review.md` as it is now (`theirs`), and the origin
+ *   and the `savesApproved` the reads of it answer (`from`, `savesApproved`).
  */
-export const editAnswers = (sent: Sent[], options: { stale?: boolean; theirs?: string } = {}) => [
-  http.put('/api/workflows/:name', async ({ request }) => {
-    const body = (await request.json()) as { spec: { nodes: { name: string; file: string }[] } };
-    const review = body.spec.nodes.find((node) => node.name === 'review')?.file ?? '';
+export const editAnswers = (
+  sent: Sent[],
+  options: { stale?: boolean; theirs?: string; from?: DefinitionOrigin; savesApproved?: boolean } = {},
+) => {
+  const from = options.from ?? 'user';
+  const taken = async (request: Request, route: Sent['route']) => {
+    const body = (await request.json()) as {
+      spec?: { nodes: { name: string; file: string }[] };
+      objects?: { spec: { nodes: { name: string; file: string }[] } }[];
+    };
+    const nodes = body.spec?.nodes ?? body.objects?.[0]?.spec.nodes ?? [];
+    const review = nodes.find((node) => node.name === 'review')?.file ?? '';
     const dry = new URL(request.url).searchParams.get('dryRun') === 'All';
-    sent.push({ dry, review });
-    if (options.stale) return HttpResponse.json(refusal(409, 'build changed since it was read.'), { status: 409 });
+    sent.push({ route, dry, review });
+    if (options.stale) return { review, dry, refused: HttpResponse.json(refusal(409, 'build changed since it was read.'), { status: 409 }) };
     const causes = causesOf(review);
-    if (causes.length > 0) return HttpResponse.json(refusal(422, 'review.md has problems.', { causes }), { status: 422 });
+    return {
+      review,
+      dry,
+      refused:
+        causes.length > 0 ? HttpResponse.json(refusal(422, 'review.md has problems.', { causes }), { status: 422 }) : undefined,
+    };
+  };
+  return [
+  http.put('/api/workflows/:name', async ({ request }) => {
+    const { review, dry, refused } = await taken(request, 'library');
+    if (refused) return refused;
     const note = review.split('---\n').at(-1) ?? '';
     return HttpResponse.json(objectOf(workflowFrom('user', review, dry ? 'v-1' : 'v-2'), note));
   }),
+  http.put('/api/namespaces/:namespace/workflows/:name', async ({ request }) => {
+    const { review, dry, refused } = await taken(request, 'save');
+    if (refused) return refused;
+    const note = review.split('---\n').at(-1) ?? '';
+    return HttpResponse.json(objectOf(workflowFrom(from, review, dry ? 'v-1' : 'v-2', options.savesApproved), note, dry ? undefined : SAVED_AS));
+  }),
+  http.post('/api/namespaces/:namespace/proposals', async ({ request }) => {
+    const { refused } = await taken(request, 'proposal');
+    if (refused) return refused;
+    return HttpResponse.json(proposal(SAVED_AS, 'waiting'), { status: 201 });
+  }),
   http.get('/api/namespaces/:namespace/workflows/:name/steps/:step', () =>
-    HttpResponse.json({ ...REVIEW, from: 'user', source: options.theirs ?? CLEAN }),
+    HttpResponse.json({ ...REVIEW, from, source: options.theirs ?? CLEAN }),
   ),
   http.get('/api/namespaces/:namespace/workflows/:name', () =>
-    HttpResponse.json(objectOf(workflowFrom('user', options.theirs ?? CLEAN, 'v-9'))),
+    HttpResponse.json(objectOf(workflowFrom(from, options.theirs ?? CLEAN, 'v-9', options.savesApproved))),
   ),
-];
+  ];
+};
 
 /**
  * The step edit page's ground: a column `width` wide, the workflow read from `from` with `review` as `text`, its reads seeded.
  * @param props.from The origin the workflow is read from.
  * @param props.width The column's width in pixels.
  * @param props.text The text of `review.md` as it is read.
+ * @param props.savesApproved What the api's read says of the caller's own save; left out, nothing.
  * @param props.children The page.
  */
-export function EditGround({ from, width, text = CLEAN, children }: { from: DefinitionOrigin; width: number; text?: string; children: ReactNode }) {
+export function EditGround({
+  from,
+  width,
+  text = CLEAN,
+  savesApproved,
+  children,
+}: {
+  from: DefinitionOrigin;
+  width: number;
+  text?: string;
+  savesApproved?: boolean;
+  children: ReactNode;
+}) {
   const client = seeded([
     [stepQuery(from, 'build', 'review', PLACE).queryKey, { ...REVIEW, from, source: text }],
-    [workflowQuery(from, 'build', PLACE).queryKey, workflowFrom(from, text)],
+    [workflowQuery(from, 'build', PLACE).queryKey, workflowFrom(from, text, 'v-1', savesApproved)],
   ]);
   return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, children));
 }

@@ -169,3 +169,4 @@ runs-after-waiting
 factory-mcp-library
 workflow-cost-line
 factory-stats
+step-edit-factory

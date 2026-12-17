@@ -28,7 +28,7 @@ export default {
     const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
     const row = partOf(page, step).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
     const form = row.locator(`form[aria-label="Approve ${step} as it stands"]`);
-    const reason = form.getByRole('textbox', { name: `Why ${step}'s work is good enough as it stands` });
+    const reason = form.getByRole('textbox', { name: `Why ${step} is good enough` });
     const press = form.getByRole('button', { name: 'Approve as it stands', exact: true });
     const copied = decide.locator('[data-command="approve"]');
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
@@ -45,7 +45,7 @@ export default {
       `the Commands section offers nemia approve ${id} ${step} to copy, as nemia decide prints it, labelled approve`,
     );
     await expectCount(copied.locator('form, textarea'), 0, 'and only copies it');
-    await expectVisible(reason, `a box for why ${step}'s work is good enough as it stands`);
+    await expectVisible(reason, `a box for why ${step} is good enough`);
     if (await press.isEnabled())
       throw new Refused(
         'Approve as it stands is disabled while there is no reason, as the CLI waits for --message — it was enabled with none',

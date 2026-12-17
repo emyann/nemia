@@ -377,7 +377,7 @@ export default {
 
       const garbled = await outputOf(page, 'garbled');
       await expectVisible(garbled.locator('[data-part-said] [data-outcome="unreadable"][data-by="unreadable"]'), 'garbled says unreadable');
-      await expectVisible(garbled.locator('[data-part-said] [data-reason]', { hasText: 'could not be read' }), 'and why, in a sentence');
+      await expectVisible(garbled.locator('[data-part-said] [data-reason]', { hasText: 'did not read' }), 'and why, in a sentence');
       await expectVisible(
         garbled.locator('[data-part-said] section[aria-label="As it came"] pre[data-raw]', { hasText: OUTCOME.garbled }),
         'then the statement whole, as it came',

@@ -31,7 +31,7 @@ const LAYERED = {
   /** What the folder's `write` step says, its body on a record that froze no layers. */
   folderSays: 'Write a short note on what was asked.',
   /** What the layer of the folder's files says, which the run froze none of: the session reads them where it works. */
-  folderSaid: 'The session reads them itself, wherever it works',
+  folderSaid: 'Read by the session itself',
   /** The clause the fold's note carries, which is what the numbers on the headings mean. */
   wins: 'the higher number wins, and the task is above them all',
   /** Each layer the board numbers, by the heading a person reads over it. */

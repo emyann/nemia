@@ -123,11 +123,11 @@ export function readCustomInstructions(home: string, name: string) {
         ),
       },
     ]);
-  if (!stat.isFile()) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: notAFileRefusal(file, name) }]);
+  if (!stat.isFile()) throw new WorkflowError([{ reason: 'FieldValueInvalid', field: 'customInstructions', message: notAFileRefusal(file, name) }]);
   const text = fs.readFileSync(file, 'utf8');
   const refused = customInstructionsRefusal(file, text);
   if (refused !== undefined)
-    throw new WorkflowError([{ reason: 'FieldValueInvalid', message: `${refused} Or remove them: nemia agents custom ${name} --clear.` }]);
+    throw new WorkflowError([{ reason: 'FieldValueInvalid', field: 'customInstructions', message: `${refused} Or remove them: nemia agents custom ${name} --clear.` }]);
   return text.trim() || undefined;
 }
 

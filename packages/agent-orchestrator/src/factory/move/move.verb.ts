@@ -153,8 +153,19 @@ type Decided = {
   readonly writable: Record<string, string>;
   readonly clonedFrom: Record<string, string>;
   readonly volumes: Record<string, string>;
-  readonly refused: string[];
+  readonly refused: VolumeRefusal[];
 };
+
+/** One volume the import refuses: its words, and the code and key (`volumes[<key>]`) of its cause. */
+type VolumeRefusal = {
+  readonly reason: 'FieldValueRequired' | 'FieldValueNotFound' | 'FieldValueInvalid';
+  readonly field: string;
+  readonly message: string;
+};
+
+/** The refusal of the volume `key`, as `reason` says, in `message`. */
+const volumeRefused = (key: string, reason: VolumeRefusal['reason'], message: string) =>
+  ({ reason, field: `volumes[${key}]`, message }) satisfies VolumeRefusal;
 
 /**
  * Each writable volume of `source` as the target in the store `home` takes it (`repoOnTarget`, then `volumesGiven` as a writable
@@ -165,7 +176,7 @@ function writableDecided(home: string, source: Factory, typed: Readonly<Record<s
     const key = volumeKey(volume);
     const given = repoOnTarget({ name: key, path: volume.path }, volume.origin, typed[key]);
     if (given.kind === 'refused') {
-      out.refused.push(given.message);
+      out.refused.push(volumeRefused(key, 'FieldValueRequired', given.message));
       continue;
     }
     try {
@@ -174,7 +185,7 @@ function writableDecided(home: string, source: Factory, typed: Readonly<Record<s
       if (read?.origin !== undefined) out.clonedFrom[read.path] = read.origin;
     } catch (err) {
       if (!isRefusal(err)) throw err;
-      out.refused.push(`--volume ${key}=${given.repo}: ${err.message}`);
+      out.refused.push(volumeRefused(key, 'FieldValueInvalid', `--volume ${key}=${given.repo}: ${err.message}`));
     }
   }
 }
@@ -191,7 +202,7 @@ function readOnlyCloned(home: string, source: Factory, key: string, url: string,
     if (read?.origin !== undefined) out.clonedFrom[read.path] = read.origin;
   } catch (err) {
     if (!isRefusal(err)) throw err;
-    out.refused.push(`--volume ${key}=${url}: ${err.message}`);
+    out.refused.push(volumeRefused(key, 'FieldValueInvalid', `--volume ${key}=${url}: ${err.message}`));
   }
 }
 
@@ -215,13 +226,17 @@ function decided(home: string, source: Factory, write: FactoryImportWrite) {
     }
     const refusal = volumeRefusal(onTarget, { path: typed ?? volume.path, readOnly: volume.readOnly }, home, isDirectory);
     const mounted = volumeOnTarget({ name: key, path: volume.path }, typed, refusal);
-    if (mounted.kind === 'refused') out.refused.push(mounted.message);
+    if (mounted.kind === 'refused') out.refused.push(volumeRefused(key, 'FieldValueInvalid', mounted.message));
     else out.volumes[key] = mounted.path;
   }
   const keys = new Set(source.volumes.map(volumeKey));
   for (const key of Object.keys(typedVolumes).filter((k) => !keys.has(k)))
     out.refused.push(
-      `--volume ${key}= names no volume of ${source.name}: give one of ${[...keys].join(', ') || 'none, since it mounts none'}.`,
+      volumeRefused(
+        key,
+        'FieldValueNotFound',
+        `--volume ${key}= names no volume of ${source.name}: give one of ${[...keys].join(', ') || 'none, since it mounts none'}.`,
+      ),
     );
   return out;
 }
@@ -311,8 +326,8 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
   if (decision.refused.length)
     return yield* Effect.fail(
       new Invalid({
-        message: `${name} cannot be filed here:\n${decision.refused.map((why) => `  ${why}`).join('\n')}\nNothing was filed.`,
-        details: { kind: 'Factory', name },
+        message: `${name} cannot be filed here:\n${decision.refused.map((why) => `  ${why.message}`).join('\n')}\nNothing was filed.`,
+        details: { kind: 'Factory', name, causes: decision.refused.map(({ reason, field }) => ({ reason, field })) },
       }),
     );
   const files = yield* tried(() => folderSent(write.export.folder.archive));

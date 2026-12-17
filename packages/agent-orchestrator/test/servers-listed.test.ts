@@ -14,6 +14,7 @@ import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
 import { engineOf, runWith as runEngine } from '../src/runtime-client.ts';
 import { FACTORY_SERVER_RM, FACTORY_SERVERS } from '../src/factory/servers/servers.verb.ts';
+import { refusedAbout } from './assessed.ts';
 import { mcpServerList, mcpServerMetadata, mcpServerObject } from '../src/factory/object/mcp-server.verb.ts';
 import { libraryAddsFile, writeLibraryAdds, writeLibraryServers } from '../src/library/library.store.ts';
 import { addFactoryAt, writeFactoryServers } from '../testing.ts';
@@ -117,7 +118,6 @@ test('an add is not taken off the record: the refusal says to take it off the li
   const e = engineOf(engine().layer);
   await assert.rejects(
     runWith(e, FACTORY_SERVER_RM.handler({ factory: factory(), server: 'github' })),
-    (err: { _tag: string; message: string }) =>
-      err._tag === 'NotFound' && err.message.includes(`nemia library rm McpServer github --factory ${factory()}`),
+    refusedAbout('NotFound', { kind: 'McpServer', name: 'github' }),
   );
 });

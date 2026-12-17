@@ -300,6 +300,7 @@ export function copySkill(
   try {
     skillEntryOf(skillFile, name, fs.readFileSync(skillFile, 'utf8'));
   } catch (err) {
+    if (err instanceof WorkflowError) throw err;
     refuse(name, err instanceof Error ? err.message : String(err));
   }
   const there = copyOverRefused(name, at, over);

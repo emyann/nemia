@@ -26,7 +26,7 @@ const engine = eachTest(testEngine);
 
 const YOURS = path.join(ROOT, 'workflows');
 
-/** What this CLI's `main` printed on stdout for `nemia <argv>`, or the words it was refused with. */
+/** What this CLI's `main` printed on stdout for `nemia <argv>`, or the class it was refused as. */
 async function said(_t: TestContext, ...argv: string[]) {
   const log = vi.spyOn(console, 'log');
   const err = vi.spyOn(console, 'error');
@@ -35,7 +35,7 @@ async function said(_t: TestContext, ...argv: string[]) {
     await main(argv, engineOf(engine().layer), undefined, undefined, ENV);
     return { out: out().join('\n') } satisfies { out: string; refused?: string };
   } catch (e) {
-    return { out: out().join('\n'), refused: (e as Error).message } satisfies { out: string; refused?: string };
+    return { out: out().join('\n'), refused: (e as { _tag?: string })._tag ?? 'defect' } satisfies { out: string; refused?: string };
   } finally {
     log.mockRestore();
     err.mockRestore();

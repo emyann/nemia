@@ -1179,7 +1179,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
     ],
     ['--off and --workflow at once', () => [() => queue(bare.card.name, '--off', '--workflow', 'dev'), refusedAs('Invalid')]],
     ['--workflow with no value', () => [() => queue(bare.card.name, '--workflow'), refusedFor('Invalid', 'FieldValueInvalid')]],
-    ['a second name', () => [() => queue(bare.card.name, 'another'), refusedFor('Invalid', 'FieldValueInvalid')]],
+    ['a second name', () => [() => queue(bare.card.name, 'another'), refusedFor('Invalid', 'FieldValueNotSupported')]],
     [
       '--workflow given as a path',
       () => [

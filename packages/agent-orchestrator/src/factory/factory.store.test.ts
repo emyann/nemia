@@ -162,7 +162,7 @@ describe("an earlier release's file is moved once to one list of volumes, its re
 describe('REFUSED: `nemia factory add`, nothing filed', () => {
   test('--repo is Invalid, naming --volume: a repository is a writable volume', async () => {
     const repo = fresh();
-    await assert.rejects(main(['factory', 'add', 'pipao', '--repo', repo], noEngine()), refusedFor('Invalid', 'FieldValueInvalid'));
+    await assert.rejects(main(['factory', 'add', 'pipao', '--repo', repo], noEngine()), refusedFor('Invalid', 'FieldValueNotSupported'));
     assert.deepEqual(filed(), []);
   });
   test('a volume with no mark is Invalid', async () => {
@@ -223,7 +223,7 @@ describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an 
     test(argv.join(' '), async () => {
       const repo = pipao('janitor');
       const before = bytesOf('pipao');
-      await assert.rejects(main(['factory', ...argv], noEngine()), refusedFor('Invalid', 'FieldValueInvalid'));
+      await assert.rejects(main(['factory', ...argv], noEngine()), refusedFor('Invalid', 'FieldValueNotSupported'));
       assert.deepEqual(bytesOf('pipao'), before);
       assert.deepEqual(fileOf('pipao'), {
         volumes: [{ path: repo, readOnly: false, name: volumeBase(repo) }],

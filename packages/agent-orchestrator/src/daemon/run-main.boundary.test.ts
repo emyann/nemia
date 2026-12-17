@@ -39,7 +39,6 @@ test('REFUSED: a program that fails with a refusal rejects with that refusal, it
   );
   assert.equal(threw, refusal, 'the very instance, not a wrapper of it');
   assert.equal(threw.exitCode, 2);
-  assert.equal(threw.message, 'nemia up: the store is taken');
   assert.deepEqual(released, ['released'], 'let go before the caller hears of the failure');
   assert.deepEqual(listening(), before);
 });
@@ -56,7 +55,6 @@ test('a program that dies with a thrown error, as a pass that throws does, rejec
     (err: unknown) => err,
   );
   assert.equal(threw, crash);
-  assert.equal((threw as Error).message, 'the pass threw');
   assert.deepEqual(listening(), before);
 });
 

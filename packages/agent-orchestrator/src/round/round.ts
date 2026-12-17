@@ -211,7 +211,27 @@ type RoundCause =
   | 'FieldValueNotFound'
   | 'RunCancelled'
   | 'RunPruned'
-  | 'RunHeld';
+  | 'RunHeld'
+  | 'HandedOn';
+
+/**
+ * Why a round of a loop is held on its budget, in words that say what to do, or undefined where the asked `budget` meets it.
+ * @param id The run's id, named in the command.
+ * @param loop The looping step the round is asked of.
+ * @param over The steps of the loop over their budget, and what each has cost.
+ * @param above The most any of them has cost.
+ * @param now The round the loop is at.
+ * @param budget The cap given with `--budget`, or undefined where none was.
+ */
+const budgetHold = (id: string, loop: string, over: ReturnType<typeof loopOver>, above: number, now: number, budget?: number) => {
+  if (over.length && budget === undefined)
+    return `${loop} asked for round ${now + 1}, and ${overWords(over)}: the run files nothing more for ${over.length > 1 ? 'them' : 'it'} until a person raises the cap. Raise it with the round, above ${dollars(above)}: nemia retry ${id} ${loop} --round --budget <amount>.`;
+  if (over.length && budget !== undefined && budget <= above)
+    return `--budget ${budget} is not above ${dollars(above)}, what ${over.map((o) => o.name).join(' and ')} ${over.length > 1 ? 'have' : 'has'} cost: the round would be held again as soon as it was asked for. Give more than ${dollars(above)}: nemia retry ${id} ${loop} --round --budget <amount>.`;
+  if (!over.length && budget !== undefined)
+    return `--budget raises the cap of a step of the loop over its budget, and no step of ${loop}'s loop is. Once more without it: nemia retry ${id} ${loop} --round.`;
+  return undefined;
+};
 
 /**
  * Why a `--budget` cannot ride on `nemia retry <id> --round`, in words that say what to do instead — or null. Pure, and asked before
@@ -344,19 +364,11 @@ export function roundAsk(
       return no(
         `${filed.name} waits on ${looping.name} and has already been filed (${ownStatus(filed, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf)}), so a round would file ${looping.loop} again under a step that ran on its work, and take none of that back. ` +
           `What ended this loop was a person accepting the work as it stands (nemia approve); deleting that acceptance does not delete ${filed.name}. See where the run stands, and what there is to do: nemia decide ${run.id}.`,
+        'HandedOn',
+        `steps[${filed.name}]`,
       );
-    if (over.length && budget === undefined)
-      return no(
-        `${looping.name} asked for round ${now + 1}, and ${overWords(over)}: the run files nothing more for ${over.length > 1 ? 'them' : 'it'} until a person raises the cap. Raise it with the round, above ${dollars(above)}: nemia retry ${run.id} ${looping.name} --round --budget <amount>.`,
-      );
-    if (over.length && budget !== undefined && budget <= above)
-      return no(
-        `--budget ${budget} is not above ${dollars(above)}, what ${over.map((o) => o.name).join(' and ')} ${over.length > 1 ? 'have' : 'has'} cost: the round would be held again as soon as it was asked for. Give more than ${dollars(above)}: nemia retry ${run.id} ${looping.name} --round --budget <amount>.`,
-      );
-    if (!over.length && budget !== undefined)
-      return no(
-        `--budget raises the cap of a step of the loop over its budget, and no step of ${looping.name}'s loop is. Once more without it: nemia retry ${run.id} ${looping.name} --round.`,
-      );
+    const capped = budgetHold(run.id, looping.name, over, above, now, budget);
+    if (capped) return no(capped);
     return { step: looping.name, round: now + 1, ...(over.length ? { budget } : {}) };
   }
   if (budget !== undefined)
@@ -372,7 +384,11 @@ export function roundAsk(
       ? `${looping.name} asked for round ${now + 1}, and a person accepted its work as it stands at ${accepted.at}, with its findings open (nemia approve)`
       : `${looping.name} signed off without asking for another round (\`again: false\`)`;
     const overNow = `${ended}, so its loop is over${accepted ? ' on their word' : ''}`;
-    return no(`${overNow} and there is nothing to go round again. What waits on it has been filed: nemia get runs ${run.id}.`);
+    return no(
+      `${overNow} and there is nothing to go round again. What waits on it has been filed: nemia get runs ${run.id}.`,
+      'HandedOn',
+      `steps[${looping.name}]`,
+    );
   }
   return no(
     `round ${now} of ${looping.name}'s loop is still running, so there is nothing to go round again until it ends. Wait for it: nemia get runs ${run.id} (or stop the run: nemia cancel ${run.id}).`,

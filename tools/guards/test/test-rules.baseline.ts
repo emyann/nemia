@@ -82,6 +82,13 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
  * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
  *
+ * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps five lines, each said: `daemon.store.test.ts`
+ * twice, where the fix `kill <pid>` is absent from an unconfirmed holder's refusal and where `--stats` is said only to one who asked
+ * for it (no code says either: both are words); `version.store.test.ts`, where the `unreadable` note a version read keeps is the
+ * message; `observe-render.boundary.test.ts`, a tool outside the packages that has no refusal model; and `old-store.test.ts`, a fifth
+ * beyond the approved four, where `nemia decide` dies with a plain `Error` whose fix names the run (an `Effect.die`, which carries
+ * no cause).
+ *
  * `packages/agent-runtime/` is down to 27 lines in 11 files, each one whose subject is a message and not a refusal: the words a driver
  * or a party said, passed through the runtime unchanged (`a2a.test.ts`, `a2a-handler.test.ts`, `served.test.ts`, `bodies.test.ts`);
  * the bound and cut of a quoted party's content (`remote-quotes.test.ts`); paths that must give one refusal, compared word for word
@@ -96,51 +103,26 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/docs/test/generated.test.ts': 1,
   'apps/docs/test/glossary.test.ts': 1,
   'apps/docs/test/mermaid.test.ts': 1,
-  'packages/agent-orchestrator/src/archive/archive.test.ts': 2,
-  'packages/agent-orchestrator/src/cli/main.test.ts': 1,
-  'packages/agent-orchestrator/src/config/config.store.test.ts': 2,
-  'packages/agent-orchestrator/src/config/root.store.test.ts': 1,
-  'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 7,
-  'packages/agent-orchestrator/src/daemon/run-main.boundary.test.ts': 1,
-  'packages/agent-orchestrator/src/disk/disk.store.test.ts': 1,
-  'packages/agent-orchestrator/src/folder/folder.test.ts': 2,
-  'packages/agent-orchestrator/src/folder/lookup.store.test.ts': 1,
+  'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': 2,
   'packages/agent-orchestrator/src/folder/version.store.test.ts': 1,
   'packages/agent-orchestrator/src/inbox/inbox.test.ts': 1,
-  'packages/agent-orchestrator/src/keyspace/keyspace.store.test.ts': 1,
-  'packages/agent-orchestrator/src/nemia/nemia.store.test.ts': 1,
-  'packages/agent-orchestrator/src/place/place.store.test.ts': 2,
   'packages/agent-orchestrator/src/rest/informer.verb.test.ts': 1,
   'packages/agent-orchestrator/src/rest/kept.test.ts': 1,
-  'packages/agent-orchestrator/src/service/service.verb.test.ts': 2,
   'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 2,
   'packages/agent-orchestrator/src/summary/reads.verb.test.ts': 1,
   'packages/agent-orchestrator/src/tick/working-set.test.ts': 1,
   'packages/agent-orchestrator/src/workflow/gap.test.ts': 1,
-  'packages/agent-orchestrator/test/artifacts-git.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
-  'packages/agent-orchestrator/test/database-schema.test.ts': 2,
   'packages/agent-orchestrator/test/faces.test.ts': 6,
   'packages/agent-orchestrator/test/factory-start.test.ts': 2,
-  'packages/agent-orchestrator/test/folder.boundary.test.ts': 5,
-  'packages/agent-orchestrator/test/forget.test.ts': 4,
-  'packages/agent-orchestrator/test/mounts.test.ts': 4,
-  'packages/agent-orchestrator/test/nemia-keeper.test.ts': 5,
   'packages/agent-orchestrator/test/observe-render.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/old-store.test.ts': 1,
-  'packages/agent-orchestrator/test/prune.test.ts': 7,
-  'packages/agent-orchestrator/test/remote.boundary.test.ts': 2,
-  'packages/agent-orchestrator/test/rm-held.boundary.test.ts': 2,
-  'packages/agent-orchestrator/test/rm-walk.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/runtime-client.test.ts': 2,
-  'packages/agent-orchestrator/test/service-restart.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/slots.test.ts': 1,
   'packages/agent-orchestrator/test/start-judged.test.ts': 1,
   'packages/agent-orchestrator/test/start-place.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/steered.test.ts': 1,
-  'packages/agent-orchestrator/test/store-install.boundary.test.ts': 3,
-  'packages/agent-orchestrator/test/store.test.ts': 2,
   'packages/agent-orchestrator/test/test-place.test.ts': 1,
   'packages/agent-orchestrator/test/waiting.test.ts': 1,
   'packages/agent-orchestrator/test/workflow.test.ts': 6,

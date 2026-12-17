@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { TEAM_DEV, teamCopy } from './team.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { CARD, filedOf, handedBy, INBOX, INPUT_FILE, INPUTS, mountHolds, readsAt, RUN_ARTIFACTS, writesAt, type Filed } from './mounted.ts';
 import { factoryMounts, stepMounts } from '../src/factory/factory.ts';
@@ -35,7 +35,6 @@ import { handedMounts } from '../src/artifacts/artifacts.ts';
 import { writesOutsideByRule } from '../src/workflow/index.ts';
 import { parseWorkflow, agentsDir } from '../src/workflow.ts';
 import { loadAgents } from '../src/agents/read.store.ts';
-import { Invalid } from '../src/refusal/refusal.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { advanceRun, retryRun, startRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, hireAgentAt, plantFactory } from '../testing.ts';
@@ -63,7 +62,7 @@ const typedOrMain = (argv: string[], e?: Engine, _demand?: unknown, place?: Plac
 const stage = staged({ runWith, main: typedOrMain, engineOf, env: ENV });
 
 type Mount = { path: string; readOnly: boolean };
-type Refusal = Error & { _tag?: string; exitCode?: number };
+type Refusal = Error & { _tag?: string; exitCode?: number; details?: { causes?: readonly { reason: string; field?: string }[] } };
 
 /** Read-only mounts of `paths`, as a record and a filing hold them. */
 const readOnly = (...paths: string[]) => paths.map((p) => ({ path: p, readOnly: true })) satisfies Mount[];
@@ -365,8 +364,17 @@ describe('where a run mounts less: the default factory and a factory of one repo
   });
 });
 
-/** That `opts` is refused as `Invalid`, exit 2, naming each of `facts`, with no run written: the refusal. */
-const refused = async (opts: Parameters<typeof startRun>[0], ...facts: string[]) => {
+/** The refusal of a mount the harness cannot hold, or no rule can name: its one cause, `FieldValueNotSupported`, on no field. */
+const UNSUPPORTED = { reason: 'FieldValueNotSupported', field: undefined };
+
+/** The refusals of a step's `writable:`, each one cause on that field: no folder has the name, two do, none is a directory, no factory. */
+const WRITABLE_NOT_FOUND = { reason: 'FieldValueNotFound', field: 'writable' };
+const WRITABLE_TWICE = { reason: 'FieldValueDuplicate', field: 'writable' };
+const WRITABLE_NO_DIRECTORY = { reason: 'FieldValueInvalid', field: 'writable' };
+const WRITABLE_NO_FACTORY = { reason: 'FieldValueNotSupported', field: 'writable' };
+
+/** That `opts` is refused as `Invalid`, exit 2, with no run written: the first cause's reason, and its field. */
+const refused = async (opts: Parameters<typeof startRun>[0]) => {
   const before = runFiles();
   let failed: Refusal | undefined;
   try {
@@ -375,10 +383,10 @@ const refused = async (opts: Parameters<typeof startRun>[0], ...facts: string[])
     failed = err as Refusal;
   }
   assert.ok(failed, 'refused');
-  assert.deepEqual([failed._tag, failed.exitCode], ['Invalid', 2], failed.message);
-  names(failed.message, ...facts);
+  assert.deepEqual([failed._tag, failed.exitCode], ['Invalid', 2]);
   assert.deepEqual(runFiles(), before, 'nothing written');
-  return failed.message;
+  const [cause] = failed.details?.causes ?? [];
+  return { reason: cause?.reason, field: cause?.field };
 };
 /** `plain` started in `factory` on `repo`. */
 const at = (plain: string, repo: string, factory?: string) => ({
@@ -406,13 +414,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
   test("a harness that cannot hold the factory's read-only mounts, in the runtime's words; with nothing to mount, the same step starts", async () => {
     const { repos, team } = fresh();
     const dir = coded(team, 'trio', 'permissionMode: bypassPermissions\n');
-    await refused(
-      { ...at(dir, repos[0], 'trio') },
-      `gives the session ${repos[1]} read-only`,
-      'danger-full-access',
-      "the factory trio's",
-      'nemia apply -f hire.yaml -n trio (a Hire named coded.code)',
-    );
+    assert.deepEqual(await refused({ ...at(dir, repos[0], 'trio') }), UNSUPPORTED);
     addFactoryAt(ROOT, { name: 'solo', volumes: [`${repos[0]}:rw`] });
     attachWorkflowAt(ROOT, { factory: 'solo', workflow: 'coded' });
     hireAgentAt(ROOT, { factory: 'solo', agent: 'coder', step: 'coded/code' });
@@ -438,23 +440,12 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     const { plain } = fresh();
     const [own, spaced] = [aRepo(), aRepo('First (Last)-')];
     factoryOf('spaced', [own, spaced]);
-    const said = await refused(
-      at(plain, own, 'spaced'),
-      `\`mounts\` gives the session ${JSON.stringify(spaced)} read-only`,
-      "That folder is the factory spaced's",
-      'nemia apply -f hire.yaml -n spaced (a Hire named plain.implement)',
-      'nemia delete volumes/<path> -n spaced',
-      'nemia apply -f volume.yaml -n spaced',
-      'start it in a factory',
-      'Nothing was written.',
-    );
-    assert.match(said, /^implement: /, "the step's line first");
+    assert.deepEqual(await refused(at(plain, own, 'spaced')), UNSUPPORTED);
   });
   test('REFUSED: a `writable:` name no folder of the factory has, naming the step, its line, the folders and the fix', async () => {
     const { repos, plain } = fresh();
     writing(plain, 'nope');
-    const said = await refused(at(plain, repos[0], 'trio'), '`writable: nope`', ...repos.map((r) => path.basename(r)), 'delete the name');
-    assert.match(said, /^plain\/implement: /);
+    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), WRITABLE_NOT_FOUND);
   });
   test('REFUSED: a `writable:` name two folders of the factory share, naming both', async () => {
     const { plain } = fresh();
@@ -467,47 +458,30 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     });
     factoryOf('twins', [own, one, two]);
     writing(plain, 'web');
-    await refused(at(plain, own, 'twins'), '`writable: web`', '2 folders', one, two);
+    assert.deepEqual(await refused(at(plain, own, 'twins')), WRITABLE_TWICE);
   });
   test('REFUSED: a `writable:` folder that is no directory at start', async () => {
     const { repos, plain } = fresh();
     writing(plain, path.basename(repos[2]));
     fs.rmSync(repos[2], { recursive: true });
-    await refused(at(plain, repos[0], 'trio'), `\`writable: ${path.basename(repos[2])}\``, `${repos[2]} is no directory`);
+    assert.deepEqual(await refused(at(plain, repos[0], 'trio')), WRITABLE_NO_DIRECTORY);
   });
   test('REFUSED: a `writable:` in a run started in no factory', async () => {
     const { repos, plain } = fresh();
     writing(plain, path.basename(repos[1]));
-    const said = await refused(at(plain, repos[0]), 'started in none', 'nemia start --factory <name>', 'or delete the line');
-    assert.match(said, /^plain\/implement: `writable: /);
+    assert.deepEqual(await refused(at(plain, repos[0])), WRITABLE_NO_FACTORY);
   });
   test("REFUSED: a read-only folder no rule can name, beside a step's `writable:` one, is said as the read-only mount it is", async () => {
     const { plain } = fresh();
     const [own, spaced, web] = [aRepo(), aRepo('First (Last)-'), aRepo()];
     factoryOf('spaced-web', [own, spaced, web]);
     writing(plain, path.basename(web));
-    const said = await refused(
-      at(plain, own, 'spaced-web'),
-      `${JSON.stringify(spaced)} read-only`,
-      "That folder is the factory spaced-web's",
-      'nemia apply -f hire.yaml -n spaced-web (a Hire named plain.implement)',
-    );
-    assert.match(said, /^implement: `mounts` gives the session /, 'quotes no `writable:` line: not a folder it names');
+    assert.deepEqual(await refused(at(plain, own, 'spaced-web')), UNSUPPORTED);
   });
   test("REFUSED: a `writable:` folder on a harness that cannot hold a writable mount, quoted by its line, with the factory's fix", async () => {
     const { repos, team } = fresh();
     const dir = coded(team, 'trio', '', `writable: ${path.basename(repos[1])}\n`);
-    const said = await refused(
-      at(dir, repos[0], 'trio'),
-      `gives the session ${repos[1]} writable`,
-      '`codex` harness cannot hold a writable mount',
-      '`claude`',
-      'coded/code names it in `writable:`',
-      'nemia apply -f hire.yaml -n trio (a Hire named coded.code)',
-      'delete the name from `writable:`',
-    );
-    assert.match(said, /^code: `writable: [^`]+` \(filed as `mounts`\): /);
-    assert.equal(said.split('\n').length, 2, "the runtime's line, then the factory's");
+    assert.deepEqual(await refused(at(dir, repos[0], 'trio')), UNSUPPORTED);
   });
   test("a `writable:` that names the run's own repository mounts nothing more: that folder is its workspace", async () => {
     const { repos, plain } = fresh();
@@ -519,10 +493,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
     const { repos, plain } = fresh();
     const run = await stage.runPlaced(startRun(at(plain, repos[0], 'trio')));
     plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), mounts: [{ path: 1 }] }));
-    assert.throws(
-      () => runRecord(ROOT, run.id),
-      (err: Refusal) => err._tag === 'Invalid' && err.message.includes('`mounts.0.path` is 1'),
-    );
+    assert.throws(() => runRecord(ROOT, run.id), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Run', name: run.id }));
   });
 });
 
@@ -711,11 +682,8 @@ describe('the folders a step is filed, read by their pure functions and by the m
 /** A step `review` with this frontmatter and a body, as a folder hands it to the parser. */
 const fm = (lines: string) => parseWorkflow('review', `---\nkind: step\nplace: git\n${lines}\n---\nDo the work.\n`);
 
-/** The fix every refusal over a fence that writes nothing names. */
-const FIX = ['never what it may do', 'Delete the line', 'allows `Edit(**)`'];
-
-/** A row: what it reads, and, for a refusal, the text its message opens on and what else it names. */
-type Row = { row: string; run: () => unknown; naming?: string[] };
+/** A row: what it reads, and whether it is refused (`Invalid`, `FieldValueInvalid`). */
+type Row = { row: string; run: () => unknown; refuses?: string };
 
 /** A row reading `lines` as the folders `writable` lists. */
 const reads = (row: string, lines: string, writable?: string[]) =>
@@ -723,12 +691,12 @@ const reads = (row: string, lines: string, writable?: string[]) =>
     row,
     run: () => assert.deepEqual(fm(lines).writable, writable),
   }) satisfies Row;
-/** A row refusing `lines`, naming each of `naming` after `review: `. */
-const refuses = (row: string, lines: string, ...naming: string[]) =>
+/** A row refusing `lines`, as `Invalid` with the cause `reason`. */
+const refuses = (row: string, lines: string, reason = 'FieldValueInvalid') =>
   ({
     row: `REFUSED: ${row}`,
     run: () => fm(lines),
-    naming: ['review: ', ...naming],
+    refuses: reason,
   }) satisfies Row;
 
 const MOUNTS = readOnly('/srv/a', '/srv/web');
@@ -737,41 +705,16 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
   const rows: Row[] = [
     reads('the folder names it lists', 'writable: web, docs', ['web', 'docs']),
     reads('none without the line', 'permissionMode: dontAsk'),
-    refuses(
-      'a path',
-      'writable: web/src',
-      '`writable: web/src` has `web/src`',
-      "not a directory's name",
-      '`writable: web, docs`',
-      'nemia get factories',
-    ),
-    refuses('a hidden one', 'writable: ..', '`writable: ..` has `..`', "not a directory's name"),
-    refuses('one given twice', 'writable: web, web', 'names `web` twice'),
-    refuses('none', 'writable: ", ,"', '`writable: , ,` names no folder'),
-    refuses(
-      'on a remote A2A agent',
-      'harness: a2a:peer\nwritable: web',
-      '`writable: web` gives a session on this machine',
-      "another party's machine",
-    ),
-    refuses('over plan', 'permissionMode: plan\nwritable: web', '`writable: web`', 'runs in `plan`', 'writes nothing', ...FIX),
-    refuses('over codex read-only', 'harness: codex\nsandbox: read-only\nwritable: web', 'runs in `read-only`', 'writes nothing', ...FIX),
-    refuses(
-      'over tools that write no file',
-      'tools: Read, Grep\nwritable: web',
-      'has only the tools `Read`, `Grep`',
-      'none writes a file',
-      ...FIX,
-    ),
-    refuses(
-      'over dontAsk with no Edit rule',
-      'permissionMode: dontAsk\nallowedTools: Bash(npm test)\nwritable: web',
-      'runs in `dontAsk`',
-      'asks before an edit',
-      'allows no `Edit` rule',
-      ...FIX,
-    ),
-    refuses('over default, which asks', 'permissionMode: default\nwritable: web', 'runs in `default`', 'asks before an edit', ...FIX),
+    refuses('a path', 'writable: web/src'),
+    refuses('a hidden one', 'writable: ..'),
+    refuses('one given twice', 'writable: web, web', 'FieldValueDuplicate'),
+    refuses('none', 'writable: ", ,"', 'FieldValueRequired'),
+    refuses('on a remote A2A agent', 'harness: a2a:peer\nwritable: web'),
+    refuses('over plan', 'permissionMode: plan\nwritable: web'),
+    refuses('over codex read-only', 'harness: codex\nsandbox: read-only\nwritable: web'),
+    refuses('over tools that write no file', 'tools: Read, Grep\nwritable: web'),
+    refuses('over dontAsk with no Edit rule', 'permissionMode: dontAsk\nallowedTools: Bash(npm test)\nwritable: web'),
+    refuses('over default, which asks', 'permissionMode: default\nwritable: web'),
     reads('over a fence that allows Edit', 'permissionMode: dontAsk\nallowedTools: Edit(**)\nwritable: web', ['web']),
     reads('over tools with Edit', 'tools: Read, Edit\nwritable: web', ['web']),
     reads('over tools with Bash, which writes by a redirection', 'tools: Read, Bash\nwritable: web', ['web']),
@@ -787,7 +730,7 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
         const agents = loadAgents(agentsDir(path.join(copy, 'dev')));
         return parseWorkflow('plan', '---\nkind: step\nplace: git\nagent: planner\nwritable: web\n---\n', undefined, agents);
       },
-      naming: ['plan: `writable: web`', "with agents/planner.md's, runs in `plan`", 'Delete the line', 'allows `Edit(**)`'],
+      refuses: 'FieldValueInvalid',
     },
     {
       row: 'stepMounts: the folders named writable, every other read-only',
@@ -801,17 +744,10 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
     },
     { row: 'stepMounts: a run that mounts none', run: () => assert.equal(stepMounts({ writable: ['web'] }, undefined), undefined) },
   ];
-  for (const { row, run, naming } of rows)
+  for (const { row, run, refuses } of rows)
     test(row, () => {
-      if (!naming) return void run();
-      const [at = '', ...named] = naming;
-      assert.throws(run, (e: unknown) => {
-        assert.ok(e instanceof Invalid, String(e));
-        assert.equal(e.exitCode, 2, e.message);
-        assert.ok(e.message.startsWith(at), e.message);
-        names(e.message, ...named);
-        return true;
-      });
+      if (!refuses) return void run();
+      assert.throws(run, refusedFor('Invalid', refuses));
     });
 });
 

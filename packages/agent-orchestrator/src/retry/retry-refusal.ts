@@ -61,7 +61,14 @@ type Judged = Asked &
 
 /** A retry refused: its cause code, the field it is about where it has one, and the words that name the fix. */
 export type RetryRefused = {
-  readonly cause: 'FieldValueInvalid' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
+  readonly cause:
+    | 'FieldValueInvalid'
+    | 'FieldValueNotFound'
+    | 'FieldValueNotSupported'
+    | 'RunCancelled'
+    | 'RunPruned'
+    | 'RunHeld'
+    | 'NotWaiting';
   readonly field?: string;
   readonly message: string;
 };
@@ -178,9 +185,9 @@ function askedStep(asked: Asked) {
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     } satisfies RetryRefused;
   const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
-  if (remoteModel) return { cause: 'FieldValueInvalid', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
+  if (remoteModel) return { cause: 'FieldValueNotSupported', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
   const remoteBudget = how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command);
-  if (remoteBudget) return { cause: 'FieldValueInvalid', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
+  if (remoteBudget) return { cause: 'FieldValueNotSupported', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
   const modelSaid =
     how.model === undefined
       ? undefined

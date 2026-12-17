@@ -1287,7 +1287,7 @@ describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by n
     ['two ways to try', ['--fresh', '--recheck'], 'FieldValueInvalid'],
     ['--model with no name', ['--model'], 'FieldValueInvalid'],
     ['--model followed by a flag', ['--model', '--fresh'], 'FieldValueInvalid'],
-    ['a flag it does not take', ['--harder'], 'FieldValueInvalid'],
+    ['a flag it does not take', ['--harder'], 'FieldValueNotSupported'],
     ['--message empty', ['--message', ''], 'FieldValueInvalid'],
     ['--message= empty', ['--message=', '--fresh'], 'FieldValueInvalid'],
     ['--message on --recheck', ['--recheck', '--message', 'the second reading'], 'FieldValueInvalid'],

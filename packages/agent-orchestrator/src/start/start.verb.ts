@@ -494,15 +494,17 @@ function mountRefusal(
 ) {
   const workflow = path.basename(path.resolve(opts.workflowDir));
   const unwritable = writableRefusal(steps, workflow, factory, own, mounts);
-  if (unwritable || !factory || (!mounts.length && !volumes.length)) return unwritable;
+  if (unwritable) return { ...unwritable, field: 'writable' };
+  if (!factory || (!mounts.length && !volumes.length)) return undefined;
   const ask = (asked: readonly StepSpec[], given: readonly Mount[] = []) =>
     refusedStep(home, asked, places, opts.gates ?? [], formerModesWritten(opts.workflowDir), mounts, given, harnessSettings);
   const reading = ask(steps.map(({ writable: _, ...step }) => step));
-  if (reading) return factoryMountRefusal(factory, `${workflow}/${reading.step.name}`, reading.why);
+  const unsupported = (words: string) => ({ words, reason: 'FieldValueNotSupported' as const, field: undefined });
+  if (reading) return unsupported(factoryMountRefusal(factory, `${workflow}/${reading.step.name}`, reading.why));
   const writing = ask(steps);
-  if (writing) return writableMountRefusal(factory, `${workflow}/${writing.step.name}`, writing.why);
+  if (writing) return unsupported(writableMountRefusal(factory, `${workflow}/${writing.step.name}`, writing.why));
   const volume = volumes.length ? ask(steps, volumes) : undefined;
-  return volume && volumeMountRefusal(factory, `${workflow}/${volume.step.name}`, volume.why);
+  return volume && unsupported(volumeMountRefusal(factory, `${workflow}/${volume.step.name}`, volume.why));
 }
 
 /**
@@ -1023,7 +1025,13 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     volumes,
     harnessSettings,
   });
-  if (unmounted) return yield* Effect.fail(new Invalid({ message: unmounted, details: { causes: [{ reason: 'FieldValueInvalid' }] } }));
+  if (unmounted)
+    return yield* Effect.fail(
+      new Invalid({
+        message: unmounted.words,
+        details: { causes: [{ reason: unmounted.reason, ...(unmounted.field === undefined ? {} : { field: unmounted.field }) }] },
+      }),
+    );
   const skills = yield* tried(() => skillsOfRun(home, factory, folder ? undefined : opts.repo));
   const told = {
     ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings, skills),

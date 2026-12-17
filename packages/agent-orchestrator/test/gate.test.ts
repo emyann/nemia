@@ -875,11 +875,11 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
 describe('`nemia approve` as typed, REFUSED before it reads a run', () => {
   const typed = (...flags: string[]) => stage.main(['approve', 'no-such-run-zz9z', 'plan', ...flags]);
   for (const [row, flags, reason, field] of [
-    ['a flag it does not take', ['--mesage', 'yes'], 'FieldValueInvalid'],
+    ['a flag it does not take', ['--mesage', 'yes'], 'FieldValueNotSupported'],
     ['--message with no words', ['--message'], 'FieldValueInvalid'],
     ['--message= empty', ['--message='], undefined],
     ['--message twice', ['--message', 'a', '--message', 'b'], 'FieldValueInvalid'],
-    ['a word it does not take', ['yes'], 'FieldValueInvalid'],
+    ['a word it does not take', ['yes'], 'FieldValueNotSupported'],
   ] as Array<[string, string[], reason?: string, field?: string]>) {
     test(`REFUSED ${row}`, async () => {
       await assert.rejects(typed(...flags), refusedFor('Invalid', reason, { field }));

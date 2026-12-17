@@ -4,7 +4,7 @@ import { factoryViewQuery } from '@/lib/api/factories';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
- * A factory's volume step opened again from its Settings, at /factories/$factory/volume: the welcome's "Where is the work?" for this
+ * A factory's volume step opened again from its Settings, at /factories/$factory/volume: the welcome's "Add a folder" for this
  * factory, to add another. `$factory_` draws it on its own, not inside the factory's route. Its loader reads the factory.
  */
 export const Route = createFileRoute('/factories/$factory_/volume')({

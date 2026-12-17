@@ -76,20 +76,18 @@ export function FirstCard() {
     <article data-first-card={factory === undefined ? 'no-factory' : 'write'} className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <PageName>What first?</PageName>
-        <p className="text-body-medium text-on-surface-variant">
-          A card says what you want; a workflow does it in steps; a gate waits on you before it lands. Start with something small.
-        </p>
+        <p className="text-body-medium text-on-surface-variant">A card says what you want done.</p>
       </header>
       {factory === undefined ? (
         <p data-first-no-factory className="m-0 text-body-medium text-on-surface-variant">
-          The store holds no factory yet: make one and give it its work first.
+          No factories. Make one first.
         </p>
       ) : (
         <>
           {own.length > 1 && (
             <RadioTileGroup label="Which factory?" layout="column" value={factory.name} onChange={(name) => setChosen(String(name))}>
               {own.map((f) => (
-                <RadioTile key={f.name} value={f.name} data-first-factory={f.name} title={f.name} description="File the card here." />
+                <RadioTile key={f.name} value={f.name} data-first-factory={f.name} title={f.name} />
               ))}
             </RadioTileGroup>
           )}
@@ -105,7 +103,7 @@ export function FirstCard() {
       )}
       <footer className="flex flex-wrap items-center justify-between gap-3">
         <TextLink to="/" data-welcome-skip>
-          Skip, go to the board
+          Skip
         </TextLink>
         {factory !== undefined && (
           <CutPress
@@ -114,7 +112,7 @@ export function FirstCard() {
             isDisabled={pending || workflow === undefined || gates === undefined || body.trim() === ''}
             onPress={() => workflow !== undefined && gates !== undefined && start(factory.name, workflow, body.trim(), gates)}
           >
-            {gates !== undefined && gates.length > 0 ? 'Start, gated before it lands' : 'Start'}
+            Start
           </CutPress>
         )}
       </footer>
@@ -145,24 +143,17 @@ function CardWords({ body, onBody, pending }: { body: string; onBody: (body: str
   return (
     <>
       <RadioTileGroup
-        label="Pick one, or write your own"
+        label="Suggestions"
         layout="column"
         value={SUGGESTIONS.find((s) => s.body === body)?.title ?? ''}
         onChange={(title) => onBody(SUGGESTIONS.find((s) => s.title === title)?.body ?? body)}
       >
         {SUGGESTIONS.map((s) => (
-          <RadioTile key={s.title} value={s.title} data-first-suggestion={s.title} title={s.title} description={s.body} />
+          <RadioTile key={s.title} value={s.title} data-first-suggestion={s.title} title={s.title} />
         ))}
       </RadioTileGroup>
       <div data-first-body>
-        <TextField
-          label="Your card"
-          multiline
-          supportingText="What you want, in your words: the workflow reads it as its brief"
-          value={body}
-          onChange={onBody}
-          isDisabled={pending}
-        />
+        <TextField label="Your card" multiline value={body} onChange={onBody} isDisabled={pending} />
       </div>
     </>
   );
@@ -181,7 +172,7 @@ function WorkflowChoice({
   return (
     <RadioTileGroup label="Which workflow?" layout="column" value={picked ?? ''} onChange={(name) => onPick(String(name))}>
       {offered.map((name) => (
-        <RadioTile key={name} value={name} data-first-workflow={name} title={name} description={`Run the card in ${name}.`} />
+        <RadioTile key={name} value={name} data-first-workflow={name} title={name} />
       ))}
     </RadioTileGroup>
   );
@@ -198,11 +189,15 @@ function CostLine({ workflow }: { workflow: string }) {
   const now = useNow(60_000);
   const short = quota.data?.state === 'fresh' ? quotaShort(quota.data, null, new Date(now)).text : undefined;
   return (
-    <p data-cost-line={line.kind} className="m-0 text-body-medium text-on-surface-variant">
+    <p
+      data-cost-line={line.kind}
+      {...(line.kind === 'estimate' ? { title: "At the harness's API prices; nothing measured yet." } : {})}
+      className="m-0 text-body-medium text-on-surface-variant"
+    >
       {line.kind === 'measured'
-        ? `A ${workflow} run that merged here took about ${durationWords(line.ms, 'minute')} and cost about ${dollars(line.dollars)}.`
-        : `A small run takes ${ESTIMATE_WORDS}: an estimate, since this store has measured none yet.`}
-      {short === undefined ? '' : ` Your plan's windows now: ${short}.`}
+        ? `About ${durationWords(line.ms, 'minute')} and ${dollars(line.dollars)} per run here.`
+        : `Estimate: ${ESTIMATE_WORDS}.`}
+      {short === undefined ? '' : ` Quota: ${short}.`}
     </p>
   );
 }

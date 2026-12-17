@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { checkFailed, freshStore, harnessReady, installingStore } from '../../../.storybook/fixtures/readiness';
 import { atRest } from '../../../.storybook/play';
-import { WELCOME_LINE, WelcomePage } from './WelcomePage';
-import { readingColumn } from '../../../.storybook/reading';
+import { WelcomePage } from './WelcomePage';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /**
  * The welcome's body, its reads answered by MSW from typed fixtures (`.storybook/fixtures/readiness.ts`), one story a state: a fresh
@@ -37,9 +37,9 @@ export const Fresh: Story = {
   parameters: { msw: freshStore },
   play: async ({ canvasElement }) => {
     const page = within(await loaded(canvasElement));
-    await expect(page.getByText(WELCOME_LINE)).toBeVisible();
+    await expect(page.getByText('A harness is the coding agent every session runs on.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Activate' })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Skip for now' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -62,7 +62,7 @@ export const CheckFailed: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
     await waitFor(() => expect(page.querySelector('[data-harness-check="version"][data-check-state="failed"]')).not.toBeNull());
-    await expect(within(page).getByRole('button', { name: 'Start the fix' })).toBeEnabled();
+    await expect(within(page).getByRole('button', { name: 'Start' })).toBeEnabled();
     await expect(within(page).queryByRole('link', { name: /Next/ })).toBeNull();
   },
 };
@@ -76,9 +76,12 @@ export const Ready: Story = {
   parameters: { msw: harnessReady },
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
-    await waitFor(() => expect(within(page).getByRole('link', { name: 'Next: a factory' })).toBeVisible(), { timeout: 5000 });
-    await expect(within(page).getByRole('link', { name: 'Next: a factory' })).toHaveAttribute('href', '/welcome/factory');
-    await expect(within(page).getByText(/installed and signed in/)).toBeVisible();
+    await waitFor(() => expect(within(page).getByRole('link', { name: 'Next: factory' })).toBeVisible(), { timeout: 5000 });
+    await expect(within(page).getByRole('link', { name: 'Next: factory' })).toHaveAttribute('href', '/welcome/factory');
+    await expect(within(page).getByText(/Ready\./)).toBeVisible();
     await waitFor(() => expect(page.querySelector('[data-harness-quota]')).not.toBeNull(), { timeout: 5000 });
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...Fresh, decorators: [narrowColumn] };

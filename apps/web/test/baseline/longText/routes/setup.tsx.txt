@@ -1,1 +1,0 @@
-apps/web/src/routes/setup.tsx#What this server needs to run its factories, each piece in place or with the fix that puts it there.

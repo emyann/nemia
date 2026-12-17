@@ -29,7 +29,7 @@ export type Starts = {
 
 /** What a fix's press says: starting while its start is sent, Deactivate for a removal, else whether it asks before it starts. */
 const pressWord = (fix: ReadinessFix, pending: boolean) =>
-  pending ? 'Starting…' : fix.kind === 'removes' ? 'Deactivate' : fix.asks?.length ? 'Answer and start' : 'Start the fix';
+  pending ? 'Starting…' : fix.kind === 'removes' ? 'Deactivate' : fix.asks?.length ? 'Start…' : 'Start';
 
 /**
  * One fix the server starts: a Start press, or for a fix that asks first, a press that opens a small form of its asks — a field each,
@@ -73,7 +73,7 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
           ))}
           <div className="flex flex-wrap items-center gap-2">
             <CutPress pending={pending} type="submit" isDisabled={pending || !answered(asks, answers)}>
-              {pending ? 'Starting…' : 'Start the fix'}
+              {pending ? 'Starting…' : 'Start'}
             </CutPress>
             <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={() => setOpen(false)}>
               Cancel
@@ -96,7 +96,7 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
       )}
       {refused !== undefined && (
         <p role="alert" data-fix-refused className="text-body-small break-words text-failure">
-          Not started. The api refused it: {refused}
+          Not started: {refused}
         </p>
       )}
     </div>
@@ -173,9 +173,7 @@ export function ReadinessList({ readiness, ...starts }: { readiness: Readiness }
   return (
     <div data-readiness={readiness.ready ? 'ready' : 'missing'} className="flex flex-col gap-6">
       <p data-readiness-said className="text-body-medium text-on-surface-variant">
-        {readiness.ready
-          ? 'Everything is in place.'
-          : `${missing} ${missing === 1 ? 'piece is' : 'pieces are'} missing: each says how to put it in place.`}
+        {readiness.ready ? 'All in place.' : `${missing} missing.`}
       </p>
       {piecesByArea(readiness.pieces).map((group) => (
         <section key={group.area} data-area={group.area} aria-labelledby={`area-${group.area}`} className="flex flex-col gap-2">
@@ -205,7 +203,7 @@ const AREAS_READ = [3, 2];
  */
 export function ReadinessReading() {
   return (
-    <Reading label="Reading what this server has in place…" at="now" className="flex flex-col gap-6">
+    <Reading label="Reading setup…" at="now" className="flex flex-col gap-6">
       <ReadingLines widths={['w-72']} className="text-body-medium" />
       {AREAS_READ.map((pieces, at) => (
         <div key={at} className="flex flex-col gap-2">

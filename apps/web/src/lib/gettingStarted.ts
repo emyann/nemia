@@ -14,8 +14,8 @@ export const MILESTONE_LINKS: Readonly<Record<Milestone, '/setup' | '/welcome/fa
 
 /** Each milestone's name, as a page's Next says it. */
 export const MILESTONE_NAMES: Readonly<Record<Milestone, string>> = {
-  harness: 'A harness',
-  factory: 'A factory',
-  volume: 'A volume',
-  succeeded: 'A first run that succeeded',
+  harness: 'Harness',
+  factory: 'Factory',
+  volume: 'Folder',
+  succeeded: 'First run',
 };

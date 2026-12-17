@@ -1,2 +1,0 @@
-apps/web/src/components/welcome/VolumeWays.tsx#Give it a name: Nemia makes an empty repository for it.
-apps/web/src/components/welcome/VolumeWays.tsx#Type its path: the folders under what you type are offered as you go.

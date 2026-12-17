@@ -55,7 +55,7 @@ function Readiness() {
   return (
     <section aria-labelledby="setup-readiness" className="flex flex-col gap-4">
       <h2 id="setup-readiness" className="text-title-medium font-title-medium">
-        What the server has in place
+        Readiness
       </h2>
       {chosen !== undefined ? (
         <HarnessChoice
@@ -104,7 +104,7 @@ function Pairings() {
   return (
     <section aria-labelledby="setup-pairings" className="flex flex-col gap-4">
       <h2 id="setup-pairings" className="text-title-medium font-title-medium">
-        Clients waiting to pair
+        Pairing
       </h2>
       {pairings.isError ? (
         <div role="alert">
@@ -125,14 +125,11 @@ function Pairings() {
   );
 }
 
-/** The page's name and what it is for, which need no read. */
+/** The page's name, which needs no read. */
 function SetupHead() {
   return (
     <header className="flex flex-col gap-1">
       <h1 className="text-title-large">Setup</h1>
-      <p className="text-body-medium text-on-surface-variant">
-        What this server needs to run its factories, each piece in place or with the fix that puts it there.
-      </p>
     </header>
   );
 }

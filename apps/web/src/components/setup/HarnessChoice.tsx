@@ -54,7 +54,7 @@ function Option({ choice, starts, run }: { choice: Choice; starts: Starts; run?:
       {run}
       {refused !== undefined && (
         <p role="alert" data-fix-refused className="text-body-small break-words text-failure">
-          Not started. The api refused it: {refused}
+          Not started: {refused}
         </p>
       )}
     </li>
@@ -63,10 +63,8 @@ function Option({ choice, starts, run }: { choice: Choice; starts: Starts; run?:
 
 /** What the activation says of where it stands: installing, installed and to sign in, or installed and signed in. */
 const activationSaid = (activation: Activation) => {
-  if (!activation.installed) return 'The server installs it: its output shows here as it runs.';
-  return activation.choice.signIn?.state === 'met'
-    ? 'It is installed and signed in: a session can start on it.'
-    : 'It is installed. Sign it in, and a session can start on it.';
+  if (!activation.installed) return 'Installing…';
+  return activation.choice.signIn?.state === 'met' ? 'Ready.' : 'Installed. Sign it in.';
 };
 
 /**
@@ -76,18 +74,16 @@ const activationSaid = (activation: Activation) => {
  * the install's run under its option, which offers Activate again, the others and Skip still offered. Once the read reports
  * one being activated (`activation`), it shows that harness alone: the install's run as it is followed, then, the install in
  * place, its sign-in piece's fixes — a command to type with the control that copies it, or a fix the server runs, started
- * the same way — and its two checks. `lead`, where it is given, says in its place what the question is for (the welcome's
- * one line), and `level` the rank of its heading on its page (3 where it is left out).
+ * the same way — and its two checks. `level` is the rank of its heading on its page (3 where it is left out).
  */
 export function HarnessChoice({
   choices,
   activation,
   failed,
   onSkip,
-  lead,
   level = 3,
   ...starts
-}: { choices: readonly Choice[]; activation?: Activation; failed?: Failed; onSkip?: () => void; lead?: string; level?: 2 | 3 } & Starts) {
+}: { choices: readonly Choice[]; activation?: Activation; failed?: Failed; onSkip?: () => void; level?: 2 | 3 } & Starts) {
   const signIn = activation?.choice.signIn;
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
@@ -99,13 +95,10 @@ export function HarnessChoice({
       >
         <header className="flex flex-col gap-1">
           <Heading id="harness-choice" className="text-title-small font-title-small">
-            {activation === undefined ? 'Which harness should run your sessions?' : 'Activating the harness'}
+            {activation === undefined ? 'Pick a harness' : 'Activating'}
           </Heading>
           <p className="text-body-medium text-on-surface-variant">
-            {activation === undefined
-              ? (lead ??
-                'A session runs on a harness this server installs for you. Activate one now, or skip and activate one from the list below when you need it.')
-              : activationSaid(activation)}
+            {activation === undefined ? 'A harness is the coding agent every session runs on.' : activationSaid(activation)}
           </p>
         </header>
         {activation === undefined ? (
@@ -118,7 +111,7 @@ export function HarnessChoice({
             {onSkip !== undefined && (
               <div>
                 <Button variant="outlined" size="xsmall" data-harness-skip onPress={onSkip}>
-                  Skip for now
+                  Skip
                 </Button>
               </div>
             )}
@@ -149,9 +142,9 @@ export function HarnessChoice({
 export function HarnessSkipped({ onAskAgain }: { onAskAgain: () => void }) {
   return (
     <p data-harness-choice="skipped" className="flex flex-wrap items-center gap-2 text-body-medium text-on-surface-variant">
-      No harness is activated, and the question is skipped in this browser: activate one from the list below, or
+      No harness active.
       <Button variant="outlined" size="xsmall" data-harness-ask-again onPress={onAskAgain}>
-        ask again
+        Ask again
       </Button>
     </p>
   );

@@ -1,5 +1,5 @@
 /**
- * What the welcome's volume step, "Where is the work?", shows (`volumeStepOf`, proved by `contracts/volume-step.contract.ts`), the order
+ * What the welcome's volume step, "Add a folder", shows (`volumeStepOf`, proved by `contracts/volume-step.contract.ts`), the order
  * its three ways are offered in (`VOLUME_WAYS`), whether a factory as the api reads it now holds a trusted writable volume (`heldOf`),
  * and the mode a volume is offered and added in (`modeOffered`, `addedAs`). Pure, over the factory's read, the tile the person chose, the
  * folder's answer and the write this page made: no flag of this browser moves the step on.

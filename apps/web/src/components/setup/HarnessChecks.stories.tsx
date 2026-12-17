@@ -56,11 +56,11 @@ export default meta;
 
 type Story = StoryObj<typeof HarnessChecks>;
 
-/** The version passed, the turn not run: Run the check, its cap said, runs it. */
+/** The version passed, the turn not run: Run (max $X) runs it. */
 export const Unrun: Story = {
   args: { turn: { onRun: fn() } },
   play: async ({ args, canvasElement, userEvent }) => {
-    const press = within(canvasElement).getByRole('button', { name: /Run the check/ });
+    const press = within(canvasElement).getByRole('button', { name: /Run/ });
     await expect(press).toHaveTextContent('$0.05');
     await userEvent.click(press);
     await expect(args.turn?.onRun).toHaveBeenCalledOnce();
@@ -110,7 +110,7 @@ export const VersionFailed: Story = {
     onStart: fn(),
   },
   play: async ({ args, canvasElement, userEvent }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Start the fix' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Start' }));
     await expect(args.onStart).toHaveBeenCalledWith({ need: 'agent-one', index: 0 }, expect.any(String));
     atRest();
   },

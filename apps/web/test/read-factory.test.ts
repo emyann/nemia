@@ -112,7 +112,7 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.equal(Object.hasOwn(read.pass?.harnesses.claude ?? {}, 'colour'), false);
     assert.deepEqual(read, ceilings());
   });
-  test("a card the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
+  test('a card the api refused still rejects with its status and reason, not as an answer unread', async (t) => {
     answering(t, statusOf(404, 'no card x in the inbox'), 404);
     const err: unknown = await readCard().then(
       () => assert.fail('a 404 was read'),

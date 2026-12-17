@@ -54,7 +54,7 @@ const unreadAt = (run: Promise<unknown>, route: string, path: string[]) =>
     return true;
   });
 
-describe("startRun: posted as JSON, refused in the api's words, and an answer with nothing to say said for what came back", () => {
+describe("startRun: posted as JSON, refused with the api's status and reason, and an answer with nothing to say said for what came back", () => {
   test("a start is posted as JSON, the one body the api takes, and resolves with the new run's id", async (t) => {
     const sent = starting(t, () => answered(201, { id: 'give-the-board-a-legend-ab12' }, 'Created'));
     assert.deepEqual(await startRun(asked), { id: 'give-the-board-a-legend-ab12' });
@@ -213,8 +213,8 @@ function asking(
 
 const { askRound } = await import('../src/lib/api/asks.ts');
 
-describe("each ask of a run's page: posted as the api takes it, read back, and refused in the api's words", () => {
-  test("saying something to a step posts the words as JSON and resolves with the engine's entry; a refusal rejects with the api's words, verbatim, and an answer without the entry says so", async () => {
+describe("each ask of a run's page: posted as the api takes it, read back, and refused with the api's status and reason", () => {
+  test("saying something to a step posts the words as JSON and resolves with the engine's entry; a refusal rejects with its status and reason, and an answer without the entry says so", async () => {
     const sent: Array<{ url: string; init: RequestInit }> = [];
     let answer = () =>
       new Response(JSON.stringify({ at: '2026-09-14T16:06:19.851Z', attempt: 1, text: 'Widen it.', after: null }), { status: 202 });
@@ -264,7 +264,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     );
     assert.deepEqual(JSON.parse(text(sent[1].init.body)), { mode: 'continue' });
   });
-  test("REFUSED: an ask the api refuses rejects with the api's words, verbatim; an answer without the try it asked for, or without JSON, says so", async (t) => {
+  test('REFUSED: an ask the api refuses rejects with its status and reason; an answer without the try it asked for, or without JSON, says so', async (t) => {
     const refusal =
       'working is still running, so there is nothing to try again until it ends. Wait for it: wf get runs r-1 (or stop the run: wf cancel r-1).';
     const sent: Array<{ url: string; init: RequestInit }> = [];
@@ -281,7 +281,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     apiAnswers(async () => new Response('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' }));
     await refusedAs(askTry('default', 'r-1', 'implement', { mode: 'continue' }), 502, null);
   });
-  test("a raise is posted as JSON beside the try's mode, or with the round's step, and resolves with what the api asked for; a refusal rejects with the package's words, verbatim, and an answer without the round says so", async (t) => {
+  test("a raise is posted as JSON beside the try's mode, or with the round's step, and resolves with what the api asked for; a refusal rejects with its status and reason, and an answer without the round says so", async (t) => {
     const refusal =
       "--budget 4 is not above $4.25, what tokens's tries have cost: a try under it would read over budget again as soon as it ended. Give more than $4.25: wf retry r-1 tokens --budget <amount>.";
     let answer = () => answered(202, { try: 3, file: '/store/runs/r-1.asks/retry-tokens-3', stopFirst: false });

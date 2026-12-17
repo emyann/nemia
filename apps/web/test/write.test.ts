@@ -135,7 +135,7 @@ const agentDraft: AgentDraft = {
 
 const skillDraft: SkillDraft = { name: 's', title: null, description: 'd', tags: [], examples: [], preload: false, body: '' };
 
-describe("each family of writes: its answer decoded, an answer unread refused with what to look at, and a refusal kept in the api's words and class", () => {
+describe('each family of writes: its answer decoded, an answer unread refused with what to look at, and a refusal kept with its status and reason', () => {
   test('runs: a prune resolves with its lines and how many places were left; a removal and a lift with their answers', async (t) => {
     const sent = answering(t, {
       id: 'r-1',

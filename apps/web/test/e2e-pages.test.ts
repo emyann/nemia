@@ -10,10 +10,6 @@ import { test } from 'vitest';
 import { loadPages, NAMES, namesIn, orderOf, PAGES_DIR, PagesRefused, type PagesRefusal, pageFiles, planOf, shardOf } from './e2e/pages.ts';
 import { scratch } from 'test-kit/scratch';
 
-/**
- * A directory of pages: each file's name and what it holds — a page named as given, or any text. And a NAMES naming each file that is named
- * as a page is, unless `files` gives one of its own.
- */
 /** Whether a rejection is the runner's refusal for `reason`, about `names`: the case it turns on, never its words. */
 const refusedAs =
   (reason: PagesRefusal, names: readonly string[] = []) =>
@@ -23,6 +19,10 @@ const refusedAs =
     return true;
   };
 
+/**
+ * A directory of pages: each file's name and what it holds — a page named as given, or any text. And a NAMES naming each file that is named
+ * as a page is, unless `files` gives one of its own.
+ */
 function dirOf(files: Record<string, string>) {
   const dir = scratch('nemia-e2e-pages-');
   const names = Object.keys(files).flatMap((file) => /^\d{3}-(.+)\.ts$/.exec(file)?.[1] ?? []);

@@ -197,7 +197,7 @@ describe("get, the library's reads: each decodes what the api gives, keeps out w
     assert.equal(Object.hasOwn(listed.steps[0].spec, 'mood'), false);
     assert.deepEqual(listed, rowOf(viewed()));
   });
-  test("an agent the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
+  test('an agent the api refused still rejects with its status and reason, not as an answer unread', async (t) => {
     answering(t, statusOf(404, 'no agent agora of yours'), 404);
     const err: unknown = await readAgent('user', 'agora').then(
       () => assert.fail('a 404 was read'),

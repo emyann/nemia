@@ -219,7 +219,7 @@ test('REFUSED: a run whose status is no word the board knows is an answer unread
   assert.equal(err.route, 'GET /api/runs');
 });
 
-test("a read the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
+test('a read the api refused still rejects with its status and reason, not as an answer unread', async (t) => {
   answering(t, statusOf(404, 'no run x'), 404);
   const err: unknown = await readRuns().then(
     () => assert.fail('a 404 was read'),
@@ -275,7 +275,7 @@ test("a failed read's line names what it read and carries the failure's own word
   }
 });
 
-test("an answer this board does not read ends on the fix for an install, and names no checkout's command", () => {
+test('an answer this board does not read is refused as unread, naming the place it failed at', () => {
   assert.throws(
     () => decoded('GET /api/runs', Schema.Struct({ name: Schema.String }), { name: 1 }),
     (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'name' && err.place.input === 1,

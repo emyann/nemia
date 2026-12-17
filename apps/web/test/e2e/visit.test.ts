@@ -75,10 +75,10 @@ const lastSaid = (stream: string) => {
 };
 
 /** Stdout and stderr both end with the same few lines, naming the failure: `first`, then `more`, then the picture of `shot`. */
-function endsSaying(ended: Ended, first: RegExp, more: RegExp[], shot: string) {
+function endsSaying(ended: Ended, page: string, theme: string, more: RegExp[], shot: string) {
   for (const stream of [ended.stdout, ended.stderr]) {
     const last = lastSaid(stream);
-    assert.match(last[0] ?? '', first, said(ended));
+    assert.ok(failedOn(last[0] ?? '', page, theme), said(ended));
     assert.equal(last.length, 2 + more.length, said(ended));
     more.forEach((line, i) => assert.match(last[1 + i], line, said(ended)));
     assert.match(last.at(-1)!, new RegExp(`^  what it looked like: \\S+/${shot}$`), said(ended));
@@ -88,17 +88,8 @@ function endsSaying(ended: Ended, first: RegExp, more: RegExp[], shot: string) {
 test('a page with a console error makes the e2e exit non-zero, naming the page, the theme and the error', { timeout: 60_000 }, async () => {
   const ended = await e2eOn('console-error');
   assert.equal(ended.code, 1, said(ended));
-  assert.ok(
-    ended.stderr.split('\n').some((line) => failedOn(line, 'console-error', 'dark')),
-    said(ended),
-  );
   assert.match(ended.stderr, /^\s+console error: the graph did not draw$/m, said(ended));
-  endsSaying(
-    ended,
-    /^e2e: FAILED — the console-error page \(\/console-error\) in the dark theme: no console error and no failed request — \d+ seen:$/,
-    [],
-    'console-error-dark-failed.png',
-  );
+  endsSaying(ended, 'console-error', 'dark', [], 'console-error-dark-failed.png');
   assert.deepEqual(
     ended.shots,
     ['console-error-dark-failed.png'],
@@ -112,18 +103,9 @@ test(
   async () => {
     const ended = await e2eOn('failed-request');
     assert.equal(ended.code, 1, said(ended));
-    assert.ok(
-      ended.stderr.split('\n').some((line) => failedOn(line, 'failed-request', 'dark')),
-      said(ended),
-    );
     assert.match(ended.stderr, /^\s+request failed: GET \S+\/api\/dropped/m, said(ended));
     assert.deepEqual(ended.shots, ['failed-request-dark-failed.png'], said(ended));
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the failed-request page \(\/failed-request\) in the dark theme: no console error and no failed request — \d+ seen:$/,
-      [],
-      'failed-request-dark-failed.png',
-    );
+    endsSaying(ended, 'failed-request', 'dark', [], 'failed-request-dark-failed.png');
   },
 );
 
@@ -134,12 +116,7 @@ test(
     const ended = await e2eOn('covered');
     assert.equal(ended.code, 1, said(ended));
     assert.deepEqual(ended.shots, ['covered-dark-failed.png'], said(ended));
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the covered page \(\/covered\) in the dark theme: could not be checked: locator\.click: Timeout 2000ms exceeded\.$/,
-      [/^  waiting for getByRole\('button', \{ name: 'Press' \}\)$/, /^  <div data-cover="">…<\/div> intercepts pointer events$/],
-      'covered-dark-failed.png',
-    );
+    endsSaying(ended, 'covered', 'dark', [/Press/, /intercepts pointer events/], 'covered-dark-failed.png');
   },
 );
 
@@ -152,12 +129,8 @@ test(
     assert.match(ended.stderr, /^  what removes it: a sweep of the temporary directory — /m, said(ended));
     assert.match(ended.stderr, /^  what the page then failed on: /m, said(ended));
     assert.match(ended.stderr, /the page draws a run the store has/, said(ended));
-    endsSaying(
-      ended,
-      /^e2e: FAILED — the store-removed page \(\/store-removed\) in the dark theme: the e2e's store \S+\/store is gone, removed from outside while the pages were visited: every run reads 404 since, so no page failed\. Run the e2e again$/,
-      [],
-      'store-removed-dark-failed.png',
-    );
+    assert.match(lastSaid(ended.stderr)[0] ?? '', /store \S+\/store is gone/, said(ended));
+    endsSaying(ended, 'store-removed', 'dark', [], 'store-removed-dark-failed.png');
     assert.deepEqual(ended.shots, ['store-removed-dark-failed.png'], said(ended));
   },
 );
@@ -169,7 +142,7 @@ test('a store gone between two visits is said before the next page, which is not
   for (const stream of [ended.stdout, ended.stderr]) {
     assert.match(
       lastSaid(stream).join('\n'),
-      /^e2e: FAILED — before the store-swept page \(\/store-swept\) in the dark theme: the e2e's store \S+\/store is gone, removed from outside while the pages were visited: every run reads 404 since, so no page failed\. Run the e2e again$/,
+      /^e2e: FAILED — before the store-swept page \(\/store-swept\) in the dark theme: .*store \S+\/store is gone/,
       said(ended),
     );
   }

@@ -1,3 +1,0 @@
-apps/web/src/components/welcome/FirstHint.tsx#Each step is an agent at work. Press one in the graph to watch it.
-apps/web/src/components/welcome/FirstHint.tsx#It waits on you: read the work, then approve it to land, or send it back.
-apps/web/src/components/welcome/FirstHint.tsx#This is your card’s run: the daemon files its first step on its next pass.

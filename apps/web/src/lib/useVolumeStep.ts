@@ -149,7 +149,6 @@ export function useVolumeStep(given: string | undefined, again: boolean) {
     { add, init, made, trust },
   );
   return {
-    name,
     names: names.data ?? [],
     noFactory: given === undefined && names.data !== undefined && names.data.length === 0,
     factory: name === undefined ? undefined : view.data,

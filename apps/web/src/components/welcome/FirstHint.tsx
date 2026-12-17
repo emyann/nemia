@@ -8,9 +8,9 @@ import { Body } from '@/components/ui/ds';
 
 /** What each beat's hint says. */
 const SAYS: Readonly<Record<FirstBeat, string>> = {
-  card: 'This is your card’s run: the daemon files its first step on its next pass.',
-  steps: 'Each step is an agent at work. Press one in the graph to watch it.',
-  gate: 'It waits on you: read the work, then approve it to land, or send it back.',
+  card: 'Your card’s run. Its first step starts shortly.',
+  steps: 'Press a step to watch its agent.',
+  gate: 'A gate waits on you: approve, or send it back.',
   succeeded: 'Succeeded: your first run is done.',
 };
 

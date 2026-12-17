@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import type { FactoryWay } from '@/lib/factoryStep';
-import { FactoryWays, WAY_LINES } from './FactoryWays';
+import { FactoryWays } from './FactoryWays';
+
+/** What each tile is titled. */
+const TITLES: Record<FactoryWay, string> = { nemia: 'Talk to Nemia', template: 'From a template', scratch: 'From scratch' };
 
 /** What a story of the tiles draws: the way chosen at first, none for none, and what is told of each choice. */
 type Args = { chosen: FactoryWay | null; onChange: (way: FactoryWay) => void };
@@ -30,7 +33,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** None chosen: three tiles in order, Talk to Nemia first and Recommended, each with its line; the arrow keys move the choice. */
+/** None chosen: three tiles in order, Talk to Nemia first and Recommended, each with its title; the arrow keys move the choice. */
 export const NoneChosen: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const radios = within(canvasElement).getAllByRole('radio');
@@ -40,7 +43,7 @@ export const NoneChosen: Story = {
     await expect(tiles.map((t) => t.dataset.factoryWay)).toEqual(['nemia', 'template', 'scratch']);
     await expect(within(tiles[0]).getByText('Recommended')).toBeVisible();
     await expect(within(tiles[1]).queryByText('Recommended')).toBeNull();
-    for (const tile of tiles) await expect(within(tile).getByText(WAY_LINES[tile.dataset.factoryWay as FactoryWay])).toBeVisible();
+    for (const tile of tiles) await expect(within(tile).getByText(TITLES[tile.dataset.factoryWay as FactoryWay])).toBeVisible();
     await userEvent.tab();
     await expect(radios[0]).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');

@@ -1,8 +1,0 @@
-apps/web/src/components/welcome/VolumeStep.tsx#A repository the factory works on, besides the one it has.
-apps/web/src/components/welcome/VolumeStep.tsx#How is it given?
-apps/web/src/components/welcome/VolumeStep.tsx#Its steps read it; runs work in the factory's writable one.
-apps/web/src/components/welcome/VolumeStep.tsx#On to the board
-apps/web/src/components/welcome/VolumeStep.tsx#The store holds no factory yet: make one first, then give it its work.
-apps/web/src/components/welcome/VolumeStep.tsx#{} is added. Before a run works in it, trust it:
-apps/web/src/components/welcome/VolumeStep.tsx#{} waits on your trust: its runs do not start in {} until a harness trusts it. Trust it here, or later from its Settings ( {} ).
-apps/web/src/components/welcome/VolumeStep.tsx#{}'s runs work in a git repository: give it one as its volume.

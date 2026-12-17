@@ -11,7 +11,7 @@ import { NewRepository } from './NewRepository';
 import { VolumeWays } from './VolumeWays';
 
 /**
- * The welcome's volume step, "Where is the work?", at `/welcome/volume`, and the same body opened again from a factory's Settings at
+ * The welcome's volume step, "Add a folder", at `/welcome/volume`, and the same body opened again from a factory's Settings at
  * `/factories/<factory>/volume` (`again`): three ways to give the factory its work (a folder of this machine, a repository by its
  * address, a new one) and a skip on every screen; a folder that is no repository offered `git init`; the volume added writable, then its
  * trust asked in the words the factory's Settings say it, "Not now" leaving the factory waiting. What it shows is `volumeStepOf`, over
@@ -27,19 +27,14 @@ export function VolumeStep({ factory: given, again = false }: { factory?: string
       className="flex flex-col gap-8"
     >
       <header className="flex flex-col gap-1">
-        <PageName>Where is the work?</PageName>
-        <p className="text-body-medium text-on-surface-variant">
-          {step.name === undefined
-            ? "A factory's runs work in a git repository: its volume."
-            : `${step.name}'s runs work in a git repository: give it one as its volume.`}
-        </p>
+        <PageName>Add a folder</PageName>
       </header>
       {step.noFactory ? (
         <p data-volume-no-factory className="m-0 text-body-medium text-on-surface-variant">
-          The store holds no factory yet: make one first, then give it its work.
+          No factories.
         </p>
       ) : step.factory === undefined ? (
-        <Reading label="Reading the factory">
+        <Reading label="Reading factory…">
           <ReadingLines widths={['w-2/3', 'w-1/2', 'w-3/5']} className="gap-3" />
         </Reading>
       ) : (
@@ -58,7 +53,7 @@ function FactoryChoice({ names, name, onPick }: { names: readonly string[]; name
   return (
     <RadioTileGroup label="Which factory?" layout="column" value={name} onChange={(chosen) => onPick(String(chosen))}>
       {names.map((n) => (
-        <RadioTile key={n} value={n} data-volume-factory={n} title={n} description="Give this factory its work." />
+        <RadioTile key={n} value={n} data-volume-factory={n} title={n} />
       ))}
     </RadioTileGroup>
   );
@@ -79,7 +74,7 @@ function StepFoot({
   next: ReturnType<typeof useVolumeStep>['next'];
 }) {
   const toSettings = again && given !== undefined;
-  const skip = screen !== 'done' ? 'Skip, set it later' : toSettings ? 'Back to its Settings' : 'Leave for the board';
+  const skip = toSettings ? 'Back' : 'Skip';
   return (
     <footer className="flex flex-wrap items-center justify-between gap-3">
       {toSettings ? (
@@ -94,7 +89,7 @@ function StepFoot({
       {noFactory && <CutButton to="/welcome/factory">Make a factory</CutButton>}
       {screen === 'done' && !again && (
         <CutButton data-welcome-next to={next?.link ?? '/'}>
-          {next === undefined ? 'On to the board' : `Next: ${MILESTONE_NAMES[next.name].toLowerCase()}`}
+          {next === undefined ? 'Done' : `Next: ${MILESTONE_NAMES[next.name].toLowerCase()}`}
         </CutButton>
       )}
     </footer>
@@ -139,19 +134,9 @@ function StepBody(props: BodyProps) {
 /** The mode a volume is given in, opened again from Settings where the factory holds its work: read-only first. */
 function ModeChoice({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
-    <RadioTileGroup label="How is it given?" layout="column" value={mode} onChange={(chosen) => onMode(chosen === 'rw' ? 'rw' : 'ro')}>
-      <RadioTile
-        value="ro"
-        data-volume-mode="ro"
-        title="Read-only"
-        description="Its steps read it; runs work in the factory's writable one."
-      />
-      <RadioTile
-        value="rw"
-        data-volume-mode="rw"
-        title="Writable"
-        description="A repository the factory works on, besides the one it has."
-      />
+    <RadioTileGroup label="Access" layout="column" value={mode} onChange={(chosen) => onMode(chosen === 'rw' ? 'rw' : 'ro')}>
+      <RadioTile value="ro" data-volume-mode="ro" title="Read-only" />
+      <RadioTile value="rw" data-volume-mode="rw" title="Writable" />
     </RadioTileGroup>
   );
 }
@@ -171,9 +156,7 @@ function WorkInPlace({
   return (
     <section data-volume-done aria-label="The work in place" className="flex flex-col items-start gap-2">
       <p className="m-0 text-body-large text-on-surface">
-        {added === undefined
-          ? `${factory.name} has its work: a writable volume, trusted.`
-          : `${added.path} is ${factory.name}'s ${added.readOnly ? 'read-only volume' : 'work, writable and trusted'}.`}
+        {added === undefined ? `${factory.name} is ready.` : `Added ${added.path}${added.readOnly ? ', read only' : ''}.`}
       </p>
       {again && (
         <Button variant="outlined" data-volume-another onPress={onAnother}>
@@ -204,11 +187,10 @@ function TrustAsk({
     <section data-volume-trust={screen} aria-label="Trust the volume" className="flex flex-col gap-3">
       {screen === 'waiting' ? (
         <p data-volume-waiting className="m-0 text-body-medium text-on-surface-variant">
-          {factory.name} waits on your trust: its runs do not start in {added?.path} until a harness trusts it. Trust it here, or later from
-          its Settings ({factory.commands.trust}).
+          Runs wait until you trust it.
         </p>
       ) : (
-        <p className="m-0 text-body-medium text-on-surface-variant">{added?.path} is added. Before a run works in it, trust it:</p>
+        <p className="m-0 text-body-medium text-on-surface-variant">{added?.path} added. Trust it?</p>
       )}
       <FactoryTrust
         factory={asked}

@@ -80,5 +80,5 @@ export const Reading: StoryObj = {
       <PairingsReading />
     </div>
   ),
-  play: saysReading('Reading the pairings…'),
+  play: saysReading('Reading pairings…'),
 };

@@ -1,1 +1,0 @@
-apps/web/src/components/setup/PairingApprovals.tsx#No client waits to pair. A laptop asks with its client's pair command, a browser with Pair this browser on its sign-in.

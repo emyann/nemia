@@ -5,7 +5,7 @@ import { HerSheetProvider, useHerSheet } from '@/components/frame/HerSheet';
 import { factoryFiled, factoryNext, filedInHerChat, herFiling, volumeGiven } from '../../../.storybook/fixtures/readiness';
 import { factoriesHeld, templatesServed } from '../../../.storybook/fixtures/templates';
 import { FactoryStep } from './FactoryStep';
-import { readingColumn } from '../../../.storybook/reading';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /** Says whether her sheet is open, beside the step, for a play to read: the story's own, no seam of `src`. */
 function HerProbe() {
@@ -54,7 +54,7 @@ export const Choose: Story = {
     await expect(page).toHaveAttribute('data-factory-step', 'choose');
     await expect(page.querySelectorAll('[data-factory-way]')).toHaveLength(3);
     await expect(page.querySelector('[data-factory-panel]')).toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
     await expect(within(page).queryByRole('link', { name: /Next|On to/ })).toBeNull();
   },
 };
@@ -68,7 +68,7 @@ export const NemiaChosen: Story = {
     await userEvent.click(within(page).getByRole('button', { name: 'Talk to Nemia' }));
     await expect(canvasElement.querySelector('[data-her-open]')).toHaveAttribute('data-her-open', 'true');
     await expect(page).toHaveAttribute('data-factory-step', 'nemia');
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -78,7 +78,7 @@ export const TemplateChosen: Story = {
     const page = await loaded(canvasElement);
     await choose(page, 'template', userEvent);
     await expect(page.querySelector('[data-factory-panel="template"] [data-template-offer="sdlc"]')).not.toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -97,14 +97,14 @@ export const MadeFromTemplate: Story = {
     const page = await loaded(canvasElement);
     await choose(page, 'template', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make the factory' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(page).toHaveAttribute('data-factory-step', 'made'), { timeout: 5000 });
     await expect(within(page).getByText('my-app is made.')).toBeVisible();
     await expect(page.querySelector('[data-factory-no-volume]')).not.toBeNull();
     await expect(page.querySelector('[data-factory-way]')).toBeNull();
     await expect(page.querySelector('[data-factory-guide]')).toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Next: a volume' })).toBeVisible();
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Next: folder' })).toBeVisible();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -114,11 +114,11 @@ export const Guide: Story = {
     const page = await loaded(canvasElement);
     await choose(page, 'scratch', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make an empty factory' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Make factory' }));
     await waitFor(() => expect(page).toHaveAttribute('data-factory-step', 'guide'), { timeout: 5000 });
     await expect(page.querySelector('[data-factory-made]')).not.toBeNull();
     await expect(page.querySelectorAll('[data-guide]')).toHaveLength(3);
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -130,8 +130,8 @@ export const AlreadyFiled: Story = {
     await expect(page).toHaveAttribute('data-factory-step', 'made');
     await waitFor(() => expect(page.querySelector('[data-factory-named]')).toHaveTextContent('Your factory: shop.'), { timeout: 5000 });
     await expect(page.querySelector('[data-factory-no-volume]')).not.toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Next: a volume' })).toBeVisible();
-    await expect(within(page).getByRole('link', { name: 'Skip for now' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Next: folder' })).toBeVisible();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
   },
 };
 
@@ -145,7 +145,7 @@ export const VolumeGiven: Story = {
       timeout: 5000,
     });
     await expect(page.querySelector('[data-factory-no-volume]')).toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Next: a first run that succeeded' })).toBeVisible();
+    await expect(within(page).getByRole('link', { name: 'Next: first run' })).toBeVisible();
   },
 };
 
@@ -167,3 +167,6 @@ export const FiledInHerChat: Story = {
     herFiling.filed = false;
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...Choose, decorators: [narrowColumn] };

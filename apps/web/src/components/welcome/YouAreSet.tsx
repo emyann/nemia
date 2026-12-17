@@ -29,11 +29,7 @@ export function YouAreSet() {
     <article data-you-are-set={succeeded ? 'set' : 'not-yet'} className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <PageName>{succeeded ? 'You are set' : 'Not there yet'}</PageName>
-        <p className="text-body-medium text-on-surface-variant">
-          {succeeded
-            ? 'A card said what you wanted, a workflow did it in steps, and a gate waited on you before it finished. Next:'
-            : 'No run has succeeded in this store yet: start a first card, and come back once its run has succeeded.'}
-        </p>
+        {!succeeded && <p className="text-body-medium text-on-surface-variant">No run has succeeded yet.</p>}
       </header>
       {succeeded ? (
         <ol className="m-0 flex list-none flex-col gap-6 p-0">
@@ -41,22 +37,16 @@ export function YouAreSet() {
             <li key={step} data-next-step={step} className="flex flex-col items-start gap-2">
               {step === 'nemia' && (
                 <>
-                  <h2 className="m-0 text-title-medium text-on-surface">Let Nemia watch for you</h2>
-                  <p className="m-0 text-body-medium text-on-surface-variant">
-                    Bind her in a factory, and she reads what your runs need and answers what she may, saying what she did.
-                  </p>
+                  <h2 className="m-0 text-title-medium text-on-surface">Nemia</h2>
                   <CutButton to="/nemia" quiet>
-                    Turn her on, on her page
+                    Turn on Nemia
                   </CutButton>
                 </>
               )}
               {step === 'github' && follow !== undefined && (
                 <>
                   <h2 className="m-0 text-title-medium text-on-surface">Connect {follow.host}</h2>
-                  <p className="m-0 text-body-medium text-on-surface-variant">
-                    {factory?.name} lands in this folder today. To land through {follow.host} instead, preview the change, which prints the
-                    line that files it:
-                  </p>
+                  <p className="m-0 text-body-medium text-on-surface-variant">Preview it with:</p>
                   <code data-follow-line className="block max-w-full text-body-small break-all">
                     {follow.line}
                   </code>
@@ -64,11 +54,8 @@ export function YouAreSet() {
               )}
               {step === 'terminal' && (
                 <>
-                  <h2 className="m-0 text-title-medium text-on-surface">From your terminal or your coding agent</h2>
-                  <p className="m-0 text-body-medium text-on-surface-variant">
-                    Everything here has its command in a terminal on this machine, and a coding agent reaches Nemia through her MCP port:
-                    Setup says how to pair one.
-                  </p>
+                  <h2 className="m-0 text-title-medium text-on-surface">Terminal</h2>
+                  <p className="m-0 text-body-medium text-on-surface-variant">Pair a terminal or coding agent in Setup.</p>
                   <CutButton to="/setup" quiet>
                     Setup
                   </CutButton>
@@ -79,12 +66,12 @@ export function YouAreSet() {
         </ol>
       ) : (
         <CutButton data-you-are-set-back to="/welcome/card">
-          Back to your first card
+          First card
         </CutButton>
       )}
       <footer className="flex flex-wrap items-center gap-3">
         <TextLink to="/" data-welcome-skip>
-          On to the board
+          Done
         </TextLink>
       </footer>
     </article>

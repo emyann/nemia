@@ -50,9 +50,7 @@ export function FactoryStep() {
     <article data-factory-step={screen} className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <PageName>Your first factory</PageName>
-        <p className="text-body-medium text-on-surface-variant">
-          A factory is where your workflows run, with the agents it hires. It may start with no volume.
-        </p>
+        <p className="text-body-medium text-on-surface-variant">Where your workflows run, with the agents it hires.</p>
       </header>
       {done ? (
         <FactoryMadeWords
@@ -64,9 +62,7 @@ export function FactoryStep() {
           <FactoryWays value={way} onChange={setWay} />
           {screen === 'nemia' && (
             <section data-factory-panel="nemia" className="flex flex-col items-start gap-3">
-              <p className="m-0 text-body-medium text-on-surface-variant">
-                Her chat opens beside this page. This step moves on by itself once she has made the factory.
-              </p>
+              <p className="m-0 text-body-medium text-on-surface-variant">This page moves on once she makes it.</p>
               <CutPress data-factory-talk onPress={her.show}>
                 Talk to Nemia
               </CutPress>
@@ -87,11 +83,11 @@ export function FactoryStep() {
       {screen === 'guide' && <FactoryGuide />}
       <footer className="flex flex-wrap items-center justify-between gap-3">
         <TextLink to="/" data-welcome-skip>
-          Skip for now
+          Skip
         </TextLink>
         {done && (
           <CutButton data-welcome-next to={nextLink ?? '/'}>
-            {next === undefined ? 'On to the board' : `Next: ${MILESTONE_NAMES[next].toLowerCase()}`}
+            {next === undefined ? 'Done' : `Next: ${MILESTONE_NAMES[next].toLowerCase()}`}
           </CutButton>
         )}
       </footer>
@@ -113,12 +109,12 @@ function FactoryMadeWords({ made, volumeDone }: { made: string | undefined; volu
         {made !== undefined
           ? `${made} is made.`
           : held.length === 0
-            ? 'The store holds a factory.'
+            ? 'Factory made.'
             : `${held.length === 1 ? 'Your factory' : 'Your factories'}: ${held.join(', ')}.`}
       </p>
       {!volumeDone && (
         <p data-factory-no-volume className="m-0 text-body-medium text-on-surface-variant">
-          It has no volume yet: a volume is the folder its runs work in.
+          No folders. Runs need one.
         </p>
       )}
     </section>

@@ -152,5 +152,5 @@ export const Reading: StoryObj = {
       <ReadinessReading />
     </div>
   ),
-  play: saysReading('Reading what this server has in place…'),
+  play: saysReading('Reading setup…'),
 };

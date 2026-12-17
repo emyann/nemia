@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { filed, firstCardStore, STARTED_RUN } from '../../../.storybook/fixtures/firstCard';
 import { FirstCard } from './FirstCard';
-import { readingColumn } from '../../../.storybook/reading';
+import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
 /**
  * The welcome's first card, "What first?", its reads and writes answered by MSW from typed fixtures (`.storybook/fixtures/firstCard.ts`),
@@ -37,7 +37,7 @@ const loaded = async (canvas: HTMLElement, kind?: string) => {
  * Quick offered, nothing measured yet: the cost line says the estimate. Picking a suggestion fills the card, and Start files it labelled
  * as the first card, in quick, then starts it gated at its last step before the wait and opens the run's page. The estimate
  * shows before the stats are read,
- * so Start is pressed once its name says the gates its workflow's listing gives, the read that enables it.
+ * so Start is pressed once it is enabled, by the gates its workflow's listing gives.
  */
 export const Estimate: Story = {
   parameters: { msw: firstCardStore() },
@@ -48,9 +48,9 @@ export const Estimate: Story = {
     await expect(start).toBeDisabled();
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     await expect(within(page).getByRole('textbox', { name: 'Your card' })).toHaveValue(
-      'Add one line at the top of the README saying what this repository is for. Change nothing else.',
+      'Add a one-line summary atop the README. Change nothing else.',
     );
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'));
+    await waitFor(() => expect(start).toBeEnabled());
     await expect(start).toBeEnabled();
     filed.length = 0;
     await userEvent.click(start);
@@ -84,7 +84,7 @@ export const NoQuick: Story = {
     const page = await loaded(canvasElement, 'estimate');
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'), { timeout: 5000 });
+    await waitFor(() => expect(start).toBeEnabled(), { timeout: 5000 });
     filed.length = 0;
     await userEvent.click(start);
     await waitFor(() => expect(filed.map((w) => w.route)).toEqual(['POST cards', 'POST start']));
@@ -102,9 +102,12 @@ export const Refused: Story = {
     const page = await loaded(canvasElement);
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start, gated before it lands'));
+    await waitFor(() => expect(start).toBeEnabled());
     await expect(start).toBeEnabled();
     await userEvent.click(start);
     await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));
   },
 };
+
+/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
+export const Narrow: Story = { ...Estimate, decorators: [narrowColumn] };

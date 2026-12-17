@@ -14,7 +14,7 @@ export function StepConflict({ rows, onTake }: { rows: readonly DiffRow[] | null
   return (
     <section role="status" data-step-conflict className="min-w-0 space-y-2 border-l-2 border-failure bg-surface-container px-3 py-2">
       <Body size="medium" component="p">
-        Changed since you opened it. Nothing written; your text is kept.
+        Changed since you opened it. Nothing written, text kept.
       </Body>
       <div className="flex flex-wrap gap-2">
         <Button variant="outlined" size="small" isDisabled={rows === null} onPress={() => setComparing((was) => !was)}>

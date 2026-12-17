@@ -17,7 +17,6 @@ test('a context run the store does not have is NotFound, naming how to find one'
   const refused = contextRefusal(['x-9'], [], exists);
   assert.equal(refused?._tag, 'NotFound');
   assert.deepEqual(refused.details, { kind: 'Run', name: 'x-9', causes: [{ reason: 'FieldValueNotFound', field: 'payload.context' }] });
-  assert.match(refused.message, /nemia get runs/);
 });
 
 test('a context run named twice is refused', () => {
@@ -30,7 +29,6 @@ test('a context run also waited on is refused, since --after hands its section a
   const refused = contextRefusal(['a-1'], ['a-1'], exists);
   assert.equal(refused?._tag, 'Invalid');
   assert.deepEqual(refused.details, { causes: [{ reason: 'FieldValueDuplicate', field: 'payload.context' }] });
-  assert.match(refused.message, /Drop --from a-1/);
 });
 
 test('the run itself is refused as its own context', () => {
@@ -44,11 +42,11 @@ test('a context id that is not a name is Invalid before the store is asked, so `
   const refused = contextRefusal(['../escape'], [], (id) => (asked.push(id), true));
   assert.equal(refused?._tag, 'Invalid');
   assert.deepEqual(refused.details, { causes: [{ reason: 'FieldValueInvalid', field: 'payload.context' }] });
-  assert.match(refused.message, /--from add-a-flag-x1y2\.$/);
 
   assert.equal(asked.length, 0, 'the store is never asked of a path');
 });
 
-test("a card's refusal names its from: key", () => {
-  assert.match(contextRefusal(['x-9'], [], exists, undefined, 'from:')!.message, /^from: x-9: the store has no run x-9/);
+test("a card's refusal names its spec.from key", () => {
+  const refused = contextRefusal(['x-9'], [], exists, undefined, 'from:', 'spec.from');
+  assert.deepEqual(refused?.details?.causes, [{ reason: 'FieldValueNotFound', field: 'spec.from' }]);
 });

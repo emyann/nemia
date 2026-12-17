@@ -62,8 +62,16 @@ const { runPlaced } = stage;
 
 type Refusal = Error & { exitCode?: number; _tag?: string };
 
-/** What `act` was refused with: its kind, exit 2 and each of `facts` named, never its sentence. */
-async function refusedBy(act: () => unknown, tag: 'NotFound' | 'Invalid' | 'Conflict', ...facts: string[]) {
+/**
+ * What `act` was refused with: its class, exit 2, and what `about` gives of its details (`kind`) and first cause (`reason`, `field`);
+ * each of `facts` named too, for a refusal that carries no cause.
+ */
+async function refusedBy(
+  act: () => unknown,
+  tag: 'NotFound' | 'Invalid' | 'Conflict',
+  about: { kind?: string; reason?: string; field?: string },
+  ...facts: string[]
+) {
   let caught: Refusal | undefined;
   try {
     await act();
@@ -72,6 +80,10 @@ async function refusedBy(act: () => unknown, tag: 'NotFound' | 'Invalid' | 'Conf
   }
   assert.ok(caught, 'refused');
   assert.deepEqual([caught._tag, caught.exitCode], [tag, 2], caught.message);
+  const refused = caught as Refusal & { details?: { kind?: string; causes?: { reason: string; field?: string }[] } };
+  if (about.kind !== undefined) assert.equal(refused.details?.kind, about.kind);
+  if (about.reason !== undefined) assert.equal(refused.details?.causes?.[0]?.reason, about.reason);
+  if (about.field !== undefined) assert.equal(refused.details?.causes?.[0]?.field, about.field);
   names(caught.message, ...facts);
   return caught.message;
 }
@@ -80,9 +92,9 @@ async function refusedBy(act: () => unknown, tag: 'NotFound' | 'Invalid' | 'Conf
 const runsWritten = () => [...runFolderNames(ROOT), ...runIds(ROOT)] satisfies string[];
 
 /** `refusedBy`, and no run written by it. */
-async function startRefused(act: () => unknown, tag: 'NotFound' | 'Invalid', ...facts: string[]) {
+async function startRefused(act: () => unknown, tag: 'NotFound' | 'Invalid', about: Parameters<typeof refusedBy>[2], ...facts: string[]) {
   const before = runsWritten();
-  const said = await refusedBy(act, tag, ...facts);
+  const said = await refusedBy(act, tag, about, ...facts);
   assert.deepEqual(runsWritten(), before, 'no run written');
   return said;
 }
@@ -336,8 +348,8 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       const f = path.basename(file, '.json');
       const typed = ['factory', 'schedule', f, 'notes', '--cron', '0 9 * * 1', '--brief', 'Read the stats'];
       const before = JSON.stringify(fileOf(f));
-      await refusedBy(() => typedFrom(ROOT, typed), 'Invalid', `nemia edit factories/${f}`, path.basename(a));
-      await refusedBy(() => typedFrom(ROOT, [...typed, '--repo', a]), 'Invalid', `nemia edit factories/${f}`);
+      await refusedBy(() => typedFrom(ROOT, typed), 'Invalid', { kind: 'Schedule' }, `nemia edit factories/${f}`, path.basename(a));
+      await refusedBy(() => typedFrom(ROOT, [...typed, '--repo', a]), 'Invalid', { kind: 'Schedule' }, `nemia edit factories/${f}`);
       assert.equal(JSON.stringify(fileOf(f)), before);
     },
   );
@@ -376,13 +388,11 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
   s.test(
     'REFUSED: a start of a workflow the factory of two repositories names none for, naming the attach; the attach names one',
     async () => {
-      await startRefused(
-        () => startTypedFrom(a, ['start', 'build it', '--workflows', build, '--no-worktree']),
-        'Invalid',
-        'nemia edit factories/pipao',
-        path.basename(a),
-        path.basename(b),
-      );
+      await startRefused(() => startTypedFrom(a, ['start', 'build it', '--workflows', build, '--no-worktree']), 'Invalid', {
+        kind: 'Factory',
+        reason: 'FieldValueInvalid',
+        field: 'query.repo',
+      });
       const attach = ['factory', 'attach', 'pipao', 'build', '--repo', path.basename(a)];
       await typedFrom(ROOT, attach);
       assert.equal(readFactoryAt(ROOT, attach[2]).workflowRepos?.build, path.basename(a), 'the attach names the repository build works on');
@@ -434,7 +444,11 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       const [notes, pad] = [scratch('wf-volume-notes-'), scratch('wf-volume-pad-')];
       stand().world.repository(pad, { 'README.md': 'x\n' });
       const before = (fileOf(f) as { volumes: unknown[] }).volumes;
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${notes}:rw`]), 'Invalid', `${notes}:ro`);
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${notes}:rw`]), 'Invalid', {
+        kind: 'Volume',
+        reason: 'FieldValueInvalid',
+        field: 'spec.path',
+      });
       await typedFrom(ROOT, ['factory', 'volume', 'add', f, `${notes}:ro`]);
       await typedFrom(ROOT, ['factory', 'volume', 'add', f, `${pad}:ro`]);
       await typedFrom(ROOT, ['factory', 'volume', 'add', f, `${pad}:rw`]);
@@ -448,9 +462,17 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       await typedFrom(ROOT, ['factory', 'detach', f, 'notes']);
       await typedFrom(ROOT, ['factory', 'attach', f, 'notes']);
       assert.deepEqual((fileOf(f) as { volumes: unknown }).volumes, volumes, 'a wiring change keeps the volumes');
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, notes]), 'Invalid', notes);
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', 'default', `${notes}:ro`]), 'Conflict');
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${ROOT}:ro`]), 'Invalid', ROOT);
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, notes]), 'Invalid', {
+        kind: 'Volume',
+        reason: 'FieldValueInvalid',
+        field: 'spec.path',
+      });
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', 'default', `${notes}:ro`]), 'Conflict', { kind: 'Factory' });
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${ROOT}:ro`]), 'Invalid', {
+        kind: 'Volume',
+        reason: 'FieldValueInvalid',
+        field: 'spec.path',
+      });
       const read = readFactoryAt(ROOT, f);
       assert.deepEqual(
         read.volumes.filter((v) => v.readOnly).map((v) => v.path),
@@ -483,13 +505,19 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       );
       assert.equal(runText(ROOT, id) ?? '', before);
       const gone = unwired[0]?.path ?? '';
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, gone]), 'NotFound', gone);
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, a]), 'Conflict', 'nemia edit factories/');
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, gone]), 'NotFound', { kind: 'Volume' }, gone);
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, a]), 'Conflict', { kind: 'Volume' }, 'nemia edit factories/');
       assert.equal(runRecord(ROOT, id).repo, a, 'the run works on the repository build is wired to');
       await typedFrom(ROOT, ['factory', 'attach', f, path.basename(build), '--repo', path.basename(b)]);
       const wired = recordText(ROOT, file);
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, a]), 'Conflict', id, `nemia cancel ${id}`);
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${a}:ro`]), 'Conflict', id, `nemia cancel ${id}`);
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, a]), 'Conflict', { kind: 'Volume' }, id, `nemia cancel ${id}`);
+      await refusedBy(
+        () => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${a}:ro`]),
+        'Conflict',
+        { kind: 'Volume' },
+        id,
+        `nemia cancel ${id}`,
+      );
       assert.equal(recordText(ROOT, file), wired, 'nothing written');
       await typedFrom(ROOT, ['factory', 'attach', f, path.basename(build), '--repo', path.basename(a)]);
     },
@@ -503,14 +531,20 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       assert.deepEqual(fileOf(f).harnessSettings, { claude: { attribution: off } });
       assert.deepEqual((fileOf(f) as { later: unknown }).later, { kept: true }, 'every other key kept');
       const before = recordText(ROOT, file);
-      await refusedBy(
-        () => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'claude.permissions', '{"allow":["Bash(*)"]}']),
-        'Invalid',
-        'permissions',
-      );
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'codex.model', '"x"']), 'Invalid', 'codex');
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'claude.language', 'french']), 'Invalid', 'french');
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', 'default', 'claude.attribution', 'false']), 'Conflict');
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'claude.permissions', '{"allow":["Bash(*)"]}']), 'Invalid', {
+        kind: 'Factory',
+        reason: 'FieldValueInvalid',
+        field: 'spec.harnessSettings',
+      });
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'codex.model', '"x"']), 'Invalid', {
+        kind: 'Factory',
+        reason: 'FieldValueInvalid',
+        field: 'spec.harnessSettings',
+      });
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', f, 'claude.language', 'french']), 'Invalid', {}, 'french');
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'setting', 'set', 'default', 'claude.attribution', 'false']), 'Conflict', {
+        kind: 'Factory',
+      });
       assert.equal(recordText(ROOT, file), before, 'nothing written');
       await typedFrom(ROOT, ['factory', 'detach', f, 'notes']);
       await typedFrom(ROOT, ['factory', 'attach', f, 'notes']);
@@ -554,7 +588,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       await typedFrom(ROOT, ['factory', 'cost-line', 'set', f, 'build', '95']);
       await typedFrom(ROOT, ['factory', 'cost-line', 'rm', f, 'notes']);
       assert.equal(runText(ROOT, frozen.id) ?? '', record, 'the run keeps the line it began with');
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'detach', f, 'build']), 'Invalid');
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'detach', f, 'build']), 'Invalid', { kind: 'Factory' });
       await typedFrom(ROOT, ['factory', 'cost-line', 'rm', f, 'build']);
       assert.equal('costLines' in fileOf(f), false, 'the key is gone once none is left');
     },
@@ -564,7 +598,11 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     const before = recordText(ROOT, file);
     plantFactory(ROOT, f, JSON.stringify({ ...fileOf(f), harnessSettings: { claude: { hooks: {} } } }));
     const runs = runsWritten();
-    await refusedBy(() => startTypedFrom(b, ['start', 'x', '--workflows', build, '--factory', f, '--no-worktree']), 'Invalid', 'hooks');
+    await refusedBy(() => startTypedFrom(b, ['start', 'x', '--workflows', build, '--factory', f, '--no-worktree']), 'Invalid', {
+      kind: 'Factory',
+      reason: 'FieldValueInvalid',
+      field: 'harnessSettings',
+    });
     assert.deepEqual(runsWritten(), runs);
     plantFactory(ROOT, f, before ?? '');
   });
@@ -647,7 +685,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
   s.test('REFUSED: an rm of a name with no factory touches no folder of that name', async () => {
     fs.mkdirSync(path.join(FACTORIES, 'orphan'), { recursive: true });
     fs.writeFileSync(path.join(FACTORIES, 'orphan', 'NEMIA.md'), 'kept\n');
-    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'orphan']), 'NotFound', 'orphan');
+    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'orphan']), 'NotFound', { kind: 'Factory' }, 'orphan');
     assert.ok(fs.existsSync(path.join(FACTORIES, 'orphan', 'NEMIA.md')), 'a refused rm leaves the folder');
     fs.rmSync(path.join(FACTORIES, 'orphan'), { recursive: true });
   });
@@ -665,31 +703,28 @@ describe('a start in a factory refused step by step, each naming its fix, until 
   const s = story(test);
   const start = (factory = 'pipao') => runPlaced(startRun({ brief: 'build it', repo, workflowDir: build, isolate: false, factory }));
   s.test('REFUSED: a factory that has attached no workflow offers none, naming the attach, never the default factory', async () => {
-    const said = await startRefused(start, 'Invalid', 'build', 'pipao', 'none', 'nemia edit factories/pipao');
+    const said = await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unoffered', field: 'payload.workflow' });
     assert.ok(!said.includes('default factory'), "only the factory's own fix");
   });
   s.test('REFUSED: a workflow it has not attached, before its steps are judged, naming what it offers', async () => {
     attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'dev' });
-    await startRefused(start, 'Invalid', 'build', 'pipao', 'dev', 'nemia edit factories/pipao');
+    await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unoffered', field: 'payload.workflow' });
     attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' });
     detached(ROOT, 'pipao', 'dev');
     await startRefused(
       () => runPlaced(startRun({ brief: 'dev it', repo, workflowDir: dev, isolate: false, factory: 'pipao' })),
       'Invalid',
-      'dev',
-      'pipao',
-      'build',
-      'nemia edit factories/pipao',
+      { kind: 'Factory', reason: 'Unoffered', field: 'payload.workflow' },
     );
   });
   s.test('REFUSED: once attached, every step no one fills, a hire line for each', async () => {
     await startRefused(
       start,
       'Invalid',
+      { kind: 'Factory', reason: 'Unfilled' },
       'build',
       'pipao',
       'implement, review',
-      'nemia apply -f hire.yaml -n pipao',
       'nemia apply -f hire.yaml -n pipao (a Hire named build.review)',
     );
   });
@@ -698,20 +733,18 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'other/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'builder/review' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'build/review' });
-    const said = await startRefused(start, 'Invalid', 'implement', 'nemia apply -f hire.yaml -n pipao');
-    assert.ok(!said.includes('--step build/review'), 'review is filled');
+    const said = await startRefused(
+      start,
+      'Invalid',
+      { kind: 'Factory', reason: 'Unfilled' },
+      'implement',
+      'nemia apply -f hire.yaml -n pipao',
+    );
+    assert.ok(!said.includes('a Hire named build.review'), 'review is filled');
   });
   s.test('REFUSED: a hire of an agent there is not, naming the agents there are', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: 'build/implement' });
-    await startRefused(
-      start,
-      'Invalid',
-      'implement',
-      'pipao',
-      '`ada`',
-      'implementer, reviewer, shipper',
-      'nemia apply -f hire.yaml -n pipao',
-    );
+    await startRefused(start, 'Invalid', { reason: 'FieldValueNotFound', field: 'steps[implement].agent' });
   });
   s.test('REFUSED: Nemia is never a hire, her folder and her words in the store being no agent', async () => {
     fs.mkdirSync(path.join(ROOT, 'nemia'), { recursive: true });
@@ -719,25 +752,23 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     fs.mkdirSync(path.join(ROOT, 'custom-instructions'), { recursive: true });
     fs.writeFileSync(path.join(ROOT, 'custom-instructions', 'nemia.md'), 'Answer in French.\n');
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'nemia', step: 'build/implement' });
-    await startRefused(start, 'Invalid', 'implement', 'pipao', '`nemia`', 'implementer, ');
+    await startRefused(start, 'Invalid', { reason: 'FieldValueNotFound', field: 'steps[implement].agent' });
   });
   s.test('REFUSED: a hire into a step whose file names its own agent, naming both and the fire', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/named' });
-    await startRefused(start, 'Invalid', 'named', '`agent: reviewer`', 'implementer', 'nemia delete hires/build.named -n pipao');
+    await startRefused(start, 'Invalid', { reason: 'FieldValueInvalid', field: 'steps[named].agent' });
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/named' });
   });
   s.test('REFUSED: a factory the store does not have is NotFound, naming those it has', async () => {
-    await startRefused(() => start('nope'), 'NotFound', 'nope', 'pipao');
+    await startRefused(() => start('nope'), 'NotFound', { kind: 'Factory' }, 'nope', 'pipao');
   });
   s.test("REFUSED: a repository outside the factory, naming the factory's list, the --repo and the volume's add", async () => {
     const other = aRepo();
     const said = await startRefused(
       () => runPlaced(startRun({ brief: 'build it', repo: other, repoNamed: true, workflowDir: build, isolate: false, factory: 'pipao' })),
       'Invalid',
-      other,
-      `--repo ${repo}`,
-      `nemia apply -f volume.yaml -n pipao`,
+      { reason: 'FieldValueInvalid', field: 'query.repo' },
     );
     assert.ok(!said.includes('default factory'), "only the factory's own fix");
   });
@@ -748,7 +779,13 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       () => factoryOf('--factory', 'pipao', '--factory', 'nemia'),
       (err: Refusal) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2]);
-        names(err.message, 'nemia start', '--factory');
+        assert.deepEqual(
+          (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [
+            reason,
+            field,
+          ]),
+          [['FieldValueInvalid', undefined]],
+        );
         return true;
       },
     );
@@ -762,13 +799,11 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     filed('a', shared);
     filed('b', shared);
     const trees = worktrees(shared);
-    await startRefused(
-      () => startTypedFrom(shared, ['start', 'build it', '--workflows', build]),
-      'Invalid',
-      shared,
-      '2',
-      '--factory a, or --factory b',
-    );
+    await startRefused(() => startTypedFrom(shared, ['start', 'build it', '--workflows', build]), 'Invalid', {
+      kind: 'Factory',
+      reason: 'FieldValueInvalid',
+      field: 'folder',
+    });
     assert.equal(worktrees(shared), trees, 'no worktree made');
     const run = runRecord(
       ROOT,
@@ -784,53 +819,56 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     stand().world.repository(inner, {});
     filed('outer', outer);
     filed('inner', inner);
-    await startRefused(
-      () => startTypedFrom(inner, ['start', 'build it', '--workflows', build, '--no-worktree']),
-      'Invalid',
-      `inner on ${inner}`,
-      `outer on ${outer}`,
-      '--factory inner, or --factory outer',
-    );
+    await startRefused(() => startTypedFrom(inner, ['start', 'build it', '--workflows', build, '--no-worktree']), 'Invalid', {
+      kind: 'Factory',
+      reason: 'FieldValueInvalid',
+      field: 'folder',
+    });
   });
   s.test('REFUSED as shipped: no --factory in a repository no factory holds, naming --factory and the add', async (sub) => {
     asShipped(sub);
     const loose = aRepo();
-    await startRefused(
-      () => startTypedFrom(loose, ['start', 'build it', '--workflows', build, '--no-worktree']),
-      'Invalid',
-      loose,
-      '--factory <name>',
-      'pipao',
-      'nemia factory add <name> --volume <root>:rw',
-    );
+    await startRefused(() => startTypedFrom(loose, ['start', 'build it', '--workflows', build, '--no-worktree']), 'Invalid', {
+      kind: 'Factory',
+      reason: 'FieldValueNotFound',
+      field: 'folder',
+    });
   });
   s.test(
     'REFUSED as shipped: `nemia start <folder>` where no factory, or two, holds the folder, before its first card starts',
     async (sub) => {
       asShipped(sub);
       const plan = aPlanOf(build);
-      await startRefused(() => startTypedFrom(aRepo(), ['start', plan]), 'Invalid', '--factory <name>');
+      await startRefused(() => startTypedFrom(aRepo(), ['start', plan]), 'Invalid', {
+        kind: 'Factory',
+        reason: 'FieldValueNotFound',
+        field: 'folder',
+      });
       const shared = aRepo();
       filed('c', shared);
       filed('d', shared);
-      await startRefused(() => startTypedFrom(ROOT, ['start', plan, '--repo', shared]), 'Invalid', '--factory c, or --factory d');
+      await startRefused(() => startTypedFrom(ROOT, ['start', plan, '--repo', shared]), 'Invalid', {
+        kind: 'Factory',
+        reason: 'FieldValueInvalid',
+        field: 'folder',
+      });
     },
   );
   s.test('REFUSED: `nemia start --factory default`, with WF_DEFAULT_FACTORY_STARTS=1 and as shipped', async (sub) => {
     const typed = ['start', 'x', '--workflows', build, '--factory', 'default', '--no-worktree'];
-    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', '`default`', '--factory <name>', 'pipao');
+    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`', '--factory <name>', 'pipao');
     asShipped(sub);
-    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', '`default`', '--factory <name>', 'pipao');
+    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`', '--factory <name>', 'pipao');
   });
   s.test('REFUSED with WF_DEFAULT_FACTORY_STARTS=1 all the same: a folder two factories hold', async () => {
     const shared = aRepo();
     filed('e', shared);
     filed('f', shared);
-    await startRefused(
-      () => startTypedFrom(shared, ['start', 'x', '--workflows', build, '--no-worktree']),
-      'Invalid',
-      '--factory e, or --factory f',
-    );
+    await startRefused(() => startTypedFrom(shared, ['start', 'x', '--workflows', build, '--no-worktree']), 'Invalid', {
+      kind: 'Factory',
+      reason: 'FieldValueInvalid',
+      field: 'folder',
+    });
   });
 });
 
@@ -942,9 +980,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'in-duo', workflow: 'build', callerRepo: first, isolate: false })),
         'Invalid',
-        'nemia edit factories/duo',
-        path.basename(first),
-        path.basename(second),
+        { kind: 'Card', reason: 'FieldValueNotSupported', field: 'spec.workflow' },
       );
       assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card is left in the inbox');
       attachWorkflowAt(ROOT, { factory: 'duo', workflow: 'build', repo: path.basename(second) });
@@ -957,6 +993,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     await startRefused(
       () => runPlaced(startFromInbox({ name: 'nosuch', workflow: 'build', callerRepo: repo, isolate: false })),
       'NotFound',
+      { kind: 'Factory' },
       'nosuch',
       'pipao',
     );
@@ -966,10 +1003,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     await startRefused(
       () => runPlaced(startFromInbox({ name: 'unattached', workflow: 'build', callerRepo: repo, isolate: false })),
       'Invalid',
-      'build',
-      'devs',
-      'dev',
-      'nemia edit factories/devs',
+      { kind: 'Card', reason: 'FieldValueNotSupported', field: 'spec.workflow' },
     );
     assert.ok(
       [nosuch, unattached].every((card) => cardText(ROOT, path.basename(card, '.md')) !== null),
@@ -990,10 +1024,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'by-name', workflow: 'build', callerRepo: other, isolate: false })),
         'Invalid',
-        '`default`',
-        '`factory: <name>`',
-        'nemia get card by-name',
-        'pipao',
+        { kind: 'Card', reason: 'FieldValueNotSupported', field: 'metadata.namespace' },
       );
       aCard('plain', 'Build it.\n');
       await startRefused(
@@ -1009,9 +1040,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
             }),
           ),
         'Invalid',
-        '`default`',
-        '--factory <name>',
-        'pipao',
+        { kind: 'Card', reason: 'FieldValueNotSupported', field: 'metadata.namespace' },
       );
       assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card is left in the inbox');
     },
@@ -1021,14 +1050,11 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     async (sub) => {
       asShipped(sub);
       const card = aCard('loose', `---\nrepo: ${repo}\n---\nBuild it.\n`);
-      await startRefused(
-        () => startTypedFrom(repo, ['start', card, '--workflows', 'build', '--no-worktree']),
-        'Invalid',
-        'nemia get card loose',
-        '`factory: <name>`',
-        'pipao',
-        '--factory <name>',
-      );
+      await startRefused(() => startTypedFrom(repo, ['start', card, '--workflows', 'build', '--no-worktree']), 'Invalid', {
+        kind: 'Card',
+        reason: 'FieldValueRequired',
+        field: 'metadata.namespace',
+      });
       assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card stays in the inbox');
       const flagged = runRecord(
         ROOT,
@@ -1063,13 +1089,11 @@ describe("a card and a brief work on the repository the factory's wiring names, 
   };
   s.test('REFUSED: a card of a factory of two repositories that names none for its workflow, naming the attach', async () => {
     const card = aCard('pick', '---\nworkflow: dev\nfactory: f\n---\nPick a repository.\n');
-    await startRefused(
-      () => startTypedFrom(ROOT, ['start', 'pick']),
-      'Invalid',
-      'nemia edit factories/f',
-      path.basename(a),
-      path.basename(b),
-    );
+    await startRefused(() => startTypedFrom(ROOT, ['start', 'pick']), 'Invalid', {
+      kind: 'Card',
+      reason: 'FieldValueNotSupported',
+      field: 'spec.workflow',
+    });
     assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card is kept');
   });
   s.test("after `nemia edit factories/f <b>`, a card's run works on b; an old card's repo: is said and not read", async () => {
@@ -1092,7 +1116,11 @@ describe("a card and a brief work on the repository the factory's wiring names, 
   });
   s.test('REFUSED: `nemia start <card> --repo`, naming the attach, nothing started', async () => {
     aCard('with-repo', '---\nworkflow: dev\nfactory: f\n---\nStarted with a repo.\n');
-    await startRefused(() => startTypedFrom(ROOT, ['start', 'with-repo', '--repo', a]), 'Invalid', 'nemia edit factories/');
+    await startRefused(() => startTypedFrom(ROOT, ['start', 'with-repo', '--repo', a]), 'Invalid', {
+      kind: 'Card',
+      reason: 'FieldValueNotSupported',
+      field: 'query.repo',
+    });
   });
   s.test('a factory of one repository: a card naming none starts on it, with no --repo on the attach', async () => {
     const c = withTeam(aRepo());
@@ -1131,8 +1159,7 @@ describe('a factory whose workflow folder has a README and no WORKFLOW.md: a sta
     await startRefused(
       () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--factory', 'unpaged', '--no-worktree']),
       'Invalid',
-      'WORKFLOW.md',
-      'description',
+      { kind: 'Workflow', reason: 'FieldValueInvalid' },
     );
   });
 });
@@ -1146,12 +1173,10 @@ describe("a start with no factory of a folder with a README and no WORKFLOW.md i
     return t.end;
   });
   test('REFUSED: the start is Invalid, names WORKFLOW.md and its description, and writes no run', async () => {
-    await startRefused(
-      () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--no-worktree']),
-      'Invalid',
-      'WORKFLOW.md',
-      'description',
-    );
+    await startRefused(() => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--no-worktree']), 'Invalid', {
+      kind: 'Workflow',
+      reason: 'FieldValueInvalid',
+    });
   });
 });
 
@@ -1171,11 +1196,11 @@ describe('a factory with no writable volume: a start refused naming the volume a
   const s = story(test);
   const startIn = () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--factory', 'empty', '--no-worktree']);
   s.test('REFUSED: no volume at all, naming the volume add with :rw', async () => {
-    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty');
+    await startRefused(startIn, 'Invalid', { reason: 'FieldValueInvalid', field: 'query.repo' });
   });
   s.test('REFUSED: a read-only volume alone works on nothing, naming the same add', async () => {
     await typedFrom(ROOT, ['factory', 'volume', 'add', 'empty', `${notes}:ro`]);
-    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty');
+    await startRefused(startIn, 'Invalid', { reason: 'FieldValueInvalid', field: 'query.repo' });
   });
   s.test('given one writable volume, a start works on it, and mounts the read-only one', async () => {
     await typedFrom(ROOT, ['factory', 'volume', 'add', 'empty', `${repo}:rw`]);

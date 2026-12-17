@@ -50,6 +50,7 @@ const DENIED: Array<{ name: string; view: Parameters<typeof deniedCallsOf>[0]; c
     },
     calls: [push],
   },
+  { name: 'no view', view: undefined, calls: null },
 ];
 
 describe('`deniedCallsOf`: the calls a session was denied, measured only where each ended attempt says them', () => {

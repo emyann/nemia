@@ -370,7 +370,7 @@ const sendBackWriteSpec = spec<(read: SendBackRead) => SendBackAct>({
     sendsBackOnlyAConflict: {
       description:
         'Only a content conflict with the base is sent back to the implementer: a red ci, a pull request that is not the run’s own, an entry the merge queue removed and every other refusal stay a person’s',
-      condition: ({ input: [r], output }) => !r.conflict ? output === 'refuse' : true,
+      condition: ({ input: [r], output }) => (!r.conflict ? output === 'refuse' : true),
     },
     sendsBackAConflictTwiceAtMost: {
       description:

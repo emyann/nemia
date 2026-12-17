@@ -1,6 +1,7 @@
 /**
- * `nemia refresh --base`: send a loop's work back to merge its base branch, on the round it is on. It refuses before anything is written,
- * and writes a person's own file — never the run's record, which the tick owns. A verb, reaching the runtime through the client
+ * `nemia refresh --base`: send a loop's work back to merge its base branch, on the round it is on, as any caller its role allows may, a
+ * person or a program, and after the steps past the loop were filed: they run again after the merge. It refuses before anything is written,
+ * and writes the asker's own file — never the run's record, which the tick owns. A verb, reaching the runtime through the client
  * (`runtime-client.ts`): an Effect program that requires the engine as a service (`mergeRun`, over `EngineService`), run by a caller with
  * `runWith`, which the command table's `nemia refresh` calls given `--base`; what `nemia decide` offers (`mergeOffers`); and how the review
  * after a merge reads its own closeout (`closeoutsAfterMerge`).
@@ -20,7 +21,7 @@ import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRea
 import type { Verdict } from '../check/index.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
-import { mergeAsk, mergeOffer, type MergeAsk } from './merge.ts';
+import { mergeAsk, mergeOffer, stepWorking, type MergeAsk } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -53,6 +54,7 @@ function mergeReads(
 ) {
   return {
     standingOf: (step: StepSpec) => standing(step, run, phaseOf, closeoutOf, asked, steps, spendOf, verdictOf),
+    workingOf: (step: StepSpec) => stepWorking(run, step, phaseOf),
     goesRound: (looping: StepSpec) =>
       roundsDue(steps, run, phaseOf, closeoutOf, asked, [], spendOf, verdictOf).some((r) => r.step === looping.name),
   };

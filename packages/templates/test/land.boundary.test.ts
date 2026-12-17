@@ -342,13 +342,34 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
 
-test('with no remote, a conflict is taken back and written False, naming the path', () => {
+test('with no remote, a conflict is taken back and sent back to the implementer, naming the path', () => {
   const w = world('other');
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
   const landed = only(r);
-  assert.deepEqual([landed.status, landed.unblock], ['False', 'person']);
+  assert.deepEqual([landed.status, landed.reason, landed.unblock], ['Unknown', 'SentBack', null]);
   assert.ok(landed.message.includes('other.txt'), landed.message);
+  assert.deepEqual(r.asked.at(-1), ['refresh', 'r-1', '--base']);
+  assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
+  const again = pass([run(w, 'r-1', '00', { landed: { status: 'Unknown', reason: 'SentBack', message: landed.message } }, false)], [], {
+    github: false,
+    localCheck: 'true',
+  });
+  assert.deepEqual([again.written, again.asked], [[], []], 'a condition sent back is left alone until its try is moved behind');
+});
+
+test('with no remote, a run sent back twice already is refused its third conflict: False for a person, naming the path and the merges asked', () => {
+  const w = world('other');
+  const before = gitIn(w.repo, 'rev-parse', 'main').trim();
+  const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true', merges: 2 });
+  const landed = only(r);
+  assert.deepEqual([landed.status, landed.unblock], ['False', 'person']);
+  assert.ok(landed.message.includes('other.txt') && landed.message.includes('nemia refresh r-1 --base'), landed.message);
+  assert.deepEqual(
+    r.asked.map((a) => a[0]),
+    ['step'],
+    'the merges asked are read, and none is asked',
+  );
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
 
@@ -392,4 +413,80 @@ test('a run whose land step has not reached the condition is left alone, and a p
   assert.equal(unread.code, 0, 'a pass that cannot read the runs does not stop the program');
   assert.ok(unread.err.includes('nemia land:'), unread.err);
   assert.deepEqual(unread.written, []);
+});
+
+/** A pull request of `id` open at its branch's tip, as GitHub lists it, mergeable. */
+const openRules = (w: World, ...ids: string[]) => [
+  BASE_RULE,
+  ...VIEWS,
+  { when: 'pr list', out: JSON.stringify(ids.map((id, i) => listed(id, tipOf(w, id), 'MERGEABLE', { number: 7 + i }))) },
+];
+
+test('a conflict outside the derived paths at the turn is sent back to the implementer: the merge asked, the turn Unknown, nothing more until its try is moved behind', () => {
+  const w = world('other');
+  const rules = openRules(w, 'r-1');
+  const r = pass([run(w, 'r-1', '00')], rules, REFRESH);
+  const turn = only(r);
+  assert.deepEqual([turn.name, turn.status, turn.reason, turn.unblock], ['turn', 'Unknown', 'SentBack', null]);
+  assert.ok(turn.message.includes('other.txt'), turn.message);
+  assert.deepEqual(r.asked.at(-1), ['refresh', 'r-1', '--base']);
+  assert.equal(tipOf(w, 'r-1'), w.runs['r-1'].tip, 'nothing is pushed');
+
+  const sent = { turn: { status: 'Unknown' as const, reason: 'SentBack', message: turn.message } };
+  const again = pass([run(w, 'r-1', '00', sent)], rules, REFRESH);
+  assert.deepEqual([again.written, again.asked], [[], []], 'a turn sent back is not read again, nor the merge asked twice');
+});
+
+test('a run sent back twice already waits on a person at its third conflict: False, saying how many merges were asked', () => {
+  const w = world('other');
+  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, merges: 2 });
+  const turn = only(r);
+  assert.deepEqual([turn.status, turn.reason, turn.unblock], ['False', 'RefreshRefused', 'person']);
+  assert.ok(
+    turn.message.includes('other.txt') && turn.message.includes('2 merges') && turn.message.includes('nemia refresh r-1 --base'),
+    turn.message,
+  );
+  assert.deepEqual(
+    r.asked.map((a) => a[0]),
+    ['step'],
+  );
+});
+
+test('a merge the verb refuses is a person’s: False, with its words', () => {
+  const w = world('other');
+  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, refused: 'it merges cleanly' });
+  const turn = only(r);
+  assert.deepEqual([turn.status, turn.unblock], ['False', 'person']);
+  assert.ok(turn.message.includes('it merges cleanly'), turn.message);
+});
+
+test('a base that moved past the head after the turn, in a file the work changed too, is sent back at landed, and the slot is free for the next run', () => {
+  const w = world('other', ['r-1', 'r-2']);
+  const rules = openRules(w, 'r-1', 'r-2');
+  const r = pass([run(w, 'r-1', '00', TURNED), run(w, 'r-2', '05')], rules, REFRESH);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((it) => [it.run, it.name, it.status, it.reason]),
+    [
+      ['r-1', 'landed', 'Unknown', 'SentBack'],
+      ['r-2', 'turn', 'Unknown', 'SentBack'],
+    ],
+    'r-2 is not made to wait behind r-1: its own turn is read, its conflict sent back too',
+  );
+  assert.deepEqual(
+    r.asked.filter((a) => a[0] === 'refresh').map((a) => a[1]),
+    ['r-1', 'r-2'],
+  );
+});
+
+test('a landed served Unknown, sent back, holds no slot', () => {
+  const w = world('held', ['r-1', 'r-2']);
+  const rules = openRules(w, 'r-1', 'r-2');
+  const sent = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'SentBack', message: 'sent back' } };
+  const r = pass([run(w, 'r-1', '00', sent), run(w, 'r-2', '05')], rules, REFRESH);
+  assert.deepEqual(
+    r.written.map((it) => [it.run, it.name, it.status]),
+    [['r-2', 'turn', 'True']],
+    r.err,
+  );
 });

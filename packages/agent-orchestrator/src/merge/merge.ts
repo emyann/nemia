@@ -1,17 +1,22 @@
 /**
- * A person's merge of the base branch into a loop's work (`nemia refresh --base`): the merge due now (`mergeDue`), what the verb asks or
- * refuses (`mergeAsk`), what it waits on (`mergeWaits`), and its words (`mergeNote`, `mergeDueNote`, `mergeAskedLine`, the offer
- * `mergeOffer`) — in the briefs too, the target's (`mergeSection`) and the looping step's (`mergeReviewSection`). Pure.
+ * A merge of the base branch into a loop's work (`nemia refresh --base`), asked by whoever its role allows: the merge due now (`mergeDue`),
+ * what the verb asks or refuses (`mergeAsk`), what it waits on (`mergeWaits`), and its words (`mergeNote`, `mergeDueNote`,
+ * `mergeAskedLine`, the offer `mergeOffer`) — in the briefs too, the target's (`mergeSection`) and the looping step's
+ * (`mergeReviewSection`). Pure.
  *
- * A merge files the loop again on the round it is on: its target merges the base at the commit a person's trial merge read, keeps both
+ * A merge files the loop again on the round it is on: its target merges the base at the commit the trial merge read, keeps both
  * meanings and runs its check, and the steps after it in the loop read the merge. No round is spent (`roundIn`), so a loop out of rounds
- * can still take one.
+ * can still take one. A step past the loop that was filed on the work runs again after it (`followerHold`): only one still at work holds
+ * the merge off, until it ends.
  */
 import { outputFields, type StepSpec } from '../step/step.ts';
-import { dataBlock, isRepositoryRun, tryOf, type Run, type StepStatus } from '../record/record.ts';
+import { dataBlock, isRepositoryRun, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
 import { loopSpan } from '../workflow/index.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
+import { waitFiled, isWaitNode } from '../wait-node/index.ts';
+import type { FollowerHold } from '../../contracts/merge-follower.contract.ts';
 import { capOf, loopOf, roundOf, roundWord, tryCommand, type MergeOf, type Round, type RoundAsk } from '../status/status.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
 import { sayFilled, type PlaceSay } from '../place/place.ts';
@@ -22,22 +27,24 @@ import { sayFilled, type PlaceSay } from '../place/place.ts';
 export type MergeReads = {
   standingOf: (step: StepSpec) => { status: StepStatus; own: StepStatus };
   goesRound: (looping: StepSpec) => boolean;
+  /** Whether a step's filed task, or its check, is still at work (`stepWorking`). */
+  workingOf: (step: StepSpec) => boolean;
 };
 
 /**
  * A trial merge of a branch onto the base branch, as `mergeWordOf` reads the place's (`trialMerges`): clean, conflicted, or not known,
  * with git's words.
  */
-type Trial = { clean: boolean } | { error: string };
+type Trial = { clean: true } | { clean: false; conflicts: readonly string[] } | { error: string };
 
 /** A trial merge of a branch onto the base branch, and the commit the base branch was at as the place tried it: null where it read none. */
 export type Tried = { readonly trial: Trial; readonly base: string | null };
 
-/** A person's merge ask, whole: the looping step and the round it is on, when, and what merges (`MergeOf`). */
+/** A merge ask, whole: the looping step and the round it is on, when, and what merges (`MergeOf`). */
 export type MergeAsk = RoundAsk & { merge: MergeOf };
 
 /**
- * The merge a person asked of a loop and the run has not filed: an ask naming the target's next try.
+ * The merge asked of a loop and the run has not filed: an ask naming the target's next try.
  * @param run The run's record, whose tries of the target are counted.
  * @param looping The looping step whose loop the merge was asked of.
  * @param asks The asks written on the run.
@@ -76,19 +83,64 @@ export function mergeWaits(run: Run, looping: StepSpec, asks: readonly RoundAsk[
 const loopDone = (status: StepStatus) => satisfiesAfter(status) || stepMeaningOf(status).outOfRounds;
 
 /**
- * The merge due now of `looping`'s loop, if any: a person's ask naming its target's next try, once the loop's round is over and nothing
- * waiting on it is filed, since a merge would file the work again under a step that runs on it. The round is the one the loop is on,
+ * What a merge does to a step past the loop, from what is read of it: nothing of it filed leaves it alone, a filed step at work holds the
+ * merge off, and every other filed step, a wait node among them, is moved behind and runs again after the merge.
+ * @param r What is read of the step.
+ */
+export const followerHold: FollowerHold = (r) => (!r.filed ? 'untouched' : r.working && !r.waitNode ? 'holds' : 'moved');
+
+/**
+ * Whether a step's task, or its check, is still at work: a session or a command that has not ended.
+ * @param run The run's record.
+ * @param step The step read.
+ * @param phaseOf The phase of a task, by its id.
+ */
+export const stepWorking = (run: Run, step: StepSpec, phaseOf: (taskId: string) => TaskPhase) => {
+  const record = run.steps[step.name];
+  return [record?.taskId, record?.check?.taskId].some((id) => id && ['pending', 'running'].includes(phaseOf(id)));
+};
+
+/**
+ * What a merge does to each step past `looping`'s loop, directly or through another: those outside the loop's own span, in the
+ * workflow's order, each with its `followerHold`.
+ * @param steps The workflow's steps.
+ * @param run The run's record.
+ * @param looping The looping step whose loop is merged.
+ * @param working Whether a step's filed task is at work.
+ */
+export function followersOf(steps: readonly StepSpec[], run: Run, looping: StepSpec, working: (step: StepSpec) => boolean) {
+  const inside = new Set(loopSpan(steps, looping));
+  const later = downstreamOf(steps, looping.name);
+  return steps
+    .filter((s) => later.has(s.name) && !inside.has(s.name))
+    .map((step) => ({
+      step,
+      act: followerHold({ waitNode: isWaitNode(step), filed: waitFiled(step, run.steps[step.name]), working: working(step) }),
+    }));
+}
+
+/**
+ * The merge due now of `looping`'s loop, if any: an ask naming its target's next try, once the loop's round is over and no step past it
+ * is at work, since a step filed on the work is moved behind and runs again after the merge. The round is the one the loop is on,
  * which the merge does not spend.
  * @param steps The workflow's steps.
  * @param run The run's record.
  * @param looping The looping step whose loop is asked of.
  * @param status The looping step's standing, which says whether its round is over.
  * @param asks The asks written on the run.
+ * @param working Whether a step's filed task is at work (`stepWorking`): one past the loop holds the merge off.
  */
-export function mergeDue(steps: readonly StepSpec[], run: Run, looping: StepSpec, status: StepStatus, asks: readonly RoundAsk[]) {
+export function mergeDue(
+  steps: readonly StepSpec[],
+  run: Run,
+  looping: StepSpec,
+  status: StepStatus,
+  asks: readonly RoundAsk[],
+  working: (step: StepSpec) => boolean,
+) {
   const merge = mergePending(run, looping, asks)?.merge;
-  const filed = steps.some((s) => s.after.includes(looping.name) && run.steps[s.name]?.taskId);
-  if (!merge || !loopDone(status) || filed) return undefined;
+  const held = followersOf(steps, run, looping, working).some((f) => f.act === 'holds');
+  if (!merge || !loopDone(status) || held) return undefined;
   return { step: looping.name, target: merge.target, round: roundOf(run, looping.name), by: 'merge', merge } satisfies Round | undefined;
 }
 
@@ -194,7 +246,7 @@ export function mergeAsk(
   if (!base) return no(`git cannot read ${run.branch} in ${run.repo}. Check the repository, then: nemia refresh ${run.id} --base.`);
   if (trial.clean)
     return no(`${branch} merges cleanly onto ${run.branch}: nothing to merge — see where the run stands: nemia decide ${run.id}.`);
-  const merge = { target: into, try: tryOf(run, into) + 1, onto: run.branch, sha: base };
+  const merge = { target: into, try: tryOf(run, into) + 1, onto: run.branch, sha: base, conflicts: trial.conflicts };
   return { ask: { step: looping.name, round: roundOf(run, looping.name), at, merge } };
 }
 
@@ -253,11 +305,11 @@ function loopRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, re
   return `round ${now} of ${looping.name}'s loop is ${status}, so its work is not ready to merge. Wait for it: nemia get runs ${run.id}.`;
 }
 
-/** Why a step waiting on the loop holds a merge off: it is filed, so a merge would file the work again under a step that ran on it. */
+/** Why a step past the loop holds a merge off: it is at work, so a merge would move it behind while it runs. */
 function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, reads: MergeReads) {
-  const going = steps.find((s) => s.after.includes(looping.name) && run.steps[s.name]?.taskId);
+  const going = followersOf(steps, run, looping, reads.workingOf).find((f) => f.act === 'holds')?.step;
   if (!going) return undefined;
-  return `${going.name} waits on ${looping.name} and is ${reads.standingOf(going).status}, so a merge would file the work again under a step that ran on it. See where the run stands: nemia decide ${run.id}.`;
+  return `${going.name} waits on ${looping.name} and is ${reads.standingOf(going).status}, so a merge would move it behind while it runs. Wait for it to end, then: nemia refresh ${run.id} ${looping.name} --base.`;
 }
 
 /**
@@ -265,14 +317,14 @@ function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec
  * that the check runs and nothing else changes, and that no round is spent and no finding is owed an answer.
  *
  * @param step The loop's target, filed by the merge.
- * @param merge The base branch, the commit of it the person's trial merge read, and
+ * @param merge The base branch, the commit of it the trial merge read, and the files that conflict.
  * @param loop The looping step, which reads the merge once the target signs off.
  * @param steps The workflow's steps, which say the steps between the target and the looping step.
  * @param say The run's place's words for a merge (`PlaceSay`). Absent, and the step is given no command.
  */
 export function mergeSection(
   step: StepSpec,
-  merge: { onto: string; sha: string },
+  merge: { onto: string; sha: string; conflicts?: readonly string[] },
   loop: string,
   steps: readonly StepSpec[],
   say?: PlaceSay,
@@ -284,6 +336,7 @@ export function mergeSection(
     `## Merge ${merge.onto}`,
     '',
     ...textualMerge(merge, say),
+    ...(merge.conflicts?.length ? ['The trial merge conflicts in:', '', ...merge.conflicts.map((file) => `- ${file}`), ''] : []),
     `- Run the check${step.check ? ` (\`${step.check}\`)` : ''}, and fix what the merge broke — nothing else. Commit the merge.`,
     '- This is no review round: there are no findings to answer, and your `replies` are an empty list.',
     '',
@@ -299,8 +352,8 @@ const mergeCommand = (lead: string, sha: string, template: string | undefined) =
 
 /** How a merge that conflicts as text is made: at the commit the trial merge read, both meanings kept in each conflict. */
 const textualMerge = (merge: { onto: string; sha: string }, say?: PlaceSay) => [
-  `A person asked for this (\`nemia refresh --base\`): the work no longer merges cleanly onto \`${merge.onto}\`, which moved since. Merge it in,`,
-  ...mergeCommand(`at the commit their trial merge read${say ? '' : `, \`${merge.sha}\``}`, merge.sha, say?.merge),
+  `This merge was asked (\`nemia refresh --base\`): the work no longer merges cleanly onto \`${merge.onto}\`, which moved since. Merge it in,`,
+  ...mergeCommand(`at the commit the trial merge read${say ? '' : `, \`${merge.sha}\``}`, merge.sha, say?.merge),
   `- In each conflict, keep both meanings: what this change does, and what \`${merge.onto}\` changed. Where both cannot hold, sign off`,
   '  blocked and name the choice in `needs`.',
 ];
@@ -337,8 +390,8 @@ export function mergeReviewSection(step: StepSpec, run: Run, closeoutOf: (step: 
     '',
     `## A merge of ${onto}, ${roundWord(round, cap)}`,
     '',
-    `This step closes a loop (\`loop: ${target}\`), and this is no new round: ${target} merged \`${onto}\` into the change, on a person's`,
-    `word (\`nemia refresh --base\`), at ${run.baseRef ? `\`${run.baseRef}\`` : 'the commit their trial merge read'}. Read the merge, not the change again:`,
+    `This step closes a loop (\`loop: ${target}\`), and this is no new round: ${target} merged \`${onto}\` into the change, on an ask`,
+    `(\`nemia refresh --base\`), at ${run.baseRef ? `\`${run.baseRef}\`` : 'the commit the trial merge read'}. Read the merge, not the change again:`,
     '',
     ...mergeRead(onto, say),
     '- If both meanings are kept and the check still passes, sign off as you did before the merge, with the same `again`.',

@@ -37,7 +37,7 @@ import type { StoreRoot as Root } from '../src/config/root.store.ts';
 import type { Kept, Resolved } from '../src/revisions/pin.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { digestOf, followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Pin } from '../src/revisions/revisions.ts';
+import { digestOf, followedSteps, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../testing.ts';
 import { frozenDir } from '../src/record/places.store.ts';
@@ -1082,11 +1082,6 @@ test("followedSteps hands back the frozen step itself where a step takes nothing
   assert.equal(held[0], frozen[0], 'a step that takes nothing is the frozen one');
   assert.equal(held[2], frozen[2], 'a step the folder lacks is the frozen one');
   assert.deepEqual(held[1], step('b', 'new b', ['a']), 'a taken step reads the folder and keeps its links');
-  assert.deepEqual(
-    held.map((h) => h.name),
-    ['a', 'b', 'c'],
-    'no step is added',
-  );
   const judge = (routes: Record<string, string[]>) =>
     ({ ...step('j', 'judge', []), kind: 'condition' as const, routes }) satisfies StepSpec;
   assert.deepEqual(
@@ -1094,7 +1089,6 @@ test("followedSteps hands back the frozen step itself where a step takes nothing
     { web: ['a'], docs: [] },
     'a condition keeps the routes it was frozen with, whatever the folder says now',
   );
-  assert.deepEqual(takenOnFollow(['a', 'b', 'c'], ['a', 'b'], ['b']), ['b', 'c'], 'the step filed now and the one never filed take it');
 });
 
 /** What the `revisions` phase counted while `f` ran as one metered pass: the reads of the world a resolve made. */

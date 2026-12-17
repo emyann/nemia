@@ -45,7 +45,7 @@ Every file starts with `kind`, which says what the file is: `step` (a session wi
 - `agent` names who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/agents/)).
 - `check` is a command that measures the work.
 - `gate` makes a person approve before anything after the step starts.
-- `loop` and `rounds` send the work back for another round.
+- `loop` and `rounds` send the work back for another round. A looping step that `produces:` something hands it to the step it runs again, and the run graph draws it on the loop edge.
 - `budget` caps what all of the step's tries may cost together.
 - `routes`, on a condition, maps each answer to the node or nodes it starts, or to `end` to end the run: `routes: { web: build-web, docs: end }`. A node a route starts waits on the condition without saying so.
 - `workspace` sets which folder the step works in: by default, a worktree of the run's own, or else the repository's checkout.

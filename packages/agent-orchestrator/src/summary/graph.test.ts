@@ -140,6 +140,16 @@ test("a run's graph: the judged steps' edges, and a root for each step the run s
   );
 });
 
+test('a looping step that produces a handoff draws it on its loop edge as the `thing` a round gives the step it runs again', () => {
+  assert.deepEqual(
+    inputGraphOf([
+      { name: 'implement', kind: 'step' as const, after: [] },
+      { name: 'review', kind: 'step' as const, after: ['implement'], produces: 'findings', loop: 'implement', rounds: 3 },
+    ]).edges.at(-1),
+    { from: 'review', to: 'implement', kind: 'loop', rounds: 3, thing: 'findings' },
+  );
+});
+
 describe('a `consumes` edge per handoff a step consumes, drawn after its `after` edges and before its `loop` edge', () => {
   test('a step consuming what a step it waits on produces draws one `consumes` edge beside its `after` edge', () => {
     assert.deepEqual(

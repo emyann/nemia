@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "pullRequest": {
+      "type": ["string", "null"],
+      "description": "The address of the pull request this round's change is judged on, the one named in your artifacts; null where the factory has no remote."
+    }
+  },
+  "required": ["pullRequest"],
+  "additionalProperties": false
+}

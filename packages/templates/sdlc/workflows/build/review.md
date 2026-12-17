@@ -1,7 +1,7 @@
 ---
 kind: step
-after: implement
-consumes: spec
+consumes: [spec, change]
+produces: findings
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 24
@@ -29,7 +29,7 @@ condition `${{ settings.ciCheck }}`, which the factory's `ci-watch` program writ
 repository's suite on the commit implement pushed, and the check `push` proved that commit is the one it judged. Your brief hands you
 the checks' words, that verdict among them; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
-**Read the pull request and its checks**, read-only, by the address implement named in its `artifacts` as a value: `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
+**Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
 the commit you are reviewing. You open, edit, merge and close none: those are refused you, and a person's.
 
 Run the repository's checks yourself where a finding needs a run to stand on, each bare and one command per call, as its settings

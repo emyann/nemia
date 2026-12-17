@@ -2,6 +2,7 @@
 kind: step
 place: git
 consumes: [intent]
+produces: change
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k
 memoryRequest: ${{ settings.implementMemoryRequest }}
@@ -36,7 +37,7 @@ proves it, a few paragraphs, amended as the rounds go. Then, through the server 
 2. where none is open, `create_pull_request` with `owner`, `repo`, `head`, `base`, a `title` (the card's line) and the `body`, never `draft`;
 3. where one is open, `update_pull_request` with `owner`, `repo`, `pullNumber`, the `title` and the `body`.
 
-Name its address in your `artifacts` as a value, `{"name": "pull request", "value": "<the url>"}`. You label nothing: your check sets the
+Name its address in your `artifacts` as a value, `{"name": "pull request", "value": "<the url>"}`, and in your closeout's `pullRequest`, which review is handed. You label nothing: your check sets the
 labels the factory's rules give the run's labels (`${{ settings.pullRequestLabels }}`), each round, and refuses a draft, another base,
 two open pull requests, or a head that is not your commit, however the pull request was opened.
 
@@ -70,7 +71,7 @@ GitHub calls unmergeable, a `${{ settings.ciCheck }}` no longer green — and no
 
 ${{ else }}
 
-This factory has no remote: nothing is pushed and no pull request is opened, and you open none.
+This factory has no remote: nothing is pushed and no pull request is opened, and you open none; your closeout's `pullRequest` is null.
 
 **The local check is the only judge.** The check measures the change, proves the probes and the parts, then runs the repository's local check
 (`${{ settings.localCheck }}`) on this round's tree, from the workspace's root: it runs `change.ts size`, `probe.ts`, `parts.ts`,

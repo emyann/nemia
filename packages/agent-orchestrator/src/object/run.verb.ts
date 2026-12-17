@@ -18,6 +18,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
+import { consumedOf } from '../workflow/index.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
@@ -82,7 +83,7 @@ export const tryShort = (t: StepTry) => ({
 const specStepOf = (s: StepSpec) => ({
   name: s.name,
   after: [...s.after],
-  consumes: [...(s.consumes ?? [])],
+  consumes: consumedOf(s),
   produces: s.produces ?? null,
   loop: s.loop ?? null,
   rounds: s.rounds ?? null,

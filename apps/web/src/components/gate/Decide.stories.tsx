@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Chips, UnloadedSkills } from './Decide';
+import { Chips, Commands, UnloadedSkills } from './Decide';
 
 /**
  * What Decide marks on a branch's files, a story a state: the files the next agent reads as instructions, each the kit's outlined `Tag`
@@ -65,3 +65,34 @@ export const BriefNamesAnUnloadedSkill: StoryObj = {
     await expect(line?.textContent).toContain('tsverify');
   },
 };
+
+/** The Commands section with no command, at `width`, by whether the run is still in flight. */
+const noCommands = (moving: boolean, width: number) => (
+  <div style={{ width, padding: 16 }}>
+    <Commands commands={[]} moving={moving} />
+  </div>
+);
+
+/** What a finished run's Commands say: that nothing is left to decide, never that it is still moving. */
+const saysFinished = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await expect(within(canvasElement).getByText('Nothing left to decide.')).toBeVisible();
+  await expect(within(canvasElement).queryByText(/still moving/)).toBeNull();
+};
+
+/** What a run in flight's Commands say: none yet, as it is still moving. */
+const saysMoving = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await expect(within(canvasElement).getByText('None yet: the run is still moving.')).toBeVisible();
+  await expect(canvasElement.querySelectorAll('[data-no-commands="finished"]').length).toBe(0);
+};
+
+/** A run still in flight with no command yet, in a narrow column: it says some may come. */
+export const NoCommandsInFlightNarrow: StoryObj = { render: () => noCommands(true, 360), play: saysMoving };
+
+/** The same, wide. */
+export const NoCommandsInFlightWide: StoryObj = { render: () => noCommands(true, 960), play: saysMoving };
+
+/** A finished run with no command, in a narrow column: nothing is left to decide. */
+export const NoCommandsFinishedNarrow: StoryObj = { render: () => noCommands(false, 360), play: saysFinished };
+
+/** The same, wide. */
+export const NoCommandsFinishedWide: StoryObj = { render: () => noCommands(false, 960), play: saysFinished };

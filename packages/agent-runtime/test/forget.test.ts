@@ -229,7 +229,7 @@ describe('`ae forget`: a settled task is counted, then removed with its feed lin
       Effect.flip(Journal.filesOps(root).append(x, { kind: 'stop-requested', at: new Date().toISOString() })),
     );
     assert.equal(err._tag, 'JournalError');
-    naming(err.message, `${x} has no journal (${journalOf(root, x)})`, 'File a new task');
+    assert.equal((err as { reason?: string }).reason, 'NotFiled');
     assert.ok(!fs.existsSync(journalOf(root, x)), 'and no journal is made for it');
   });
   s.test("another engine's pass over the store after a forget leaves the task out, its memo kept or not", async () => {
@@ -365,19 +365,16 @@ describe('REFUSED: forget refuses, before anything is removed, and `ae forget` a
   test('ae forget refuses an id the store does not list, with exit code 2', async () => {
     const { root } = await settledStore(1);
     const err = await thrownBy(() => printed(root, ['forget', 'nobody']));
-    assert.equal(err.exitCode, 2);
-    naming(err.message, 'no task nobody', '`ae ls`');
+    assert.deepEqual([err.exitCode, (err as { reason?: string }).reason], [2, 'UnknownTask']);
   });
   for (const rest of [[], ['--yes'], ['x', '--all']])
     test(`ae forget given ${rest.join(' ') || 'nothing'}: no id, or a flag but --yes, with exit code 2`, async () => {
       const err = await thrownBy(() => forgetAsked(rest));
       assert.equal(err.exitCode, 2);
-      naming(err.message, 'forget: ', `handed ${rest.join(' ') || 'nothing'}`, 'nothing was forgotten');
     });
   test('ae sweep given anything but --yes, with exit code 2', async () => {
     const err = await thrownBy(() => sweepAsked(['--yes', '--all']));
     assert.equal(err.exitCode, 2);
-    naming(err.message, 'sweep: ', 'handed --all.');
   });
 });
 

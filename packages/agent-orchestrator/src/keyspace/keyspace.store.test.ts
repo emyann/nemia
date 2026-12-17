@@ -438,7 +438,7 @@ describe("Kine's end", () => {
     const again = Scope.makeUnsafe();
     const causes = await refusedWith(keyspaceIn(file, again));
     await Effect.runPromise(Scope.close(again, Exit.void));
-    assert.deepEqual(causes, [{ reason: 'FieldValueInvalid', field: 'kine' }]);
+    assert.deepEqual(causes, [{ reason: 'FieldValueInvalid', field: 'legacy_records' }]);
     assert.deepEqual(raw(file, 'SELECT id, name FROM kine'), before);
     assert.deepEqual(raw(file, 'SELECT MAX(migration_id) AS id FROM effect_sql_migrations'), [{ id: BASELINE }]);
     assert.ok(tablesOf(file).includes('kine'));

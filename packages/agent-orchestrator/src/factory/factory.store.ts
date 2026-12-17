@@ -704,9 +704,20 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
 function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const notDone = 'Nothing was scheduled.';
   const fires = firesOf(opts, Date.now());
-  if ('error' in fires) return `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`;
+  if ('error' in fires) {
+    const zoneAtFault = opts.tz !== undefined && !('error' in firesOf({ ...opts, tz: undefined }, Date.now()));
+    return {
+      reason: 'FieldValueInvalid',
+      field: zoneAtFault ? 'tz' : 'cron',
+      message: `--cron ${JSON.stringify(opts.cron)}${opts.tz ? ` --tz ${opts.tz}` : ''}: ${fires.error}. ${notDone}`,
+    } as const;
+  }
   if (!opts.brief.trim())
-    return `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`;
+    return {
+      reason: 'FieldValueRequired',
+      field: 'brief',
+      message: `A scheduled run is asked what --brief says, and it is empty: give the brief its runs start with. ${notDone}`,
+    } as const;
   const wired = wiredRepo(factory, opts.workflow);
   const repoNow = factory.schedules[opts.workflow]?.repo;
   const refused = scheduleRepoRefusal({
@@ -715,12 +726,16 @@ function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: strin
     wired: 'repo' in wired || wired.refused === 'none',
   });
   if (refused === null) return undefined;
-  return scheduleRepoRefusalWords(
-    factory,
-    opts.workflow,
-    refused,
-    'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
-  );
+  return {
+    reason: 'FieldValueNotSupported',
+    field: 'repo',
+    message: scheduleRepoRefusalWords(
+      factory,
+      opts.workflow,
+      refused,
+      'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
+    ),
+  } as const;
 }
 
 /**
@@ -743,7 +758,12 @@ export const scheduleOf = (opts: { cron: string; brief: string; repo?: string; t
  */
 export function scheduleRefused(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const bad = scheduleRefusal(factory, opts);
-  return bad === undefined ? undefined : new Invalid({ message: bad, details: { kind: 'Schedule', name: opts.workflow } });
+  return bad === undefined
+    ? undefined
+    : new Invalid({
+        message: bad.message,
+        details: { kind: 'Schedule', name: opts.workflow, causes: [{ reason: bad.reason, field: bad.field }] },
+      });
 }
 
 /** What the move of a store's factory files did: each file it moved, and each it left as it was, with why. */

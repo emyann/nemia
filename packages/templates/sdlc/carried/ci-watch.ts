@@ -18,9 +18,11 @@
  * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives <paths>
  * [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's workspace,
  * derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head: a conflict
- * only in those files costs the try nothing, and one outside them is written `False` as before. On the land step, which has no workspace,
- * a conflicting pull request is sent back instead (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`,
- * twice at most for a run, then `False` for a person. `--once` runs one pass and ends.
+ * only in those files costs the try nothing, and one outside them is written `False` as before. On the land step, a wait node with no
+ * branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the pull
+ * request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends it
+ * (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, then `False` for a
+ * person, saying how many merges were asked. `--once` runs one pass and ends.
  *
  * **Level-triggered**: nothing is carried between passes. A condition already True or False for the try is left alone; a write equal to
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a
@@ -35,10 +37,10 @@
  * workflow is written `True` within one pass, saying the local check judged it.
  *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
- * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a workspace; `person` where no
- * try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice first), a merge
- * left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base; `recheck`
- * where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
+ * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a branch of its own; `person`
+ * where no try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice
+ * first), a merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the
+ * base; `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.
@@ -131,10 +133,16 @@ type Written =
   | { status: 'False'; message: string; unblock: Unblock; reason?: string };
 
 /**
- * Who unblocks a False that is the change's own on `step`: its session, tried again, where it has a workspace; a person where it has none
- * (the land step, a wait node no try mends).
+ * Whether `step` is a wait node, the land step: no session works it, so it has no branch of its own, and the api serves it the
+ * repository's checkout as its workspace, or none.
  */
-const ownsOf = (step: ServedStep) => (step.workspace === null ? ('person' as const) : ('retry' as const)) satisfies Unblock;
+const waitNode = (step: ServedStep) => step.workspace === null || step.branch === null;
+
+/**
+ * Who unblocks a False that is the change's own on `step`: its session, tried again, where it has one; a person on a wait node (the
+ * land step), which no try mends.
+ */
+const ownsOf = (step: ServedStep) => (waitNode(step) ? ('person' as const) : ('retry' as const)) satisfies Unblock;
 
 /** How many seconds a run GitHub queued at a head waits, never started, before it is dispatched; `WF_CI_STUCK_SECONDS` sets it. */
 const STUCK_SECONDS = 900;
@@ -534,7 +542,8 @@ const conflictSaid = (pr: Pr, check: string) =>
 /**
  * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
  * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
- * the refresh refuses. A fetch that fails is an unread, said on stderr.
+ * the refresh refuses, but on the land step a path left unmerged, which is sent back to the implementer (\`sentBack\`), as \`land.ts\`
+ * sends it. A fetch that fails is an unread, said on stderr.
  */
 function refreshed(a: Asked, pr: Pr, given: Given) {
   const cwd = a.step.workspace ?? a.cwd;
@@ -569,6 +578,10 @@ function refreshed(a: Asked, pr: Pr, given: Given) {
       };
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
+      if (err instanceof Unmerged && waitNode(a.step)) {
+        forwarded(a.repo, pr.baseRefName);
+        return sentBack(a.id, a.step.name, err.files, { message: err.message, reason: 'RefreshRefused' });
+      }
       return { status: 'False' as const, message: err.message, unblock: err instanceof Unmerged ? ownsOf(a.step) : ('person' as const) };
     }
   } finally {
@@ -608,7 +621,7 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   if (first === 'nothing') return undefined;
   if (first === 'refresh') return refreshed(a, pr, given);
   if (first === 'refuse') {
-    if (a.step.workspace !== null) return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
+    if (!waitNode(a.step)) return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
     forwarded(a.repo, pr.baseRefName);
     return sentBack(a.id, a.step.name, [], { message: conflictSaid(pr, check), reason: 'Conflicting' });
   }

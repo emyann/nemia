@@ -525,6 +525,7 @@ const NEVER_STORE: Call[] = [
   'nemia inbox detach c-1 a.png',
   'nemia inbox files c-1 --get a.png',
   'nemia apply -f card.yaml',
+  'nemia apply -f card.yaml --dry-run',
   'nemia delete cards/c-1',
   'nemia label runs/r-1 a=b',
   'nemia copy skills/x',

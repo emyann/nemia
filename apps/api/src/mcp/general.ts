@@ -6,7 +6,17 @@
  * refused before any request, naming the fix.
  */
 import { Predicate } from 'effect';
-import { Api, DEFAULT_NAMESPACE, RESOURCE_PLURALS, type KindRoute, kindRouteOf, kindRoutesOf, type KindScope, routeToolOf } from 'objects';
+import {
+  Api,
+  DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
+  RESOURCE_PLURALS,
+  type KindRoute,
+  kindRouteOf,
+  kindRoutesOf,
+  type KindScope,
+  routeToolOf,
+} from 'objects';
 import { fileKeysOf } from './files.ts';
 import type { CalledTool, PortGeneralTool } from './tools.ts';
 
@@ -58,12 +68,32 @@ const scopesOf = (args: Readonly<Record<string, unknown>>) =>
       ? ['namespace']
       : ['all', 'namespace']) satisfies readonly KindScope[] as readonly KindScope[];
 
+/**
+ * What an apply call's `dryRun` adds to the endpoint's arguments: the endpoint's own `dryRun: 'All'` where it is `true`, nothing where
+ * it is false or left out; a refusal, naming what to write, where it is no boolean or the endpoint takes no dry run, so a check can
+ * never write.
+ * @param tool The general tool called.
+ * @param endpoint The endpoint the call is routed to.
+ * @param queryKeys The query keys the endpoint's tool takes.
+ * @param dryRun The call's `dryRun`, as given.
+ */
+function dryRunOf(tool: PortGeneralTool, endpoint: string, queryKeys: readonly string[], dryRun: unknown) {
+  if (dryRun === undefined || dryRun === false) return {};
+  if (dryRun !== true) return `${tool.name} takes dryRun: true to check the write, or no dryRun: ${JSON.stringify(dryRun)} is neither`;
+  if (!queryKeys.includes('dryRun'))
+    return `${tool.name} cannot check a write of ${endpoint} without writing it: see what the kind takes with explain, or send the write without dryRun`;
+  return { dryRun: DRY_RUN_ALL };
+}
+
 /** The tool of `endpoint` with the call's own arguments: its path's `namespace` given where it takes one, `resource` and `allNamespaces`
  * dropped. */
 function routedCall(tool: PortGeneralTool, endpoint: string, args: Readonly<Record<string, unknown>>) {
   try {
     const routeTool = routeToolFor(endpoint);
-    const { resource: _resource, allNamespaces: _all, namespace: _namespace, ...rest } = args;
+    const { resource: _resource, allNamespaces: _all, namespace: _namespace, dryRun, ...body } = args;
+    const checked = tool.verb === 'apply' ? dryRunOf(tool, endpoint, routeTool.queryKeys, dryRun) : undefined;
+    if (typeof checked === 'string') return { kind: 'refused', message: checked } satisfies GeneralCall;
+    const rest = tool.verb === 'apply' ? { ...body, ...checked } : { ...body, ...(dryRun === undefined ? {} : { dryRun }) };
     const namespaced = routeTool.pathKeys.includes('namespace');
     return {
       kind: 'call',

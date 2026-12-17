@@ -162,6 +162,7 @@ export const Round = Schema.Struct({
       try: TryNumber.OnRead,
       onto: Schema.String,
       sha: Schema.String,
+      conflicts: Schema.optional(Schema.Array(Schema.String)),
     }),
   ),
 }).annotate({ identifier: 'Round' });

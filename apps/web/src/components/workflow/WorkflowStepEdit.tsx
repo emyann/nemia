@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
-import { CutPress, FileView, MarkdownEditor, MarkOutline } from '@/components/look';
+import { CutPress, FileView, MarkdownEditor, MarkOutline, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body, Button } from '@/components/ui/ds';
 import { stepQuery, workflowQuery, type PagePlace, type WorkflowListing, type WorkflowStepPage } from '@/lib/api/workflows';
@@ -10,7 +10,7 @@ import { WriteRefusal } from '@/lib/api/read';
 import { stepFileKeys } from '@/lib/fileKeys';
 import { fromWord } from '@/lib/factories';
 import { workflowLink } from '@/lib/factoryAddress';
-import { EDIT_WAYS } from '@/lib/stepEdit';
+import { EDIT_WAYS, editPress, type EditPress } from '@/lib/stepEdit';
 import { Markdown } from '../markdown/Markdown';
 import { StepCheck } from '../step/edit/StepCheck';
 import { StepConflict } from '../step/edit/StepConflict';
@@ -48,20 +48,27 @@ function readOf(edit: ReturnType<typeof useStepEdit>, page: WorkflowStepPage, wr
   );
 }
 
-/** The page's head: the step's name, where its file comes from and why it may not be written, Discard and Save. */
+/** The page's head: the step's name, where its file comes from and why it may not be written, Discard and the press, Save or Propose. */
 function EditHead({
   step,
   kind,
   line,
+  press,
+  saved,
   onDiscard,
+  onPress,
   edit,
 }: {
   step: string;
   kind: string;
   line: string;
+  press: EditPress;
+  saved: ReactNode;
   onDiscard: () => void;
+  onPress: () => void;
   edit: ReturnType<typeof useStepEdit>;
 }) {
+  const word = press === 'propose' ? 'Propose' : 'Save';
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 space-y-1">
@@ -74,18 +81,19 @@ function EditHead({
         <Body size="small" colorRole="on-surface-variant" component="p" data-edit-way>
           {line}
         </Body>
+        {saved}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outlined" size="small" onPress={onDiscard}>
           Discard
         </Button>
         {edit.offer === 'save' || edit.offer === 'saving' ? (
-          <CutPress pending={edit.offer === 'saving'} isDisabled={edit.offer === 'saving'} onPress={() => edit.save.mutate(edit.text)}>
-            Save
+          <CutPress pending={edit.offer === 'saving'} isDisabled={edit.offer === 'saving'} onPress={onPress}>
+            {word}
           </CutPress>
         ) : (
           <Button variant="outlined" size="small" isDisabled>
-            Save
+            {word}
           </Button>
         )}
       </div>
@@ -108,7 +116,26 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
   const { data: page } = useSuspenseQuery(stepQuery(from, workflow, step, place));
   const { data: written } = useSuspenseQuery(workflowQuery(from, workflow, place));
   const way = EDIT_WAYS[written.from];
-  const edit = useStepEdit({ from, workflow, step, place }, written, page.source, way.editable);
+  const press = editPress(written.from, written.savesApproved);
+  const edit = useStepEdit({ from, workflow, step, place }, written, page.source, press);
+  const line = press === 'propose' && 'proposeLine' in way ? way.proposeLine : way.line;
+  const factory = place.factory;
+  const onPress = () =>
+    edit.save.mutate(edit.text, {
+      onSuccess: (saved) => {
+        if (press === 'propose' && factory !== undefined && saved.proposal !== null)
+          void navigate({ to: '/factories/$factory/proposals/$name', params: { factory, name: saved.proposal } });
+      },
+    });
+  const savedAs =
+    press === 'save' && factory !== undefined && edit.proposal !== null && edit.offer === 'unchanged' ? (
+      <Body size="small" component="p" data-saved-as>
+        Proposal{' '}
+        <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name: edit.proposal }}>
+          {edit.proposal}
+        </TextLink>
+      </Body>
+    ) : null;
   const [goTo, setGoTo] = useState<{ line: number; at: number } | undefined>(undefined);
   const kind = String(written.nodes.find((node) => node.name === step)?.keys.kind ?? 'step');
   const failing = edit.offer === 'problems' || edit.offer === 'conflict';
@@ -119,8 +146,11 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
       <EditHead
         step={step}
         kind={kind}
-        line={`${fromWord(written.from, place.factory)} · ${way.line}`}
+        line={`${fromWord(written.from, place.factory)} · ${line}`}
+        press={press}
+        saved={savedAs}
         onDiscard={() => void navigate(workflowLink(place, from, workflow, step))}
+        onPress={onPress}
         edit={edit}
       />
       {edit.save.isError && !staleSave && (
@@ -139,7 +169,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
           text={edit.text}
           base={edit.base}
           onText={edit.type}
-          readOnly={!way.editable}
+          readOnly={press === 'none'}
           problems={edit.placed.placed.flatMap((problem) =>
             problem.line === null ? [] : [{ line: problem.line, column: problem.column, message: problem.message }],
           )}

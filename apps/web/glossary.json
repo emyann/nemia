@@ -26,7 +26,7 @@
     },
     {
       "term": "Step check",
-      "meaning": "Nemia's check of the text a person types into a step's file, which the board never makes itself: each pause asks the api's dry run of the workflow's write (`checkStepFile`, `apps/web/src/lib/api/workflows.ts`), its causes are the problems drawn on the editor's lines and in the check's list (`problemsPlaced`), and what Save offers, one word, is `saveOffer` (`apps/web/src/lib/stepEdit.ts`), proved by `apps/web/contracts/step-edit.contract.ts`.",
+      "meaning": "Nemia's check of the text a person types into a step's file, which the board never makes itself: each pause asks the api's dry run of the workflow's write (`checkStepFile`, `apps/web/src/lib/api/workflows.ts`), its causes are the problems drawn on the editor's lines and in the check's list (`problemsPlaced`), what the press does, Save, Propose or none, is `editPress`, and what Save offers, one word, is `saveOffer` (`apps/web/src/lib/stepEdit.ts`), both proved by `apps/web/contracts/step-edit.contract.ts`.",
       "type": "SaveWord"
     },
     {

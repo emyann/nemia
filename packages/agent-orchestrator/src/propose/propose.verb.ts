@@ -25,6 +25,7 @@ import {
   WorkflowWriteSpec,
   type ChangeVerb,
   PROPOSAL_OFFERS,
+  type Proposal,
   type ProposalChange,
   type ProposedObject,
   DEFAULT_NAMESPACE,
@@ -36,6 +37,7 @@ import { accessChange, accessOf, widenedLines } from './access.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
+import { PROPOSAL_INITIAL } from '../proposal/index.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
@@ -404,14 +406,17 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
  * @param factory The factory the proposal is in.
  * @param body The proposal as the caller sent it: its objects, title and body.
  * @param place Where the definitions are read and judged.
+ * @param dryRun Whether to judge only: the proposal is answered as it would be written, and nothing is.
  */
 export const proposeProgram = Effect.fn('proposeProgram')(function* (
   caller: ProposalCaller,
   factory: string,
   body: unknown,
   place: ProposalPlace,
+  dryRun = false,
 ) {
   const proposal = yield* proposalMade(caller, factory, body, place);
+  if (dryRun) return { ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } } satisfies Proposal;
   return yield* (yield* ProposalDoor).proposals.create(proposal);
 });
 

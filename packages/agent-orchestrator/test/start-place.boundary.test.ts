@@ -79,14 +79,14 @@ async function started(workflowDir: string, repo: string, layer = gitPlaceLayer)
   throw Effect.runSync(Effect.flip(Effect.failCause(exit.cause)));
 }
 
-/** What `started` is refused with, as `Invalid` with exit 2. */
+/** What `started` is refused with, as `Invalid` with exit 2: the refusal. */
 async function refusedWith(workflowDir: string, repo: string, layer = gitPlaceLayer) {
   try {
     await started(workflowDir, repo, layer);
   } catch (err) {
     assert.ok(err instanceof Invalid, `Invalid expected, got ${String(err)}`);
     assert.equal(err.exitCode, 2);
-    return err.message;
+    return err;
   }
   return assert.fail('the start was not refused');
 }
@@ -114,10 +114,8 @@ test('a record written when a run named its place still reads, the name kept as 
 test("REFUSED: a start on a directory that is no repository, in the place's words, and nothing is written", async () => {
   const before = written();
   const plain = fs.mkdtempSync(path.join(ROOT, 'plain-'));
-  assert.equal(
-    await refusedWith(PLAIN, plain),
-    `${plain} is not a git repository: run git init there and commit once, or name a repository with --repo`,
-  );
+  const refused = await refusedWith(PLAIN, plain);
+  assert.deepEqual(refused.details, { causes: [{ field: 'place', reason: 'FieldValueInvalid' }] });
   assert.deepEqual(written(), before);
 });
 
@@ -133,7 +131,8 @@ test('REFUSED: a start whose place refuses its open is refused in the words of t
       },
     }),
   );
-  assert.equal(await refusedWith(PLAIN, repo, refusing), 'this place takes no run today: ask again tomorrow');
+  const refused = await refusedWith(PLAIN, repo, refusing);
+  assert.equal(refused.message, 'this place takes no run today: ask again tomorrow');
   assert.deepEqual([asked, written()], [[repo], before]);
   assert.equal((await started(PLAIN, repo)).repo, repo, 'and the git place opens the same repository');
 });

@@ -15,8 +15,9 @@ const LOOP: StepSpec[] = [step('implement'), { ...step('review', ['implement']),
 const LOOPING = run({ implement: 't1', review: 't2' });
 
 /** Reads where each step stands as `standing` says (its status and its own), and whether the loop goes round itself. */
-const reads = (standing: Record<string, StepStatus>, goesRound = false) =>
+const reads = (standing: Record<string, StepStatus>, goesRound = false, working: readonly string[] = []) =>
   ({
+    workingOf: (s) => working.includes(s.name),
     standingOf: (s) => ({ status: standing[s.name], own: standing[s.name] }),
     goesRound: () => goesRound,
   }) satisfies MergeReads;
@@ -49,5 +50,35 @@ describe('`mergeAsk` refuses while the loop cannot take a merge as it stands, na
   });
   test('a loop that is over holds no merge off: what refuses it is further on, here a target with no branch yet', () => {
     names(refusalOf(reads({ implement: 'verified', review: 'verified' })), 'implement', 'no branch', 'nemia get runs r-1');
+  });
+});
+
+describe('a merge asked once a step past the loop is filed', () => {
+  const PAST: StepSpec[] = [...LOOP, step('approve', ['review']), step('land', ['approve'])];
+  const filed = () => {
+    const r = run({ implement: 't1', review: 't2', approve: 't3', land: null });
+    r.steps.implement = { taskId: 't1', branch: 'wf/r-1/run' };
+    r.steps.land = { taskId: null, check: { taskId: 'c1', tasks: { turn: 'c1' } } };
+    return r;
+  };
+  const done = { implement: 'verified', review: 'verified', approve: 'verified', land: 'checking' } satisfies Record<string, StepStatus>;
+  const trial = () => ({ trial: { clean: false as const, conflicts: ['a.ts'] }, base: 'abc123' });
+
+  test('ASKED: every step past the loop is filed and none at work: the ask carries the files the trial merge conflicts in', () => {
+    const answer = mergeAsk(PAST, filed(), undefined, reads(done), [], trial, '2026-01-01T00:00:00Z');
+    assert.ok('ask' in answer, JSON.stringify(answer));
+    assert.deepEqual(answer.ask.merge.conflicts, ['a.ts']);
+  });
+  test('REFUSED: a merge already asked is refused as Raced, which a caller that asked it twice reads as asked', () => {
+    const ask = { step: 'review', round: 1, at: '2026-01-01T00:00:00Z', merge: { target: 'implement', try: 2, onto: 'main', sha: 'abc' } };
+    const answer = mergeAsk(PAST, filed(), undefined, reads(done), [ask], trial, '2026-01-01T00:00:00Z');
+    assert.ok('refusal' in answer, JSON.stringify(answer));
+    assert.equal(answer.cause, 'Raced');
+  });
+  test('REFUSED: a command past the loop is still at work: wait for it', () => {
+    const answer = mergeAsk(PAST, filed(), undefined, reads(done, false, ['approve']), [], trial, '2026-01-01T00:00:00Z');
+    assert.ok('refusal' in answer, JSON.stringify(answer));
+    assert.equal(answer.cause, 'NotWaiting');
+    names(answer.refusal, 'approve', 'nemia refresh r-1 review --base');
   });
 });

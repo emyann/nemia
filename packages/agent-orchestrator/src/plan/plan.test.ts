@@ -15,9 +15,58 @@ const DIAMOND: readonly PlanFile[] = [
   card('d', 'workflow: dev\nafter: b, c'),
 ];
 
-/** Refused by name: a `WorkflowError`, exit 2, whose first cause is `reason` — never `String(err)`, which starts with `Error: `. */
-const refusedAs = (reason: string) => (err: Error & { exitCode?: number; details?: { causes?: { reason: string }[] } }) =>
-  err instanceof WorkflowError && err.exitCode === 2 && err.details?.causes?.[0]?.reason === reason;
+/** Refused by name: a `WorkflowError`, exit 2, whose first cause is `reason` on `field`, never `String(err)`. */
+const refusedAs =
+  (reason: string, field?: string) => (err: Error & { exitCode?: number; details?: { causes?: { reason: string; field?: string }[] } }) =>
+    err instanceof WorkflowError &&
+    err.exitCode === 2 &&
+    err.details?.causes?.[0]?.reason === reason &&
+    err.details.causes[0].field === field;
+
+/**
+ * The `field` of each refusal's cause, by its row: the key it is about, else the card or folder file; none where the frontmatter
+ * reader refuses a block that is no keys.
+ */
+const FIELD_OF: Record<string, string | undefined> = {
+  'a card with no `workflow:`': 'workflow',
+  'a card with only `after:`': 'workflow',
+  'an empty body': 'a.md',
+  'a key a card does not have': 'harness',
+  'a misspelt key on another card': 'afer',
+  '`workflow` set twice': 'workflow',
+  '`after` set twice': 'after',
+  'a key set to nothing': 'workflow',
+  'a line that is not a key, by its line': undefined,
+  'a list on a key of one value, by its line': undefined,
+  "`repo:`, an inbox card's key: a plan works on the one repository `nemia start <folder> --repo` is given": 'repo',
+  'a frontmatter that never closes': undefined,
+  'an `after:` naming a card the folder does not have': 'after',
+  'an `after:` naming a card by its file': 'after',
+  'an `after:` naming the card itself': 'after',
+  'an `after:` naming a card twice': 'after',
+  'an `after:` naming no card': 'after',
+  'a cycle of three, named round, whatever waits on it': 'after',
+  'a cycle `planOrder` is handed refuses on its own': 'after',
+  'a file that is not .md': 'notes.txt',
+  'a folder inside the plan, beside a file that is not .md': 'drafts/',
+  'a folder with no card': 'the plan folder',
+  'a README alone': '/plans/q3',
+  'a card whose after: names cards, started with no --after, whatever the rest of it says': 'after',
+  'three cards named': 'after',
+  'one card named': 'after',
+  'a key set twice': 'workflow',
+  'a list on `workflow:`, which names one, by its line': 'workflow',
+  'an after: naming no card': 'after',
+  'an after: naming one twice': 'after',
+  'a card carried out of the inbox: a card, not a brief, its `repo:` refused by name': 'repo',
+  '`repo:` alone': 'repo',
+  "an inbox card's frontmatter written outside the inbox: refused at its first key a plan's card lacks": 'repo',
+  '`factory:` after `workflow:`': 'factory',
+  '`factory:` alone': 'factory',
+  '`gate:`': 'gate',
+  "a document's own frontmatter, naming its key: nemia start takes no block into a brief": 'title',
+  'a key is a word of letters, digits, _ and -, before a colon': 'Title-2',
+};
 
 test('a card is its file: the name without .md, `workflow:` and `after:` from its frontmatter, the body as its brief — and README.md is not a card', () => {
   const cards = parsePlan([
@@ -157,7 +206,10 @@ const START: Refused[] = [
 
 describe("REFUSED by name at shipped defaults: a plan's card, its `after:` and its folder, and a card started on its own", () => {
   for (const [what, refuses] of [...PARSE, ...START]) {
-    test(what, () => assert.throws(refuses, refusedAs('FieldValueInvalid')));
+    test(what, () => {
+      assert.ok(what in FIELD_OF, what);
+      assert.throws(refuses, refusedAs('FieldValueInvalid', FIELD_OF[what]));
+    });
   }
 });
 

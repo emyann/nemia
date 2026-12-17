@@ -48,7 +48,9 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
         <Body size="large" component="h2" className="flex min-w-0 flex-wrap items-center gap-2">
           {gave.thing !== null && (
             <CutTag edge>
-              <span className="px-2 font-mono text-label-medium">{gave.thing}</span>
+              <Body size="small" component="span" className="px-2 font-mono">
+                {gave.thing}
+              </Body>
             </CutTag>
           )}
           <span className="min-w-0 break-words">
@@ -93,20 +95,7 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
             </TabPanel>
           </Tabs>
         )}
-        {(outline.empty.length > 0 || outline.missing.length > 0) && (
-          <div className="space-y-1">
-            {outline.empty.length > 0 && (
-              <Body size="small" colorRole="on-surface-variant" data-reader-note>
-                {namesOf(outline.empty)} {outline.empty.length === 1 ? 'is' : 'are'} empty.
-              </Body>
-            )}
-            {outline.missing.length > 0 && (
-              <Body size="small" data-missing className="text-yours">
-                Not given: {namesOf(outline.missing)}.
-              </Body>
-            )}
-          </div>
-        )}
+        <Notes empty={outline.empty} missing={outline.missing} />
       </div>
     </SideSheet>
   );
@@ -159,6 +148,25 @@ function Part({
         questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
         budgets={step.gate?.budgets ?? null}
       />
+    </div>
+  );
+}
+
+/** What the reader leaves undrawn: the fields given empty, and those not given, named. */
+function Notes({ empty, missing }: { empty: readonly string[]; missing: readonly string[] }) {
+  if (empty.length === 0 && missing.length === 0) return null;
+  return (
+    <div className="space-y-1">
+      {empty.length > 0 && (
+        <Body size="small" colorRole="on-surface-variant" data-reader-note>
+          {namesOf(empty)} {empty.length === 1 ? 'is' : 'are'} empty.
+        </Body>
+      )}
+      {missing.length > 0 && (
+        <Body size="small" data-missing className="text-yours">
+          Not given: {namesOf(missing)}.
+        </Body>
+      )}
     </div>
   );
 }

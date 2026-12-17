@@ -57,6 +57,11 @@ const KEPT: readonly Kept[] = [
     why: "A sheet portaled over the window, out of the page column: its width is the window's.",
   },
   {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:w-[min(48rem,calc(100vw-56px))]',
+    why: "A sheet portaled over the window, out of the page column: its width is the window's, as the viewer's.",
+  },
+  {
     file: 'src/components/view/ViewerSheet.tsx',
     token: 'sm:w-3xl',
     why: "A sheet portaled over the window, out of the page column: its width is the window's.",

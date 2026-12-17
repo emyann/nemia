@@ -30,7 +30,7 @@ const frozen = (name: string, consumes: string[], produces: string | null, field
 });
 
 /** What the step `design` of the closeout stories gives: a goal, six constraints, three changes, a verdict, and one link. */
-export const SPEC_OUTPUT = {
+const SPEC_OUTPUT = {
   goal: "Any step's closeout is read on the board by its own declared fields, never by the step's name. The digest says it in a few lines, and the reader opens it whole: every field, one part at a time, so a long spec is read in its own parts and never as one wall of text.",
   constraints: ['Nothing reads a name.', 'One component system.', 'Responsive from 360 px.', 'Nothing new moves.', 'Words are few.', 'Leave nothing dead.'],
   changes: [

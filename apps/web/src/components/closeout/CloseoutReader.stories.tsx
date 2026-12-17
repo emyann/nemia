@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
+import { Body } from '@/components/ui/ds';
 import { closeoutRun } from '../../../.storybook/fixtures/closeout';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutReader } from './CloseoutReader';
@@ -17,7 +18,9 @@ const meta: Meta<{ run: ReturnType<typeof closeoutRun> }> = {
   render: ({ run }) => (
     <Unread>
       <div style={{ height: 640 }}>
-        <p className="text-body-medium">The page, under the sheet.</p>
+        <Body size="medium" component="p">
+          The page, under the sheet.
+        </Body>
         <CloseoutReader step={run.step} gave={run.gave} isOpen onClose={() => undefined} />
       </div>
     </Unread>

@@ -7,7 +7,7 @@ import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-
 import type { FieldWidget } from './fieldWidget';
 import { reasonWords } from './waitLine.ts';
 
-export type { CloseoutDigest, DigestField, DigestValue, ReaderOutline, ReaderPart } from '../../contracts/closeout-digest.contract.ts';
+export type { ReaderPart } from '../../contracts/closeout-digest.contract.ts';
 
 /** Whether a field holds something: given, and not empty. */
 const holds = (f: DigestField) => f.given && !f.empty;

@@ -35,7 +35,7 @@ export default {
     const { seeded, made } = AGENTS;
     const theme = await themeOf(page);
 
-    const field = page.getByRole('searchbox', { name: 'Filter the library' });
+    const field = page.getByRole('searchbox', { name: 'Filter' });
     await expectVisible(field, "the Library's filter");
     await field.pressSequentially('NOTES');
     await addressHolds(page, 'NOTES', 'what is typed is kept in the address');
@@ -63,7 +63,7 @@ export default {
     await photograph(page.locator('article').first(), path.join(OUT, `list-filter-agents-${theme}.png`));
 
     await open(page, '/agents#skills');
-    await page.getByRole('searchbox', { name: 'Filter agents and skills' }).pressSequentially(made.skill.id.slice(0, 5));
+    await page.getByRole('searchbox', { name: 'Filter' }).pressSequentially(made.skill.id.slice(0, 5));
     await addressHolds(page, made.skill.id.slice(0, 5), 'what is typed on the Skills is kept in the address');
     if (new URL(page.url()).hash !== '#skills') throw new Refused(`typing keeps the #skills the page was opened at: ${page.url()}`);
 

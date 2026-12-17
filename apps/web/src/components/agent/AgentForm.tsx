@@ -47,9 +47,9 @@ const UNSET = '(unset)';
 
 /** What a key's field says beneath it where the package's line for a step's key would not fit an agent. */
 const HINTS: Partial<Record<AgentRoleKey, string>> = {
-  tools: 'The tools its sessions may use, comma-separated: Read, Grep, Bash(npm test). Unset, the harness decides.',
-  disallowedTools: 'The tools its sessions may never use, comma-separated, whatever `tools` allows.',
-  context: 'The context window its sessions are capped at, in tokens: 200k, say.',
+  tools: 'Comma-separated: Read, Grep, Bash(npm test).',
+  disallowedTools: 'Comma-separated. Overrides tools.',
+  context: 'In tokens: 200k.',
 };
 
 /**
@@ -127,12 +127,12 @@ export function AgentForm({
       <Identity form={form} setForm={setForm} listing={listing} />
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">What it can do</legend>
+        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Capabilities</legend>
         <GeneratedCard listing={listing} />
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">How its sessions run</legend>
+        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Sessions</legend>
         <div className="grid gap-4 @md/page:grid-cols-2 @3xl/page:grid-cols-3">
           {choice('harness')}
           <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} />
@@ -145,7 +145,7 @@ export function AgentForm({
           {text('disallowedTools')}
           <Field
             label="MCP servers"
-            hint="mcp: — the servers its sessions load, by the names the checkout's .mcp.json gives them, comma-separated. Empty, they load none."
+            hint="Names from .mcp.json, comma-separated."
             value={form.mcp}
             onChange={(mcp) => setForm((f) => ({ ...f, mcp }))}
             mono
@@ -157,7 +157,7 @@ export function AgentForm({
       <ResultSchema form={form} setForm={setForm} listing={listing} />
 
       <fieldset className="space-y-4">
-        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">What its sessions are told</legend>
+        <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Prompt</legend>
         <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         <SkillToolNote form={form} setKey={setKey} />
         <HarnessPrompt
@@ -168,7 +168,7 @@ export function AgentForm({
 
       <Field
         label="Instructions"
-        hint="What every node that names it is told, in markdown: on Claude Code, after Claude Code's own prompt, and a node's own note is its brief; on codex, first in its brief, before the node's own note."
+        hint="Markdown."
         value={form.body}
         onChange={(body) => setForm((f) => ({ ...f, body }))}
         markdown
@@ -236,9 +236,7 @@ function SaveRow({
           Discard changes
         </Button>
       )}
-      <p className="text-body-small text-on-surface-variant">
-        A save changes what a run started later freezes. A run already started keeps the agent it froze.
-      </p>
+      <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
       {footer}
     </div>
   );
@@ -250,26 +248,12 @@ function SaveRow({
  */
 function ModelField({ ids, value, onChange }: { ids: readonly string[] | undefined; value: string; onChange: (value: string) => void }) {
   if (ids) {
-    return (
-      <Choice
-        label={KEY_LABELS.model}
-        hint="The id its harness lists; a step that runs an alias such as opus is refused."
-        value={value}
-        choices={ids}
-        onChange={onChange}
-      />
-    );
+    return <Choice label={KEY_LABELS.model} hint="Aliases such as opus are refused." value={value} choices={ids} onChange={onChange} />;
   }
-  return (
-    <Field
-      label={KEY_LABELS.model}
-      hint="Not checked: no list of this harness's models is recorded yet."
-      value={value}
-      onChange={onChange}
-      mono
-    />
-  );
+  return <Field label={KEY_LABELS.model} hint="Not checked: no model list for this harness." value={value} onChange={onChange} mono />;
 }
+
+const HOW = "Generated from its skills' SKILL.md files.";
 
 /**
  * What the agent says it can do, read-only: its card's skills, which nobody writes. The package generates them from the skills it gives, as
@@ -277,16 +261,14 @@ function ModelField({ ids, value, onChange }: { ids: readonly string[] | undefin
  * its skills, or of a SKILL.md, and shows once saved. Where none can be made the package's refusal stands in their place.
  */
 export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
-  const how =
-    'Generated from its skills: an entry for each, read off its SKILL.md — title, description, tags and examples — or one from its description when it gives none.';
   if (!listing)
     return (
-      <p data-card-generated className="text-body-small text-on-surface-variant">
-        {how} Shown once it is saved.
+      <p data-card-generated className="text-body-small text-on-surface-variant" title={HOW}>
+        Shown once saved.
       </p>
     );
   return (
-    <div data-card className="space-y-2">
+    <div data-card className="space-y-2" title={HOW}>
       {listing.cardError !== null ? (
         <p data-card-error className="font-mono text-body-small whitespace-pre-wrap break-words text-failure">
           {listing.cardError}
@@ -294,7 +276,6 @@ export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
       ) : (
         <Skills skills={listing.card} none={listing.error !== null ? 'Nothing, while its file does not read.' : undefined} />
       )}
-      <p className="text-body-small text-on-surface-variant">{how} To change it, change its skills.</p>
     </div>
   );
 }
@@ -310,7 +291,7 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
       <div className="grid gap-4 @md/page:grid-cols-3">
         <Field
           label="Schema file"
-          hint={`output: — a JSON Schema beside the agent. Pasting one with no file names it ${schemaFileFor(form.name)}.`}
+          hint={`A JSON Schema file. Default: ${schemaFileFor(form.name)}.`}
           value={form.keys.output}
           onChange={(output) => setForm((f) => ({ ...f, keys: { ...f.keys, output } }))}
           mono
@@ -318,8 +299,8 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
         />
         <Field
           className="@md/page:col-span-2"
-          label="Its fields"
-          hint="What the closeout of each node that names it declares, for a node that produces a handoff of it. Empty, it declares none."
+          label="Fields"
+          hint="Empty: none."
           value={form.schemaText}
           onChange={(schemaText) => setForm((f) => ({ ...f, schemaText }))}
           mono
@@ -339,11 +320,7 @@ function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<Se
     <div className="grid gap-4 @md/page:grid-cols-2">
       <Field
         label="Name"
-        hint={
-          listing
-            ? 'Its file is agents/<name>.md; a node names it with agent: <name>. Renamed only while no node names it.'
-            : 'Its file is agents/<name>.md; a node names it with agent: <name>.'
-        }
+        hint={listing ? 'agents/<name>.md. Renamed only while unused.' : 'agents/<name>.md'}
         value={form.name}
         onChange={(name) => setForm((f) => ({ ...f, name }))}
         mono
@@ -351,14 +328,14 @@ function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<Se
       />
       <Field
         label="Role"
-        hint="The job it holds: “Product engineer”. Its name is its own, and a node names it by that."
+        hint={null}
         value={form.role}
         onChange={(role) => setForm((f) => ({ ...f, role }))}
         placeholder={listing ? undefined : 'Note writer'}
       />
       <Field
         label="Description"
-        hint="When to attach it to a node: “Use this when…”"
+        hint="Starts “Use this when…”"
         value={form.description}
         onChange={(description) => setForm((f) => ({ ...f, description }))}
         placeholder={listing ? undefined : 'Use this when a change needs its notes written.'}
@@ -492,23 +469,21 @@ function SkillToolNote({ form, setKey }: { form: Form; setKey: (key: AgentRoleKe
       <p className="min-w-0 flex-1">
         {gap === 'tools' ? (
           <>
-            Its tools leave out <code className="font-mono">Skill</code>, the tool a session loads a skill with: its sessions could not use
-            these skills, and a save is refused.
+            <code className="font-mono">Skill</code> is not in its tools. A save is refused.
           </>
         ) : (
           <>
-            Its denied tools take <code className="font-mono">Skill</code>, the tool a session loads a skill with: its sessions could not
-            use these skills, and a save is refused.
+            <code className="font-mono">Skill</code> is in its denied tools. A save is refused.
           </>
         )}
       </p>
       {gap === 'tools' ? (
         <Button variant="outlined" size="xsmall" onPress={() => setKey('tools', toolsWithSkill(form.keys.tools))}>
-          Add Skill to its tools
+          Add Skill
         </Button>
       ) : (
         <Button variant="outlined" size="xsmall" onPress={() => setKey('disallowedTools', deniedWithoutSkill(form.keys.disallowedTools))}>
-          Take Skill off its denied tools
+          Allow Skill
         </Button>
       )}
     </div>
@@ -534,18 +509,7 @@ function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: s
     </Radio>
   );
   return (
-    <RadioGroup
-      label="Claude Code's prompt"
-      value={known ? shown : null}
-      onChange={onChange}
-      className="flex-col gap-2"
-      supportingText={
-        <>
-          <code className="font-mono">harnessPrompt:</code> — how much of Claude Code&apos;s own prompt its sessions keep, before the
-          instructions below.
-        </>
-      }
-    >
+    <RadioGroup label="Claude Code's prompt" value={known ? shown : null} onChange={onChange} className="flex-col gap-2">
       <div className="grid gap-2 @md/page:grid-cols-2">{HARNESS_PROMPT_CHOICES.filter((choice) => !choice.expert).map(radio)}</div>
       {!known && (
         <p className="text-body-small text-failure">

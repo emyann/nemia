@@ -5,9 +5,8 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { agentsQuery, factoryAgentsQuery } from '@/lib/api/agents';
 import { skillsQuery } from '@/lib/api/skills';
 import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
-import { storeQuery } from '@/lib/api/store';
 import { AgentsPage, FactoryAgentsPage } from './AgentsPage';
-import { millAdds, millAgents, runner, scribe, skillPlaces, yourStore } from '../../../.storybook/fixtures/agents';
+import { millAdds, millAgents, runner, scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
 /** The Agents page, its reads seeded: your agents, your store's folders and the skills by place; its filter as the address keeps it. */
@@ -19,7 +18,6 @@ const meta: Meta<typeof AgentsPage> = {
     <QueryClientProvider
       client={seeded([
         [agentsQuery.queryKey, [scribe]],
-        [storeQuery.queryKey, yourStore],
         [skillsQuery.queryKey, skillPlaces],
       ])}
     >
@@ -51,7 +49,6 @@ export const CardFocused: Story = {
     <QueryClientProvider
       client={seeded([
         [agentsQuery.queryKey, [{ ...scribe, factories: ['mill'] }]],
-        [storeQuery.queryKey, yourStore],
         [skillsQuery.queryKey, skillPlaces],
       ])}
     >
@@ -80,12 +77,12 @@ export const Filtered: Story = {
   args: { query: 'grill' },
   play: async ({ canvasElement, args, userEvent }) => {
     const page = within(canvasElement);
-    await expect(await page.findByRole('searchbox', { name: 'Filter agents and skills' })).toHaveValue('grill');
+    await expect(await page.findByRole('searchbox', { name: 'Filter' })).toHaveValue('grill');
     await expect(canvasElement.querySelector('[data-skill-row="grill-me"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-skill-row="write-a-note"]')).toBeNull();
     await expect(page.queryByRole('region', { name: 'Yours' })).toBeNull();
-    await userEvent.clear(page.getByRole('searchbox', { name: 'Filter agents and skills' }));
-    await userEvent.type(page.getByRole('searchbox', { name: 'Filter agents and skills' }), 'NOTE');
+    await userEvent.clear(page.getByRole('searchbox', { name: 'Filter' }));
+    await userEvent.type(page.getByRole('searchbox', { name: 'Filter' }), 'NOTE');
     await expect(args.onQuery).toHaveBeenLastCalledWith('NOTE');
     await expect(page.getByRole('region', { name: 'Yours' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-skill-row="write-a-note"]')).not.toBeNull();
@@ -112,7 +109,7 @@ export const Cleared: Story = {
     await userEvent.click(await page.findByRole('button', { name: 'Clear the filter' }));
     await expect(args.onQuery).toHaveBeenLastCalledWith('');
     await expect(page.getByRole('region', { name: 'Yours' })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Filter agents and skills' })).toHaveValue('');
+    await expect(page.getByRole('searchbox', { name: 'Filter' })).toHaveValue('');
   },
 };
 
@@ -130,7 +127,6 @@ const millPage = (own: typeof millAgents, adds: readonly FactoryAdd[] = []) =>
           [factoryAgentsQuery('mill').queryKey, own],
           [agentsQuery.queryKey, [scribe, runner]],
           [libraryAddsQuery('mill').queryKey, adds],
-          [storeQuery.queryKey, yourStore],
           [skillsQuery.queryKey, skillPlaces],
         ])}
       >
@@ -189,12 +185,12 @@ export const FactoryAgentsFiltered: Story = {
   },
 };
 
-/** A factory with no agent of its own says so under its name, naming where a factory's agents come from. */
+/** A factory with no agent of its own says so under its name. */
 export const FactoryWithNoAgents: Story = {
   render: millPage([]),
   play: async ({ canvasElement }) => {
     const mill = await within(canvasElement).findByRole('region', { name: 'mill' });
     await expect(within(mill).queryByRole('listitem')).toBeNull();
-    await expect(mill.querySelector('code')).toHaveTextContent('agents/');
+    await expect(mill).toHaveTextContent('No agents.');
   },
 };

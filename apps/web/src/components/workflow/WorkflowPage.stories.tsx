@@ -255,7 +255,7 @@ export const FilesRead: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('tab', { name: 'Files', selected: true });
-    await expect(page.getByText('Every node is a file of the folder. Press a node to open its file.')).toBeVisible();
+    await expect(page.getByText('Press a node to open its file.')).toBeVisible();
     const names = [...canvasElement.querySelectorAll('[data-file-tree] [data-file-name]')].map((name) => name.textContent);
     await expect(names).toEqual([
       'WORKFLOW.md',

@@ -43,7 +43,7 @@ async function addStep(builder: Locator, name: string, body: string) {
   await builder.getByRole('button', { name: 'Add a step' }).click();
   const form = builder.getByRole('form', { name: 'Add a step' });
   await form.getByRole('textbox', { name: 'Step name' }).fill(name);
-  await form.getByRole('textbox', { name: 'What it is told' }).fill(body);
+  await form.getByRole('textbox', { name: 'Instructions' }).fill(body);
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expectVisible(builder.locator(`.react-flow__node[data-id="${name}"]`), `the step added, ${name}, is a block on the canvas`);
 }
@@ -269,7 +269,7 @@ export default {
         throw new Refused(
           `the change by hand is kept, not written over — ${planFile} holds ${JSON.stringify(fs.readFileSync(planFile, 'utf8'))}`,
         );
-      const again = builder.getByRole('button', { name: 'Read the folder again' });
+      const again = builder.getByRole('button', { name: 'Read again' });
       await expectVisible(again, 'the refusal offers to read the folder again');
       await settled(stale);
       await photograph(stale, path.join(OUT, `builder-changed-${await themeOf(stale)}.png`), { fullPage: true });
@@ -382,7 +382,7 @@ export default {
       await policy.getByRole('button', { name: 'Add a skill' }).click();
       const sheet = crewed.getByRole('dialog', { name: 'Add a skill' });
       await sheet.getByRole('button', { name: `Add ${skill}` }).click();
-      const line = sheet.getByRole('textbox', { name: "Line for the step's words" });
+      const line = sheet.getByRole('textbox', { name: 'Line to add' });
       await expectVisible(line, `adding ${skill} offers a line that names it`);
       const opening = `Load the \`${skill}\` skill when`;
       if (!(await line.inputValue()).startsWith(opening))
@@ -422,14 +422,14 @@ export default {
       await form.getByRole('textbox', { name: 'Workflow name' }).fill(name);
       await form.getByRole('textbox', { name: 'Description' }).fill(DESCRIBED);
       await form.getByRole('textbox', { name: 'First step' }).fill('plan');
-      await form.getByRole('textbox', { name: 'What it is told' }).fill(plan);
+      await form.getByRole('textbox', { name: 'Instructions' }).fill(plan);
       const make = form.getByRole('button', { name: 'Make it' });
       if (!(await make.isDisabled()))
         throw new Refused('the form makes nothing until a person chooses where the steps work: none is chosen');
       await expectCount(form.getByRole('radio', { checked: true }), 0, 'neither place chosen for them');
       await photograph(form, path.join(OUT, `builder-new-unchosen-${await themeOf(page)}.png`));
-      await form.locator('label[data-slot="radio"]', { hasText: /^On a repository's branches/ }).click();
-      await expectCount(form.getByRole('radio', { name: /^On a repository's branches/, checked: true }), 1, 'the place chosen');
+      await form.locator('label[data-slot="radio"]', { hasText: /^Git branches/ }).click();
+      await expectCount(form.getByRole('radio', { name: /^Git branches/, checked: true }), 1, 'the place chosen');
       await photograph(form, path.join(OUT, `builder-new-chosen-${await themeOf(page)}.png`));
       const [created] = await Promise.all([page.waitForResponse(puts(name), { timeout: WAIT_MS }), make.click()]);
       if (created.status() !== 200)

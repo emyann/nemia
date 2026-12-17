@@ -1,3 +1,1 @@
-apps/web/src/routes/agents_.skills.new.tsx#text-body-medium
-apps/web/src/routes/agents_.skills.new.tsx#text-body-small
 apps/web/src/routes/agents_.skills.new.tsx#text-title-medium

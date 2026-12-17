@@ -1,7 +1,0 @@
-apps/web/src/components/agent/SkillForm.tsx#A save changes every agent that gives it, from what a run started later freezes. A run already started keeps what it froze.
-apps/web/src/components/agent/SkillForm.tsx#One a line: the words on an agent's card for it.
-apps/web/src/components/agent/SkillForm.tsx#One a line: what a person would ask an agent that gives it.
-apps/web/src/components/agent/SkillForm.tsx#The body of its SKILL.md, in markdown: what a session that loads it is told.
-apps/web/src/components/agent/SkillForm.tsx#The name a caller reads on an agent's card. Empty, the card uses the skill's name.
-apps/web/src/components/agent/SkillForm.tsx#What it does and when to use it, one line: a session that is only told its name reads this to decide to load it.
-apps/web/src/components/agent/SkillForm.tsx#Writes the notes of a change. Use when a change is done and needs its notes.

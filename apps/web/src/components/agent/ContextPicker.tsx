@@ -36,14 +36,11 @@ export function ContextPicker({
       <Body size="medium" component="legend" id={legend} className="font-medium">
         {label}
       </Body>
-      <Body size="small">
-        Reads what it concluded: it does not wait. A run still in flight hands what it has when the steps are filed, not succeeded, not
-        judged.
-      </Body>
+      <Body size="small">Takes what it has now; doesn't wait.</Body>
       {runs.error ? (
         <ReadTrouble what="the runs to read" error={runs.error} size="small" />
       ) : !listed ? (
-        <Reading label="Reading the runs…" className="divide-y divide-outline-variant border border-outline">
+        <Reading label="Reading runs…" className="divide-y divide-outline-variant border border-outline">
           {[0, 1, 2].map((at) => (
             <Body size="medium" component="div" key={at} className="flex items-center gap-2 px-2 py-1">
               <Skeleton shape="rectangle" className="size-4" />
@@ -111,7 +108,7 @@ export function ConcludedPreview({ run }: { run: string }) {
       {concluded.error ? (
         <ReadTrouble what="what it concluded" error={concluded.error} size="small" />
       ) : !concluded.data ? (
-        <Reading label="Reading what it concluded…" className="p-2">
+        <Reading label="Reading results…" className="p-2">
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-1/2']} />
           </Body>

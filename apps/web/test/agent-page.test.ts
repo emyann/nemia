@@ -244,7 +244,7 @@ describe('where a skill on an agent page comes from', () => {
     skillGroupsOf(given, [], [], 'nemia').flatMap((g) => g.tiles.map((t) => [t.name, t.where]));
 
   test("the skill of Nemia's builtin place is built into Nemia", () => {
-    assert.deepEqual(tiles([skill('git', 'builtin', null)]), [['git', 'Built into Nemia']]);
+    assert.deepEqual(tiles([skill('git', 'builtin', null)]), [['git', 'Built in']]);
   });
 
   test('a skill named with its folder is shown by its own name, from the repository and that folder of skills', () => {

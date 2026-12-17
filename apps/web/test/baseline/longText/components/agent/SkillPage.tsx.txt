@@ -1,9 +1,0 @@
-apps/web/src/components/agent/SkillPage.tsx#Built into Nemia, and read here. An agent or a step that names it is given it as Nemia has it, unless your library or this repository has a skill of the same name. To change it, copy it into your library with Copy, in an agent's Add a skill.
-apps/web/src/components/agent/SkillPage.tsx#Does not read as a skill, so no agent can be given it:
-apps/web/src/components/agent/SkillPage.tsx#Edited since it was installed: an update keeps your edit unless told otherwise.
-apps/web/src/components/agent/SkillPage.tsx#For this repository's agents to be given it, copy it into the repository by hand — the board writes no checkout — and commit it: {} .
-apps/web/src/components/agent/SkillPage.tsx#Installed from {} , {} at {} , {} . {} {} Update it from the command line: the CLI's skills update takes this skill's name. {}
-apps/web/src/components/agent/SkillPage.tsx#It has been read again since: the page shows it as it now reads.
-apps/web/src/components/agent/SkillPage.tsx#Save or discard the changes below first: the switch writes the file as it is on disk.
-apps/web/src/components/agent/SkillPage.tsx#The repository's skills are read here, not written: they change with the repository, in a commit. To make one of yours from it, {} .
-apps/web/src/components/agent/SkillPage.tsx#{} has changed since this form was drawn, so a save of it would write over that change and is refused. What you typed stays here until you read it again, which draws the form from the file as it now reads and drops it: copy out what you want to keep first.

@@ -227,20 +227,20 @@ export const HARNESS_PROMPT_CHOICES: ReadonlyArray<{
 }> = [
   {
     value: 'keep',
-    label: 'Works on code or files',
-    says: "Claude Code's full instructions, then yours: about 6.5k tokens, cached.",
+    label: 'Code and files',
+    says: "Claude Code's full prompt, about 6.5k tokens, cached.",
     expert: false,
   },
   {
     value: 'no-coding',
-    label: "Doesn't write code",
-    says: "Claude Code's instructions less its coding section: about 750 tokens fewer.",
+    label: 'No code',
+    says: 'Without its coding section: about 750 tokens fewer.',
     expert: false,
   },
   {
     value: 'replace',
-    label: 'Only my instructions',
-    says: "Drops Claude Code's own, its safety rules with them — only when a person asks for it.",
+    label: 'Mine only',
+    says: 'Drops its safety rules too. Only when asked.',
     expert: true,
   },
 ];
@@ -322,10 +322,10 @@ export async function settleSave({
 }
 
 /** What a try is, said on the agent's Try panel in one line: the fence is the try's, held to its folder inside the agent's own. */
-export const TRY_FENCE = "A rehearsal fenced to its own folder, not the agent's own permissions";
+export const TRY_FENCE = 'Fenced to its own folder';
 
 /** How a try runs, beside the fence: the keys its step says, never wider than the agent's own. */
-export const TRY_TERMS = 'dontAsk, allowed Edit(**) in its folder and never more than the agent is, $1 to spend';
+export const TRY_TERMS = 'dontAsk, Edit(**), $1 at most';
 
 /**
  * The latest try of an agent among the runs, by when it was made; undefined when it has none.

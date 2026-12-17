@@ -41,11 +41,7 @@ export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query
   const nothing = filtering && kept('user').length === 0 && kept('builtin').length === 0;
   return (
     <article className="flex flex-col gap-8" data-library-page>
-      <p className="text-body-medium text-on-surface-variant">
-        What the store keeps for every factory: your own library, and what Nemia comes with. A factory uses an item once it has added it, on
-        its Skills, Agents or MCP page; a workflow is attached.
-      </p>
-      <ListFilter label="Filter the library" text={text} onText={setText} />
+      <ListFilter label="Filter" text={text} onText={setText} />
       {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
       {!nothing &&
         GROUPS.map(({ group, heading, none }) => (

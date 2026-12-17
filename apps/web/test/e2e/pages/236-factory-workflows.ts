@@ -172,7 +172,7 @@ export default {
       await goto(page, `/workflows/user/${yours.name}?factory=${TREED}&build=true`);
       const builder = page.locator(`section[data-builder="${yours.name}"]`);
       await expectVisible(builder, `one of yours opens its builder in ${TREED}, which hires into its step`);
-      await expectCount(page.getByText('is listed with'), 0, 'drafted from the list read with no factory, so nothing is refused');
+      await expectCount(page.getByText('has hire'), 0, 'drafted from the list read with no factory, so nothing is refused');
       await builder.getByRole('button', { name: 'Close', exact: true }).click();
       await expectCount(builder, 0, 'closed unsaved');
       await page.getByRole('button', { name: 'Start run' }).click();
@@ -194,7 +194,7 @@ export default {
       await expectVisible(readOnly, `the tree's own ${TREE_AGENT.name} opens on its page in ${TREED}, read only`);
       await readOnly.hover();
       await expectVisible(
-        page.getByRole('tooltip').getByText(`belongs to factory ${TREED}, so it can't be edited here.`),
+        page.getByRole('tooltip').getByText(`Belongs to factory ${TREED}. Read-only.`),
         `and its hover says the factory ${TREED} owns it`,
       );
       await expectCount(agentPage.getByRole('button', { name: /^(Save|Remove…?)$/ }), 0, 'and offers no Save and no Remove');
@@ -227,8 +227,8 @@ export default {
         `the tree's own ${TREE_SKILL.name} opens on its page in ${TREED}`,
       );
       await expectVisible(
-        skillPage.locator('[data-way="factory"]', { hasText: "the factory's way" }),
-        "it says a factory's own skill changes the factory's way",
+        skillPage.locator('[data-way="factory"]', { hasText: "edit the factory's tree from the CLI" }),
+        "it says a factory's own skill is read-only, and how it changes",
       );
       await expectCount(skillPage.getByRole('button', { name: 'Save', exact: true }), 0, 'and offers no Save');
       await expectCount(skillPage.locator('[data-preload] input:not([disabled])'), 0, 'nor a switch that writes its preload');
@@ -278,7 +278,7 @@ export default {
       );
       await idle(page);
       await expectVisible(
-        page.locator('[data-filtered-out]', { hasText: `No workflow is in the factory ${TWIN.name}.` }),
+        page.locator('[data-filtered-out]', { hasText: `No workflows in ${TWIN.name}.` }),
         'the repository picked, the factory is read on it, and offers none',
       );
       await goto(page, `/workflows/repo/${good.name}?factory=${TWIN.name}`);

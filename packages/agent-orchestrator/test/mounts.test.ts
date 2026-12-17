@@ -367,7 +367,7 @@ describe('where a run mounts less: the default factory and a factory of one repo
 /** The refusal of a mount the harness cannot hold, or no rule can name: its one cause, `FieldValueNotSupported`, on no field. */
 const UNSUPPORTED = { reason: 'FieldValueNotSupported', field: undefined };
 
-/** The refusals of a step's `writable:`, each its one cause on that field: no folder has the name, two do, none is a directory, or no factory. */
+/** The refusals of a step's `writable:`, each one cause on that field: no folder has the name, two do, none is a directory, no factory. */
 const WRITABLE_NOT_FOUND = { reason: 'FieldValueNotFound', field: 'writable' };
 const WRITABLE_TWICE = { reason: 'FieldValueDuplicate', field: 'writable' };
 const WRITABLE_NO_DIRECTORY = { reason: 'FieldValueInvalid', field: 'writable' };

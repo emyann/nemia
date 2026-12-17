@@ -17,13 +17,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
-import { FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
+import { FEED_FOLLOWERS, feedCursorText, type KindChange } from 'agent-orchestrator';
 import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
 import { TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
 import { Beats } from '../layer.ts';
-import { WatchPage } from './watch.ts';
+import { framesOfChanges, WatchPage } from './watch.ts';
 import { plantAppliedFactory } from '../../test/applied-factory.ts';
 import { until, type Waiter } from '../../test/waits.ts';
 import {
@@ -376,7 +376,12 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
     const plantedAt = Date.now();
     gatedRun(t, other, new Date(plantedAt).toISOString());
     await passed(runtime);
-    await waitFor(t, () => changes(w.events, other).includes('ADDED'), `${other} ADDED once it waits`);
+    await waitFor(t, () => changes(w.events, other).length > 0, `${other} sent once it waits`);
+    assert.deepEqual(
+      changes(w.events, other),
+      ['ADDED'],
+      `${other} ADDED once it waits, whichever of its record and its pass the watch read first`,
+    );
     const receivedAt = Date.now();
     const added = w.events.find((e) => named(e) === other);
     assert.ok(added && added.type === 'ADDED', `${other} sent ADDED`);
@@ -403,6 +408,24 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
   } finally {
     await w.stop();
   }
+});
+
+test('a MODIFIED of a run the watcher was never sent is sent ADDED by a watch opened from its state, and MODIFIED by one resumed from a revision or for a run it was sent', () => {
+  const run = {
+    apiVersion: 'nemia/v1',
+    kind: 'Run',
+    metadata: { name: 'r-entered', namespace: 'default', creationTimestamp: new Date(0).toISOString(), resourceVersion: '7' },
+  } as unknown as WatchedObject;
+  const read = { kind: 'Run', versions: [], objects: new Map([['default/r-entered', run]]), at: 7 };
+  const change: KindChange = { namespace: 'default', name: 'r-entered', change: 'MODIFIED', revision: 7, standing: true, was: null };
+  const filter = { whole: false, heldBefore: () => null };
+  const sent = (known: string[], holdsAll: boolean) =>
+    framesOfChanges('Run', 5, [change], read, new Set(known), holdsAll, filter).map(
+      (f) => (JSON.parse(f.data) as { type: string }).type,
+    );
+  assert.deepEqual(sent([], true), ['ADDED'], 'the run comes into the selection of a watch that holds all it was sent');
+  assert.deepEqual(sent([], false), ['MODIFIED'], 'a watch resumed from a revision cannot say its watcher never held it');
+  assert.deepEqual(sent(['default/r-entered'], true), ['MODIFIED'], 'a run the watcher was sent is modified');
 });
 
 test('a step finishing moves the run: a watch of the runs from before it is sent the run once, MODIFIED, at the revision its status record is at', async (t) => {

@@ -9,6 +9,7 @@ import { attemptVerdict } from '../check/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
+import { TERMINATION_MESSAGE_BYTES } from 'agent-runtime/vocabulary';
 
 /** The file a command node writes its answer to, in its files folder: its typed fields, as one JSON object. */
 export const COMMAND_ANSWER_FILE = 'command-answer.json';
@@ -19,13 +20,32 @@ export const COMMAND_ANSWER_FILE = 'command-answer.json';
  */
 export const isCommandNode = (step: Pick<StepSpec, 'run'> | undefined): step is StepSpec & { run: string } => step?.run !== undefined;
 
+/**
+ * The bytes the runtime kept of a command node's answer where they reach its cap on a termination message (`TERMINATION_MESSAGE_BYTES`):
+ * an answer cut there, which reads as no JSON object and leaves the node `unsigned`. Undefined where it kept less, or nothing. The
+ * runtime cuts it as Kubernetes does, saying nothing, so it is told here, where the answer is read whole.
+ * @param text The answer the runtime kept, or undefined where it kept none.
+ */
+export const answerCut = (text: string | undefined) => {
+  const bytes = text === undefined ? 0 : new TextEncoder().encode(text).length;
+  return bytes >= TERMINATION_MESSAGE_BYTES ? bytes : undefined;
+};
+
+/**
+ * What `nemia get runs` notes beside an `unsigned` command node whose answer was cut (`answerCut`): the cap, the bytes kept, and the fix.
+ * @param bytes The bytes the runtime kept of the answer.
+ */
+export const answerCutWords = (bytes: number) =>
+  `its answer was cut at the runtime's ${TERMINATION_MESSAGE_BYTES}-byte cap (${bytes} bytes kept), so it reads as no JSON object: have its command answer in fewer bytes`;
+
 /** The last attempt of a task the pass viewed, by its id: its exit, why it ended, and the answer its script left. */
 type AttemptOf = (taskId: string) => { exitCode?: number | null; reason?: string | null; terminationMessage?: string } | undefined;
 
 /**
  * The closeout a command node signs off with, off its current try's last attempt: `done` on exit 0, its output the answer its script wrote
  * (none where it wrote no file), and what it printed pointed at in its body; nothing on any other end — a non-zero exit reads `failed` and
- * one with no exit `stopped`, off its task's phase — nor on exit 0 with an answer that is not one JSON object, which reads `unsigned`.
+ * one with no exit `stopped`, off its task's phase — nor on exit 0 with an answer that is not one JSON object, which reads `unsigned`:
+ * one the runtime cut at its cap is said so beside the word (`answerCut`).
  * @param step The command node read.
  * @param run The run whose record holds the node's current task.
  * @param attemptOf The last attempt of each task the pass viewed (`attemptIn`).

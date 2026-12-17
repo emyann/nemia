@@ -15,8 +15,9 @@
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
  * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file,
  * so the pull request the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing
- * takes the branch from the checkout. It answers `{ "approved": <count>, "commit": <sha or null> }` (`answerOf`), never the paths,
- * which its commit already holds: the runtime keeps 4096 bytes of an answer, and one cut there leaves the node unsigned.
+ * takes the branch from the checkout. It answers `{ "summary": <a line>, "approved": <count>, "commit": <sha or null> }` (`answerOf`),
+ * the summary being what the run shows of the try, never the paths, which its commit already holds: the runtime keeps 4096 bytes of
+ * an answer, and one cut there leaves the node unsigned.
  *
  * A try after one that committed the approval and then ended unsigned or failed (its push refused, say) runs the command no more,
  * since the candidates it named are moved and the command would refuse them: where the branch holds a commit of exactly this
@@ -64,12 +65,24 @@ export const lineOf = (command: string, paths: readonly string[]) =>
 const bodyOf = (paths: readonly string[]) => paths.join('\n') || 'no candidate named';
 
 /**
- * What the node answers in `WF_ANSWER`: how many candidates it approved and the commit that holds them, or null where it committed
- * none. Its size does not grow with the count, so the runtime's cap on an answer never cuts it.
+ * The one line the try is shown by: how many candidates it approved and at which commit, or that none was named.
  * @param paths The candidates review named.
  * @param commit The approval's commit, or null where the command changed nothing.
  */
-export const answerOf = (paths: readonly string[], commit: string | null) => `${JSON.stringify({ approved: paths.length, commit })}\n`;
+function summaryOf(paths: readonly string[], commit: string | null) {
+  if (paths.length === 0) return 'Nothing to approve';
+  const approved = `Approved ${paths.length} candidate${paths.length === 1 ? '' : 's'}`;
+  return commit === null ? `${approved}: nothing changed to commit` : `${approved} at ${commit}`;
+}
+
+/**
+ * What the node answers in `WF_ANSWER`: its summary, how many candidates it approved and the commit that holds them, or null where it
+ * committed none. Its size does not grow with the count, so the runtime's cap on an answer never cuts it.
+ * @param paths The candidates review named.
+ * @param commit The approval's commit, or null where the command changed nothing.
+ */
+export const answerOf = (paths: readonly string[], commit: string | null) =>
+  `${JSON.stringify({ summary: summaryOf(paths, commit), approved: paths.length, commit })}\n`;
 
 /**
  * The commit of an approval of exactly `paths` that the branch already holds, where none of them is left in the workspace `at`: what a

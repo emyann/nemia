@@ -5,7 +5,7 @@
  * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command
  * that changes nothing commits nothing; a command that exits 1 fails the node with no commit; a dirty workspace is a person's refusal,
  * exit 78, and the command is not run. An approval of so many candidates that their paths pass the runtime's 4096 bytes answers in one
- * JSON object well under them, the count and the commit, which a command node with no `output:` reads `done`; and a try after it,
+ * JSON object well under them, its summary, the count and the commit, which a command node with no `output:` reads `done`; and a try after it,
  * the candidates moved, runs the command no more and answers the same commit.
  *
  * Its subject is git and a spawned script: a boundary file.
@@ -87,7 +87,8 @@ test('a closeout naming two candidates runs the command with exactly those paths
   assert.deepEqual(fs.readFileSync(at.record, 'utf8').trim().split('\n'), NAMES);
   assert.equal(commits(at.repo), before + 1);
   assert.equal(tip(at.bare, BRANCH), gitIn(at.repo, 'rev-parse', 'HEAD').trim());
-  assert.deepEqual(ran.answer, { approved: NAMES.length, commit: gitIn(at.repo, 'rev-parse', 'HEAD').trim() });
+  const head = gitIn(at.repo, 'rev-parse', 'HEAD').trim();
+  assert.deepEqual(ran.answer, { summary: `Approved 2 candidates at ${head}`, approved: NAMES.length, commit: head });
 });
 
 /** The most of an answer the runtime keeps: a longer one is cut there and reads as no JSON object, which leaves the node unsigned. */
@@ -105,12 +106,12 @@ test('an approval of candidates whose paths pass the 4096 bytes the runtime keep
   assert.equal(first.code, 0);
   const head = gitIn(at.repo, 'rev-parse', 'HEAD').trim();
   assert.ok(Buffer.byteLength(first.text ?? '') < KEPT_BYTES / 8, first.text);
-  assert.deepEqual(first.answer, { approved: many.length, commit: head });
+  assert.deepEqual(first.answer, { summary: `Approved 150 candidates at ${head}`, approved: many.length, commit: head });
   const before = commits(at.repo);
   const recorded = fs.readFileSync(at.record, 'utf8');
   const again = approve(at, many, ['--github', 'true', '--command', at.command]);
   assert.equal(again.code, 0);
-  assert.deepEqual(again.answer, { approved: many.length, commit: head });
+  assert.deepEqual(again.answer, { summary: `Approved 150 candidates at ${head}`, approved: many.length, commit: head });
   assert.equal(commits(at.repo), before);
   assert.equal(fs.readFileSync(at.record, 'utf8'), recorded, 'the command is not run again');
   assert.equal(tip(at.bare, BRANCH), head);
@@ -140,8 +141,10 @@ test('in the checkout it commits and pushes nothing', () => {
 test('no name and a command that changes nothing makes no commit, exit 0', () => {
   const at = placed();
   const before = commits(at.repo);
-  assert.equal(approve(at, [], ['--github', 'true', '--command', 'true']).code, 0);
+  const ran = approve(at, [], ['--github', 'true', '--command', 'true']);
+  assert.equal(ran.code, 0);
   assert.equal(commits(at.repo), before);
+  assert.deepEqual(ran.answer, { summary: 'Nothing to approve', approved: 0, commit: null });
 });
 
 test('a command that exits 1 fails the node with no commit', () => {

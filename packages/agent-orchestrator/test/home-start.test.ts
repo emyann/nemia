@@ -219,7 +219,7 @@ describe("a start whose run's home cannot be trusted is refused, and leaves no r
         const refused = err as Error & { _tag?: string; exitCode?: number };
         assert.equal(refused._tag, 'Invalid');
         assert.equal(refused.exitCode, 2);
-        assert.ok(refused.message.includes(UNHOMED_FILE), `the refusal names the file: ${refused.message}`);
+        assert.deepEqual((refused as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.map(({ reason, field }) => [reason, field]), [['Untrusted', undefined]]);
         return true;
       });
       assert.deepEqual(runs(), before, 'no run record and no run folder is left');

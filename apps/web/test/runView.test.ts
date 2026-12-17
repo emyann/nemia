@@ -284,8 +284,9 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
     assert.deepEqual(v.steps[0]?.timeline, clock().steps[0]?.tries);
     assert.deepEqual(v.steps[1]?.timeline, []);
   });
-  test('the graph holds no `consumes` edge: the page draws what a step waits on and its loops', () => {
+  test('the graph holds no `consumes` edge in its edges: the served ones are kept apart as handoffs', () => {
     assert.deepEqual(view().graph.edges, [{ from: 'implement', to: 'review', kind: 'after' }]);
+    assert.deepEqual(view().graph.handoffs, [{ from: 'implement', to: 'review', kind: 'consumes', thing: 'change' }]);
   });
   test('what a step was told is read off its told, and a step with none read is told nothing, without a throw', () => {
     const [implement, review] = view().steps;

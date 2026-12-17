@@ -4,6 +4,7 @@
  * `objects` says them (`RunStatus`, `RunStepStatus`), by the names the board's pages read them by. Pure.
  */
 import type { Run, RunSpec, RunSpecStep, RunStatus as RunStatusAnswer, RunStatusWord, RunStepStatus } from 'objects';
+import type { ConsumesEdge } from './graph.ts';
 import { factoryIn } from './namespace.ts';
 
 export type { PlaceKind, RunHolding, RunWaiting, Spent } from 'objects';
@@ -20,7 +21,7 @@ export type AtWork = NonNullable<RunStatusAnswer['atWork']>;
 /** What a run's sessions read and wrote, in tokens, and the sentence that says it. */
 export type RunTokens = NonNullable<RunStatusAnswer['tokens']>;
 
-/** An edge of the run's graph as its pages draw it: what a step waits on, and a loop; never what it is handed (`consumes`). */
+/** An edge of the run's graph as its pages draw it as a line: what a step waits on, and a loop; what it is handed (`consumes`) is kept apart. */
 type RunViewEdge = Exclude<RunStatusAnswer['graph']['edges'][number], { kind: 'consumes' }>;
 
 /**
@@ -48,8 +49,7 @@ export type RunStep = Omit<RunStepStatus, 'status' | 'filed' | 'current'> & {
 
 /**
  * The one view of a run (`runViewOf`), every page's and every list's: its object's spec and status under the names the board reads,
- * its factory (its namespace, null for the default factory's), and the graph without what a step is handed, which the board draws no
- * edge of.
+ * its factory (its namespace, null for the default factory's), and the graph with what a step is handed kept apart from its edges.
  */
 export type RunView = Pick<
   RunSpec,
@@ -69,6 +69,8 @@ export type RunView = Pick<
     readonly graph: {
       readonly roots: readonly string[];
       readonly edges: readonly RunViewEdge[];
+      /** What each step is handed, the served `consumes` edges: optional only so hand-built fixtures need not name it, as a step's `consumes` is. */
+      readonly handoffs?: readonly ConsumesEdge[];
       /** Every node with its kind, steps included. */
       readonly nodes: RunStatusAnswer['graph']['nodes'];
     };
@@ -84,7 +86,7 @@ const specOf = (s: RunSpecStep | undefined) => {
 
 /**
  * The view of a run (`RunView`): its object's spec and status under the names the board reads, its factory, the graph without what a
- * step is handed, and each step with the step the run froze of its name.
+ * step is handed kept apart as `handoffs`, and each step with the step the run froze of its name.
  * @param object The Run object as the api serves it.
  */
 export const runViewOf = (object: Run) => {
@@ -112,6 +114,7 @@ export const runViewOf = (object: Run) => {
     graph: {
       roots: graph.roots,
       edges: graph.edges.filter((e): e is RunViewEdge => e.kind !== 'consumes'),
+      handoffs: graph.edges.filter((e): e is ConsumesEdge => e.kind === 'consumes'),
       nodes: graph.nodes,
     },
     steps: steps.map(({ status: _word, ...step }) => ({ ...step, spec: specOf(spec.steps.find((s) => s.name === step.name)) })),

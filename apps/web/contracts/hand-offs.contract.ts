@@ -45,7 +45,7 @@ const handed = (marks: readonly NodeMark[], edge: HandoffEdge) =>
   edge.kind === 'loop' ? edge.goneRound : markOf(marks, edge.from) === 'done' && started(markOf(marks, edge.to));
 
 /** Two handoffs of one thing from one node to the same other. */
-const same = (arc: HandoffArc, edge: { from: string; to: string; thing: string }) =>
+const same = (arc: { from: string; to: string; thing: string }, edge: { from: string; to: string; thing: string }) =>
   arc.from === edge.from && arc.to === edge.to && arc.thing === edge.thing;
 
 /** Of the edges between one maker and one taker for one thing, the one an arc is drawn by: the declared one where there is one. */
@@ -53,7 +53,13 @@ const governs = (edges: readonly HandoffEdge[], arc: HandoffArc, edge: HandoffEd
   same(arc, edge) && (edge.kind === 'consumes' || !edges.some((other) => same(arc, other) && other.kind === 'consumes'));
 
 const handoffsSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks: readonly NodeMark[]) => HandoffArc[]>({
-  requires: ({ input: [, edges] }) => edges.every((edge) => edge.from !== edge.to && (edge.kind === 'loop' || !edge.goneRound)),
+  requires: ({ input: [, edges] }) =>
+    edges.every(
+      (edge) =>
+        edge.from !== edge.to &&
+        (edge.kind === 'loop' || !edge.goneRound) &&
+        edges.every((other) => !(same(other, edge) && other.kind === edge.kind) || other.goneRound === edge.goneRound),
+    ),
   ensures: {
     onlyThePickedNode: {
       description: 'Every handoff drawn goes into or out of the picked node',
@@ -89,7 +95,9 @@ const handoffsSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks:
       description: 'A thing only the loop hands is drawn dashed once the loop has gone round, and dotted until then',
       condition: ({ input: [, edges, marks], output }) =>
         output.every((arc) =>
-          edges.every((edge) => !governs(edges, arc, edge) || edge.kind !== 'loop' || arc.line === (handed(marks, edge) ? 'loop' : 'ahead')),
+          edges.every(
+            (edge) => !governs(edges, arc, edge) || edge.kind !== 'loop' || arc.line === (handed(marks, edge) ? 'loop' : 'ahead'),
+          ),
         ),
     },
   },

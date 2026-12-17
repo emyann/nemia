@@ -53,10 +53,19 @@ import {
 export type { FactoryDoorShape, FactoryLayer } from './layer.store.ts';
 
 /** A factory written: what the model's `Factory` refuses of it, its invariants among it. */
-const factoryChecked = checked(FactoryModel, (factory: Factory) => `the factory ${factory.name}`);
+const factoryChecked = checked(FactoryModel, (factory: Factory) => ({
+  words: `the factory ${factory.name}`,
+  kind: 'Factory',
+  name: factory.name,
+}));
 
 /** A name a factory, or a file beside one, is written under, as `FactoryName.OnCreate` checks it. */
-export const nameChecked = checked(FactoryName.OnCreate, (name: string) => `a factory under ${JSON.stringify(name)}`);
+export const nameChecked = checked(FactoryName.OnCreate, (name: string) => ({
+  words: `a factory under ${JSON.stringify(name)}`,
+  kind: 'Factory',
+  name,
+  field: 'metadata.name',
+}));
 
 /** Whether `name` is the default factory's. */
 const isDefault = (name: string) => name === DEFAULT_NAMESPACE;

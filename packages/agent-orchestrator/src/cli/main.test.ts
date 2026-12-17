@@ -349,3 +349,22 @@ test('nemia approve of a loop out of rounds: what it accepted, and the file it w
   assert.deepEqual([approved.step, approved.try, approved.message, approved.loop], ['review', 1, 'as it stands', true]);
   assert.ok(askText(ROOT, loop.id, 'accept-review-1') !== undefined, approved.file);
 });
+
+test('REFUSED: the checkout on a store that runs an install is Conflict, InstalledStore on NEMIA_ON_INSTALLED, before any command', async () => {
+  const root = path.join(scratch('wf-main-trial-'), 'store');
+  const release = path.join(root, 'releases', 'v1');
+  fs.mkdirSync(release, { recursive: true });
+  fs.writeFileSync(
+    path.join(release, 'release.json'),
+    JSON.stringify({ tag: 'v1', commit: 'abcdef1234567890', source: '/src', builtAt: '2026-10-06T07:00:00.000Z' }),
+  );
+  fs.symlinkSync('v1', path.join(root, 'releases', 'current'));
+  const { NEMIA_ON_INSTALLED: _set, ...ambient } = process.env;
+  await assert.rejects(
+    main(['claude-token', 'status'], undefined, undefined, stand().place, { ...ambient, WF_ROOT: root }),
+    (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.deepEqual([err._tag, err.details], ['Conflict', { causes: [{ reason: 'InstalledStore', field: 'env.NEMIA_ON_INSTALLED' }] }]);
+      return true;
+    },
+  );
+});

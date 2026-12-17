@@ -95,10 +95,15 @@ export type SkillDoorShape = {
 };
 
 /** A skill's name a write or a copy is given, as `SkillName.OnCreate` checks it. */
-const nameChecked = checked(SkillName.OnCreate, (name: unknown) => `the skill ${JSON.stringify(name)}`);
+const nameChecked = checked(SkillName.OnCreate, (name: unknown) => ({
+  words: `the skill ${JSON.stringify(name)}`,
+  kind: 'Skill',
+  ...(typeof name === 'string' ? { name } : {}),
+  field: 'metadata.name',
+}));
 
 /** The model's `Skill`, refused `Invalid` naming the invariant it breaks. */
-const skillChecked = checked(Skill, (skill: { name: string }) => `skills/${skill.name}`);
+const skillChecked = checked(Skill, (skill: { name: string }) => ({ words: `skills/${skill.name}`, kind: 'Skill', name: skill.name }));
 
 /**
  * The skill `name` as the model holds it, from a whole draft: each value as `renderSkill` writes it — its description trimmed, its

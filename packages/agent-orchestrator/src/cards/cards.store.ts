@@ -113,7 +113,12 @@ const noCardToRewrite = (name: string) =>
   });
 
 /** A name a card or a try is written under, as `CardName.OnCreate` checks it. */
-const nameChecked = checked(CardName.OnCreate, (name: string) => `a card under ${JSON.stringify(name)}`);
+const nameChecked = checked(CardName.OnCreate, (name: string) => ({
+  words: `a card under ${JSON.stringify(name)}`,
+  kind: 'Card',
+  name,
+  field: 'metadata.name',
+}));
 
 /**
  * The text of a card written, read as a card (`parseInboxCard`): refused `Invalid` naming the file and the fix. The reader is where the
@@ -123,7 +128,7 @@ const nameChecked = checked(CardName.OnCreate, (name: string) => `a card under $
 const textChecked = (name: string, text: string) => fromThrow(() => void parseInboxCard(`${name}.md`, text));
 
 /** A try written: what the model's `MissedStart` refuses of it. */
-const tryChecked = (name: string) => checked(MissedStartModel, () => `the try of the card ${name}`);
+const tryChecked = (name: string) => checked(MissedStartModel, () => ({ words: `the try of the card ${name}`, kind: 'Card', name }));
 
 /**
  * The door over `door`: each write's name and text checked before it is written.

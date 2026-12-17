@@ -52,12 +52,11 @@ const entries = async (engine: EngineShape, id: string) => (await Effect.runProm
 
 type Refusal = Error & { _tag?: string };
 
-/** Refused: `SayRefused`, the words matched, and nothing journalled. */
-const refused = async (engine: EngineShape, id: string, text: string, pattern: RegExp) => {
+/** Refused: `SayRefused` with `reason`, and nothing journalled. */
+const refused = async (engine: EngineShape, id: string, text: string, reason: string) => {
   const before = (await entries(engine, id)).length;
   await assert.rejects(Effect.runPromise(engine.say(id, text)), (e: Refusal) => {
-    assert.equal(e._tag, 'SayRefused', e.message);
-    assert.match(e.message, pattern);
+    assert.deepEqual([e._tag, (e as { reason?: string }).reason], ['SayRefused', reason]);
     return true;
   });
   assert.equal((await entries(engine, id)).length, before, 'nothing journalled');
@@ -166,7 +165,7 @@ describe(
       assert.equal((await Effect.runPromise(engine.view(id))).state.said.length, 3, 'the empty words journalled nothing');
 
       await Effect.runPromise(engine.stop(id));
-      await refused(engine, id, 'hello', /has been asked to stop/);
+      await refused(engine, id, 'hello', 'WrongState');
       await Effect.runPromise(engine.tick());
     });
     s.test('a job in bypassPermissions is told: its words go on its input, which no approval holds', async (sub) => {
@@ -201,8 +200,7 @@ describe(
         await assert.rejects(
           Effect.runPromise(engine.say(id, 'one more thing')),
           (e: Refusal) => {
-            assert.equal(e._tag, 'SayUnsent', e.message);
-            assert.match(e.message, /has given its result and reads no more words/);
+            assert.equal(e._tag, 'SayUnsent');
             return true;
           },
           "its harness lists it working, so this is the worker's word, not the engine's: unsent, no refusal",
@@ -223,7 +221,7 @@ describe(
         await Effect.runPromise(engine.tick());
         await new Promise((r) => setTimeout(r, 50));
       }
-      await refused(engine, lingering, 'hello', /has settled.*`resumeFrom`/s);
+      await refused(engine, lingering, 'hello', 'WrongState');
     });
   },
 );
@@ -232,23 +230,23 @@ describe(
  * Each refusal of `say` at shipped defaults: SayRefused, the words matched, and nothing journalled. The rows share one engine, each on
  * a task of its own, none ticked: a pass would start it.
  */
-const SAY_REFUSALS: Array<{ name: string; says: RegExp; text?: string; task: (engine: EngineShape) => Promise<string> }> = [
-  { name: 'empty words', says: /`text` is empty/, text: '', task: (engine) => Effect.runPromise(engine.file({ brief: 'b', cwd: work })) },
+const SAY_REFUSALS: Array<{ name: string; reason: string; text?: string; task: (engine: EngineShape) => Promise<string> }> = [
+  { name: 'empty words', reason: 'BadArgument', text: '', task: (engine) => Effect.runPromise(engine.file({ brief: 'b', cwd: work })) },
   {
     name: 'words that are only whitespace',
-    says: /`text` is empty/,
+    reason: 'BadArgument',
     text: ' \n\t ',
     task: (engine) => Effect.runPromise(engine.file({ brief: 'b', cwd: work })),
   },
-  { name: 'a task the engine has no record of', says: /`no-such-task` is not a task in this store/, task: async () => 'no-such-task' },
+  { name: 'a task the engine has no record of', reason: 'UnknownTask', task: async () => 'no-such-task' },
   {
     name: 'a Codex task, in its own words — `codex exec` takes nothing while it runs',
-    says: /`codex exec` reads its prompt once and takes nothing while it runs/,
+    reason: 'Unsupported',
     task: (engine) => Effect.runPromise(engine.file({ brief: 'review', cwd: work, harness: 'codex' })),
   },
   ...[undefined, { permissionMode: 'bypassPermissions' as const }].map((config) => ({
     name: `a job ${config ? 'in bypassPermissions ' : ''}before its attempt, refused only as any task is — never for its mode`,
-    says: /has not started an attempt yet/,
+    reason: 'WrongState',
     task: (engine: EngineShape) => Effect.runPromise(engine.file({ brief: 'b', cwd: work, config })),
   })),
 ];
@@ -259,5 +257,5 @@ describe('say: what it refuses — SayRefused, nothing journalled', () => {
     engine = builtEngine(EngineService.layer({ root: tmp('board') }));
   });
   for (const row of SAY_REFUSALS)
-    test(`refused: ${row.name}`, async () => refused(engine, await row.task(engine), row.text ?? 'hello', row.says));
+    test(`refused: ${row.name}`, async () => refused(engine, await row.task(engine), row.text ?? 'hello', row.reason));
 });

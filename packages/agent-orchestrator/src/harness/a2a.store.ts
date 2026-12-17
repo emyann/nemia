@@ -46,7 +46,7 @@ export const envNameOf = (name: string, scheme: string) => `WF_A2A_${envWord(nam
 
 /** A refusal of the file, with the fix: exit code 2, as every refusal a person acts on. */
 function refuse(file: string, why: string): never {
-  throw new Invalid({ message: `${file}: ${why}` });
+  throw new Invalid({ message: `${file}: ${why}`, details: { causes: [{ reason: 'FieldValueInvalid', field: path.basename(file) }] } });
 }
 
 /**

@@ -629,7 +629,7 @@ export const cards = {
    */
   replace: (namespace: string, name: string, card: CardWrite) =>
     call(
-      (c) => c.cards.update({ params: { namespace, name }, payload: card }),
+      (c) => c.cards.update({ params: { namespace, name }, query: {}, payload: card }),
       write(Card, 'The card may be changed, or not: read the card again before sending it again.'),
     ),
   /** A card filed in `namespace`. */

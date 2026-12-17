@@ -61,7 +61,7 @@ const runWith = runOver(runEngine, () => stand().layer, ENV);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(engine().layer);
 
-type Refusal = Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string } };
+type Refusal = Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string; causes?: unknown[] } };
 
 /** Refused by kind, exit 2, the facts its words name. */
 const refused =
@@ -69,7 +69,7 @@ const refused =
   (err: Refusal) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
-    assert.ok(err.details === undefined || err.details.kind, JSON.stringify(err.details));
+    assert.ok(err.details === undefined || err.details.kind || err.details.causes?.length, JSON.stringify(err.details));
     return true as const satisfies true;
   };
 

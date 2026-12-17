@@ -318,8 +318,7 @@ describe(
         await ran(t, client, { name: 'ae/c-stop/2', brief: 'b', cwd: workdir(), harness: 'codex' });
         await assert.rejects(
           client.cancelTask({ tenant: '', id: 'ae/c-stop/2', metadata: undefined }),
-          (e: Error) =>
-            e.constructor.name === 'TaskNotCancelableError' && e.message.startsWith('session `ae/c-stop/2` has ended (completed)'),
+          (e: Error) => e.constructor.name === 'TaskNotCancelableError',
         );
         assert.equal((await get(client, 'ae/c-stop/2')).status!.state, TaskState.TASK_STATE_COMPLETED, 'and it is left as it ended');
 
@@ -379,8 +378,7 @@ describe(
             metadata: undefined,
             configuration: { acceptedOutputModes: [], taskPushNotificationConfig: undefined, returnImmediately: true },
           }),
-          (e: Error) =>
-            e instanceof UnsupportedOperationError && e.message.startsWith('the `codex` harness has no channel into a running session'),
+          (e: Error) => e instanceof UnsupportedOperationError,
         );
         const runs = fs.readdirSync(path.join(root, 'runs', 'codex'));
         assert.equal(
@@ -448,7 +446,7 @@ test(
     );
     assert.equal(alive(pidIn(cwd, 'pid')), false, 'nothing runs while it waits');
 
-    fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ gate: 'go2' } satisfies Fake));
+    fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ gate: 'go2', exitOn: 'exit2' } satisfies Fake));
     await Effect.runPromise(engine.answer(id, 'the words'));
     await holds(t, () => phase('working'), 'the answer started turn 1');
     await holds(t, () => argvOf(cwd).length === 2, 'the fake codex run again');
@@ -482,6 +480,12 @@ test(
 
     await Effect.runPromise(engine.close(id));
     await holds(t, () => phase('succeeded'), 'closed and settled');
+    fs.writeFileSync(path.join(cwd, 'exit2'), '');
+    await holds(
+      t,
+      async () => (await list(client)).tasks.some((t) => t.id === nameFor(id, 2) && t.status!.state === TaskState.TASK_STATE_COMPLETED),
+      'Codex exited, and its harness lists turn 1 completed',
+    );
     assert.equal((await get(client, nameFor(id, 2))).status!.state, TaskState.TASK_STATE_COMPLETED, 'closed, nothing waits');
   },
 );

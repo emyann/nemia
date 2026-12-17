@@ -74,7 +74,10 @@ const lastSaid = (stream: string) => {
   return from < 0 ? [] : lines.slice(from);
 };
 
-/** Stdout and stderr both end with the same few lines, naming the failure: `first`, then `more`, then the picture of `shot`. */
+/**
+ * Stdout and stderr both end with the same few lines, naming the failure: the first line names `page` and `theme`, then `more`, then the
+ * picture of `shot`.
+ */
 function endsSaying(ended: Ended, page: string, theme: string, more: RegExp[], shot: string) {
   for (const stream of [ended.stdout, ended.stderr]) {
     const last = lastSaid(stream);

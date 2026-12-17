@@ -320,29 +320,38 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
   const at = path.resolve(dir);
   const yours = path.resolve(home, 'workflows');
   const folderRefused = agentsFolderRefusal(at);
-  if (folderRefused) throw new Invalid({ message: folderRefused, details: { kind: 'Workflow', name: path.basename(at) } });
+  const about = { kind: 'Workflow', name: path.basename(at) } as const;
+  if (folderRefused)
+    throw new Invalid({ message: folderRefused, details: { ...about, causes: [{ reason: 'Reserved', field: 'name' }] } });
   const holder = path.dirname(at);
   const inTree = path.basename(holder) === 'workflows' && known.trees.has(path.dirname(holder));
   if (holder !== yours && !inTree)
     throw new Invalid({
       message: `${at} is not a workflow of yours (${path.join(yours, '<name>')}) nor of a factory's tree: only those are removed here, and a repository's workflow is removed from its checkout, as a change to commit. Nothing was removed.`,
-      details: { kind: 'Workflow', name: path.basename(at) },
+      details: {
+        ...about,
+        causes: [
+          {
+            reason: path.basename(holder) === 'workflows' && known.repos.has(path.dirname(holder)) ? 'ChangeInRepository' : 'FieldValueNotSupported',
+          },
+        ],
+      },
     });
   const stat = fs.lstatSync(at, { throwIfNoEntry: false });
   if (stat?.isSymbolicLink())
     throw new Invalid({
       message: linkRefusal(at, 'removing it would remove the link and leave the folder it points at. Nothing was removed.'),
-      details: { kind: 'Workflow', name: path.basename(at) },
+      details: { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
     });
   if (!stat?.isDirectory())
     throw new NotFound({
       message: stat
         ? `${at} is a file, not a workflow folder: nothing of yours is removed under that name.`
         : `${at} is not there: it was removed already.`,
-      details: { kind: 'Workflow', name: path.basename(at) },
+      details: { ...about, causes: [{ reason: stat ? 'FieldValueInvalid' : 'FieldValueNotFound', field: 'name' }] },
     });
   if (users.length)
-    throw new Conflict({ message: workflowInUse(at, users), details: { kind: 'Workflow', name: path.basename(at), users: [...users] } });
+    throw new Conflict({ message: workflowInUse(at, users), details: { ...about, users: [...users] } });
   const removed = fs
     .readdirSync(at, { recursive: true, encoding: 'utf8' })
     .filter((file) => !fs.lstatSync(path.join(at, file)).isDirectory())

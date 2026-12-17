@@ -32,7 +32,7 @@ import {
   testPlace,
 } from 'agent-orchestrator/testing';
 import type { Said } from 'agent-orchestrator';
-import type { RunSaid } from 'objects';
+import type { Status, RunSaid } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { list, OWNER, sayRun, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
@@ -114,12 +114,12 @@ const written = () => ({
   said: [...standIn().said],
 });
 
-/** What the package's `sayRun` refuses the words for, word for word: what `nemia say` prints. */
+/** The class of what the package's `sayRun` refuses the words for, which is what `nemia say` prints. */
 const sayRefuses = async (step: string, text: string, run = R) => {
   try {
     await runWith(engine(), sayRun(run, step, text, { caller: OWNER }));
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail(`say() took ${JSON.stringify(text)} for ${run} ${step}, and should have refused`);
 };
@@ -127,10 +127,15 @@ const sayRefuses = async (step: string, text: string, run = R) => {
 /** The steps of the run object of `id` (`GET /api/runs/:id`, `status.steps`). */
 const detailSteps = async (id = R) => (await objectOf(app(), id)).status.steps;
 
-/** The error a refused request answered with, its status `status`. */
-const refusedWith = async (res: Response, status: number, said: string) => {
+/** The reason each status of a refusal answers with. */
+const REASON = { 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' } as const;
+
+/** The Status a refused request answered with, at its status `status` and that status's reason. */
+const refusedWith = async (res: Response, status: keyof typeof REASON, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { message: string }).message;
+  const body = (await res.json()) as Status;
+  assert.equal(body.reason, REASON[status], said);
+  return body;
 };
 
 describe('POST …/say: what it refuses — JSON that is not the words, words the package will not hand on, a run or step not there — nothing said, nothing written', () => {
@@ -158,31 +163,23 @@ describe('POST …/say: what it refuses — JSON that is not the words, words th
     assert.deepEqual(written(), before, 'nothing written');
   });
   test("REFUSED at shipped defaults: empty words (the engine's sentence, a 422), a settled step, a cancelled run (409s) — in the package's words and the engine's, verbatim, as `nemia say` prints them", async () => {
-    const cases: Array<[string, string, string, number, RegExp[]]> = [
-      [R, 'implement', '', 422, [/^say: `text` is empty\./]],
-      [R, 'implement', ' \n\t', 422, [/^say: `text` is empty\./]],
-      [
-        R,
-        'settled',
-        'Widen the scope.',
-        409,
-        [/^settled is not running: try 1's task settled `succeeded`/, /: nemia retry r-say settled --message "<words>"\.$/],
-      ],
-      [C, 'implement', 'Widen the scope.', 409, [/^r-say-cancelled was cancelled at 2026-09-14T06:00:05\.000Z/, /not steered/]],
+    const cases: Array<[string, string, string, 409 | 422]> = [
+      [R, 'implement', '', 422],
+      [R, 'implement', ' \n\t', 422],
+      [R, 'settled', 'Widen the scope.', 409],
+      [C, 'implement', 'Widen the scope.', 409],
     ];
-    for (const [run, step, text, status, facts] of cases) {
+    for (const [run, step, text, status] of cases) {
       const error = await refusedWith(await sayTo(step, { text }, BOARD, run), status, `${run} ${step} ${JSON.stringify(text)}`);
-      for (const fact of facts) assert.match(error, fact, `${run} ${step}`);
-      assert.equal(error, await sayRefuses(step, text, run), "the package's words, as `nemia say` prints them");
+      assert.equal(error.reason, await sayRefuses(step, text, run), "the package's class, as `nemia say` prints it");
     }
     assert.deepEqual(written(), before, 'nothing written');
   });
   test('no such run or step is a 404, naming it', async () => {
-    assert.match(
-      await refusedWith(await sayTo('implement', { text: 'Widen the scope.' }, BOARD, 'r-nope'), 404, 'no run'),
-      /^No run 'r-nope'/,
-    );
-    assert.match(await refusedWith(await sayTo('deploy', { text: 'Ship it.' }), 404, 'no step'), /^Run 'r-say' has no step 'deploy'/);
+    const noRun = await refusedWith(await sayTo('implement', { text: 'Widen the scope.' }, BOARD, 'r-nope'), 404, 'no run');
+    assert.deepEqual(noRun.details, { kind: 'Run', name: 'r-nope' });
+    const noStep = await refusedWith(await sayTo('deploy', { text: 'Ship it.' }), 404, 'no step');
+    assert.deepEqual(noStep.details, { kind: 'Run', name: 'r-say', causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] });
     assert.deepEqual(written(), before, 'nothing written');
   });
 });

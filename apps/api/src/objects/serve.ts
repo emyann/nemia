@@ -102,6 +102,7 @@ export function noRoute(c: RequestContext<ApiEnv>) {
   return answeredWith(
     c,
     new NotFound({
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'path' }] },
       message: `${c.req.method} ${new URL(c.req.url).pathname} is no route of this api, which a client of another build may still ask: restart the daemon with \`nemia service restart\` so the two are one build, or ask a path ${DOCUMENT} lists.`,
     }),
   );

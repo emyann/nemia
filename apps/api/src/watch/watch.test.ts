@@ -19,7 +19,7 @@ import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
 import { FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
 import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
-import { TABLE_ACCEPT, WatchedObject, watchEventOf } from 'objects';
+import { TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
 import { Beats } from '../layer.ts';
@@ -235,7 +235,7 @@ test('a resourceVersion of a watch past the head is refused 400, one that is no 
   for (const rv of [String(head + 1000), 'abc', '007', '-1']) {
     const res = await app.request(url(rv));
     assert.equal(res.status, 400, rv);
-    assert.match(((await res.json()) as { message: string }).message, /resourceVersion/, `${rv} names the key`);
+    assert.equal(((await res.json()) as Status).details?.causes?.[0]?.field, 'query.resourceVersion', `${rv} names the key`);
   }
   card('gone-1');
   const T0 = 1_000_000;
@@ -642,7 +642,7 @@ test('a resourceVersion that is no cursor is refused 400 naming it; one of the f
   for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=f007']) {
     const res = await app.request(url);
     assert.equal(res.status, 400, url);
-    assert.match(((await res.json()) as { message: string }).message, /resourceVersion/, `${url} names the key`);
+    assert.equal(((await res.json()) as Status).details?.causes?.[0]?.field, 'query.resourceVersion', `${url} names the key`);
   }
   const rows = feedEnd(root);
   const end = feedCursorText(rows);

@@ -141,7 +141,8 @@ describe("each action answers its status on the run's namespaced path, and refus
     assert.equal(typeof retried.body.file, 'string', 'the ask written');
     const approved = await answered(await send('POST', `${run()}/steps/plan/approve`, { message: 'Go.' }));
     assert.equal(approved.status, 202, JSON.stringify(approved.body));
-    assert.deepEqual([approved.body.step, approved.body.message], ['plan', 'Go.']);
+    const approval = approved.body;
+    assert.deepEqual([approval.step, approval.message], ['plan', 'Go.']);
     const said = await answered(await send('POST', `${run()}/steps/talk/say`, { text: 'Widen the scope.' }));
     assert.equal(said.status, 202, JSON.stringify(said.body));
     assert.equal(said.body.text, 'Widen the scope.');
@@ -149,13 +150,12 @@ describe("each action answers its status on the run's namespaced path, and refus
   test('a former mode is still taken, and answered with a hint naming the spelling to send now', async () => {
     const nudged = await answered(await send('POST', `${run()}/steps/nudged/retry`, { mode: 'nudge' }));
     assert.equal(nudged.status, 202, JSON.stringify(nudged.body));
-    assert.equal(typeof nudged.body.hint, 'string', 'the hint is said');
-    assert.match(String(nudged.body.hint), /continue/);
+    assert.match(String(nudged.body.hint), /continue/, 'the hint names the spelling to send now');
   });
   test("REFUSED: a refresh of a run already on its workflow's newest revision is its Conflict, 409 — routes.test.ts's merge of the base its 202", async () => {
     const refreshed = await answered(await send('POST', `${run()}/refresh`, {}));
     assert.equal(refreshed.status, 409, JSON.stringify(refreshed.body));
-    assert.match(String(refreshed.body.message), /nemia refresh ra-run/, 'the command that takes them, named');
+    assert.equal(refreshed.body.reason, 'Conflict');
   });
   test("labels, hold and its lift answer 200, a run of a factory's in its own namespace", async () => {
     const labelled = await answered(await send('POST', `${run(MILL, 'mill')}/labels`, { labels: ['team=core'] }));

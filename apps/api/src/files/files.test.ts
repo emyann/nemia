@@ -175,7 +175,7 @@ test('REFUSED: a file a byte past its cap is a 413 `RequestEntityTooLarge`, and 
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));
   assert.equal(res.status, 413, await res.clone().text());
-  assert.equal(((await res.json()) as { _tag?: string; message: string }).message.includes(String(Number(FILE_LIMIT))), true);
+  assert.equal(((await res.json()) as { reason: string }).reason, 'RequestEntityTooLarge');
   assert.deepEqual(kept(), before);
 });
 

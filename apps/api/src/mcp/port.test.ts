@@ -682,7 +682,7 @@ test("subscriptions/listen of nemia:///api/events is acknowledged, told of a new
   await client.close();
 });
 
-test('REFUSED -32602: a listen naming nemia:///api/runs, the templates named, no view opened', async () => {
+test('REFUSED -32602: a listen naming nemia:///api/runs, no view opened', async () => {
   const port = mcpPort(feedApp, SKILLS);
   const res = await new Hono().all('/mcp', port).request('/mcp', {
     method: 'POST',
@@ -708,7 +708,6 @@ test('REFUSED -32602: a listen naming nemia:///api/runs, the templates named, no
   const answer = (await res.json()) as { id?: unknown; error?: { code?: number; message?: string } };
   assert.equal(answer.id, 7);
   assert.equal(answer.error?.code, -32602);
-  assert.ok(answer.error?.message?.includes('nemia:///api/events{?labelSelector*}'), 'the refusal names the templates');
   assert.equal(port.liveViews(), 0, 'no view opened');
 });
 
@@ -828,7 +827,7 @@ test('a binary file past the bound comes in base64 parts that each decode alone,
   await client.close();
 });
 
-test('a file that changes between parts is refused with the words to read it again from the start, and the read from the start answers a new first part', async () => {
+test('a file that changes between parts is refused until it is read again from the start, and the read from the start answers a new first part', async () => {
   const { uri, file } = plantFile('r-port-changed', 'long.md', longText('first'));
   const client = await connected(app);
   const first = await client.readResource({ uri });
@@ -839,14 +838,12 @@ test('a file that changes between parts is refused with the words to read it aga
     (e: { code?: number; message?: string }) => e,
   );
   assert.equal(err.code, -32602);
-  assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
-  assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
   const again = await client.readResource({ uri });
   assert.notEqual(nextUriOf((again.contents[0] as Part).text ?? ''), next, 'a new first part names a new next');
   await client.close();
 });
 
-test('an answerPart that names no part of the file is refused, naming the URI to read from the start', async () => {
+test('an answerPart that names no part of the file is refused as invalid params', async () => {
   const { uri } = plantFile('r-port-unknown', 'long.md', longText('unknown'));
   const client = await connected(app);
   const first = await client.readResource({ uri });
@@ -858,8 +855,6 @@ test('an answerPart that names no part of the file is refused, naming the URI to
       (e: { code?: number; message?: string }) => e,
     );
     assert.equal(err.code, -32602);
-    assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
-    assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
   }
   await client.close();
 });

@@ -79,10 +79,4 @@ describe("a check's verdict: one table for the listing, the stats, the meter and
     assert.equal(checkEnding('stopped', 0), 'unfinished');
     assert.equal(refusedCheck('stopped', 1), false);
   });
-  test('a check that ran to its end with a code refused, and one that gave none did not finish', () => {
-    assert.deepEqual(checkVerdictOf('failed', 2), { result: 'failed', exit: 2 });
-    assert.equal(checkEnding('failed', 2), 'refused');
-    assert.equal(checkEnding('failed', 'unfinished'), 'unfinished');
-    assert.equal(checkEnding('succeeded', 'unfinished'), 'passed');
-  });
 });

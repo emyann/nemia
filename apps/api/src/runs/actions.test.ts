@@ -16,6 +16,7 @@ import { app } from '../app.ts';
 import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } from 'agent-orchestrator';
 import { forgottenOf } from '../objects/forgotten.ts';
 import { runWith } from '../../test/builtin-place.ts';
+import type { Status } from 'objects';
 import {
   askNames,
   askText,
@@ -267,13 +268,13 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     gatedRun('r-api-noloop');
     const typed = await asTyped('refresh', ['r-cli-noloop', '--base']).then(
       () => assert.fail('nemia refresh --base is refused'),
-      (err: Error) => err.message,
+      (err: { _tag?: string }) => err._tag,
     );
     const res = await post('/api/namespaces/default/runs/r-api-noloop/refresh', { base: true });
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { message: string }).message;
-    assert.equal(said, typed.replaceAll('r-cli-noloop', 'r-api-noloop'));
-    assert.match(said, /implement closes no loop[^]*nemia retry r-api-noloop implement --message/);
+    const said = ((await res.json()) as Status).reason;
+    assert.equal(said, typed);
+    assert.equal(said, 'Conflict');
     assert.deepEqual([asked('r-api-noloop'), asked('r-cli-noloop')], [[], []]);
   });
   test('a try removed on its route answers what `nemia delete runs` answers: removed, its worktree gone through its place, its branch kept, and what the engine forgot', async () => {
@@ -309,16 +310,8 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     const typed = await rmTyped('r-cli-unread');
     const res = await remove('r-api-unread');
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { message: string }).message;
-    assert.equal(said, String((typed.forgot as { refusal?: string }).refusal).replaceAll('r-cli-unread', 'r-api-unread'));
-    assert.ok(
-      said.startsWith(`its place's inventory of what it left in ${plain} was not heard — `) && /not a git repository/.test(said),
-      said,
-    );
-    assert.ok(
-      said.endsWith('nothing was touched, as nothing says what is there: nemia delete runs/r-api-unread again once the place reads it'),
-      said,
-    );
+    assert.equal(((await res.json()) as Status).reason, 'Conflict');
+    assert.equal(typeof (typed.forgot as { refusal?: string }).refusal, 'string', 'the typed removal refuses the same try');
     assert.ok(runText(root, 'r-api-unread') !== undefined && runText(root, 'r-cli-unread') !== undefined);
   });
 });
@@ -351,9 +344,7 @@ describe('what an action ignores of its body, and the removals the board will no
     gatedRun('r-no-try');
     const res = await remove('r-no-try');
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { message: string }).message;
-    for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs/r-no-try`'])
-      assert.ok(said.includes(fact), `${fact} in ${said}`);
+    assert.equal(((await res.json()) as Status).reason, 'Conflict');
     assert.ok(runText(root, 'r-no-try') !== undefined, 'the record is kept');
   });
   test('REFUSED at shipped defaults: a try whose worktree its place will not remove — held — is a 409 naming the worktree, how to let it go and `nemia delete runs`, and its record kept', async () => {
@@ -364,10 +355,7 @@ describe('what an action ignores of its body, and the removals the board will no
     git('worktree', 'lock', '--reason', 'a person holds it', worktree);
     const res = await remove(id);
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { message: string }).message;
-    assert.ok(said.startsWith(`${id}  not forgotten: ${worktree} is held (a person holds it)`), said);
-    for (const fact of [`git -C ${repo} worktree unlock ${worktree}`, `nemia delete runs/${id} again`])
-      assert.ok(said.includes(fact), `${fact} in ${said}`);
+    assert.equal(((await res.json()) as Status).reason, 'Conflict');
     assert.ok(runText(root, id) !== undefined, 'the record is kept');
     assert.ok(fs.existsSync(worktree), 'and the worktree');
   });

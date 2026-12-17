@@ -174,11 +174,9 @@ async function givesAFolder(page: Page) {
   const step = page.locator('article[data-volume-step]');
   await expectVisible(step, 'Next leads to the volume step, at /welcome/volume');
   const choice = step.locator(`[data-volume-factory="${MADE}"]`);
+  await expectVisible(choice, `the step offers ${MADE} among the factories`);
+  await choice.click();
   await idle(page);
-  if ((await choice.count()) > 0) {
-    await choice.click();
-    await idle(page);
-  }
   await expectVisible(page.locator('article[data-volume-step="choose"]'), `${MADE} holds no volume: the step offers its three ways`);
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-volume-choose-${await themeOf(page)}.png`));
@@ -186,9 +184,10 @@ async function givesAFolder(page: Page) {
   await expectVisible(step.locator('[data-volume-panel="folder"]'), 'the way opens the folder panel');
   const field = step.getByRole('combobox', { name: /Folder/ });
   const listing = page.waitForResponse((answer) => answer.url().includes('/api/folders?') && answer.ok());
+  await field.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame))));
   await field.fill(`${folderRoot()}/`);
   await listing;
-  await field.press('ArrowDown');
   const listbox = page.getByRole('listbox');
   await expectVisible(listbox.getByRole('option', { name: 'plain' }), 'the listing names the planted folder plain');
   await expectVisible(listbox.getByRole('option', { name: 'work' }), 'the listing names the planted folder work');

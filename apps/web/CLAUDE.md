@@ -159,7 +159,8 @@ here.
   build, the time of a run of the file), to commit with the change. A run compares a story against its candidate where the branch holds one,
   so CI passes on it. A review approves candidates by name and `node test/e2e/stories/approve.ts <candidate path>…` moves them over the
   approved pictures, all or nothing (`approvalOf`, proved by `contracts/approve-candidates.contract.ts`): a candidate no review named never
-  reaches an approved picture. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
+  reaches an approved picture, and a name already in place (no candidate left, its approved picture the bytes git last held as its
+  candidate) passes, so an approval run again moves nothing and exits 0. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
   `npm run stories -- <file>.stories.tsx`. It runs one story file at a time, each a Chromium page of about a gigabyte, on a machine
   whose memory is shared; one a core under CI (`CI` set); and as many as `STORIES_WORKERS=<n>` asks anywhere, an ask no whole number

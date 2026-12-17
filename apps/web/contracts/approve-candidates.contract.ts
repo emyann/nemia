@@ -5,11 +5,14 @@
  * `test/approved/<picture>.png` (`<picture>` the story's id, `light/<story id>` for a light canary's light picture), and an approval
  * moves each candidate a review named over its approved picture.
  *
- * It is all or nothing: a review that named a candidate the tree does not hold, or left one it holds unnamed, approves none, so a
- * candidate no review named never reaches the approved pictures and a name that matches nothing is never taken as approval of another.
+ * It is all or nothing: a review that named a picture that is neither a candidate the tree holds nor already in place, or left a
+ * candidate it holds unnamed, approves none, so a candidate no review named never reaches the approved pictures and a name that
+ * matches nothing is never taken as approval of another. A name already in place (an earlier approval moved its candidate, and its
+ * approved picture holds what that candidate held) is settled, not unknown: approving the same names again moves nothing and passes.
  *
  * The facts are read by the caller, never here: the pictures the review named (from its closeout's `approved`, each candidate's path
- * made a picture name) and the candidates the tree holds (the files under `test/candidates`, each made a picture name).
+ * made a picture name), the candidates the tree holds (the files under `test/candidates`, each made a picture name), and the pictures
+ * already in place (no candidate left, and the approved picture's bytes those of the candidate git last held).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -19,8 +22,10 @@ export type Approval = {
   readonly kind: 'approve' | 'refused';
   /** The pictures whose candidate is moved over the approved picture, in the order of the candidates held; none on a refusal. */
   readonly move: readonly string[];
-  /** A picture named that has no candidate on the tree, in the order of the names. */
+  /** A picture named that has no candidate on the tree and is not already in place, in the order of the names. */
   readonly unknown: readonly string[];
+  /** A picture named that has no candidate on the tree and is already in place, in the order of the names. */
+  readonly settled: readonly string[];
   /** A candidate on the tree that was not named, in the order of the candidates held. */
   readonly unnamed: readonly string[];
 };
@@ -32,11 +37,17 @@ const once = (list: readonly string[]) => list.every((one, at) => !list.slice(0,
 const exactly = (out: readonly string[], from: readonly string[], keep: (one: string) => boolean) =>
   from.every((one) => out.includes(one) === keep(one)) && out.every((one) => from.includes(one));
 
-const approvalSpec = spec<(named: readonly string[], held: readonly string[]) => Approval>({
+const approvalSpec = spec<(named: readonly string[], held: readonly string[], inPlace: readonly string[]) => Approval>({
   ensures: {
     unknownExactly: {
-      description: 'A name is unknown exactly when the tree holds no candidate of it',
-      condition: ({ input: [named, held], output }) => exactly(output.unknown, named, (one) => !held.includes(one)),
+      description: 'A name is unknown exactly when the tree holds no candidate of it and it is not already in place',
+      condition: ({ input: [named, held, inPlace], output }) =>
+        exactly(output.unknown, named, (one) => !held.includes(one) && !inPlace.includes(one)),
+    },
+    settledExactly: {
+      description: 'A name is settled exactly when the tree holds no candidate of it and it is already in place',
+      condition: ({ input: [named, held, inPlace], output }) =>
+        exactly(output.settled, named, (one) => !held.includes(one) && inPlace.includes(one)),
     },
     unnamedExactly: {
       description: 'A candidate is unnamed exactly when the review did not name it',

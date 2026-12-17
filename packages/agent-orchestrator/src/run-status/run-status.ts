@@ -140,10 +140,10 @@ export const comparedText = (record: unknown) => {
 export const fingerprintOf = (compared: string) => createHash('sha256').update(compared).digest('hex');
 
 /**
- * The status a record serves. A plain list leaves the frame's seven parts off (`asOf` undefined); a list asked by state lays them, a
- * going run's wall time and clock laid to `asOf` (`clockNow`), every other as the pass measured it.
+ * The status a record serves. The run read alone takes its `wallMs` and `clock` from it. A plain list leaves the
+ * frame's seven parts off (`asOf` undefined); a list asked by state lays them, a going run's wall time and clock laid to `asOf` (`clockNow`), every other as the pass measured it.
  * @param record The run's observed status.
- * @param asOf The instant the list is read at, in epoch ms, or undefined for a plain list.
+ * @param asOf The instant the list or the run read alone is made at, in epoch ms, or undefined for a plain list.
  */
 export const servedStatus = (record: StatusRecord, asOf: number | undefined) => {
   const { status, anchor } = record;

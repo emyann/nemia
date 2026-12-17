@@ -24,13 +24,14 @@ const app = eachTest(() => appOver(standIn(), stand()));
 
 const R = 'li-shot';
 const AT = '2026-11-04T10:00:00.000Z';
+const ENDED = '2026-11-04T10:05:00.000Z';
 
 beforeEachTest(() => {
   Effect.runSync(engine().file({ id: `${R}-write`, brief: 'Write it.', cwd: root, harness: 'codex' }));
   standIn().settle(`${R}-write`, 'succeeded', {
     startedAt: AT,
     spawnedAt: AT,
-    endedAt: '2026-11-04T10:05:00.000Z',
+    endedAt: ENDED,
     exitCode: 0,
     closeout: { outcome: 'done', summary: 'Wrote it.', needs: null, artifacts: [] },
   });
@@ -75,5 +76,5 @@ test("a finished run's own read carries the clock the list froze at its finish",
   assert.deepEqual(alone.status.wallMs, listed.status.wallMs);
   assert.deepEqual(alone.status.clock, listed.status.clock);
   assert.equal(alone.status.clock?.wallMs, alone.status.wallMs);
-  assert.ok((alone.status.wallMs ?? Infinity) < Date.now() - Date.parse(AT), 'frozen at its finish, not measured to the read');
+  assert.equal(alone.status.wallMs, Date.parse(ENDED) - Date.parse(AT), 'frozen at its finish, not measured to the read');
 });

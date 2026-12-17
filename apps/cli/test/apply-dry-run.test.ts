@@ -1,8 +1,8 @@
 /**
  * `nemia apply -f <file> --dry-run` against a served store (`served.ts`): each write is sent as a dry run, so a good file prints what it
  * would make and writes nothing, and a broken one is refused as its real write is, with the store as it was. What the api answers for each
- * kind is the api parts' own tests'; this holds the client's wiring of the query for each kind below, and its printing. A fixture is one the
- * client's own decode accepts and only the api refuses, so the refusal comes from the dry run's request.
+ * kind is the api parts' own tests'; this holds the client's wiring of the query for each kind below, and its printing. A fixture is one
+ * the client's own decode accepts and only the api refuses, so the refusal comes from the dry run's request.
  */
 import { plantFactory } from 'agent-orchestrator/testing';
 import { afterAll, describe, test } from 'vitest';
@@ -37,7 +37,7 @@ const readOf = async (resource: string, name: string, namespace?: string) => {
   return [read.code, read.out] as const;
 };
 
-/** One kind apply writes: a file the api refuses, a file it takes (or none where the served store cannot hold its write), and how each is read. */
+/** One kind apply writes: a file the api refuses, and a file it takes (none where the served store cannot hold its write). */
 type Case = {
   readonly resource: string;
   readonly name: string;

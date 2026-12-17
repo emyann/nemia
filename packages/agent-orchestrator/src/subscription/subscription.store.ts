@@ -60,8 +60,15 @@ export type SubscriptionDoorShape = {
   readonly subscriptions: {
     /** The subscriptions that read, sorted by name, and each record left out, or read by less than it asked for, with its words. */
     readonly list: () => Effect.Effect<{ listed: Listed[]; left: Left[] }, Refusal>;
-    /** Put the subscription `name`, created only where none is: a name taken is `AlreadyExists`, and left as it is. */
-    readonly put: (name: SubscriptionName, subscription: Subscription) => Effect.Effect<void, Refusal>;
+    /**
+     * Put the subscription `name`, created only where none is: a name taken is `AlreadyExists`, and left as it is. Under
+     * `options.dryRun` every check runs, the taken name's included, and nothing is written.
+     */
+    readonly put: (
+      name: SubscriptionName,
+      subscription: Subscription,
+      options?: { readonly dryRun?: boolean },
+    ) => Effect.Effect<void, Refusal>;
     /** Remove the subscription `name`, never its deliverer's record: `NotFound` where there is none. */
     readonly drop: (name: SubscriptionName) => Effect.Effect<void, Refusal>;
   };
@@ -146,7 +153,7 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
     ...door,
     subscriptions: {
       ...door.subscriptions,
-      put: (name, subscription) =>
+      put: (name, subscription, options) =>
         Effect.gen(function* () {
           yield* nameChecked(name);
           yield* checked(SubscriptionPut, () => ({ words: `the subscription ${name}`, kind: 'Subscription', name }))({
@@ -154,7 +161,7 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
             ...subscription,
           });
           yield* selectorsChecked(name, subscription.selectors);
-          return yield* door.subscriptions.put(name, subscription);
+          return yield* door.subscriptions.put(name, subscription, options);
         }),
     },
     deliveries: {
@@ -358,8 +365,13 @@ export function subscriptionRecords(
           );
           return { listed, left };
         }),
-      put: (name, subscription) =>
+      put: (name, subscription, options) =>
         Effect.gen(function* () {
+          if (options?.dryRun === true) {
+            const at = yield* held;
+            if (at !== undefined && (yield* docRow(at, 'subscriptions', name)) !== undefined) return yield* subscriptionTaken(name);
+            return;
+          }
           const keyspace = yield* open;
           const doc = JSON.stringify({ ...subscription, createdAt: now() });
           yield* keyspace

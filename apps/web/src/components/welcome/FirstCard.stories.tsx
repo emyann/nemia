@@ -37,7 +37,7 @@ const loaded = async (canvas: HTMLElement, kind?: string) => {
  * Quick offered, nothing measured yet: the cost line says the estimate. Picking a suggestion fills the card, and Start files it labelled
  * as the first card, in quick, then starts it gated at its last step before the wait and opens the run's page. The estimate
  * shows before the stats are read,
- * so Start is pressed once its name says the gates its workflow's listing gives, the read that enables it.
+ * so Start is pressed once it is enabled, by the gates its workflow's listing gives.
  */
 export const Estimate: Story = {
   parameters: { msw: firstCardStore() },
@@ -50,7 +50,7 @@ export const Estimate: Story = {
     await expect(within(page).getByRole('textbox', { name: 'Your card' })).toHaveValue(
       'Add a one-line summary atop the README. Change nothing else.',
     );
-    await waitFor(() => expect(start).toHaveAccessibleName('Start'));
+    await waitFor(() => expect(start).toBeEnabled());
     await expect(start).toBeEnabled();
     filed.length = 0;
     await userEvent.click(start);
@@ -84,7 +84,7 @@ export const NoQuick: Story = {
     const page = await loaded(canvasElement, 'estimate');
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Say what the repository is"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start'), { timeout: 5000 });
+    await waitFor(() => expect(start).toBeEnabled(), { timeout: 5000 });
     filed.length = 0;
     await userEvent.click(start);
     await waitFor(() => expect(filed.map((w) => w.route)).toEqual(['POST cards', 'POST start']));
@@ -102,7 +102,7 @@ export const Refused: Story = {
     const page = await loaded(canvasElement);
     await userEvent.click(page.querySelector<HTMLElement>('[data-first-suggestion="Fix a typo"]')!);
     const start = within(page).getByRole('button', { name: /^Start/ });
-    await waitFor(() => expect(start).toHaveAccessibleName('Start'));
+    await waitFor(() => expect(start).toBeEnabled());
     await expect(start).toBeEnabled();
     await userEvent.click(start);
     await waitFor(() => expect(page.querySelector('[data-first-refused]')).toHaveTextContent('wires quick to no repository'));

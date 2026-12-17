@@ -430,7 +430,12 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
     });
     return `---\n${renderFrontmatter(pairs)}---\n${body}`;
   } catch (err) {
-    if (err instanceof SettingError) refuse({ reason: err.reason ?? 'FieldValueInvalid', ...(err.field === undefined ? {} : { field: err.field }), message: `${name}.md: ${err.message}` });
+    if (err instanceof SettingError)
+      refuse({
+        reason: err.reason ?? 'FieldValueInvalid',
+        ...(err.field === undefined ? {} : { field: err.field }),
+        message: `${name}.md: ${err.message}`,
+      });
     throw err;
   }
 }
@@ -445,7 +450,12 @@ export function pageFilled(text: string, held: SettingsHeld | undefined) {
   try {
     return settingsWritten(text, pageSettings(text), held, PAGE_SETTINGS);
   } catch (err) {
-    if (err instanceof SettingError) refuse({ reason: err.reason ?? 'FieldValueInvalid', ...(err.field === undefined ? {} : { field: err.field }), message: `WORKFLOW.md: ${err.message}` });
+    if (err instanceof SettingError)
+      refuse({
+        reason: err.reason ?? 'FieldValueInvalid',
+        ...(err.field === undefined ? {} : { field: err.field }),
+        message: `WORKFLOW.md: ${err.message}`,
+      });
     throw err;
   }
 }

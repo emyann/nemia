@@ -57,15 +57,24 @@ type Codes = { tag?: string; kind?: string; name?: string; reason?: string; fiel
 
 /** `work` refused with exit 2, carrying `expected`: the class, the object it names, and the first cause. */
 const refusedBy = async (work: () => Promise<unknown>, expected: Codes) => {
-  await assert.rejects(work, (err: Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] } }) => {
-    assert.equal(err.exitCode, 2, err.message);
-    const cause = err.details?.causes?.[0];
-    assert.deepEqual(
-      { tag: err._tag, kind: err.details?.kind, name: err.details?.name, reason: cause?.reason, field: cause?.field },
-      { tag: expected.tag, kind: expected.kind, name: expected.name, reason: expected.reason, field: expected.field },
-    );
-    return true;
-  });
+  await assert.rejects(
+    work,
+    (
+      err: Error & {
+        exitCode?: number;
+        _tag?: string;
+        details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+      },
+    ) => {
+      assert.equal(err.exitCode, 2, err.message);
+      const cause = err.details?.causes?.[0];
+      assert.deepEqual(
+        { tag: err._tag, kind: err.details?.kind, name: err.details?.name, reason: cause?.reason, field: cause?.field },
+        { tag: expected.tag, kind: expected.kind, name: expected.name, reason: expected.reason, field: expected.field },
+      );
+      return true;
+    },
+  );
 };
 
 const SKILL =
@@ -266,7 +275,10 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   anAgent(theirs, 'scribe', 'Writes it down.');
   const row = (name: string, argv: string[], expected: Codes) =>
     test(name, async () => void (await refusedBy(() => asked(...argv), expected)));
-  row('a card for an agent in neither place', ['agents', 'card', 'ghost', '--repo', repo], { tag: 'Invalid', reason: 'FieldValueNotFound' });
+  row('a card for an agent in neither place', ['agents', 'card', 'ghost', '--repo', repo], {
+    tag: 'Invalid',
+    reason: 'FieldValueNotFound',
+  });
   row('a --from that is neither place', ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'], {
     tag: 'Invalid',
     reason: 'FieldValueInvalid',
@@ -307,7 +319,11 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
       path.join(lost, 'workflows', 'agents', 'scribe.md'),
       '---\ndescription: Writes it down.\nskills: gone-away\ntools: Read, Skill\n---\nDo it.\n',
     );
-    await refusedBy(() => asked('agents', 'card', 'scribe', '--repo', lost), { tag: 'Invalid', reason: 'FieldValueNotFound', field: 'skills' });
+    await refusedBy(() => asked('agents', 'card', 'scribe', '--repo', lost), {
+      tag: 'Invalid',
+      reason: 'FieldValueNotFound',
+      field: 'skills',
+    });
   });
   test('custom words for no agent — written, read or cleared — in the same refusal', async () => {
     const ghost: Codes = { tag: 'NotFound', kind: 'Agent', name: 'ghost' };
@@ -315,10 +331,14 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
     await refusedBy(() => asked('agents', 'custom', 'ghost', '--repo', repo), ghost);
     await refusedBy(() => custom({ name: 'ghost', repo, clear: true }), ghost);
   });
-  row('custom words given --file and --clear both', ['agents', 'custom', 'scribe', '--file', path.join(repo, 'both.md'), '--clear', '--repo', repo], {
-    tag: 'Invalid',
-    reason: 'FieldValueInvalid',
-  });
+  row(
+    'custom words given --file and --clear both',
+    ['agents', 'custom', 'scribe', '--file', path.join(repo, 'both.md'), '--clear', '--repo', repo],
+    {
+      tag: 'Invalid',
+      reason: 'FieldValueInvalid',
+    },
+  );
   test('custom words that are blank', async () => {
     await refusedBy(() => custom({ name: 'scribe', repo, words: ' \n\n' }), {
       tag: 'Invalid',

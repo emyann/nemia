@@ -164,7 +164,10 @@ describe('an archive install upgraded from its download base: the newest by defa
     published('v1.2.1', { exit: 1 });
     const { tag } = await refusalOf({ tag: 'v1.2.1' });
     assert.equal(tag, 'Invalid');
-    assert.ok(fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).some((log) => log.startsWith('v1.2.1-')), 'the build log is kept');
+    assert.ok(
+      fs.readdirSync(path.join(releasesDir(ROOT), '.logs')).some((log) => log.startsWith('v1.2.1-')),
+      'the build log is kept',
+    );
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
     assert.equal(fs.existsSync(releaseDir('v1.2.1', ROOT)), false);
   });

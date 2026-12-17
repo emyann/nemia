@@ -111,15 +111,14 @@ export const refusedFor =
  * reason tells from its neighbours, asserted by what a caller reads of it. For `assert.rejects`.
  */
 export const refusedAbout =
-  (tag: string, about: { kind: string; name: string }) =>
-  (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+  (tag: string, about: { kind: string; name: string }) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
     assert.deepEqual(err.details, about);
     return true;
   };
 
-/** A refusal of the class `tag`, exit 2, whose `details` name nothing a caller reads: its class and its exit code alone. For `assert.rejects`. */
+/** A refusal of the class `tag`, exit 2, whose `details` name nothing a caller reads. For `assert.rejects`. */
 export const refusedBare = (tag: string) => (err: Error & { exitCode?: number; _tag?: string }) => {
   assert.equal(err._tag, tag, err.message);
   assert.equal(err.exitCode, 2, err.message);

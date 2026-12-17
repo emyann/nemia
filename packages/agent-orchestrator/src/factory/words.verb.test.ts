@@ -41,15 +41,27 @@ const run = (args: WordsInput) => runWith(engineOf(engine().layer), Effect.provi
 describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
   const rows: Array<[string, WordsInput, (err: Error) => boolean]> = [
     ['the default factory, read', { factory: 'default' }, refusedAbout('Conflict', { kind: 'Factory', name: 'default' })],
-    ['the default factory, written', { factory: 'default', rules: 'Be kind.' }, refusedAbout('Conflict', { kind: 'Factory', name: 'default' })],
-    ['the default factory, cleared', { factory: 'default', clearRules: true }, refusedAbout('Conflict', { kind: 'Factory', name: 'default' })],
+    [
+      'the default factory, written',
+      { factory: 'default', rules: 'Be kind.' },
+      refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+    ],
+    [
+      'the default factory, cleared',
+      { factory: 'default', clearRules: true },
+      refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+    ],
     ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, refusedAbout('NotFound', { kind: 'Factory', name: 'nobody' })],
     [
       'rules that open with a frontmatter block',
       { factory: 'acme', rules: '---\nmodel: opus\n---\nBe kind.\n' },
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'acme', field: 'rules' }),
     ],
-    ['blank rules', { factory: 'acme', rules: '   ' }, refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'acme', field: 'rules' })],
+    [
+      'blank rules',
+      { factory: 'acme', rules: '   ' },
+      refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'acme', field: 'rules' }),
+    ],
   ];
   for (const [row, args, refusal] of rows)
     test(row, async () => {

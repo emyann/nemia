@@ -94,14 +94,24 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    sandbox: read-only\n---\nR.\n',
       { reason: 'FieldValueNotSupported', field: undefined },
     ],
-    ['a block holding more than its fence', '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n', { reason: 'FieldValueNotSupported', field: 'model' }],
+    [
+      'a block holding more than its fence',
+      '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n',
+      { reason: 'FieldValueNotSupported', field: 'model' },
+    ],
     [
       'two blocks',
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    tools: Read\ncodex:\n  fence:\n    sandbox: read-only\n---\nR.\n',
       { reason: 'FieldValueDuplicate', field: undefined },
     ],
   ];
-  for (const [name, text, cause] of rows) test(name, () => assert.deepEqual(refusal(() => step(text, new Map())), cause));
+  for (const [name, text, cause] of rows)
+    test(name, () =>
+      assert.deepEqual(
+        refusal(() => step(text, new Map())),
+        cause,
+      ),
+    );
 });
 
 /** An agent that offers what `offers` says on its `overridable:` line, or everything with no line. */

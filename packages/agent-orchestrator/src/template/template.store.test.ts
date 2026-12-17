@@ -74,7 +74,6 @@ const readTemplate = (source: string) =>
 /** Every problem of the template at `source`, as `nemia template lint` finds them. */
 const checkTemplateAt = (source: string) => checkedTree(readTemplate(source), packageSkillNames()).problems;
 
-
 /** Refused by kind, exit 2, with exactly these `details`: what a client reads, in none of the message's words. */
 const refusedDetails =
   (tag: 'NotFound' | 'Conflict' | 'Invalid', details: unknown) =>
@@ -346,19 +345,13 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(path.join(outside, 'SKILL.md'), '---\ndescription: Outside.\n---\nSecret.\n');
     const repo = repoGivenLinked(() => outside);
     const dir = target();
-    assert.throws(
-      () => exportTemplate({ dir, from: repo }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
-    );
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
   });
   test('REFUSED: an export of a workflow given a skill named with its folder that the repository lacks, by name, nothing written', () => {
     const repo = repoGivenNested(false);
     const dir = target();
-    assert.throws(
-      () => exportTemplate({ dir, from: repo }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
-    );
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
   });
   test('a key a template has no place for is refused by name, and nothing is written', () => {
@@ -366,10 +359,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const review = path.join(repo, 'workflows', 'dev', 'review.md');
     fs.writeFileSync(review, fs.readFileSync(review, 'utf8').replace('budget: 20', 'budget: 20\nremote: true\nslot: night'));
     const dir = target();
-    assert.throws(
-      () => exportTemplate({ dir, from: repo }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
-    );
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
     assert.deepEqual(fs.readdirSync(path.dirname(dir)), [], 'no staging folder is left beside it');
   });
@@ -379,10 +369,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const written = fs.readFileSync(reviewer, 'utf8').replace('harness: claude', 'harness: claude\nharnessPrompt: replace\nremote: true');
     fs.writeFileSync(reviewer, written);
     const dir = target();
-    assert.throws(
-      () => exportTemplate({ dir, from: repo }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
-    );
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
   });
   test('with --factory: a workflow it attaches that the repository lacks, a step hired and filled by its own agent:, and another repository', () => {
@@ -395,18 +382,11 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
       JSON.stringify({ ...record, workflows: [...record.workflows, 'dev'], hires: { ...record.hires, 'dev/review': 'shipper' } }),
     );
     const dir = target();
-    assert.throws(
-      () => exportTemplate({ dir, from: repo, factory: 'gaps' }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
-    );
+    assert.throws(() => exportTemplate({ dir, from: repo, factory: 'gaps' }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
     assert.equal(fs.existsSync(dir), false);
     assert.throws(
       () => exportTemplate({ dir, from: repoWithTeam(), factory: 'gaps' }),
-      (err: Error & { details?: unknown }) => {
-        assert.ok(refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'gaps', field: 'from' })(err));
-        assert.deepEqual(err.details, { kind: 'Factory', name: 'gaps', causes: [{ reason: 'FieldValueInvalid', field: 'from' }] });
-        return true;
-      },
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'gaps', field: 'from' }),
     );
     assert.equal(fs.existsSync(dir), false);
   });

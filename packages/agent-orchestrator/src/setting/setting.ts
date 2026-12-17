@@ -36,7 +36,7 @@ export type SettingsHeld = Readonly<Record<string, SettingValue>>;
 /** The code of a refusal of a setting read, and the key it is about. */
 type SettingCode = { readonly reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueRequired'; readonly field: string };
 
-/** A refusal of a text's expression, which carries the words that say what to do next, and where it can, its code and the setting it is about. */
+/** A refusal of a text's expression: the words that say what to do next and, where it can, its code and the setting it is about. */
 export class SettingError extends Error {
   readonly reason: SettingCode['reason'] | undefined;
   readonly field: string | undefined;
@@ -225,7 +225,8 @@ export function settingsWritten(
     const read = settingValue(own, given);
     if (read.kind === 'refused')
       throw new SettingError(readRefusal(read.reason, name, where, own, given), {
-        reason: read.reason === 'undeclared' ? 'FieldValueNotFound' : read.reason === 'mistyped' ? 'FieldValueInvalid' : 'FieldValueRequired',
+        reason:
+          read.reason === 'undeclared' ? 'FieldValueNotFound' : read.reason === 'mistyped' ? 'FieldValueInvalid' : 'FieldValueRequired',
         field: `settings.${name}`,
       });
     const written = expressionWritten(expression, read.value);

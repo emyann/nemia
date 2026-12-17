@@ -51,7 +51,6 @@ heldUnasked(stood);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(stood().layer);
 
-
 /** The refusal `tag` of the factory `factory` (its details name the Factory), exit 2. */
 const refusedWith =
   (tag: 'NotFound' | 'Conflict' | 'Invalid', factory: string) =>
@@ -780,7 +779,7 @@ test("a swap whose new tree cannot be renamed in puts the person's tree back, or
     (err: Error) => err.cause !== undefined,
   );
   const kept = fs.readdirSync(path.join(FACTORIES, 'stuck')).find((entry) => entry.endsWith('.old'));
-  assert.ok(kept, 'the person\'s tree is kept aside, in a folder of the factory');
+  assert.ok(kept, "the person's tree is kept aside, in a folder of the factory");
   assert.deepEqual(bytesUnder(path.join(FACTORIES, 'stuck', kept)), tree, "a tree made in between: the person's is kept aside");
 });
 

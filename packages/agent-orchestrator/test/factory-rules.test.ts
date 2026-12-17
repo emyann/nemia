@@ -272,7 +272,10 @@ describe('REFUSED at shipped defaults: rules that cannot be told stop a start in
       fs.mkdirSync(path.dirname(here.file), { recursive: true });
       plant(here.file);
       const before = runsWritten();
-      await assert.rejects(started(here, row, 'pipao'), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'rules' }));
+      await assert.rejects(
+        started(here, row, 'pipao'),
+        refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'rules' }),
+      );
       assert.deepEqual(runsWritten(), before, 'nothing started');
       const other = await started(here, `${row}, in the default factory`);
       assert.equal(frozen(other.id)[0]?.agent?.name, 'implementer', 'a start outside the factory is not stopped');

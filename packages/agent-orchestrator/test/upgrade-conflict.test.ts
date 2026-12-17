@@ -91,7 +91,6 @@ async function printedBy(t: TestContext, ...argv: string[]) {
   return printed.flatMap((p) => p.split('\n'));
 }
 
-
 /** The factory `name`, read as the controller reads it. */
 const factory = (name: string) =>
   readFactoryAt(ROOT, name) as ReturnType<typeof readFactoryAt> & { template: NonNullable<ReturnType<typeof readFactoryAt>['template']> };
@@ -283,10 +282,16 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
         proposed?: { kind: string; name: string; proposal: string };
         waits: readonly string[];
       };
-    await assert.rejects(resolve('nowhere.md', '--ours'), refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Factory', name: 'crew', field: 'nowhere.md' }));
+    await assert.rejects(
+      resolve('nowhere.md', '--ours'),
+      refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Factory', name: 'crew', field: 'nowhere.md' }),
+    );
     await assert.rejects(resolve(ROUNDS), refusedFor('Invalid', 'FieldValueInvalid'));
     await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedFor('Invalid', 'FieldValueInvalid'));
-    await assert.rejects(resolve(ROUNDS, '--file', path.join(dir, 'gone.md')), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'crew', field: 'file' }));
+    await assert.rejects(
+      resolve(ROUNDS, '--file', path.join(dir, 'gone.md')),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'crew', field: 'file' }),
+    );
     assert.ok(!fs.existsSync(resolutionsFile(ROOT, 'crew')), 'a refused resolve writes nothing');
     assert.deepEqual((await resolvedBy(ROUNDS, '--theirs')).left, [LINE, SCRIPT_LINE], 'two conflicts still wait');
     assert.deepEqual(await proposalsOf('crew'), [], "the workflow's other conflict has no choice yet, so nothing is proposed");

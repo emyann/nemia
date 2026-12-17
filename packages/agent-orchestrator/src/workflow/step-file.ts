@@ -385,11 +385,9 @@ function agentStepRefusal(
   skills: SkillsFound | undefined,
 ) {
   const unofferedWhy = offerRefusal(name, agent, own);
-  if (unofferedWhy !== undefined)
-    refuse({ reason: 'FieldValueInvalid', field: unofferedWhy.key, message: unofferedWhy.message });
+  if (unofferedWhy !== undefined) refuse({ reason: 'FieldValueInvalid', field: unofferedWhy.key, message: unofferedWhy.message });
   const loosened = fenceRefusal(name, agent, own, step);
-  if (loosened !== undefined)
-    refuse({ reason: 'FieldValueInvalid', field: loosened.key, message: loosened.message });
+  if (loosened !== undefined) refuse({ reason: 'FieldValueInvalid', field: loosened.key, message: loosened.message });
   const by = `${name}: \`agent: ${agent.name}\``;
   const composed =
     composedRefusal(by, agent.skills, agent.harnessPrompt, step) ??

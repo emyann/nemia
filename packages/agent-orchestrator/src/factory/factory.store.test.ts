@@ -61,7 +61,6 @@ const runWith = runOver(runEngine, () => stand().layer, ENV);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(engine().layer);
 
-
 /** The paths of `volumes` that are writable: the repositories a factory works on. */
 const writable = (volumes: readonly { path: string; readOnly: boolean }[] | undefined) =>
   volumes?.filter((v) => !v.readOnly).map((v) => v.path) satisfies string[] | undefined;
@@ -168,7 +167,10 @@ describe('REFUSED: `nemia factory add`, nothing filed', () => {
   });
   test('a volume with no mark is Invalid', async () => {
     const repo = fresh();
-    await assert.rejects(main(['factory', 'add', 'pipao', '--volume', repo], noEngine()), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }));
+    await assert.rejects(
+      main(['factory', 'add', 'pipao', '--volume', repo], noEngine()),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
+    );
     assert.deepEqual(filed(), []);
   });
   test('a --volume missing, or a file, is Invalid, naming each', async () => {
@@ -180,13 +182,19 @@ describe('REFUSED: `nemia factory add`, nothing filed', () => {
       main(['factory', 'add', 'pipao', '--volume', `${repo}:rw`, '--volume', `${gone}:ro`, '--volume', `${aFile}:rw`], noEngine()),
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
     );
-    await assert.rejects(main(['factory', 'add', 'pipao', '--volume', `${gone}:rw`], noEngine()), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }));
+    await assert.rejects(
+      main(['factory', 'add', 'pipao', '--volume', `${gone}:rw`], noEngine()),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'spec.volumes' }),
+    );
     assert.deepEqual(filed(), []);
   });
   for (const name of ['../x', 'Nemia', '.hidden', 'a/b'])
     test(`a name that is no slug, ${name}, is Invalid before any path is made of it`, async () => {
       const repo = fresh();
-      await assert.rejects(main(['factory', 'add', name, '--volume', `${repo}:rw`], noEngine()), refusedAbout('Invalid', { kind: 'Factory', name }));
+      await assert.rejects(
+        main(['factory', 'add', name, '--volume', `${repo}:rw`], noEngine()),
+        refusedAbout('Invalid', { kind: 'Factory', name }),
+      );
       assert.ok(!fs.existsSync(FACTORIES), 'not even the folder');
       assert.ok(!fs.existsSync(path.join(ROOT, 'x.json')));
     });
@@ -206,8 +214,8 @@ describe('REFUSED: `nemia delete factories/<name>`, nothing removed', () => {
 });
 
 describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an argument it does not take, each by name, nothing written', () => {
-  const rows: Array<[string[], string[]]> = [[['add', 'pipao', '--rep', '/x'], ['--rep']]];
-  for (const [argv, facts] of rows)
+  const rows: Array<[string[]]> = [[['add', 'pipao', '--rep', '/x']]];
+  for (const [argv] of rows)
     test(argv.join(' '), async () => {
       const repo = pipao('janitor');
       const before = bytesOf('pipao');
@@ -273,11 +281,17 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
       verb === 'attach' ? attachWorkflowAt(ROOT, { factory, workflow }) : detached(ROOT, factory, workflow);
     test(`${verb} in the default factory is a Conflict`, async () => {
       pipao();
-      await assert.rejects(main(['factory', verb, 'default', 'build'], noEngine()), refusedAbout('Conflict', { kind: 'Factory', name: 'default' }));
+      await assert.rejects(
+        main(['factory', verb, 'default', 'build'], noEngine()),
+        refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+      );
     });
     test(`${verb} in no factory is NotFound, naming those there are`, async () => {
       pipao();
-      await assert.rejects(main(['factory', verb, 'nope', 'build'], noEngine()), refusedAbout('NotFound', { kind: 'Factory', name: 'nope' }));
+      await assert.rejects(
+        main(['factory', verb, 'nope', 'build'], noEngine()),
+        refusedAbout('NotFound', { kind: 'Factory', name: 'nope' }),
+      );
     });
     for (const workflow of ['', '.git', 'a/b', 'agents', 'skills'])
       test(`${verb} of ${JSON.stringify(workflow)}, which is no workflow's name, is Invalid`, () => {
@@ -294,10 +308,7 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'otto', step: 'builder/x' });
     const before = bytesOf('pipao');
-    assert.throws(
-      () => detached(ROOT, 'pipao', 'build'),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'pipao' }),
-    );
+    assert.throws(() => detached(ROOT, 'pipao', 'build'), refusedAbout('Invalid', { kind: 'Factory', name: 'pipao' }));
     assert.deepEqual(bytesOf('pipao'), before);
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/implement' });
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/review' });
@@ -328,7 +339,12 @@ describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`,
       'FieldValueNotSupported',
       'repo',
     ],
-    ["the factory's own repository set, retired all the same", (repo) => setScheduleAt(ROOT, { ...at, repo }), 'FieldValueNotSupported', 'repo'],
+    [
+      "the factory's own repository set, retired all the same",
+      (repo) => setScheduleAt(ROOT, { ...at, repo }),
+      'FieldValueNotSupported',
+      'repo',
+    ],
   ];
   for (const [row, act, reason, field] of rows)
     test(row, async () => {
@@ -343,7 +359,10 @@ describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`,
     addFactoryAt(ROOT, { name: at.factory, volumes: [repo, other].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, at);
     const before = bytesOf(at.factory);
-    assert.throws(() => setScheduleAt(ROOT, at), refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Schedule', name: 'janitor', field: 'repo' }));
+    assert.throws(
+      () => setScheduleAt(ROOT, at),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Schedule', name: 'janitor', field: 'repo' }),
+    );
     assert.deepEqual(bytesOf(at.factory), before);
     attachWorkflowAt(ROOT, { ...at, repo: path.basename(other) });
     const written = setScheduleAt(ROOT, at).schedule;
@@ -355,7 +374,10 @@ describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`,
     const old = { cron: '0 9 * * 1', brief: 'Read the stats', repo, since: '2026-01-01T00:00:00.000Z' };
     plantFactory(ROOT, at.factory, `${JSON.stringify({ ...fileOf(at.factory), schedules: { [at.workflow]: old } })}\n`);
     const before = bytesOf(at.factory);
-    assert.throws(() => setScheduleAt(ROOT, { ...at, repo: path.join(ROOT, 'elsewhere') }), refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Schedule', name: 'janitor', field: 'repo' }));
+    assert.throws(
+      () => setScheduleAt(ROOT, { ...at, repo: path.join(ROOT, 'elsewhere') }),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Schedule', name: 'janitor', field: 'repo' }),
+    );
     assert.deepEqual(bytesOf(at.factory), before);
     const again = setScheduleAt(ROOT, { ...at, cron: '0 10 * * 1', repo });
     assert.deepEqual(again.replaced, old);
@@ -419,13 +441,21 @@ describe("a factory's revisions: pinned when its file says nothing, written by `
     assert.throws(() => readFactoryAt(ROOT, 'bent'), refusedAbout('Invalid', { kind: 'Factory', name: 'bent' }));
   });
   for (const [row, argv, refusal] of [
-    ['the default factory is a Conflict', ['factory', 'revisions', 'default', 'follow'], refusedAbout('Conflict', { kind: 'Factory', name: 'default' })],
+    [
+      'the default factory is a Conflict',
+      ['factory', 'revisions', 'default', 'follow'],
+      refusedAbout('Conflict', { kind: 'Factory', name: 'default' }),
+    ],
     [
       'a policy that is neither is refused before the file is read',
       ['factory', 'revisions', 'pipao', 'always'],
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'pipao', field: 'revisions' }),
     ],
-    ['no such factory is NotFound', ['factory', 'revisions', 'nope', 'follow'], refusedAbout('NotFound', { kind: 'Factory', name: 'nope' })],
+    [
+      'no such factory is NotFound',
+      ['factory', 'revisions', 'nope', 'follow'],
+      refusedAbout('NotFound', { kind: 'Factory', name: 'nope' }),
+    ],
   ] as const)
     test(`REFUSED: ${row}, nothing written`, async () => {
       pipao();

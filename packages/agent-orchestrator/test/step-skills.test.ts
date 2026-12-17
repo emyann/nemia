@@ -283,7 +283,10 @@ const stepOf = (agents: Agents, lines: string) =>
 
 /** The first cause of a refusal: its code and the key it is about. */
 const codeOf = (err: unknown) => {
-  const cause = err instanceof WorkflowError ? err.causes[0] : (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.[0];
+  const cause =
+    err instanceof WorkflowError
+      ? err.causes[0]
+      : (err as { details?: { causes?: { reason: string; field?: string }[] } }).details?.causes?.[0];
   assert.ok(cause, String(err));
   return cause.field === undefined ? { reason: cause.reason } : { reason: cause.reason, field: cause.field };
 };
@@ -365,9 +368,11 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
     assert.deepEqual(stepOf(AGENTS, 'agent: able\nskills: look').agent?.skills, ['look'], 'an agent with `Skill`');
   });
   test('REFUSED: the same skill added over a factory hire, and through writeWorkflow, which writes nothing', () => {
-    fenced(refusal(() =>
+    fenced(
+      refusal(() =>
         parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('tooled')),
-      ));
+      ),
+    );
     const dir = written(fs.mkdtempSync(path.join(ROOT, 'workflows-')), {
       'agents/tooled.md': '---\ntools: Read, Bash\n---\nWork.\n',
       'dev/build.md': '---\nkind: step\nplace: git\nagent: tooled\n---\n',
@@ -385,7 +390,10 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
     );
   });
   test('REFUSED: `skills:` on a step with no agent, naming the fix; the same file over a factory hire loads', () => {
-    assert.deepEqual(refusal(() => parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n')), { reason: 'FieldValueInvalid', field: 'skills' });
+    assert.deepEqual(
+      refusal(() => parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n')),
+      { reason: 'FieldValueInvalid', field: 'skills' },
+    );
     const hired = parseWorkflow(
       'build',
       '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n',
@@ -403,22 +411,43 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
     ["the step's own `tools:`", 'agent: able\ntools: Read\nskills: look', { reason: 'FieldValueInvalid', field: 'skills' }],
   ] as const)
     test(`REFUSED: a skill the step adds that ${what} cannot load, named for the step`, () => {
-      assert.deepEqual(refusal(() => stepOf(AGENTS, lines)), expected);
+      assert.deepEqual(
+        refusal(() => stepOf(AGENTS, lines)),
+        expected,
+      );
     });
   test('REFUSED: a line naming one skill twice, or a name that is neither a skill’s nor folder:name, saying both forms', () => {
-    assert.deepEqual(refusal(() => stepOf(AGENTS, 'agent: writer\nskills: a, a')), { reason: 'FieldValueDuplicate', field: 'skills' });
+    assert.deepEqual(
+      refusal(() => stepOf(AGENTS, 'agent: writer\nskills: a, a')),
+      { reason: 'FieldValueDuplicate', field: 'skills' },
+    );
     for (const odd of ['Look', 'app:Y', '../x:y', 'a:b:y', '.claude:y'])
-      assert.deepEqual(refusal(() => stepOf(AGENTS, `agent: writer\nskills: ${odd}`)), { reason: 'FieldValueInvalid', field: 'skills' });
+      assert.deepEqual(
+        refusal(() => stepOf(AGENTS, `agent: writer\nskills: ${odd}`)),
+        { reason: 'FieldValueInvalid', field: 'skills' },
+      );
     assert.deepEqual(stepOf(AGENTS, 'agent: writer\nskills: x, apps/web:y').agent?.skills, ['alpha', 'beta', 'x', 'apps/web:y']);
   });
   test('REFUSED: two skills of one bare name in one step, on one line or across the agent’s and the step’s, naming both', () => {
-    assert.deepEqual(refusal(() => stepOf(AGENTS, 'agent: writer\nskills: x, app:x')), { reason: 'FieldValueInvalid', field: 'skills' });
-    assert.deepEqual(refusal(() => stepOf(AGENTS, 'agent: writer\nskills: app:alpha')), { reason: 'FieldValueInvalid' });
-    assert.deepEqual(refusal(() => stepOf(AGENTS, 'agent: nested\nskills: b:x')), { reason: 'FieldValueInvalid' });
+    assert.deepEqual(
+      refusal(() => stepOf(AGENTS, 'agent: writer\nskills: x, app:x')),
+      { reason: 'FieldValueInvalid', field: 'skills' },
+    );
+    assert.deepEqual(
+      refusal(() => stepOf(AGENTS, 'agent: writer\nskills: app:alpha')),
+      { reason: 'FieldValueInvalid' },
+    );
+    assert.deepEqual(
+      refusal(() => stepOf(AGENTS, 'agent: nested\nskills: b:x')),
+      { reason: 'FieldValueInvalid' },
+    );
     assert.deepEqual(stepOf(AGENTS, 'agent: nested\nskills: a:x, b:y').agent?.skills, ['a:x', 'b:y'], 'the agent’s own again');
   });
   test('REFUSED: a skill named with its folder added past an agent’s deny of its bare name, as a session calls it', () => {
-    assert.deepEqual(refusal(() => stepOf(AGENTS, 'agent: folded\nskills: app:y')), { reason: 'FieldValueInvalid', field: 'skills' });
+    assert.deepEqual(
+      refusal(() => stepOf(AGENTS, 'agent: folded\nskills: app:y')),
+      { reason: 'FieldValueInvalid', field: 'skills' },
+    );
     assert.deepEqual(stepOf(AGENTS, 'agent: other\nskills: app:y').agent?.skills, ['app:y']);
   });
 });
@@ -444,11 +473,11 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
   });
   const checkout = () =>
     repository({ 'skills/x/SKILL.md': skill('x'), 'skills/x/notes.md': 'Notes.\n', 'app/.claude/skills/y/SKILL.md': skill('y') });
-  for (const [what, line, place, facts] of [
-    ['a skill of .claude/skills/ linked outside the checkout', 'x', 'step', (_repo: string) => ['x is a link']],
-    ['a skill linked inside that holds a link out', 'x', 'agent', (_repo: string) => ['x/far.md is a link']],
-    ['a folder that holds no such skill', 'app:nope', 'step', (repo: string) => [path.join(nested(repo, 'app', 'nope'), 'SKILL.md')]],
-    ['a nested folder that holds no such skill', 'app:nope', 'agent', (repo: string) => [nested(repo, 'app', 'nope')]],
+  for (const [what, line, place] of [
+    ['a skill of .claude/skills/ linked outside the checkout', 'x', 'step'],
+    ['a skill linked inside that holds a link out', 'x', 'agent'],
+    ['a folder that holds no such skill', 'app:nope', 'step'],
+    ['a nested folder that holds no such skill', 'app:nope', 'agent'],
   ] as const)
     test(`REFUSED: ${what}, by the ${place}'s line`, async () => {
       const repo = checkout();
@@ -477,19 +506,28 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
     fs.symlinkSync(path.join(repo, 'skills', 'x'), path.join(library, 'x'));
     try {
       const dev = teamWith({ 'dev/implement.md': implementAdding('x') });
-      assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), { reason: 'FieldValueInvalid', field: 'steps[implement].skills' });
+      assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), {
+        reason: 'FieldValueInvalid',
+        field: 'steps[implement].skills',
+      });
     } finally {
       fs.rmSync(path.join(library, 'x'));
     }
   });
   test('REFUSED: a skill named with its folder read with no repository, naming the start on one', () => {
-    assert.deepEqual(refusal(() => loadWorkflows(teamWith({ 'dev/implement.md': implementAdding('app:y') }))), { reason: 'FieldValueInvalid', field: 'steps[implement].skills' });
+    assert.deepEqual(
+      refusal(() => loadWorkflows(teamWith({ 'dev/implement.md': implementAdding('app:y') }))),
+      { reason: 'FieldValueInvalid', field: 'steps[implement].skills' },
+    );
   });
   test('REFUSED at a start: two skills of one bare name in one step, the agent’s and the step’s, naming both', async () => {
     const repo = repository({ 'app/.claude/skills/implement-a-change/SKILL.md': skill('implement-a-change') });
     fs.mkdirSync(nested(repo, '.', 'implement-a-change'));
     const dev = teamWith({ 'dev/implement.md': implementAdding('app:implement-a-change') });
-    assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), { reason: 'FieldValueInvalid', field: 'steps[implement]' });
+    assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), {
+      reason: 'FieldValueInvalid',
+      field: 'steps[implement]',
+    });
   });
   test('REFUSED: a skill the step adds that no place has, naming every place looked in and the fix; one the team has loads', () => {
     const dev = teamWith({ 'dev/implement.md': implementAdding('no-such-skill') });
@@ -506,7 +544,10 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
       step.name === 'implement' ? { ...step, agent: { ...step.agent!, skills: ['x'] } } : step,
     );
     const found = { ...skillsFor(dev, { repo }), at: new Map([['x', nested(repo, '.', 'x')]]) };
-    assert.deepEqual(refusal(() => steps.map((step) => agentFilesOf(step, found))), { reason: 'LinkLeaves' });
+    assert.deepEqual(
+      refusal(() => steps.map((step) => agentFilesOf(step, found))),
+      { reason: 'LinkLeaves' },
+    );
     assert.equal(
       fs.existsSync(path.join(ROOT, 'frozen')) && fs.readdirSync(path.join(ROOT, 'frozen')).some((n) => n.startsWith('.')),
       false,

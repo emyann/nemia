@@ -293,14 +293,16 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
   });
   test('a folder that holds no such skill, naming the skill and where it was looked for', () => {
     const repo = nestedCheckout();
-    const at = path.join(repo, 'app', '.claude', 'skills', 'nope');
     assert.deepEqual(refusalOf(found(repo, 'app:nope')), { reason: 'FieldValueRequired', field: 'skills' });
     assert.deepEqual(refusalOf(found(repo, 'gone:y')), { reason: 'FieldValueRequired', field: 'skills' });
   });
   test('a skill named with its folder read with no repository, the store alone or nothing', () => {
     const repo = nestedCheckout();
     for (const places of [{}, { home: repo }])
-      assert.deepEqual(refusalOf(skillsFor(path.join(repo, 'workflows', 'dev'), places).at.get('app:y')), { reason: 'FieldValueInvalid', field: 'skills' });
+      assert.deepEqual(refusalOf(skillsFor(path.join(repo, 'workflows', 'dev'), places).at.get('app:y')), {
+        reason: 'FieldValueInvalid',
+        field: 'skills',
+      });
   });
   test('a named folder that is a link out of the repository, by name, and the skill it holds outside is never given', () => {
     const repo = checkout();

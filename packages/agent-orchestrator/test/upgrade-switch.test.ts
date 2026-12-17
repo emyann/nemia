@@ -64,7 +64,6 @@ const rewrite = (folder: string, file: string, from: string, to: string) => {
   fs.writeFileSync(path.join(folder, file), text.replace(from, to));
 };
 
-
 /** The factory `name`, read as the controller reads it. */
 const factory = (name: string) =>
   readFactoryAt(ROOT, name) as ReturnType<typeof readFactoryAt> & { template: NonNullable<ReturnType<typeof readFactoryAt>['template']> };
@@ -292,10 +291,7 @@ test('a base unnamed whose template cannot be read is named by no pass, and the 
   assert.deepEqual([gone.conditions[0]?.reason, gone.template], ['TemplateInvalid', undefined], 'a folder gone names nothing');
   const before = bytesUnder(FACTORIES);
   const diff = ['factory', 'upgrade', 'moved', '--to', '1.0.0', '--template', dirs.other, '--dry-run'];
-  await assert.rejects(
-    stage.main(diff),
-    refusedAbout('Conflict', { kind: 'Factory', name: 'moved' }),
-  );
+  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'moved' }));
   assert.deepEqual(bytesUnder(FACTORIES), before, 'refused, nothing written');
   fs.renameSync(aside, dirs.team);
   assert.equal((await reconciled(factory('moved'))).template, 'team', 'put back, one pass names it');

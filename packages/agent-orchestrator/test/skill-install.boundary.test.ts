@@ -28,7 +28,7 @@ import { filesOf, installDigest } from '../src/skills/install.store.ts';
 import { runOver } from './placed.ts';
 import { staged } from './story.ts';
 import { teamCopy } from './team.ts';
-import { refusedAbout, refusedBare, refusedFor } from './assessed.ts';
+import { refusedAbout, refusedFor } from './assessed.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-skill-install-');
@@ -66,7 +66,6 @@ function committed(repo: string, message: string) {
   git(repo, 'commit', '-q', '-m', message);
   return git(repo, 'rev-parse', 'HEAD');
 }
-
 
 describe('a skill installed from a repository: whole, pinned, given to a step without its allowed-tools, and updated only on the word given', () => {
   let e!: import('agent-runtime').EngineShape;
@@ -113,8 +112,14 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
       assert.equal((err.details as { kind?: string } | undefined)?.kind, 'Skill');
       return true;
     });
-    await assert.rejects(runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'nope' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'skill' }));
-    await assert.rejects(runWith(e, SKILLS_INSTALL.handler({ source: 'not a source' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'source' }));
+    await assert.rejects(
+      runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'nope' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'skill' }),
+    );
+    await assert.rejects(
+      runWith(e, SKILLS_INSTALL.handler({ source: 'not a source' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'source' }),
+    );
   });
 
   test("a step whose agent names the skill is given its files in the session's plugin, its SKILL.md without allowed-tools, the library's copy untouched", () => {
@@ -206,7 +211,10 @@ describe('a repository that is not to be trusted: a name that climbs out, a lice
 
   test('REFUSED: a SKILL.md whose name climbs out of the library is refused before any file is staged, and nothing is written outside installing/', async () => {
     const repo = sourceOf((r) => put(r, 'skills/evil/SKILL.md', '---\nname: ../../../escape\ndescription: Climbs.\n---\nBody.\n'));
-    await assert.rejects(runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'evil' })), refusedAbout('Invalid', { kind: 'Skill', name: '../../../escape' }));
+    await assert.rejects(
+      runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'evil' })),
+      refusedAbout('Invalid', { kind: 'Skill', name: '../../../escape' }),
+    );
     assert.equal(fs.existsSync(path.join(ROOT, 'escape')), false, 'nothing is written beside the store');
     assert.deepEqual(fs.readdirSync(path.join(ROOT, 'installing')), []);
   });

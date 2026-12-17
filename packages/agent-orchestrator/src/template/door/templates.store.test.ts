@@ -148,6 +148,6 @@ test("a template's name is read at its folder among the builtin templates, a pat
   for (const builtins of [dir, gone]) {
     const refused = placed('nope', builtins);
     assert.ok(refused._tag === 'Failure', `nope is refused at ${builtins}`);
-    assert.ok(refusedAbout('NotFound', { kind: 'Template', name: 'nope' })(refused.failure as Error));
+    assert.ok(refusedAbout('NotFound', { kind: 'Template', name: 'nope' })(refused.failure));
   }
 });

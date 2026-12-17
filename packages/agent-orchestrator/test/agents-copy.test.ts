@@ -464,7 +464,9 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(path.join(skills, 'review-a-change'), { recursive: true });
     fs.cpSync(path.join(team, 'skills', 'review-a-change'), path.join(skills, 'review-a-change'), { recursive: true });
     fs.writeFileSync(path.join(home, 'agent-sources'), 'not a folder\n');
-    await assert.rejects(copy({ file: reviewer(team) }, home), (err: NodeJS.ErrnoException) => ['EEXIST', 'ENOTDIR'].includes(err.code ?? ''));
+    await assert.rejects(copy({ file: reviewer(team) }, home), (err: NodeJS.ErrnoException) =>
+      ['EEXIST', 'ENOTDIR'].includes(err.code ?? ''),
+    );
     assert.deepEqual(fs.readdirSync(skills), ['review-a-change'], "the library's own skill stays, the one this copy wrote goes");
     assert.deepEqual(fs.readdirSync(agents), [], 'neither the agent nor its schema stays');
   });

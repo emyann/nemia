@@ -79,21 +79,31 @@ describe('each refusal is an Error of its kind with its words and exit code 2, a
       return err;
     }
   };
-  for (const [row, made, Kind, fixes] of [
-    ['unhold of no run id', () => Effect.runPromise(unhold('Not An Id')), Invalid, ['"Not An Id"', "a run's id"]],
+  for (const [row, made, Kind, details] of [
+    [
+      'unhold of no run id',
+      () => Effect.runPromise(unhold('Not An Id')),
+      Invalid,
+      { kind: 'Run', name: 'Not An Id', causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+    ],
     [
       'unhold of a run the store has not',
       () => Effect.runPromise(storeGiven(ROOT)(unhold('r-nope'))),
       NotFound,
-      ['r-nope', 'nemia hold <runId> --off'],
+      { kind: 'Run', name: 'r-nope' },
     ],
-    ['WF_MAX_RUNS that is no count', () => maxRuns({ WF_MAX_RUNS: 'two' }), Invalid, ['WF_MAX_RUNS=two', 'not a count']],
+    [
+      'WF_MAX_RUNS that is no count',
+      () => maxRuns({ WF_MAX_RUNS: 'two' }),
+      Invalid,
+      { causes: [{ reason: 'FieldValueInvalid', field: 'env.WF_MAX_RUNS' }] },
+    ],
   ] as const)
     test(`REFUSED: a verb throws the kind of what it refuses — ${row}`, async () => {
       const err = await thrown(made);
       assert.ok(err instanceof Kind, String(err));
       assert.equal(err.exitCode, 2);
-      for (const fix of fixes) assert.ok(err.message.includes(fix), `${err.message} names ${fix}`);
+      assert.deepEqual(err.details, details, err.message);
     });
 });
 

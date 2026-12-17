@@ -56,7 +56,6 @@ function committed(repo: string, message: string) {
   return git(repo, 'rev-parse', 'HEAD');
 }
 
-
 /** The greet skill's SKILL.md with `line` as its body. */
 const greet = (line: string) => `---\nname: greet\ndescription: Greets.\n---\n${line}\n`;
 
@@ -108,15 +107,27 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
 
   test('a catalog is added, and a plugin of it holding nothing the library takes is refused, writing nothing', async () => {
     await runWith(e, CATALOGS_ADD.handler({ source: market }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'go-lsp' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[go-lsp]' }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'nope' })), refusedFor('NotFound', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[nope]' }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'absent', plugin: 'kit' })), refusedAbout('NotFound', { kind: 'Catalog', name: 'absent' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'go-lsp' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[go-lsp]' }),
+    );
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'nope' })),
+      refusedFor('NotFound', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[nope]' }),
+    );
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'absent', plugin: 'kit' })),
+      refusedAbout('NotFound', { kind: 'Catalog', name: 'absent' }),
+    );
     assert.deepEqual(installedPlugins(ROOT), {});
   });
 
   test('REFUSED: a skill the library already holds refuses the whole install, and neither the server nor the lock is written', async () => {
     put(ROOT, 'workflows/skills/greet/SKILL.md', greet('Mine.'));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })), refusedFor('AlreadyExists', 'FieldValueDuplicate', { kind: 'Skill', name: 'greet', field: 'skills[greet]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      refusedFor('AlreadyExists', 'FieldValueDuplicate', { kind: 'Skill', name: 'greet', field: 'skills[greet]' }),
+    );
     assert.deepEqual(libraryServers(ROOT), {});
     assert.deepEqual(installedPlugins(ROOT), {});
     fs.rmSync(path.join(library(), 'greet'), { recursive: true });
@@ -170,7 +181,10 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
       ],
     );
     await assert.rejects(runWith(e, SKILLS_UPDATE.handler({ name: 'greet' })), refusedAbout('Invalid', { kind: 'Skill', name: 'greet' }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })), refusedFor('AlreadyExists', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[kit]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      refusedFor('AlreadyExists', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[kit]' }),
+    );
   });
 
   test('an update shows each part and writes nothing on a dry run, then writes the changes', async () => {
@@ -227,7 +241,10 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     const sub = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'sub' }));
     assert.deepEqual(sub.skills, ['deep']);
     assert.equal(installedSkills(ROOT).deep?.skillPath, 'sub/plug/skills/deep/SKILL.md');
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'packed' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[packed]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'packed' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[packed]' }),
+    );
   });
 
   test('REFUSED: an edit made in the library is never written over unless told to', async () => {
@@ -235,11 +252,17 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     put(market, 'plugins/kit/skills/greet/SKILL.md', greet('Say hello, loudly.'));
     committed(market, 'third');
     await runWith(e, CATALOGS_UPDATE.handler({ name: 'plugmarket' }));
-    await assert.rejects(runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' })), refusedAbout('Conflict', { kind: 'Catalog', name: 'plugmarket' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      refusedAbout('Conflict', { kind: 'Catalog', name: 'plugmarket' }),
+    );
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /My own words/);
     await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit', discardEdits: true }));
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /loudly/);
-    await assert.rejects(runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'ghost' })), refusedFor('NotFound', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[ghost]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'ghost' })),
+      refusedFor('NotFound', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[ghost]' }),
+    );
   });
 
   test('REFUSED: a catalog of skills is no marketplace, and the refusal names the command for a skill', async () => {
@@ -249,7 +272,10 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     put(skills, 'skills/solo/SKILL.md', '---\nname: solo\ndescription: Solo.\n---\nSolo.\n');
     committed(skills, 'skills');
     await runWith(e, CATALOGS_ADD.handler({ source: skills }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'skillrepo', plugin: 'solo' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'skillrepo', field: 'plugins[solo]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'skillrepo', plugin: 'solo' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'skillrepo', field: 'plugins[solo]' }),
+    );
     assert.equal(installedPlugins(ROOT)['solo@skillrepo'], undefined);
   });
 
@@ -270,7 +296,10 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     put(market, 'plugins/styled/styles/calm.md', 'Calm.\n');
     committed(market, 'combined');
     await runWith(e, CATALOGS_UPDATE.handler({ name: 'plugmarket' }));
-    await assert.rejects(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'dual' })), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[dual]' }));
+    await assert.rejects(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'dual' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', name: 'plugmarket', field: 'plugins[dual]' }),
+    );
     assert.equal(installedPlugins(ROOT)['dual@plugmarket'], undefined);
   });
 

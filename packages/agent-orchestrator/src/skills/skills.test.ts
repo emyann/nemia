@@ -102,7 +102,11 @@ describe('a SKILL.md written from a draft, and its preload switched: every other
     ['no description', { ...DRAFT, description: '  ' }, { reason: 'FieldValueRequired', field: 'description' }],
     ['empty tags', { ...DRAFT, tags: [] }, { reason: 'FieldValueInvalid', field: 'tags' }],
     ['empty examples', { ...DRAFT, examples: [' '] }, { reason: 'FieldValueInvalid', field: 'examples' }],
-    ['a line break in the description', { ...DRAFT, description: 'one\npreload: true' }, { reason: 'FieldValueInvalid', field: 'description' }],
+    [
+      'a line break in the description',
+      { ...DRAFT, description: 'one\npreload: true' },
+      { reason: 'FieldValueInvalid', field: 'description' },
+    ],
     ['a line break in the title', { ...DRAFT, title: 'one\rtwo' }, { reason: 'FieldValueInvalid', field: 'title' }],
     ['a line break in a tag', { ...DRAFT, tags: ['a', 'b\nc'] }, { reason: 'FieldValueInvalid', field: 'tags' }],
     ['a name that is no skill’s', { ...DRAFT, name: 'Tidy Notes' }, { reason: 'FieldValueInvalid' }],
@@ -121,7 +125,10 @@ describe('a SKILL.md written from a draft, and its preload switched: every other
       withPreload('SKILL.md', on, false),
       '---\nname: x\ndescription: "Does x."\nmetadata:\n  a: 1\n---\n\nBody, with its blank line above.\n',
     );
-    assert.deepEqual(refusal(() => withPreload('SKILL.md', 'no frontmatter', true)), { reason: 'FieldValueRequired', field: 'preload' });
+    assert.deepEqual(
+      refusal(() => withPreload('SKILL.md', 'no frontmatter', true)),
+      { reason: 'FieldValueRequired', field: 'preload' },
+    );
     const nested = '---\ndescription: d\nmetadata:\n  preload: true\n---\n';
     assert.deepEqual(keysOf(withPreload('SKILL.md', nested, false)), keysOf(nested));
   });

@@ -67,11 +67,7 @@ const hidden = (dir: string) =>
   fs.existsSync(dir) ? (fs.readdirSync(dir, { recursive: true }) as string[]).filter((p) => path.basename(p).startsWith('.')) : [];
 
 /** `fn` refused as the kind `tag`, carrying `about` (the object, the first cause), and the library as it was, no half-written file left. */
-function refuses(
-  fn: () => unknown,
-  tag: Refusal['_tag'],
-  about: { kind?: string; name?: string; reason?: string; field?: string } = {},
-) {
+function refuses(fn: () => unknown, tag: Refusal['_tag'], about: { kind?: string; name?: string; reason?: string; field?: string } = {}) {
   const before = snapshot(LIBRARY);
   assert.throws(fn, (err: unknown) => {
     assert.ok(isRefusal(err), `a refusal, not ${String(err)}`);
@@ -188,7 +184,10 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   });
   s.test('REFUSED: a file added beside SKILL.md moves its version, so a change at the version read before it is a Conflict', () => {
     fs.writeFileSync(path.join(dir, 'reference.md'), 'more');
-    refuses(() => writeSkill(ROOT, LIBRARY, { name: 'tidy-notes', preload: true }, { version }), 'Conflict', { kind: 'Skill', name: 'tidy-notes' });
+    refuses(() => writeSkill(ROOT, LIBRARY, { name: 'tidy-notes', preload: true }, { version }), 'Conflict', {
+      kind: 'Skill',
+      name: 'tidy-notes',
+    });
     version = skillVersion(dir)!;
   });
   s.test('a skill that no longer reads is mended by a write, its version read without reading it; none where no skill is', () => {
@@ -216,7 +215,10 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   });
   s.test('REFUSED: a copy over a skill the library has, naming the folder, and nothing written', async () => {
     const before = snapshot(LIBRARY);
-    await assert.rejects(stage.runWith(e, SKILLS_WRITE.handler({ from: 'user', copy: copied, builtin: SHIPPED })), refusedAbout('AlreadyExists', { kind: 'Skill', name: copied }));
+    await assert.rejects(
+      stage.runWith(e, SKILLS_WRITE.handler({ from: 'user', copy: copied, builtin: SHIPPED })),
+      refusedAbout('AlreadyExists', { kind: 'Skill', name: copied }),
+    );
     assert.deepEqual(snapshot(LIBRARY), before);
   });
   s.test('REFUSED: a copy of a skill whose SKILL.md is no card entry, one holding a link, one that is a link', () => {
@@ -246,7 +248,9 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
     refuses(() => copySkill(ROOT, path.join(repo, '.claude', 'skills'), LIBRARY, 'x'), 'Invalid', { reason: 'FieldValueInvalid' });
   });
   s.test('REFUSED: a write or a copy into a place that is no skills/ the board lists, or through a link; anywhere writes it', () => {
-    refuses(() => writeSkill(ROOT, path.join(ROOT, 'workflows', 'elsewhere'), DRAFT, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
+    refuses(() => writeSkill(ROOT, path.join(ROOT, 'workflows', 'elsewhere'), DRAFT, { version: null }), 'Invalid', {
+      reason: 'FieldValueInvalid',
+    });
     const nowhere = path.join(scratch('wf-skill-life-nowhere-'), 'skills');
     refuses(() => writeSkill(ROOT, nowhere, DRAFT, { version: null }), 'Invalid', { reason: 'FieldValueInvalid' });
     refuses(() => copySkill(ROOT, SHIPPED, nowhere, copied), 'Invalid', { reason: 'FieldValueInvalid' });

@@ -18,7 +18,9 @@
  * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives <paths>
  * [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's workspace,
  * derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head: a conflict
- * only in those files costs the try nothing, and one outside them is written `False` as before. On the land step, a wait node with no
+ * only in those files costs the try nothing. One outside them, a path left unmerged, is written `False` for a retry on implement, whose
+ * session is asked to merge the base itself (`send-back.ts`, `retriedBack`), twice at most for a run counted with the landing's
+ * send-backs, then `False` for a person, saying how many merges were asked. On the land step, a wait node with no
  * branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the pull
  * request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends it
  * (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, then `False` for a
@@ -37,10 +39,11 @@
  * workflow is written `True` within one pass, saying the local check judged it.
  *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
- * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a branch of its own; `person`
- * where no try mends it — the same on a step with none (the land step, a wait node; a conflict goes back to the implementer twice
- * first), a merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the
- * base; `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
+ * change's or a re-run did not clear, a conflict the step's session merges its base over (a path a refresh left unmerged, twice at
+ * most for a run) — on a step with a branch of its own; `person` where no try mends it — the same on a step with none (the land step, a
+ * wait node; a conflict goes back to the implementer twice first), a path left unmerged once two merges were asked, a merge left
+ * unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base; `recheck` where
+ * CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.
@@ -67,7 +70,7 @@ import {
   toldOf,
   verdict,
 } from './ci-log.ts';
-import { SENT_BACK, forwarded, sentBack } from './send-back.ts';
+import { SENT_BACK, forwarded, retriedBack, sentBack } from './send-back.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
@@ -542,10 +545,11 @@ const conflictSaid = (pr: Pr, check: string) =>
 /**
  * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
  * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
- * the refresh refuses, but on the land step a path left unmerged, which is sent back to the implementer (\`sentBack\`), as \`land.ts\`
- * sends it. A fetch that fails is an unread, said on stderr.
+ * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (\`sentBack\`), as \`land.ts\` sends it, and
+ * on a step with a session of its own written \`False\` for its retry, asked to merge the base, or for a person once the run was asked two
+ * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A fetch that fails is an unread, said on stderr.
  */
-function refreshed(a: Asked, pr: Pr, given: Given) {
+function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
   const cwd = a.step.workspace ?? a.cwd;
   process.chdir(cwd);
   try {
@@ -582,7 +586,8 @@ function refreshed(a: Asked, pr: Pr, given: Given) {
         forwarded(a.repo, pr.baseRefName);
         return sentBack(a.id, a.step.name, err.files, { message: err.message, reason: 'RefreshRefused' });
       }
-      return { status: 'False' as const, message: err.message, unblock: err instanceof Unmerged ? ownsOf(a.step) : ('person' as const) };
+      if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message: err.message, reason: 'RefreshRefused' });
+      return { status: 'False' as const, message: err.message, unblock: 'person' as const };
     }
   } finally {
     process.chdir(HOME);
@@ -619,7 +624,7 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   const first = headWrite(base);
   if (pull === 'merged') return first === 'pass' ? { status: 'True' as const, message: `#${pr.number} is merged: ${pr.url}` } : undefined;
   if (first === 'nothing') return undefined;
-  if (first === 'refresh') return refreshed(a, pr, given);
+  if (first === 'refresh') return refreshed(a, pr, given, served);
   if (first === 'refuse') {
     if (!waitNode(a.step)) return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
     forwarded(a.repo, pr.baseRefName);

@@ -97,10 +97,22 @@ export const columnsAssumed = assume<
  * (tsverify 0.10.3), its columns, loops and paths reaching far beyond four nodes, so CI's `contracts` job could not hold it. No function
  * takes an `Implementation` of it; the test runs each law on the real function over the graphs the board draws, at each size.
  */
-export const markLayoutTestedSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize) => MarkLayout>({
+export const markLayoutTestedSpec = spec<
+  (nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize, under?: number) => MarkLayout
+>({
   open: ['output.cycle'],
-  requires: ({ input: [nodes] }) => nodes.every((node, i) => nodes.every((other, j) => i === j || other.name !== node.name)),
+  requires: ({ input: [nodes, , , under] }) =>
+    (under ?? 0) >= 0 && nodes.every((node, i) => nodes.every((other, j) => i === j || other.name !== node.name)),
   ensures: {
+    roomUnderTheLastRow: {
+      description: 'Under every node lies the room asked for its hand-offs, inside the graph: the lowest row’s lanes are not cut off',
+      condition: ({ input: [, , , under], output }) => output.points.every((point) => point.y + (under ?? 0) < output.height),
+    },
+    roomBetweenRows: {
+      description: 'Two nodes of one column, one row apart, stand further apart than the room asked under a row for its hand-offs',
+      condition: ({ input: [, , , under], output }) =>
+        output.points.every((p) => output.points.every((q) => p.column !== q.column || q.row !== p.row + 1 || q.y - p.y > (under ?? 0))),
+    },
     everyNodeDrawnOnce: {
       description: 'Every node of the graph is drawn, once, by its kind: none is folded or left out',
       condition: ({ input: [nodes], output }) =>
@@ -191,8 +203,12 @@ export const markLayoutTestedSpec = spec<(nodes: readonly MarkNode[], edges: rea
   },
 });
 
-/** `markLayout`'s type, which src/lib/graphMark.ts takes: a plain function type, its laws are `markLayoutTestedSpec`'s. */
-export type MarkLayoutOf = (nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize) => MarkLayout;
+/**
+ * `markLayout`'s type, which src/lib/graphMark.ts takes: a plain function type, its laws are `markLayoutTestedSpec`'s. `under` is the
+ * room, in pixels, kept under each row for the lanes its hand-offs run in (none by default), whatever node is picked, so a pick never
+ * moves a node.
+ */
+export type MarkLayoutOf = (nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize, under?: number) => MarkLayout;
 
 /**
  * A line as rule C reads it: its kind, the marks of the nodes at its ends (null for a workflow alone), whether it is a lane not taken,

@@ -9,7 +9,7 @@ import type { WithOwn, IntoTakes, TakesOf, Unmade, TryRowsOf } from '../../contr
  * @param step The step.
  * @param arcs The hand-offs the graph draws for it.
  */
-export const intoTakes: IntoTakes = (step, arcs) =>
+const intoTakes: IntoTakes = (step, arcs) =>
   arcs.filter((arc) => arc.to === step).map((arc) => ({ thing: arc.thing, from: arc.from, line: arc.line }));
 
 /**
@@ -25,7 +25,7 @@ export const unmade: Unmade = (consumes, made) => consumes.filter((thing) => !ma
  * @param handed The things the run was handed.
  * @param source Where the run's own things come from, in words.
  */
-export const withOwn: WithOwn = (handOffs, handed, source) => {
+const withOwn: WithOwn = (handOffs, handed, source) => {
   const all = [...handOffs, ...handed.map((thing) => ({ thing, from: source, line: 'brief' as const }))];
   return all.length === 0 ? [{ thing: 'brief', from: source, line: 'brief' as const }] : all;
 };

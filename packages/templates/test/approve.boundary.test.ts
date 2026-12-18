@@ -5,8 +5,9 @@
  * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command
  * that changes nothing commits nothing; a command that exits 1 fails the node with no commit; a dirty workspace is a person's refusal,
  * exit 78, and the command is not run. An approval of so many candidates that their paths pass the runtime's 4096 bytes answers in one
- * JSON object well under them, its summary, the count and the commit, which a command node with no `output:` reads `done`; and a try after it,
- * the candidates moved, runs the command no more and answers the same commit.
+ * JSON object well under them, its summary, the count and the commit, which a command node with no `output:` reads `done`; and a try
+ * after it, the candidates moved, runs the command no more and answers the same commit. The summary says the count and the commit, or
+ * that nothing was named.
  *
  * Its subject is git and a spawned script: a boundary file.
  */

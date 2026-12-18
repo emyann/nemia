@@ -5,7 +5,20 @@ import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type R
 import { Button as AriaButton } from 'react-aria-components';
 import { Clock, Zap } from 'lucide-react';
 import { edgesOf } from '@/lib/canvas';
-import { drawnEdges, flowSteps, GEOMETRY, markLayout, markLine, markNodesOf, UNGRAPHED, type GraphGate } from '@/lib/graphMark';
+import {
+  drawnEdges,
+  flowSteps,
+  GEOMETRY,
+  markLayout,
+  markLine,
+  markNodesOf,
+  markWidthOf as runWidthOf,
+  UNGRAPHED,
+  type GraphGate,
+} from '@/lib/graphMark';
+import { handoffsOf, lanesOf } from '@/lib/handoffs';
+import { useFrameSize } from '@/lib/useFrameSize';
+import type { HandoffEdge, HandoffLine } from '../../../contracts/hand-offs.contract';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import type { Frozen } from '@/lib/frozen';
 import { paint } from '@/lib/meaning';
@@ -14,6 +27,8 @@ import type { StepState } from '@/lib/status';
 import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
 import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
 import { Body, Focusable, Label, TooltipTrigger } from '@/components/ui/ds';
+import { CutTag } from './CutTag';
+import { Glyph } from './Glyph';
 import { HeldTooltip } from './HeldTooltip';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 
@@ -302,10 +317,21 @@ function Written({
 }
 
 type GraphMarkProps = { size: MarkSize; className?: string } & (
-  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined; starts?: undefined; rowAt?: undefined }
+  | {
+      run: GraphRun;
+      wrap?: GraphWrap;
+      named?: ReadonlyMap<string, StepNamed>;
+      picked?: string | null;
+      fit?: boolean;
+      workflow?: undefined;
+      starts?: undefined;
+      rowAt?: undefined;
+    }
   | {
       workflow: GraphWorkflow;
       run?: undefined;
+      picked?: undefined;
+      fit?: undefined;
       wrap?: WorkflowWrap;
       named?: ReadonlyMap<string, StepNamed>;
       starts?: readonly MarkStart[];
@@ -313,25 +339,54 @@ type GraphMarkProps = { size: MarkSize; className?: string } & (
     }
 );
 
+/** The edges of a run's graph that carry a thing: each `consumes` edge it serves, and each loop that hands one, gone round or not. */
+function carriedOf(graph: Frozen<RunGraph>, canvas: ReadonlyMap<string, { label: string | null }>) {
+  const consumes = (graph.handoffs ?? []).map((edge) => ({
+    from: edge.from,
+    to: edge.to,
+    thing: edge.thing,
+    kind: 'consumes' as const,
+    goneRound: false,
+  }));
+  const loops = graph.edges.flatMap((edge) =>
+    edge.kind === 'loop' && edge.thing !== undefined
+      ? [
+          {
+            from: edge.from,
+            to: edge.to,
+            thing: edge.thing,
+            kind: 'loop' as const,
+            goneRound: canvas.get(`loop:${edge.from}->${edge.to}`)?.label != null,
+          },
+        ]
+      : [],
+  );
+  const carried: HandoffEdge[] = [...consumes, ...loops];
+  return carried;
+}
+
 /** What a graph is drawn from: its layout, each run step's mark, and what its lines and labels read. */
-function factsOf({ size, run, workflow }: GraphMarkProps) {
+function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
   const held = run?.holding != null;
   const cancelled = run ? run.cancelledAt !== null : false;
   const graph = run ? run.graph : workflow.graph;
   const edges = drawnEdges(graph);
   const nodes = markNodesOf(graph, run?.steps ?? []);
-  const layout = markLayout(nodes, edges, size);
   const drawn = run ? railStates(run.steps, cancelled, held) : [];
   const at = new Map(
     drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
   );
   const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
+  const marks = [...at].map(([name, one]) => ({ name, mark: one.mark }));
+  const carried = run && picked !== undefined ? carriedOf(run.graph, canvas) : [];
+  const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
+  const layout = markLayout(nodes, edges, size, lanes * GEOMETRY[size].lane);
   const sentence = run
     ? railSaid(run.steps, cancelled, held)
     : `workflow: ${nodes.map((one) => `${one.name} (${one.kind === 'workflow' ? `hands off to ${one.word}` : one.kind})`).join(', ')}`;
   const ys = [...new Set(layout.points.map((point) => point.y))];
   const closest = Math.min(28, ...ys.flatMap((y) => ys.filter((other) => other > y).map((other) => other - y - 1)));
-  return { held, edges, nodes, layout, at, canvas, sentence, closest, error: edges === null ? UNGRAPHED : layout.cycle };
+  return { held, edges, nodes, layout, at, canvas, marks, carried, sentence, closest, error: edges === null ? UNGRAPHED : layout.cycle };
 }
 
 type Facts = ReturnType<typeof factsOf>;
@@ -368,6 +423,92 @@ function Line({ facts, run, line }: { facts: Facts; run: boolean; line: Facts['l
         opacity={how.faded ? 0.35 : 1}
       />
     </g>
+  );
+}
+
+/** How each handoff's line is drawn: solid and dashed in the walked ink, dotted in the quiet one. */
+const HANDOFF_PAINT: Record<HandoffLine, { stroke: string; strokeDasharray?: string; strokeLinecap?: 'round' }> = {
+  declared: { stroke: GONE },
+  loop: { stroke: GONE, strokeDasharray: '4 3' },
+  ahead: { stroke: AHEAD, strokeDasharray: '1 3', strokeLinecap: 'round' },
+};
+
+/**
+ * The handoffs of the picked node (`handoffsOf`): each an arc that leaves its maker under the names, runs along a lane in the room the
+ * layout kept under the row, and meets its taker, with one chip at the lane's left for each thing carried: a page and the thing's name,
+ * the page alone at xs, named for a reader. A pick moves no node: the room is kept whatever is picked.
+ */
+function Handoffs({ facts, picked, size }: { facts: Facts; picked: string; size: MarkSize }) {
+  const g = GEOMETRY[size];
+  const arcs = handoffsOf(picked, facts.carried, facts.marks);
+  const at = (name: string) => facts.layout.points.find((point) => point.name === name);
+  const bottom = (point: NonNullable<ReturnType<typeof at>>) => point.y + g.h + (point.label === 'below' ? g.label : 0);
+  const keyOf = (arc: (typeof arcs)[number]) => (arc.from === picked ? `make:${arc.thing}` : `take:${arc.from}:${arc.thing}`);
+  const keys = [...new Set(arcs.map(keyOf))];
+  const laneOf = (key: string) => {
+    const arc = arcs.find((one) => keyOf(one) === key)!;
+    const maker = at(arc.from);
+    if (!maker) return null;
+    const before = keys.slice(0, keys.indexOf(key)).filter((other) => {
+      const first = arcs.find((one) => keyOf(one) === other);
+      return first !== undefined && at(first.from)?.row === maker.row;
+    }).length;
+    return { arc, maker, y: bottom(maker) + (before + 0.5) * g.lane };
+  };
+  const glyphOnly = size === 'xs';
+  return (
+    <>
+      <svg
+        width={facts.layout.width}
+        height={facts.layout.height}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+      >
+        {arcs.map((arc) => {
+          const lane = laneOf(keyOf(arc));
+          const taker = at(arc.to);
+          if (!lane || !taker) return null;
+          const end = taker.y > lane.y ? taker.y - g.h : bottom(taker);
+          return (
+            <g key={`${arc.from}->${arc.to}:${arc.thing}`} data-handoff={`${arc.from}->${arc.to}:${arc.thing}`} data-line={arc.line}>
+              <path
+                d={`M${lane.maker.x},${bottom(lane.maker)} V${lane.y} H${taker.x} V${end}`}
+                fill="none"
+                strokeWidth={1.2}
+                {...HANDOFF_PAINT[arc.line]}
+              />
+            </g>
+          );
+        })}
+      </svg>
+      {keys.map((key) => {
+        const lane = laneOf(key);
+        if (!lane) return null;
+        const xs = arcs.filter((arc) => keyOf(arc) === key).flatMap((arc) => [lane.maker.x, at(arc.to)?.x ?? lane.maker.x]);
+        const high = g.lane - 2;
+        return (
+          <span
+            key={key}
+            data-packet={lane.arc.thing}
+            role={glyphOnly ? 'img' : undefined}
+            aria-label={glyphOnly ? lane.arc.thing : undefined}
+            className="pointer-events-none absolute -translate-y-1/2"
+            style={{ left: Math.min(...xs) + 6, top: lane.y }}
+          >
+            <CutTag edge>
+              <span className="inline-flex items-center gap-1 bg-background px-1 text-on-surface-variant" style={{ height: high }}>
+                <Glyph name="packet" size={glyphOnly ? 8 : 12} />
+                {!glyphOnly && (
+                  <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono leading-none whitespace-nowrap">
+                    {lane.arc.thing}
+                  </Body>
+                )}
+              </span>
+            </CutTag>
+          </span>
+        );
+      })}
+    </>
   );
 }
 
@@ -653,6 +794,21 @@ const fadeOf = (more: { before: boolean; after: boolean }) => {
 export const markWidthOf = (workflow: GraphWorkflow, size: MarkSize, starts: readonly MarkStart[]) =>
   factsOf({ size, workflow }).layout.width + (starts.length > 0 && size !== 'xs' ? START_ROOM[size] : 0);
 
+/** The size a graph is drawn at: its own, or with `fit` the largest its box of `width` pixels holds (its own until measured). */
+const sizeFor = (props: GraphMarkProps, width: number) =>
+  props.fit && props.run && width > 0 ? fitted(props.run, props.size, width) : props.size;
+
+/** The picked node's handoffs, where a run has one picked. */
+function PickedHandoffs({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
+  return props.run && typeof props.picked === 'string' ? <Handoffs facts={facts} picked={props.picked} size={props.size} /> : null;
+}
+
+/** The largest size of those from `size` down that the run's graph is whole in, in a box `width` pixels wide; xs where none is. */
+const fitted = (run: GraphRun, size: MarkSize, width: number) => {
+  const sizes: readonly MarkSize[] = ['m', 's', 'xs'];
+  return sizes.slice(sizes.indexOf(size)).find((one) => runWidthOf(run, one) <= width) ?? 'xs';
+};
+
 /**
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
  * or `m` (names, what is under each, route words, rounds). Given a `workflow` alone it draws the shape in ink; given a `run` it paints
@@ -664,11 +820,31 @@ export const markWidthOf = (workflow: GraphWorkflow, size: MarkSize, starts: rea
  * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
  * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
  * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
- * `wrap` for what wraps its nodes and, at M, `named` for each step's agent and the line of its own) or `workflow` (a workflow alone,
+ * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
+ * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
+ * handed on yet (null keeps their room with none drawn; the room is kept whatever is picked, so a pick moves no node), and `fit` to
+ * draw it at the largest of `size`, s and xs that its box holds, the thing's name read from the glyph alone at xs) or `workflow` (a
+ * workflow alone,
  * which may take `starts`, a glyph at its left for a trigger or a schedule that starts it; `named`, each step's agent under its name at
  * M; and `wrap`, what a node is put inside, a press that opens the step).
  */
 export function GraphMark(props: GraphMarkProps) {
+  return props.fit ? <Fitted props={props} /> : <GraphMarkAt props={props} />;
+}
+
+/** A graph drawn at the largest size its box holds: the box is watched only here, where `fit` asks for it. */
+function Fitted({ props }: { props: GraphMarkProps }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const room = useFrameSize(outer, true);
+  return (
+    <div ref={outer} className="w-full min-w-0">
+      <GraphMarkAt props={{ ...props, size: sizeFor(props, room.width) }} />
+    </div>
+  );
+}
+
+/** A graph drawn at `props.size`. */
+function GraphMarkAt({ props }: { props: GraphMarkProps }) {
   const { size, className, run } = props;
   const facts = factsOf(props);
   const { layout } = facts;
@@ -724,6 +900,7 @@ export function GraphMark(props: GraphMarkProps) {
               );
             })}
           {size !== 'xs' && <Words facts={facts} props={props} />}
+          <PickedHandoffs facts={facts} props={props} />
         </div>
       </div>
       {facts.error && (

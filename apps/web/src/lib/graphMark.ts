@@ -45,12 +45,12 @@ export const flowSteps = (run: {
  * pixels between two names: `namesApart` in `contracts/graph-mark.contract.ts`), the row pitch `py`, the node's scale `k` and its
  * half-size in whole pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its
  * names `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
- * pitch where each row's names stand at its nodes' side.
+ * pitch where each row's names stand at its nodes' side, and `lane` the room one lane of a picked node's hand-offs takes under a row.
  */
 export const GEOMETRY = {
-  xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, gap: 4, near: 14 },
-  s: { px: 84, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
-  m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40 },
+  xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, gap: 4, near: 14, lane: 10 },
+  s: { px: 84, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21, lane: 16 },
+  m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40, lane: 20 },
 } as const satisfies Record<MarkSize, object>;
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
@@ -61,8 +61,9 @@ const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'rou
  * @param nodes The graph's nodes in its order, each by name, kind and the word it is named by.
  * @param edges The graph's edges, or null for a graph listed without them.
  * @param size How large it is drawn.
+ * @param under The room kept under each row, in pixels, for the lanes its hand-offs run in: none unless a pick is made.
  */
-export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
+export const markLayout: MarkLayoutOf = (nodes, edges, size, under = 0) => {
   const g = GEOMETRY[size];
   const h = g.h;
   const names = nodes.map((node) => node.name);
@@ -98,7 +99,7 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
     placed.every(
       (one) => one.row === 0 || placed.some((up, j) => up.column === one.column && up.row === one.row - 1 && sides.at(j) === true),
     );
-  const pitch = tight ? g.near : g.py;
+  const pitch = (tight ? g.near : g.py) + under;
   const points: MarkPoint[] = placed.map((one, i) => ({
     name: one.node.name,
     kind: one.node.kind,
@@ -117,7 +118,7 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
   const right = widest > base ? widest : base;
   const lastRow = placed.find((one) => placed.every((other) => other.row <= one.row))?.row ?? 0;
   const lastBelow = placed.some((one, i) => one.row === lastRow && !sides.at(i));
-  const height = top + lastRow * pitch + h + (lastBelow ? g.label : 0) + g.pad;
+  const height = top + lastRow * pitch + h + (lastBelow ? g.label : 0) + under + g.pad;
   const at = (name: string) => points.find((point) => point.name === name);
   const lines = drawn.map((edge, i) => {
     const a = at(edge.from);

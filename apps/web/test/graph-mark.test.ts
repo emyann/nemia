@@ -115,20 +115,22 @@ describe('the tested laws of markLayout', () => {
   test('hold of every graph the board draws, at each size, with and without its edges', () => {
     for (const graph of GRAPHS)
       for (const size of SIZES)
-        for (const edges of [graph.edges, null]) {
-          const input = [graph.nodes, edges, size];
-          const output = markLayout(graph.nodes, edges, size);
-          assert.deepEqual(
-            laws.filter(([, law]) => !law({ input, output })).map(([name]) => name),
-            [],
-            size,
-          );
-        }
+        for (const edges of [graph.edges, null])
+          for (const under of [undefined, 0, 40]) {
+            const input = [graph.nodes, edges, size, under];
+            const output = markLayout(graph.nodes, edges, size, under);
+            assert.deepEqual(
+              laws.filter(([, law]) => !law({ input, output })).map(([name]) => name),
+              [],
+              size,
+            );
+          }
   });
 
   test('each law refuses the break it names', () => {
     type Layout = ReturnType<typeof markLayout>;
-    const laid = (edges: typeof BUILD.edges | null, size: MarkSize) => markLayout(BUILD.nodes, edges, size);
+    const UNDER = 40;
+    const laid = (edges: typeof BUILD.edges | null, size: MarkSize) => markLayout(BUILD.nodes, edges, size, UNDER);
     const withPoint = (layout: Layout, at: number, change: Partial<Layout['points'][number]>) => ({
       ...layout,
       points: layout.points.map((point, i) => (i === at ? { ...point, ...change } : point)),
@@ -138,6 +140,19 @@ describe('the tested laws of markLayout', () => {
     const second = laid(BUILD.edges, 's').points[1];
     const design = laid(BUILD.edges, 's').points.findIndex((point) => point.name === 'design');
     const rows: Array<[string, typeof BUILD.edges | null, MarkSize, (layout: Layout) => Layout]> = [
+      ['roomUnderTheLastRow', BUILD.edges, 's', (l) => ({ ...l, height: l.height - UNDER })],
+      [
+        'roomBetweenRows',
+        BUILD.edges,
+        's',
+        (l) => ({
+          ...l,
+          points: l.points.map((point) => ({
+            ...point,
+            y: point.row === 0 ? point.y : (l.points.find((up) => up.column === point.column && up.row === 0)?.y ?? 0) + UNDER,
+          })),
+        }),
+      ],
       ['everyNodeDrawnOnce', BUILD.edges, 's', (l) => ({ ...l, points: l.points.slice(1) })],
       ['noTwoShareAPlace', BUILD.edges, 's', (l) => withPoint(l, 1, { x: first.x, y: first.y })],
       ['insideItsBox', BUILD.edges, 's', (l) => ({ ...l, width: 0 })],
@@ -156,7 +171,7 @@ describe('the tested laws of markLayout', () => {
     assert.deepEqual(rows.map(([name]) => name).sort(), laws.map(([name]) => name).sort(), 'a break for every law');
     for (const [name, edges, size, breakIt] of rows) {
       const output = breakIt(laid(edges, size));
-      const refused = laws.filter(([, law]) => !law({ input: [BUILD.nodes, edges, size], output })).map(([law]) => law);
+      const refused = laws.filter(([, law]) => !law({ input: [BUILD.nodes, edges, size, UNDER], output })).map(([law]) => law);
       assert.ok(refused.includes(name), `${name} refuses its break: ${refused.join()}`);
     }
   });

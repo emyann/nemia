@@ -127,14 +127,6 @@ export const needText = (need: Need) => {
 export const needNodeText = (need: Need) => (need.kind === 'harness' && need.waitingFor ? need.waitingFor.words : needText(need));
 
 /**
- * What the harness denied a step's current try, as its node says it: how many calls, never which. The node's line is about thirty
- * characters and truncates, and `denied: Skill(look), Bash(pytest)` is thirty-three — a path-scoped call alone can fill it — so the
- * names would be cut on the one line that has to be read whole. They are the line's `title` and the step section's `denied` row.
- * @param calls The calls the harness denied the try, one entry each.
- */
-export const deniedNodeText = (calls: readonly string[]) => `denied ${calls.length} call${calls.length === 1 ? '' : 's'}`;
-
-/**
  * A need with the step it is of, as the card says it: `implement asks: <needs>`, `implement is blocked by the harness: <…>`,
  * and `approve plan`, whose words name their step already.
  * @param need The step's need.

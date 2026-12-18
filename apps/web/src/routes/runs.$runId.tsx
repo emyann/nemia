@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { RunTrail, RunPage } from '../components/run/RunPage';
+import { RECEIPTS, type Receipt } from '../components/run/Receipts';
 import { loadRun } from '../lib/runView';
 import { barValue } from '../lib/bar';
 import { objectHome } from '../lib/factoryAddress';
@@ -8,11 +9,15 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 /**
  * `step`, the old address of one step of the run and the one a message names a step by (`broughtOf`, `lib/stepLink.ts`), opens that
  * step in the frame's bar: the page is loaded again in place of that address, at `?bar=step:<run>/<step>`, so Back does not return to it.
+ * `receipt` names a receipt of the run (`RECEIPTS`), which opens in a sheet over the page.
  * A run of a named factory belongs under its factory's path (`objectHome`), where the page is loaded again, its search kept.
  */
 export const Route = createFileRoute('/runs/$runId')({
   validateSearch: (search: Record<string, unknown>) =>
-    (typeof search.step === 'string' && search.step ? { step: search.step } : {}) satisfies { step?: string } as { step?: string },
+    ({
+      ...(typeof search.step === 'string' && search.step ? { step: search.step } : {}),
+      ...(RECEIPTS.some((r) => r === search.receipt) ? { receipt: RECEIPTS.find((r) => r === search.receipt) } : {}),
+    }) satisfies { step?: string; receipt?: Receipt },
   beforeLoad: ({ search, params }) => {
     if (!search.step) return;
     const bar = barValue({ kind: 'step', run: params.runId, step: search.step });

@@ -57,6 +57,8 @@ export type GraphRun = {
 } & {
   holding?: RunView['holding'];
   assignee?: RunView['assignee'];
+  /** The route each condition took, by its name (`takenRoutes`), where the run's sentences are read; a route not taken is drawn faint. */
+  taken?: ReadonlyMap<string, string>;
 };
 
 /** A workflow drawn alone: its graph, every node with its kind, and its gates. */
@@ -351,7 +353,7 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
   const at = new Map(
     drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
   );
-  const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
+  const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run), run.taken).map((edge) => [edge.id, edge]) : []);
   const { carried, marks } =
     run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.mark })) };
   const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));

@@ -70,7 +70,6 @@ export interface Kept {
 const STICKER =
   "A sticker carries a number and is the look's one rounded tile (DESIGN.md, Shape); its corner is the theme's --radius-sticker.";
 const DOT = 'A dot that shows a state is round by what it draws (DESIGN.md, Shape).';
-const SPINNER = 'A spinner is a ring that turns: round by what it draws.';
 const FACE = 'A face and the ring around it are round by what they draw.';
 
 /** The radii kept, each valid in its file alone. */
@@ -92,8 +91,6 @@ export const KEPT: Kept[] = [
   { file: 'src/components/agent/AgentParts.tsx', radius: 'rounded-full', why: FACE },
   { file: 'src/components/agent/FactoryAgentPage.tsx', radius: 'rounded-full', why: FACE },
   { file: 'src/components/look/RunMarks.tsx', radius: 'rounded-full', why: "The round budget ring's focus box follows the ring it wraps." },
-  { file: 'src/components/step/CanvasLegend.tsx', radius: 'rounded-full', why: SPINNER },
-  { file: 'src/components/step/StepNode.tsx', radius: 'rounded-full', why: SPINNER },
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { openFold, openedPart } from '../board.ts';
+import { closeReceipt, openFold, openedPart, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,7 +19,7 @@ export default {
   expect: async (page) => {
     const article = page.locator('article').first();
 
-    const where = await openFold(article.locator('section[aria-label="Receipts"]'), 'where');
+    const where = await openReceipt(page, 'where');
     const work = where.locator('[data-path]', { hasText: `/runs/${FOLDER.id}/work` }).first();
     await expectVisible(
       work,
@@ -27,14 +27,7 @@ export default {
     );
     await expectCount(work.locator('button[data-copy]'), 1, 'and a button that copies the path');
 
-    const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
-    await expectVisible(decide.locator('[data-in-folders]'), 'the Decide section says the run worked in folders, with nothing to merge');
-    await expectVisible(
-      decide.locator(`[data-command="forget it"] code`, { hasText: FOLDER.forget }),
-      `forget it: ${FOLDER.forget}, as a line to copy`,
-    );
-    await expectCount(decide.locator('[data-command]'), 1, 'and nothing else is offered: no branch to land, and none to drop');
-
+    await closeReceipt(page);
     for (const step of FOLDER.steps) {
       const opened = await openFold(await openFold(await openedPart(page, step), 'detail'), 'spec');
       const mode = opened.locator('[data-fact="permission mode"] dd').first();

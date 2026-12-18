@@ -1,29 +1,21 @@
 /**
- * A run's canvas (src/lib/canvas.ts), as tables: an attempt's time, a run's edges and how each is drawn, the packets they carry, a saved
- * layout read back, the layout store per run and per Factory, and where a canvas is fitted beside the bar; the edge colours read from
- * the theme, and the double click, each a test of its own.
+ * A run's canvas (src/lib/canvas.ts), as tables: an attempt's time, a run's edges and how each is drawn, and the packets they carry; the
+ * edge colours read from the theme, and the double click, each a test of its own.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  attemptLine,
   edgeLine,
   edgesOf,
   edgeState,
   edgeStroke,
-  forgetLayout,
   LOOP_DEPTH,
   loopLabel,
   loopPath,
   packetLabel,
   packetsOf,
-  parseLayout,
-  place,
-  secondClick,
-  readLayout,
-  saveLayout,
   type EdgeStep,
   giversOf,
 } from '../src/lib/canvas.ts';
@@ -35,85 +27,6 @@ const loop = (from: string, to: string, rounds = 3) => ({ from, to, kind: 'loop'
 const graphOf = (...edges: GraphEdge[]) => ({ roots: [], edges, nodes: [] }) satisfies RunGraph;
 const step = (name: string, state: StepState, note: string | null = null, roundDue = false) =>
   ({ name, state, note, roundDue }) satisfies EdgeStep;
-
-describe("attemptLine: an attempt's time", () => {
-  test('an attempt that runs counts its time; one that is over says when it started', () => {
-    const now = Date.parse('2026-09-13T01:00:00.000Z');
-    const startedAt = '2026-09-13T00:47:56.000Z';
-    assert.equal(
-      attemptLine(
-        { count: 2, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#2 · 12m 04s',
-    );
-    assert.equal(
-      attemptLine(
-        {
-          count: 1,
-          latest: { startedAt, ended: 'succeeded', endedAt: null, reason: 'harness', release: null, harness: null, model: null },
-        },
-        false,
-        now,
-      ),
-      '#1 · started 12m 04s ago',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 1, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        false,
-        now,
-      ),
-      '#1 · started 12m 04s ago',
-      'no end on the record, and no session going either: counting on would claim it is still at work',
-    );
-    assert.equal(attemptLine({ count: 0, latest: null }, false, now), null);
-  });
-  test('an attempt that is over says how long it took, once the record keeps when it ended', () => {
-    const now = Date.parse('2026-09-13T01:00:00.000Z');
-    const startedAt = '2026-09-13T00:30:00.000Z';
-    const endedAt = '2026-09-13T00:59:04.000Z';
-    assert.equal(
-      attemptLine(
-        { count: 1, latest: { startedAt, ended: 'succeeded', endedAt, reason: 'harness', release: null, harness: null, model: null } },
-        false,
-        now,
-      ),
-      '#1 · 29m 04s',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 2, latest: { startedAt, ended: 'failed', endedAt, reason: 'harness', release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#2 · 29m 04s',
-      'ended, and the step still live behind it between attempts: the attempt shown took what it took',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 3, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#3 · 30m 00s',
-      'still running: the time counts',
-    );
-    assert.equal(
-      attemptLine(
-        {
-          count: 1,
-          latest: { startedAt, ended: 'succeeded', endedAt: null, reason: 'harness', release: null, harness: null, model: null },
-        },
-        false,
-        now,
-      ),
-      '#1 · started 30m 00s ago',
-      'a record over and with no end: no clock to stop, so it says when it started',
-    );
-  });
-});
 
 describe("edgesOf, loopLabel and edgeState: a run's edges, done, running or to come", () => {
   test('an edge is done only when the work at both of its ends is done: verified, or on its own word', () => {
@@ -341,106 +254,7 @@ describe('edgeLine, edgeStroke and loopPath: how an edge is drawn', () => {
   });
 });
 
-function stubStorage(t: { onTestFinished: (fn: () => void) => void }, storage: object) {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
-  t.onTestFinished(() => {
-    // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-    if (before) Object.defineProperty(globalThis, 'localStorage', before);
-    // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-    else Reflect.deleteProperty(globalThis, 'localStorage');
-  });
-}
-
-function memory(kept: Map<string, string>) {
-  return {
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, value: string) => void kept.set(key, value),
-    removeItem: (key: string) => void kept.delete(key),
-  };
-}
-
-describe('place, parseLayout and parseOpen: a saved layout and open set read back', () => {
-  test('a step goes where a person left it, and a step they never moved where the layering puts it', () => {
-    const computed = new Map([
-      ['implement', { x: 0, y: 0 }],
-      ['review', { x: 0, y: 150 }],
-    ]);
-    const saved = new Map([
-      ['implement', { x: 40, y: -20 }],
-      ['removed-since', { x: 9, y: 9 }],
-    ]);
-    assert.deepEqual(Object.fromEntries(place(['implement', 'review'], computed, saved)), {
-      implement: { x: 40, y: -20 },
-      review: { x: 0, y: 150 },
-    });
-    assert.deepEqual(Object.fromEntries(place(['implement'], computed, null)), { implement: { x: 0, y: 0 } });
-  });
-  test('a saved layout is refused unless it is an object of finite points', () => {
-    const refused = [
-      null,
-      '',
-      'not json',
-      'null',
-      '[]',
-      '3',
-      '{"a":null}',
-      '{"a":{"x":1}}',
-      '{"a":{"x":"1","y":2}}',
-      '{"a":{"x":1e999,"y":0}}',
-    ];
-    for (const raw of refused) assert.equal(parseLayout(raw), null, String(raw));
-    assert.deepEqual(Object.fromEntries(parseLayout('{"a":{"x":1,"y":-2.5}}')!), { a: { x: 1, y: -2.5 } });
-    assert.deepEqual(parseLayout('{}'), new Map());
-  });
-});
-
-describe('the layout store: per run, until forgotten, on storage that refuses or is absent', () => {
-  test('storage that refuses every call is survived: nothing read, nothing thrown', (t) => {
-    const refuse = () => {
-      throw new Error('SecurityError: storage is disabled');
-    };
-    stubStorage(t, { getItem: refuse, setItem: refuse, removeItem: refuse });
-    assert.equal(readLayout('r-1'), null);
-    assert.doesNotThrow(() => saveLayout('r-1', new Map([['a', { x: 1, y: 2 }]])));
-    assert.doesNotThrow(() => forgetLayout('r-1'));
-  });
-  test('a layout is kept per run until it is forgotten', (t) => {
-    const kept = new Map<string, string>();
-    stubStorage(t, {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => void kept.set(key, value),
-      removeItem: (key: string) => void kept.delete(key),
-    });
-    saveLayout('r-1', new Map([['implement', { x: 12, y: 34 }]]));
-    assert.deepEqual(Object.fromEntries(readLayout('r-1')!), { implement: { x: 12, y: 34 } });
-    assert.equal(readLayout('r-2'), null);
-    forgetLayout('r-1');
-    assert.equal(readLayout('r-1'), null);
-  });
-  test('a layout saved before the graph read left to right is not read', (t) => {
-    const kept = new Map([['hkb:canvas-layout:r-1', JSON.stringify({ implement: { x: 0, y: 300 } })]]);
-    stubStorage(t, memory(kept));
-    assert.equal(readLayout('r-1'), null);
-    saveLayout('r-1', new Map([['implement', { x: 300, y: 0 }]]));
-    assert.deepEqual(
-      Object.fromEntries(readLayout('r-1')!),
-      { implement: { x: 300, y: 0 } },
-      'what is arranged now is read back, and the old arrangement is not laid over it',
-    );
-  });
-});
-
-test("a double click's second click opens the step its first click showed, wherever it lands, and no other click opens one", () => {
-  assert.equal(secondClick('review', 2), 'review');
-  assert.equal(secondClick('review', 1), null, 'a single click');
-  assert.equal(secondClick('review', 0), null, 'a click the keyboard made');
-  assert.equal(secondClick('review', 3), null, "a triple click's third");
-  assert.equal(secondClick(null, 2), null, 'its first click showed no step');
-});
-
-test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the packet, labelled by the giver; an after edge with none carries none', () => {
+test('packetsOf: a taker handed its giver gets a packet labelled by the giver, and a giver the run lacks hands none', () => {
   const packets = packetsOf([
     { name: 'design', consumes: [], produces: 'spec', fields: 3, files: 2 },
     { name: 'implement', consumes: ['spec', 'gone'], produces: null, fields: 0, files: 0 },
@@ -452,15 +266,6 @@ test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the
     'a giver the run lacks hands none',
   );
   assert.equal(packetLabel('design'), 'design');
-  const edges = edgesOf(
-    graphOf(after('design', 'implement'), after('implement', 'review'), loop('review', 'implement')),
-    [step('design', 'verified'), step('implement', 'working'), step('review', 'waiting')],
-    new Map(),
-    packets,
-  );
-  assert.equal(edges.find((e) => e.id === 'design->implement')?.packet?.label, 'design');
-  assert.equal(edges.find((e) => e.id === 'implement->review')?.packet, undefined);
-  assert.equal(edges.find((e) => e.kind === 'loop')?.packet, undefined);
 });
 
 test('giversOf names the steps whose declared output a step consumes, and no other', () => {

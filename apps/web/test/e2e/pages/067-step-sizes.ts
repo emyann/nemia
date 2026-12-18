@@ -18,9 +18,8 @@ const words = async (scope: Locator, mark: string, what: string) => {
 export default {
   /**
    * One step, one head, at every size: a step of the first run in flight with a bar on Runs, read as the glance its bar shows (M),
-   * as its node on the run's graph (S), as its row in the run's ledger and in the step bar (L). Its word — its state's tag, the node's
-   * status chip — is the same at all four, and its spend the same in the glance, the ledger's row and the bar, the node's cost line, where
-   * it draws one, saying the same figure: the node draws its word and its spend by the same rules as the part's head (`stateWordsOf`).
+   * as its part in the step bar (L) and opened from its row on the run's page. Its word, its state's tag, is the same at all
+   * three, and its spend the same in each.
    * The bar follows a live step's conversation, a stream that never idles, so the page is left on the run with no bar open.
    */
   name: 'step-sizes',
@@ -43,10 +42,6 @@ export default {
 
     await page.goto(new URL(`/runs/${run}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const node = page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${step}"]`);
-    const s = { tag: await words(node, '[data-state]', 'the node says its word') };
-    const cost = node.locator('[data-cost]');
-    const costs = (await cost.count()) ? ((await cost.textContent()) ?? '').replace(/^cost\s*/, '').trim() : null;
     const row = (await openedPart(page, step)).locator('[data-step-head="L"]');
     const ledger = {
       tag: await words(row, '[data-step-tag]', 'the ledger row says its word'),
@@ -59,17 +54,12 @@ export default {
       tag: await words(inBar, '[data-step-tag]', 'the bar says its word'),
       spend: await words(inBar, '[data-step-spend]', 'and its spend'),
     };
-    const tags = [m.tag, s.tag, ledger.tag, barred.tag];
+    const tags = [m.tag, ledger.tag, barred.tag];
     const bare = (text: string) => text.replace(/\s+/g, '');
     const spends = [ledger.spend, barred.spend];
-    if (
-      new Set(tags).size !== 1 ||
-      new Set(spends).size !== 1 ||
-      !bare(ledger.spend).includes(bare(m.spend)) ||
-      (costs !== null && !m.spend.includes(costs))
-    )
+    if (new Set(tags).size !== 1 || new Set(spends).size !== 1 || !bare(ledger.spend).includes(bare(m.spend)))
       throw new Refused(
-        `${step} of ${run} says one word and one spend at every size — glance ${JSON.stringify(m)}, node ${JSON.stringify({ ...s, costs })}, ledger ${JSON.stringify(ledger)}, bar ${JSON.stringify(barred)}`,
+        `${step} of ${run} says one word and one spend at every size — glance ${JSON.stringify(m)}, ledger ${JSON.stringify(ledger)}, bar ${JSON.stringify(barred)}`,
       );
     await page.goto(new URL(`/runs/${run}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);

@@ -613,8 +613,8 @@ export async function reloadForQuota(page: Page, state: string) {
   await idle(page);
 }
 
-/** The run page's ledger: every step's part at L, in run order. */
-export const LEDGER = 'section[aria-label="Every step"]';
+/** The run page's step list: one row for each step that did work, in run order. */
+export const LEDGER = 'section[aria-label="Steps"]';
 
 /** A step's part at L in `scope`: its row of the run page's ledger, the step bar's part or the step page's. */
 export const partOf = (scope: Page | Locator, step: string) =>
@@ -682,6 +682,25 @@ export async function readCloseout(part: Locator, field: string | null, read: (s
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await page.locator('[data-closeout-reader]').waitFor({ state: 'detached' });
   }
+}
+
+/**
+ * The run page's receipt `name` (`ask`, `timeline`, `checks`, `specs`, `tokens`, `skills`, `where`), opened: its link pressed and the
+ * sheet that holds it, which the address `?receipt=` names, returned.
+ * @param page The run's page.
+ * @param name The receipt's name.
+ */
+export async function openReceipt(page: Page, name: string) {
+  await page.locator(`section[aria-label="Receipts"] [data-receipt-link="${name}"]`).click();
+  const sheet = page.locator(`[data-receipt-sheet="${name}"]`);
+  await expectVisible(sheet, `the receipt ${name} opens in its sheet`);
+  return sheet;
+}
+
+/** The run page's open receipt closed, by the key a person closes a sheet with, and the page it held free again. */
+export async function closeReceipt(page: Page) {
+  await page.keyboard.press('Escape');
+  await expectCount(page.locator('[data-receipt-sheet]'), 0, 'Escape closes the receipt');
 }
 
 /** The first fold `name` in `scope`, opened if it is closed (a fold draws what it holds only once open), and returned. */

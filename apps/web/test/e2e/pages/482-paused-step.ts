@@ -99,17 +99,16 @@ export default {
       await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-      const chip = graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-state="paused"]`);
-      await expectTexts(chip, [PERSON.paused.rail], 'a step the pause parked is drawn paused');
-      const title = (await chip.getAttribute('title')) ?? '';
-      if (!title.startsWith(PERSON.paused.meaning))
-        throw new Refused(`its hover says what paused means — it says ${JSON.stringify(title)}`);
-      if (!title.includes(PARKED_WORDS.message))
-        throw new Refused(`its hover names the call it stopped after, ${TOOL} — it says ${JSON.stringify(title)}`);
-
-      const result = page.locator('section[data-run-result]');
+      const chip = graph.locator(`[data-step="${FAKE.refused}"][data-state="paused"]`);
+      await expectVisible(chip, 'a step the pause parked is drawn paused');
       await expectVisible(
-        result.locator(`[data-result-stands="paused"] a[data-result-step="${FAKE.refused}"]`),
+        page.locator(`#step-${FAKE.refused} [data-step-row-fact]`, { hasText: PERSON.paused.rail }),
+        `and its row says it, ${PERSON.paused.rail}`,
+      );
+
+      const result = page.locator('[data-run-line]');
+      await expectVisible(
+        page.locator(`[data-run-line][data-result-stands="paused"] a[data-result-step="${FAKE.refused}"]`),
         `the run's result says it stands paused, at ${FAKE.refused}`,
       );
       await settled(page);

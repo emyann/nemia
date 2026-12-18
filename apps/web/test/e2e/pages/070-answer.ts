@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { backToRun, fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { backToRun, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -59,6 +59,7 @@ export default {
           `the package refuses to write over the file at try 2's name — the api answered ${answered.status()}: ${JSON.stringify(error)}`,
         );
       }
+      release();
       await expectVisible(refusedRow.locator('[data-refused]'), 'the refusal is shown beside the box, not swallowed');
       const shown = await refusedRow.locator('[data-refused] p.font-mono').textContent();
       if (shown !== error)
@@ -69,15 +70,6 @@ export default {
       const there = storedAsks(FAKE.id);
       if (Object.keys(there).length !== 1 || there[file] !== '{}\n')
         throw new Refused(`nothing is written on a refusal — the run's asks hold ${Object.keys(there).join(', ')}`);
-      await refused.goto(new URL(`/runs/${FAKE.id}`, refused.url()).href, { waitUntil: 'load' });
-      const decide = await openFold(refused.locator('[data-asks]'), 'decide');
-      const decided = refused.waitForResponse((r) => decisionRead(new URL(r.url())), { timeout: WAIT_MS });
-      release();
-      await decided;
-      await expectVisible(
-        decide.locator('section[aria-label="Decide"] section[aria-label="Commands"]'),
-        'what there is to decide is drawn on the run page after the refusal',
-      );
       await settled(refused);
       await photograph(refused, path.join(OUT, `answer-refused-${await themeOf(refused)}.png`), { fullPage: true });
       await idle(refused);
@@ -115,11 +107,11 @@ export default {
     );
     await backToRun(page);
     await expectVisible(
-      page.locator(`section[aria-label="Asks of you"] [data-ask="asked"][data-step="${FAKE.blocked}"]`, { hasText: note }),
+      page.locator('section[aria-label="Waits on you"]', { hasText: note }),
       `the asks at the top of the page say it too`,
     );
     await expectCount(
-      page.locator(`section[aria-label="Asks of you"] [data-ask="needs"][data-step="${FAKE.blocked}"]`),
+      page.locator(`[data-run-ask="needs"][data-step="${FAKE.blocked}"]`),
       0,
       'and they no longer say it asks: nobody waits on you for it',
     );

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, photograph, themeOf, stepBar, isRunAction, openedPart, backToRun } from '../board.ts';
-import { expectCount, expectInside, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
+import { backToRun, openFold, photograph, themeOf, stepBar, isRunAction, openedPart, closeReceipt, openReceipt, LEDGER } from '../board.ts';
+import { expectCount, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';
 import type { PageSpec } from '../visit.ts';
@@ -18,7 +18,7 @@ async function tookInTheHeader(page: Page) {
     header.locator('[data-run-took][title^="At work "][title*="from start to now"] [data-stat-tile="took"]', { hasText: COSTLY.took }),
     "the run's header says how long it has been at work, not what it took: it waits on you; its start and the wall time on hover",
   );
-  const tokens = await openFold(page.locator('section[aria-label="Receipts"]'), 'tokens');
+  const tokens = await openReceipt(page, 'tokens');
   await expectVisible(
     tokens.locator('[data-run-tokens]', { hasText: `${COSTLY.tokens.said} (${COSTLY.tokens.split})` }),
     `and the Tokens receipt says the tokens its sessions used, with their split (${COSTLY.tokens.said} (${COSTLY.tokens.split}))`,
@@ -56,7 +56,7 @@ export default {
       `the run's header says what it cost (${COSTLY.cost})`,
     );
     await tookInTheHeader(page);
-    const runRead = page.locator('section[aria-label="Receipts"] [data-fold="tokens"] [data-run-read]');
+    const runRead = page.locator('[data-receipt-sheet="tokens"] [data-run-read]');
     await expectVisible(
       runRead.locator('.font-mono', { hasText: COSTLY.read.run }),
       `and what its sessions read, by price, in the classes every one of them measured (${COSTLY.read.run})`,
@@ -66,6 +66,7 @@ export default {
       'and that a resumed session rebuilt its cache, in words that say so',
     );
     await expectCount(runRead.locator('[data-peak]'), 0, "no peak on the run's: review's Codex sessions measured none");
+    await closeReceipt(page);
     const palette = await openFold(await openedPart(page, COSTLY.asks.step), 'detail');
     await expectVisible(
       palette.locator('dd [data-read]', { hasText: COSTLY.read.palette.counts }),
@@ -76,57 +77,51 @@ export default {
       `and marks its peak, past 200k with no cap`,
     );
     await backToRun(page);
-    const asksOfYou = page.locator('section[aria-label="Asks of you"]');
+    const asksOfYou = page.locator('section[aria-label="Waits on you"]');
     for (const name of COSTLY.steps)
       await expectVisible(
-        asksOfYou.locator(`li[data-step="${name}"] a[data-ask-link="${name}"]`).first(),
-        `the asks of you say ${name}, past a budget or held on one, waits on you, linked to its part`,
+        page.locator(`section[aria-label="Waits on you"][data-step="${name}"], [data-ask-link="${name}"]`).first(),
+        `the one ask says ${name}, past a budget or held on one, waits on you: framed first, else a line linked to its part`,
       );
     await expectVisible(
-      asksOfYou.locator(`[data-ask="needs"][data-step="${askingStep.step}"]`, {
-        hasText: `${askingStep.step} asks: ${askingStep.needs}`,
-      }),
+      asksOfYou.getByText(`asks: ${askingStep.needs}`).first(),
       `the asks say what ${askingStep.step}, signed off blocked past its budget, asks`,
     );
 
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const node = (name: string) => graph.locator(`.react-flow__node[data-id="${name}"]`);
+    const node = (name: string) => graph.locator(`[data-step="${name}"]`);
     await expectCount(
-      graph.locator('.react-flow__node'),
+      graph.locator('[data-step]'),
       COSTLY.steps.length,
       `the run's graph has a node per step (${COSTLY.steps.join(', ')})`,
     );
+    const row = (name: string) => page.locator(`${LEDGER} [data-step-row="${name}"]`);
     for (const [name, status] of [
       [over.step, over.status],
       [held.step, held.status],
       [held.target, held.targetStatus],
       [askingStep.step, askingStep.status],
-    ] as const) {
-      await expectVisible(
-        node(name).locator('[data-state="over-budget"]', { hasText: 'waiting' }),
-        `${name}'s chip on the graph, ${status}, says waits on you, as a wait on a person`,
-      );
-      await expectVisible(node(name).getByText('human gate'), `${name}, past a budget, is drawn as a human gate`);
-    }
+    ] as const)
+      await expectVisible(node(name), `${name}, ${status}, is a node of the graph`);
     await expectVisible(
-      node(over.step).locator('[data-cost="over"]', { hasText: over.of }),
-      `${over.step}'s node says what its tries cost of its cap (${over.of}), red past it`,
+      row(over.step).locator('[data-step-row-spend]', { hasText: over.of }),
+      `${over.step}'s row says what its tries cost of its cap (${over.of}), where it is past most of it`,
     );
     await expectVisible(
-      node(held.target).locator('[data-cost="over"]', { hasText: '$2.10 of $2' }),
-      `${held.target}'s node says what its rounds cost of its cap`,
+      row(held.target).locator('[data-step-row-spend]', { hasText: '$2.10 of $2' }),
+      `${held.target}'s row says what its rounds cost of its cap`,
     );
     await expectVisible(
-      node(askingStep.step).locator('[data-cost="over"]', { hasText: askingStep.of }),
-      `${askingStep.step}'s node says what its session cost of its cap (${askingStep.of})`,
+      row(askingStep.step).locator('[data-step-row-spend]', { hasText: askingStep.of }),
+      `${askingStep.step}'s row says what its session cost of its cap (${askingStep.of})`,
     );
     await expectCount(
-      node(held.step).locator('[data-cost]'),
+      row(held.step).locator('[data-step-row-spend]'),
       0,
-      `${held.step}, with no cap and no session priced, has no cost row: not $0`,
+      `${held.step}, with no cap and no session priced, has no spend on its row: not $0`,
     );
 
-    const timeline = (await openFold(page.locator('section[aria-label="Receipts"]'), 'timeline')).locator('section[aria-label="Timeline"]');
+    const timeline = (await openReceipt(page, 'timeline')).locator('section[aria-label="Timeline"]');
     const cellsSay = async (cells: Locator, want: readonly string[], assertion: string) => {
       await expectCount(cells, want.length, assertion);
       const said = await cells.allTextContents();
@@ -155,18 +150,7 @@ export default {
       `the run's total says what it cost (${COSTLY.cost})`,
     );
 
-    const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
-    await expectVisible(
-      decide.locator('[data-over-budget]', {
-        hasText:
-          'OVER BUDGET, waiting on you: implement ($2.10 of $2), palette ($1.50 of $1), review (held: its round would file implement again',
-      }),
-      "the Decide section says why each step past its budget is held, in wf decide's words",
-    );
-    await expectVisible(
-      decide.locator('section[aria-label="Used"] dd', { hasText: 'run $7.85 measured · 2 sessions not measured' }),
-      "and what every try of the run cost, in wf decide's words",
-    );
+    await closeReceipt(page);
     const raiseRow = async (p: Page, name: string) =>
       (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
     const amountOf = (row: Locator, name: string) =>
@@ -217,17 +201,6 @@ export default {
       0,
       `${held.target} has no row of its own: it goes again with ${held.step}'s round`,
     );
-    await backToRun(page);
-    await openFold(page.locator('[data-asks]'), 'decide');
-    await expectVisible(
-      decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${COSTLY.id} ${over.step} --budget <amount>` }),
-      'once more: the try with its cap raised, as a line',
-    );
-    await expectVisible(
-      decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${COSTLY.id} ${held.step} --round --budget <amount>` }),
-      'once more: the round with its cap raised, as a line',
-    );
-
     const retried = (r: { request: () => { method: () => string }; url: () => string }) =>
       r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, COSTLY.id, `/steps/${over.step}/retry`);
     const refused = await page.context().newPage();
@@ -283,7 +256,8 @@ export default {
       dropStoredAsks(COSTLY.id);
     }
 
-    await node(over.step).click();
+    await backToRun(page);
+    await page.locator(`#step-${over.step} [data-step-open]`).click();
     const bar = stepBar(page, COSTLY.id, over.step);
     await expectVisible(bar.locator('[data-step-tag]', { hasText: /^waiting$/i }), `the bar's word, waits on you, for ${over.status}`);
     const inspector = await openedPart(page, over.step);
@@ -301,12 +275,6 @@ export default {
       `and says its resumed session rebuilt its cache`,
     );
     await backToRun(page);
-    await node(over.step).click();
     await settled(page);
-    await expectInside(
-      graph.locator('.react-flow__node'),
-      graph.locator('.react-flow'),
-      'every step is on the canvas beside the open inspector',
-    );
   },
 } satisfies PageSpec;

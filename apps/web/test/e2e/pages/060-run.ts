@@ -1,7 +1,18 @@
 import path from 'node:path';
-import { backToRun, LEDGER, openConversation, openFold, photograph, stepBar, themeOf, openedPart } from '../board.ts';
+import {
+  backToRun,
+  closeReceipt,
+  LEDGER,
+  openConversation,
+  openFold,
+  openReceipt,
+  photograph,
+  stepBar,
+  themeOf,
+  openedPart,
+} from '../board.ts';
 import { OUT } from '../world.ts';
-import { expectCount, expectDrawn, expectInside, expectTwoDeep, expectUncut, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
+import { expectCount, expectDrawn, expectTwoDeep, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 
@@ -19,11 +30,12 @@ export default {
   name: 'run',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+    const where = await openReceipt(page, 'where');
     await expectVisible(
       where.locator(`a[href="/workflows"][data-workflow="${FAKE.workflow}"]`),
       `the run's receipt of where it ran names its workflow (${FAKE.workflow}), a folder the board pages on no address, linked to the Workflows page`,
     );
+    await closeReceipt(page);
     await expectCount(page.locator('[data-from]'), 0, 'a run started with no card says it came from none');
     const behind = page.locator('section[aria-label="The revisions this run is behind on"]');
     await expectCount(
@@ -36,30 +48,13 @@ export default {
     await expectVisible(behind.getByText(`nemia refresh ${FAKE.id}`), 'it says the verb that takes the new revisions');
     await photograph(behind, path.join(OUT, `run-kinds-${await themeOf(page)}.png`));
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    await expectCount(
-      graph.locator('.react-flow__node'),
-      FAKE.steps.length,
-      `the run's graph has a node per step (${FAKE.steps.join(', ')})`,
-    );
-    for (const step of FAKE.steps) await expectVisible(graph.locator(`.react-flow__node[data-id="${step}"]`), `the graph has ${step}`);
+    await expectCount(graph.locator('[data-step]'), FAKE.steps.length, `the run's graph has a node per step (${FAKE.steps.join(', ')})`);
+    for (const step of FAKE.steps) await expectVisible(graph.locator(`[data-step="${step}"]`), `the graph has ${step}`);
     await expectTwoDeep(page, 'the page is two boxes deep at most: a third box is a rule or a gap');
+    await expectCount(page.locator('[data-run-ask]'), 1, 'the run asks once, in one frame');
     await expectVisible(
-      graph.locator(`.react-flow__node[data-id="${FAKE.blocked}"] [data-gate-band]`, { hasText: 'waiting' }),
-      `${FAKE.blocked} is drawn as a human gate`,
-    );
-    await expectVisible(
-      graph.locator(`.react-flow__node[data-id="${FAKE.blocked}"] [data-need="asks"]`, { hasText: `asks: ${SESSION.closeout.needs}` }),
-      `${FAKE.blocked}'s node says what it asks (${SESSION.closeout.needs})`,
-    );
-    await expectVisible(
-      page.locator(`section[aria-label="Asks of you"] [data-ask="needs"][data-step="${FAKE.blocked}"]`, {
-        hasText: `${FAKE.blocked} asks: ${SESSION.closeout.needs}`,
-      }),
-      `the asks of you say what ${FAKE.blocked} asks`,
-    );
-    await expectVisible(
-      graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-state="failed-check"]`),
-      `${FAKE.refused}'s refused check is a yellow ringed chip on the run's graph: it waits on you`,
+      page.locator(`[data-run-ask][data-step="${FAKE.blocked}"]`, { hasText: `asks: ${SESSION.closeout.needs}` }),
+      `the frame that waits on you says what ${FAKE.blocked} asks (${SESSION.closeout.needs})`,
     );
     const refusedDetail = await openFold(await openedPart(page, FAKE.refused), 'detail');
     await expectVisible(
@@ -78,61 +73,21 @@ export default {
     }
     if (withDenied !== 1) throw new Refused(`no other step's Detail has a denied row: ${withDenied} steps have one`);
     await backToRun(page);
-    await expectCount(
-      graph.locator('.react-flow__edge animateMotion'),
-      0,
-      `no dot travels the run's edges: nothing moves into ${FAKE.refused}, whose check refused`,
-    );
-    const denied = graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-denied][title="${FAKE.denied.words}"]`, {
-      hasText: FAKE.denied.node,
-    });
-    await expectVisible(denied, `${FAKE.refused}'s node says its job was ${FAKE.denied.node}, and which on hover`);
-    await expectUncut(denied, "and says it whole: the line is the node's width");
-    await expectCount(graph.locator('[data-denied]'), 1, `no other step was denied a call, and no other node says so`);
-    const asks = page.locator('[data-asks]');
-    const decide = (await openFold(asks, 'decide')).locator('section[aria-label="Decide"]');
-    await expectVisible(decide, 'the Decide section, what wf decide shows, is a fold under the asks of you');
     const order = await page.evaluate(() => {
       const at = (selector: string) => document.querySelector(selector);
-      const marks = ['[data-asks]', 'header[data-run-header]', `section[aria-label="The run's steps as a graph"]`].map(at);
+      const marks = [
+        'header[data-run-header]',
+        '[data-run-ask]',
+        `section[aria-label="The run's steps as a graph"]`,
+        '[data-run-at-rest]',
+      ].map(at);
       return marks.every((m, i) => m && (i === 0 || marks[i - 1]!.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING));
     });
-    if (!order)
-      throw new Refused('the asks of you, with Decide folded under them, come before the header, and the header before the canvas');
+    if (!order) throw new Refused('the header comes first, then the one ask, then the graph, and the panel at rest after it');
     await expectVisible(
-      decide.locator(`[data-touched="${FAKE.branch}"]`),
-      `the Decide section reads the run's result branch (${FAKE.branch})`,
+      page.locator('[data-run-at-rest] [data-changed-folder="apps/web"]'),
+      `the panel at rest reads the run's result branch (${FAKE.branch}) and says what it changed in apps/web`,
     );
-    for (const group of ['(root)', 'apps/web']) {
-      await expectVisible(decide.locator(`[data-group="${group}"] [data-bar]`), `a row for ${group}, with its +/− bar`);
-    }
-    await expectVisible(
-      decide.locator('section[aria-label="Used"] dd', { hasText: 'not measured' }),
-      'the run total says not measured, since not every step was',
-    );
-    await expectVisible(
-      decide.locator('[data-command="merge it"] code', { hasText: `merge --no-ff ${FAKE.branch}` }),
-      'merge it: the merge, as a line',
-    );
-    await expectVisible(
-      decide.locator('[data-command="drop it"] code', { hasText: `branch -D ${FAKE.branch}` }),
-      'drop it: the branch deleted, as a line',
-    );
-    await expectVisible(
-      decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${FAKE.id} ${FAKE.refused}` }),
-      `once more: ${FAKE.refused} tried again, as a line`,
-    );
-    await expectCount(
-      decide.locator('button[data-copy]'),
-      await decide.locator('[data-command]').count(),
-      'a copy button beside each command',
-    );
-    await expectCount(
-      decide.locator('section[aria-label="Commands"] button:not([data-copy])'),
-      0,
-      'no button among the commands but one that copies',
-    );
-    await expectCount(decide.locator('[data-offer]'), 0, "the Decide section holds no answer: each is in its step's part");
     const answer = (await openedPart(page, FAKE.blocked)).locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
     await expectVisible(
       answer.getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` }),
@@ -174,7 +129,7 @@ export default {
     );
 
     await backToRun(page);
-    const timeline = (await openFold(page.locator('section[aria-label="Receipts"]'), 'timeline')).locator('section[aria-label="Timeline"]');
+    const timeline = (await openReceipt(page, 'timeline')).locator('section[aria-label="Timeline"]');
     const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
     for (const [step, [queued, ran]] of Object.entries(FAKE.timeline.sessions)) {
       const row = timeline.locator(`tr[data-step="${step}"][data-task="session"][data-at="ended"]`);
@@ -215,23 +170,19 @@ export default {
       `the run's wall is ${FAKE.timeline.run.wall}: a task it cannot time`,
     );
     await expectCount(timeline.locator('tr[data-total^="round-"]'), 0, "one round: the run's total alone");
-    await graph.locator(`.react-flow__node[data-id="${FAKE.unverified}"]`).click();
+    await closeReceipt(page);
+    await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const inspected = stepBar(page, FAKE.id, FAKE.unverified);
     await expectVisible(inspected.locator(`[data-part-gave="L"]`), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
     await expectVisible(inspected.locator('[data-step-side]'), `the inspector draws ${FAKE.unverified}'s side panel`);
     await inspected.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspected, 0, "the inspector's Close closes it, and the canvas widens again");
 
-    await graph.locator('.react-flow__node[data-id="review"]').click();
-    await expectVisible(stepBar(page, FAKE.id, 'review'), 'the step inspector opens on a click on review');
+    await page.locator('#step-review [data-step-open]').click();
+    await expectVisible(stepBar(page, FAKE.id, 'review'), 'the step inspector opens on a press on review');
     await settled(page);
-    await expectInside(
-      graph.locator('.react-flow__node'),
-      graph.locator('.react-flow'),
-      'every step is on the canvas, narrowed beside the sheet',
-    );
 
-    await graph.locator(`.react-flow__node[data-id="${SESSION.step}"]`).click();
+    await page.locator(`#step-${SESSION.step} [data-step-open]`).click();
     const inspector = stepBar(page, FAKE.id, SESSION.step);
     await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `${SESSION.step}'s bar draws its side panel`);
     await expectCount(inspector.getByRole('tab'), 0, 'in one scroll, with no tabs');
@@ -261,7 +212,7 @@ export default {
     await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `Back shows ${SESSION.step}'s part again`);
     await expectCount(talk, 0, 'and its conversation is gone');
 
-    await graph.locator(`.react-flow__node[data-id="${FAKE.unverified}"]`).click();
+    await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
     const gave = output.locator('[data-part-gave="L"]');
     const palette = gave.locator('[data-artifact="image"]', { hasText: FAKE.artifacts.image }).locator('img');
@@ -336,7 +287,7 @@ export default {
 
     await output.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(output, 0, "tokens' bar closes, and uncovers theme");
-    await graph.locator('.react-flow__node[data-id="theme"]').click();
+    await page.locator('#step-theme [data-step-open]').click();
     const theme = stepBar(page, FAKE.id, 'theme');
     const themeSaid = theme.locator('[data-part-said]');
     await expectVisible(

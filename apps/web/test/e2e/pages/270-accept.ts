@@ -25,29 +25,19 @@ export default {
         `the store is as seeded before the page presses anything — the run's asks hold ${Object.keys(storedAsks(id)).join(', ')}`,
       );
     const seededRecord = storedRecordText(id);
-    const decide = page.locator('[data-asks]').locator('section[aria-label="Decide"]');
     const row = (await openedPart(page, step)).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
     const form = row.locator(`form[aria-label="Approve ${step} as it stands"]`);
     const reason = form.getByRole('textbox', { name: `Why ${step} is good enough` });
     const press = form.getByRole('button', { name: 'Approve as it stands', exact: true });
-    const copied = decide.locator('[data-command="approve"]');
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const chip = graph.locator(`.react-flow__node[data-id="${step}"] [data-state="exhausted"]`);
+    const chip = graph.locator(`[data-step="${step}"][data-state="exhausted"]`);
     const section = await openedPart(page, step);
-    const waiting = page.locator(`section[aria-label="Asks of you"] li[data-step="${step}"]`);
+    const waiting = page.locator(`section[aria-label="Waits on you"][data-step="${step}"], [data-ask-link="${step}"]`).first();
 
     await expectVisible(
       row.locator('code', { hasText: `nemia approve ${id} ${step} --message "<why>"` }),
       `${step}'s part offers its own approve line, with the reason a loop's requires`,
     );
-    await backToRun(page);
-    await openFold(page.locator('[data-asks]'), 'decide');
-    await expectVisible(
-      copied.locator('code', { hasText: `nemia approve ${id} ${step} --message "<why>"` }),
-      `the Commands section offers nemia approve ${id} ${step} to copy, as nemia decide prints it, labelled approve`,
-    );
-    await expectCount(copied.locator('form, textarea'), 0, 'and only copies it');
-    await openedPart(page, step);
     await expectVisible(reason, `a box for why ${step} is good enough`);
     if (await press.isEnabled())
       throw new Refused(

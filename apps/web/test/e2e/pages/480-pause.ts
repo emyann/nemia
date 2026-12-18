@@ -53,9 +53,6 @@ const HELD_WORDS = {
 /** A step of a run's object, as its status holds it. */
 type Step = RunObject.RunStepStatus;
 
-/** The person's word the chip draws for that reason (`lib/words.ts`). */
-const PAUSE_WORD = 'paused';
-
 /** Whether `url` is the read of FAKE's run, never one of its steps'. */
 const fakeRead = (url: URL) => url.pathname === `/api/runs/${FAKE.id}`;
 
@@ -77,10 +74,9 @@ async function heldRun(page: Page, theme: string) {
     await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const node = graph.locator(`.react-flow__node[data-id="${FAKE.refused}"]`);
-    await expectTexts(
-      node.locator('[data-state="waiting"]'),
-      [PAUSE_WORD],
+    const node = graph.locator(`[data-step="${FAKE.refused}"]`);
+    await expectVisible(
+      node.and(page.locator('[data-state="waiting"]')),
       'a step whose check the pause holds is drawn waiting on the pause, never checking',
     );
     await settled(page);

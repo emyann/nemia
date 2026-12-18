@@ -669,8 +669,8 @@ export async function readCloseout(part: Locator, field: string | null, read: (s
 }
 
 /**
- * The run page's receipt `name` (`ask`, `timeline`, `checks`, `specs`, `tokens`, `skills`, `where`), opened: its link pressed and the sheet that
- * holds it, which the address `?receipt=` names, returned.
+ * The run page's receipt `name` (`ask`, `timeline`, `checks`, `specs`, `tokens`, `skills`, `where`), opened: its link pressed and the
+ * sheet that holds it, which the address `?receipt=` names, returned.
  * @param page The run's page.
  * @param name The receipt's name.
  */

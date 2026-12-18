@@ -7,8 +7,9 @@ export default {
   /**
    * A run whose review loop is out of rounds, waiting on you. Its record names a repository that is not on this machine, so the Decide
    * section is not drawn while a step asks, and the page renders. The graph the run froze: implement → review, the edge back
-   * under the row saying its round, and review waiting on you in the one frame that asks. Each step's note is on hover on the canvas and under its chip on the run's page,
-   * read before a click opens the inspector, which has a heading of its own. The timeline (a receipt) has a row a try and a total a round;
+   * under the row saying its round, and review waiting on you in the one frame that asks. Each step's note is in its part's Detail,
+   * read once a row is pressed and the inspector opens, which has a heading of its own. The timeline (a receipt) has a row a try and a
+   * total a round;
    * implement's try picker lists its three tries by round, the current one picked, and try 2 picked shows round 2's closeout in its
    * Said and Gave and names its own task in its Detail, the address keeping the choice.
    */
@@ -31,8 +32,8 @@ export default {
       `the loop's graph has a node per step (${LOOPING.steps.join(', ')})`,
     );
     await expectVisible(
-      graph.locator('[data-loop-label]', { hasText: LOOPING.round }),
-      `the edge back from ${LOOPING.exhausted} to ${LOOPING.target} says the round the loop is on (${LOOPING.round})`,
+      graph.locator('[data-loop-label]', { hasText: '3/3' }),
+      `the edge back from ${LOOPING.exhausted} to ${LOOPING.target} says the round the loop is on (${LOOPING.round}), as 3/3`,
     );
     for (const name of LOOPING.steps) {
       const detail = await openFold(await openedPart(page, name), 'detail');

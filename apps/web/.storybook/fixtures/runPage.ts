@@ -39,7 +39,7 @@ const idleNode = (name: string, message: string) => ({ ...stepOf(CODES.come, [])
 const capped = (step: StepView, spent: number, cap: number) => ({
   ...step,
   spent: { usd: spent, measured: 1, unmeasured: 0, said: `$${spent.toFixed(2)}` },
-  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)}`, over: spent > cap },
+  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)} of $${cap}`, over: spent > cap },
 });
 
 /** The run `r-1` of `steps`, whose graph is the steps in a line, `nodes` naming the kind of any that is no plain step. */

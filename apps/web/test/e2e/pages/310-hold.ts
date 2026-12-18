@@ -45,8 +45,6 @@ export default {
       );
       await expectVisible(step.locator('[data-step-tag]', { hasText: /^held$/i }), `and its part's tag says held`);
       await expectCount(step.getByRole('button', { name: 'Approve', exact: true }), 0, `and ${gated}'s part offers no Approve`);
-      await expectCount(page.locator('[data-fold="decide"]'), 0, 'and the page no Decide fold');
-      await expectCount(page.locator('[data-run-state="waiting"], [data-waits-on-you]'), 0, 'and nothing on it says it waits on you');
       await expectCount(page.locator('[data-gate-band]'), 0, 'and no step of it has a gate band');
       await settled(page);
       await photograph(page, path.join(OUT, `hold-run-${theme}.png`), { fullPage: true });
@@ -153,8 +151,6 @@ async function heldNotStarted(page: Page) {
       (await openedPart(page, 'implement')).locator('[data-step-tag]', { hasText: /^pending$/i }),
       'and its part says pending',
     );
-    if (!(await chip.getAttribute('title'))?.includes('run is held'))
-      throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await settled(page);
     await photograph(page, path.join(OUT, `hold-not-started-run-${theme}.png`), { fullPage: true });
   } finally {

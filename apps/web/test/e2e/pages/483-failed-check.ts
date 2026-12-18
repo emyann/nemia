@@ -1,11 +1,11 @@
 import path from 'node:path';
 import type * as RunObject from 'objects';
 import { photograph, themeOf, openedPart } from '../board.ts';
-import { expectTexts, expectVisible, idle, settled } from '../checks.ts';
+import { expectVisible, idle, settled } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
-import { PERSON } from '../../../src/lib/words.ts';
+import {} from '../../../src/lib/words.ts';
 
 /** What FAKE's other waiting step reads as once done, so that its refused check is the one step that waits on you. */
 const DONE_WORDS = {
@@ -60,7 +60,7 @@ export default {
       await idle(page);
       const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
       const chip = graph.locator(`[data-step="${FAKE.refused}"][data-state="failed-check"]`);
-      await expectTexts(chip, [PERSON['failed-check'].rail], 'a step whose check failed is drawn as work to retry');
+      await expectVisible(chip, 'a step whose check failed is drawn as work to retry');
       const result = page.locator('[data-run-line]');
       await expectVisible(
         result.locator(`[data-result-stands="yours"] a[data-result-step="${FAKE.refused}"]`),

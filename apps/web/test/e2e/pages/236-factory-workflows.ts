@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, closeReceipt, openReceipt } from '../board.ts';
+import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, openReceipt } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, FACTORIES, WORKFLOWS, seedFinished, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';

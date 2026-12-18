@@ -1,4 +1,4 @@
-import { openFold, openedPart, closeReceipt, openReceipt } from '../board.ts';
+import { openFold, openedPart, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';

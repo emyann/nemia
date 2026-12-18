@@ -99,7 +99,7 @@ function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: 
           {step.current.summary}
         </Body>
       )}
-      <Pressable data-read-made={step.name} className="underline underline-offset-2" onPress={() => setReading(true)}>
+      <Pressable data-read-made={step.name} data-closeout-read className="underline underline-offset-2" onPress={() => setReading(true)}>
         Read the {thing}
       </Pressable>
       {reading && <Reader run={run.id} step={step.name} onClose={() => setReading(false)} />}
@@ -198,9 +198,7 @@ export function RunAtRest({ run }: { run: RunDetail }) {
               <li key={s.name} data-spent={s.name} className="min-w-0 space-y-1">
                 <Body size="small" component="div" className="flex min-w-0 flex-wrap justify-between gap-x-3">
                   <span className="font-mono">{s.name}</span>
-                  <span className="text-on-surface-variant">
-                    {s.budget?.of ?? '—'} of {s.budget?.said}
-                  </span>
+                  <span className="text-on-surface-variant">{s.budget?.of ?? s.budget?.said}</span>
                 </Body>
                 <div>
                   <RuleBar value={s.spent?.usd ?? 0} axis={s.budget?.usd ?? 1} />

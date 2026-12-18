@@ -1,5 +1,5 @@
-import { cancelledAt, openFold, closeReceipt, openReceipt } from '../board.ts';
-import { expectCount, expectVisible, settled } from '../checks.ts';
+import { cancelledAt, openReceipt } from '../board.ts';
+import { expectVisible, settled } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, openFold, photograph, readCloseout, themeOf } from '../board.ts';
+import { fed, photograph, readCloseout, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { DIAMOND, SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -11,11 +11,10 @@ const AT_WORK = 'implement';
 
 export default {
   /**
-   * The run's result, beside its ask: DIAMOND's running run has given nothing yet, and its result says it is at work, naming the step
+   * The run's result, under its title: DIAMOND's running run has given nothing yet, and its result says it is at work, naming the step
    * at work as a link to its part. DIAMOND's run called off before anything of it was filed says it was called off, never what is to
    * come. SHAPED, whose final step `build` has given, draws that step's fields as their widgets — its link, its
-   * commit, its table and its list — and its files, under its name linked to its part, and says nothing of where it stands; finished
-   * with no command to offer, its Decide fold says nothing is left to decide, never that it is still moving. SHAPED is
+   * commit, its table and its list — and its files, under its name linked to its part, and says nothing of where it stands; SHAPED is
    * written for the visit and taken back.
    */
   name: 'run-result',
@@ -29,7 +28,7 @@ export default {
       `naming ${AT_WORK}, at work, as a link to its part`,
     );
     await settled(page);
-    await photograph(page.locator('section[data-run-ask]').locator('..'), path.join(OUT, `run-result-working-${await themeOf(page)}.png`));
+    await photograph(page.locator('[data-run-line]'), path.join(OUT, `run-result-working-${await themeOf(page)}.png`));
 
     await page.goto(new URL(`/runs/${DIAMOND.cancelled.id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
@@ -37,10 +36,7 @@ export default {
     await expectVisible(off.getByText('cancelled'), 'a run called off before its final steps gave says it was called off');
     await expectCount(page.locator('[data-run-line] [data-result-stands]'), 0, 'and never that they are still to come');
     await settled(page);
-    await photograph(
-      page.locator('section[data-run-ask]').locator('..'),
-      path.join(OUT, `run-result-called-off-${await themeOf(page)}.png`),
-    );
+    await photograph(page.locator('[data-run-line]'), path.join(OUT, `run-result-called-off-${await themeOf(page)}.png`));
 
     const written = writeShaped(store!);
     const { id, step } = SHAPED;
@@ -48,8 +44,8 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const result = page.locator('[data-run-line]');
-      const gave = result.locator(`[data-result-gave="${step}"]`);
-      await expectVisible(gave.locator(`a[data-result-step="${step}"][href$="#step-${step}"]`), `the result names ${step}, linked`);
+      const gave = page.locator(`[data-run-at-rest] [data-made="${step}"]`);
+      await expectVisible(gave, `the panel at rest says what ${step} made`);
       await expectCount(result.locator('[data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
       await expectVisible(gave.getByText(SHAPED.summary), 'what it said, in a line');
       await readCloseout(gave, 'pr', (read) =>
@@ -64,13 +60,6 @@ export default {
       await readCloseout(gave, 'touched', (read) =>
         expectCount(read.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list'),
       );
-      await expectVisible(gave.locator('[data-artifacts]'), 'and the files it named');
-      const commands = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Commands"]');
-      await expectVisible(
-        commands.locator('[data-no-commands="finished"]'),
-        'a finished run offered no command says nothing is left to decide',
-      );
-      await expectCount(commands.getByText(/still moving/), 0, 'and never that it is still moving');
       await settled(page);
       await photograph(result, path.join(OUT, `run-result-gave-${await themeOf(page)}.png`));
     } finally {

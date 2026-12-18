@@ -25,7 +25,7 @@ export default {
       fed(id, target, 'merge');
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      await graph.locator(`[data-step="${target}"]`).click();
+      await graph.locator(`button[data-tile="${target}"]`).click();
       const bar = stepBar(page, id, target);
       const picker = bar.locator(`[data-try-picker="${target}"]`);
       await expectCount(picker.locator('[data-try]'), 3, `${target}'s picker lists its three tries, a toggle each`);

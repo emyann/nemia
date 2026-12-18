@@ -236,7 +236,7 @@ function writeRun(root: string) {
  * The step's inspector, its part whole: what a click on its node opens, the click sent to the node where it is, whatever lies over it.
  */
 async function outputOf(page: Page, step: string) {
-  await page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${step}"]`).dispatchEvent('click');
+  await page.locator(`section[aria-label="The run's steps as a graph"] button[data-tile="${step}"]`).dispatchEvent('click');
   const inspector = stepBar(page, OUTCOME.id, step);
   await expectVisible(partOf(inspector, step), `${step}'s bar draws its part`);
   return inspector;

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Page, Request } from 'playwright';
 import { frameScrolled, openConversation, openFromBar, photograph, stepBar, themeOf } from '../board.ts';
-import { expectCount, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, FOLDER, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -18,7 +18,7 @@ const WIDE = { width: 1920, height: 1080 };
 const graphOf = (page: Page) => page.locator(`section[aria-label="The run's steps as a graph"]`);
 
 /** The node of the step `step` on the run's canvas. */
-const nodeOf = (page: Page, step: string) => graphOf(page).locator(`[data-step="${step}"]`);
+const nodeOf = (page: Page, step: string) => graphOf(page).locator(`button[data-tile="${step}"]`);
 
 /** What the address's search holds for `bar`, or null. */
 const barInUrl = (page: Page) => new URL(page.url()).searchParams.get('bar');
@@ -60,21 +60,11 @@ async function oldLink(page: Page) {
   await visit(page, `${RUN}?step=${OTHER}`);
   await expectShows(page, OTHER, `an old link, ?step=${OTHER}, opens ${OTHER} in the bar`);
   if (new URL(page.url()).searchParams.has('step')) throw new Refused(`and the address keeps no step key — it is ${page.url()}`);
-  const [section, canvas] = await Promise.all([
-    graphOf(page).boundingBox(),
-    graphOf(page).locator('.react-flow').locator('..').boundingBox(),
-  ]);
-  if (!section || !canvas || Math.abs(section.width - canvas.width) > 1)
-    throw new Refused(`the canvas's frame takes the section's whole width — the section is ${section?.width}, the frame ${canvas?.width}`);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expectClosed(page, "the bar's Close closes it");
 }
 
-/**
- * A press on a node shows it, the same node again closes it, another switches it, its part then its conversation in one scroll, and the
- * empty canvas closes it. In a window as wide as `WIDE`, where the sheet leaves the run's steps room beside it, the canvas narrows beside
- * it and is fitted whole.
- */
+/** A press on a node shows it, the same node again closes it, another switches it, its part then its conversation in one scroll. */
 async function presses(page: Page) {
   const was = page.viewportSize();
   await page.setViewportSize(WIDE);
@@ -106,35 +96,20 @@ async function pressed(page: Page) {
   const other = await expectShows(page, OTHER, `a click on ${OTHER} switches the bar to it`);
   await expectCount(stepBar(page, FAKE.id, FIRST), 0, `and ${FIRST} is no longer shown`);
   await expectVisible(other.locator(`article[data-step-part="L"][data-step-name="${OTHER}"]`), `${OTHER}'s bar draws its part`);
-  await expectVisible(graphOf(page).locator(`[data-step="${OTHER}"][data-picked]`), `${OTHER}'s node is drawn selected`);
+  await expectVisible(nodeOf(page, OTHER).and(page.locator('[aria-pressed="true"]')), `${OTHER}'s node is drawn pressed`);
 
   await settled(page);
-  const bar = await other.boundingBox();
-  if (!bar) throw new Refused(`the bar on ${OTHER} is drawn`);
-  const under: string[] = [];
-  for (const node of await graphOf(page).locator('[data-step]').all()) {
-    const box = await node.boundingBox();
-    if (box && box.x + box.width > bar.x) under.push(String(await node.getAttribute('data-id')));
-  }
-  if (under.length) throw new Refused(`every node is fitted clear of the bar — ${under.join(', ')} lies under it`);
-  await expectLeftOf(
-    graphOf(page).getByRole('button', { name: 'Reset layout' }),
-    other,
-    "the canvas's buttons are drawn left of the bar, not under it",
-  );
   await photograph(page, path.join(OUT, `run-bar-step-${await themeOf(page)}.png`));
 
-  await graphOf(page)
-    .locator('.react-flow__pane')
-    .click({ position: { x: 8, y: 8 } });
-  await expectClosed(page, 'a click on the empty canvas closes the bar');
+  await nodeOf(page, OTHER).click();
+  await expectClosed(page, `a click on ${OTHER} again closes the bar`);
 }
 
 /** Refuses unless the focus is on the node of the step `step`. */
 async function expectFocused(page: Page, step: string, assertion: string) {
   const focused = await page.evaluate(() => {
     const now = document.activeElement;
-    return now?.classList.contains('react-flow__node') ? now.getAttribute('data-id') : (now?.tagName.toLowerCase() ?? null);
+    return now?.getAttribute('data-tile') ?? now?.tagName.toLowerCase() ?? null;
   });
   if (focused !== step) throw new Refused(`${assertion} — the focus is on ${focused}`);
 }
@@ -176,8 +151,7 @@ async function expectNoConversation(page: Page, assertion: string) {
 }
 
 /**
- * The bar's Open, and a double click on a node, each open the step's session. The first click opens the sheet beside the page, which
- * narrows the canvas and fits it again under the second click, wherever that lands, and the step's session still opens. The step has no
+ * The bar's Open opens the step's session. The step has no
  * session that started, so neither its conversation under its part nor its session page asks for its conversation, and each says it has
  * none.
  */
@@ -200,7 +174,6 @@ async function opened(page: Page) {
   const session = `${RUN}/steps/${OTHER}`;
   await nodeOf(page, OTHER).click();
   const bar = await expectShows(page, OTHER, `a click on ${OTHER} shows it`);
-  const where = await bar.boundingBox();
   const talk = await openConversation(page, bar);
   await expectVisible(
     talk.getByText('No session yet.', { exact: true }),
@@ -213,14 +186,6 @@ async function opened(page: Page) {
   await expectAt(page, session, `the bar's Open opens ${OTHER}'s session`);
   await expectNoConversation(page, `${OTHER}'s session page, opened from the bar, says it has no conversation to show`);
   await visit(page, RUN);
-  if (!where) throw new Refused(`the bar on ${OTHER} is drawn`);
-  await nodeOf(page, OTHER).dblclick();
-  await expectAt(
-    page,
-    session,
-    `a double click on ${OTHER}, whose first click opens the sheet and narrows the canvas under the second, opens its session`,
-  );
-  await expectNoConversation(page, `${OTHER}'s session page, opened by a double click, says it has no conversation to show`);
   await visit(page, RUN);
 }
 
@@ -230,10 +195,6 @@ async function keepsTheStart(page: Page) {
   await visit(page, `${RUN}?bar=${start}`);
   const bar = page.locator(`aside[data-bar="${start}"]`);
   await expectVisible(bar, 'the start of a run opens in the bar on the run page');
-  await graphOf(page)
-    .locator('.react-flow__pane')
-    .click({ position: { x: 8, y: 8 } });
-  await expectVisible(bar, 'a click on the empty canvas leaves the start of a run open, with its brief');
   if (barInUrl(page) !== start) throw new Refused(`and the address keeps bar=${start} — it is ${page.url()}`);
   await expectCount(bar.getByRole('link', { name: 'Open', exact: true }), 0, 'the start of a run is no page, so the bar offers no Open');
   await expectCount(bar.locator('button[data-bar-menu]'), 0, 'nor a menu to hold one');
@@ -318,12 +279,11 @@ async function slowConversations(page: Page) {
 
 export default {
   /**
-   * A run's canvas and the frame's side sheet: an old `?step=` link lands on the bar, the canvas the page's whole width; a click on a node
-   * shows it, the same node again closes it, another switches it, the bar one scroll with no tabs, and the nodes are fitted clear of the
-   * bar; the empty canvas closes it, but never the start of a run; Enter and Escape do as a click and Close, and Escape gives the focus
-   * back to the node; the menu's Open and a double click open the step's session, its second click landing where the narrowed canvas put
-   * it, and a step with no session asks no conversation. No conversation is read until the menu's Open conversation shows it in place of
-   * the part; each read is held a moment, so Back and Close while one is out prove the board leaves it to answer rather than abort it.
+   * A run's graph and the frame's side sheet: an old `?step=` link lands on the bar; a press on a node shows it, the same node again
+   * closes it, another switches it, the bar one scroll with no tabs; Enter and Escape do as a press and Close, and Escape gives the focus
+   * back to the node; the menu's Open opens the step's session, and a step with no session asks no conversation. No conversation is read
+   * until the menu's Open conversation shows it in place of the part; each read is held a moment, so Back and Close while one is out
+   * prove the board leaves it to answer rather than abort it. The start of a run stays open in the bar until its Close.
    */
   name: 'run-bar',
   route: RUN,

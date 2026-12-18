@@ -75,11 +75,6 @@ export function StepRow({
             <Body size="medium" component="span" className="min-w-0 truncate font-mono font-medium">
               {step}
             </Body>
-            {own.note && (
-              <Body size="small" component="span" colorRole="on-surface-variant" data-step-row-note>
-                {own.note}
-              </Body>
-            )}
           </span>
           {head.who !== 'none' && (
             <Body size="small" component="span" colorRole="on-surface-variant" data-step-row-agent className="font-mono">
@@ -91,12 +86,17 @@ export function StepRow({
           </Body>
           {showSpend && own.budget && (
             <Body size="small" component="span" colorRole="on-surface-variant" data-step-row-spend className="font-mono">
-              {own.budget.of ?? '—'} of {own.budget.said}
+              {own.budget.of ?? own.budget.said}
             </Body>
           )}
           {ended !== null && (
             <Body size="small" component="span" colorRole="on-surface-variant" data-step-row-ended className="@3xl/page:ml-auto">
               {instantWords(new Date(ended), now)}
+            </Body>
+          )}
+          {own.note && (
+            <Body size="small" component="span" colorRole="on-surface-variant" data-step-row-note className="order-last w-full break-words">
+              {own.note}
             </Body>
           )}
         </Pressable>

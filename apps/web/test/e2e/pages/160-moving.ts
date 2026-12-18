@@ -5,8 +5,8 @@ import type { PageSpec } from '../visit.ts';
 
 export default {
   /**
-   * A run with a step at work: its graph has a node per step, the line into the step at work is walked and the line behind the failed step ahead, and
-   * only the step at work rings. Once a person asks for reduced motion, with the page open, the ring stands still.
+   * A run with a step at work: its graph has a node per step, the line into the step at work is walked and the line behind the failed
+   * step ahead, and only the step at work rings. Once a person asks for reduced motion, with the page open, the ring stands still.
    */
   name: 'moving',
   route: `/runs/${NEIGHBOUR.id}`,

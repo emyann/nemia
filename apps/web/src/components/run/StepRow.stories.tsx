@@ -16,7 +16,7 @@ const closed = (codes: Parameters<typeof stepOf>[0], tries: Parameters<typeof st
 /** The step's spend, `spent` of `cap` dollars. */
 const capped = (spent: number, cap: number) => ({
   spent: { usd: spent, measured: 1, unmeasured: 0, said: `$${spent.toFixed(2)}` },
-  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)}`, over: false },
+  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)} of $${cap}`, over: false },
 });
 
 const framed = (width: number) => (args: Parameters<typeof StepRow>[0]) => (

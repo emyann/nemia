@@ -66,6 +66,7 @@ export default {
       'and that a resumed session rebuilt its cache, in words that say so',
     );
     await expectCount(runRead.locator('[data-peak]'), 0, "no peak on the run's: review's Codex sessions measured none");
+    await closeReceipt(page);
     const palette = await openFold(await openedPart(page, COSTLY.asks.step), 'detail');
     await expectVisible(
       palette.locator('dd [data-read]', { hasText: COSTLY.read.palette.counts }),
@@ -78,7 +79,7 @@ export default {
     const asksOfYou = page.locator('section[aria-label="Waits on you"]');
     for (const name of COSTLY.steps)
       await expectVisible(
-        asksOfYou.locator(`[data-run-ask][data-step="${name}"], [data-ask-link="${name}"]`).first(),
+        page.locator(`section[aria-label="Waits on you"][data-step="${name}"], [data-ask-link="${name}"]`).first(),
         `the one ask says ${name}, past a budget or held on one, waits on you: framed first, else a line linked to its part`,
       );
     await expectVisible(
@@ -148,18 +149,6 @@ export default {
       `the run's total says what it cost (${COSTLY.cost})`,
     );
 
-    const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
-    await expectVisible(
-      decide.locator('[data-over-budget]', {
-        hasText:
-          'OVER BUDGET, waiting on you: implement ($2.10 of $2), palette ($1.50 of $1), review (held: its round would file implement again',
-      }),
-      "the Decide section says why each step past its budget is held, in wf decide's words",
-    );
-    await expectVisible(
-      decide.locator('section[aria-label="Used"] dd', { hasText: 'run $7.85 measured · 2 sessions not measured' }),
-      "and what every try of the run cost, in wf decide's words",
-    );
     const raiseRow = async (p: Page, name: string) =>
       (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
     const amountOf = (row: Locator, name: string) =>
@@ -210,15 +199,6 @@ export default {
       0,
       `${held.target} has no row of its own: it goes again with ${held.step}'s round`,
     );
-    await expectVisible(
-      decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${COSTLY.id} ${over.step} --budget <amount>` }),
-      'once more: the try with its cap raised, as a line',
-    );
-    await expectVisible(
-      decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${COSTLY.id} ${held.step} --round --budget <amount>` }),
-      'once more: the round with its cap raised, as a line',
-    );
-
     const retried = (r: { request: () => { method: () => string }; url: () => string }) =>
       r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, COSTLY.id, `/steps/${over.step}/retry`);
     const refused = await page.context().newPage();

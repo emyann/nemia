@@ -20,7 +20,10 @@ const BOARD = 'apps/web/';
  * The long texts that stay, each by its entry (`<path>#<text>`) and why it is no debt: a concept of Nemia's own told once in a
  * short sentence, a line that warns or says a format, an error's next step. Empty until an area keeps one.
  */
-const KEPT: Readonly<Record<string, string>> = {};
+const KEPT: Readonly<Record<string, string>> = {
+  'apps/web/src/components/step/side/StepSide.tsx#What it was told':
+    'the link to the view of that name, which the card, the run page and the step page call by it: one name for one thing',
+};
 
 /**
  * What is wrong with `kept` against what the tree holds.

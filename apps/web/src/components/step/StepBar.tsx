@@ -1,5 +1,4 @@
 /**
-/**
  * The frame's side sheet for one step of a run: the step's card, its side panel on the bar's own cut frame in the step's hue
  * (`StepInspector`), and what it was told and its conversation shown in its place only once a person opens them from the card, read from
  * the run's record, which a read again keeps current.

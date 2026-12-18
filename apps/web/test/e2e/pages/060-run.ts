@@ -241,7 +241,7 @@ export default {
       `${SESSION.step}'s bar draws no conversation until a person opens it`,
     );
     await expectVisible(inspector.getByRole('link', { name: 'Open the step', exact: true }), "the side panel's links open the step's page");
-    const talk = await openConversation(page, inspector);
+    const talk = await openConversation(inspector);
     await expectVisible(
       talk.locator('[data-session-turn="folded"]', { hasText: SESSION.folded }),
       `${SESSION.step}'s conversation, opened from the bar's menu, is drawn by the family, the calls folded into one line (${SESSION.folded})`,

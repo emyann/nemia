@@ -38,7 +38,7 @@ export const DesignDone: StoryObj = {
     await expect(headings.indexOf('Caps it set')).toBeLessThan(headings.findIndex((h) => h?.startsWith('Tries')));
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Open the step' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Brief' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'What it was told' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Its session' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-take="spec"], [data-take="idea"]')).not.toBeNull();
     const first = canvasElement.querySelector('[data-try="1"]');
@@ -95,7 +95,29 @@ export const ReviewDone: StoryObj = {
 /** A design step waiting on you, its caps proposed and its one try asking. */
 export const WaitsOnYou: StoryObj = {
   render: () => {
-    const asked = tryOf(1, CODES.gate, true, { ...PLAN, outcome: 'blocked', summary: 'Which shape?', needs: 'A choice.' });
+    const asked = tryOf(1, CODES.gate, true, {
+      ...PLAN,
+      outcome: 'blocked',
+      summary: 'Which shape?',
+      needs: 'A choice.',
+      questions: [
+        {
+          field: 'open',
+          questions: [
+            {
+              title: 'Which shape?',
+              body: 'One of two.',
+              options: [
+                { label: 'flat', meaning: 'One list.' },
+                { label: 'nested', meaning: 'A tree.' },
+              ],
+              recommended: 'flat',
+              multiple: false,
+            },
+          ],
+        },
+      ],
+    });
     const step = {
       ...measured(stepOf(CODES.gate, [asked], true)),
       spec: specOf('planner', ['idea'], 'spec', 'opus', 'high'),
@@ -106,6 +128,7 @@ export const WaitsOnYou: StoryObj = {
   play: async ({ canvasElement }) => {
     const headings = [...canvasElement.querySelectorAll('h3')].map((h) => h.textContent);
     await expect(headings).toContain('Caps it proposes');
+    await expect(canvasElement.querySelector('[data-try-word]')?.textContent, 'a try that asked says so').toBe('asked');
   },
 };
 

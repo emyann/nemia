@@ -3,13 +3,14 @@
  * under the try it answered and who gave it. A try opens to its summary whole, its checks and its commit hashes, which show nowhere else.
  */
 import { actorWords } from 'objects';
+import { useState } from 'react';
 import type { StepView } from '@/lib/runView';
 import { budgetWord } from '@/lib/money';
 import { outcomeOf, outcomeWord } from '@/lib/outcome';
 import { tryRowsOf } from '@/lib/stepSide';
 import { timeOfDay } from '@/lib/timeOfDay';
 import { summaryShown } from '@/lib/transcript';
-import { CheckVerdictWords } from '../Closeout';
+import { CheckLine } from './CheckLine';
 import { Fold } from '../part/Fold';
 import { Body, Label } from '@/components/ui/ds';
 
@@ -54,10 +55,12 @@ type Row = ReturnType<typeof tryRowsOf>[number];
 function TryItem({ step, t, row }: { step: StepView; t: Try; row: Row }) {
   const summary = step.timeline.find((x) => x.try === t.try)?.said ?? (t.closeout ? summaryShown(t.closeout.summary) : null);
   const checks = t.checks ?? (t.check ? [t.check] : []);
+  const [opened, setOpened] = useState(false);
   return (
     <li data-try={t.try} className="min-w-0 space-y-1">
       <Fold
         name={`try-${t.try}`}
+        onOpenChange={setOpened}
         title={
           <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 normal-case">
             <span className="font-mono">{t.try}</span>
@@ -78,9 +81,7 @@ function TryItem({ step, t, row }: { step: StepView; t: Try; row: Row }) {
           </Body>
         )}
         {checks.map((check, i) => (
-          <Body key={i} size="small" component="div">
-            <CheckVerdictWords verdict={check.verdict} />
-          </Body>
+          <CheckLine key={i} check={check} />
         ))}
         {commitsOf(t).map((hash) => (
           <Body key={hash} size="small" component="div" data-commit className="font-mono break-all">
@@ -88,7 +89,7 @@ function TryItem({ step, t, row }: { step: StepView; t: Try; row: Row }) {
           </Body>
         ))}
       </Fold>
-      {summary && (
+      {summary && !opened && (
         <Body size="small" colorRole="on-surface-variant" className="truncate" title={summary}>
           {summary}
         </Body>

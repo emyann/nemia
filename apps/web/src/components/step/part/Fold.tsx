@@ -11,9 +11,28 @@ import { Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/compone
  */
 const UNCLIPPED = 'h-auto overflow-visible';
 
-/** A fold titled `title`, closed unless `open`, marked `data-fold` with `name` for whoever reads it. */
-export function Fold({ name, title, open = false, children }: { name: string; title: ReactNode; open?: boolean; children: ReactNode }) {
-  const [isExpanded, setExpanded] = useState(open);
+/**
+ * A fold titled `title`, closed unless `open`, marked `data-fold` with `name` for whoever reads it; `onOpenChange` hears each opening
+ * and closing.
+ */
+export function Fold({
+  name,
+  title,
+  open = false,
+  onOpenChange,
+  children,
+}: {
+  name: string;
+  title: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const [isExpanded, setIsExpanded] = useState(open);
+  const setExpanded = (next: boolean) => {
+    setIsExpanded(next);
+    onOpenChange?.(next);
+  };
   return (
     <Disclosure data-fold={name} isExpanded={isExpanded} onExpandedChange={setExpanded}>
       <DisclosureTrigger className="min-h-0 px-0 py-1">

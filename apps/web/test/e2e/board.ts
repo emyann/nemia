@@ -214,10 +214,9 @@ export const stepBar = (page: Page, run: string, step: string) => page.locator(`
 
 /**
  * The step's conversation in its bar, opened by its card's Its session, in place of the card.
- * @param _page The page the bar is open on.
  * @param bar The step's bar (`stepBar`).
  */
-export async function openConversation(_page: Page, bar: Locator) {
+export async function openConversation(bar: Locator) {
   await bar.getByRole('button', { name: 'Its session', exact: true }).click();
   const talk = bar.locator('section[aria-label="Its conversation"]');
   await expectVisible(talk, "Its session opens the step's conversation in place of its card");
@@ -227,10 +226,9 @@ export async function openConversation(_page: Page, bar: Locator) {
 
 /**
  * The page a bar shows, opened by its Open.
- * @param _page The page the bar is open on.
  * @param bar The bar.
  */
-export async function openFromBar(_page: Page, bar: Locator) {
+export async function openFromBar(bar: Locator) {
   await bar.getByRole('link', { name: 'Open', exact: true }).click();
 }
 

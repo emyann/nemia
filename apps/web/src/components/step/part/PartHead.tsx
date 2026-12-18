@@ -189,9 +189,19 @@ function Facts({ facts }: { facts: ReadonlyArray<{ key: string; value: string }>
 }
 
 /**
- * The spend: the kit's meter, its label the head's small caps, where a spend and a budget are measured, else its words in ink.
+ * The spend: the kit's meter, its label the head's small caps, where a spend and a budget are measured, else its words in ink; with `bar`
+ * off, a measured spend is its words alone, marked as the meter's kind.
  */
-function Spend({ spend }: { spend: CardSpend }) {
+export function Spend({ spend, bar = true }: { spend: CardSpend; bar?: boolean }) {
+  if (spend.kind === 'meter' && !bar)
+    return (
+      <div data-step-spend="meter" className="flex flex-wrap items-baseline gap-x-2.5 border-t border-outline-variant pt-3">
+        <Key className="w-24">{spend.label}</Key>
+        <Body size="medium" component="span" colorRole="on-surface" className="font-mono">
+          {spend.said}
+        </Body>
+      </div>
+    );
   if (spend.kind === 'meter')
     return (
       <div data-step-spend="meter" className="border-t border-outline-variant pt-3">

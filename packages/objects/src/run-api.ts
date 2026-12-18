@@ -137,7 +137,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/runs/:name', { params: runParams, success: Run, error: runReadErrors }).annotate(
     OpenApi.Description,
-    'Reads one run by its name in its namespace, judged into the run object. Answers the Run; a run in another namespace is NotFound, and one whose tasks do not all read is Unjudged.',
+    'Reads one run by its name in its namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run; a run in another namespace is NotFound, and one whose tasks do not all read is Unjudged.',
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/runs', {
     params: namespaceParams,
@@ -291,7 +291,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   ),
   HttpApiEndpoint.get('show', '/api/runs/:name', { params: nameParams, success: Run, error: runReadErrors }).annotate(
     OpenApi.Description,
-    'Reads one run by its name in any namespace, judged into the run object. Answers the Run; one whose tasks do not all read is Unjudged.',
+    'Reads one run by its name in any namespace, judged into the run object, with its wall time and where it went as the runs list serves them. Answers the Run; one whose tasks do not all read is Unjudged.',
   ),
   HttpApiEndpoint.get('record', '/api/runs/:name/record', {
     params: nameParams,

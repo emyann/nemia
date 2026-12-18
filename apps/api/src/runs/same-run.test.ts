@@ -1,7 +1,8 @@
 /**
  * A run read alone and the same run in a list never disagree on what they show at one revision: the same metadata, `resourceVersion`
  * included, and the same status. The list's item is the status record the run controller wrote; the run's own read judges the run, so
- * the two are read at one revision, with the run's own read of its steps' artifacts folders the one thing the list leaves out.
+ * the two are read at one revision, with the run's own read of its steps' artifacts folders the one thing the list leaves out. A finished
+ * run's own read carries the same frozen wall time and clock as the list asked by state.
  *
  * On the stand-ins: the runtime's test engine, its task settled by hand, and the test place, under the record this file seeds.
  */
@@ -23,13 +24,14 @@ const app = eachTest(() => appOver(standIn(), stand()));
 
 const R = 'li-shot';
 const AT = '2026-11-04T10:00:00.000Z';
+const ENDED = '2026-11-04T10:05:00.000Z';
 
 beforeEachTest(() => {
   Effect.runSync(engine().file({ id: `${R}-write`, brief: 'Write it.', cwd: root, harness: 'codex' }));
   standIn().settle(`${R}-write`, 'succeeded', {
     startedAt: AT,
     spawnedAt: AT,
-    endedAt: '2026-11-04T10:05:00.000Z',
+    endedAt: ENDED,
     exitCode: 0,
     closeout: { outcome: 'done', summary: 'Wrote it.', needs: null, artifacts: [] },
   });
@@ -62,6 +64,17 @@ test('the run read alone and the run in the list carry the same metadata, resour
   const alone = await read<Run>(`/api/runs/${R}`);
   assert.ok(listed, 'the run is listed');
   assert.deepEqual(listed.metadata, alone.metadata);
-  const withoutFolders = { ...alone.status, steps: alone.status.steps.map(({ artifactsFolder: _folder, ...step }) => step) };
+  const { wallMs: _wallMs, clock: _clock, ...aloneStatus } = alone.status;
+  const withoutFolders = { ...aloneStatus, steps: aloneStatus.steps.map(({ artifactsFolder: _folder, ...step }) => step) };
   assert.deepEqual(listed.status, withoutFolders, "but for each step's artifacts folder, which only the run's own read carries");
+});
+
+test("a finished run's own read carries the clock the list froze at its finish", async () => {
+  const listed = (await read<RunList>('/api/runs?fieldSelector=status.state%3Dfinished')).items.find((item) => item.metadata.name === R);
+  const alone = await read<Run>(`/api/runs/${R}`);
+  assert.ok(listed?.status.wallMs !== undefined && listed.status.clock !== undefined, 'the list carries the frame');
+  assert.deepEqual(alone.status.wallMs, listed.status.wallMs);
+  assert.deepEqual(alone.status.clock, listed.status.clock);
+  assert.equal(alone.status.clock?.wallMs, alone.status.wallMs);
+  assert.equal(alone.status.wallMs, Date.parse(ENDED) - Date.parse(AT), 'frozen at its finish, not measured to the read');
 });

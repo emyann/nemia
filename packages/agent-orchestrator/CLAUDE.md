@@ -291,7 +291,7 @@ of its kind, never from an older file that looks alike:
   read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads
   (`src/shared-text/shared-text.ts`). A read through the informer (`informerRead`) waits while the first pass of a process that ticks
   fills it (`firstPass`, closed by the api's `main.ts` before it listens, opened by `informerFilling`'s end and `up`'s), and the pass reads
-  through `informerReadNow`, never the waiting door; the run object and its sub-resources are served by the informer, never the runs' lists. **The runs' lists are served by the `runs` table**
+  through `informerReadNow`, never the waiting door; the run object and its sub-resources are served by the informer, never the runs' lists; the run read alone is stamped with its row's revision and laid with its wall time and clock from the row's status record (`runRowOf`). **The runs' lists are served by the `runs` table**
   (`src/run-list/run-list.verb.ts`): a run is one row, its record, markers, status and stamp in columns, its asks, words, claims on the runs it
   started and the markers `nemia delete runs` keeps in the rows that hang from it (`run_asks`, `run_said`, `run_children`, `run_forgetting`), a card's claim in
   `card_claims`, and a person's labels, with those the status carries, in `labels`. A list, the list asked by a field, a watch's first state and

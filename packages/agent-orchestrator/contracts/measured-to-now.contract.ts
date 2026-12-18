@@ -3,7 +3,8 @@
  * `measuredToNow`). A RunList asked by state lays the frame's parts on each run's status (`framePartsOf`): of them, the wall
  * time (`wallMs`) and where it went (`clock`) run until `now` for a run still going — one that waits on a person or is in flight — and
  * stop where its work stopped for a finished one (`clockUntilOf`), so a finished run's stand still. A status with no state carries no
- * frame (a plain list, a run read alone). The daemon's pass compares a run's observed status with its record leaving those two parts out
+ * frame (a plain list; a run read alone takes its wall time and clock from its record, laid the same way).
+ * The daemon's pass compares a run's observed status with its record leaving those two parts out
  * exactly where this holds (`src/run-status`, `recordDue`), and a read lays them to its own instant (`clockNow`), so time passing alone
  * writes no record and moves no revision, as in Kubernetes a status is what a controller writes, never a clock the server ticks.
  */

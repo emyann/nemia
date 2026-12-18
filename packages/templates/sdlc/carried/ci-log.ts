@@ -91,7 +91,8 @@ const vitestTest = (line: string) => {
  * Whether `line` fails a job: a test node's reporters name, `✖` (spec) or `not ok ` (TAP) after its indent — never the heading
  * `✖ failing tests:` the spec reporter lists them again under, the rule of Nemia's own check, copied, since this script imports
  * nothing — a test Vitest says failed (`vitestTest`), a runner's failed subject (`SUBJECT_FAILED`), a TypeScript error
- * (`<path>(<line>,<col>): error TS<n>: …`) or oxlint's ` x <rule>: …` (`×` where it draws).
+ * (`<path>(<line>,<col>): error TS<n>: …`), oxlint's ` x <rule>: …` (`×` where it draws) or a contract tsverify did not prove
+ * (`CONTRACT`).
  */
 const failing = (line: string) => {
   const said = bare(line);
@@ -101,8 +102,46 @@ const failing = (line: string) => {
     vitestTest(line) !== undefined ||
     subjectOf(line) !== undefined ||
     /^\s*\S.*?(?:\(\d+,\d+\)|:\d+:\d+)(?::| -) error TS\d+: /.test(said) ||
-    /^\s*[x×] \S+: /.test(said)
+    /^\s*[x×] \S+: /.test(said) ||
+    CONTRACT.test(said)
   );
+};
+
+/** The marks a contract verifier prints before a contract it did not prove: every verdict's mark but `✓`, proved. */
+const UNPROVED_MARK = '[✗⊘◐○~?!]';
+
+/**
+ * A contract tsverify did not prove, as its text report prints one: two spaces in, the mark of its worst verdict (`UNPROVED_MARK`), its
+ * name padded, then `not verified` or its tally (`3 laws`, `2 bounded, 1 proved`). The lines under it, further in, are tsverify's own
+ * words of each law and obligation not proved; the line above it at no indent names its file.
+ */
+const CONTRACT = new RegExp(
+  `^ {2}${UNPROVED_MARK} \\S+ {2,}(?:not verified|.*?\\b\\d+ (?:laws?|proved|inconsistent|unmeetable|counterexample|unsupported|undecided|unknown|bounded|vacuous)\\b)`,
+  'u',
+);
+
+/** How far in `line` is said, in spaces. */
+const indentOf = (line: string) => line.length - line.trimStart().length;
+
+/**
+ * The contract not proved at `at` in `all` (`CONTRACT`), as the lines that say it: its file, the contract's line, then each line further
+ * in under it, at most `DETAIL_LINES`; and what says it once, its file and its line, since a report can print it again in a closing
+ * section. `undefined` where the line is no such contract.
+ */
+const contractAt = (all: readonly string[], at: number) => {
+  const line = all[at] ?? '';
+  const said = bare(line);
+  if (!CONTRACT.test(said)) return undefined;
+  const file = all
+    .slice(0, at)
+    .reverse()
+    .find((line) => line.trim() !== '' && indentOf(bare(line)) === 0);
+  const under: string[] = [];
+  for (const next of all.slice(at + 1)) {
+    if (next.trim() === '' || indentOf(bare(next)) <= 2 || under.length >= DETAIL_LINES) break;
+    under.push(next);
+  }
+  return { key: `contract — ${file?.trim() ?? ''} ${said.trim()}`, lines: [...(file === undefined ? [] : [file]), line, ...under] };
 };
 
 /** What says a failing line once: a test Vitest failed by its name, a runner's failure by its subject, any other by the line itself. */
@@ -151,7 +190,7 @@ const postJob = (line: string) => /^(?:Post job cleanup\.?|\[command\]\/usr\/bin
  * why (`detail`, or `told` of a runner's failed subject) — the occurrence that tells most, since the spec reporter prints the test bare
  * where it ran and with its error under `✖ failing tests:`, and a runner its failure where it failed, again from the worker that ran
  * it and again in a headline, and Vitest a test where it ran and again in its summary, which alone is kept where both are — bounded by
- * `JOB_LINES`. A log with no such line gives its
+ * `JOB_LINES`; a contract not proved with its file and the lines under it (`contractAt`), once. A log with no such line gives its
  * last `TAIL_LINES` before GitHub's post-job lines (`postJob`) instead.
  */
 export function failures(log: string) {
@@ -159,6 +198,11 @@ export function failures(log: string) {
   const seen = new Map<string, string[]>();
   all.forEach((line, i) => {
     if (!failing(line)) return;
+    const contract = contractAt(all, i);
+    if (contract !== undefined) {
+      if ((seen.get(contract.key)?.length ?? -1) <= contract.lines.length) seen.set(contract.key, contract.lines);
+      return;
+    }
     const [after, why] = [[] as string[], subjectOf(line) === undefined ? detail : told];
     for (const next of all.slice(i + 1, i + 1 + AFTER_LINES)) {
       if (ends(next)) break;

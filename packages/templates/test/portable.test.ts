@@ -7,8 +7,8 @@
  * What is let through, and only it (`ALLOWED`): a link to Anthropic's own documentation, whose path is that site's; the run's branch
  * prefix `wf/`, which Nemia's machinery names; the store's folder of workflows in a fence
  * (`${{ settings.storeRoot }}/workflows/**`); and the comment lines
- * of `ci-log.ts`, in the carried folder beside `pull-request.ts`, that say what its generic parser reads of node:test's, tsc's and
- * oxlint's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server, which the
+ * of `ci-log.ts`, in the carried folder beside `pull-request.ts`, that say what its generic parser reads of node:test's, tsc's,
+ * oxlint's and tsverify's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server, which the
  * step that needs one names.
  *
  * Each word is first refused in planted text (`PLANTED`), each allowance is held to its place, and each file is read for a name it must
@@ -89,7 +89,7 @@ const ALLOWED: Array<{ what: string; files: RegExp; pattern: RegExp }> = [
   {
     what: "the parser's comment lines",
     files: /^carried\/ci-log\.ts$/,
-    pattern: /^\s*\*.*(?:node --test|\btsc\b|oxlint).*$/gm,
+    pattern: /^\s*\*.*(?:node --test|\btsc\b|oxlint|tsverify).*$/gm,
   },
   { what: "the settings' defaults", files: /^(nemia\.yaml|workflows\/[^/]+\/WORKFLOW\.md)$/, pattern: /^\s*default:.*$/gm },
 ];

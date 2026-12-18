@@ -4,8 +4,8 @@
  * `node_modules/.cache/tsverify` until a file a contract's program reads changes.
  *
  * When a command exits non-zero, its output ends on a closing section that repeats, for each such command, every contract it did not
- * prove, with the lines tsverify printed under it (the law, the counterexample, its fix): a log read from its tail — sdlc's
- * `ci-log.ts` falls back to the last lines of a job with no `✖` in it — then shows what failed, rather than the last passing files.
+ * prove, with the lines tsverify printed under it (the law, the counterexample, its fix): a log read from its tail then shows what
+ * failed, rather than the last passing files. sdlc's `ci-log.ts` reads each such contract as a line that failed the job.
  * The marks are read from tsverify's text report as it is printed, since its `--json` replaces the text the log keeps.
  *
  * Exit 0 when every command of the legs exits 0; else the highest exit code a command left (tsverify's: 1 something not proved, 2 a

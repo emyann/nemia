@@ -45,8 +45,9 @@ async function answer(page: Page, gate: Locator) {
 export default {
   /**
    * A gate whose step asks questions as data: they are drawn in what its part asks of you, and what it gave draws them no more,
-   * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice. `Use recommended` chooses the one recommended, a click
-   * the other; then the approval goes with its note, and the api writes the approval's words in the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
+   * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice. `Use recommended`
+   * chooses the one recommended, a click the other; then the approval goes with its note, and the api writes the approval's words in
+   * the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
    * with a send-back to the gated step, the objection their note, written as the next try's words. Each write is taken back, and the run
    * with them.
    */

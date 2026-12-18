@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, stepBar, isRunAction, openedPart, backToRun } from '../board.ts';
+import { openFold, photograph, themeOf, stepBar, isRunAction, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectInside, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';

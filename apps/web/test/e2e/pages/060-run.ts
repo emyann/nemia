@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { backToRun, LEDGER, openConversation, openFold, partOf, photograph, stepBar, themeOf, openedPart } from '../board.ts';
+import { backToRun, LEDGER, openConversation, openFold, photograph, stepBar, themeOf, openedPart } from '../board.ts';
 import { OUT } from '../world.ts';
 import { expectCount, expectDrawn, expectInside, expectTwoDeep, expectUncut, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';

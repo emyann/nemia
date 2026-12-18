@@ -3,7 +3,8 @@
  * and what the runs' lists serve it from. The record holds the run's `spec` and its `status` as the pass judged them, the frame's parts of
  * the status (`framePartsOf`) laid at the pass's instant, and, for a run still going, an `anchor`: the instant they were measured at and
  * the one part of the clock that grows while nothing else moves (`growing`). The times measured to the read are left out of what the
- * pass compares (`comparedText`), so time passing alone writes nothing; a read lays them to its own instant (`clockNow`). A plain list
+ * pass compares (`comparedText`), so time passing alone writes nothing; a read lays them to its own instant (`clockNow`); the run read
+ * alone takes its `wallMs` and `clock` from `servedStatus` (`runRowOf`). A plain list
  * leaves the frame off the status (`servedStatus`), the list asked by state lays it. Pure; the pieces of the record's life are
  * `run-status.store.ts` (kept) and `run-status.verb.ts` (observed).
  */
@@ -139,10 +140,11 @@ export const comparedText = (record: unknown) => {
 export const fingerprintOf = (compared: string) => createHash('sha256').update(compared).digest('hex');
 
 /**
- * The status a record serves. A plain list leaves the frame's seven parts off (`asOf` undefined); a list asked by state lays them, a
- * going run's wall time and clock laid to `asOf` (`clockNow`), every other as the pass measured it.
+ * The status a record serves. The run read alone takes its `wallMs` and `clock` from it. A plain list leaves the
+ * frame's seven parts off (`asOf` undefined); a list asked by state lays them, a going run's wall time and clock
+ * laid to `asOf` (`clockNow`), every other as the pass measured it.
  * @param record The run's observed status.
- * @param asOf The instant the list is read at, in epoch ms, or undefined for a plain list.
+ * @param asOf The instant the list or the run read alone is made at, in epoch ms, or undefined for a plain list.
  */
 export const servedStatus = (record: StatusRecord, asOf: number | undefined) => {
   const { status, anchor } = record;

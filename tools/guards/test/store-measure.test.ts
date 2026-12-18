@@ -38,6 +38,17 @@ import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
 import { daemonReportOf, figuresOf, recordBytesOf, runKeptOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
+import { roundsRefusal } from '../../store-measure/rounds.ts';
+import { pageArgsOf } from '../../store-measure/page.ts';
+import {
+  classOf,
+  comparedWith,
+  visitFiguresOf,
+  pageMeasureRead,
+  routesOf,
+  type Observed,
+  type PageMeasure,
+} from '../../store-measure/page-figures.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { snapshotRead } from '../../store-measure/graph.ts';
 import { heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
@@ -50,6 +61,8 @@ const SERVED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'serv
 const START = path.join(import.meta.dirname, '..', '..', 'store-measure', 'start.ts');
 const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.ts');
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
+const PAGE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'page.ts');
+const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'baselines', 'page1.json');
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
 const PLANTED = path.join(import.meta.dirname, 'fixtures', 'heap-planted.ts');
 const ALLOCATING = path.join(import.meta.dirname, 'fixtures', 'allocation-planted.ts');
@@ -977,12 +990,14 @@ test('the seed refuses what it cannot be called with, exit 2, before it writes a
     ['--out', out, '--finished', 'x'],
     ['--out', out, '--open', '-1'],
     ['--out', out, '--batch', '0'],
+    ['--out', out, '--rounds', 'x'],
+    ['--out', out, '--rounds', '-1'],
     ['--out', path.join(live, 'inside')],
     ['--out', path.join(path.resolve(import.meta.dirname, '..', '..'), 'seed-here')],
     ['--out', live],
   ])
     assert.equal(typeof seedArgsOf(args, env), 'string', `refused: ${args.join(' ')}`);
-  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500 });
+  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500, rounds: 0 });
   const planted = path.join(live, 'planted.json');
   fs.writeFileSync(planted, '{}');
   assert.equal(report(['--bogus', 'x'], env, false, SEED).status, 2, 'an unknown flag, spawned');
@@ -1003,7 +1018,7 @@ const seeded = (finished: number, open: number) => {
 
 test("a small seed is read by the daemon's own code as its counts say, and nothing outside it was written", () => {
   const { out, record } = seeded(12, 2);
-  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5 });
+  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5, rounds: 0 });
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.volume > 0);
@@ -1118,4 +1133,160 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
     });
   assert.deepEqual(alive, [], 'no process of the copy is left running');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test('the page measure refuses what it cannot be called with, exit 2, before it seeds or builds anything, and takes its defaults', () => {
+  const bare = scratch('store-measure-page-bare-');
+  for (const args of [
+    ['--bogus'],
+    ['--rounds', '0'],
+    ['--rounds', 'x'],
+    ['--repeat', '0'],
+    ['--json'],
+    ['--board', bare],
+    ['--compare', path.join(bare, 'not-there.json')],
+  ])
+    assert.equal(typeof pageArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.deepEqual(pageArgsOf([]), { rounds: 5, repeat: 5, board: undefined, json: undefined, compare: undefined });
+  const tmp = scratch('store-measure-page-tmp-');
+  const spawned = report(['--bogus'], { TMPDIR: tmp }, false, PAGE);
+  assert.equal(spawned.status, 2, 'an unknown flag, spawned');
+  assert.deepEqual(fs.readdirSync(tmp), [], 'nothing was made in the temp folder');
+});
+
+/** A request the browser made, as a visit saw it. */
+const seen = (url: string, resourceType: string, sizes: [number, number] | null, more: Partial<Observed> = {}) =>
+  ({
+    url,
+    resourceType,
+    finished: sizes !== null,
+    failed: false,
+    sizes: sizes && { responseHeadersSize: sizes[0], responseBodySize: sizes[1] },
+    ...more,
+  }) satisfies Observed;
+
+const ORIGIN = 'http://127.0.0.1:4000';
+const RUN = 'measure-rounds-01';
+const VISITED: Observed[] = [
+  seen(`${ORIGIN}/factories/measure/runs/${RUN}`, 'document', [200, 1000]),
+  seen(`${ORIGIN}/assets/index.js`, 'script', [150, 5000]),
+  seen(`${ORIGIN}/api/runs/${RUN}`, 'fetch', [300, 2000]),
+  seen(`${ORIGIN}/api/runs/${RUN}/steps/implement/files/round-1-1.png`, 'image', [100, 9000]),
+  seen(`${ORIGIN}/api/feed`, 'eventsource', null),
+  seen(`${ORIGIN}/api/runs/other`, 'fetch', null, { failed: true }),
+  seen('http://elsewhere.test/pic.png', 'image', [50, 500]),
+];
+
+test('the page figures class each request by where it went and sum its bytes on the wire, an open stream and a failed read counted apart', () => {
+  const figures = visitFiguresOf(VISITED, ORIGIN, { firstDrawMs: 10, readyMs: 20, settledMs: null });
+  assert.deepEqual(figures.requests, { board: 2, api: 2, picture: 1, stream: 1, other: 1 });
+  assert.deepEqual(figures.bytes, { board: 6350, api: 2300, picture: 9100, stream: 0, other: 550 });
+  assert.equal(figures.open, 1, 'the stream never finished');
+  assert.equal(figures.failed, 1);
+  assert.equal(figures.settledMs, null);
+  assert.equal(
+    classOf(`${ORIGIN}/api/runs/${RUN}/steps/review/files/a.png`, 'image', ORIGIN),
+    'picture',
+    'a step file is a picture before it is an api read',
+  );
+  assert.deepEqual(
+    routesOf([VISITED], ORIGIN, RUN).map((r) => r.route),
+    ['/api/runs/:run/steps/:step/files/:file', '/api/runs/:run', '/api/runs/other'],
+  );
+});
+
+/** A page measure whose every figure is `n` but the api's requests, which are `api`. */
+const measureOf = (api: number, n = 2, settled = 1) => {
+  const spread = (p50: number) => ({ p50, p95: p50, p99: p50, max: p50, count: 1 });
+  const per = (p50: number) => ({ board: spread(p50), api: spread(p50), picture: spread(p50), stream: spread(0), other: spread(0) });
+  return {
+    machine: { cpu: 'cpu', cores: 1, memoryBytes: 1, node: 'v1', platform: 'linux', load: 0 },
+    commit: 'abcdef012345',
+    date: '2026-12-17T00:00:00.000Z',
+    board: { indexDigest: 'x' },
+    seed: { run: RUN, rounds: 5, pictures: { count: 17, bytes: 1 } },
+    viewport: { width: 1440, height: 900 },
+    visits: [
+      {
+        requests: { board: n, api, picture: n, stream: 0, other: 0 },
+        bytes: { board: 2048, api: 2048, picture: 2048, stream: 0, other: 0 },
+        open: 0,
+        failed: 0,
+        firstDrawMs: 100,
+        readyMs: 120,
+        settledMs: 200,
+      },
+    ],
+    figures: {
+      requests: { ...per(n), api: spread(api) },
+      bytes: per(2048),
+      firstDrawMs: spread(100),
+      readyMs: spread(120),
+      settledMs: { ...spread(settled === 0 ? 0 : 200), count: settled },
+    },
+    routes: [],
+  } satisfies PageMeasure;
+};
+
+test('a page measure beside a baseline says each figure, the baseline and their ratio, and — where the baseline lacks one; the committed baseline reads', () => {
+  const now = measureOf(4);
+  const compared = comparedWith(now, measureOf(2));
+  const row = compared.split('\n').find((line) => line.startsWith('| requests, api'));
+  assert.ok(row?.endsWith('| 2.00x |'), 'the api requests doubled');
+  assert.ok(
+    compared
+      .split('\n')
+      .find((line) => line.startsWith('| requests, all'))
+      ?.endsWith('| 1.33x |'),
+    'a visit total, not a sum of class medians',
+  );
+  assert.ok(!comparedWith(measureOf(4, 2, 0), measureOf(2)).includes('settled'), 'a time no visit reached is no row, not 0 ms');
+  const lacking: PageMeasure = measureOf(2);
+  delete (lacking.figures.requests as Partial<typeof lacking.figures.requests>).picture;
+  const dash = comparedWith(now, lacking)
+    .split('\n')
+    .find((line) => line.startsWith('| requests, picture'));
+  assert.ok(dash?.endsWith('| — | — |'), 'a figure the baseline lacks is a dash');
+  const baseline = pageMeasureRead(PAGE_BASELINE);
+  assert.equal(baseline.seed.rounds, 5);
+  assert.ok(baseline.visits.length >= 1);
+  const planted = path.join(scratch('store-measure-page-planted-'), 'page.json');
+  fs.writeFileSync(planted, JSON.stringify({ ...baseline, figures: undefined }));
+  assert.throws(() => pageMeasureRead(planted));
+});
+
+test('a seed of rounds writes a build run the api reads as finished, its loop on the last round, each picture served', () => {
+  const out = scratch('store-measure-rounds-');
+  const made = report(['--out', out, '--finished', '0', '--open', '0', '--rounds', '2'], {}, false, SEED);
+  assert.equal(made.status, 0, made.stderr);
+  const record = JSON.parse(fs.readFileSync(path.join(out, 'seed.json'), 'utf8')) as SeedRecord;
+  assert.equal(record.counts.finished, 0);
+  assert.equal(record.rounds?.run, 'measure-rounds-01');
+  assert.equal(record.rounds?.rounds, 2);
+  assert.equal(record.rounds?.state, 'succeeded');
+  assert.deepEqual(record.rounds?.current, { implement: 2, review: 2 });
+  assert.equal(record.rounds?.pictures.count, 2 + 3 * 2);
+  assert.equal(record.rounds?.pictures.served, 2 + 3 * 2);
+  const first = fs.readFileSync(path.join(out, 'wf', 'runs', 'measure-rounds-01', 'artifacts', 'design', 'design-1.png'));
+  assert.deepEqual([...first.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(first.readUInt32BE(16), 320);
+  assert.equal(first.readUInt32BE(20), 200);
+});
+
+test('a rounds read-back that is not a finished run of every round and picture written is refused, naming what read otherwise', () => {
+  const ok = {
+    run: 'measure-rounds-01',
+    rounds: 2,
+    state: 'succeeded',
+    current: { implement: 2, review: 2 },
+    pictures: { count: 8, bytes: 1, served: 8 },
+  };
+  assert.equal(roundsRefusal(ok, 2, 8), undefined);
+  for (const bad of [
+    { ...ok, state: 'running' },
+    { ...ok, current: { implement: 2, review: 1 } },
+    { ...ok, pictures: { count: 8, bytes: 1, served: 7 } },
+    { ...ok, pictures: { count: 0, bytes: 0, served: 0 } },
+  ])
+    assert.equal(typeof roundsRefusal(bad, 2, 8), 'string', JSON.stringify(bad));
 });

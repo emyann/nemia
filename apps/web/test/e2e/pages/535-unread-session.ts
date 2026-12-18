@@ -31,7 +31,6 @@ async function onRun(page: Page) {
   const besideDetail = await openFold(await openedPart(page, FAKE.refused), 'detail');
   const beside = await besideDetail.locator('[data-fact="unread"]').count();
   if (beside) throw new Refused(`${FAKE.refused}, read beside it, draws no unread row — it draws ${beside}`);
-  await page.locator('aside[data-bar]').getByRole('button', { name: 'Close', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   return openFold(await openedPart(page, FAKE.unverified), 'detail');
 }

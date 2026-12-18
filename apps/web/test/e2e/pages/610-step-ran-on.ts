@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { openFold, photograph, stepBar, themeOf } from '../board.ts';
+import { openedPart, openFold, photograph, stepBar, themeOf } from '../board.ts';
 import { expectVisible, idle } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,22 +22,24 @@ export default {
     await idle(page);
     const bar = stepBar(page, running.id, STEP);
     await expectVisible(bar, `the address opens ${STEP}'s inspector on ${running.id}`);
-    const detail = await openFold(bar.locator('[data-part-detail]'), 'detail');
+    const part = await openedPart(page, STEP);
+    const detail = await openFold(part, 'detail');
     await openFold(detail, 'spec');
     await expectVisible(
-      bar.locator('[data-fact="ran on"] dd', { hasText: `${DIAMOND.ranOn.tag} · claude ${DIAMOND.ranOn.harnessVersion}` }),
+      part.locator('[data-fact="ran on"] dd', { hasText: `${DIAMOND.ranOn.tag} · claude ${DIAMOND.ranOn.harnessVersion}` }),
       'the step at work says the release and the Claude Code its session runs on',
     );
     await expectVisible(
-      bar.locator('[data-fact="permission mode"] dd', { hasText: DIAMOND.ranIn.measured }).filter({ hasText: 'by harness' }),
+      part.locator('[data-fact="permission mode"] dd', { hasText: DIAMOND.ranIn.measured }).filter({ hasText: 'by harness' }),
       "and the mode its session says it runs in, marked as its harness's where it was filed with another",
     );
-    await photograph(bar, path.join(OUT, `step-ran-on-inspector-${await themeOf(page)}.png`));
+    await photograph(part, path.join(OUT, `step-ran-on-inspector-${await themeOf(page)}.png`));
 
     await page.goto(new URL(`/runs/${top.id}?bar=step:${top.id}/${STEP}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const finished = stepBar(page, top.id, STEP);
-    await openFold(finished.locator('[data-part-detail]'), 'detail');
+    await expectVisible(stepBar(page, top.id, STEP), 'the address opens the step');
+    const finished = await openedPart(page, STEP);
+    await openFold(finished, 'detail');
     await expectVisible(
       finished.locator('[data-fact="ran on"] dd', { hasText: /^not recorded$/ }),
       'a step whose attempt recorded neither says so, never a guess',

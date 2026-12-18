@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  attemptLine,
   edgeLine,
   edgesOf,
   edgeState,
@@ -28,85 +27,6 @@ const loop = (from: string, to: string, rounds = 3) => ({ from, to, kind: 'loop'
 const graphOf = (...edges: GraphEdge[]) => ({ roots: [], edges, nodes: [] }) satisfies RunGraph;
 const step = (name: string, state: StepState, note: string | null = null, roundDue = false) =>
   ({ name, state, note, roundDue }) satisfies EdgeStep;
-
-describe("attemptLine: an attempt's time", () => {
-  test('an attempt that runs counts its time; one that is over says when it started', () => {
-    const now = Date.parse('2026-09-13T01:00:00.000Z');
-    const startedAt = '2026-09-13T00:47:56.000Z';
-    assert.equal(
-      attemptLine(
-        { count: 2, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#2 · 12m 04s',
-    );
-    assert.equal(
-      attemptLine(
-        {
-          count: 1,
-          latest: { startedAt, ended: 'succeeded', endedAt: null, reason: 'harness', release: null, harness: null, model: null },
-        },
-        false,
-        now,
-      ),
-      '#1 · started 12m 04s ago',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 1, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        false,
-        now,
-      ),
-      '#1 · started 12m 04s ago',
-      'no end on the record, and no session going either: counting on would claim it is still at work',
-    );
-    assert.equal(attemptLine({ count: 0, latest: null }, false, now), null);
-  });
-  test('an attempt that is over says how long it took, once the record keeps when it ended', () => {
-    const now = Date.parse('2026-09-13T01:00:00.000Z');
-    const startedAt = '2026-09-13T00:30:00.000Z';
-    const endedAt = '2026-09-13T00:59:04.000Z';
-    assert.equal(
-      attemptLine(
-        { count: 1, latest: { startedAt, ended: 'succeeded', endedAt, reason: 'harness', release: null, harness: null, model: null } },
-        false,
-        now,
-      ),
-      '#1 · 29m 04s',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 2, latest: { startedAt, ended: 'failed', endedAt, reason: 'harness', release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#2 · 29m 04s',
-      'ended, and the step still live behind it between attempts: the attempt shown took what it took',
-    );
-    assert.equal(
-      attemptLine(
-        { count: 3, latest: { startedAt, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null } },
-        true,
-        now,
-      ),
-      '#3 · 30m 00s',
-      'still running: the time counts',
-    );
-    assert.equal(
-      attemptLine(
-        {
-          count: 1,
-          latest: { startedAt, ended: 'succeeded', endedAt: null, reason: 'harness', release: null, harness: null, model: null },
-        },
-        false,
-        now,
-      ),
-      '#1 · started 30m 00s ago',
-      'a record over and with no end: no clock to stop, so it says when it started',
-    );
-  });
-});
 
 describe("edgesOf, loopLabel and edgeState: a run's edges, done, running or to come", () => {
   test('an edge is done only when the work at both of its ends is done: verified, or on its own word', () => {
@@ -334,7 +254,7 @@ describe('edgeLine, edgeStroke and loopPath: how an edge is drawn', () => {
   });
 });
 
-test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the packet, labelled by the giver; an after edge with none carries none', () => {
+test('packetsOf: a taker handed its giver gets a packet labelled by the giver, and a giver the run lacks hands none', () => {
   const packets = packetsOf([
     { name: 'design', consumes: [], produces: 'spec', fields: 3, files: 2 },
     { name: 'implement', consumes: ['spec', 'gone'], produces: null, fields: 0, files: 0 },
@@ -346,15 +266,6 @@ test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the
     'a giver the run lacks hands none',
   );
   assert.equal(packetLabel('design'), 'design');
-  const edges = edgesOf(
-    graphOf(after('design', 'implement'), after('implement', 'review'), loop('review', 'implement')),
-    [step('design', 'verified'), step('implement', 'working'), step('review', 'waiting')],
-    new Map(),
-    packets,
-  );
-  assert.equal(edges.find((e) => e.id === 'design->implement')?.packet?.label, 'design');
-  assert.equal(edges.find((e) => e.id === 'implement->review')?.packet, undefined);
-  assert.equal(edges.find((e) => e.kind === 'loop')?.packet, undefined);
 });
 
 test('giversOf names the steps whose declared output a step consumes, and no other', () => {

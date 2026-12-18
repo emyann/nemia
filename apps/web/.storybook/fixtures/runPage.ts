@@ -85,6 +85,28 @@ export const MERGED = runOfSteps(
 /** An intake that ended on its closeout: one step that made a thing, and nothing sent. */
 export const ENDS_ON_ITS_CLOSEOUT = runOfSteps([stepNamed('intake', CODES.done, 'Iris', 'intent')], {}, { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } });
 
+/** An intake that hands on: it made an intent and sent a run and two cards, so the result line says what it sent. */
+export const HANDS_ON = runOfSteps(
+  [
+    stepNamed('intake', CODES.done, 'Iris', 'intent'),
+    { ...idleNode('to-build', 'sent'), ...CODES.succeeded, sent: { run: 'r-2-build', at: '2026-10-12T17:30:00.000Z' } },
+    {
+      ...idleNode('file-cards', 'sent'),
+      ...CODES.succeeded,
+      sent: { cards: [{ card: 'c-1', act: 'create' as const }, { card: 'c-2', act: 'create' as const }], at: '2026-10-12T17:30:00.000Z' },
+    },
+  ],
+  { 'to-build': { kind: 'workflow', workflow: 'build' }, 'file-cards': { kind: 'workflow', workflow: 'cards' } },
+  { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
+);
+
+/** A run in flight: its first step done, its second at work with its spend under the cap line, and a land still to come. */
+export const IN_FLIGHT = runOfSteps(
+  [stepNamed('design', CODES.done, 'Seldon', 'spec'), capped(stepNamed('implement', CODES.work, 'Grace', 'change', false), 4.2, 25), idleNode('land', 'waiting')],
+  {},
+  { status: 'running', phase: 'running', reason: 'Running', atWork: { ms: 600000, since: '2026-10-12T17:20:00.000Z', endedAt: null } },
+);
+
 /** A run at its gate, waiting on you: its one step asks to be approved. */
 export const WAITS_ON_YOU = { ...runOf(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true)), atWork: { ms: 240000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } } satisfies RunDetail;
 

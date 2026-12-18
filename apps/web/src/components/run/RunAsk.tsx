@@ -89,7 +89,13 @@ export function RunAsk({ run }: { run: RunDetail }) {
                   className="inline underline underline-offset-2"
                   onPress={() => show({ kind: 'step', run: run.id, step: ask.step! })}
                 >
-                  <strong>{ask.step}</strong> {ask.line}
+                  {ask.kind === 'decide' || ask.kind === 'gate' ? (
+                    ask.line
+                  ) : (
+                    <>
+                      <strong>{ask.step}</strong> {ask.line}
+                    </>
+                  )}
                 </Pressable>
               )}
             </Body>

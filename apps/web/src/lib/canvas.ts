@@ -1,39 +1,17 @@
 /**
- * What the canvases work out, without React Flow: the words on a step's node, which edges are
- * complete, and where a person left the nodes — a run's steps, or the Factory's runs and which are open. Pure, apart
- * from the storage calls at the end, each of which survives a browser that refuses storage.
+ * What the canvases work out, without React Flow: which edges are complete and how each is drawn, the packets a handoff carries, and the
+ * label of a loop and its path. Pure.
  */
 import type { GraphEdge, RunGraph } from './api/graph.ts';
-import type { StepAttempts } from './api/tries.ts';
 import type { Point } from './layout';
 import { satisfiesAfter, type StepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
-import { durationWords } from './duration.ts';
 
 /**
  * A session is going, so its attempt's time is still counting.
  * @param state The step's state.
  */
 export const isLive = (state: StepState) => state === 'working' || state === 'asks-in-session';
-
-/**
- * `#<attempts> · <time>` for a step's latest attempt, or null before its first.
- *
- * While the attempt runs, the time counts. Once it is over, the time is how long it took, from its
- * start to its end. An attempt over whose record has no end (`endedAt`) says how long ago it started
- * instead.
- * @param attempts The step's attempts: how many, and the latest, absent before its first.
- * @param live Whether a session of it is going (`isLive`).
- * @param now The time the counting time is told to, in ms since the epoch.
- */
-export function attemptLine(attempts: StepAttempts, live: boolean, now: number) {
-  const { count, latest } = attempts;
-  if (!latest) return null;
-  const started = Date.parse(latest.startedAt);
-  if (latest.ended === null && live) return `#${count} · ${durationWords(now - started, 'second')}`;
-  if (latest.endedAt) return `#${count} · ${durationWords(Date.parse(latest.endedAt) - started, 'second')}`;
-  return `#${count} · started ${durationWords(now - started, 'second')} ago`;
-}
 
 /**
  * What an edge says, which is how the canvases draw it (`edgeLine`): `done`, the work at both its ends is done — solid;
@@ -71,8 +49,6 @@ type CanvasEdge = {
   label: string | null;
   /** A route edge its condition answered another route than: drawn thin and faint (`edgeLine`). False on every other edge. */
   untaken: boolean;
-  /** What passed along it: on an edge whose taker is handed its giver's declared output (`consumes`), that packet; absent on any other. */
-  packet?: Packet;
 };
 
 /**
@@ -128,19 +104,12 @@ export type EdgeStep = { name: string; state: StepState; note: string | null; ro
 /**
  * The run's graph as the api gives it, between the steps the run has: an `after` edge done when the work at both ends is
  * done — verified, or on its own word — and a `loop` edge from the looping step back to its target. A `route` edge is drawn as an `after`
- * one labelled with its route, and untaken where its condition took another route (`taken`, by condition) or its target was skipped. An
- * edge other than a loop carries the packet of `packets` from its giver to its taker, where there is one.
+ * one labelled with its route, and untaken where its condition took another route (`taken`, by condition) or its target was skipped.
  * @param graph The run's graph as the api gives it.
  * @param steps The steps the run has, each with its state, its note and whether its next round is due.
  * @param taken The route each step's condition took, by the step's name; none by default.
- * @param packets The run's packets (`packetsOf`); none by default.
  */
-export function edgesOf(
-  graph: Frozen<RunGraph>,
-  steps: readonly EdgeStep[],
-  taken: ReadonlyMap<string, string> = new Map(),
-  packets: readonly Packet[] = [],
-) {
+export function edgesOf(graph: Frozen<RunGraph>, steps: readonly EdgeStep[], taken: ReadonlyMap<string, string> = new Map()) {
   const of = new Map(steps.map((s) => [s.name, s]));
   const drawn = new Map<string, CanvasEdge>();
   for (const edge of graph.edges) {
@@ -155,10 +124,7 @@ export function edgesOf(
     }
     drawn.set(id, edgeOf(id, edge, source, target, taken));
   }
-  return [...drawn.values()].map((edge) => {
-    const packet = edge.kind === 'loop' ? undefined : packets.find((p) => p.from === edge.source && p.to === edge.target);
-    return packet ? { ...edge, packet } : edge;
-  });
+  return [...drawn.values()];
 }
 
 /** Whether a route edge is off the route: its condition took another route, or its target was skipped. */

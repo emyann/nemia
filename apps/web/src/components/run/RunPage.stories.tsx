@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { RunDetail } from '@/lib/runView';
-import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, IN_FLIGHT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
 
 /**
  * A run's page at one height, a story a state, each at a narrow column (360 px) and a wide window (1280 px): its head, the ask where it
@@ -92,3 +92,29 @@ export const Failed: Story = {
 
 /** The same failed run at a narrow column. */
 export const FailedNarrow: Story = { args: { run: FAILED, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
+
+/** An intake that hands on: the result line says what it sent, and the panel at rest has a Sent block. */
+export const HandsOn: Story = {
+  args: { run: HANDS_ON, width: 1280 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-run-line="sent"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-at-rest="sent"]')).not.toBeNull();
+    await fits(canvasElement);
+  },
+};
+
+/** The same intake at a narrow column. */
+export const HandsOnNarrow: Story = { args: { run: HANDS_ON, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
+
+/** A run in flight: where it stands in the line, its working step's row with its spend, and no panel at rest. */
+export const InFlight: Story = {
+  args: { run: IN_FLIGHT, width: 1280 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-run-line="stands"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-run-ask]')).toBeNull();
+    await fits(canvasElement);
+  },
+};
+
+/** The same run in flight at a narrow column. */
+export const InFlightNarrow: Story = { args: { run: IN_FLIGHT, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };

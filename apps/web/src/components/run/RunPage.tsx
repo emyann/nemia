@@ -12,6 +12,7 @@ import { factoryLevel, runLevel, runsLevel, Trail } from '../nav/Trail';
 import { seatFactory } from '../nav/nav';
 import { useSeat } from '../nav/useSeat';
 import { GraphMark, pressStep } from '../look';
+import { takenRoutes } from '@/lib/routing';
 import { useBar } from '@/lib/useBar';
 
 /**
@@ -77,7 +78,7 @@ export function RunOverview({ run }: { run: RunDetail }) {
         <GraphMark
           size="m"
           fit
-          run={run}
+          run={{ ...run, taken: takenRoutes(run.steps) }}
           named={named}
           picked={picked}
           wrap={pressStep((step) => bar.toggle({ kind: 'step', run: run.id, step }), picked)}

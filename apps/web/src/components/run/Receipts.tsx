@@ -12,7 +12,7 @@ import { bytesWord } from './Artifacts';
 import { Checks as TryChecks, code, Facts, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
 import { Markdown } from '../markdown/Markdown';
 import { TextLink } from '../look';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Timeline } from './Timeline';
 import { StartedFrom } from './TryTag';
 import { Actor } from '../actor/Actor';
@@ -264,11 +264,14 @@ function Body_({ run, receipt }: { run: RunDetail; receipt: Receipt }) {
 
 /**
  * The run's receipts, at the foot of its page: a link to each that the run has something of, to the same page with `?receipt=<name>`;
- * the receipt named in the address opens in the kit's side sheet over the page, and closing it takes the key from the address.
+ * the receipt named in the address opens in the kit's side sheet over the page. A link pushes the address, so Back closes the sheet and
+ * closing goes back; a sheet opened by an address typed or pasted closes by replacing it.
  */
 export function Receipts({ run }: { run: RunDetail }) {
   const open = useSearch({ strict: false }).receipt;
   const navigate = useNavigate();
+  const router = useRouter();
+  const here = useLocation({ select: (l) => (l.state as { receiptFrom?: boolean }).receiptFrom === true });
   const shown = RECEIPTS.filter((r) => filled(run, r));
   const named = RECEIPTS.find((r) => r === open);
   return (
@@ -280,7 +283,13 @@ export function Receipts({ run }: { run: RunDetail }) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {shown.map((r) => (
             <li key={r}>
-              <TextLink to="." search={(prev) => ({ ...prev, receipt: r })} data-receipt-link={r} className="underline">
+              <TextLink
+                to="."
+                search={(prev) => ({ ...prev, receipt: r })}
+                state={(prev) => ({ ...prev, receiptFrom: true })}
+                data-receipt-link={r}
+                className="underline"
+              >
                 {TITLES[r]}
               </TextLink>
             </li>
@@ -290,9 +299,10 @@ export function Receipts({ run }: { run: RunDetail }) {
       <SideSheet
         variant="modal"
         isOpen={named !== undefined}
-        onClose={() =>
-          void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, receipt: undefined }), replace: true })
-        }
+        onClose={() => {
+          if (here) router.history.back();
+          else void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, receipt: undefined }), replace: true });
+        }}
         title={named ? TITLES[named] : ''}
         className="sm:w-[min(48rem,calc(100vw-56px))]"
       >

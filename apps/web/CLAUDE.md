@@ -322,7 +322,7 @@ here.
   strip, a step card, the quota's keep and the pause's `cut in`.
 - An amount of money has one writer, `dollars` (`lib/money.ts`), by the package's rule: `$0.004` under a cent, `$12.50`, `-$0.13`, `—`
   for none; a budget as its author writes it is `budgetWord` (`$16`, `$2.50`). How a run ended, its word, sentence and hue, is `ENDED`.
-- What this browser keeps (a layout, the open runs, the chat's unsent message) goes through `lib/stored.ts`
+- What this browser keeps (the open runs, the chat's unsent message) goes through `lib/stored.ts`
   (`readStored`, `store`, `forgetStored`), never `localStorage` by hand. A copy control's copied or failed moment, 1500 ms, is `useCopy`
   (`lib/useCopy.ts`); a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
   read; a frame's size is `useFrameSize`, never a ResizeObserver by hand.
@@ -336,7 +336,7 @@ here.
   header, one framed ask (`RunAsk`), `GraphMark` at M, a row for each step that did work (`StepRows`) beside the panel at rest (`RunAtRest`), and receipts that
   are links to `?receipt=<name>`, each opening a side sheet (`Receipts`). What it says of the run alone, off the record — the condition line's source, which
   nodes are rows and which fold, a row's fact, whether its spend shows past about 70% of its cap, and what a wait took — is `lib/runOverview.ts`, proved by
-  `contracts/run-overview.contract.ts`, whose `rowsOf` and `spendShown` stay bounded and are held by `test/run-overview.test.ts`.
+  `contracts/run-overview.contract.ts`, whose `spendShown` laws are proved (inputs capped at 1e12 cents) and whose two fold laws of `rowsOf` the verifier leaves bounded, held by `test/run-overview.test.ts`.
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
   factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
   assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`. The kit dialog's cut-frame

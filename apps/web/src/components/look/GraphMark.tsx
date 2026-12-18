@@ -19,7 +19,7 @@ import {
 import { handoffsOf, lanesOf } from '@/lib/handoffs';
 import { runHandoffsOf } from '@/lib/runHandoffs';
 import { useFrameSize } from '@/lib/useFrameSize';
-import type { HandoffEdge, HandoffLine } from '../../../contracts/hand-offs.contract';
+import type { HandoffLine } from '../../../contracts/hand-offs.contract';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import type { Frozen } from '@/lib/frozen';
 import { paint } from '@/lib/meaning';
@@ -352,7 +352,8 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
     drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
   );
   const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
-  const { carried, marks } = run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.mark })) };
+  const { carried, marks } =
+    run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.mark })) };
   const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
   const layout = markLayout(nodes, edges, size, lanes * GEOMETRY[size].lane);
   const sentence = run

@@ -37,7 +37,76 @@ function wordOf(t: Try) {
 function spanOf(t: Try) {
   const latest = t.attempts.latest;
   if (!latest) return null;
-  return latest.endedAt ? `${timeOfDay(new Date(latest.startedAt))}–${timeOfDay(new Date(latest.endedAt))}` : timeOfDay(new Date(latest.startedAt));
+  return latest.endedAt
+    ? `${timeOfDay(new Date(latest.startedAt))}–${timeOfDay(new Date(latest.endedAt))}`
+    : timeOfDay(new Date(latest.startedAt));
+}
+
+/** A row of the list, as `tryRowsOf` gives it. */
+type Row = ReturnType<typeof tryRowsOf>[number];
+
+/**
+ * One try's row: its word, time and cost on the fold's line, the summary on a line under it and the answer under that.
+ * @param props.step The step.
+ * @param props.t The try.
+ * @param props.row Its row, with its own cost and the answer given to the try after it.
+ */
+function TryItem({ step, t, row }: { step: StepView; t: Try; row: Row }) {
+  const summary = step.timeline.find((x) => x.try === t.try)?.said ?? (t.closeout ? summaryShown(t.closeout.summary) : null);
+  const checks = t.checks ?? (t.check ? [t.check] : []);
+  return (
+    <li data-try={t.try} className="min-w-0 space-y-1">
+      <Fold
+        name={`try-${t.try}`}
+        title={
+          <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 normal-case">
+            <span className="font-mono">{t.try}</span>
+            <span data-try-word>{wordOf(t)}</span>
+            {step.tries.some((x) => x.round > 1) && <span className="font-mono">round {t.round}</span>}
+            <span className="font-mono">{spanOf(t)}</span>
+            {row.cost !== null && (
+              <span data-try-cost className="font-mono">
+                {budgetWord(row.cost)}
+              </span>
+            )}
+          </span>
+        }
+      >
+        {summary && (
+          <Body size="medium" className="whitespace-pre-wrap break-words">
+            {summary}
+          </Body>
+        )}
+        {checks.map((check, i) => (
+          <Body key={i} size="small" component="div">
+            <CheckVerdictWords verdict={check.verdict} />
+          </Body>
+        ))}
+        {commitsOf(t).map((hash) => (
+          <Body key={hash} size="small" component="div" data-commit className="font-mono break-all">
+            {hash}
+          </Body>
+        ))}
+      </Fold>
+      {summary && (
+        <Body size="small" colorRole="on-surface-variant" className="truncate" title={summary}>
+          {summary}
+        </Body>
+      )}
+      {row.answer && (
+        <div data-try-answer className="border-l-2 border-outline-variant pl-3">
+          <Body size="small" className="break-words whitespace-pre-wrap">
+            <span className="font-medium text-on-surface-variant">your answer:</span> {row.answer.text}
+          </Body>
+          {row.answer.by && (
+            <Body size="small" colorRole="on-surface-variant">
+              {row.answer.by}
+            </Body>
+          )}
+        </div>
+      )}
+    </li>
+  );
 }
 
 /**
@@ -63,64 +132,7 @@ export function SideTries({ step }: { step: StepView }) {
       <ol className="space-y-3">
         {rows.map((row) => {
           const t = step.tries.find((x) => x.try === row.try);
-          if (!t) return null;
-          const timeline = step.timeline.find((x) => x.try === t.try);
-          const summary = timeline?.said ?? (t.closeout ? summaryShown(t.closeout.summary) : null);
-          const commits = commitsOf(t);
-          const checks = t.checks ?? (t.check ? [t.check] : []);
-          return (
-            <li key={t.try} data-try={t.try} className="min-w-0 space-y-1">
-              <Fold
-                name={`try-${t.try}`}
-                title={
-                  <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 normal-case">
-                    <span className="font-mono">{t.try}</span>
-                    <span data-try-word>{wordOf(t)}</span>
-                    {step.tries.some((x) => x.round > 1) && <span className="font-mono">round {t.round}</span>}
-                    <span className="font-mono">{spanOf(t)}</span>
-                    {row.cost !== null && (
-                      <span data-try-cost className="font-mono">
-                        {budgetWord(row.cost)}
-                      </span>
-                    )}
-                  </span>
-                }
-              >
-                {summary && (
-                  <Body size="medium" className="whitespace-pre-wrap break-words">
-                    {summary}
-                  </Body>
-                )}
-                {checks.map((check, i) => (
-                  <Body key={i} size="small" component="div">
-                    <CheckVerdictWords verdict={check.verdict} />
-                  </Body>
-                ))}
-                {commits.map((hash) => (
-                  <Body key={hash} size="small" component="div" data-commit className="font-mono break-all">
-                    {hash}
-                  </Body>
-                ))}
-              </Fold>
-              {summary && (
-                <Body size="small" colorRole="on-surface-variant" className="truncate" title={summary}>
-                  {summary}
-                </Body>
-              )}
-              {row.answer && (
-                <div data-try-answer className="border-l-2 border-outline-variant pl-3">
-                  <Body size="small" className="break-words whitespace-pre-wrap">
-                    <span className="font-medium text-on-surface-variant">your answer:</span> {row.answer.text}
-                  </Body>
-                  {row.answer.by && (
-                    <Body size="small" colorRole="on-surface-variant">
-                      {row.answer.by}
-                    </Body>
-                  )}
-                </div>
-              )}
-            </li>
-          );
+          return t && <TryItem key={t.try} step={step} t={t} row={row} />;
         })}
       </ol>
     </section>

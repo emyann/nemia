@@ -2298,7 +2298,16 @@ test("the step bar draws the step's card and no conversation, until its conversa
   const { StepInspector } = await import('../src/components/step/StepInspector.tsx');
   const run = gatedRun(planCloseout);
   const card = await routedWith(
-    createElement(StepInspector, { run, step: run.steps[0], view: 'card', said: false, onBack: () => undefined, onSaid: () => undefined, onTold: () => undefined, onTalk: () => undefined }),
+    createElement(StepInspector, {
+      run,
+      step: run.steps[0],
+      view: 'card',
+      said: false,
+      onBack: () => undefined,
+      onSaid: () => undefined,
+      onTold: () => undefined,
+      onTalk: () => undefined,
+    }),
   );
   assert.doesNotMatch(card, /role="tab"/, 'no tabs');
   assert.equal(card.match(/data-step-side=/g)?.length, 1, "the step's side panel, once");
@@ -2307,7 +2316,16 @@ test("the step bar draws the step's card and no conversation, until its conversa
   assert.doesNotMatch(card, /aria-label="Its conversation"/, 'no conversation');
   assert.match(card, /data-digest-lead="approach"/, 'what it gave is there without a press');
   const talk = await routedWith(
-    createElement(StepInspector, { run, step: run.steps[0], view: 'talk', said: false, onBack: () => undefined, onSaid: () => undefined, onTold: () => undefined, onTalk: () => undefined }),
+    createElement(StepInspector, {
+      run,
+      step: run.steps[0],
+      view: 'talk',
+      said: false,
+      onBack: () => undefined,
+      onSaid: () => undefined,
+      onTold: () => undefined,
+      onTalk: () => undefined,
+    }),
   );
   assert.match(talk, /aria-label="Its conversation"/, 'its conversation, once shown');
   assert.doesNotMatch(talk, /data-step-side=/, "in the card's place");

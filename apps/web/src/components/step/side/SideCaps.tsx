@@ -30,7 +30,11 @@ export function SideCaps({ step }: { step: StepView }) {
       )}
       <ul className="space-y-1.5">
         {budgets.steps.map((row) => (
-          <li key={row.step} data-cap={row.step} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @sm:grid-cols-[8rem_auto_minmax(0,1fr)]">
+          <li
+            key={row.step}
+            data-cap={row.step}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @sm:grid-cols-[8rem_auto_minmax(0,1fr)]"
+          >
             <Body size="small" component="span" className="truncate font-mono">
               {row.step}
             </Body>

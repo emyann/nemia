@@ -213,27 +213,25 @@ export const cancelledAt = () => (storedMarker(DIAMOND.cancelled.id, 'cancelled'
 export const stepBar = (page: Page, run: string, step: string) => page.locator(`aside[data-bar="step:${run}/${step}"]`) satisfies Locator;
 
 /**
- * The step's conversation in its bar, opened from the bar's ⋯ menu, in place of the step's card.
- * @param page The page the bar is open on, where the menu opens.
+ * The step's conversation in its bar, opened by its card's Its session, in place of the card.
+ * @param _page The page the bar is open on.
  * @param bar The step's bar (`stepBar`).
  */
-export async function openConversation(page: Page, bar: Locator) {
-  await bar.locator('button[data-bar-menu]').click();
-  await page.getByRole('menuitem', { name: 'Open conversation', exact: true }).click();
+export async function openConversation(_page: Page, bar: Locator) {
+  await bar.getByRole('button', { name: 'Its session', exact: true }).click();
   const talk = bar.locator('section[aria-label="Its conversation"]');
-  await expectVisible(talk, "the bar's menu opens the step's conversation in place of its card");
-  await expectCount(bar.locator('article[data-step-part]'), 0, "and the step's card is no longer drawn");
+  await expectVisible(talk, "Its session opens the step's conversation in place of its card");
+  await expectCount(bar.locator('[data-step-side]'), 0, "and the step's card is no longer drawn");
   return talk;
 }
 
 /**
- * The page a bar shows, opened by its ⋯ menu's Open.
- * @param page The page the bar is open on, where the menu opens.
+ * The page a bar shows, opened by its Open.
+ * @param _page The page the bar is open on.
  * @param bar The bar.
  */
-export async function openFromBar(page: Page, bar: Locator) {
-  await bar.locator('button[data-bar-menu]').click();
-  await page.getByRole('menuitem', { name: 'Open', exact: true }).click();
+export async function openFromBar(_page: Page, bar: Locator) {
+  await bar.getByRole('link', { name: 'Open', exact: true }).click();
 }
 
 /**
@@ -625,17 +623,20 @@ export const partOf = (scope: Page | Locator, step: string) =>
   scope.locator(`article[data-step-part="L"][data-step-name="${step}"]`) satisfies Locator;
 
 /**
- * A step's part at L in its bar, with the bar opened by pressing the step's closed row in the run page's ledger where it is not open for
- * that step: the run page reads a step only when it is opened. On a step's own page, which draws the part itself, that part.
+ * A step's part at L on the step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not
+ * open for that step (the run page reads a step only when it is opened), then the bar's Open the step. On a step's own page, that part.
  * @param page The run's page.
  * @param step The step's name.
  */
 export async function openedPart(page: Page, step: string) {
-  const bar = page.locator(`aside[data-bar$="/${step}"]`);
   if (new URL(page.url()).pathname.includes('/steps/')) return partOf(page, step);
+  const bar = page.locator(`aside[data-bar$="/${step}"]`);
   if ((await bar.count()) === 0) await page.locator(`#step-${step} [data-step-open]`).click();
   await expectVisible(bar, `the bar of ${step} opens from its row`);
-  return partOf(bar, step);
+  await bar.getByRole('link', { name: 'Open the step', exact: true }).click();
+  const part = partOf(page, step);
+  await expectVisible(part, `Open the step shows ${step}'s part whole on its page`);
+  return part;
 }
 
 /**

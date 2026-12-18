@@ -44,7 +44,15 @@ export function runHandoffsOf(run: Run) {
   }));
   const loops = run.graph.edges.flatMap((edge) =>
     edge.kind === 'loop' && edge.thing !== undefined
-      ? [{ from: edge.from, to: edge.to, thing: edge.thing, kind: 'loop' as const, goneRound: canvas.get(`loop:${edge.from}->${edge.to}`)?.label != null }]
+      ? [
+          {
+            from: edge.from,
+            to: edge.to,
+            thing: edge.thing,
+            kind: 'loop' as const,
+            goneRound: canvas.get(`loop:${edge.from}->${edge.to}`)?.label != null,
+          },
+        ]
       : [],
   );
   const carried: HandoffEdge[] = [...consumes, ...loops];

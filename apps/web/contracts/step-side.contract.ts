@@ -31,7 +31,8 @@ const takesOfSpec = spec<
   ensures: {
     handOffsFirst: {
       description: 'Each hand-off into the step is a take, first, in the order the graph draws them, from its maker and on its line',
-      condition: ({ input: [step, , , arcs], output }) => into(step, arcs).every((arc, i) => is(output.at(i), arc.thing, arc.from, arc.line)),
+      condition: ({ input: [step, , , arcs], output }) =>
+        into(step, arcs).every((arc, i) => is(output.at(i), arc.thing, arc.from, arc.line)),
     },
     thenWhatTheRunWasHanded: {
       description:

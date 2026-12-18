@@ -13,7 +13,7 @@ import { saysReading, Unread } from '../../../.storybook/unread';
 /** A step at work, its session started: a conversation the bar follows once it is opened. */
 const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
 
-/** The bar's address of the step at work, so its menu holds Open. */
+/** The bar's address of the step at work, so its Open is a button. */
 const AT = `/?bar=step:${AT_WORK.id}/design`;
 
 /** What the step's conversation reads as, live, so the bar follows it from its cursor. */
@@ -66,10 +66,9 @@ const talkLoaded = async () => {
   return {};
 };
 
-/** The bar's ⋯ menu in `canvas`, opened, and its item `label` pressed. */
+/** The bar's link `label` in `canvas`, pressed. */
 async function pick(canvas: HTMLElement, label: string) {
-  await userEvent.click(within(canvas).getByRole('button', { name: 'More actions' }));
-  await userEvent.click(await within(canvas.ownerDocument.body).findByRole('menuitem', { name: label }));
+  await userEvent.click(within(canvas).getByRole('button', { name: label }));
 }
 
 /** A step's bar: here while its run is read, in the shape of what it holds; then the step's card, and its conversation once opened. */
@@ -124,9 +123,8 @@ function Sheet({ children }: { children: ReactNode }) {
 }
 
 /**
- * The step's card: the whole bar one cut frame in the step's hue, alive, the part whole on its grain with no frame of its own and no link
- * to the step's page, the ⋯ menu holding Open and Open conversation, and no conversation. Its conversation, opened from the menu, is
- * followed while it shows, and Back closes its stream: none is left open.
+ * The step's card: the whole bar one cut frame in the step's hue, alive, the side panel on its grain, its state word beside Open, and no
+ * conversation. Its session, opened by "Its session", is followed while it shows, and Back closes its stream: none is left open.
  */
 export const TheCard: StoryObj<typeof meta> = {
   tags: ['network'],
@@ -142,30 +140,22 @@ export const TheCard: StoryObj<typeof meta> = {
     const bar = canvasElement.querySelector('aside[data-bar]');
     await expect(bar?.closest('[data-cut-frame]')?.getAttribute('data-cut-frame'), "the bar's frame, in the step's hue").toBe('alive');
     await expect(canvasElement.querySelectorAll('[data-cut-frame]').length, 'one frame, the bar’s').toBe(1);
-    await expect(canvasElement.querySelector('[data-step-part="L"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-step-action]'), "no link to the step's page").toBeNull();
+    await expect(canvasElement.querySelector('[data-step-side="design"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-step-part]'), 'not the part at L').toBeNull();
     await expect(canvas.queryByRole('region', { name: 'Its conversation' })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: 'Open' }), 'Open is in the menu, not a button').toBeNull();
-
-    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    const items = await within(canvasElement.ownerDocument.body).findAllByRole('menuitem');
-    await expect(items.map((item) => item.textContent)).toEqual(['Open', 'Open conversation']);
-
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(within(canvasElement.ownerDocument.body).queryByRole('menu')).toBeNull());
 
     const streams = await streamsOf(async () => {
-      await pick(canvasElement, 'Open conversation');
+      await pick(canvasElement, 'Its session');
       await canvas.findByText('The panel is the step’s card now.');
       await waitFor(() => expect(canvas.getByText('Followed as it runs.')).toBeVisible());
       await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     });
-    await expect(canvasElement.querySelector('[data-step-part="L"]'), 'Back shows the card again').not.toBeNull();
+    await expect(canvasElement.querySelector('[data-step-side]'), 'Back shows the card again').not.toBeNull();
     await expect(streams, 'its stream was opened while it showed, and Back left none open').toEqual({ opened: 1, open: 0 });
   },
 };
 
-/** The step's conversation, opened from the bar's menu: Back to the card, its compact tail followed as it runs, the way to the whole. */
+/** The step's conversation, opened by "Its session": Back to the card, its compact tail followed as it runs, the way to the whole. */
 export const ItsConversation: StoryObj<typeof meta> = {
   tags: ['network'],
   parameters: { at: AT, msw: { handlers: followed } },
@@ -177,17 +167,29 @@ export const ItsConversation: StoryObj<typeof meta> = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await pick(canvasElement, 'Open conversation');
+    await pick(canvasElement, 'Its session');
     await canvas.findByText('The panel is the step’s card now.');
     await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Open the session' })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-step-part]'), "in the card's place").toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    const items = await within(canvasElement.ownerDocument.body).findAllByRole('menuitem');
-    await expect(
-      items.map((item) => item.textContent),
-      'its menu holds Open alone',
-    ).toEqual(['Open']);
-    await userEvent.keyboard('{Escape}');
+    await expect(canvasElement.querySelector('[data-step-side]'), "in the card's place").toBeNull();
+  },
+};
+
+/** What the step was told, opened by "What it was told": in place in the bar under a Back, which returns to the card. */
+export const WhatItWasTold: StoryObj<typeof meta> = {
+  tags: ['network'],
+  parameters: { at: AT, msw: { handlers: followed } },
+  render: () => (
+    <Sheet>
+      <StepPanel id={AT_WORK.id} name="design" run={AT_WORK} error={undefined} />
+    </Sheet>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'What it was told');
+    await expect(canvas.getByRole('region', { name: 'What it was told' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-step-side]'), "in the card's place").toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
+    await expect(canvasElement.querySelector('[data-step-side]')).not.toBeNull();
   },
 };

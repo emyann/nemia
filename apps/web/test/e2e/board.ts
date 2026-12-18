@@ -23,6 +23,7 @@ import { FINISHED_SELECTOR, FINISHED_SIZE, finishedOf, OPEN_SELECTOR, openOf, ro
 import { judged } from '../../src/lib/api/judged.ts';
 import { factoryViewOf } from '../../src/lib/api/factories.ts';
 import { instantWhole, instantWords } from '../../src/lib/instant.ts';
+import { partTitle } from '../../src/lib/closeoutDigest.ts';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { seated } from './served.ts';
@@ -622,6 +623,36 @@ export const LEDGER = 'section[aria-label="Every step"]';
 /** A step's part at L in `scope`: its row of the run page's ledger, the step bar's part or the step page's. */
 export const partOf = (scope: Page | Locator, step: string) =>
   scope.locator(`article[data-step-part="L"][data-step-name="${step}"]`) satisfies Locator;
+
+/**
+ * What `part`'s closeout reader holds, read: presses the part's "Read" button, picks the part of the reader that draws `field` (a field's
+ * name, or `replies`; none for the sheet whole) by its tab, or by the select where the sheet is narrow, hands `read` the sheet or that
+ * one part, and closes the sheet, which holds the page.
+ * @param part The locator whose closeout digest has the button: a step's part, the bar's, or the page's.
+ * @param field The field's name, `replies`, or null for the sheet whole.
+ * @param read What to check in it.
+ */
+export async function readCloseout(part: Locator, field: string | null, read: (sheet: Locator) => Promise<void>) {
+  const page = part.page();
+  await part.locator('[data-closeout-read]').first().click();
+  const sheet = page.locator('[data-closeout-reader]');
+  await sheet.waitFor();
+  if (field !== null) {
+    const title = partTitle(field);
+    const tab = sheet.getByRole('tab', { name: new RegExp(`^${title}\\b`) });
+    if (await tab.isVisible()) await tab.click();
+    else {
+      await sheet.getByRole('button', { name: /^Part/ }).click();
+      await page.getByRole('option', { name: new RegExp(`^${title}\\b`) }).click();
+    }
+  }
+  try {
+    await read(field === null ? sheet : sheet.locator(`[data-reader-part="${field}"]`));
+  } finally {
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    await page.locator('[data-closeout-reader]').waitFor({ state: 'detached' });
+  }
+}
 
 /** The first fold `name` in `scope`, opened if it is closed (a fold draws what it holds only once open), and returned. */
 export async function openFold(scope: Locator, name: string) {

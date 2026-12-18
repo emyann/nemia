@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { expectRendered, fed, openFold, partOf, photograph, themeOf, stepBar, isRunAction } from '../board.ts';
+import { expectRendered, fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar, isRunAction } from '../board.ts';
 import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -99,22 +99,26 @@ export default {
     });
     const gave = section.locator('[data-part-gave="L"]');
     await expectVisible(
-      gave.locator('[data-field="approach"]', { hasText: GATED.output.approach }),
-      `the plan's approach is in what it gave, in the same part as its gate (${GATED.output.approach})`,
+      gave.locator('[data-digest-lead="approach"]', { hasText: GATED.output.approach }),
+      `the plan's approach leads what it gave, in the same part as its gate (${GATED.output.approach})`,
     );
     for (const [name, entries] of [
       ['steps', GATED.output.steps],
       ['risks', GATED.output.risks],
     ] as const) {
-      await expectVisible(gave.locator(`[data-field="${name}"]`, { hasText: entries[0] }), `its ${name}, ${entries.length} of them, drawn`);
+      await readCloseout(gave, name, (read) =>
+        expectVisible(read.locator(`[data-field="${name}"]`, { hasText: entries[0] }), `its ${name}, ${entries.length} of them, drawn`),
+      );
     }
-    const files = gave.locator('[data-field="files"][data-widget="table"]');
-    await expectCount(
-      files.locator('tbody tr'),
-      GATED.output.files.length,
-      `its ${GATED.output.files.length} files are a table, a row each, by the widget its schema picks`,
-    );
-    await expectVisible(files.getByText(GATED.output.files[0].path), 'each file drawn by its path');
+    await readCloseout(gave, 'files', async (read) => {
+      const files = read.locator('[data-field="files"][data-widget="table"]');
+      await expectCount(
+        files.locator('tbody tr'),
+        GATED.output.files.length,
+        `its ${GATED.output.files.length} files are a table, a row each, by the widget its schema picks`,
+      );
+      await expectVisible(files.getByText(GATED.output.files[0].path), 'each file drawn by its path');
+    });
     const before = await section.evaluate((part) => {
       const asks = part.querySelector('[data-part-asks]');
       const gaveIt = part.querySelector('[data-part-gave]');
@@ -163,8 +167,8 @@ export default {
     await node.click();
     const inspector = stepBar(page, id, gated);
     await expectVisible(
-      inspector.locator('[data-part-gave] [data-field="approach"]', { hasText: GATED.output.approach }),
-      `${gated}'s inspector draws what it gave, the approach in it`,
+      inspector.locator('[data-part-gave] [data-digest-lead="approach"]', { hasText: GATED.output.approach }),
+      `${gated}'s inspector draws what it gave, the approach leading it`,
     );
     await expectVisible(
       inspector.locator('[data-part-asks]').locator(`section[aria-label="The gate of ${gated}"]`),

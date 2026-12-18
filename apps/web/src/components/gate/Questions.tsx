@@ -208,23 +208,25 @@ function QuestionAnswer({ q, n, draft, onDraft }: { q: Frozen<Question>; n: numb
 
 /**
  * A series of questions, in the order asked, numbered from one: answered where `onDraft` is given, each question with its ways out;
- * read-only where it is not, under the field's name, with no control in it.
+ * read-only where it is not, under the field's name unless `headed` is false, with no control in it.
  */
 export function QuestionSeries({
   questions,
   draft = {},
   onDraft,
   field,
+  headed = true,
 }: {
   questions: readonly Frozen<Question>[];
   draft?: Draft;
   onDraft?: (next: Draft) => void;
   field?: string;
+  headed?: boolean;
 }) {
   if (!onDraft) {
     return (
-      <section data-questions={field} aria-label={field} className="min-w-0 space-y-2">
-        {field && (
+      <section data-questions={field} aria-label={headed ? field : undefined} className="min-w-0 space-y-2">
+        {field && headed && (
           <Body size="small" component="h4" colorRole="on-surface-variant" className="font-mono">
             {field}
           </Body>
@@ -242,9 +244,17 @@ export function QuestionSeries({
   return questions.map((q, i) => <QuestionAnswer key={q.title} q={q} n={i + 1} draft={draft} onDraft={onDraft} />);
 }
 
-/** The questions of one field of a closeout, read-only: the series, under the field's name. */
-export function Questions({ field, questions }: { field: string; questions: readonly Frozen<Question>[] }) {
-  return <QuestionSeries field={field} questions={questions} />;
+/** The questions of one field of a closeout, read-only: the series, under the field's name unless `headed` is false. */
+export function Questions({
+  field,
+  questions,
+  headed = true,
+}: {
+  field: string;
+  questions: readonly Frozen<Question>[];
+  headed?: boolean;
+}) {
+  return <QuestionSeries field={field} headed={headed} questions={questions} />;
 }
 
 /**

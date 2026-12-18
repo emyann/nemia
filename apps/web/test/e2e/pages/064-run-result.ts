@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, openFold, photograph, themeOf } from '../board.ts';
+import { fed, openFold, photograph, readCloseout, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { DIAMOND, SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -52,10 +52,18 @@ export default {
       await expectVisible(gave.locator(`a[data-result-step="${step}"][href$="#step-${step}"]`), `the result names ${step}, linked`);
       await expectCount(result.locator('[data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
       await expectVisible(gave.getByText(SHAPED.summary), 'what it said, in a line');
-      await expectVisible(gave.locator(`[data-field="pr"][data-widget="link"] a[href="${SHAPED.pr}"]`), 'its link, a link');
-      await expectVisible(gave.locator('[data-field="head"][data-widget="commit"]').getByText(SHAPED.head), 'its commit');
-      await expectCount(gave.locator('[data-field="findings"][data-widget="table"] tbody tr'), SHAPED.findings.length, 'its table');
-      await expectCount(gave.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list');
+      await readCloseout(gave, 'pr', (read) =>
+        expectVisible(read.locator(`[data-field="pr"][data-widget="link"] a[href="${SHAPED.pr}"]`), 'its link, a link'),
+      );
+      await readCloseout(gave, 'head', (read) =>
+        expectVisible(read.locator('[data-field="head"][data-widget="commit"]').getByText(SHAPED.head), 'its commit'),
+      );
+      await readCloseout(gave, 'findings', (read) =>
+        expectCount(read.locator('[data-field="findings"][data-widget="table"] tbody tr'), SHAPED.findings.length, 'its table'),
+      );
+      await readCloseout(gave, 'touched', (read) =>
+        expectCount(read.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list'),
+      );
       await expectVisible(gave.locator('[data-artifacts]'), 'and the files it named');
       const commands = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Commands"]');
       await expectVisible(

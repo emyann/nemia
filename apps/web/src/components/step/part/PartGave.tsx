@@ -1,14 +1,12 @@
 /**
- * What a step gave, of the try its part shows: the packet a later step takes it as, its declared fields in its schema's order each drawn
- * by its widget (a dash before it is given), what it declared and did not give, its loop's replies, then its files — pictures as
- * thumbnails, the rest as chips, each opening the viewer's sheet — its values, and one fold counting the files it left unnamed. On the
- * graph's node, the first of them on one line.
+ * What a step gave, of the try its part shows: at M and L the digest of its closeout (`CloseoutDigest`, which opens the reader of every
+ * field, reply and value), then its files — pictures as thumbnails, the rest as chips, each opening the viewer's sheet — and one fold
+ * counting the files it left unnamed. On the graph's node, the first of them on one line.
  */
 import type { StepView } from '@/lib/runView';
 import { fileKey, stepFilesOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
-import { Artifacts, Values } from '../../run/Artifacts';
-import { FieldWidgetView } from '../../field/widgets/FieldWidgetView';
-import { Replies } from '../Outcome';
+import { Artifacts } from '../../run/Artifacts';
+import { CloseoutDigest } from '../../closeout/CloseoutDigest';
 import { Fold } from './Fold';
 import { Body, Label } from '@/components/ui/ds';
 
@@ -40,37 +38,18 @@ function First({ gave }: { gave: Gave }) {
   );
 }
 
-/** What the step `step` gave of its shown try (`gave`), at `size`. */
+/** What the step `step` gave of its shown try (`gave`), at `size`: at M and L the digest of its closeout, then its files. */
 export function PartGave({ step, gave, size }: { step: StepView; gave: Gave; size: PartSize }) {
   if (size === 'S') return <First gave={gave} />;
-  const closeout = step.closeout;
   const unnamed = stepFilesOf(step).unnamed;
   return (
     <Body size="medium" component="div" className="contents">
       <section data-part-gave={size} aria-label="What it gave" className="min-w-0 space-y-3">
         <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
-          Gave{gave.packet && <span className="normal-case"> — handed on as {gave.packet}</span>}
+          Gave
         </Label>
-        {gave.fields.map((field) => (
-          <FieldWidgetView
-            key={field.name}
-            name={field.name}
-            widget={field.widget}
-            value={field.value}
-            given={field.given}
-            schema={closeout?.schema[field.name] ?? null}
-            questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
-            budgets={step.gate?.budgets ?? null}
-          />
-        ))}
-        {closeout && closeout.missing.length > 0 && (
-          <Body size="small" data-missing className="text-yours">
-            declared and not given: {closeout.missing.join(', ')}
-          </Body>
-        )}
-        {closeout?.replies && <Replies replies={closeout.replies} />}
+        <CloseoutDigest step={step} gave={gave} />
         {gave.files.length > 0 && <Artifacts artifacts={gave.files} step={step.name} />}
-        <Values values={gave.values} />
         {gave.unnamed > 0 && (
           <Fold name="unnamed" title={`${gave.unnamed} ${gave.unnamed === 1 ? 'file' : 'files'} it did not name`}>
             <Artifacts artifacts={unnamed} step={step.name} size />

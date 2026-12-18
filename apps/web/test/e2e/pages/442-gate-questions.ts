@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, openFold, partOf, photograph, stepBar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, readCloseout, stepBar, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -64,10 +64,8 @@ export default {
       const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
       await expectVisible(asked, `${gated}'s gate asks its questions`);
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question it asks');
-      await expectCount(
-        partOf(page, gated).locator('[data-part-gave] [data-questions]'),
-        0,
-        'and what it gave draws them no more: they are answered above it',
+      await readCloseout(partOf(page, gated).locator('[data-part-gave]'), 'open', (read) =>
+        expectVisible(read.locator('[data-questions="open"]'), 'and its reader still draws them, read-only: they are answered above it'),
       );
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });
       const sendBack = gate.getByRole('button', { name: 'Send back', exact: true });

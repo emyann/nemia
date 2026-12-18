@@ -192,6 +192,7 @@ type Given = {
   schema: unknown;
   questions: readonly Frozen<Question>[] | null;
   budgets: Frozen<GateBudgets> | null;
+  named: boolean;
 };
 
 /** A yes or a no, and what the schema says it means beside it. */
@@ -231,7 +232,8 @@ const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   ),
   link: ({ value }) => (typeof value === 'string' ? <Link value={value} /> : null),
   commit: ({ value }) => (typeof value === 'string' ? <CopyId id={value} /> : null),
-  questions: ({ name, questions }) => (questions && questions.length > 0 ? <Questions field={name} questions={questions} /> : null),
+  questions: ({ name, questions, named }) =>
+    questions && questions.length > 0 ? <Questions field={name} headed={named} questions={questions} /> : null,
   parts: ({ value }) => <Parts value={value} />,
   cards: ({ value }) => <Cards value={value} />,
   budgets: ({ name, budgets }) => (budgets ? <GateBudgetRows step={name} budgets={budgets} /> : null),
@@ -256,6 +258,7 @@ export function FieldWidgetView({
   schema = null,
   questions = null,
   budgets = null,
+  named = true,
 }: {
   name: string;
   widget: FieldWidget;
@@ -264,13 +267,26 @@ export function FieldWidgetView({
   schema?: unknown;
   questions?: readonly Frozen<Question>[] | null;
   budgets?: Frozen<GateBudgets> | null;
+  named?: boolean;
 }) {
   return (
-    <section data-field={name} data-widget={widget} data-given={given || undefined} aria-label={name} className="min-w-0 space-y-1">
-      <Body size="small" component="h4" colorRole="on-surface-variant" className="font-mono">
-        {name}
-      </Body>
-      {given ? <Drawn name={name} widget={widget} value={value} schema={schema} questions={questions} budgets={budgets} /> : <Dash />}
+    <section
+      data-field={name}
+      data-widget={widget}
+      data-given={given || undefined}
+      aria-label={named ? name : undefined}
+      className="min-w-0 space-y-1"
+    >
+      {named && (
+        <Body size="small" component="h4" colorRole="on-surface-variant" className="font-mono">
+          {name}
+        </Body>
+      )}
+      {given ? (
+        <Drawn name={name} widget={widget} value={value} schema={schema} questions={questions} budgets={budgets} named={named} />
+      ) : (
+        <Dash />
+      )}
     </section>
   );
 }

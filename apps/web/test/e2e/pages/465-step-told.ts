@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, photograph, themeOf, widthPast, openedPart, closeReceipt, openReceipt } from '../board.ts';
+import { backToRun, openFold, photograph, themeOf, widthPast, openedPart, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -184,6 +184,7 @@ export default {
       const back = `/factories/${factory}${step}?repo=${encodeURIComponent(checkout)}`;
       await openFold(await openedPart(page, 'review'), 'detail');
       await expectHref(page, '[data-step-page-link="review"]', back, "the run's step links back to the step's page, in its place");
+      await backToRun(page);
       await openReceipt(page, 'where');
       await expectHref(
         page,
@@ -195,6 +196,7 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `step-told-run-link-${theme}.png`));
 
+      await openFold(await openedPart(page, 'review'), 'detail');
       await page.locator('[data-step-page-link="review"]').click();
       await page.waitForURL((url) => url.pathname === `/factories/${factory}${step}`);
       await idle(page);

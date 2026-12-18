@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, openFold, photograph, themeOf, isRunAction, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -45,7 +45,9 @@ export default {
       );
     await reason.fill('   ');
     if (await press.isEnabled()) throw new Refused('Approve as it stands is disabled while the reason is only whitespace — it was enabled');
+    await backToRun(page);
     await expectVisible(chip, `${step} reads rounds exhausted before it is accepted`);
+    await openedPart(page, step);
 
     const message = 'Good enough to ship: the two findings left are for a later run.';
     await reason.fill(message);
@@ -86,9 +88,10 @@ export default {
         (await openFold(section, 'detail')).locator('[data-note]', { hasText: `accepted as it stands at ${took.at}, its findings open` }),
         `${step}'s note says it was accepted as it stands, as wf get runs says it`,
       );
+      await expectCount(row, 0, 'and its part offers its approval no more');
+      await backToRun(page);
       await expectCount(chip, 0, `${step} no longer reads rounds exhausted`);
       await expectCount(waiting, 0, `the run's page no longer says ${step} is waiting on you`);
-      await expectCount(row, 0, 'and its part offers its approval no more');
       await settled(page);
       await photograph(page, path.join(OUT, `accept-accepted-${await themeOf(page)}.png`), { fullPage: true });
     } finally {
@@ -98,6 +101,7 @@ export default {
 
     await expectVisible(chip, `with the acceptance taken back, ${step} reads rounds exhausted again`);
     await expectVisible(waiting, `and ${step} is waiting on you again`);
+    await openedPart(page, step);
     await expectVisible(row.locator('code', { hasText: `nemia approve ${id} ${step}` }), 'and its part offers its approval again');
     await settled(page);
   },

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, stepBar, isRunAction, openedPart, closeReceipt, openReceipt, LEDGER } from '../board.ts';
+import { backToRun, openFold, photograph, themeOf, stepBar, isRunAction, openedPart, closeReceipt, openReceipt, LEDGER } from '../board.ts';
 import { expectCount, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';
@@ -76,6 +76,7 @@ export default {
       palette.locator('[data-peak="large"]', { hasText: COSTLY.read.palette.peak }),
       `and marks its peak, past 200k with no cap`,
     );
+    await backToRun(page);
     const asksOfYou = page.locator('section[aria-label="Waits on you"]');
     for (const name of COSTLY.steps)
       await expectVisible(
@@ -257,13 +258,14 @@ export default {
 
     await closeReceipt(page);
     await page.locator(`#step-${over.step} [data-step-open]`).click();
-    const inspector = stepBar(page, COSTLY.id, over.step);
-    await openFold(partOf(inspector, over.step), 'detail');
+    const bar = stepBar(page, COSTLY.id, over.step);
+    await expectVisible(bar.locator('[data-step-tag]', { hasText: /^waiting$/i }), `the bar's word, waits on you, for ${over.status}`);
+    const inspector = await openedPart(page, over.step);
+    await openFold(inspector, 'detail');
     await expectVisible(
       inspector.locator('[data-spent="over"]', { hasText: over.of }),
       `the inspector's Detail says what ${over.step}'s tries cost of its cap (${over.of}), red past it`,
     );
-    await expectVisible(inspector.locator('[data-step-tag]', { hasText: /^waiting$/i }), `and its word, waits on you, for ${over.status}`);
     await expectVisible(
       inspector.locator('[data-peak="cap"]', { hasText: COSTLY.read.tokens.peak }),
       `the inspector marks ${over.step}'s peak at its context: 200k cap (${COSTLY.read.tokens.peak})`,
@@ -272,6 +274,8 @@ export default {
       inspector.locator('[data-rebuilt="1"]', { hasText: COSTLY.read.rebuilt }),
       `and says its resumed session rebuilt its cache`,
     );
+    await backToRun(page);
+    await node(over.step).click();
     await settled(page);
   },
 } satisfies PageSpec;

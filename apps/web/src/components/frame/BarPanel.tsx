@@ -7,9 +7,8 @@
  */
 import { usePagePlace } from '@/components/nav/useSeat';
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { Ellipsis, XIcon } from 'lucide-react';
-import { Button, IconButton, Menu } from '@/components/ui/ds';
+import { XIcon } from 'lucide-react';
+import { Button, IconButton } from '@/components/ui/ds';
 import { CutFrame, type FrameHue } from '@/components/look';
 import { barOpens, barValue, escapeDoes, focusGoesBack } from '@/lib/bar';
 import { useBar } from '@/lib/useBar';
@@ -89,9 +88,6 @@ function useFocusReturn(bar: RefObject<HTMLElement | null>) {
   }, [bar]);
 }
 
-/** An item of a bar's ⋯ menu after its Open: its id, the words it says, and what pressing it does. */
-type BarItem = { id: string; label: string; onAction: () => void };
-
 /** Where the bar fills the sheet: over the sheet's own padding, its whole height. */
 const FILLS = '-m-4 h-[calc(100%+2rem)]';
 
@@ -99,13 +95,11 @@ const FILLS = '-m-4 h-[calc(100%+2rem)]';
  * The bar, titled `title`, with `description` under its title and `children` in a body that scrolls: an `aside` named by its title, which
  * takes the focus as it opens, so Tab reaches what it holds next, and gives it back as it closes (`useFocusReturn`). It carries the address
  * of what it shows (`data-bar`), and an Open wherever that has a page (`barOpens`), so no bar can leave it out; `actions`, outside its
- * title so they are no part of its name, sit before Open. With `more`, Open is the first item of a ⋯ menu and the items of `more` follow
- * it, in place of an Open button. It draws no frame of its own, the sheet being its frame, unless it is given `hue`: then the whole bar
- * is the look's cut frame, its grain the bar's ground and its edge in that hue.
+ * title so they are no part of its name, sit before Open. It draws no frame of its own, the sheet being its frame, unless it is given
+ * `hue`: then the whole bar is the look's cut frame, its grain the bar's ground and its edge in that hue.
  * @param props.title The bar's title, which names it.
  * @param props.description What is said under the title.
  * @param props.actions What sits before Open, outside the title.
- * @param props.more The items of the bar's ⋯ menu after its Open.
  * @param props.hue The hue of the bar's cut frame's edge; no frame where it is left out.
  * @param props.children The body, which scrolls.
  */
@@ -113,27 +107,23 @@ export function BarPanel({
   title,
   description,
   actions,
-  more,
   hue,
   children,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  more?: readonly BarItem[];
   hue?: FrameHue;
   children: ReactNode;
 }) {
   const { open, close } = useBar();
   const place = usePagePlace();
   const page = open ? barOpens(open, place) : null;
-  const navigate = useNavigate();
   const bar = useRef<HTMLElement>(null);
   const heading = useId();
   useEscape(bar, close);
   useFocusReturn(bar);
 
-  const items = more && [...(page ? [{ id: 'open', label: 'Open', onAction: () => void navigate(page) }] : []), ...more];
   const panel = (
     <aside
       ref={bar}
@@ -150,17 +140,7 @@ export function BarPanel({
           {description && <div className="text-on-surface-variant">{description}</div>}
         </div>
         {actions}
-        {items && items.length > 0 && (
-          <Menu
-            placement="bottom end"
-            offset={6}
-            items={items}
-            triggerButton={
-              <IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="More actions" data-bar-menu className="shrink-0" />
-            }
-          />
-        )}
-        {page && !items && (
+        {page && (
           <RouterLinkButton {...page} variant="outlined" size="xsmall" className="shrink-0">
             Open
           </RouterLinkButton>

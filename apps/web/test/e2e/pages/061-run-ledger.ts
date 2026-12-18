@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { LEDGER, photograph, themeOf, openedPart } from '../board.ts';
+import { backToRun, LEDGER, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -67,6 +67,10 @@ export default {
       if (slots.join() !== kept.join() || slots[0] !== 'head')
         throw new Refused(`${step}'s part draws its slots in the one order, its head first — it draws ${slots.join(', ')}`);
     }
+    const gated = await drawnIn(await openedPart(page, GATED.gated), SLOTS);
+    if (gated.join() !== order.join()) throw new Refused(`${GATED.gated}, at its gate, draws all six slots — it draws ${gated.join(', ')}`);
+
+    await backToRun(page);
     const receipts = page.locator('section[aria-label="Receipts"]');
     if ((await receipts.locator('[data-receipt-link]').count()) === 0) throw new Refused('the receipts are drawn as links');
     await expectCount(receipts.locator('[data-receipt-sheet]'), 0, 'every receipt closed');

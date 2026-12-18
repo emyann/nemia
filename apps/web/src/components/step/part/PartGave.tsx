@@ -38,15 +38,21 @@ function First({ gave }: { gave: Gave }) {
   );
 }
 
-/** What the step `step` gave of its shown try (`gave`), at `size`: at M and L the digest of its closeout, then its files. */
-export function PartGave({ step, gave, size }: { step: StepView; gave: Gave; size: PartSize }) {
+/**
+ * What the step `step` gave of its shown try (`gave`), at `size`: at M and L the digest of its closeout, then its files.
+ * @param props.step The step.
+ * @param props.gave What it gave, as its part's model has it.
+ * @param props.size The size it is drawn at.
+ * @param props.title The heading, Gave by default.
+ */
+export function PartGave({ step, gave, size, title = 'Gave' }: { step: StepView; gave: Gave; size: PartSize; title?: string }) {
   if (size === 'S') return <First gave={gave} />;
   const unnamed = stepFilesOf(step).unnamed;
   return (
     <Body size="medium" component="div" className="contents">
       <section data-part-gave={size} aria-label="What it gave" className="min-w-0 space-y-3">
         <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
-          Gave
+          {title}
         </Label>
         <CloseoutDigest step={step} gave={gave} />
         {gave.files.length > 0 && <Artifacts artifacts={gave.files} step={step.name} />}

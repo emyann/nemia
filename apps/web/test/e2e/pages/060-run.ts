@@ -1,11 +1,11 @@
 import path from 'node:path';
 import {
+  backToRun,
   closeReceipt,
   LEDGER,
   openConversation,
   openFold,
   openReceipt,
-  partOf,
   photograph,
   stepBar,
   themeOf,
@@ -66,9 +66,13 @@ export default {
       refusedDetail.locator(`[data-fact="denied"] [data-denied]`, { hasText: calls }),
       `${FAKE.refused}'s part names each call denied (${calls}), in its Detail`,
     );
-    for (const step of FAKE.steps) await openFold(await openedPart(page, step), 'detail');
-    await expectCount(page.locator('[data-fact="denied"]'), 1, "and no other step's Detail has a denied row");
-
+    let withDenied = 0;
+    for (const step of FAKE.steps) {
+      const detail = await openFold(await openedPart(page, step), 'detail');
+      withDenied += await detail.locator('[data-fact="denied"]').count();
+    }
+    if (withDenied !== 1) throw new Refused(`no other step's Detail has a denied row: ${withDenied} steps have one`);
+    await backToRun(page);
     const order = await page.evaluate(() => {
       const at = (selector: string) => document.querySelector(selector);
       const marks = [
@@ -124,6 +128,7 @@ export default {
       `${FAKE.blocked}'s spec says the mode its Claude Code session runs in (auto · default)`,
     );
 
+    await backToRun(page);
     const timeline = (await openReceipt(page, 'timeline')).locator('section[aria-label="Timeline"]');
     const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
     for (const [step, [queued, ran]] of Object.entries(FAKE.timeline.sessions)) {
@@ -169,8 +174,7 @@ export default {
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const inspected = stepBar(page, FAKE.id, FAKE.unverified);
     await expectVisible(inspected.locator(`[data-part-gave="L"]`), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
-    await openFold(partOf(inspected, FAKE.unverified), 'detail');
-    await expectVisible(inspected.locator('dd', { hasText: FAKE.used }), `the inspector's Detail says what ${FAKE.unverified} used`);
+    await expectVisible(inspected.locator('[data-step-side]'), `the inspector draws ${FAKE.unverified}'s side panel`);
     await inspected.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspected, 0, "the inspector's Close closes it, and the canvas widens again");
 
@@ -180,19 +184,15 @@ export default {
 
     await page.locator(`#step-${SESSION.step} [data-step-open]`).click();
     const inspector = stepBar(page, FAKE.id, SESSION.step);
-    await expectVisible(partOf(inspector, SESSION.step).locator('[data-part-said]'), `${SESSION.step}'s bar draws its part whole`);
+    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `${SESSION.step}'s bar draws its side panel`);
     await expectCount(inspector.getByRole('tab'), 0, 'in one scroll, with no tabs');
     await expectCount(
       inspector.locator('section[aria-label="Its conversation"]'),
       0,
       `${SESSION.step}'s bar draws no conversation until a person opens it`,
     );
-    await expectCount(
-      partOf(inspector, SESSION.step).locator('[data-step-action]'),
-      0,
-      "the part's head links to no page: the bar's menu holds Open",
-    );
-    const talk = await openConversation(page, inspector);
+    await expectVisible(inspector.getByRole('link', { name: 'Open the step', exact: true }), "the side panel's links open the step's page");
+    const talk = await openConversation(inspector);
     await expectVisible(
       talk.locator('[data-session-turn="folded"]', { hasText: SESSION.folded }),
       `${SESSION.step}'s conversation, opened from the bar's menu, is drawn by the family, the calls folded into one line (${SESSION.folded})`,
@@ -209,12 +209,12 @@ export default {
     await settled(page);
     await photograph(page, path.join(OUT, `run-activity-${await themeOf(page)}.png`), { fullPage: true });
     await talk.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectVisible(partOf(inspector, SESSION.step).locator('[data-part-said]'), `Back shows ${SESSION.step}'s part again`);
+    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `Back shows ${SESSION.step}'s part again`);
     await expectCount(talk, 0, 'and its conversation is gone');
 
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
-    const gave = partOf(output, FAKE.unverified).locator('[data-part-gave="L"]');
+    const gave = output.locator('[data-part-gave="L"]');
     const palette = gave.locator('[data-artifact="image"]', { hasText: FAKE.artifacts.image }).locator('img');
     await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named as a thumbnail (${FAKE.artifacts.image})`);
     const thumb = gave.locator('a[data-opens-view]', { has: page.locator('img'), hasText: FAKE.artifacts.image });

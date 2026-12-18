@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, photograph, stepBar, themeOf } from '../board.ts';
+import { fed, openFold, openedPart, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,17 +19,15 @@ export default {
     const seeded = storedRecordText(id);
     const record = JSON.parse(seeded) as { steps: Record<string, { tries: Array<{ taskId: string; cause: string }> }> };
     record.steps[target].tries[1].cause = 'merge';
-    const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
     try {
       storeRecord(id, JSON.stringify(record, null, 2));
       fed(id, target, 'merge');
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      await graph.locator(`button[data-tile="${target}"]`).click();
-      const bar = stepBar(page, id, target);
+      const bar = await openedPart(page, target);
       const picker = bar.locator(`[data-try-picker="${target}"]`);
       await expectCount(picker.locator('[data-try]'), 3, `${target}'s picker lists its three tries, a toggle each`);
-      const detail = await openFold(bar.locator('[data-part-detail]'), 'detail');
+      const detail = await openFold(bar, 'detail');
       await expectVisible(
         detail.locator('[data-shown-try="3"]').getByText(/^round \d · try 3 \(merge\)/),
         'try 3, shown as current, came of a merge of the base, and says so',

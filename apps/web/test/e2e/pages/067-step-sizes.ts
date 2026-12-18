@@ -49,7 +49,7 @@ export default {
     };
 
     await page.goto(new URL(`/runs/${run}?bar=step:${run}/${step}`, page.url()).href, { waitUntil: 'load' });
-    const inBar = stepBar(page, run, step).locator('[data-step-head="L"]');
+    const inBar = stepBar(page, run, step);
     const barred = {
       tag: await words(inBar, '[data-step-tag]', 'the bar says its word'),
       spend: await words(inBar, '[data-step-spend]', 'and its spend'),

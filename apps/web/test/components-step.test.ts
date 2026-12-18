@@ -1551,18 +1551,37 @@ test("the step bar draws the step's card and no conversation, until its conversa
   const { StepInspector } = await import('../src/components/step/StepInspector.tsx');
   const run = gatedRun(planCloseout);
   const card = await routedWith(
-    createElement(StepInspector, { run, step: run.steps[0], talk: false, said: false, onBack: () => undefined, onSaid: () => undefined }),
+    createElement(StepInspector, {
+      run,
+      step: run.steps[0],
+      view: 'card',
+      said: false,
+      onBack: () => undefined,
+      onSaid: () => undefined,
+      onTold: () => undefined,
+      onTalk: () => undefined,
+    }),
   );
   assert.doesNotMatch(card, /role="tab"/, 'no tabs');
-  assert.equal(card.match(/data-step-part="L"/g)?.length, 1, 'the part, whole');
+  assert.equal(card.match(/data-step-side=/g)?.length, 1, "the step's side panel, once");
+  assert.doesNotMatch(card, /data-step-part="L"/, 'not the part at L');
   assert.doesNotMatch(card, /^<div[^>]*data-cut-frame/, "drawn on the bar's frame, with no frame of its own");
   assert.doesNotMatch(card, /aria-label="Its conversation"/, 'no conversation');
   assert.match(card, /data-digest-lead="approach"/, 'what it gave is there without a press');
   const talk = await routedWith(
-    createElement(StepInspector, { run, step: run.steps[0], talk: true, said: false, onBack: () => undefined, onSaid: () => undefined }),
+    createElement(StepInspector, {
+      run,
+      step: run.steps[0],
+      view: 'talk',
+      said: false,
+      onBack: () => undefined,
+      onSaid: () => undefined,
+      onTold: () => undefined,
+      onTalk: () => undefined,
+    }),
   );
   assert.match(talk, /aria-label="Its conversation"/, 'its conversation, once shown');
-  assert.doesNotMatch(talk, /data-step-part=/, "in the card's place");
+  assert.doesNotMatch(talk, /data-step-side=/, "in the card's place");
 });
 
 test("a gate in its step's part draws no closeout of its own: what it approves is the part's Said and Gave, each drawn once", async () => {

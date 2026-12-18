@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar, openedPart } from '../board.ts';
+import { fed, openFold, photograph, readCloseout, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -232,33 +232,16 @@ function writeRun(root: string) {
   return { files: [dir, files], tasks } satisfies { files: string[]; tasks: string[] };
 }
 
-/**
- * The step's inspector, its part whole: what a click on its node opens, the click sent to the node where it is, whatever lies over it.
- */
+/** The step's part whole, on the step's own page, opened from the run's page. */
 async function outputOf(page: Page, step: string) {
-  await page.locator(`section[aria-label="The run's steps as a graph"] button[data-tile="${step}"]`).dispatchEvent('click');
-  const inspector = stepBar(page, OUTCOME.id, step);
-  await expectVisible(partOf(inspector, step), `${step}'s bar draws its part`);
-  return inspector;
+  return openedPart(page, step);
 }
 
-/** The inspector as a person sees it, and then its whole length: what is below its fold is read by scrolling it, and read here too. */
-async function photographInspector(page: Page, inspector: ReturnType<Page['locator']>, name: string) {
+/** The part as a person sees it, whole: the step's page holds it with no fold of its own to scroll. */
+async function photographInspector(page: Page, part: ReturnType<Page['locator']>, name: string) {
   await settled(page);
   const theme = await themeOf(page);
-  await photograph(inspector, path.join(OUT, `outcome-${name}-${theme}.png`));
-  await inspector.evaluate((aside) => {
-    aside.style.position = 'absolute';
-    aside.style.bottom = 'auto';
-    for (const child of Array.from(aside.querySelectorAll<HTMLElement>('*')))
-      if (getComputedStyle(child).overflowY === 'auto') child.style.overflow = 'visible';
-  });
-  await photograph(inspector, path.join(OUT, `outcome-${name}-whole-${theme}.png`));
-  await inspector.evaluate((aside) => {
-    aside.style.position = '';
-    aside.style.bottom = '';
-    for (const child of Array.from(aside.querySelectorAll<HTMLElement>('*'))) child.style.overflow = '';
-  });
+  await photograph(part, path.join(OUT, `outcome-${name}-${theme}.png`));
 }
 
 export default {
@@ -314,7 +297,7 @@ export default {
       });
       await photographInspector(page, review, 'review');
 
-      const detail = await openFold(partOf(review, 'review'), 'detail');
+      const detail = await openFold(review, 'detail');
       await expectVisible(
         detail.locator('section[aria-label="As it came"] pre[data-raw]', { hasText: '"findings": [' }),
         'its Detail holds the statement as it came, its findings as JSON',
@@ -373,7 +356,7 @@ export default {
       await photographInspector(page, ask, 'ask');
 
       const quiet = await outputOf(page, 'quiet');
-      const quietDetail = await openFold(partOf(quiet, 'quiet'), 'detail');
+      const quietDetail = await openFold(quiet, 'detail');
       await expectVisible(
         quietDetail.locator('[data-outcome="unsigned"][data-by="machine"]'),
         "quiet has no statement: its Detail gives the machine's reason, unsigned",

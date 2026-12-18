@@ -623,6 +623,20 @@ export const LEDGER = 'section[aria-label="Every step"]';
 export const partOf = (scope: Page | Locator, step: string) =>
   scope.locator(`article[data-step-part="L"][data-step-name="${step}"]`) satisfies Locator;
 
+/**
+ * A step's part at L in its bar, with the bar opened by pressing the step's closed row in the run page's ledger where it is not open for
+ * that step: the run page reads a step only when it is opened. On a step's own page, which draws the part itself, that part.
+ * @param page The run's page.
+ * @param step The step's name.
+ */
+export async function openedPart(page: Page, step: string) {
+  const bar = page.locator(`aside[data-bar$="/${step}"]`);
+  if (new URL(page.url()).pathname.includes('/steps/')) return partOf(page, step);
+  if ((await bar.count()) === 0) await page.locator(`#step-${step} [data-step-open]`).click();
+  await expectVisible(bar, `the bar of ${step} opens from its row`);
+  return partOf(bar, step);
+}
+
 /** The first fold `name` in `scope`, opened if it is closed (a fold draws what it holds only once open), and returned. */
 export async function openFold(scope: Locator, name: string) {
   const fold = scope.locator(`[data-fold="${name}"]`).first();

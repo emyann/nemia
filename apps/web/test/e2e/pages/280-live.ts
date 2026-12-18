@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, themeOf, storeLineOf, runPath } from '../board.ts';
+import { fed, openFold, photograph, themeOf, storeLineOf, runPath, openedPart } from '../board.ts';
 import { expectCount, expectVisible, FEED_STREAM, feedAnswered, idle, Refused, settled } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -54,9 +54,9 @@ export default {
 
     const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
     const approve = gate.getByRole('button', { name: 'Approve', exact: true });
-    const approval = partOf(page, gated).locator(`[data-part-detail] section[aria-label="The approval of ${gated}"]`);
+    const approval = (await openedPart(page, gated)).locator(`[data-part-detail] section[aria-label="The approval of ${gated}"]`);
     await expectVisible(approve, `${gated} waits at its gate`);
-    await openFold(partOf(page, gated), 'detail');
+    await openFold(await openedPart(page, gated), 'detail');
 
     const approvePath = `${await runPath(page, id)}/steps/${gated}/approve`;
     try {

@@ -23,7 +23,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  */
 export function StepBar({ run: id, step: name }: { run: string; step: string }) {
   const { run, view, error } = useStepView(id, name);
-  return <StepPanel id={id} name={name} run={view ?? run} error={error} />;
+  return <StepPanel key={name} id={id} name={name} run={view ?? run} error={error} />;
 }
 
 /**

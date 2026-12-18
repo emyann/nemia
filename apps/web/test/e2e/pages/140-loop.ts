@@ -1,4 +1,4 @@
-import { openFold, partOf, stepBar } from '../board.ts';
+import { openFold, partOf, stepBar, openedPart } from '../board.ts';
 import { expectBeneath, expectCount, expectInside, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -85,7 +85,7 @@ export default {
       `implement's chip on the graph ends its title with the round it is on (${LOOPING.notes.implement})`,
     );
     for (const name of LOOPING.steps) {
-      const detail = await openFold(partOf(page, name), 'detail');
+      const detail = await openFold(await openedPart(page, name), 'detail');
       await expectVisible(
         detail.locator('[data-note]', { hasText: LOOPING.notes[name] }),
         `the run's page shows ${name}'s note in its part's Detail, where there is room (${LOOPING.notes[name]})`,
@@ -104,7 +104,7 @@ export default {
       "implement's third try is round 3's",
     );
     await expectCount(timeline.locator('tfoot tr[data-total]'), 4, "a total for each of the loop's three rounds, and the run's");
-    await node(LOOPING.exhausted).click();
+    if ((await stepBar(page, LOOPING.id, LOOPING.exhausted).count()) === 0) await node(LOOPING.exhausted).click();
     const inspector = stepBar(page, LOOPING.id, LOOPING.exhausted);
     await expectVisible(inspector.locator('[data-part-said]'), `${LOOPING.exhausted}'s inspector draws what it said: it has signed off`);
     await expectVisible(

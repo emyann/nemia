@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
-import { fed, LEDGER, openDebug, partOf, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, openDebug, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -31,7 +31,7 @@ export default {
     const first = `${id}-${step}`;
     const second = `${first}-2`;
     const seeded = storedRecordText(id);
-    const part = partOf(page.locator(LEDGER), SESSION.step);
+    const part = await openedPart(page, SESSION.step);
     const { panel, lifecycle } = await openDebug(part, first);
     const completed = lifecycle.locator('[data-state="completed"][data-lit]');
     await expectVisible(completed, `${step}'s task settled: completed lit`);

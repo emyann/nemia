@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, isRunAction, LEDGER, partOf, photograph, themeOf } from '../board.ts';
+import { fed, isRunAction, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectOnScreen, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,7 @@ export default {
     const link = line.locator(`a[data-ask-link="${gated}"]`);
     await link.click();
     await page.waitForURL((url) => url.hash === `#step-${gated}`);
-    const part = partOf(page.locator(LEDGER), gated);
+    const part = await openedPart(page, gated);
     await expectOnScreen(part.locator('[data-step-head="L"]'), `the ask's link takes the page to ${gated}'s part`);
 
     const slot = part.locator('[data-part-asks]');

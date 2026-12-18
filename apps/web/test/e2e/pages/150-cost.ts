@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, stepBar, isRunAction } from '../board.ts';
+import { openFold, partOf, photograph, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectInside, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';
@@ -66,7 +66,7 @@ export default {
       'and that a resumed session rebuilt its cache, in words that say so',
     );
     await expectCount(runRead.locator('[data-peak]'), 0, "no peak on the run's: review's Codex sessions measured none");
-    const palette = await openFold(partOf(page, COSTLY.asks.step), 'detail');
+    const palette = await openFold(await openedPart(page, COSTLY.asks.step), 'detail');
     await expectVisible(
       palette.locator('dd [data-read]', { hasText: COSTLY.read.palette.counts }),
       `${COSTLY.asks.step}'s part's Detail says what its session read (${COSTLY.read.palette.counts})`,
@@ -166,7 +166,8 @@ export default {
       decide.locator('section[aria-label="Used"] dd', { hasText: 'run $7.85 measured · 2 sessions not measured' }),
       "and what every try of the run cost, in wf decide's words",
     );
-    const raiseRow = (p: Page, name: string) => partOf(p, name).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
+    const raiseRow = async (p: Page, name: string) =>
+      (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
     const amountOf = (row: Locator, name: string) =>
       row.getByRole('textbox', { name: new RegExp(`^The cap to raise ${name} to, in dollars`) });
     for (const [name, startsAt, button] of [
@@ -174,7 +175,7 @@ export default {
       [held.step, held.startsAt, 'Raise budget'],
       [askingStep.step, askingStep.startsAt, 'Raise and answer'],
     ] as const) {
-      const row = raiseRow(page, name);
+      const row = await raiseRow(page, name);
       await expectVisible(amountOf(row, name), `a box for the cap to raise ${name} to`);
       const value = await amountOf(row, name).inputValue();
       if (value !== startsAt)
@@ -184,18 +185,18 @@ export default {
       await expectVisible(row.getByRole('button', { name: button }), `${name}'s row offers ${button}`);
     }
     await expectVisible(
-      raiseRow(page, over.step).getByRole('radio', { name: /^a new session/ }),
+      (await raiseRow(page, over.step)).getByRole('radio', { name: /^a new session/ }),
       `a new session as an option to continuing ${over.step}'s`,
     );
     await expectVisible(
-      raiseRow(page, over.step).getByRole('radio', { name: /^its check again/ }),
+      (await raiseRow(page, over.step)).getByRole('radio', { name: /^its check again/ }),
       `its check again as an option for ${over.step}, whose check refused, which needs no raise`,
     );
     await expectVisible(
-      raiseRow(page, over.step).getByRole('textbox', { name: `What to tell ${over.step}, if anything` }),
+      (await raiseRow(page, over.step)).getByRole('textbox', { name: `What to tell ${over.step}, if anything` }),
       `a box for anything to tell ${over.step}`,
     );
-    const answering = raiseRow(page, askingStep.step);
+    const answering = await raiseRow(page, askingStep.step);
     await expectVisible(
       answering.locator('[data-asks]', { hasText: `asks: ${askingStep.needs}` }),
       `${askingStep.step}'s row says what it asks`,
@@ -209,9 +210,9 @@ export default {
     if (!(await raiseAndAnswer.isEnabled()))
       throw new Refused('Raise and answer is enabled once an answer is written — it stayed disabled');
     await answerBox.fill('');
-    await expectCount(raiseRow(page, held.step).getByRole('radio'), 0, 'a round has no mode to choose');
+    await expectCount((await raiseRow(page, held.step)).getByRole('radio'), 0, 'a round has no mode to choose');
     await expectCount(
-      partOf(page, held.target).locator('[data-part-asks] [data-offer]'),
+      (await openedPart(page, held.target)).locator('[data-part-asks] [data-offer]'),
       0,
       `${held.target} has no row of its own: it goes again with ${held.step}'s round`,
     );
@@ -231,7 +232,7 @@ export default {
       const { problems } = watch(refused);
       await refused.goto(page.url(), { waitUntil: 'load' });
       await idle(refused);
-      const row = raiseRow(refused, over.step);
+      const row = await raiseRow(refused, over.step);
       const box = amountOf(row, over.step);
       await expectVisible(box, `the box for ${over.step}'s cap, on a page of its own`);
       await box.fill(String(COSTLY.refused));

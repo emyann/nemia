@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf } from '../board.ts';
+import { openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CARDS, DIAMOND, FACTORIES, FAKE, hiringStarts, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -192,7 +192,7 @@ async function onTheCard(page: Page, what: string) {
  * to its run.
  */
 async function onTheRunPage(page: Page, what: string) {
-  const section = await openFold(partOf(page, 'implement').locator('[data-part-detail]'), 'detail');
+  const section = await openFold((await openedPart(page, 'implement')).locator('[data-part-detail]'), 'detail');
   const fold = section.locator('details[data-told]');
   if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator('summary').click();
   const blocks = fold.locator('[data-layer="task"] section[data-from-run]');

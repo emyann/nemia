@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { LEDGER, partOf, photograph, themeOf } from '../board.ts';
+import { LEDGER, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -43,7 +43,8 @@ async function drawnIn(scope: Page | Locator, marks: ReadonlyArray<readonly [str
 export default {
   /**
    * The run page in its reading order: GATED, waiting at plan's gate, reads what it asks of you, then its header, its graph, its ask and
-   * its result, the ledger of every step, and its receipts, each once and in that order. Every part of the ledger draws its slots in the
+   * its result, the ledger of every step, and its receipts, each once and in that order. Every step is a closed row of the ledger;
+   * pressed, its part draws its slots in the
    * one order — head, asks, got, said, gave, detail — leaving out the ones it has nothing for, never reordering them; the gated plan
    * draws all six. The receipts are closed at first: each fold's trigger says it is not expanded.
    */
@@ -55,16 +56,20 @@ export default {
     if (read.join() !== ORDER.map(([name]) => name).join())
       throw new Refused(`the page reads ${ORDER.map(([name]) => name).join(', ')} — it reads ${read.join(', ')}`);
 
-    const parts = page.locator(LEDGER).locator('article[data-step-part="L"]');
-    await expectCount(parts, GATED.steps.length, 'the ledger draws a part for every step');
+    await expectCount(
+      page.locator(LEDGER).locator('article[data-step-row]'),
+      GATED.steps.length,
+      'the ledger draws a closed row for every step',
+    );
+    await expectCount(page.locator(LEDGER).locator('article[data-step-part]'), 0, 'and no step body, which is read once a row is opened');
     const order = SLOTS.map(([name]) => name);
     for (const step of GATED.steps) {
-      const slots = await drawnIn(partOf(page.locator(LEDGER), step), SLOTS);
+      const slots = await drawnIn(await openedPart(page, step), SLOTS);
       const kept = order.filter((name) => slots.includes(name));
       if (slots.join() !== kept.join() || slots[0] !== 'head')
         throw new Refused(`${step}'s part draws its slots in the one order, its head first — it draws ${slots.join(', ')}`);
     }
-    const gated = await drawnIn(partOf(page.locator(LEDGER), GATED.gated), SLOTS);
+    const gated = await drawnIn(await openedPart(page, GATED.gated), SLOTS);
     if (gated.join() !== order.join()) throw new Refused(`${GATED.gated}, at its gate, draws all six slots — it draws ${gated.join(', ')}`);
 
     const receipts = page.locator('section[aria-label="Receipts"]');

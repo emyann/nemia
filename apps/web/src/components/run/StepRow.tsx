@@ -45,7 +45,7 @@ export function StepRow({
         <Pressable
           aria-label={`Open ${step}`}
           data-step-open={step}
-          className="flex w-full min-w-0 flex-col gap-1.5 p-3 text-left"
+          className="flex w-full min-w-0 flex-col items-stretch justify-start gap-1.5 p-3 text-left"
           onPress={() => bar.show({ kind: 'step', run: run.id, step })}
         >
           <PartHead head={head} size="S" />

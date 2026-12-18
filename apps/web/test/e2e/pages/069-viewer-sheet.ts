@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, LEDGER, partOf, photograph, themeOf } from '../board.ts';
+import { fed, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -37,7 +37,7 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const gave = partOf(page.locator(LEDGER), step).locator('[data-part-gave="L"]');
+      const gave = (await openedPart(page, step)).locator('[data-part-gave="L"]');
       const thumb = gave.locator(`a[data-opens-view="${SHAPED.named.picture}"]`);
       await expectVisible(thumb.locator('img'), `${step}'s picture is drawn in its Gave as a thumbnail`);
       await thumb.click();

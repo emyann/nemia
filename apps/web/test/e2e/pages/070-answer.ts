@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -39,7 +39,9 @@ export default {
         await route.continue();
       });
       await refused.goto(page.url(), { waitUntil: 'load' });
-      const refusedRow = partOf(refused, FAKE.blocked).locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
+      const refusedRow = (await openedPart(refused, FAKE.blocked)).locator(
+        `[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`,
+      );
       const refusedBox = refusedRow.getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` });
       await expectVisible(refusedBox, `the answer box for ${FAKE.blocked}, with a file that is no ask at its try's name`);
       await refusedBox.fill(ANSWER);
@@ -94,7 +96,7 @@ export default {
       dropStoredAsks(FAKE.id);
     }
 
-    const part = partOf(page, FAKE.blocked);
+    const part = await openedPart(page, FAKE.blocked);
     const row = part.locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
     const box = row.getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` });
     await expectVisible(box, `the answer box for ${FAKE.blocked}`);

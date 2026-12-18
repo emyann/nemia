@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type * as RunObject from 'objects';
-import { partOf, photograph, themeOf } from '../board.ts';
+import { photograph, themeOf, openedPart } from '../board.ts';
 import { expectTexts, expectVisible, idle, settled } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -66,7 +66,10 @@ export default {
         result.locator(`[data-result-stands="yours"] a[data-result-step="${FAKE.refused}"]`),
         `the run's result says it waits on you, at ${FAKE.refused}`,
       );
-      await expectVisible(partOf(page, FAKE.refused).locator('[data-offer="try-again"]'), `Try again is offered for ${FAKE.refused}`);
+      await expectVisible(
+        (await openedPart(page, FAKE.refused)).locator('[data-offer="try-again"]'),
+        `Try again is offered for ${FAKE.refused}`,
+      );
       await settled(page);
       await photograph(result, path.join(OUT, `failed-check-run-${FAKE.refused}-${theme}.png`));
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });

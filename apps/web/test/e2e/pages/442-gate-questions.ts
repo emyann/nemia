@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, openFold, partOf, photograph, stepBar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, photograph, stepBar, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -60,12 +60,13 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const theme = await themeOf(page);
+      await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
       const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
       await expectVisible(asked, `${gated}'s gate asks its questions`);
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question it asks');
       await expectCount(
-        partOf(page, gated).locator('[data-part-gave] [data-questions]'),
+        (await openedPart(page, gated)).locator('[data-part-gave] [data-questions]'),
         0,
         'and what it gave draws them no more: they are answered above it',
       );
@@ -80,7 +81,6 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-questions-unanswered-${theme}.png`));
 
-      await page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${gated}"]`).click();
       const inspector = stepBar(page, id, gated);
       const inspected = inspector.locator(`section[aria-label="What ${gated} asks of you"]`);
       await expectCount(inspected.locator('fieldset[data-question]'), 2, `${gated}'s inspector asks its questions too, a field for each`);
@@ -94,6 +94,7 @@ export default {
       await photograph(inspector, path.join(OUT, `gate-questions-inspector-${theme}.png`));
       await inspector.getByRole('button', { name: 'Close', exact: true }).click();
       await expectCount(inspector, 0, 'closed, so the rest of the page reads one gate');
+      await openedPart(page, gated);
 
       await answer(page, gate);
       const note = gate.getByRole('textbox', { name: `Note to ${gated}` });
@@ -118,7 +119,7 @@ export default {
       if (!approval.actor || approval.message !== words.join('\n\n'))
         throw new Refused(`the approval's words are the answers, in the package's words — it holds ${JSON.stringify(approval)}`);
       await expectVisible(
-        (await openFold(partOf(page, gated), 'detail')).locator(`section[aria-label="The approval of ${gated}"] [data-words]`, {
+        (await openFold(await openedPart(page, gated), 'detail')).locator(`section[aria-label="The approval of ${gated}"] [data-words]`, {
           hasText: `The person's answers to ${gated}'s questions:`,
         }),
         `the approval shows in ${gated}'s Detail, its words the answers`,
@@ -126,6 +127,7 @@ export default {
 
       dropStoredAsks(id);
       fed(id, gated, 'awaiting approval');
+      await openedPart(page, gated);
       await expectVisible(asked, `with the approval taken back, ${gated} asks its questions again`);
       await answer(page, gate);
       await gate.getByRole('textbox', { name: `What to change, sent back to ${gated}` }).fill(ASKING.objection);

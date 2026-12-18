@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { LEDGER, openFold, partOf, photograph, themeOf } from '../board.ts';
+import { openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -10,7 +10,7 @@ const { target, exhausted } = LOOPING;
 
 /** Refuses unless what `target`'s part draws is its first try's, and `exhausted`'s is still its current try's. */
 async function onTryOne(page: Page, when: string) {
-  const part = partOf(page.locator(LEDGER), target);
+  const part = await openedPart(page, target);
   const picker = part.locator(`[data-try-picker="${target}"]`);
   await expectVisible(picker.locator('[data-try="1"][data-selected]'), `${when}: try 1 is the one picked`);
   await expectVisible(
@@ -21,7 +21,7 @@ async function onTryOne(page: Page, when: string) {
   const detail = await openFold(part, 'detail');
   await expectVisible(detail.locator('[data-shown-try="1"]'), `${when}: its Detail shows try 1`);
 
-  const other = partOf(page.locator(LEDGER), exhausted);
+  const other = await openedPart(page, exhausted);
   await expectVisible(
     other.locator(`[data-try-picker="${exhausted}"] [data-selected]`).getByText('(current)', { exact: false }),
     `${when}: ${exhausted} stays on its current try`,
@@ -42,7 +42,7 @@ export default {
   name: 'try-address',
   route: `/runs/${LOOPING.id}`,
   expect: async (page) => {
-    const part = partOf(page.locator(LEDGER), target);
+    const part = await openedPart(page, target);
     const picker = part.locator(`[data-try-picker="${target}"]`);
     await expectVisible(picker.locator('[data-try][data-selected]').getByText('(current)', { exact: false }), 'the current try is picked');
     await picker.locator('[data-try="1"]').click();

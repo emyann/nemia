@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
-import { LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
+import { openDebug, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectInView, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -26,13 +26,15 @@ export default {
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
     const seeded = taskJournalOf(store!, taskId);
-    const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SAYING.step), taskId);
-    await expectVisible(lifecycle.locator('[data-state="working"][data-lit]'), 'draft’s session is at work: working lit');
     const was = page.viewportSize();
+    await page.setViewportSize(PHONE);
+    const { panel, lifecycle } = await openDebug(await openedPart(page, SAYING.step), taskId);
+    await expectVisible(lifecycle.locator('[data-state="working"][data-lit]'), 'draft’s session is at work: working lit');
     try {
-      await page.setViewportSize(PHONE);
       await panel.getByRole('button', { name: 'Full width' }).click();
-      const sheet = page.getByRole('dialog');
+      const sheet = page
+        .getByRole('dialog')
+        .filter({ has: page.getByRole('heading', { name: "The task's path through the runtime's lifecycle" }) });
       await expectVisible(
         sheet.getByRole('heading', { name: "The task's path through the runtime's lifecycle" }),
         'Full width opens a sheet',
@@ -74,14 +76,25 @@ export default {
       await photograph(sheet, path.join(OUT, `debug-wide-polled-stopping-${await themeOf(page)}.png`));
     } finally {
       taskJournalWritten(store!, taskId, seeded);
-      if (was) await page.setViewportSize(was);
     }
     await expectVisible(
-      page.getByRole('dialog').locator('[data-machine="lifecycle"] [data-state="working"][data-lit]'),
+      page
+        .getByRole('dialog')
+        .filter({ has: page.getByRole('heading', { name: "The task's path through the runtime's lifecycle" }) })
+        .locator('[data-machine="lifecycle"] [data-state="working"][data-lit]'),
       'with the journal put back, working is lit again in the sheet',
       POLLED_MS,
     );
-    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-    await expectCount(page.getByRole('dialog'), 0, 'the sheet closed');
+    await page
+      .getByRole('dialog')
+      .filter({ has: page.getByRole('heading', { name: "The task's path through the runtime's lifecycle" }) })
+      .getByRole('button', { name: 'Close' })
+      .click();
+    await expectCount(
+      page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: "The task's path through the runtime's lifecycle" }) }),
+      0,
+      'the sheet closed',
+    );
+    if (was) await page.setViewportSize(was);
   },
 } satisfies PageSpec;

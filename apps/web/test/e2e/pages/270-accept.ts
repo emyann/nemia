@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -26,14 +26,14 @@ export default {
       );
     const seededRecord = storedRecordText(id);
     const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
-    const row = partOf(page, step).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
+    const row = (await openedPart(page, step)).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
     const form = row.locator(`form[aria-label="Approve ${step} as it stands"]`);
     const reason = form.getByRole('textbox', { name: `Why ${step} is good enough` });
     const press = form.getByRole('button', { name: 'Approve as it stands', exact: true });
     const copied = decide.locator('[data-command="approve"]');
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
     const chip = graph.locator(`.react-flow__node[data-id="${step}"] [data-state="exhausted"]`);
-    const section = partOf(page, step);
+    const section = await openedPart(page, step);
     const waiting = page.locator(`section[aria-label="Asks of you"] li[data-step="${step}"]`);
 
     await expectVisible(

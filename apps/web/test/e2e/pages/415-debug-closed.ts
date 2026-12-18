@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
+import { fed, openDebug, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -23,7 +23,7 @@ export default {
     const first = `${id}-${step}`;
     const review = `${first}-closed`;
     const seeded = storedRecordText(id);
-    const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SESSION.step), first);
+    const { panel, lifecycle } = await openDebug(await openedPart(page, SESSION.step), first);
     await expectVisible(lifecycle.locator('[data-state="completed"][data-lit]'), `${step}'s task settled: completed lit`);
     await idle(page);
     const close = lifecycle.locator('[data-route="input-required->ending"]');

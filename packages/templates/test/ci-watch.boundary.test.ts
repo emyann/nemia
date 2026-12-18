@@ -29,8 +29,9 @@ const BRANCH = 'wf/r-1/run';
 const [MERGE, FIRST, SECOND, HEAD_TREE, MERGE_TREE] = ['a', 'b', 'c', 'd', 'e'].map((c) => c.repeat(40));
 
 /**
- * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
- * `refresh` exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, both recorded as asked; any other call is a condition written.
+ * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the step asked (`NEMIA_MERGES` of them moved behind by a merge,
+ * then `NEMIA_RETRIES` by `retries:`), `check-output` a line matched on each try `NEMIA_ASKED_TRIES` names (comma-separated), `refresh`
+ * exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, each recorded as asked; any other call is a condition written.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
@@ -40,8 +41,13 @@ if (argv[0] === 'get') {
 } else if (argv[0] === 'step') {
   fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
   const merges = Number(process.env.NEMIA_MERGES || 0);
-  const tries = Array.from({ length: merges }, (_, i) => ({ try: i + 1, cause: 'merge', current: false }));
-  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + 1, cause: null, current: true }] }));
+  const retries = Number(process.env.NEMIA_RETRIES || 0);
+  const tries = Array.from({ length: merges + retries }, (_, i) => ({ try: i + 1, cause: i < merges ? 'merge' : 'retries', current: false }));
+  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + retries + 1, cause: null, current: true }] }));
+} else if (argv[0] === 'check-output') {
+  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
+  const n = argv[argv.indexOf('--try') + 1];
+  if ((process.env.NEMIA_ASKED_TRIES || '').split(',').includes(n)) process.stdout.write('3:' + argv[argv.indexOf('--match') + 1] + ' on its next try\\n');
 } else if (argv[0] === 'refresh') {
   fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
   if (process.env.NEMIA_REFRESH_REFUSED) {
@@ -505,18 +511,21 @@ test('a conflict only in derived files is refreshed with no session: the base me
   assert.ok(r.written[0]?.message.includes(pushed.slice(0, 12)), 'names the head CI will judge');
 });
 
-test('REFUSED: a conflict outside the derived files writes False, pushes nothing and leaves the worktree clean on its tip', () => {
+test('REFUSED: a conflict outside the derived files goes back to the step’s own session: False for a retry, merge 1 of 2, nothing pushed, the worktree clean on its tip', () => {
   const w = world('other');
   const run = w.runs['r-1'];
   const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status, x.unblock]),
-    [['ci', 'False', 'retry']],
+    r.written.map((x) => [x.step, x.name, x.status, x.unblock, x.reason]),
+    [['implement', 'ci', 'False', 'retry', 'RefreshRefused']],
     'the step merges its base itself on its next try',
   );
   assert.ok(r.written[0]?.message.includes('git merge main-worktree/HEAD'), 'says the merge to type');
+  assert.ok(r.written[0]?.message.includes('other.txt'), r.written[0]?.message);
+  assert.ok(r.written[0]?.message.includes('merge 1 of 2'), r.written[0]?.message);
+  assert.deepEqual(r.asked, [['step', 'r-1', 'implement', '--json']], 'no merge is asked through the landing: the session merges');
   assert.equal(remoteTip(w), run.tip);
   assert.equal(gitIn(run.run, 'rev-parse', 'HEAD').trim(), run.tip);
   assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
@@ -654,6 +663,41 @@ test('a land step served the checkout waits on a person at its third unmerged re
   assert.deepEqual(
     refused.asked.map((a) => a[0]),
     ['step', 'refresh'],
+  );
+  assert.equal(remoteTip(w), run.tip);
+});
+
+test('an implement step counts the merges asked of it with the landing’s: a second is retried, a third waits on a person', () => {
+  const w = world('other');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const flags = ['--wait-on-ci', 'true', ...REFRESH];
+  const outputOf = (n: number) => ['check-output', 'r-1', 'implement', '--try', String(n), '--check', 'ci', '--match'];
+
+  const second = pass(runOf(implement(run.run)), conflicting, { NEMIA_RETRIES: '2', NEMIA_ASKED_TRIES: '2' }, flags);
+  assert.equal(second.code, 0, second.err);
+  assert.deepEqual(
+    second.written.map((x) => [x.step, x.status, x.unblock]),
+    [['implement', 'False', 'retry']],
+    'try 1 was retried for a red, not a merge: only try 2 counts',
+  );
+  assert.ok(second.written[0]?.message.includes('merge 2 of 2'), second.written[0]?.message);
+  assert.deepEqual(
+    second.asked.map((a) => a.slice(0, 8)),
+    [['step', 'r-1', 'implement', '--json'], outputOf(1), outputOf(2)],
+  );
+
+  const third = pass(runOf(implement(run.run)), conflicting, { NEMIA_MERGES: '1', NEMIA_RETRIES: '1', NEMIA_ASKED_TRIES: '2' }, flags);
+  assert.equal(third.code, 0, third.err);
+  assert.deepEqual(
+    third.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
+    [['implement', 'False', 'person', 'RefreshRefused']],
+    'one merge sent back by the landing and one asked here: the bound is spent',
+  );
+  assert.ok(third.written[0]?.message.includes('2 merges'), third.written[0]?.message);
+  assert.deepEqual(
+    third.asked.map((a) => a.slice(0, 8)),
+    [['step', 'r-1', 'implement', '--json'], outputOf(2)],
   );
   assert.equal(remoteTip(w), run.tip);
 });

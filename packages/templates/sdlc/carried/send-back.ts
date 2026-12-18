@@ -1,6 +1,9 @@
 /**
  * What `land.ts` and `ci-watch.ts` both do with a conflict at the landing that no refresh of derived files mends: send it back to the
- * work, once the run was not sent back too often, or leave it to a person. The decision is `land-write.ts`'s `sendBackWrite`, proved by
+ * work, once the run was not sent back too often, or leave it to a person. And what `ci-watch.ts` does with one on implement, a step
+ * with a session of its own (`retriedBack`): its next try asked to merge the base while fewer than `SEND_BACKS` merges were asked of
+ * it, the landing's send-backs among them, each such ask read back from what its check printed (`nemia check-output`). The decision is
+ * `land-write.ts`'s `sendBackWrite`, proved by
  * `contracts/land-write.contract.ts`; the rest is here, the one copy of the two reads and the write both programs make: the land step's
  * tries from `nemia step <run> <step> --json` (each moved behind by a merge of the base has the cause `merge`), and the merge itself,
  * `nemia refresh <run> --base`, which files the implementer again with the conflicting files named, and nothing else. The programs
@@ -39,12 +42,15 @@ export type Sent<R extends string> =
   | { status: 'Unknown'; message: string; reason: typeof SENT_BACK }
   | { status: 'False'; message: string; unblock: 'person'; reason: R };
 
+/** A try of a step as `nemia step <run> <step> --json` says it, as far as the programs read one. */
+type Tried = { try?: unknown; cause?: unknown; current?: unknown } | null;
+
 /**
- * How many times the run was sent back for a conflict at its landing: the tries of `step` moved behind by a merge of the base.
+ * The tries of `step`, earliest first, as `nemia step <run> <step> --json` says them; refuses where they cannot be read.
  * @param id The run.
- * @param step The land step.
+ * @param step The step whose tries are read.
  */
-function sentSoFar(id: string, step: string) {
+function triesOf(id: string, step: string) {
   const ran = run('nemia', ['step', id, step, '--json']);
   if (ran.status !== 0)
     throw new Refusal(`\`nemia step ${id} ${step} --json\` failed, so the merges asked of this run are unknown: ${ran.err}`);
@@ -57,7 +63,47 @@ function sentSoFar(id: string, step: string) {
   const tries = Array.isArray(said) ? said : ((said as { tries?: unknown } | null)?.tries ?? []);
   if (!Array.isArray(tries))
     throw new Refusal(`\`nemia step ${id} ${step} --json\` names no tries, so the merges asked of this run are unknown`);
-  return tries.filter((t) => (t as { cause?: unknown } | null)?.cause === 'merge').length;
+  return tries as Tried[];
+}
+
+/**
+ * How many times the run was sent back for a conflict at its landing: the tries of `step` moved behind by a merge of the base.
+ * @param id The run.
+ * @param step The land step.
+ */
+const sentSoFar = (id: string, step: string) => triesOf(id, step).filter((t) => t?.cause === 'merge').length;
+
+/** The words a `False` sent back to a step's own session for a merge of its base holds, which `askedSoFar` finds in its check's output. */
+const ASKED = 'the implementer is asked to merge the base';
+
+/**
+ * Whether the check `check` of the try `n` of `step` printed `ASKED`: the condition it waits on was written to ask a merge of the
+ * base, its message being what the check prints (`nemia check-output`).
+ * @param id The run.
+ * @param step The step whose try is read.
+ * @param n The try.
+ * @param check The check that waits on the condition.
+ */
+function askedOn(id: string, step: string, n: number, check: string) {
+  const args = ['check-output', id, step, '--try', String(n), '--check', check, '--match', ASKED];
+  const ran = run('nemia', args);
+  if (ran.status !== 0) throw new Refusal(`\`nemia ${args.join(' ')}\` failed, so the merges asked of this run are unknown: ${ran.err}`);
+  return ran.out.trim() !== '';
+}
+
+/**
+ * How many merges of the base were asked of the run's implementer, as a step with a session of its own counts them: its tries moved behind
+ * by a merge (each a send-back from the landing, `nemia refresh <run> --base`), and its earlier tries whose check `check` was written
+ * `False` asking it to merge the base itself (`ASKED`).
+ * @param id The run.
+ * @param step The step with a session, whose tries are counted.
+ * @param check The check of the step that waits on the condition written.
+ */
+function askedSoFar(id: string, step: string, check: string) {
+  const tries = triesOf(id, step);
+  const merges = tries.filter((t) => t?.cause === 'merge').length;
+  const earlier = tries.filter((t) => t?.current !== true && t?.cause !== 'merge' && typeof t?.try === 'number');
+  return merges + earlier.filter((t) => askedOn(id, step, t?.try as number, check)).length;
 }
 
 /**
@@ -91,4 +137,34 @@ export function sentBack<R extends string>(
     reason: SENT_BACK,
     message: `the work conflicts with the base${conflicts.length ? ` in ${conflicts.join(', ')}` : ''}: the implementer is asked to merge it (merge ${sent + 1} of ${SEND_BACKS}), and review reads the merge, before the landing tries again`,
   } satisfies Sent<R>;
+}
+
+/** What a conflict on a step with a session of its own comes to: its next try asked to merge the base, or a person's refusal. */
+export type Retried<R extends string> = { status: 'False'; message: string; unblock: 'retry' | 'person'; reason: R };
+
+/**
+ * A conflict with the base met on the try of `step`, a step with a session of its own (implement), sent back to that session or left to
+ * a person: `False` for a retry, its words naming the merge asked, while the step was asked fewer merges than `SEND_BACKS`, the
+ * landing's send-backs among them (`askedSoFar`; the landing's own count, `sentBack`, takes none of these asks); else `False` for a
+ * person, saying how many were asked.
+ * @param id The run.
+ * @param step The step, whose tries are counted.
+ * @param check The check of the step that waits on the condition written.
+ * @param refused The refusal as the program would write it: its words, with the merge to type, and its code.
+ */
+export function retriedBack<R extends string>(id: string, step: string, check: string, refused: { message: string; reason: R }) {
+  const sent = askedSoFar(id, step, check);
+  if (sendBackWrite({ conflict: true, sent }) === 'refuse')
+    return {
+      status: 'False' as const,
+      unblock: 'person' as const,
+      reason: refused.reason,
+      message: `${refused.message}\n${sent} merges of the base were asked of the implementer for this run already, the most: a person merges it, or asks one more, \`nemia retry ${id} ${step} --message "<the conflict>"\`.`,
+    } satisfies Retried<R>;
+  return {
+    status: 'False' as const,
+    unblock: 'retry' as const,
+    reason: refused.reason,
+    message: `${refused.message}\n${ASKED} on its next try (merge ${sent + 1} of ${SEND_BACKS}).`,
+  } satisfies Retried<R>;
 }

@@ -77,18 +77,19 @@ export const MERGED = runOfSteps(
     status: 'succeeded',
     cost: { usd: 23.1, measured: 2, unmeasured: 0, said: '$23.10' },
     wallMs: 1_620_000,
+    atWork: { ms: 1500000, since: null, endedAt: '2026-10-12T17:30:00.000Z' },
     clock: { wallMs: 1_620_000, sessionsMs: 1_200_000, checksMs: 300_000, personMs: 0, slotMs: 0, restMs: 120_000 },
   },
 );
 
 /** An intake that ended on its closeout: one step that made a thing, and nothing sent. */
-export const ENDS_ON_ITS_CLOSEOUT = runOfSteps([stepNamed('intake', CODES.done, 'Iris', 'intent')], {}, { status: 'succeeded' });
+export const ENDS_ON_ITS_CLOSEOUT = runOfSteps([stepNamed('intake', CODES.done, 'Iris', 'intent')], {}, { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } });
 
 /** A run at its gate, waiting on you: its one step asks to be approved. */
-export const WAITS_ON_YOU = runOf(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true));
+export const WAITS_ON_YOU = { ...runOf(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true)), atWork: { ms: 240000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } } satisfies RunDetail;
 
 /** A run whose one step failed. */
-export const FAILED = runOfSteps([stepNamed('implement', CODES.failed, 'Grace', null)], {}, { status: 'failed', phase: 'failed', reason: 'Failed' });
+export const FAILED = runOfSteps([stepNamed('implement', CODES.failed, 'Grace', null)], {}, { status: 'failed', phase: 'failed', reason: 'Failed', atWork: { ms: 420000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } });
 
 /** A query client seeded with what `run`'s steps and the agents read, so the story asks the network for none. */
 export const clientFor = (run: RunDetail) =>

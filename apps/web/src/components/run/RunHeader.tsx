@@ -40,7 +40,7 @@ function Figures({ run }: { run: RunDetail }) {
         <StatTile
           hue="grey"
           label="Took"
-          value={clock.words}
+          value={clock.words.replace(/^took /, '')}
           breakdown={run.clock ? clockBreakdown(run.clock, clock.words, whenWords(new Date(run.createdAt), asOf)) : null}
         />
         {wait && (

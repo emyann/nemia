@@ -200,7 +200,7 @@ export function RunAtRest({ run }: { run: RunDetail }) {
                   <span className="font-mono">{s.name}</span>
                   <span className="text-on-surface-variant">{s.budget?.of ?? s.budget?.said}</span>
                 </Body>
-                <div>
+                <div className="flex">
                   <RuleBar value={s.spent?.usd ?? 0} axis={s.budget?.usd ?? 1} />
                 </div>
               </li>

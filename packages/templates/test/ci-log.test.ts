@@ -253,3 +253,21 @@ test('a contract printed where it ran and again in a closing section is given on
   assert.ok(!lines.some((line) => line.includes('sideOf')), lines.join('\n'));
   assert.equal(failures(report.slice(0, 3).join('\n')).tests, false, 'a report that proved all is no failure');
 });
+
+test('a contract whose laws all hold, marked ✓, fails the job where an obligation under it is not proved', () => {
+  const report = [
+    'apps/x.ts',
+    '  ✓ ratioOf  2 laws · obligations 1 counterexample  (40 ms)',
+    '    divisions:',
+    '      ✗ divisor not 0n: total (apps/x.ts:3:10)',
+    '        e.g. (0n)',
+    '##[error]Process completed with exit code 1.',
+  ];
+  const { lines, tests } = failures(report.join('\n'));
+  assert.equal(tests, true, lines.join('\n'));
+  for (const told of ['apps/x.ts', '✓ ratioOf', '✗ divisor not 0n'])
+    assert.ok(
+      lines.some((line) => line.includes(told)),
+      `${told}:\n${lines.join('\n')}`,
+    );
+});

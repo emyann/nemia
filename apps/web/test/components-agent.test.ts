@@ -424,7 +424,7 @@ test('a try not filed yet says so in place of its files', async () => {
   const { TryRun } = await import('../src/components/agent/TryAgent.tsx');
   const unfiled = tryDetail();
   (unfiled.steps[0] as { taskId: string | null }).taskId = null;
-  const html = await routedWith(createElement(TryRun, { id: 'r-t' }), readsOf(unfiled));
+  const html = await routedWith(createElement(TryRun, { id: 'r-t' }), readsOf(unfiled, []));
   assert.match(html, /Not filed yet/);
   assert.doesNotMatch(html, /data-try-files/);
 });

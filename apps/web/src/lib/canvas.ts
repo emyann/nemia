@@ -81,10 +81,10 @@ type CanvasEdge = {
  * What a step hands the step that consumes the handoff it produces: the giver and the taker, its label, the giver's name, which the
  * graph's edge, the giver's Gave and the taker's Got all say, and how many fields and files the giver's shown try gave.
  */
-export type Packet = { from: string; to: string; label: string; fields: number; files: number };
+export type Packet = { from: string; to: string; label: string; fields: number | null; files: number | null };
 
 /** A step as its packets read it: its name, the handoffs it consumes and the one it produces, and what its shown try gave. */
-type PacketStep = { name: string; consumes: readonly string[]; produces: string | null; fields: number; files: number };
+type PacketStep = { name: string; consumes: readonly string[]; produces: string | null; fields: number | null; files: number | null };
 
 /**
  * A packet's label: the name of the step that gave it.
@@ -103,6 +103,25 @@ export function packetsOf(steps: readonly PacketStep[]) {
       return giver ? [{ from: giver.name, to: taker.name, label: packetLabel(giver.name), fields: giver.fields, files: giver.files }] : [];
     }),
   );
+}
+
+/**
+ * The steps that hand the step `step` what it consumes: those whose declared output (`produces`) it takes, which its Got and the
+ * packets into it count from.
+ * @param run The run, its steps each with the handoffs it consumes and the one it produces.
+ * @param step The taker's name.
+ */
+export function giversOf(
+  run: {
+    readonly steps: ReadonlyArray<{
+      readonly name: string;
+      readonly spec?: { readonly consumes?: readonly string[]; readonly produces?: string | null } | null;
+    }>;
+  },
+  step: string,
+) {
+  const consumes = run.steps.find((s) => s.name === step)?.spec?.consumes ?? [];
+  return run.steps.filter((s) => s.name !== step && s.spec?.produces != null && consumes.includes(s.spec.produces)).map((s) => s.name);
 }
 
 /** A step as its edges read it: its state, the note the list words beside it, and whether its next round is due, as the api answers it. */

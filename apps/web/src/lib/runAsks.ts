@@ -8,7 +8,7 @@ import { askedOf, needNodeText, needOf } from './asks.ts';
 import { toDecideOf } from './factory.ts';
 import { gateNodeLine, gateOfStep } from './gate.ts';
 import type { RunDetail, StepView } from './runView.ts';
-import { asksOf } from './stepPart.ts';
+import { asksOf, waitsOnYou } from './stepPart.ts';
 import { stepState } from './status.ts';
 import { PERSON } from './words.ts';
 
@@ -62,10 +62,19 @@ export function askOf(run: RunDetail, step: StepView, asks: Asks) {
 }
 
 /**
+ * The steps whose closeout a line of the run's asks may read: those the run says wait on you, and those whose state waits on a person.
+ * @param run The run's detail, read alone.
+ */
+export const askingStepsOf = (run: RunDetail) =>
+  run.steps
+    .filter((step) => run.waitingOnYou.includes(step.name) || waitsOnYou(stepState(step, run.cancelledAt !== null, run.holding != null)))
+    .map((step) => step.name);
+
+/**
  * Every line the run asks, top to bottom: what there is to decide about its result (`toDecide`), linked to its step where it is a
  * step's approval; then each step whose part asks, in the run's order, but the step the first line names already, and each step whose
  * next try a person asked for, its note, until the tick files it. None on a run called off: nobody waits for an answer any more.
- * @param run The run's detail.
+ * @param run The run's detail, the steps `askingStepsOf` names opened (`useStepsRead`).
  */
 export function runAsksOf(run: RunDetail) {
   if (run.cancelledAt !== null) return [] satisfies RunAsk[];

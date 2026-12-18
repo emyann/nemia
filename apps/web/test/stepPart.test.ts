@@ -11,6 +11,7 @@ import {
   GOT_ORDER,
   PART_SLOTS,
   fileKey,
+  headOf,
   packetsOfView,
   slotsOf,
   stepFilesOf,
@@ -387,4 +388,26 @@ test("a wait node hands each condition's served reason and message to its head, 
     { name: 'turn', word: 'unknown', reason: 'Queued', message: 'position 3 of 5' },
     { name: 'ci', word: 'pending', reason: null, message: null },
   ]);
+});
+
+test('a step the run says alone is drawn from its current try: its place words need no tries read, and a packet from a giver not read carries no counts', () => {
+  const second = step({ ...coded('verified ✓'), tries: [], read: false, current: { ...step().current!, try: 2, round: 1 } });
+  const looping = step({
+    name: 'review',
+    ...coded('running (working)'),
+    tries: [],
+    read: false,
+    spec: { ...step().spec!, loop: 'implement', rounds: 3 },
+    current: { ...step().current!, try: 1, round: 1 },
+  });
+  const view = detail({ holding: null, steps: [second, looping] });
+  assert.equal(headOf({ run: view, step: 'implement', detail: view, now: NOW }).round, 'try 2 · round 1 of 3'.replace('try 2', '2 tries'));
+  assert.equal(headOf({ run: view, step: 'review', detail: view, now: NOW }).round, 'try 1 · round 1 of 3');
+  const giver = step({ name: 'design', read: false, spec: { ...step().spec!, produces: 'plan' } });
+  const taker = step({ name: 'build', spec: { ...step().spec!, consumes: ['plan'] } });
+  assert.deepEqual(
+    packetsOfView(detail({ steps: [giver, taker] })),
+    [{ from: 'design', to: 'build', label: 'design', fields: null, files: null }],
+    'a giver not read says its label alone',
+  );
 });

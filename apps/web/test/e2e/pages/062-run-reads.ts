@@ -10,11 +10,14 @@ import { store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '.
 const RUN = NEIGHBOUR.id;
 const MOVES = SAYING.step;
 const STILL = NEIGHBOUR.steps.filter((step) => step !== MOVES);
+/** The one step of the run that waits on a person, which its ask reads as it loads, and the givers of MOVES, read with it once opened. */
+const WAITING = 'sketch';
+const GIVERS = ['plan'];
 
 export default {
   /**
-   * What the run's page reads, and when: on its load the run object, its lines, its timeline and every step's tries and told; on
-   * a feed event about one
+   * What the run's page reads, and when: on its load the run object, its lines and its timeline, and no step it has not opened (the
+   * step that waits on you apart); pressing a step's row reads that step and its givers; on a feed event about one
    * step, the object again and, its stamp having moved, the timeline and that step's tries and told — nothing of the steps that did not
    * move — and the lines never again. NEIGHBOUR's draft, whose session runs, is settled by hand as the runtime journals it, and
    * said on the feed; the
@@ -41,12 +44,33 @@ export default {
     page.on('request', heard);
     try {
       await page.reload({ waitUntil: 'load' });
-      await expectVisible(page.locator(`article#step-${MOVES}`), `the run's page draws ${MOVES}'s part in its ledger`);
+      await expectVisible(page.locator(`#step-${MOVES}`), `the run's page draws ${MOVES}'s row in its ledger`);
       await idle(page);
       const loaded = [...asked];
-      for (const read of [object, lines, timeline, ...NEIGHBOUR.steps.flatMap((step) => [sub(step, 'tries'), sub(step, 'told')])]) {
+      for (const read of [object, lines, timeline]) {
         if (!loaded.includes(read)) throw new Refused(`the page reads ${read} as it loads — it read ${loaded.join(', ')}`);
       }
+      const unopened = NEIGHBOUR.steps.filter((step) => step !== WAITING).flatMap((step) => [sub(step, 'tries'), sub(step, 'told')]);
+      const early = loaded.filter((read) => unopened.includes(read));
+      if (early.length) throw new Refused(`the page reads no step it has not opened as it loads — it read ${early.join(', ')}`);
+
+      const beforePress = asked.length;
+      await page.locator(`#step-${MOVES}`).click();
+      await expectNone(async () => {
+        if (!page.url().includes(`bar=step`) || !decodeURIComponent(page.url()).includes(`step:${RUN}/${MOVES}`))
+          return `pressing ${MOVES}'s row puts its bar in the address — it is ${page.url()}`;
+        const pressed = asked.slice(beforePress);
+        return pressed.includes(sub(MOVES, 'tries')) && pressed.includes(sub(MOVES, 'told'))
+          ? null
+          : `opening ${MOVES} reads its tries and told — it read ${pressed.join(', ') || 'nothing'}`;
+      }, 'a step opened is read');
+      await idle(page);
+      const opened = asked.slice(beforePress).filter((read) => read.includes('/steps/'));
+      const strays = opened.filter(
+        (read) =>
+          !read.startsWith(`/api/runs/${RUN}/steps/${MOVES}#`) && !GIVERS.some((s) => read.startsWith(`/api/runs/${RUN}/steps/${s}#`)),
+      );
+      if (strays.length) throw new Refused(`opening ${MOVES} reads that step and its givers alone — it also read ${strays.join(', ')}`);
 
       const from = asked.length;
       const end = new Date().toISOString();

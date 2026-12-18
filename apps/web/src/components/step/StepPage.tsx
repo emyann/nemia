@@ -10,7 +10,9 @@ import { RunGone } from '@/components/run/RunGone';
 import { agentsQuery } from '@/lib/api/agents';
 import { readGone } from '@/lib/api/gone';
 import { type Said } from '@/lib/api/asks';
-import { runsNoSession, useRunView, type RunDetail, type StepView } from '@/lib/runView';
+import { runsNoSession, useRunView, useStepsRead, type RunDetail, type StepView } from '@/lib/runView';
+import { giversOf } from '@/lib/canvas';
+import { Reading, ReadingLines } from '@/components/look';
 import { titleOf } from '@/lib/factory';
 import { mergeSaid, sayable } from '@/lib/say';
 import { waitsAtGate, stepState } from '@/lib/status';
@@ -45,7 +47,9 @@ export function StepPage({ runId, name, gone }: { runId: string; name: string; g
  * conversation never stands in for another's while that one is read.
  */
 function SessionRead({ runId, name }: { runId: string; name: string }) {
-  const { view: run, error } = useRunView(runId);
+  const { view: plain, error } = useRunView(runId);
+  const read = useStepsRead(runId, plain, [name, ...giversOf(plain, name)]);
+  const run = read.view ?? plain;
   if (readGone(error)) {
     return (
       <div className="space-y-3 p-4">
@@ -65,6 +69,15 @@ function SessionRead({ runId, name }: { runId: string; name: string }) {
       </div>
     );
   }
+  if (!step.read)
+    return (
+      <div className="space-y-3 p-4">
+        <RunTrail runId={run.id} name={titleOf(run)} step={name} />
+        <Reading label="Reading the step…" className="flex flex-col gap-4">
+          <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
+        </Reading>
+      </div>
+    );
   return <Session key={`${run.id}/${step.name}`} run={run} step={step} />;
 }
 

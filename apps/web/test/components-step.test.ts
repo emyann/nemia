@@ -2019,6 +2019,15 @@ test("a step's detail says what every try cost of its cap — `spent`, red once 
   );
   const twice = {
     ...step,
+    current: {
+      try: 2,
+      round: 1,
+      phase: step.phase,
+      reason: step.reason,
+      outcome: 'done' as const,
+      summary: null,
+      verdict: null,
+    },
     tries: [
       { ...step.tries[0], current: false },
       { ...step.tries[0], try: 2 },

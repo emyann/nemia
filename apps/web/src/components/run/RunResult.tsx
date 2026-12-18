@@ -8,14 +8,14 @@ import { stepAnchor } from '@/lib/asks';
 import { ink, type Hue } from '@/lib/meaning';
 import { resultOf, resultStepsOf, runEndOf } from '@/lib/runResult';
 import { routedOf } from '@/lib/routing';
-import type { RunDetail, StepView } from '@/lib/runView';
+import { useStepsRead, type RunDetail, type StepView } from '@/lib/runView';
 import { stepPartOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { ENDED, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { runObjectQuery } from '@/lib/api/run';
-import { TextLink } from '../look';
+import { Reading, ReadingLines, TextLink } from '../look';
 import { Markdown } from '../markdown/Markdown';
 import { PartGave } from '../step/part/PartGave';
 import { CardsDone } from './CardsDone';
@@ -128,6 +128,24 @@ function Gave({ run, step, now }: { run: RunDetail; step: string; now: Date }) {
   );
 }
 
+/** What the final steps `steps` gave, each in turn, read now that the box draws them: `Reading` until they are. */
+function Gaves({ run, steps, now }: { run: RunDetail; steps: readonly string[]; now: Date }) {
+  const { view } = useStepsRead(run.id, run, steps);
+  if (!view)
+    return (
+      <Reading label="Reading what it gave…">
+        <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
+      </Reading>
+    );
+  return (
+    <div className="space-y-4">
+      {steps.map((step) => (
+        <Gave key={step} run={view} step={step} now={now} />
+      ))}
+    </div>
+  );
+}
+
 /** Whether every final step the run will run is done, and there is one: what the box says of a run that ended with nothing given. */
 const finished = (steps: ReturnType<typeof resultStepsOf>) => {
   const owed = steps.filter((s) => s.final && s.stands !== 'skipped');
@@ -139,14 +157,7 @@ function Result({ run }: { run: RunDetail }) {
   const now = new Date(useNow(30_000));
   const steps = resultStepsOf(run);
   const result = resultOf(steps);
-  if (result.kind === 'gave')
-    return (
-      <div className="space-y-4">
-        {result.steps.map((step) => (
-          <Gave key={step} run={run} step={step} now={now} />
-        ))}
-      </div>
-    );
+  if (result.kind === 'gave') return <Gaves run={run} steps={result.steps} now={now} />;
   const end = runEndOf(run);
   if (end !== null && result.why !== 'failed')
     return (

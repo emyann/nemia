@@ -150,7 +150,7 @@ function hueOf(state: StepState) {
 }
 
 /** Whether a state waits on a person: its drawing's meaning is `yours`. */
-const waitsOnYou = (state: StepState) => meaningOf(stateDrawn[state].hue) === 'yours';
+export const waitsOnYou = (state: StepState) => meaningOf(stateDrawn[state].hue) === 'yours';
 
 /** How many rounds the step's loop may run: its own `rounds:`, or that of the step whose loop runs it again; null outside a loop. */
 function roundsOf(step: StepView, steps: readonly StepView[]) {
@@ -163,9 +163,9 @@ function roundsOf(step: StepView, steps: readonly StepView[]) {
  */
 function placeOf(step: StepView, steps: readonly StepView[], kind: StepKind) {
   const rounds = roundsOf(step, steps);
-  const current = step.tries.at(-1);
+  const current = step.current;
   if (!current) return rounds === null ? 'not started' : `up to ${rounds} rounds`;
-  const tries = kind === 'done' && step.tries.length > 1 ? `${step.tries.length} tries` : `try ${current.try}`;
+  const tries = kind === 'done' && current.try > 1 ? `${current.try} tries` : `try ${current.try}`;
   return rounds === null ? tries : `${tries} · round ${current.round} of ${rounds}`;
 }
 
@@ -185,7 +185,7 @@ const untimed = (label: string, ink: CardTime['ink']) => ({ label, value: '—',
 
 /** How long its last session ran, said under an ended step's instant. */
 const ranNote = (step: StepView, ranMs: number | null) =>
-  ranMs === null ? '' : `${step.tries.length > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
+  ranMs === null ? '' : `${(step.current?.try ?? 0) > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
 
 /**
  * The time box of each kind: at work for how long and since when, waiting since its session ended, done or failed at its end and how long
@@ -382,7 +382,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
   const codes = row ?? UNLISTED;
   const state = stepState(codes, run.cancelledAt !== null, run.holding != null);
   const own = detail?.steps.find((s) => s.name === step);
-  const kind = kindOf(codes.phase, state, Boolean(own?.tries.some((t) => t.taskId !== null)));
+  const kind = kindOf(codes.phase, state, own !== undefined && (own.taskId !== null || (own.current?.try ?? 0) > 1));
   const word = stateWordsOf(state, codes.on, run.holding != null).rail;
   const waits = waitsOf(row, own);
   return {
@@ -662,13 +662,16 @@ export type StepPartModel = {
   detail: PartDetail | None;
 };
 
-/** A step as its packets count it: what it consumes and produces, and what its shown try gave (its output's fields and its files). */
+/**
+ * A step as its packets count it: what it consumes and produces, and what its shown try gave (its output's fields and its files), null
+ * where it was not read.
+ */
 const packetStepOf = (step: StepView) => ({
   name: step.name,
   consumes: step.spec?.consumes ?? [],
   produces: step.spec?.produces ?? null,
-  fields: Object.keys(step.closeout?.output ?? {}).length,
-  files: step.closeout?.artifacts.length ?? 0,
+  fields: step.read ? Object.keys(step.closeout?.output ?? {}).length : null,
+  files: step.read ? (step.closeout?.artifacts.length ?? 0) : null,
 });
 
 /**

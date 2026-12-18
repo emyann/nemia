@@ -25,6 +25,7 @@ import {
   readLayout,
   saveLayout,
   type EdgeStep,
+  giversOf,
 } from '../src/lib/canvas.ts';
 import type { GraphEdge, RunGraph } from '../src/lib/api/graph.ts';
 import type { StepState } from '../src/lib/status.ts';
@@ -460,4 +461,17 @@ test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the
   assert.equal(edges.find((e) => e.id === 'design->implement')?.packet?.label, 'design');
   assert.equal(edges.find((e) => e.id === 'implement->review')?.packet, undefined);
   assert.equal(edges.find((e) => e.kind === 'loop')?.packet, undefined);
+});
+
+test('giversOf names the steps whose declared output a step consumes, and no other', () => {
+  const steps = [
+    { name: 'design', spec: { consumes: [], produces: 'plan' } },
+    { name: 'lint', spec: { consumes: [], produces: null } },
+    { name: 'build', spec: { consumes: ['plan'], produces: 'code' } },
+    { name: 'ship', spec: { consumes: ['code', 'plan'], produces: null } },
+  ];
+  assert.deepEqual(giversOf({ steps }, 'build'), ['design']);
+  assert.deepEqual(giversOf({ steps }, 'ship'), ['design', 'build']);
+  assert.deepEqual(giversOf({ steps }, 'design'), []);
+  assert.deepEqual(giversOf({ steps }, 'missing'), []);
 });

@@ -9,7 +9,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 
 import type { RunLines } from '../src/lib/api/run.ts';
-import { runDetailOf, runsNoSession } from '../src/lib/runView.ts';
+import { runDetailOf, stepViewOf, runsNoSession } from '../src/lib/runView.ts';
 import { stepStamp } from '../src/lib/lifecyclePath.ts';
 
 /** The time of no task yet, as a run's timeline totals it. */
@@ -238,21 +238,32 @@ const clock = () => ({
 
 const told: RunObject.StepTold = { body: 'Implement it.', told: 'the whole brief', layers: null, taskParts: null };
 
-/** The detail of the sample run: the first step's two tries, the current one last, and what it was told; the second step's none. */
-const view = () =>
-  runDetailOf(
-    object(),
-    lines(),
-    { implement: [tried(1, false, 'the first try'), tried(2, true, 'the current try')], review: [] },
-    { implement: told, review: null },
-    clock(),
-  );
+/** The detail of the sample run as the run says it alone: no step's tries or what it was told read. */
+const view = () => runDetailOf(object(), lines(), clock());
 
-describe('runDetailOf: the run object, its sub-resources and its lines, as the run page reads them', () => {
-  test("a step's closeout is the closeout of its current try, not of the first", () => {
+/** The sample run's first step opened: its two tries, the current one last, and what it was told; `asked` the try the address names. */
+const opened = (asked: number | null = null) =>
+  stepViewOf(view().steps[0], [tried(1, false, 'the first try'), tried(2, true, 'the current try')], told, asked);
+
+describe('runDetailOf: the run object, its lines and its timeline, as the run page reads them', () => {
+  test('a step the run says alone has read nothing: no tries, no closeout, no brief, and shows its current try', () => {
     const [implement] = view().steps;
+    assert.equal(implement?.read, false);
+    assert.deepEqual(implement?.tries, []);
+    assert.equal(implement?.closeout, null);
+    assert.equal(implement?.body, null);
+    assert.equal(implement?.shown, implement?.current?.try ?? null);
+  });
+  test("an opened step's closeout is the closeout of its current try, not of the first", () => {
+    const implement = opened();
     assert.equal(implement?.closeout?.summary, 'the current try');
     assert.equal(implement?.tries.length, 2, 'every try is kept, the current one last');
+  });
+  test('an opened step shows the try the address names where it has that try, else its current one', () => {
+    assert.equal(opened(1).closeout?.summary, 'the first try');
+    assert.equal(opened(1).shown, 1);
+    assert.equal(opened(9).shown, 2, 'a try the step has not shows the current one');
+    assert.equal(opened(null).shown, 2);
   });
   test("a step's spec is the frozen step of its name, with its fence; null for a name not frozen", () => {
     const [implement, review] = view().steps;
@@ -261,13 +272,7 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
     assert.equal(implement?.spec?.fence, 'acceptEdits');
     assert.equal(implement?.filed?.fence, 'bypassPermissions', 'and so is the fence it was filed with');
     const unfrozen = object();
-    const ran = runDetailOf(
-      { ...unfrozen, spec: { ...unfrozen.spec, steps: [frozen('implement', [])] } },
-      lines(),
-      { implement: [], review: [] },
-      { implement: told, review: null },
-      clock(),
-    );
+    const ran = runDetailOf({ ...unfrozen, spec: { ...unfrozen.spec, steps: [frozen('implement', [])] } }, lines(), clock());
     assert.equal(ran.steps[1]?.spec, null, 'a step the run froze none of has no spec');
   });
   test("a step's lines and the run's are the api's lines, never composed on the board", () => {
@@ -287,8 +292,9 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
   test('the graph holds no `consumes` edge: the page draws what a step waits on and its loops', () => {
     assert.deepEqual(view().graph.edges, [{ from: 'implement', to: 'review', kind: 'after' }]);
   });
-  test('what a step was told is read off its told, and a step with none read is told nothing, without a throw', () => {
-    const [implement, review] = view().steps;
+  test('what a step was told is read off its told once it is opened, and a step not opened is told nothing, without a throw', () => {
+    const implement = opened();
+    const review = view().steps[1];
     assert.equal(implement?.body, 'Implement it.');
     assert.equal(implement?.told, 'the whole brief');
     assert.equal(review?.told, null);
@@ -303,8 +309,6 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
     const from = runDetailOf(
       { ...card, spec: { ...card.spec, from: { inbox: 'c-1' } } },
       { ...lines(), fromNote: 'from inbox card c-1' },
-      {},
-      {},
       clock(),
     );
     assert.equal(from.fromNote, 'from inbox card c-1');

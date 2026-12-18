@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { decisionQuery } from '../../lib/api/decision.ts';
-import type { RunDetail, StepView } from '../../lib/runView';
+import { useStepsRead, type RunDetail, type StepView } from '../../lib/runView';
+import { Reading, ReadingLines } from '../look';
 import { askedIn, needOf, stepAnchor } from '../../lib/asks';
 import { decidableRun, decisionStamp, isDecidable } from '../../lib/decide';
 import { OPENS } from '../../lib/words';
@@ -54,7 +55,12 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
   const next = run.graph.edges.filter((e) => (e.kind === 'after' || e.kind === 'route') && e.from === step.name).map((e) => e.to);
   const brief = gateBrief(gate, next);
   const { data } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: decidableRun(run) });
-  const facts = gateFacts(run, isDecidable(data) ? data : null);
+  const looping = useStepsRead(
+    run.id,
+    run,
+    run.steps.filter((s) => s.spec?.loop).map((s) => s.name),
+  );
+  const facts = looping.view ? gateFacts(looping.view, isDecidable(data) ? data : null) : null;
 
   return (
     <section
@@ -79,7 +85,13 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
           {brief.sendingBack}
         </p>
       )}
-      <FactList runId={run.id} facts={facts} label="Facts" className="border-t border-outline-variant pt-2" />
+      {facts ? (
+        <FactList runId={run.id} facts={facts} label="Facts" className="border-t border-outline-variant pt-2" />
+      ) : (
+        <Reading label="Reading the facts…">
+          <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
+        </Reading>
+      )}
       <StepPolicy layers={step.layers} />
       <div className="border-t border-outline-variant pt-3">
         <Gate

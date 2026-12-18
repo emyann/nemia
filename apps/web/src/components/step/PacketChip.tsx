@@ -10,12 +10,14 @@ import { Body, Button } from '@/components/ui/ds';
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
- * A packet in words: `plan · 2 fields · 1 file`.
+ * A packet in words: `plan · 2 fields · 1 file`, or `plan` alone where its giver was not read, so its counts are not known.
  *
  * @param packet the packet, read for its label and its counts
  */
 export const packetWords = (packet: Pick<Packet, 'label' | 'fields' | 'files'>) =>
-  `${packet.label} · ${plural(packet.fields, 'field')} · ${plural(packet.files, 'file')}`;
+  packet.fields === null || packet.files === null
+    ? packet.label
+    : `${packet.label} · ${plural(packet.fields, 'field')} · ${plural(packet.files, 'file')}`;
 
 /**
  * The packet `packet` on the graph's edge, at `x`, `y` on the canvas: a button that moves the page to the giver's part (`#step-<giver>`),

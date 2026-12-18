@@ -9,12 +9,12 @@ import { useQuery } from '@tanstack/react-query';
 import { decisionQuery } from '@/lib/api/decision';
 import { decidableRun, decisionStamp, isDecidable } from '@/lib/decide';
 import { container } from '@/lib/meaning';
-import { runAsksOf, type RunAsk } from '@/lib/runAsks';
-import type { RunDetail } from '@/lib/runView';
+import { askingStepsOf, runAsksOf, type RunAsk } from '@/lib/runAsks';
+import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { setTry } from '@/lib/tryAddress';
 import { Body, Label, Pressable } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { TextLink } from '../look';
+import { Reading, ReadingLines, TextLink } from '../look';
 import { Decide } from '../gate/Decide';
 import { Fold } from '../step/part/Fold';
 import { RunWait } from './RunWait';
@@ -75,13 +75,20 @@ function AskLine({ run, ask, onStep }: { run: string; ask: RunAsk; onStep?: (ste
  * waits on nobody, is in nobody's hand and has nothing to decide.
  */
 export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep?: (step: string) => void }) {
-  const asks = runAsksOf(run);
+  const read = useStepsRead(run.id, run, askingStepsOf(run));
+  const opened = read.view ?? run;
+  const asks = read.view ? runAsksOf(read.view) : [];
   const decidable = !onStep && decidableRun(run);
   const { data } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: decidable && !asks.length });
   const decide = decidable && (asks.length > 0 || isDecidable(data));
-  if (!asks.length && !run.waiting && !run.holding && !run.assignee && !decide) return null;
+  if (read.view && !asks.length && !run.waiting && !run.holding && !run.assignee && !decide) return null;
   return (
     <div data-asks={asks.length} className="space-y-2">
+      {!read.view && (
+        <Reading label="Reading what it asks of you…">
+          <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
+        </Reading>
+      )}
       {asks.length > 0 && (
         <Body size="medium" component="div" className="contents">
           <section aria-label="Asks of you" className={cn('space-y-1.5 px-3 py-2', container.yours)}>
@@ -98,7 +105,7 @@ export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep?: (step: str
       )}
       {decide && (
         <Fold name="decide" title="What there is to decide, and the commands">
-          <Decide run={run} />
+          <Decide run={opened} />
         </Fold>
       )}
       {run.waiting && <RunWait label="Waiting on runs" wait={run.waiting} />}

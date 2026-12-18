@@ -157,6 +157,7 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
     const card = cardOf('review', STATUSES, [
       quiet('review', 'waiting', {
         tries: [],
+        taskId: null,
         timeline: [],
         attempts: { count: 0, latest: null },
         spent: null,

@@ -168,6 +168,18 @@ export const stepOf = (codes: Codes, tries: StepTry[], gated = false) => ({
   spent: null,
   budget: null,
   raise: null,
+  read: true,
+  current: tries.at(-1)
+    ? {
+        try: tries.at(-1)!.try,
+        round: tries.at(-1)!.round,
+        phase: codes.phase,
+        reason: codes.reason,
+        outcome: tries.at(-1)!.closeout?.outcome ?? null,
+        summary: tries.at(-1)!.closeout?.summary.split('\n')[0]?.slice(0, 120) ?? null,
+        verdict: codes.verdict,
+      }
+    : null,
   tries,
   shown: tries.at(-1)?.try ?? null,
   timeline: [],

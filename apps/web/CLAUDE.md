@@ -475,7 +475,12 @@ here.
   A run's step sub-resources (its tries and told, `lib/api/run.ts`) are keyed by `stepStamp` (`lib/lifecyclePath.ts`) and never named by
   a step's event on the feed; a run's event, a removal and a write (`runsMoved` given the run) read every stamp of them by prefix.
   A run is drawn from its view (`lib/runView.ts`): `useRunView` on a route whose loader read it (`loadRun`), `useRunRead` where none
-  did (a bar, a preview, a try), undefined until the object, the lines and every step's reads are in, so it is drawn whole.
+  did (a bar, a preview, a try), undefined until the object, the lines and the timeline are in: three reads, whatever the number of steps.
+  Its steps are closed rows (`StepView.read` false: no tries, no closeout, no brief; `current` says its try, round and one-line sign-off).
+  A step's tries and told are read only by `useStepsRead(run, view, names)` for the steps a surface names (the asks' waiting steps, a
+  gate's loops, the result's final steps) and `useStepView` for a step opened (it and its givers, `giversOf`): the view they return is
+  undefined until those reads are in, so the surface draws the look's `Reading` meanwhile. A packet's counts are null for a giver not read.
+  A step's pictures load lazily (`loading="lazy"`).
 - `refetchInterval` is read again only when the query changes: `useFeed` reads the active polled queries once whenever the feed's stream
   goes down or opens again after a drop (`pace` in `lib/feed.ts`), never on the first open: the page's first reads were just made.
 - An `EventSource` is closed on the `error` fired as the response ends, or after a grace (`follow`), never on the last event.

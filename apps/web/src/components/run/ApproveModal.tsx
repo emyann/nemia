@@ -5,7 +5,7 @@ import { IconButton, ModalDialog, Title } from '@/components/ui/ds';
 import { CutFrame, CutPress, type FrameHue } from '@/components/look';
 import { agentsQuery } from '@/lib/api/agents';
 import { CUT_MODAL } from '@/lib/classes';
-import { useRunRead } from '@/lib/runView';
+import { useStepView } from '@/lib/runView';
 import { WAIT_ACTIONS } from '@/lib/words';
 import type { WaitAction as Action } from '../../../contracts/wait-action.contract.ts';
 import { Answered } from '../gate/Ask';
@@ -34,12 +34,13 @@ function Framed({ hue, said, onClose, children }: { hue: FrameHue; said: string;
 }
 
 /**
- * The run `run` read once the modal opens, and the agents: the step's part at M, which holds the gate's own approve and send back, or
+ * The step `step` of the run `run` read once the modal opens (it and the steps that hand it what it got, no other), and the agents:
+ * the step's part at M, which holds the gate's own approve and send back, or
  * the step's questions and its answer, as the run's page offers them, its body drawn in the modal's one frame, in the step's hue, under
  * the title `said` and its close.
  */
 function Opened({ run, step, said, onClose }: { run: string; step: string; said: string; onClose: () => void }) {
-  const { view, error } = useRunRead(run);
+  const { view, error } = useStepView(run, step);
   const agents = useQuery(agentsQuery);
   if (!view)
     return (

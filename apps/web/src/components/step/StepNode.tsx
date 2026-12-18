@@ -14,8 +14,6 @@ import { PERSON } from '../../lib/words';
 import type { Routed } from '../../lib/routing';
 import type { Frozen } from '../../lib/frozen';
 import { TextLink } from '../look';
-import type { StepPartModel } from '../../lib/stepPart';
-import { PartGave } from './part/PartGave';
 import { CARD_ACT_WORDS, cardActsText } from '../../lib/cardActs';
 import { Body, Label } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
@@ -39,8 +37,8 @@ export type StepNodeData = {
   routed?: Routed | null;
   /** What a workflow node started (a run), or a card node did (sent the run's card back, or acted on cards), and when: null otherwise. */
   sent?: StepView['sent'] | null;
-  /** What its part says it gave, of the try it shows (`stepPartOf`): its first item takes the line of what it runs on once given. */
-  gave?: StepPartModel['gave'];
+  /** The one-line sign-off of its current try (`current.summary`), which takes the line of what it runs on once it has signed off. */
+  summary?: string | null;
 };
 export type StepFlowNode = Node<StepNodeData, 'step'>;
 
@@ -87,8 +85,7 @@ function SpecLines({ lines, clamp }: { lines: ReturnType<typeof specLines>; clam
  *
  * `w-56` is narrower than the layering's column, which leaves room for the arrow between columns.
  *
- * - Under its name, what it runs on; once it gave something, the first of what it gave in its place (its part's Gave at the node's
- *   size, S).
+ * - Under its name, what it runs on; once it signed off, its one-line sign-off in its place (the run says it alone).
  * - Its attempt's time moves every second while it counts, and every 30 s otherwise.
  * - It is drawn as a human gate when it is one (`waitsAtGate`), a step that signed off blocked or a loop out of rounds, and the run's
  *   `waitingOnYou` names it: a step a person has sent round or asked to retry keeps its word until the tick files what they asked for,
@@ -146,7 +143,7 @@ export function StepNode({ data, selected, sourcePosition = Position.Right, targ
         <Body size="medium" className="mt-0.5 truncate font-semibold" title={step.name}>
           {step.name}
         </Body>
-        <RunsOnOrGave step={step} gave={data.gave} line={nodeLine(node, spec)} />
+        <RunsOnOrGave summary={data.summary} line={nodeLine(node, spec)} />
       </div>
 
       {node && <RouteBand node={node} routes={data.routes} taken={data.taken} routed={data.routed} sent={data.sent} />}
@@ -194,17 +191,13 @@ export function StepNode({ data, selected, sourcePosition = Position.Right, targ
   );
 }
 
-/** Whether a step gave anything yet, of the try it shows: a field given, a file or a value. */
-const gaveAny = (gave: Exclude<StepPartModel['gave'], 'none'>) =>
-  gave.fields.some((f) => f.given) || gave.files.length > 0 || gave.values.length > 0;
-
-/** The line under the node's name: the first of what the step gave, once it gave something, else what it runs on (`line`). */
-function RunsOnOrGave({ step, gave, line }: { step: StepNodeData['step']; gave: StepNodeData['gave']; line: string }) {
-  if (gave && gave !== 'none' && gaveAny(gave))
+/** The line under the node's name: the one-line sign-off of its current try, once it has signed off, else what it runs on (`line`). */
+function RunsOnOrGave({ summary, line }: { summary: string | null | undefined; line: string }) {
+  if (summary != null)
     return (
-      <div className="mt-0.5">
-        <PartGave step={step} gave={gave} size="S" />
-      </div>
+      <Body size="small" data-node-summary title={summary} colorRole="on-surface-variant" className="mt-0.5 truncate font-mono">
+        {summary}
+      </Body>
     );
   return (
     <Body size="small" colorRole="on-surface-variant" className="mt-0.5 truncate font-mono">

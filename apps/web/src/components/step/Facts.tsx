@@ -336,17 +336,17 @@ export const pathRow = (at: string | null) =>
     </span>
   );
 
-type Priced = Pick<StepView, 'spent' | 'budget' | 'taskId' | 'tries'>;
+type Priced = Pick<StepView, 'spent' | 'budget' | 'taskId' | 'current'>;
 
 /**
  * A `spent` row for `Facts`, where one says more than the current try's `cost` does: for a step with a cap, what its tries have cost of it
  * (`$4.25 of $3`), red once they have cost it or more; for one tried more than once, what every try cost together. None otherwise. A filed
  * step nobody priced reads `not measured`, never $0.
  *
- * @param step the step, read for its spend, its budget, its task and its tries
+ * @param step the step, read for its spend, its budget, its task and its current try
  */
 export function spentRows(step: Priced) {
-  if (!step.budget && step.tries.length < 2) return [] satisfies Array<[string, ReactNode]>;
+  if (!step.budget && (step.current?.try ?? 0) < 2) return [] satisfies Array<[string, ReactNode]>;
   const text = costText(step);
   if (!text) return [['spent', step.taskId ? 'not measured' : null]] satisfies Array<[string, ReactNode]>;
   const over = pastBudget(step);

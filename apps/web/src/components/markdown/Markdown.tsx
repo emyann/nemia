@@ -160,7 +160,15 @@ const drawnWith = (files: Readonly<Record<string, TextFile>>) => {
       if (file === undefined) return drawnImage(props);
       if (!file.picture) return drawnImage({ ...props, src: file.at });
       const at = file.at;
-      return <img src={at} alt={props.alt ?? ''} data-card-file className="my-2 max-h-96 max-w-full border border-outline-variant" />;
+      return (
+        <img
+          src={at}
+          alt={props.alt ?? ''}
+          loading="lazy"
+          data-card-file
+          className="my-2 max-h-96 max-w-full border border-outline-variant"
+        />
+      );
     },
     a: (props) => drawnLink({ ...props, href: fileOf(props.href)?.at ?? props.href }),
   };

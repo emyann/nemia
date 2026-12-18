@@ -27,7 +27,7 @@ const is = (take: Take | undefined, thing: string, from: string, line: TakeLine)
 const takesOfSpec = spec<
   (step: string, consumes: readonly string[], made: readonly string[], arcs: readonly HandoffArc[], source: string) => readonly Take[]
 >({
-  requires: ({ input: [, consumes] }) => consumes.every((thing, i) => consumes.indexOf(thing) === i),
+  requires: ({ input: [, consumes] }) => consumes.every((thing, i) => consumes.findIndex((other) => other === thing) === i),
   ensures: {
     handOffsFirst: {
       description: 'Each hand-off into the step is a take, first, in the order the graph draws them, from its maker and on its line',

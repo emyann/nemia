@@ -21,6 +21,9 @@ const BARE = '**:border-transparent! **:[box-shadow:none]! **:outline-none!';
  */
 const EDGE_PAINT = 'linear-gradient(var(--md-sys-color-outline-variant), var(--md-sys-color-outline-variant))';
 
+/** The border style of each edge drawn of dashes or dots. */
+const STYLE = { dashed: 'border-dashed', dotted: 'border-dotted' } as const;
+
 /**
  * A tag with its top-right corner cut, as the look cuts the tag that says a state, whatever tag it holds: the kit's `Tag`, or a span
  * in a meaning's hue. The holder is cut by nothing; inside it, the tag's shape is clipped to the cut (`data-cut-shape`), and what it
@@ -28,10 +31,10 @@ const EDGE_PAINT = 'linear-gradient(var(--md-sys-color-outline-variant), var(--m
  * edge instead, a pixel of the outline's quiet hue along the whole cut shape, the diagonal too (`data-cut-edge`): for an outlined
  * tag, or a hairline. With `edge="dashed"` the edge is dashes of the outline's hue, drawn beside the clipped shape, never inside it
  * (`data-cut-edge="dashed"`): dashed borders along the left, the bottom, the top up to the cut and the right from the cut down, and the
- * diagonal as a line of the same dashes, so nothing of it is clipped. When something it holds has the keyboard's focus (a link around the
+ * diagonal as a line of the same dashes, so nothing of it is clipped; with `edge="dotted"` the same in dots (`data-cut-edge="dotted"`). When something it holds has the keyboard's focus (a link around the
  * tag), it draws the focus ring itself, a band in the cut shape around it, as wide and as far as the kit's (`data-cut-ring`).
  */
-export function CutTag({ edge = false, children }: { edge?: boolean | 'dashed'; children: ReactNode }) {
+export function CutTag({ edge = false, children }: { edge?: boolean | 'dashed' | 'dotted'; children: ReactNode }) {
   return (
     <span data-cut-tag className="group/tag relative inline-flex">
       <span
@@ -51,14 +54,14 @@ export function CutTag({ edge = false, children }: { edge?: boolean | 'dashed'; 
           />
         )}
       </span>
-      {edge === 'dashed' && (
+      {(edge === 'dashed' || edge === 'dotted') && (
         <span aria-hidden="true" data-cut-edge="dashed" className="pointer-events-none absolute inset-0 text-outline">
-          <span className="absolute top-0 left-0 border-t border-dashed border-outline" style={{ right: CUT }} />
-          <span className="absolute right-0 bottom-0 border-l border-dashed border-outline" style={{ top: CUT }} />
-          <span className="absolute bottom-0 left-0 border-b border-dashed border-outline" style={{ right: 0 }} />
-          <span className="absolute top-0 bottom-0 left-0 border-l border-dashed border-outline" />
+          <span className={`absolute top-0 left-0 border-t ${STYLE[edge]} border-outline`} style={{ right: CUT }} />
+          <span className={`absolute right-0 bottom-0 border-l ${STYLE[edge]} border-outline`} style={{ top: CUT }} />
+          <span className={`absolute bottom-0 left-0 border-b ${STYLE[edge]} border-outline`} style={{ right: 0 }} />
+          <span className={`absolute top-0 bottom-0 left-0 border-l ${STYLE[edge]} border-outline`} />
           <svg width={CUT} height={CUT} viewBox={`0 0 ${CUT} ${CUT}`} className="absolute top-0 right-0" fill="none">
-            <line x1="0" y1="0.5" x2={CUT - 0.5} y2={CUT} stroke="currentColor" strokeWidth="1" strokeDasharray="3 2" />
+            <line x1="0" y1="0.5" x2={CUT - 0.5} y2={CUT} stroke="currentColor" strokeWidth="1" strokeDasharray={edge === 'dotted' ? '1 2' : '3 2'} />
           </svg>
         </span>
       )}

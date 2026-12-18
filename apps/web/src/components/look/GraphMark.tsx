@@ -17,6 +17,7 @@ import {
   type GraphGate,
 } from '@/lib/graphMark';
 import { handoffsOf, lanesOf } from '@/lib/handoffs';
+import { runHandoffsOf } from '@/lib/runHandoffs';
 import { useFrameSize } from '@/lib/useFrameSize';
 import type { HandoffEdge, HandoffLine } from '../../../contracts/hand-offs.contract';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
@@ -339,32 +340,6 @@ type GraphMarkProps = { size: MarkSize; className?: string } & (
     }
 );
 
-/** The edges of a run's graph that carry a thing: each `consumes` edge it serves, and each loop that hands one, gone round or not. */
-function carriedOf(graph: Frozen<RunGraph>, canvas: ReadonlyMap<string, { label: string | null }>) {
-  const consumes = (graph.handoffs ?? []).map((edge) => ({
-    from: edge.from,
-    to: edge.to,
-    thing: edge.thing,
-    kind: 'consumes' as const,
-    goneRound: false,
-  }));
-  const loops = graph.edges.flatMap((edge) =>
-    edge.kind === 'loop' && edge.thing !== undefined
-      ? [
-          {
-            from: edge.from,
-            to: edge.to,
-            thing: edge.thing,
-            kind: 'loop' as const,
-            goneRound: canvas.get(`loop:${edge.from}->${edge.to}`)?.label != null,
-          },
-        ]
-      : [],
-  );
-  const carried: HandoffEdge[] = [...consumes, ...loops];
-  return carried;
-}
-
 /** What a graph is drawn from: its layout, each run step's mark, and what its lines and labels read. */
 function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
   const held = run?.holding != null;
@@ -377,8 +352,7 @@ function factsOf({ size, run, workflow, picked }: GraphMarkProps) {
     drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
   );
   const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
-  const marks = [...at].map(([name, one]) => ({ name, mark: one.mark }));
-  const carried = run && picked !== undefined ? carriedOf(run.graph, canvas) : [];
+  const { carried, marks } = run && picked !== undefined ? runHandoffsOf(run) : { carried: [], marks: [...at].map(([name, one]) => ({ name, mark: one.mark })) };
   const lanes = carried.length === 0 ? 0 : Math.max(...nodes.map((node) => lanesOf(handoffsOf(node.name, carried, marks), node.name)));
   const layout = markLayout(nodes, edges, size, lanes * GEOMETRY[size].lane);
   const sentence = run

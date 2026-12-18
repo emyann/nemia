@@ -828,12 +828,24 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * which may take `starts`, a glyph at its left for a trigger or a schedule that starts it; `named`, each step's agent under its name at
  * M; and `wrap`, what a node is put inside, a press that opens the step).
  */
-export function GraphMark(given: GraphMarkProps) {
+export function GraphMark(props: GraphMarkProps) {
+  return props.fit ? <Fitted props={props} /> : <GraphMarkAt props={props} />;
+}
+
+/** A graph drawn at the largest size its box holds: the box is watched only here, where `fit` asks for it. */
+function Fitted({ props }: { props: GraphMarkProps }) {
   const outer = useRef<HTMLDivElement>(null);
   const room = useFrameSize(outer, true);
-  const size = sizeFor(given, room.width);
-  const props: GraphMarkProps = { ...given, size };
-  const { className, run } = props;
+  return (
+    <div ref={outer} className="w-full min-w-0">
+      <GraphMarkAt props={{ ...props, size: sizeFor(props, room.width) }} />
+    </div>
+  );
+}
+
+/** A graph drawn at `props.size`. */
+function GraphMarkAt({ props }: { props: GraphMarkProps }) {
+  const { size, className, run } = props;
   const facts = factsOf(props);
   const { layout } = facts;
   const g = GEOMETRY[size];
@@ -841,7 +853,7 @@ export function GraphMark(given: GraphMarkProps) {
   const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0));
   const root = rootOf(props.workflow, layout);
   return (
-    <div ref={outer} className={cn('flex min-w-0 max-w-full flex-col gap-1', props.fit && 'w-full', className)}>
+    <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
       <div
         ref={box}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls sideways is reached by the keyboard

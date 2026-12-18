@@ -632,14 +632,14 @@ export const PressableWorkflow: Story = {
   },
 };
 
-/** Build's graph with what its steps are handed (the served `consumes` edges), and what its loop hands back. */
+/** Build's graph with what its steps are handed, as the api serves it (design's spec, implement's change), and what its loop hands back. */
 const WITH_HANDOFFS: Shape = {
   ...GRAPHS.build,
   edges: GRAPHS.build.edges.map((edge) => (edge.kind === 'loop' ? { ...edge, thing: 'findings' } : edge)),
   handoffs: [
     { from: 'design', to: 'implement', kind: 'consumes', thing: 'spec' },
     { from: 'design', to: 'review', kind: 'consumes', thing: 'spec' },
-    { from: 'design', to: 'start-parts', kind: 'consumes', thing: 'spec' },
+    { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
   ],
 };
 
@@ -668,33 +668,52 @@ function PickableBuild({ marks, start, round }: { marks: Record<string, Mark>; s
   return <GraphMark size="m" run={handedRun(marks, { round })} picked={picked} wrap={pressStep((step) => setPicked(step), picked)} />;
 }
 
-/** A finished build with design picked: its spec carried to implement and review, solid, one chip, and none into start-parts, skipped. */
+/** Pressing each node in turn moves no node and no chip leaves the graph's box. */
+async function expectPickMovesNothing(root: HTMLElement, userEvent: { click: (el: Element) => Promise<void> }, last: string) {
+  const group = root.querySelector<HTMLElement>('[data-graph-mark]')!;
+  const where = () => [...root.querySelectorAll('[data-step]')].map((node) => JSON.stringify(node.getBoundingClientRect()));
+  const before = where();
+  const height = group.getBoundingClientRect().height;
+  for (const name of ['implement', 'review', 'land', last]) {
+    await userEvent.click(root.querySelector<HTMLElement>(`[data-tile="${name}"]`)!);
+    await expect(where(), `a pick of ${name} moves no node`).toEqual(before);
+    await expect(group.getBoundingClientRect().height).toBe(height);
+    const box = group.getBoundingClientRect();
+    for (const chip of root.querySelectorAll('[data-packet]')) {
+      const at = chip.getBoundingClientRect();
+      await expect(at.left >= box.left && at.right <= box.right && at.top >= box.top && at.bottom <= box.bottom, 'a chip is inside').toBe(
+        true,
+      );
+    }
+  }
+}
+
+/** A finished build with design picked: its spec carried to implement and review, solid, one chip, and a pick moves nothing. */
 export const HandoffsMakerPicked: Story = {
   args: { size: 'm' },
   render: () => onCard(<PickableBuild marks={FINISHED} start="design" />),
   play: async ({ canvasElement, userEvent }) => {
     await expect(arcsOf(canvasElement)).toEqual(['design->implement:spec declared', 'design->review:spec declared']);
     await expect(canvasElement.querySelectorAll('[data-packet="spec"]').length, 'one chip for the lane').toBe(1);
-    const group = canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!;
-    const where = () => [...canvasElement.querySelectorAll('[data-step]')].map((node) => JSON.stringify(node.getBoundingClientRect()));
-    const before = where();
-    const height = group.getBoundingClientRect().height;
-    for (const name of ['implement', 'review', 'land', 'design']) {
-      await userEvent.click(canvasElement.querySelector<HTMLElement>(`[data-tile="${name}"]`)!);
-      await expect(where(), `a pick of ${name} moves no node`).toEqual(before);
-      await expect(group.getBoundingClientRect().height).toBe(height);
-      const box = group.getBoundingClientRect();
-      for (const chip of canvasElement.querySelectorAll('[data-packet]')) {
-        const at = chip.getBoundingClientRect();
-        await expect(at.left >= box.left && at.right <= box.right && at.top >= box.top && at.bottom <= box.bottom, 'a chip is inside').toBe(
-          true,
-        );
-      }
-    }
+    await expectPickMovesNothing(canvasElement, userEvent, 'design');
   },
 };
 
-/** Round two, implement picked: the spec it is handed, solid, and the findings the loop hands it, dashed. */
+/** A finished build on its second round, implement picked: it takes the spec and the findings and makes the change, all on one row. */
+export const HandoffsBothWays: Story = {
+  args: { size: 'm' },
+  render: () => onCard(<PickableBuild marks={FINISHED} start="implement" round={2} />),
+  play: async ({ canvasElement, userEvent }) => {
+    await expect(arcsOf(canvasElement)).toEqual([
+      'design->implement:spec declared',
+      'implement->review:change declared',
+      'review->implement:findings loop',
+    ]);
+    await expectPickMovesNothing(canvasElement, userEvent, 'implement');
+  },
+};
+
+/** Round two, implement at work and picked: its spec solid, the loop's findings dashed, the change it will make dotted. */
 export const HandoffsTakerPicked: Story = {
   args: { size: 'm' },
   render: () =>
@@ -706,7 +725,11 @@ export const HandoffsTakerPicked: Story = {
       />,
     ),
   play: async ({ canvasElement }) => {
-    await expect(arcsOf(canvasElement)).toEqual(['design->implement:spec declared', 'review->implement:findings loop']);
+    await expect(arcsOf(canvasElement)).toEqual([
+      'design->implement:spec declared',
+      'implement->review:change ahead',
+      'review->implement:findings loop',
+    ]);
   },
 };
 
@@ -715,11 +738,7 @@ export const HandoffsWaiting: Story = {
   args: { size: 'm' },
   render: () => onCard(<PickableBuild marks={{ design: 'yours' }} start="design" />),
   play: async ({ canvasElement }) => {
-    await expect(arcsOf(canvasElement)).toEqual([
-      'design->implement:spec ahead',
-      'design->review:spec ahead',
-      'design->start-parts:spec ahead',
-    ]);
+    await expect(arcsOf(canvasElement)).toEqual(['design->implement:spec ahead', 'design->review:spec ahead']);
   },
 };
 
@@ -736,7 +755,7 @@ export const HandoffsNarrow: Story = {
     const chip = canvasElement.querySelector('[data-packet="spec"]')!;
     await expect(chip.getAttribute('aria-label')).toBe('spec');
     await expect(chip.textContent, 'no word drawn').toBe('');
-    const scroller = canvasElement.querySelector<HTMLElement>('[data-box] > div > div')!;
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-box] > div > div > div')!;
     await expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
   },
 };
@@ -752,6 +771,20 @@ export const HandoffsWide: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-graph-mark]')?.getAttribute('data-size')).toBe('m');
+    await expect(canvasElement.querySelector('[data-packet="spec"]')?.textContent).toBe('spec');
+  },
+};
+
+/** A 600 pixel box: the graph fits at s, names in small caps, each chip the page and the thing's name on lanes of 16 pixels. */
+export const HandoffsMid: Story = {
+  args: { size: 'm' },
+  render: () => (
+    <div style={{ ...ON_CARD, width: 600 }}>
+      <GraphMark size="m" fit run={handedRun(FINISHED)} picked="design" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-graph-mark]')?.getAttribute('data-size')).toBe('s');
     await expect(canvasElement.querySelector('[data-packet="spec"]')?.textContent).toBe('spec');
   },
 };

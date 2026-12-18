@@ -32,7 +32,8 @@ const STYLE = { dashed: 'border-dashed', dotted: 'border-dotted' } as const;
  * tag, or a hairline. With `edge="dashed"` the edge is dashes of the outline's hue, drawn beside the clipped shape, never inside it
  * (`data-cut-edge="dashed"`): dashed borders along the left, the bottom, the top up to the cut and the right from the cut down, and the
  * diagonal as a line of the same dashes, so nothing of it is clipped; with `edge="dotted"` the same in dots (`data-cut-edge="dotted"`).
- * When something it holds has the keyboard's focus (a link around the tag), it draws the focus ring itself, a band in the cut shape around it, as wide and as far as the kit's (`data-cut-ring`).
+ * When something it holds has the keyboard's focus (a link around the tag), it draws the focus ring itself, a band in the cut shape
+ * around it, as wide and as far as the kit's (`data-cut-ring`).
  */
 export function CutTag({ edge = false, children }: { edge?: boolean | 'dashed' | 'dotted'; children: ReactNode }) {
   return (

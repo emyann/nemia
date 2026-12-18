@@ -1,39 +1,24 @@
 /**
- * A run's header, on its page: its title (the brief's first line), where it stands, its id to copy, its labels, edited in place, three
- * tiles — what it took, what it cost and how many rounds it went — and its menu (Remove, Hold or Lift, Prune).
+ * A run's header, on its page: its title (the brief's first line), where it stands, its id to copy, where it runs and its labels, quiet
+ * (`RunMeta`), three tiles — what it took, what it cost and how many rounds it went — and its menu (Remove, Hold or Lift, Prune, Edit
+ * labels…, its card).
  */
-import { useQueryClient } from '@tanstack/react-query';
 import { clockBreakdown, costBreakdown, roundsBreakdown, roundsOf } from '@/lib/breakdown';
 import { spentTitle } from '@/lib/cost';
-import { namespaceOf } from '@/lib/factories';
 import { clockCounts, inFlight, runClock, standingOf, titleOf } from '@/lib/factory';
-import { labelRun } from '@/lib/api/labels';
 import { container } from '@/lib/meaning';
-import { runsMoved } from '@/lib/runWrites';
 import type { RunDetail } from '@/lib/runView';
 import { whenWords } from '@/lib/runWords';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { ENDED, STANDING } from '@/lib/words';
-import { CopyId, StatTile } from '../look';
-import { Labels } from '../field/Labels';
+import { RunMeta, StatTile } from '../look';
 import { RunMenu } from './RunMenu';
 import { Label, Title } from '@/components/ui/ds';
 
 /** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
 const standingHue = (standing: string) =>
   standing === STANDING.waiting ? 'yours' : standing === STANDING.running ? 'alive' : standing === ENDED.cancelled.word ? 'grey' : 'sage';
-
-/**
- * The run's labels, a person's edited in place: an edit reads the run's object again (`exact`, as a hold does) and every list it is on
- * (`runsMoved`), so the chip shows with no reload.
- */
-function RunLabels({ run }: { run: RunDetail }) {
-  const queryClient = useQueryClient();
-  const edit = (edits: readonly string[]) =>
-    labelRun(namespaceOf(run.labels.factory), run.id, edits).then(() => runsMoved(queryClient, run.id));
-  return <Labels labels={run.labels} edit={edit} />;
-}
 
 /**
  * The three tiles: what the run took, or how long it has been at work, as its card's clock says it (`runClock`), moving every second
@@ -76,7 +61,7 @@ function Tiles({ run }: { run: RunDetail }) {
   );
 }
 
-/** The header of the run `run`'s page: its title and where it stands, its menu, its id, its labels and its three tiles. */
+/** The header of the run `run`'s page: its title and where it stands, its menu, its id, where it runs, its labels and its three tiles. */
 export function RunHeader({ run }: { run: RunDetail }) {
   const standing = standingOf(run);
   return (
@@ -92,8 +77,7 @@ export function RunHeader({ run }: { run: RunDetail }) {
         </div>
         <RunMenu run={run} />
       </div>
-      <CopyId id={run.id} />
-      <RunLabels run={run} />
+      <RunMeta run={run} workflowPage={run.workflowPage} whole />
       <Tiles run={run} />
     </header>
   );

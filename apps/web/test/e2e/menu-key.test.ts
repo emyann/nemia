@@ -34,7 +34,7 @@ test("Shift+F10 on a focused row opens its run's actions", WAITED, async () => {
   try {
     await page.locator('[role="row"][data-run]').first().focus();
     await page.keyboard.press('Shift+F10');
-    assert.deepEqual(await entriesOf(page), ['Hold…'], 'the run at work offers its hold');
+    assert.deepEqual(await entriesOf(page), ['Hold…', 'Edit labels…'], 'the run at work offers its hold');
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'detached' });
   } finally {
@@ -47,7 +47,7 @@ test("the Menu key on a card's focused title opens its run's actions", WAITED, a
   try {
     await page.locator('article[data-run]').nth(1).getByRole('link').first().focus();
     await page.keyboard.press('ContextMenu');
-    assert.deepEqual(await entriesOf(page), ['Lift…'], 'the held run offers the lift');
+    assert.deepEqual(await entriesOf(page), ['Lift…', 'Edit labels…'], 'the held run offers the lift');
   } finally {
     await page.context().close();
   }

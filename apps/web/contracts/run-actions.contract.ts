@@ -63,7 +63,7 @@ const runActionsSpec = spec<(run: ActionableRun) => readonly RunActionEntry[]>({
     },
     inTheMenusOrder: {
       description: "Each entry stands after the one before it in the menu's order, so none is offered twice",
-      condition: ({ output }) => output.every((entry, i) => i === 0 || RANK[(output[i - 1] ?? entry).key] < RANK[entry.key]),
+      condition: ({ output }) => output.every((entry, i) => i === 0 || RANK[(output.at(i - 1) ?? entry).key] < RANK[entry.key]),
     },
     pruneSaysWhatItTakes: {
       description: "A prune whose run's worktrees are gone says it takes the files",

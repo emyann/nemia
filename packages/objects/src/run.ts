@@ -742,11 +742,12 @@ export const RunStatus = Schema.Struct({
   ),
   /**
    * The parts of the board's frame, present on a list asked by a field (`?fieldSelector=status.state…` or `status.outcome…`) alone and
-   * measured to its `metadata.asOf`: a plain list, a run read alone and their watches never carry them. Its state in the list
-   * (`RUN_STATES`); its wall time in ms, from its creation until its work stopped or until `asOf`; where that time went (`clock`, frozen at
-   * its finish for a finished run, null where a task of it does not read); each step's cost and when its present wait on a person began
-   * (`stepCosts`, `waitingSince`, for a waiting run, null otherwise or where it is not dated); when its work stopped and how it ended
-   * (`finishedAt`, `outcome`, for a finished run, null otherwise).
+   * measured to its `metadata.asOf`: a plain list and its watch never carry them, and a run read alone carries
+   * `wallMs` and `clock` alone. Its state in the list (`RUN_STATES`); its wall time in ms, from its creation until its work
+   * stopped or until `asOf`; where that time went (`clock`, frozen at its finish for a finished run, null where a task of it
+   * does not read); each step's cost and when its present wait on a person began (`stepCosts`,
+   * `waitingSince`, for a waiting run, null otherwise or where it is not dated); when its work stopped and how it ended (`finishedAt`,
+   * `outcome`, for a finished run, null otherwise).
    */
   state: Schema.optionalKey(
     Schema.Literals(RUN_STATES).annotate({
@@ -757,13 +758,13 @@ export const RunStatus = Schema.Struct({
   wallMs: Schema.optionalKey(
     Schema.Finite.annotate({
       description:
-        "The run's wall time in milliseconds, from its creation until its work stopped, or until the list's asOf for one still going. Present on a list asked by fieldSelector alone.",
+        "The run's wall time in milliseconds, from its creation until its work stopped, or until the read's instant for one still going. Present on a list asked by fieldSelector and on the run read alone.",
     }),
   ),
   clock: Schema.optionalKey(
     Schema.NullOr(RunClock).annotate({
       description:
-        "Where the run's wall time went, frozen at its finish for a finished run; null where a task of it does not read. Present on a list asked by fieldSelector alone.",
+        "Where the run's wall time went, as the run controller last recorded it, frozen at its finish for a finished run; null where a task of it does not read. Present on a list asked by fieldSelector and on the run read alone.",
     }),
   ),
   stepCosts: Schema.optionalKey(

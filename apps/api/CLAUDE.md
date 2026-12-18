@@ -33,7 +33,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   a name refusal.
 - **The run object and its sub-resources answer from the app's informer** (`Informer`, one per app from `liveOf`; the
   package's `informerRead` in `rest/informer.verb.ts`): a run at rest while its record, its stamps, the feed for its tasks and its
-  branch tips stand, and a moving run within the pass that judged it. A write through the api drops its run (`dropInformed`, by
+  branch tips stand, and a moving run within the pass that judged it. The run's own read lays `wallMs` and `clock` from its row's status record, so a test reads them after a list's pass (or `passed`); before any pass the read carries neither. A write through the api drops its run (`dropInformed`, by
   `acted` in `src/objects/runs.ts`). A new input `summaryOf` reads for a run goes into one of those, or a poll answers it stale. The informer keeps the run it
   judged and hands it to the store in place of a read of its record (`given`), so a warm read reads no record of a run at rest. **The runs' lists
   do not use it**: `GET /api/runs`, the list asked by a field and `?watch=true` answer by queries of the `runs` table, whose rows hold the status the run controller wrote with the run (`run_namespace`, `state`, `outcome`, `finished_ms` and the `labels` table are what a query selects, orders and pages by), and decode only the page's statuses: the run controller is the one writer of the status columns. An api that ticks nothing (`--no-tick`) has no controller, so a test or an e2e world that plants runs takes the controller's pass (`runStatusesPassed`) before the list it reads: `test/passed.ts` for the api's tests, `apps/web/test/e2e/served-api.ts` for the e2e.

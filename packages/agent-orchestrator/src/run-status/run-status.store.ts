@@ -14,7 +14,7 @@ import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { runPut } from '../runs/rows.store.ts';
 import { statusColumns } from './run-row.ts';
-import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc, type StatusRecord } from './run-status.ts';
+import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
 
 /** A value as the JSON it is, or none where it is no JSON. */
 const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -123,16 +123,25 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
 });
 
 /**
- * The revision of the row of run `id`, which a list stamps the run with, so the run read alone is stamped the same: none where the run
- * has no row.
+ * One run's row as the run read alone is laid: its revision, which a list stamps the run with, and the wall time and clock its status
+ * record serves (`servedStatus`), a going run's measured to `asOf`. None where the run has no row; `timed` holds neither where the run
+ * is not yet observed, is left unjudged, or its record is older than the frame.
  * @param id The run's id.
+ * @param asOf The instant the read is made at, in epoch ms.
  */
-export const runRevisionOf = Effect.fn('runRevisionOf')(function* (id: string) {
+export const runRowOf = Effect.fn('runRowOf')(function* (id: string, asOf: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const [row] = yield* keyspace.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [
-    '',
-    id,
-  ]);
-  return row?.revision;
+  const [row] = yield* keyspace.rows.all<{ readonly revision: number; readonly status: string | null }>(
+    'SELECT revision, status FROM runs WHERE namespace = ? AND name = ?',
+    ['', id],
+  );
+  if (row === undefined) return undefined;
+  const record = row.status === null ? null : recordIn(row.status);
+  const served = record !== null && 'status' in record ? servedStatus(record, asOf) : undefined;
+  const timed = {
+    ...(served?.wallMs === undefined ? {} : { wallMs: served.wallMs }),
+    ...(served?.clock === undefined ? {} : { clock: served.clock }),
+  };
+  return { revision: row.revision, timed };
 });

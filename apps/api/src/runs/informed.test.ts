@@ -148,7 +148,8 @@ test('a cold app and a warm app answer the run object and the runs list alike', 
   const warmed = { list: await runList(warm), object: await object(GATED, warm) };
   assert.ok(informer().runs.has(GATED), 'the warm app kept the run');
   const cold = appOver(standIn(), stand(), Layer.succeed(Informer)(informerMemo() satisfies InformerMemo));
-  assert.deepEqual(await object(GATED, cold), warmed.object, 'the object');
+  const untimed = ({ status: { wallMs: _wallMs, clock: _clock, ...status }, ...rest }: RunAnswer) => ({ ...rest, status });
+  assert.deepEqual(untimed(await object(GATED, cold)), untimed(warmed.object), 'the object, but for the time measured to each read');
   assert.deepEqual(await runList(cold), warmed.list, 'the list');
 });
 

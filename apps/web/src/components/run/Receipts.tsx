@@ -1,6 +1,6 @@
 /**
- * A run's receipts, at the foot of its page, each folded and closed at first: where its time went (`Timeline`), each step's check, each
- * step's spec, what its sessions read and spent, and where it ran — the machine's detail of the run, one fold down and never gone.
+ * A run's receipts: where its time went (`Timeline`), each step's check, each step's spec, what its sessions read and spent, what they
+ * loaded and where it ran — the machine's detail of the run, each a link that opens it in a sheet.
  */
 import type { ReactNode } from 'react';
 import { spentTitle } from '@/lib/cost';
@@ -10,14 +10,19 @@ import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
 import { bytesWord } from './Artifacts';
 import { Checks as TryChecks, code, Facts, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
-import { Fold } from '../step/part/Fold';
+import { Markdown } from '../markdown/Markdown';
+import { TextLink } from '../look';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Timeline } from './Timeline';
 import { StartedFrom } from './TryTag';
 import { Actor } from '../actor/Actor';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label, SideSheet } from '@/components/ui/ds';
 
-/** The folds of the receipts, in the page's order. */
-export const RECEIPTS = ['timeline', 'checks', 'specs', 'tokens', 'skills', 'where'] as const;
+/** The receipts, in the page's order. */
+export const RECEIPTS = ['ask', 'timeline', 'checks', 'specs', 'tokens', 'skills', 'where'] as const;
+
+/** One of `RECEIPTS`. */
+export type Receipt = (typeof RECEIPTS)[number];
 
 /** What a receipt says where the run has nothing of it. */
 function Nothing({ children }: { children: ReactNode }) {
@@ -211,31 +216,92 @@ function Where({ run }: { run: RunDetail }) {
   );
 }
 
-/** The run's receipts, each a fold closed at first (`RECEIPTS`): drawn only once a person opens it. `open` opens every one. */
-export function Receipts({ run, open = false }: { run: RunDetail; open?: boolean }) {
+/** The sheet a receipt opens: its title, then its body. */
+const TITLES: Record<Receipt, string> = {
+  ask: 'The ask',
+  timeline: 'Timeline',
+  checks: 'Checks',
+  specs: 'Specs',
+  tokens: 'Tokens',
+  skills: 'Skills',
+  where: 'Where it ran',
+};
+
+/** The whole ask: the run's brief, and the card it was started from. */
+function Ask({ run }: { run: RunDetail }) {
   return (
-    <section aria-label="Receipts" data-receipts className="space-y-1 border-t border-outline-variant pt-4">
+    <div data-receipt="ask" className="space-y-3">
+      <Markdown>{run.brief}</Markdown>
+      {run.fromNote && (
+        <Body size="medium" data-from={run.from?.inbox}>
+          {run.fromNote}
+        </Body>
+      )}
+    </div>
+  );
+}
+
+/** What a receipt holds, where the run has something of it: its body, or nothing. */
+function filled(run: RunDetail, receipt: Receipt) {
+  if (receipt === 'timeline') return run.steps.some((s) => s.timeline.length > 0);
+  if (receipt === 'checks') return run.steps.some((s) => s.check);
+  if (receipt === 'specs') return run.steps.some((s) => s.spec);
+  if (receipt === 'tokens') return Boolean(run.cost || run.read || run.tokens || run.steps.some((s) => s.used || s.spent));
+  if (receipt === 'skills') return run.steps.some((s) => s.timeline.some((t) => t.skills !== null));
+  return true;
+}
+
+/** The body of the receipt `receipt`. */
+function Body_({ run, receipt }: { run: RunDetail; receipt: Receipt }) {
+  if (receipt === 'ask') return <Ask run={run} />;
+  if (receipt === 'timeline') return <Timeline run={run} />;
+  if (receipt === 'checks') return <Checks run={run} />;
+  if (receipt === 'specs') return <Specs run={run} />;
+  if (receipt === 'tokens') return <Tokens run={run} />;
+  if (receipt === 'skills') return <Skills run={run} />;
+  return <Where run={run} />;
+}
+
+/**
+ * The run's receipts, at the foot of its page: a link to each that the run has something of, to the same page with `?receipt=<name>`;
+ * the receipt named in the address opens in the kit's side sheet over the page, and closing it takes the key from the address.
+ */
+export function Receipts({ run }: { run: RunDetail }) {
+  const open = useSearch({ strict: false }).receipt;
+  const navigate = useNavigate();
+  const shown = RECEIPTS.filter((r) => filled(run, r));
+  const named = RECEIPTS.find((r) => r === open);
+  return (
+    <section aria-label="Receipts" data-receipts className="space-y-2 border-t border-outline-variant pt-4">
       <Label size="large" component="h2" colorRole="on-surface-variant">
         Receipts
       </Label>
-      <Fold name="timeline" title="Timeline" open={open}>
-        {run.steps.some((s) => s.timeline.length > 0) ? <Timeline run={run} /> : <Nothing>Nothing of it is on the clock yet.</Nothing>}
-      </Fold>
-      <Fold name="checks" title="Checks" open={open}>
-        <Checks run={run} />
-      </Fold>
-      <Fold name="specs" title="Specs" open={open}>
-        <Specs run={run} />
-      </Fold>
-      <Fold name="tokens" title="Tokens" open={open}>
-        <Tokens run={run} />
-      </Fold>
-      <Fold name="skills" title="Skills" open={open}>
-        <Skills run={run} />
-      </Fold>
-      <Fold name="where" title="Where it ran" open={open}>
-        <Where run={run} />
-      </Fold>
+      <Body size="medium" component="div" className="contents">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {shown.map((r) => (
+            <li key={r}>
+              <TextLink to="." search={(prev) => ({ ...prev, receipt: r })} data-receipt-link={r} className="underline">
+                {TITLES[r]}
+              </TextLink>
+            </li>
+          ))}
+        </ul>
+      </Body>
+      <SideSheet
+        variant="modal"
+        isOpen={named !== undefined}
+        onClose={() =>
+          void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, receipt: undefined }), replace: true })
+        }
+        title={named ? TITLES[named] : ''}
+        className="sm:w-[min(48rem,calc(100vw-56px))]"
+      >
+        {named && (
+          <div data-receipt-sheet={named} className="space-y-3">
+            <Body_ run={run} receipt={named} />
+          </div>
+        )}
+      </SideSheet>
     </section>
   );
 }

@@ -557,39 +557,6 @@ test("runAsksOf: a line per ask, each of its kind and step — the result to dec
   assert.deepEqual(kinds({ ...atGate(), cancelledAt: at }), [], 'a run called off asks nothing');
 });
 
-test("AsksOfYou lists each ask as one line linked to its step's part on the page, its try the current one; in the bar, a button that shows the step", async () => {
-  const { AsksOfYou } = await import('../src/components/run/AsksOfYou.tsx');
-  const theme = { ...atGate().steps[0], name: 'theme', ...coded('failed ✗ check (exit 1)'), approve: null, gate: null };
-  const base = atGate({}, { waitingOnYou: ['review', 'theme'], waitingOnYouWords: ['approve review', 'theme'] });
-  const run = { ...base, steps: [base.steps[0], theme] };
-  const page = await routedWith(createElement(AsksOfYou, { run }), readsOf(run));
-  assert.match(page, /^<div data-asks="2"/);
-  assert.deepEqual(
-    [...page.matchAll(/<li data-ask="(\w+)" data-step="(\w+)"[^>]*><a [^>]*href="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]]),
-    [
-      ['gate', 'review', '/runs/r-1#step-review'],
-      ['offer', 'theme', '/runs/r-1#step-theme'],
-    ],
-    "each line links to its step's part",
-  );
-  assert.doesNotMatch(page, /<form|<textarea/, 'it lists and points: the answers are in each part');
-  assert.match(page, /data-fold="decide"/, 'what there is to decide, folded under the asks');
-  const section = /<section aria-label="Asks of you"[^>]*class="([^"]*)"/.exec(page)![1];
-  assert.ok(section.includes(container.yours), `drawn yours: ${section}`);
-
-  const bar = await routedWith(createElement(AsksOfYou, { run, onStep: () => {} }), readsOf(run));
-  assert.doesNotMatch(bar, /href=/, 'in the bar a hash would point nowhere');
-  assert.match(bar, /<button [^>]*data-ask-link="review"/);
-
-  const quiet = needing('running (working)', {}, { waitingOnYou: [] });
-  assert.equal(await routedWith(createElement(AsksOfYou, { run: { ...quiet, status: 'running' } })), '', 'nothing for a run at work');
-  assert.equal(
-    await routedWith(createElement(AsksOfYou, { run: { ...quiet, status: 'succeeded' } })),
-    '',
-    'nor for a finished run that asks nothing, until the api says there is something to decide',
-  );
-});
-
 test("the run's menu holds its actions behind one button, each its own question: Remove for a try, Lift while held, else Hold, and Prune", async () => {
   const { RunMenu, RunQuestion } = await import('../src/components/run/RunMenu.tsx');
   const run = atGate();
@@ -605,175 +572,146 @@ test("the run's menu holds its actions behind one button, each its own question:
   assert.doesNotMatch(html, /role="menu"|data-remove-run|data-lift/, 'its actions are drawn once it is opened');
 });
 
-test('the receipts are five folds, closed at first, in their order — and opened, the timeline, the checks, the specs, the tokens and where it ran', async () => {
+test('the asks at the top draw Reading until the steps that wait on you are read', async () => {
+  const { AsksOfYou } = await import('../src/components/run/AsksOfYou.tsx');
+  const run = atGate();
+  const unread = await routedWith(createElement(AsksOfYou, { run, onStep: () => {} }), readsOf(run, []));
+  assert.match(unread, /Reading asks/);
+  assert.doesNotMatch(unread, /data-asks="[1-9]/);
+});
+
+test('AsksOfYou lists each ask as one line, a button that shows its step in the bar; nothing for a run that asks nothing', async () => {
+  const { AsksOfYou } = await import('../src/components/run/AsksOfYou.tsx');
+  const theme = { ...atGate().steps[0], name: 'theme', ...coded('failed ✗ check (exit 1)'), approve: null, gate: null };
+  const base = atGate({}, { waitingOnYou: ['review', 'theme'], waitingOnYouWords: ['approve review', 'theme'] });
+  const run = { ...base, steps: [base.steps[0], theme] };
+  const bar = await routedWith(createElement(AsksOfYou, { run, onStep: () => {} }), readsOf(run));
+  assert.match(bar, /^<div data-asks="2"/);
+  assert.deepEqual(
+    [...bar.matchAll(/<li data-ask="(\w+)" data-step="(\w+)"/g)].map((m) => [m[1], m[2]]),
+    [
+      ['gate', 'review'],
+      ['offer', 'theme'],
+    ],
+  );
+  assert.doesNotMatch(bar, /href=|<form|<textarea/, 'it lists and points: the answers are in each part');
+  assert.match(bar, /<button [^>]*data-ask-link="review"/);
+  const section = /<section aria-label="Asks of you"[^>]*class="([^"]*)"/.exec(bar)![1];
+  assert.ok(section.includes(container.yours), `drawn yours: ${section}`);
+
+  const quiet = needing('running (working)', {}, { waitingOnYou: [] });
+  assert.equal(await routedWith(createElement(AsksOfYou, { run: { ...quiet, status: 'running' }, onStep: () => {} })), '');
+});
+
+test('the receipts are links to the page with ?receipt=, each drawn only where the run has something of it, in their order; none opens before it is asked', async () => {
   const { Receipts, RECEIPTS } = await import('../src/components/run/Receipts.tsx');
   const run = atGate();
-  const closed = await routedWith(createElement(Receipts, { run }));
+  const html = await pagedWith(createElement(Receipts, { run }), readsOf(run, []));
+  const links = [...html.matchAll(/data-receipt-link="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(
-    [...closed.matchAll(/data-fold="(\w+)"/g)].map((m) => m[1]),
-    [...RECEIPTS],
+    links,
+    RECEIPTS.filter((r) => links.includes(r)),
+    'in the page order',
   );
-  assert.doesNotMatch(closed, /data-started|data-receipt=/, 'a closed fold draws nothing it holds');
-  const open = await routedWith(createElement(Receipts, { run, open: true }));
-  assert.match(open, /data-fact="repo"/, 'where it ran: its repository');
-  assert.match(open, /data-started/, 'and when it started');
-  assert.match(open, /data-receipt="tokens" data-step="review"/, "each step's tokens");
+  assert.ok(links.includes('ask') && links.includes('where'), 'the ask and where it ran are always there');
+  assert.doesNotMatch(html, /data-receipt-sheet|data-fold=|data-started/, 'nothing it holds is drawn until a link is followed');
 });
 
-test("the result: until the graph's final steps have given, where the run stands, linked to the step that says it — beside the ask", async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const html = await routedWith(createElement(RunResult, { run: atGate({}, { brief: 'Make the **floor** clear.' }) }));
-  assert.match(html, /<section aria-label="The ask" data-run-ask="true"[\s\S]*<strong>floor<\/strong>/, 'the ask is the brief');
-  assert.match(html, /<section aria-label="The result" data-run-result="stands"/);
-  assert.match(html, /<p [^>]*data-result-stands="yours"[\s\S]*?<a [^>]*href="\/runs\/r-1#step-review"/, 'waiting on you, at review');
-});
-
-test('the result of a run called off, or ended, before its final steps gave says its end, never what is to come', async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
+test('the line says where a run that has not succeeded stands, linked to the step; or that it was called off, or ended, before its last steps gave', async () => {
+  const { RunLine } = await import('../src/components/run/RunLine.tsx');
+  const waiting = await routedWith(createElement(RunLine, { run: atGate() }));
+  assert.match(waiting, /data-run-line="stands"[^>]*data-result-stands="yours"[\s\S]*?<a [^>]*href="\/runs\/r-1#step-review"/);
   const toCome = {
     graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' as const }] },
     holding: null,
     steps: [step({ name: 'review', ...coded('waiting'), closeout: null })],
   };
-  const off = await routedWith(createElement(RunResult, { run: detailOf({ ...toCome, cancelledAt: '2026-09-30T06:00:00.000Z' }) }));
-  assert.match(off, /<p [^>]*data-result-ended="calledOff"/);
+  const off = await routedWith(createElement(RunLine, { run: detailOf({ ...toCome, cancelledAt: '2026-09-30T06:00:00.000Z' }) }));
+  assert.match(off, /data-result-ended="calledOff"/);
   assert.doesNotMatch(off, /data-result-stands/, 'not to come');
-  assert.ok(
-    textsOf(off).some((t) => t.includes('cancelled')),
-    'in the words a person reads',
-  );
-  const ended = await routedWith(createElement(RunResult, { run: detailOf({ ...toCome, status: 'succeeded' }) }));
-  assert.match(ended, /<p [^>]*data-result-ended="ended"/);
+  const ended = await routedWith(createElement(RunLine, { run: detailOf({ ...toCome, status: 'failed' }) }));
+  assert.match(ended, /data-run-line="stands"/);
 });
 
-test('the result of a routed run that ended on its workflow node is the run it started, linked, and never that the run ended before', async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
+test('the line of a run that succeeded says what its nodes sent, the run a workflow node started linked, or that it handed nothing on', async () => {
+  const { RunLine } = await import('../src/components/run/RunLine.tsx');
   const handoff = step({ name: 'handoff', phase: 'succeeded', reason: 'Sent', on: null, via: null, verdict: null, closeout: null });
-  const run = detailOf({
+  const sent = detailOf({
     status: 'succeeded',
     holding: null,
     graph: { roots: ['handoff'], edges: [], nodes: [{ name: 'handoff', kind: 'workflow', workflow: 'dev' }] },
     steps: [{ ...handoff, message: 'sent → r-2-dev', sent: { run: 'r-2-dev', at: '2026-11-19T00:00:00Z' } }],
   });
-  const html = await routedWith(createElement(RunResult, { run }), readsOf(run));
-  assert.match(html, /data-run-result="gave"/);
-  assert.match(html, /<p [^>]*data-result-sent="r-2-dev"[\s\S]*?<a [^>]*href="\/runs\/r-2-dev"/, 'the run it started, linked');
-  assert.doesNotMatch(html, /data-result-ended/);
-});
-
-test('the result of a run whose node started a run for each part counts them and links each by its part', async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const cut = step({ name: 'cut', phase: 'succeeded', reason: 'Sent', on: null, via: null, verdict: null, closeout: null });
-  const at = '2026-11-19T00:00:00Z';
-  const run = detailOf({
-    status: 'succeeded',
-    holding: null,
-    graph: { roots: ['cut'], edges: [], nodes: [{ name: 'cut', kind: 'workflow', workflow: 'build' }] },
-    steps: [
-      {
-        ...cut,
-        message: 'sent → r-2-api, r-3-board',
-        sent: {
-          runs: [
-            { part: 'api', run: 'r-2-api', at },
-            { part: 'board', run: 'r-3-board', at },
-          ],
-        },
-      },
-    ],
-  });
-  const html = await routedWith(createElement(RunResult, { run }), readsOf(run));
-  assert.match(html, /data-result-sent="r-2-api r-3-board"/);
-  assert.deepEqual(
-    [...html.matchAll(/data-result-part="([^"]+)"/g)].map((m) => m[1]),
-    ['api', 'board'],
-  );
-  assert.match(html, /<a [^>]*href="\/runs\/r-3-board"/, 'each run, linked');
-});
-
-test("the ask of a run started for a part of a node's list names the part", async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const html = await routedWith(
-    createElement(RunResult, { run: detailOf({ startedBy: { run: 'r-1-parent', node: 'cut', part: 'api' } }) }),
-  );
-  assert.match(html, /data-started-part="api"/);
-});
-
-test("the ask of a run a workflow node started links the run that started it and the node's name; a run started any other way says none", async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const child = await routedWith(createElement(RunResult, { run: detailOf({ startedBy: { run: 'r-1-parent', node: 'handoff' } }) }));
-  assert.match(child, /<p [^>]*data-started-by="r-1-parent"[\s\S]*?<a [^>]*href="\/runs\/r-1-parent"/, 'the parent run, linked');
-  assert.ok(
-    textsOf(child).some((t) => t.includes('handoff')),
-    'and the node of it that started this run',
-  );
-  const loose = await routedWith(createElement(RunResult, { run: detailOf({}) }));
-  assert.doesNotMatch(loose, /data-started-by/);
-});
-
-test('the result of a run that ended with its final steps done and nothing given says they finished, not that they never gave', async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const done = step({
-    name: 'review',
-    ...coded('verified ✓'),
-    closeout: { ...step().closeout!, summary: '', output: {}, artifacts: [], values: [] },
-    current: { ...step().current!, summary: null },
-  });
-  const run = detailOf({
-    status: 'succeeded',
-    holding: null,
-    graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' as const }] },
-    steps: [done],
-  });
-  const html = await routedWith(createElement(RunResult, { run }));
-  assert.match(html, /<p [^>]*data-result-ended="ended"/);
-  assert.ok(
-    textsOf(html).some((t) => t.includes('nothing to hand on')),
-    'its last steps finished',
-  );
-});
-
-test("the header: the brief's first line for a title, where the run stands, its id to copy, and three tiles — took, cost, rounds", async () => {
-  const { RunHeader } = await import('../src/components/run/RunHeader.tsx');
-  const html = await routedWith(createElement(RunHeader, { run: atGate({}, { brief: '# Make the floor clear\n\nMore.' }) }));
-  assert.match(html, /<h1 [^>]*data-run-title="true"[^>]*>Make the floor clear<\/h1>/);
-  assert.match(html, /data-run-state="waiting"/);
-  assert.deepEqual(
-    [...html.matchAll(/data-stat-tile="(\w+)"/g)].map((m) => m[1]),
-    ['took', 'cost', 'rounds'],
-  );
-  assert.ok(textsOf(html).includes('r-1'), 'its id');
-});
-
-test('the ledger is a closed row for each step: its anchor, its one-line sign-off and a press that opens the step — and no part body', async () => {
-  const { Ledger } = await import('../src/components/run/Ledger.tsx');
-  const run = detailOf({ holding: null, steps: [step(), step({ name: 'review', ...coded('running (working)') })] });
-  const html = await pagedWith(createElement(Ledger, { run }), readsOf(run, []));
-  assert.equal([...html.matchAll(/data-step-row="/g)].length, run.steps.length, 'one row for each step');
-  for (const s of run.steps) assert.match(html, new RegExp(`id="step-${s.name}"`), 'each at its anchor');
-  assert.match(html, /Built\./, "the step's one-line sign-off");
-  assert.doesNotMatch(html, /data-part-said|data-part-gave|data-step-part="L"/, 'no step body is drawn, so none was read');
-});
-
-test('the result reads only the final steps it draws: with none read it draws Reading, once read their Gave', async () => {
-  const { RunResult } = await import('../src/components/run/RunResult.tsx');
-  const run = detailOf({
+  const html = await routedWith(createElement(RunLine, { run: sent }));
+  assert.match(html, /data-run-line="sent"/);
+  assert.match(html, /<a [^>]*href="\/runs\/r-2-dev"/, 'the run it started, linked');
+  const nothing = detailOf({
     status: 'succeeded',
     holding: null,
     graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' as const }] },
     steps: [step({ name: 'review', ...coded('verified ✓') })],
   });
-  const unread = await routedWith(createElement(RunResult, { run }), readsOf(run, []));
-  assert.match(unread, /Reading results/);
-  assert.doesNotMatch(unread, /data-result-gave/);
-  const read = await routedWith(createElement(RunResult, { run }), readsOf(run, ['review']));
-  assert.match(read, /data-result-gave="review"/);
+  assert.match(await routedWith(createElement(RunLine, { run: nothing })), /data-run-line="nothing"/);
 });
 
-test('the asks at the top draw Reading until the steps that wait on you are read', async () => {
-  const { AsksOfYou } = await import('../src/components/run/AsksOfYou.tsx');
-  const run = atGate();
-  const unread = await routedWith(createElement(AsksOfYou, { run }), readsOf(run, []));
-  assert.match(unread, /Reading asks/);
-  assert.doesNotMatch(unread, /data-asks="[1-9]/);
+test("the header: the brief's first line for a title, where the run stands, what was asked, and two figures — took and cost, no rounds; the run that started it", async () => {
+  const { RunHeader } = await import('../src/components/run/RunHeader.tsx');
+  const html = await routedWith(
+    createElement(RunHeader, {
+      run: atGate(
+        {},
+        {
+          startedBy: { run: 'r-1-parent', node: 'cut', part: 'api' },
+          brief: '# Make the floor clear\n\nSweep it, then mop.\nTwice.\n\nMore.',
+        },
+      ),
+    }),
+  );
+  assert.match(html, /<h1 [^>]*data-run-title="true"[^>]*>Make the floor clear<\/h1>/);
+  assert.match(html, /data-run-state="waiting"/);
+  assert.deepEqual(
+    [...html.matchAll(/data-stat-tile="(\w+)"/g)].map((m) => m[1]),
+    ['took', 'cost'],
+  );
+  assert.match(html, /data-cost-caps="(none|set)"/);
+  assert.match(
+    html,
+    /data-run-asked[^>]*>[\s\S]*?Asked: [\s\S]*?Sweep it, then mop\. Twice\./,
+    "the brief's first paragraph after its title",
+  );
+  assert.match(html, /data-started-by="r-1-parent"[\s\S]*?href="\/runs\/r-1-parent"/);
+  assert.match(html, /data-started-part="api"/);
+  const bare = await routedWith(createElement(RunHeader, { run: atGate({}, { brief: 'Make the floor clear' }) }));
+  assert.doesNotMatch(bare, /data-run-asked/, 'a brief that is its title alone asks nothing more');
+  assert.ok(textsOf(html).includes('r-1'), 'its id');
+});
+
+test('the step list is a row for each step that did work, at its anchor and with a press that opens the step; two idle nodes fold into one line, one alone does not', async () => {
+  const { StepRows } = await import('../src/components/run/StepRows.tsx');
+  const run = detailOf({ holding: null, steps: [step(), step({ name: 'review', ...coded('running (working)') })] });
+  const html = await pagedWith(createElement(StepRows, { run }), readsOf(run, []));
+  assert.equal([...html.matchAll(/data-step-row="/g)].length, run.steps.length, 'one row for each step');
+  for (const s of run.steps) assert.match(html, new RegExp(`id="step-${s.name}"`), 'each at its anchor');
+  assert.doesNotMatch(html, /data-step-fold/, 'nothing idle');
+  const idle = (name: string) => ({ ...step({ name, ...coded('waiting'), closeout: null }), message: 'waiting', spec: null, gate: null });
+  const quiet = detailOf({
+    holding: null,
+    graph: {
+      roots: ['a', 'b', 'work'],
+      edges: [],
+      nodes: [
+        { name: 'a', kind: 'workflow', workflow: 'x' },
+        { name: 'b', kind: 'workflow', workflow: 'y' },
+        { name: 'work', kind: 'step' as const },
+      ],
+    },
+    steps: [idle('a'), idle('b'), step({ name: 'work' })],
+  });
+  const folded = await pagedWith(createElement(StepRows, { run: quiet }), readsOf(quiet, []));
+  assert.match(folded, /data-step-fold="2"/);
+  assert.deepEqual(
+    [...folded.matchAll(/data-step-row="(\w+)"/g)].map((m) => m[1]),
+    ['work'],
+    'the folded nodes have no row until the line is pressed',
+  );
 });

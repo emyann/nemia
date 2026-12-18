@@ -3,14 +3,12 @@
  * complete, and where a person left the nodes — a run's steps, or the Factory's runs and which are open. Pure, apart
  * from the storage calls at the end, each of which survives a browser that refuses storage.
  */
-import { Option, Schema } from 'effect';
 import type { GraphEdge, RunGraph } from './api/graph.ts';
 import type { StepAttempts } from './api/tries.ts';
 import type { Point } from './layout';
 import { satisfiesAfter, type StepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
 import { durationWords } from './duration.ts';
-import { forgetStored, readStored, store } from './stored.ts';
 
 /**
  * A session is going, so its attempt's time is still counting.
@@ -245,9 +243,6 @@ export const edgeLine = (state: EdgeState, loop: boolean) => ({
   ...(loop || state === 'to-come' ? { strokeDasharray: '5 4' } : {}),
 });
 
-/** How long the dot takes along a moving edge, and along the legend's: one animation, at one pace, wherever it is. */
-export const TRAVEL_SECONDS = 1.8;
-
 /** How far below the lower of its ends a `loop` edge dips: under the row, and clear of the node's own border. */
 export const LOOP_DEPTH = 44;
 
@@ -269,9 +264,6 @@ export function loopPath(source: Point, target: Point, depth = LOOP_DEPTH) {
   };
 }
 
-/** The least zoom a run's canvas is drawn at, which a fit does not go below. */
-export const LEAST_ZOOM = 0.5;
-
 /**
  * The step whose session a click opens: on the second click of a double click, `detail` being the browser's count of the clicks, the
  * step `pressed` that its first click showed, wherever the second lands — on the bar the first opened, or on the pane a fit moved the
@@ -280,54 +272,3 @@ export const LEAST_ZOOM = 0.5;
  * @param detail The browser's count of the clicks.
  */
 export const secondClick = (pressed: string | null, detail: number) => (detail === 2 ? pressed : null);
-
-/**
- * Where each step goes: where a person left it, if they moved it, else where the layering puts it.
- * @param names The steps' names.
- * @param computed Where the layering puts each step, by name.
- * @param saved Where a person left each step they moved, by name, or null where none is saved.
- */
-export function place(names: readonly string[], computed: ReadonlyMap<string, Point>, saved: ReadonlyMap<string, Point> | null) {
-  return new Map(names.map((name) => [name, saved?.get(name) ?? computed.get(name) ?? { x: 0, y: 0 }]));
-}
-
-/** A layout as it is saved: each node's point by its name. */
-const Layout = Schema.Record(Schema.String, Schema.Struct({ x: Schema.Finite, y: Schema.Finite }));
-
-/**
- * A layout as it was saved, or null for anything that is not an object of finite points.
- * @param raw What storage holds under the layout's key, or null where it holds nothing.
- */
-export function parseLayout(raw: string | null) {
-  if (raw === null) return null;
-  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(raw);
-  if (Option.isNone(json) || Array.isArray(json.value)) return null;
-  const layout = Schema.decodeUnknownOption(Layout)(json.value);
-  if (Option.isNone(layout)) return null;
-  return new Map(Object.entries(layout.value).map(([name, { x, y }]) => [name, { x, y }]));
-}
-
-/**
- * Per run, in this browser only: a layout is a person's arrangement, not a fact about the run.
- *
- * `v2`, the key of an arrangement on the left-to-right layering: one under the key without it, made for a top-to-bottom one, is never read.
- */
-const layoutKey = (runId: string) => `nemia:canvas-layout:v2:${runId}`;
-
-/**
- * Where a person left a run's steps, as this browser saved it; null where it saved none, or storage is refused.
- * @param runId The run's id.
- */
-export const readLayout = (runId: string) => readStored(layoutKey(runId), parseLayout, null);
-/**
- * Saves where a person left a run's steps, in this browser: where storage is refused or full, nothing is saved.
- * @param runId The run's id.
- * @param at Where each step was left, by name.
- */
-export const saveLayout = (runId: string, at: ReadonlyMap<string, Point>) =>
-  store(layoutKey(runId), JSON.stringify(Object.fromEntries(at)));
-/**
- * Forgets where a person left a run's steps, so the layering places them again.
- * @param runId The run's id.
- */
-export const forgetLayout = (runId: string) => forgetStored(layoutKey(runId));

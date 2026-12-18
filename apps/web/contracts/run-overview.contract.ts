@@ -43,10 +43,7 @@ const resultSourceOfSpec = spec<(nodes: readonly ResultNode[]) => ResultSource>(
       description: 'Where a wait met conditions, the line says the met conditions of the last such wait, every one in its order',
       condition: ({ input: [nodes], output }) => {
         const wait = lastOf(nodes, metIn);
-        return (
-          wait === null ||
-          (output.kind === 'met' && output.step === wait.name && sameNames(output.conditions, wait.met))
-        );
+        return wait === null || (output.kind === 'met' && output.step === wait.name && sameNames(output.conditions, wait.met));
       },
     },
     thenSent: {
@@ -67,9 +64,7 @@ const resultSourceOfSpec = spec<(nodes: readonly ResultNode[]) => ResultSource>(
         nodes.some(metIn) ||
         nodes.some((n) => n.sent) ||
         !nodes.some(madeIn) ||
-        (output.kind === 'made' &&
-          output.step === lastOf(nodes, madeIn)?.name &&
-          output.route === (lastOf(nodes, routedIn)?.name ?? null)),
+        (output.kind === 'made' && output.step === lastOf(nodes, madeIn)?.name && output.route === (lastOf(nodes, routedIn)?.name ?? null)),
     },
     elseNothing: {
       description: 'Where none met, none sent and none made, the line says the run handed nothing on',
@@ -167,8 +162,7 @@ const factOfSpec = spec<(node: FactNode) => FactKind>({
     },
     thenWaited: {
       description: 'A wait that met conditions, having sent nothing and routed nowhere, says how many it met',
-      condition: ({ input: [n], output }) =>
-        n.skipped || n.sent !== null || n.routed !== null || n.met === 0 || output === 'waited',
+      condition: ({ input: [n], output }) => n.skipped || n.sent !== null || n.routed !== null || n.met === 0 || output === 'waited',
     },
     thenMade: {
       description: 'A node that made a thing, and did none of the above, says the thing',
@@ -190,8 +184,7 @@ export type FactOf = Implementation<typeof factOfSpec>;
 const SPEND_SHOWN_TENTHS = 7;
 
 const spendShownSpec = spec<(spentCents: number, capCents: number | null) => boolean>({
-  requires: ({ input: [spent, cap] }) =>
-    Number.isInteger(spent) && spent >= 0 && (cap === null || (Number.isInteger(cap) && cap >= 0)),
+  requires: ({ input: [spent, cap] }) => Number.isInteger(spent) && spent >= 0 && (cap === null || (Number.isInteger(cap) && cap >= 0)),
   ensures: {
     noCapNoSpend: {
       description: 'A row whose step has no cap, or a cap of nothing, shows no spend',
@@ -199,8 +192,7 @@ const spendShownSpec = spec<(spentCents: number, capCents: number | null) => boo
     },
     shownPastTheLine: {
       description: 'A row shows its spend exactly where it reached about 70% of its cap',
-      condition: ({ input: [spent, cap], output }) =>
-        cap === null || cap <= 0 || output === spent * 10 >= cap * SPEND_SHOWN_TENTHS,
+      condition: ({ input: [spent, cap], output }) => cap === null || cap <= 0 || output === spent * 10 >= cap * SPEND_SHOWN_TENTHS,
     },
   },
 });
@@ -228,8 +220,7 @@ const tookOfSpec = spec<(clock: TookClock) => TookWait>({
     },
     namesAWaitOfAMinute: {
       description: 'Took names a wait exactly where one lasted a minute or more',
-      condition: ({ input: [c], output }) =>
-        (output !== null) === (c.personMs >= TOOK_NAMES_FROM_MS || c.slotMs >= TOOK_NAMES_FROM_MS),
+      condition: ({ input: [c], output }) => (output !== null) === (c.personMs >= TOOK_NAMES_FROM_MS || c.slotMs >= TOOK_NAMES_FROM_MS),
     },
   },
 });

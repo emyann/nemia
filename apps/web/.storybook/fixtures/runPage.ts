@@ -1,0 +1,96 @@
+/**
+ * The runs the run page's stories draw (`components/run/RunPage.stories.tsx`), each as the api's run view holds it (`RunDetail`): a
+ * build that merged, a run waiting on a person at its gate, an intake that ended on its closeout, and one that failed. Built from the
+ * step fixtures (`steps.ts`), their reads seeded so a story asks the network for none (`clientFor`).
+ */
+import { stepToldQuery, stepTriesQuery } from '../../src/lib/api/run';
+import { stepStamp } from '../../src/lib/lifecyclePath';
+import type { RunDetail, StepView } from '../../src/lib/runView';
+import { seeded } from './proposals';
+import { CODES, PLAN, runOf, stepOf, tryOf, waitNode } from './steps';
+
+/** What a step the run froze sets, each null: the stories' steps name only what they run on and what they make. */
+const SPEC = {
+  after: [] as string[],
+  loop: null,
+  rounds: null,
+  harness: null,
+  model: null,
+  effort: null,
+  context: null,
+  place: null,
+  resume: null,
+  fence: null,
+  sandbox: null,
+  tools: null,
+  deadlineSeconds: null,
+};
+
+/** The step `name` standing at `codes`, run by `agent` and making `produces` where it names them. */
+const stepNamed = (name: string, codes: Parameters<typeof stepOf>[0], agent: string | null, produces: string | null, ended = true) => {
+  const step = stepOf(codes, [tryOf(1, codes, ended, PLAN)]);
+  return { ...step, name, spec: { ...SPEC, ...(agent ? { agent } : {}), produces } } satisfies StepView;
+};
+
+/** A node that runs no session and did nothing: to come, its sentence `message`. */
+const idleNode = (name: string, message: string) => ({ ...stepOf(CODES.come, []), name, message, spec: { ...SPEC, produces: null } }) satisfies StepView;
+
+/** `step` with its spend measured against a cap of `cap` dollars, `spent` of it spent. */
+const capped = (step: StepView, spent: number, cap: number) => ({
+  ...step,
+  spent: { usd: spent, measured: 1, unmeasured: 0, said: `$${spent.toFixed(2)}` },
+  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)}`, over: spent > cap },
+});
+
+/** The run `r-1` of `steps`, whose graph is the steps in a line, `nodes` naming the kind of any that is no plain step. */
+const runOfSteps = (steps: readonly StepView[], nodes: Record<string, { kind: 'workflow'; workflow: string }>, over: Partial<RunDetail>) => {
+  const base = runOf(steps[0]);
+  return {
+    ...base,
+    brief: '# Add a flag\n\nParse the flag at the door and store it beside the run.',
+    steps,
+    graph: {
+      roots: [steps[0].name],
+      edges: steps.slice(1).map((s, i) => ({ from: steps[i].name, to: s.name, kind: 'after' as const })),
+      nodes: steps.map((s) => ({ name: s.name, ...(nodes[s.name] ?? { kind: 'step' as const }) })),
+    },
+    ...over,
+  } satisfies RunDetail;
+};
+
+/** A build that merged: two steps that did work, a land wait whose four conditions are met, and two nodes that did nothing. */
+export const MERGED = runOfSteps(
+  [
+    stepNamed('design', CODES.done, 'Seldon', 'spec'),
+    capped(stepNamed('implement', CODES.done, 'Grace', 'change'), 21.4, 25),
+    waitNode(stepNamed('land', CODES.done, null, null), { turn: 'True', ci: 'True', merged: 'True', 'base-ci': 'True' }, {
+      turn: { reason: null, message: 'the landing slot is yours' },
+      ci: { reason: null, message: 'ci passed at abc123' },
+      merged: { reason: null, message: 'merged as https://github.com/nemia/nemia/pull/12' },
+      'base-ci': { reason: null, message: 'main passed' },
+    }),
+    idleNode('approve-candidates', 'waiting'),
+    idleNode('start-parts', 'waiting'),
+  ],
+  { 'approve-candidates': { kind: 'workflow', workflow: 'x' }, 'start-parts': { kind: 'workflow', workflow: 'build' } },
+  { status: 'succeeded', cost: { usd: 23.1, measured: 2, unmeasured: 0, said: '$23.10' } },
+);
+
+/** An intake that ended on its closeout: one step that made a thing, and nothing sent. */
+export const ENDS_ON_ITS_CLOSEOUT = runOfSteps([stepNamed('intake', CODES.done, 'Iris', 'intent')], {}, { status: 'succeeded' });
+
+/** A run at its gate, waiting on you: its one step asks to be approved. */
+export const WAITS_ON_YOU = runOf(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true));
+
+/** A run whose one step failed. */
+export const FAILED = runOfSteps([stepNamed('implement', CODES.failed, 'Grace', null)], {}, { status: 'failed', phase: 'failed', reason: 'Failed' });
+
+/** A query client seeded with what `run`'s steps and the agents read, so the story asks the network for none. */
+export const clientFor = (run: RunDetail) =>
+  seeded([
+    [['agents'], []],
+    ...run.steps.flatMap((step) => [
+      [stepTriesQuery(run.id, step.name, stepStamp(step)).queryKey, step.tries] as const,
+      [stepToldQuery(run.id, step.name, stepStamp(step)).queryKey, null] as const,
+    ]),
+  ]);

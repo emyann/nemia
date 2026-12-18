@@ -1,11 +1,9 @@
 import { RunGone } from './RunGone';
-import { AsksOfYou } from './AsksOfYou';
 import { RunHeader } from './RunHeader';
-import { RunCanvas } from './RunCanvas';
-import { RunResult } from './RunResult';
-import { Ledger } from './Ledger';
+import { RunAsk } from './RunAsk';
+import { RunAtRest } from './RunAtRest';
+import { StepRows } from './StepRows';
 import { Receipts } from './Receipts';
-import { KindsBehind } from './KindsBehind';
 import { FirstHint } from '../welcome/FirstHint';
 import { readGone } from '@/lib/api/gone';
 import { useRunView, type RunDetail } from '@/lib/runView';
@@ -13,7 +11,8 @@ import { titleOf } from '@/lib/factory';
 import { factoryLevel, runLevel, runsLevel, Trail } from '../nav/Trail';
 import { seatFactory } from '../nav/nav';
 import { useSeat } from '../nav/useSeat';
-import { Body } from '@/components/ui/ds';
+import { GraphMark, pressStep } from '../look';
+import { useBar } from '@/lib/useBar';
 
 /**
  * The page of a run, or, when the store has no run of its id as the page loads (`loadRun`), the words that say so, by its id: the
@@ -45,50 +44,52 @@ function RunRead({ runId }: { runId: string }) {
       </div>
     );
   }
-  return <Run key={run.id} run={run} />;
+  return <RunOverview key={run.id} run={run} />;
 }
 
 /**
- * One run, top to bottom, in the order a person reads it: what it asks of them, each ask pointing to its step (`AsksOfYou`); its header
- * — its title, where it stands, its id, its labels, three tiles and its menu (`RunHeader`) — with its warning and the kinds it is behind
- * on under it; the graph, the whole width of the page, whose edges carry the packets that passed between steps, a step pressed on it
- * inspected in the frame's bar; the ask beside the result (`RunResult`); every step in one part (`Ledger`); and its receipts, folded
- * (`Receipts`). The machine's detail is one fold down, never gone. Where it is the welcome's first card's run, the hint of the beat it
- * stands at is drawn where that beat is (`FirstHint`): the gate's over the asks, the card's under the header, the steps' over the graph
- * and succeeded's over the result.
+ * One run at one height, top to bottom: its head — title, where it stands, menu, the result said once, what was asked, its two figures
+ * (`RunHeader`); the one framed ask where it waits on a person (`RunAsk`); its graph at M, a step pressed on it shown in the frame's bar
+ * with its handoffs drawn; the step list beside the panel at rest where there is room, under it where there is not (`StepRows`,
+ * `RunAtRest`); and its receipts as links (`Receipts`). Where it is the welcome's first card's run, the hint of the beat it stands at
+ * is drawn where that beat is (`FirstHint`): the gate's over the head, the card's under it, the steps' over the graph and succeeded's
+ * under it.
  */
-function Run({ run }: { run: RunDetail }) {
+export function RunOverview({ run }: { run: RunDetail }) {
+  const bar = useBar();
+  const picked = bar.open?.kind === 'step' && bar.open.run === run.id ? bar.open.step : null;
+  const named = new Map(run.steps.map((s) => [s.name, { agent: s.spec?.agent ?? null, said: '' }]));
   return (
     <article className="space-y-6">
       <RunTrail runId={run.id} name={titleOf(run)} />
 
       <FirstHint run={run} beat="gate" />
 
-      <AsksOfYou run={run} />
-
       <RunHeader run={run} />
 
       <FirstHint run={run} beat="card" />
 
-      {run.warning && (
-        <Body size="medium" data-run-warning className="border border-outline px-3 py-2">
-          {run.warning}
-        </Body>
-      )}
-
-      <KindsBehind run={run} />
+      <RunAsk run={run} />
 
       <FirstHint run={run} beat="steps" />
 
-      <section aria-label="The run's steps as a graph">
-        <RunCanvas run={run} />
+      <section aria-label="The run's steps as a graph" data-run-graph>
+        <GraphMark
+          size="m"
+          fit
+          run={run}
+          named={named}
+          picked={picked}
+          wrap={pressStep((step) => bar.show({ kind: 'step', run: run.id, step }), picked)}
+        />
       </section>
 
       <FirstHint run={run} beat="succeeded" />
 
-      <RunResult run={run} />
-
-      <Ledger run={run} />
+      <div className="grid items-start gap-6 @3xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <StepRows run={run} />
+        <RunAtRest run={run} />
+      </div>
 
       <Receipts run={run} />
     </article>

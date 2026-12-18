@@ -13,58 +13,64 @@ const closed = (codes: Parameters<typeof stepOf>[0], tries: Parameters<typeof st
   return { run: runOf(step), step: step.name };
 };
 
+/** The step's spend, `spent` of `cap` dollars. */
+const capped = (spent: number, cap: number) => ({
+  spent: { usd: spent, measured: 1, unmeasured: 0, said: `$${spent.toFixed(2)}` },
+  budget: { usd: cap, said: `$${cap}`, of: `$${spent.toFixed(2)}`, over: false },
+});
+
 const framed = (width: number) => (args: Parameters<typeof StepRow>[0]) => (
   <div style={{ width, maxWidth: '100%' }}>
     <StepRow {...args} />
   </div>
 );
 
-/** A step that signed off: its state, agent, round and cost, and its one line. */
+/** A step that signed off: its agent, its fact — its state — and when it ended. */
 export const Done: Story = {
   args: closed(CODES.done, [tryOf(1, CODES.done, true, PLAN)]),
   render: framed(880),
   play: async ({ canvasElement }) => {
     const row = within(canvasElement).getByRole('article', { name: 'design' });
-    await expect(row.querySelector('[data-step-row-line]')).not.toBeNull();
-    await expect(row.querySelector('img')).toBeNull();
+    await expect(row.querySelector('[data-step-row-fact]')).not.toBeNull();
+    await expect(row.querySelector('[data-step-row-spend]')).toBeNull();
   },
 };
 
-/** The same at a narrow column: the facts take a second line and the sign-off wraps under them. */
+/** The same at a narrow column: the fact and the end take a second line. */
 export const DoneNarrow: Story = { args: Done.args, render: framed(360) };
 
-const LONG = {
-  ...PLAN,
-  summary: 'Parsed the flag, stored it beside the run, and wired the board to read it from the address without a reload.',
-};
-
-/** A step whose sign-off is a long line, at a wide width. */
-export const LongLine: Story = { args: closed(CODES.done, [tryOf(1, CODES.done, true, LONG)]), render: framed(880) };
-
-/** The same long line at a narrow column: it wraps under the facts, and nothing clips or scrolls sideways. */
-export const LongLineNarrow: Story = {
-  args: closed(CODES.done, [tryOf(1, CODES.done, true, LONG)]),
-  render: framed(360),
+/** A step past 70% of its cap shows its spend. */
+export const SpendPastTheLine: Story = {
+  args: (() => {
+    const step = { ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]), read: false as const, tries: [], ...capped(21.4, 25) };
+    return { run: runOf(step), step: step.name };
+  })(),
+  render: framed(880),
   play: async ({ canvasElement }) => {
-    const row = canvasElement.querySelector<HTMLElement>('[data-step-row]')!;
-    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    await expect(canvasElement.querySelector('[data-step-row-spend]')).not.toBeNull();
   },
 };
 
-/** A step waiting on you, closed: its state and nothing read of what it asks. */
+/** A step under 70% of its cap shows none: the law is proved, the story holds the wiring. */
+export const SpendUnderTheLine: Story = {
+  args: (() => {
+    const step = { ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]), read: false as const, tries: [], ...capped(12.5, 25) };
+    return { run: runOf(step), step: step.name };
+  })(),
+  render: framed(880),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-step-row-spend]')).toBeNull();
+  },
+};
+
+/** A step waiting on you: its state and nothing read of what it asks. */
 export const Waiting: Story = { args: closed(CODES.gate, [tryOf(1, CODES.gate, false, PLAN)]), render: framed(880) };
 
 /** The same at a narrow column. */
 export const WaitingNarrow: Story = { args: Waiting.args, render: framed(360) };
 
-/** A step still to come: a name and its state, no line. */
-export const ToCome: Story = {
-  args: closed(CODES.come, []),
-  render: framed(880),
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-step-row-line]')).toBeNull();
-  },
-};
+/** A step still to come: a name and its state. */
+export const ToCome: Story = { args: closed(CODES.come, []), render: framed(880) };
 
 /** A step still to come, at a narrow column. */
 export const ToComeNarrow: Story = { args: ToCome.args, render: framed(360) };

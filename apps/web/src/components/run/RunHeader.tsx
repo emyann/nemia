@@ -1,69 +1,97 @@
 /**
- * A run's header, on its page: its title (the brief's first line), where it stands, its id to copy, where it runs and its labels, quiet
- * (`RunMeta`), three tiles — what it took, what it cost and how many rounds it went — and its menu (Remove, Hold or Lift, Prune, Edit
- * labels…, its card).
+ * A run's head, on its page: its title, where it stands and its menu; where it runs (`RunMeta`, no labels: they and the card are the
+ * menu's); the result said once (`RunLine`); what was asked of it, dim; its two figures — Took, the one duration from the clock with the
+ * larger wait it names, and Cost against the steps' caps, or that none is set — and the extras, each drawn only where it is filled: the
+ * warning, the kinds it is behind on, the runs it waits on and its hold, who has it in hand, the run that started it.
  */
-import { clockBreakdown, costBreakdown, roundsBreakdown, roundsOf } from '@/lib/breakdown';
+import { clockBreakdown, costBreakdown } from '@/lib/breakdown';
 import { spentTitle } from '@/lib/cost';
+import { durationWords } from '@/lib/duration';
 import { clockCounts, inFlight, runClock, standingOf, titleOf } from '@/lib/factory';
 import { container } from '@/lib/meaning';
+import { askedOf, costCaps, tookOf } from '@/lib/runOverview';
 import type { RunDetail } from '@/lib/runView';
 import { whenWords } from '@/lib/runWords';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { ENDED, STANDING } from '@/lib/words';
-import { RunMeta, StatTile } from '../look';
+import { AssigneeLine, RunMeta, StatTile, TextLink } from '../look';
+import { KindsBehind } from './KindsBehind';
+import { RunLine } from './RunLine';
 import { RunMenu } from './RunMenu';
-import { Label, Title } from '@/components/ui/ds';
+import { RunWait } from './RunWait';
+import { Body, Label, Title } from '@/components/ui/ds';
 
 /** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
 const standingHue = (standing: string) =>
   standing === STANDING.waiting ? 'yours' : standing === STANDING.running ? 'alive' : standing === ENDED.cancelled.word ? 'grey' : 'sage';
 
-/**
- * The three tiles: what the run took, or how long it has been at work, as its card's clock says it (`runClock`), moving every second
- * while a task of it runs (`clockCounts`), the start, the end and the wall time on hover; what it cost, every step's tries (`≥` where an
- * ended attempt has none on it), by step where the answer carries the steps' costs; and how many rounds it went (`roundsOf`), by round.
- */
-function Tiles({ run }: { run: RunDetail }) {
+/** The run's two figures: what it took, with the larger wait it names, and what it cost against the caps of its steps. */
+function Figures({ run }: { run: RunDetail }) {
   const finished = !inFlight(run);
   const now = useNow(clockCounts(run, finished) ? 1_000 : 30_000);
   const clock = runClock(run, now, finished);
-  const rounds = String(roundsOf(run.timeline.rounds, run.startedAt !== null));
   const asOf = new Date(now);
+  const wait = run.clock ? tookOf(run.clock) : null;
+  const caps = costCaps(run);
   return (
-    <div data-tiles className="flex flex-wrap gap-2">
-      <span data-run-took title={clock.title}>
+    <div data-figures className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <span data-run-took title={clock.title} className="flex flex-col gap-1">
         <StatTile
           hue="grey"
           label="Took"
           value={clock.words}
           breakdown={run.clock ? clockBreakdown(run.clock, clock.words, whenWords(new Date(run.createdAt), asOf)) : null}
         />
+        {wait && (
+          <Body size="small" colorRole="on-surface-variant" data-took-wait={wait.on}>
+            {wait.on === 'person' ? 'waited on you' : 'queued for a slot'} {durationWords(wait.ms, 'minute')}
+          </Body>
+        )}
       </span>
-      <span data-run-cost title={run.cost ? spentTitle(run.cost) : undefined}>
+      <span data-run-cost title={run.cost ? spentTitle(run.cost) : undefined} className="flex flex-col gap-1">
         <StatTile
           hue="ink"
           label="Cost"
           value={run.cost?.said ?? 'none'}
           breakdown={run.cost && run.stepCosts ? costBreakdown(run.cost, run.stepCosts) : null}
         />
-      </span>
-      <span data-run-rounds>
-        <StatTile
-          hue="grey"
-          label="Rounds"
-          value={rounds}
-          breakdown={roundsBreakdown(run.timeline.rounds, run.timeline.run, `${rounds} round${rounds === '1' ? '' : 's'}`)}
-        />
+        <Body size="small" colorRole="on-surface-variant" data-cost-caps={caps === null ? 'none' : 'set'}>
+          {caps === null ? 'no caps set' : `of ${caps.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in caps`}
+        </Body>
       </span>
     </div>
   );
 }
 
-/** The header of the run `run`'s page: its title and where it stands, its menu, its id, where it runs, its labels and its three tiles. */
+/** The run that started this one, and the node it started it at. */
+function StartedBy({ run }: { run: RunDetail }) {
+  const by = run.startedBy;
+  if (!by) return null;
+  return (
+    <Body size="medium" data-started-by={by.run}>
+      <span className="text-on-surface-variant">Started by </span>
+      <TextLink to="/runs/$runId" params={{ runId: by.run }} title={`The run ${by.run}`}>
+        {by.run}
+      </TextLink>
+      <span className="text-on-surface-variant">, at its step </span>
+      <span className="font-mono">{by.node}</span>
+      {by.part !== undefined && (
+        <>
+          <span className="text-on-surface-variant">, as its part </span>
+          <span className="font-mono" data-started-part={by.part}>
+            {by.part}
+          </span>
+        </>
+      )}
+    </Body>
+  );
+}
+
+/** The head of the run `run`'s page. */
 export function RunHeader({ run }: { run: RunDetail }) {
   const standing = standingOf(run);
+  const asked = askedOf(run.brief);
   return (
     <header data-run-header className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -77,8 +105,25 @@ export function RunHeader({ run }: { run: RunDetail }) {
         </div>
         <RunMenu run={run} />
       </div>
-      <RunMeta run={run} workflowPage={run.workflowPage} whole />
-      <Tiles run={run} />
+      <RunMeta run={run} workflowPage={run.workflowPage} whole labels={false} />
+      <RunLine run={run} />
+      {asked !== null && (
+        <Body size="medium" colorRole="on-surface-variant" data-run-asked className="line-clamp-2 break-words">
+          <span className="font-medium">Asked: </span>
+          {asked}
+        </Body>
+      )}
+      <Figures run={run} />
+      {run.warning && (
+        <Body size="medium" data-run-warning className="border border-outline px-3 py-2">
+          {run.warning}
+        </Body>
+      )}
+      <KindsBehind run={run} />
+      {run.waiting && <RunWait label="Waiting on runs" wait={run.waiting} />}
+      {run.holding && <RunWait label="Held" wait={run.holding} actor={run.holding.actor} />}
+      {run.assignee && <AssigneeLine assignee={run.assignee} />}
+      <StartedBy run={run} />
     </header>
   );
 }

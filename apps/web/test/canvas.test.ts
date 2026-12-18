@@ -1,7 +1,6 @@
 /**
- * A run's canvas (src/lib/canvas.ts), as tables: an attempt's time, a run's edges and how each is drawn, the packets they carry, a saved
- * layout read back, the layout store per run and per Factory, and where a canvas is fitted beside the bar; the edge colours read from
- * the theme, and the double click, each a test of its own.
+ * A run's canvas (src/lib/canvas.ts), as tables: an attempt's time, a run's edges and how each is drawn, and the packets they carry; the
+ * edge colours read from the theme, and the double click, each a test of its own.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -13,17 +12,12 @@ import {
   edgesOf,
   edgeState,
   edgeStroke,
-  forgetLayout,
   LOOP_DEPTH,
   loopLabel,
   loopPath,
   packetLabel,
   packetsOf,
-  parseLayout,
-  place,
   secondClick,
-  readLayout,
-  saveLayout,
   type EdgeStep,
   giversOf,
 } from '../src/lib/canvas.ts';
@@ -338,97 +332,6 @@ describe('edgeLine, edgeStroke and loopPath: how an edge is drawn', () => {
     const uneven = loopPath({ x: 300, y: 140 }, { x: 0, y: 100 }, 40);
     assert.equal(uneven.labelY, 180, 'nodes of different heights: beneath the lower end');
     assert.ok(uneven.path.endsWith(' 0,100'), uneven.path);
-  });
-});
-
-function stubStorage(t: { onTestFinished: (fn: () => void) => void }, storage: object) {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
-  t.onTestFinished(() => {
-    // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-    if (before) Object.defineProperty(globalThis, 'localStorage', before);
-    // oxlint-disable-next-line landmines-testing/no-test-doubles -- Node has no localStorage: the browser's global, put and taken back
-    else Reflect.deleteProperty(globalThis, 'localStorage');
-  });
-}
-
-function memory(kept: Map<string, string>) {
-  return {
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, value: string) => void kept.set(key, value),
-    removeItem: (key: string) => void kept.delete(key),
-  };
-}
-
-describe('place, parseLayout and parseOpen: a saved layout and open set read back', () => {
-  test('a step goes where a person left it, and a step they never moved where the layering puts it', () => {
-    const computed = new Map([
-      ['implement', { x: 0, y: 0 }],
-      ['review', { x: 0, y: 150 }],
-    ]);
-    const saved = new Map([
-      ['implement', { x: 40, y: -20 }],
-      ['removed-since', { x: 9, y: 9 }],
-    ]);
-    assert.deepEqual(Object.fromEntries(place(['implement', 'review'], computed, saved)), {
-      implement: { x: 40, y: -20 },
-      review: { x: 0, y: 150 },
-    });
-    assert.deepEqual(Object.fromEntries(place(['implement'], computed, null)), { implement: { x: 0, y: 0 } });
-  });
-  test('a saved layout is refused unless it is an object of finite points', () => {
-    const refused = [
-      null,
-      '',
-      'not json',
-      'null',
-      '[]',
-      '3',
-      '{"a":null}',
-      '{"a":{"x":1}}',
-      '{"a":{"x":"1","y":2}}',
-      '{"a":{"x":1e999,"y":0}}',
-    ];
-    for (const raw of refused) assert.equal(parseLayout(raw), null, String(raw));
-    assert.deepEqual(Object.fromEntries(parseLayout('{"a":{"x":1,"y":-2.5}}')!), { a: { x: 1, y: -2.5 } });
-    assert.deepEqual(parseLayout('{}'), new Map());
-  });
-});
-
-describe('the layout store: per run, until forgotten, on storage that refuses or is absent', () => {
-  test('storage that refuses every call is survived: nothing read, nothing thrown', (t) => {
-    const refuse = () => {
-      throw new Error('SecurityError: storage is disabled');
-    };
-    stubStorage(t, { getItem: refuse, setItem: refuse, removeItem: refuse });
-    assert.equal(readLayout('r-1'), null);
-    assert.doesNotThrow(() => saveLayout('r-1', new Map([['a', { x: 1, y: 2 }]])));
-    assert.doesNotThrow(() => forgetLayout('r-1'));
-  });
-  test('a layout is kept per run until it is forgotten', (t) => {
-    const kept = new Map<string, string>();
-    stubStorage(t, {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => void kept.set(key, value),
-      removeItem: (key: string) => void kept.delete(key),
-    });
-    saveLayout('r-1', new Map([['implement', { x: 12, y: 34 }]]));
-    assert.deepEqual(Object.fromEntries(readLayout('r-1')!), { implement: { x: 12, y: 34 } });
-    assert.equal(readLayout('r-2'), null);
-    forgetLayout('r-1');
-    assert.equal(readLayout('r-1'), null);
-  });
-  test('a layout saved before the graph read left to right is not read', (t) => {
-    const kept = new Map([['hkb:canvas-layout:r-1', JSON.stringify({ implement: { x: 0, y: 300 } })]]);
-    stubStorage(t, memory(kept));
-    assert.equal(readLayout('r-1'), null);
-    saveLayout('r-1', new Map([['implement', { x: 300, y: 0 }]]));
-    assert.deepEqual(
-      Object.fromEntries(readLayout('r-1')!),
-      { implement: { x: 300, y: 0 } },
-      'what is arranged now is read back, and the old arrangement is not laid over it',
-    );
   });
 });
 

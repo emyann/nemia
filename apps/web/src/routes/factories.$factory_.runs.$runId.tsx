@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { RunTrail, RunPage } from '../components/run/RunPage';
+import { RECEIPTS, type Receipt } from '../components/run/Receipts';
 import { loadRun } from '../lib/runView';
 import { barValue } from '../lib/bar';
 import { objectHome } from '../lib/factoryAddress';
@@ -7,11 +8,15 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * A run under its factory's path, the factory's pane beside it: the run's page as at `/runs/<id>`. A run of another factory, or of the
- * default one, is loaded again at the address it belongs at (`objectHome`), its search kept; `step` opens that step in the bar.
+ * default one, is loaded again at the address it belongs at (`objectHome`), its search kept; `step` opens that step in the bar and
+ * `receipt` a receipt in a sheet.
  */
 export const Route = createFileRoute('/factories/$factory_/runs/$runId')({
   validateSearch: (search: Record<string, unknown>) =>
-    (typeof search.step === 'string' && search.step ? { step: search.step } : {}) satisfies { step?: string } as { step?: string },
+    ({
+      ...(typeof search.step === 'string' && search.step ? { step: search.step } : {}),
+      ...(RECEIPTS.some((r) => r === search.receipt) ? { receipt: RECEIPTS.find((r) => r === search.receipt) } : {}),
+    }) satisfies { step?: string; receipt?: Receipt },
   beforeLoad: ({ search, params }) => {
     if (!search.step) return;
     const bar = barValue({ kind: 'step', run: params.runId, step: search.step });

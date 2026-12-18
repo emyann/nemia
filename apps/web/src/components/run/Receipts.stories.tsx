@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { Receipts } from './Receipts';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
-/** The run's receipts, a story a state: here the Skills fold, the skills each step's sessions loaded. */
+/** The run's receipts, a story a state: the links at the foot of the page, and a receipt opened in its sheet by the address. */
 const meta: Meta = { title: 'Run/Receipts' };
 export default meta;
 
@@ -34,11 +34,42 @@ const tried = (
   skills,
 });
 
-/** Two tries of a step: the first loaded one skill by the tool and read another by path; the second's session did not say. */
-export const SkillsLoaded: StoryObj<{ open: boolean }> = {
-  args: { open: true },
-  render: ({ open }) => (
-    <div style={{ maxWidth: 880 }}>
+/** The links, at a wide column: each receipt the run has something of. */
+export const Links: StoryObj = {
+  render: () => (
+    <div style={{ width: 880 }}>
+      <Receipts run={runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const links = [...canvasElement.querySelectorAll('[data-receipt-link]')].map((l) => l.getAttribute('data-receipt-link'));
+    await expect(links).toContain('ask');
+    await expect(links).toContain('where');
+    await expect(canvasElement.querySelector('[data-receipt-sheet]')).toBeNull();
+  },
+};
+
+/** The same links at a narrow column: they wrap, and nothing scrolls sideways. */
+export const LinksNarrow: StoryObj = {
+  render: () => (
+    <div style={{ width: 360 }}>
+      <Receipts run={runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-receipts]')!;
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  },
+};
+
+/**
+ * Two tries of a step: the first loaded one skill by the tool and read another by path; the second's session did not say. The address
+ * names the sheet.
+ */
+export const SkillsLoaded: StoryObj = {
+  parameters: { at: '/?receipt=skills' },
+  render: () => (
+    <div style={{ width: 880 }}>
       <Receipts
         run={runOf({
           ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]),
@@ -50,12 +81,12 @@ export const SkillsLoaded: StoryObj<{ open: boolean }> = {
             tried(2, null),
           ],
         })}
-        open={open}
       />
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const fold = canvasElement.querySelector('[data-receipt="skills"]');
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const fold = sheet.querySelector('[data-receipt="skills"]');
     await expect(fold).not.toBeNull();
     const rows = within(fold as HTMLElement);
     await expect(rows.getByText('look · repository, grill-me · origin not known · read by path')).toBeTruthy();

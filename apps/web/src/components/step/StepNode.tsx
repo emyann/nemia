@@ -2,15 +2,8 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { GraphNode } from '../../lib/api/graph.ts';
 import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import type { StepView } from '../../lib/runView';
-import { deniedNodeText, needNodeText, needOf, needText, type Need } from '../../lib/asks';
-import { gateNodeLine } from '../../lib/gate';
-import { attemptLine, isLive, LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
+import { LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
 import { contextText } from '../../lib/builder';
-import { costText, pastBudget } from '../../lib/cost';
-import { waitsAtGate, stepState, type StepState } from '../../lib/status';
-import { useNow } from '../../lib/useNow';
-import { StatusChip } from './StatusChip';
-import { PERSON } from '../../lib/words';
 import type { Routed } from '../../lib/routing';
 import type { Frozen } from '../../lib/frozen';
 import { TextLink } from '../look';
@@ -19,42 +12,8 @@ import { Body, Label } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
 
-/**
- * `index` is the step's place in the run's order, which is the order the CLI's `ls` lists it in. `waitingOnYou` is whether the
- * run's `waitingOnYou` names the step: the api's word, which leaves out a step a person has already asked something of.
- */
-export type StepNodeData = {
-  step: StepView;
-  index: number;
-  runCancelled: boolean;
-  runHeld: boolean;
-  waitingOnYou: boolean;
-  /** Its node in the graph where it is no plain step (`nodeKinds`); null for a plain step. */
-  node?: Frozen<GraphNode> | null;
-  /** A condition's routes (`routesOf`), the one it took (`takenRoutes`), and what its sentence says of its routing (`routedOf`). */
-  routes?: string[];
-  taken?: string | null;
-  routed?: Routed | null;
-  /** What a workflow node started (a run), or a card node did (sent the run's card back, or acted on cards), and when: null otherwise. */
-  sent?: StepView['sent'] | null;
-  /** The one-line sign-off of its current try (`current.summary`), which takes the line of what it runs on once it has signed off. */
-  summary?: string | null;
-};
-export type StepFlowNode = Node<StepNodeData, 'step'>;
-
-/** A step's band of the calls its fence refused, `denied`: how many, in failure's ink, the refusal's words on its tooltip. */
-function DeniedBand({ denied }: { denied: NonNullable<StepView['denied']> }) {
-  return (
-    <Body
-      size="small"
-      data-denied
-      title={denied.words}
-      className="truncate border-t border-outline-variant px-3 py-1 font-mono text-failure"
-    >
-      {deniedNodeText(denied.calls)}
-    </Body>
-  );
-}
+/** A step's place in the order, `step 02`. */
+const stepLabel = (index: number) => `step ${String(index + 1).padStart(2, '0')}`;
 
 /** What cuts a spec line's value to its lines. */
 const CLAMP = { 2: 'line-clamp-2', 3: 'line-clamp-3' } as const;
@@ -79,198 +38,6 @@ function SpecLines({ lines, clamp }: { lines: ReturnType<typeof specLines>; clam
     </Body>
   );
 }
-
-/**
- * One step on the canvas: which step, what it runs on, and what it is doing now.
- *
- * `w-56` is narrower than the layering's column, which leaves room for the arrow between columns.
- *
- * - Under its name, what it runs on; once it signed off, its one-line sign-off in its place (the run says it alone).
- * - Its attempt's time moves every second while it counts, and every 30 s otherwise.
- * - It is drawn as a human gate when it is one (`waitsAtGate`), a step that signed off blocked or a loop out of rounds, and the run's
- *   `waitingOnYou` names it: a step a person has sent round or asked to retry keeps its word until the tick files what they asked for,
- *   and is no gate from the moment they ask, as the page's banner says.
- * - What its tries have cost, of its cap where it has one, in amber once they have cost it or more. It is held on its budget only when its
- *   word says so: past the cap alone, a finished step holds nothing, since its harness ends a job at its cap, a little past it where a
- *   call was under way.
- * - A gate's line, and what it waits for when the step said (`nodeNeed`), on one line whole on hover, so the node is no taller than
- *   the layering's row; the card and the run's banner say it whole.
- * - A session the harness blocked, which is no gate: the step asked nothing. Its line says what the harness waits for
- *   (`needNodeText`), and the whole of it, with what the session said last, is on hover and in the banner.
- * - What the harness denied its current try: a job carries on past a denied call, so its work may be short of it. How many, on a line
- *   that fits; which, in the package's words, on hover and on the step's section.
- * - A condition is headed `condition` and lists its routes, the one it took marked and those it ends on said; a workflow node is headed
- *   `workflow`, says the workflow it starts a run of, and links to that run once started; a node its route passed by sinks into the floor,
- *   dashed (`RouteBand`, `nodeLine`, `nodeFrame`).
- * - Its handles: on its sides, then under it where the edge back that `loop:` makes leaves its looping step and comes into its target
- *   (`StateEdge`). The side ones come first, so an edge that names no handle takes the one on the side.
- */
-export function StepNode({ data, selected, sourcePosition = Position.Right, targetPosition = Position.Left }: NodeProps<StepFlowNode>) {
-  const { step, index, runCancelled, runHeld, waitingOnYou } = data;
-  const { node } = data;
-  const state = stepState(step, runCancelled, runHeld);
-  const live = isLive(state);
-  const now = useNow(live ? 1_000 : 30_000);
-  const running = state === 'working';
-  const gate = waitingOnYou && waitsAtGate(state, runCancelled);
-  const need = needOf(step, waitingOnYou, runCancelled);
-  const { spec } = step;
-  const cost = costText(step);
-  const over = pastBudget(step);
-  const held = state === 'over-budget' || state === 'budget-exhausted';
-
-  return (
-    <div
-      data-node-kind={node?.kind}
-      data-skipped={state === 'skipped' || undefined}
-      className={`w-56 overflow-hidden text-on-surface ${nodeFrame(state, gate)} ${selected ? 'outline-2 outline-offset-2 outline-on-surface' : ''}`}
-    >
-      <Handle type="target" position={targetPosition} isConnectable={false} className="opacity-0" />
-
-      <div className="px-3 pt-2 pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <Label size="small" component="span" className={`uppercase ${gate ? 'text-yours' : 'text-on-surface-variant'}`}>
-            {gate ? 'human gate' : headOf(node, index)}
-          </Label>
-          {running && (
-            <span
-              role="img"
-              aria-label="running now"
-              className="size-3 animate-spin rounded-full border-2 border-alive border-t-transparent"
-            />
-          )}
-        </div>
-        <Body size="medium" className="mt-0.5 truncate font-semibold" title={step.name}>
-          {step.name}
-        </Body>
-        <RunsOnOrGave summary={data.summary} line={nodeLine(node, spec)} />
-      </div>
-
-      {node && <RouteBand node={node} routes={data.routes} taken={data.taken} routed={data.routed} sent={data.sent} />}
-
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-outline-variant px-3 py-1.5">
-        <StatusChip codes={step} runCancelled={runCancelled} runHeld={runHeld} note={step.note} />
-        <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
-          {attemptLine(step.attempts, live, now) ?? unfiledLine(step.taskId, node, spec)}
-        </Body>
-      </div>
-
-      {cost && (
-        <Body
-          size="small"
-          data-cost={over ? 'over' : 'within'}
-          title={
-            step.budget
-              ? `Cost of its ${step.budget.said} budget${over ? (held ? ': over, so held until raised' : ': over; the step finished') : ''}`
-              : 'What its tries have cost'
-          }
-          className={`truncate border-t border-outline-variant px-3 py-1 font-mono ${over ? 'font-semibold text-failure' : 'text-on-surface-variant'}`}
-        >
-          <span className="font-sans font-normal">cost </span>
-          {cost}
-        </Body>
-      )}
-
-      {gate && <GateBand word={PERSON[state].rail} need={need ? { kind: need.kind, said: nodeNeed(need, step) } : null} />}
-      {!gate && need && (
-        <Body
-          size="small"
-          data-need={need.kind}
-          title={needText(need)}
-          className="truncate border-t border-outline-variant bg-yours-container px-3 py-1 text-on-yours-container"
-        >
-          {needNodeText(need)}
-        </Body>
-      )}
-      {step.denied && <DeniedBand denied={step.denied} />}
-
-      <Handle type="source" position={sourcePosition} isConnectable={false} className="opacity-0" />
-      <Handle id={LOOP_SOURCE} type="source" position={Position.Bottom} isConnectable={false} className="opacity-0" />
-      <Handle id={LOOP_TARGET} type="target" position={Position.Bottom} isConnectable={false} className="opacity-0" />
-    </div>
-  );
-}
-
-/** The line under the node's name: the one-line sign-off of its current try, once it has signed off, else what it runs on (`line`). */
-function RunsOnOrGave({ summary, line }: { summary: string | null | undefined; line: string }) {
-  if (summary != null)
-    return (
-      <Body size="small" data-node-summary title={summary} colorRole="on-surface-variant" className="mt-0.5 truncate font-mono">
-        {summary}
-      </Body>
-    );
-  return (
-    <Body size="small" colorRole="on-surface-variant" className="mt-0.5 truncate font-mono">
-      {line}
-    </Body>
-  );
-}
-
-/**
- * A step node's frame: sunk into the floor and dashed for a node its route passed by; else on a card, ringed in yours at a human gate,
- * in the running colour while its session is at work.
- */
-const nodeFrame = (state: StepState, gate: boolean) => {
-  if (state === 'skipped') return 'border border-dashed border-outline bg-background';
-  if (gate) return 'bg-surface-container-low shadow-sm border-2 border-yours';
-  return state === 'working'
-    ? 'bg-surface-container-low shadow-sm border border-alive ring-4 ring-alive/25'
-    : 'bg-surface-container-low shadow-sm border border-outline';
-};
-
-/** A node's head: its place in the order, after its kind where it is no plain step (`condition · step 02`). */
-const headOf = (node: Frozen<GraphNode> | null | undefined, index: number) =>
-  node ? `${node.kind} · ${stepLabel(index)}` : stepLabel(index);
-
-/**
- * What a node with no attempt says of its session: none at all for a workflow or card node, which sends, and for a condition with no agent,
- * which its table or script answers; else that it is not filed yet, or has no session yet.
- */
-function unfiledLine(
-  taskId: string | null,
-  node: Frozen<GraphNode> | null | undefined,
-  spec: { agent?: string | null; harness: string | null; model: string | null } | null,
-) {
-  if (
-    node?.kind === 'workflow' ||
-    node?.kind === 'card' ||
-    node?.kind === 'command' ||
-    node?.kind === 'wait' ||
-    (node?.kind === 'condition' && !spec?.agent && taskId === null)
-  )
-    return 'runs no session';
-  return taskId === null ? 'not filed yet' : 'no session yet';
-}
-
-/** What a card node does, in the canvas's plain words: it adds, edits or removes cards, or sends the run's own card back. */
-const cardNodeDoes = (node: Frozen<GraphNode>) =>
-  node.card === 'create'
-    ? 'adds cards'
-    : node.card === 'delete'
-      ? 'removes cards'
-      : node.forEach === undefined
-        ? 'sends its card back'
-        : 'edits cards';
-
-/**
- * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, what a card node
- * does to cards (`cardNodeDoes`); a condition with an agent (a judge) runs on it as a step does, and one with none answers its route
- * with no session.
- */
-function nodeLine(
-  node: Frozen<GraphNode> | null | undefined,
-  spec: { agent?: string | null; harness: string | null; model: string | null } | null,
-) {
-  if (node?.kind === 'workflow') return `starts a run of ${node.workflow ?? 'a workflow'}`;
-  if (node?.kind === 'card') return `${cardNodeDoes(node)}, no session`;
-  if (node?.kind === 'condition' && !spec?.agent) return 'answers its route, no session';
-  if (node?.kind === 'command') return spec?.agent ? `runs a command as ${spec.agent}, no session` : 'runs a command, no session';
-  if (node?.kind === 'wait') return 'waits on its conditions, no session';
-  return spec ? runsOn(spec) : 'no spec';
-}
-
-/** A step's place in its workflow's order, as its node heads it: `step 01`. */
-const stepLabel = (index: number) => `step ${String(index + 1).padStart(2, '0')}`;
 
 /**
  * Who does a step and what on, as its node says it: its agent first where it has one, then the harness and the model, or that it takes the
@@ -478,6 +245,33 @@ function BuildingNode({
   );
 }
 
+/** What a card node does, in the canvas's plain words: it adds, edits or removes cards, or sends the run's own card back. */
+const cardNodeDoes = (node: Frozen<GraphNode>) =>
+  node.card === 'create'
+    ? 'adds cards'
+    : node.card === 'delete'
+      ? 'removes cards'
+      : node.forEach === undefined
+        ? 'sends its card back'
+        : 'edits cards';
+
+/**
+ * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, what a card node
+ * does to cards (`cardNodeDoes`); a condition with an agent (a judge) runs on it as a step does, and one with none answers its route
+ * with no session.
+ */
+function nodeLine(
+  node: Frozen<GraphNode> | null | undefined,
+  spec: { agent?: string | null; harness: string | null; model: string | null } | null,
+) {
+  if (node?.kind === 'workflow') return `starts a run of ${node.workflow ?? 'a workflow'}`;
+  if (node?.kind === 'card') return `${cardNodeDoes(node)}, no session`;
+  if (node?.kind === 'condition' && !spec?.agent) return 'answers its route, no session';
+  if (node?.kind === 'command') return spec?.agent ? `runs a command as ${spec.agent}, no session` : 'runs a command, no session';
+  if (node?.kind === 'wait') return 'waits on its conditions, no session';
+  return spec ? runsOn(spec) : 'no spec';
+}
+
 /** What a workflow node sent, under its head: the runs it started for its parts counted, the run it started, or the card it filed. */
 function SentBand({ sent }: { sent: StepView['sent'] | null }) {
   return sent && 'runs' in sent ? (
@@ -562,24 +356,3 @@ function RouteBand({
     </Body>
   );
 }
-
-/** A gate's band under its node: the rail's word for the state, then what it waits for, whole on hover. */
-function GateBand({ word, need }: { word: string; need: { kind: Need['kind']; said: string } | null }) {
-  return (
-    <Body
-      size="small"
-      data-gate-band
-      title={need?.said}
-      className="truncate border-t border-outline-variant bg-yours-container px-3 py-1 text-on-yours-container"
-    >
-      <span className="font-semibold">{word}</span>
-      {need && <span data-need={need.kind}>{` · ${need.said}`}</span>}
-    </Body>
-  );
-}
-
-/**
- * What a gate's band says after the rail's word (`waiting`): what approving does in a line (`approve plan's hand-off`), whose
- * whole — and the answer — is the inspector's, a click away. A question is said as it was asked.
- */
-const nodeNeed = (need: Need, step: StepNodeData['step']) => (need.kind === 'approve' ? gateNodeLine({ step: step.name }) : needText(need));

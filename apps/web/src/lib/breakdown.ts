@@ -3,7 +3,6 @@
  * and its tokens by kind. A breakdown adds up to its tile: its parts, then a last line for what no part covers, absent when that is
  * nothing. Pure.
  */
-import type { RunTimeline } from 'objects';
 import type { RunTokens, Spent } from './api/judged.ts';
 import type { RunClock, StepCost } from './api/runs.ts';
 import { durationWords } from './duration.ts';
@@ -160,37 +159,4 @@ export function tokensBreakdown(tokens: TokenCounts, cost?: string) {
       ...(least ? ['A session measured no tokens: these are the least they were.'] : []),
     ].join(' '),
   } satisfies Breakdown;
-}
-
-/** A round of a loop on the clock, or the run's whole time, as the run's timeline totals them. */
-type RoundTotal = Pick<RunTimeline['run'], 'loop' | 'round' | 'ranMs' | 'ran' | 'wall'>;
-
-/**
- * How many rounds the run went: the furthest round any loop of it reached (`timeline.rounds`), one for a run started with no loop, none
- * before it started.
- * @param rounds The run's timeline's rounds, each loop's round with its total.
- * @param started Whether the run has started.
- */
-export const roundsOf = (rounds: readonly RoundTotal[], started: boolean) =>
-  rounds.reduce((most, r) => Math.max(most, r.round ?? 1), started ? 1 : 0);
-
-/**
- * The rounds tile's breakdown: each round of each loop and how long its sessions and checks ran, the wall time of the run its foot; none
- * for a run with no loop, whose one round is the run.
- * @param rounds The run's timeline's rounds, each loop's round with its total.
- * @param run The run's whole time, whose wall time the foot says.
- * @param head The breakdown's headline, what the rounds tile shows.
- */
-export function roundsBreakdown(rounds: readonly RoundTotal[], run: RoundTotal, head: string) {
-  if (!rounds.length) return null;
-  return {
-    head,
-    rows: rounds.map((r) => ({
-      what: `${r.loop ?? 'loop'} round ${r.round ?? 1}`,
-      amount: r.ranMs,
-      said: r.ran,
-      none: r.ranMs <= 0,
-    })),
-    foot: `Wall time ${run.wall}.`,
-  };
 }

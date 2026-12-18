@@ -64,14 +64,18 @@ export function closeoutRun({
   replies = null,
   thing = 'spec',
   schema = SPEC_SCHEMA,
+  shapes = { handsOver: 'words' },
+  questions = [],
 }: {
   output?: Record<string, unknown>;
   values?: StepCloseout['values'];
   replies?: Record<string, unknown>[] | null;
   thing?: string | null;
   schema?: Record<string, unknown>;
+  shapes?: Record<string, string>;
+  questions?: StepCloseout['questions'];
 } = {}) {
-  const closeout = { ...PLAN, output, schema, values, replies, artifacts: [], shapes: { handsOver: 'words' } } as unknown as StepCloseout;
+  const closeout = { ...PLAN, output, schema, values, replies, artifacts: [], shapes, questions } as unknown as StepCloseout;
   const base = stepOf(CODES.done, [tryOf(1, CODES.done, true, closeout)]);
   const design = {
     ...base,
@@ -90,3 +94,37 @@ export function closeoutRun({
 
 /** A link a step handed on. */
 export const PR = { name: 'pr', value: 'https://example.test/pr/1', link: 'https://example.test/pr/1' };
+
+/** What an intent gives: a title, what it proposes, and one field it left open, a question. */
+export const INTENT = {
+  output: {
+    title: 'Read any step\'s closeout by its own fields',
+    proposedOutcome: 'A person reads what a step made, one part at a time, whatever the step is.',
+    handsOver: 'intent',
+    open: [{ title: 'Which field leads?', body: 'The digest shows one.', options: [{ label: 'first', meaning: 'The first prose field.' }, { label: 'marked', meaning: 'A field the schema marks.' }], recommended: 'first', multiple: false }],
+  },
+  schema: {
+    title: { type: 'string' },
+    proposedOutcome: { type: 'string' },
+    handsOver: { type: 'string', enum: ['intent', 'questions'] },
+    open: { type: 'array' },
+  },
+  shapes: { handsOver: 'words', open: 'questions' },
+  questions: [
+    {
+      field: 'open',
+      questions: [
+        {
+          title: 'Which field leads?',
+          body: 'The digest shows one.',
+          options: [
+            { label: 'first', meaning: 'The first prose field.' },
+            { label: 'marked', meaning: 'A field the schema marks.' },
+          ],
+          recommended: 'first',
+          multiple: false,
+        },
+      ],
+    },
+  ],
+};

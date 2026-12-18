@@ -3,8 +3,9 @@
  * ledger, the bar
  * and the step's page (L) — six slots in an order that never changes (`PART_SLOTS`), a size leaving slots out and never reordering
  * them (`slotsOf`). The head says who, what and where the step stands (the words the step's card said, written here once:
- * `headOf`, which the glance draws too); then what it asks of a person, what it got, by source, what it said, what it gave — its
- * declared fields drawn by their widgets, its files, its values and how many files it left unnamed — and the detail of the try shown.
+ * `headOf`, which the glance draws too); then what it asks of a person, what it got, by source, what it said, what it gave — the
+ * thing it makes and its takers, its declared fields, its files, its values and how many files it left unnamed, which the digest says in
+ * a few lines and the reader opens whole — and the detail of the try shown.
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { HandedHow, StepPhase, TaskSource } from 'objects';
@@ -610,7 +611,7 @@ const unnamedOf = (step: StepView) => stepFilesOf(step).unnamed.length;
 
 /**
  * What the step gave, of the try shown; none where it declares nothing and gave nothing — its loop's replies to findings counting as
- * something given, which `PartGave` draws from the closeout beside its fields. Every declared field is here, a field whose questions the
+ * something given, which the reader draws from the closeout beside its fields. Every declared field is here, a field whose questions the
  * part asks of a person too: the digest counts its questions and only the reader draws them.
  */
 function gaveOf(step: StepView, steps: readonly StepView[]) {

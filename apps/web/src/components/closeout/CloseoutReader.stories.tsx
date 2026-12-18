@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Body } from '@/components/ui/ds';
-import { closeoutRun } from '../../../.storybook/fixtures/closeout';
+import { INTENT, closeoutRun } from '../../../.storybook/fixtures/closeout';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutReader } from './CloseoutReader';
 
@@ -41,8 +41,8 @@ export const Spec: Story = {
     await expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'goal');
     await waitFor(() => expect(within(sheet).getByRole('tab', { name: /Constraints/ })).toBeVisible());
     await expect(within(sheet).queryByRole('tab', { name: /Risks/ }), 'an empty field has no tab').toBeNull();
-    await expect(sheet.querySelector('[data-reader-note]')?.textContent).toBe('risks is empty.');
-    await expect(sheet.querySelector('[data-missing]')?.textContent).toBe('Not given: decisions.');
+    await expect(sheet.querySelector('[data-reader-note]')?.textContent).toBe('Risks is empty.');
+    await expect(sheet.querySelector('[data-missing]')?.textContent).toBe('Not given: Decisions.');
     await userEvent.click(within(sheet).getByRole('tab', { name: /Changes/ }));
     await waitFor(() => expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'changes'));
     await expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1);
@@ -88,5 +88,25 @@ export const Replies: Story = {
     const sheet = await opened();
     await userEvent.click(within(sheet).getByRole('tab', { name: /Replies/ }));
     await waitFor(() => expect(sheet.querySelectorAll('[data-answer]').length).toBe(2));
+  },
+};
+
+/** An intent's open questions, drawn read-only in the part of their own field: each option, the recommended one marked. */
+export const Questions: Story = {
+  args: {
+    run: closeoutRun({
+      thing: 'intent',
+      output: { ...INTENT.output },
+      schema: { ...INTENT.schema },
+      shapes: { ...INTENT.shapes },
+      questions: [...INTENT.questions],
+    }),
+  },
+  play: async () => {
+    const sheet = await opened();
+    await userEvent.click(within(sheet).getByRole('tab', { name: /Open/ }));
+    await waitFor(() => expect(sheet.querySelector('[data-questions="open"]')).not.toBeNull());
+    await expect(sheet.querySelector('[data-recommended]')).not.toBeNull();
+    await expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1);
   },
 };

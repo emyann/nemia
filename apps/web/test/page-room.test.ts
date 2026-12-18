@@ -59,7 +59,7 @@ const KEPT: readonly Kept[] = [
   {
     file: 'src/components/closeout/CloseoutReader.tsx',
     token: 'sm:w-[min(48rem,calc(100vw-56px))]',
-    why: "A sheet portaled over the window, out of the page column: its width is the window's, as the viewer's.",
+    why: "A sheet portaled over the window, out of the page column: its width is the window's, capped by it (the viewer's `sm:w-3xl` outgrows a window between 640 and 768 pixels).",
   },
   {
     file: 'src/components/view/ViewerSheet.tsx',

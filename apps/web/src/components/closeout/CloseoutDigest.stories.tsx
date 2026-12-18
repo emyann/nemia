@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { PR, closeoutRun } from '../../../.storybook/fixtures/closeout';
+import { INTENT, PR, closeoutRun } from '../../../.storybook/fixtures/closeout';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutDigest } from './CloseoutDigest';
 
@@ -83,5 +83,27 @@ export const Reads: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Read the spec' }));
     const sheet = await screen.findByRole('dialog');
     await waitFor(() => expect(sheet.querySelector('[data-closeout-reader]')).not.toBeNull());
+  },
+};
+
+/** An intent: its title leads, its choice is the word it hands over, its open question is counted. */
+export const Intent: Story = {
+  render: ({ width }) => (
+    <Digest
+      width={width}
+      run={closeoutRun({
+        thing: 'intent',
+        output: { ...INTENT.output },
+        schema: { ...INTENT.schema },
+        shapes: { ...INTENT.shapes },
+        questions: [...INTENT.questions],
+        values: [PR],
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-digest-lead="title"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-digest-choice]')?.textContent).toContain('intent');
+    await expect(canvasElement.querySelector('[data-digest-count="open"]')?.textContent).toBe('1 open');
   },
 };

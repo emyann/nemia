@@ -101,6 +101,7 @@ const { StepPart } = await import('../src/components/step/part/StepPart.tsx');
 const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
 const { stepPartOf } = await import('../src/lib/stepPart.ts');
 const { Replies } = await import('../src/components/step/Outcome.tsx');
+const { ReaderBody } = await import('../src/components/closeout/CloseoutReader.tsx');
 
 /** The run `run` with `step` in place of its step of that name, or its one step where it has none of that name. */
 const withStep = (run: RunDetail, step: RunDetail['steps'][number]) =>
@@ -1341,6 +1342,10 @@ test("the part says how its try ended and who said it, then gives each declared 
   assert.match(/<section data-field="matrix"[\s\S]*?<\/section>/.exec(fields)![0], /<pre[^>]*>\[\n {2}\[\n {4}1,/);
   assert.match(/<section data-field="notes"[\s\S]*?<\/section>/.exec(fields)![0], /data-dash="true"/, 'a field not given is a dash');
   assert.doesNotMatch(html, /data-field=/, 'the part draws no field: the reader does');
+  const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(view) }));
+  assert.match(reader, /data-reader-part="findings"/, 'the reader draws the first field that holds something, one part');
+  assert.match(reader, /data-field="findings"/);
+  assert.match(reader, /data-missing="true"/, 'and names the field declared and not given');
   assert.match(html, /data-closeout-digest/);
   const replied = await routedWith(createElement(Replies, { replies }));
   assert.deepEqual(

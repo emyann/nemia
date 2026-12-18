@@ -215,7 +215,8 @@ test("a step's Gave and its taker's Got name the packet alike; Gave holds its fi
   const gave = stepPartOf(run(), 'design', NOW).gave;
   assert.notEqual(gave, 'none');
   if (gave === 'none') return;
-  assert.equal(gave.packet, 'design');
+  assert.equal(gave.thing, 'spec');
+  assert.deepEqual(gave.consumers, ['implement'], "the run's steps that consume the thing, in the run's order");
   assert.deepEqual(
     gave.fields.map((f) => [f.name, f.widget, f.value]),
     [
@@ -233,6 +234,24 @@ test("a step's Gave and its taker's Got name the packet alike; Gave holds its fi
     [{ from: 'design', to: 'implement', label: 'design', fields: 2, files: 1 }],
     "the graph's packet counts what the giver's shown try gave",
   );
+});
+
+test('a field whose questions the asks slot draws is still one of what the step gave', () => {
+  const asking = step({
+    name: 'design',
+    ...coded('awaiting approval'),
+    gate: { awaiting: true, approval: null },
+    spec: { ...design().spec!, fields: [{ name: 'open', shape: 'questions' }] },
+    closeout: closeout({
+      output: { open: [] },
+      schema: { open: { type: 'array' } },
+      shapes: { open: 'questions' },
+      questions: [{ field: 'open', questions: [] }],
+    }),
+  });
+  const part = stepPartOf(detail({ holding: null, waitingOnYou: ['design'], steps: [asking] }), 'design', NOW);
+  assert.notEqual(part.asks, 'none');
+  assert.deepEqual(part.gave !== 'none' && part.gave.fields.map((f) => f.name), ['open']);
 });
 
 test('the asks slot holds what a waiting step asks of a person, and what any step waits for', () => {

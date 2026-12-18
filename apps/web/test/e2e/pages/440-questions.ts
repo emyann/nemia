@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, photograph, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
@@ -171,15 +171,17 @@ export default {
 
       await page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="design"]`).dispatchEvent('click');
       const inspector = stepBar(page, id, 'design');
-      const asked = inspector.locator('[data-part-gave] section[data-questions="open"]');
-      await expectVisible(asked.locator(`li[data-question="${done.title}"]`), "design's question is drawn under its field, read-only");
-      for (const label of done.recommended)
-        await expectVisible(
-          asked.locator(`li[data-option="${label}"] [data-recommended]`),
-          `${label}, which it recommends, marked recommended`,
-        );
-      await expectCount(asked.locator('[data-recommended]'), done.recommended.length, 'each label it recommends marked, and no other');
-      await expectCount(asked.locator('input, textarea, button'), 0, 'with nothing to answer it with: design is done');
+      await readCloseout(inspector.locator('[data-part-gave]'), 'open', async (read) => {
+        const asked = read.locator('section[data-questions="open"]');
+        await expectVisible(asked.locator(`li[data-question="${done.title}"]`), "design's question is drawn under its field, read-only");
+        for (const label of done.recommended)
+          await expectVisible(
+            asked.locator(`li[data-option="${label}"] [data-recommended]`),
+            `${label}, which it recommends, marked recommended`,
+          );
+        await expectCount(asked.locator('[data-recommended]'), done.recommended.length, 'each label it recommends marked, and no other');
+        await expectCount(asked.locator('input, textarea, button'), 0, 'with nothing to answer it with: design is done');
+      });
       await settled(page);
       await photograph(inspector, path.join(OUT, `questions-asked-${theme}.png`));
       await inspector.getByRole('button', { name: 'Close', exact: true }).click();

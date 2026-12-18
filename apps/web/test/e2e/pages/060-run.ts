@@ -282,7 +282,7 @@ export default {
       `${FAKE.unverified}'s row of the ledger on the run's page is closed: it draws no picture, which loads once the step is opened`,
     );
     await expectVisible(
-      gave.locator(`[data-value="${FAKE.envelope.value.name}"] a[href="${FAKE.envelope.value.value}"]`, {
+      gave.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"]`, {
         hasText: FAKE.envelope.value.value,
       }),
       `${FAKE.unverified}'s Gave in the bar draws the value it handed on, linked, beside its files`,
@@ -300,7 +300,7 @@ export default {
     );
     await expectVisible(account.locator('[data-body] strong', { hasText: 'sky' }), 'its account is drawn as markdown');
     await expectVisible(
-      gave.locator(`[data-value="${FAKE.envelope.value.name}"] a[href="${FAKE.envelope.value.value}"][target="_blank"]`, {
+      gave.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"][target="_blank"]`, {
         hasText: FAKE.envelope.value.value,
       }),
       `the value it handed on is labelled ${FAKE.envelope.value.name} and links to its address`,

@@ -29,6 +29,11 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
+      const edge = page.locator(
+        `section[aria-label="The run's steps as a graph"] button[data-packet="${giver}"][data-packet-to="${step}"]`,
+      );
+      await expectVisible(edge, `the graph's edge from ${giver} to ${step} carries its packet`);
+      const named = (await edge.textContent())?.trim() ?? '';
       const got = (await openedPart(page, step)).locator('[data-part-got]');
       await expectVisible(got, `${step}'s part draws what it got`);
       const drawn = await got.locator('li[data-got]').evaluateAll((all) => all.map((li) => li.getAttribute('data-got')));
@@ -39,11 +44,6 @@ export default {
       const you = await opened(got, 'you');
       await expectVisible(you.getByText(SHAPED.asked), 'the line from you says what was asked for');
 
-      const edge = page.locator(
-        `section[aria-label="The run's steps as a graph"] button[data-packet="${giver}"][data-packet-to="${step}"]`,
-      );
-      await expectVisible(edge, `the graph's edge from ${giver} to ${step} carries its packet`);
-      const named = (await edge.textContent())?.trim() ?? '';
       const chip = got.locator(`li[data-got="step"] [data-packet="${giver}"]`);
       await expectVisible(chip, `the line from ${giver} is named by its packet`);
       const said = (await chip.textContent())?.trim() ?? '';

@@ -66,6 +66,17 @@ export default {
       refusedDetail.locator('section[aria-label="Check"]').getByText(FAKE.said),
       `the run's page shows how ${FAKE.refused}'s check's output ended, in its part's Detail`,
     );
+    const calls = FAKE.denied.denials.map((d) => `${d.tool}(${d.what})`).join(', ');
+    await expectVisible(
+      refusedDetail.locator(`[data-fact="denied"] [data-denied]`, { hasText: calls }),
+      `${FAKE.refused}'s part names each call denied (${calls}), in its Detail`,
+    );
+    let withDenied = 0;
+    for (const step of FAKE.steps) {
+      const detail = await openFold(await openedPart(page, step), 'detail');
+      withDenied += await detail.locator('[data-fact="denied"]').count();
+    }
+    if (withDenied !== 1) throw new Refused(`no other step's Detail has a denied row: ${withDenied} steps have one`);
     await expectCount(
       graph.locator('.react-flow__edge animateMotion'),
       0,
@@ -77,14 +88,6 @@ export default {
     await expectVisible(denied, `${FAKE.refused}'s node says its job was ${FAKE.denied.node}, and which on hover`);
     await expectUncut(denied, "and says it whole: the line is the node's width");
     await expectCount(graph.locator('[data-denied]'), 1, `no other step was denied a call, and no other node says so`);
-    const calls = FAKE.denied.denials.map((d) => `${d.tool}(${d.what})`).join(', ');
-    await expectVisible(
-      refusedDetail.locator(`[data-fact="denied"] [data-denied]`, { hasText: calls }),
-      `${FAKE.refused}'s part names each call denied (${calls}), in its Detail`,
-    );
-    for (const step of FAKE.steps) await openFold(await openedPart(page, step), 'detail');
-    await expectCount(page.locator('[data-fact="denied"]'), 1, "and no other step's Detail has a denied row");
-
     const asks = page.locator('[data-asks]');
     const decide = (await openFold(asks, 'decide')).locator('section[aria-label="Decide"]');
     await expectVisible(decide, 'the Decide section, what wf decide shows, is a fold under the asks of you');
@@ -128,6 +131,7 @@ export default {
       0,
       'no button among the commands but one that copies',
     );
+    await expectCount(decide.locator('[data-offer]'), 0, "the Decide section holds no answer: each is in its step's part");
     const answer = (await openedPart(page, FAKE.blocked)).locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
     await expectVisible(
       answer.getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` }),
@@ -143,7 +147,6 @@ export default {
     await expectVisible(again.getByRole('radio', { name: /^its check again/ }), 'its check run again as an option');
     await photograph(answer, path.join(OUT, `run-answer-offer-${await themeOf(page)}.png`));
     await photograph(again, path.join(OUT, `run-try-again-offer-${await themeOf(page)}.png`));
-    await expectCount(decide.locator('[data-offer]'), 0, "the Decide section holds no answer: each is in its step's part");
 
     const tokens = await openedPart(page, FAKE.unverified);
     await openFold(await openFold(tokens, 'detail'), 'spec');
@@ -213,8 +216,7 @@ export default {
     await graph.locator(`.react-flow__node[data-id="${FAKE.unverified}"]`).click();
     const inspected = stepBar(page, FAKE.id, FAKE.unverified);
     await expectVisible(inspected.locator(`[data-part-gave="L"]`), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
-    await openFold(partOf(inspected, FAKE.unverified), 'detail');
-    await expectVisible(inspected.locator('dd', { hasText: FAKE.used }), `the inspector's Detail says what ${FAKE.unverified} used`);
+    await expectVisible(inspected.locator('[data-step-side]'), `the inspector draws ${FAKE.unverified}'s side panel`);
     await inspected.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspected, 0, "the inspector's Close closes it, and the canvas widens again");
 
@@ -229,18 +231,14 @@ export default {
 
     await graph.locator(`.react-flow__node[data-id="${SESSION.step}"]`).click();
     const inspector = stepBar(page, FAKE.id, SESSION.step);
-    await expectVisible(partOf(inspector, SESSION.step).locator('[data-part-said]'), `${SESSION.step}'s bar draws its part whole`);
+    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `${SESSION.step}'s bar draws its side panel`);
     await expectCount(inspector.getByRole('tab'), 0, 'in one scroll, with no tabs');
     await expectCount(
       inspector.locator('section[aria-label="Its conversation"]'),
       0,
       `${SESSION.step}'s bar draws no conversation until a person opens it`,
     );
-    await expectCount(
-      partOf(inspector, SESSION.step).locator('[data-step-action]'),
-      0,
-      "the part's head links to no page: the bar's menu holds Open",
-    );
+    await expectVisible(inspector.getByRole('link', { name: 'Open the step', exact: true }), "the side panel's links open the step's page");
     const talk = await openConversation(page, inspector);
     await expectVisible(
       talk.locator('[data-session-turn="folded"]', { hasText: SESSION.folded }),

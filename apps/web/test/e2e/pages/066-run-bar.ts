@@ -102,6 +102,11 @@ async function pressed(page: Page) {
   await expectCount(first.getByRole('tab'), 0, 'the bar is one scroll, with no tabs');
   await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), `its part whole, at L`);
   await expectCount(first.locator('section[aria-label="Its conversation"]'), 0, 'and no conversation until a person opens it');
+  await expectVisible(first.getByRole('link', { name: 'Open the step', exact: true }), `its links open ${FIRST}'s page`);
+  await first.getByRole('button', { name: 'What it was told', exact: true }).click();
+  await expectVisible(first.locator('section[aria-label="What it was told"]'), 'What it was told opens in place of the card');
+  await first.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), 'and Back shows the card again');
   await nodeOf(page, OTHER).click();
   const other = await expectShows(page, OTHER, `a click on ${OTHER} switches the bar to it`);
   await expectCount(stepBar(page, FAKE.id, FIRST), 0, `and ${FIRST} is no longer shown`);

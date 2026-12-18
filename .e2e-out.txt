@@ -1,0 +1,319 @@
+
+> nemia@1.84.0 e2e
+> npm run e2e --workspace web -- --pages run,run-ledger,run-asks,step-sizes,viewer-sheet,answer,try-address,debug-detail,step-got,gate,session,say,loop,cost,bridge,outcome,folder,factory-untrusted,accept,live,hold,lift,hold-open,debug-path,debug-polled,debug-live,debug-closed,debug-wide,debug-wide-polled,questions,gate-questions,gate-questions-refused,raise-questions,gate-budgets,told-layers,step-told,failed-check,context,unread-session,actor --workers 1
+
+
+> e2e
+> node test/e2e/run.ts --pages run,run-ledger,run-asks,step-sizes,viewer-sheet,answer,try-address,debug-detail,step-got,gate,session,say,loop,cost,bridge,outcome,folder,factory-untrusted,accept,live,hold,lift,hold-open,debug-path,debug-polled,debug-live,debug-closed,debug-wide,debug-wide-polled,questions,gate-questions,gate-questions-refused,raise-questions,gate-budgets,told-layers,step-told,failed-check,context,unread-session,actor --workers 1
+
+e2e: the web app in dist/ is the build of these sources, so it is not built again (rm -rf apps/web/dist to build it)
+e2e: 40 pages over 1 worker (8127 MB free)
+[w0] e2e: api on :43769, the built app on http://127.0.0.1:38963, store /tmp/nemia-e2e-MM2jZR
+[w0] e2e: the dark theme's browser is in Etc/GMT-8, where it is 12:32: its day began hours before the seed
+[w0] 
+[w0] e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+[w0] 
+[w0]   the api printed:
+[w0]     04:32:31  GET /api/runs 200 9ms
+[w0]     04:32:31  GET /api/nemia/chat 200 202ms
+[w0]     04:32:31  GET /api/nemia/chat/stream 200 21ms stream open
+[w0]     04:32:32  GET /api/models 200 2ms
+[w0]     04:32:32  GET /api/workflow-keys 200 6ms
+[w0]     04:32:32  GET /api/namespaces/default/agents 200 38ms
+[w0]     04:32:32  GET /api/runs/give-the-board-a-look-e2e0 200 31ms
+[w0]     04:32:32  GET /api/nemia 200 3ms
+[w0]     04:32:32  GET /api/models 200 1ms
+[w0]     04:32:32  GET /api/runs/give-the-board-a-look-e2e0/steps/theme/transcript 200 5ms
+[w0]     04:32:32  GET /api/namespaces/default/agents 200 20ms
+[w0]     04:32:33  GET /api/runs/give-the-board-a-look-e2e0/steps/theme/tries/1/check/output 200 11ms
+[w0]     04:32:36  GET /api/pause 200 2ms
+[w0]     04:32:43  GET /api/nemia/chat/stream 200 11.6s stream closed
+[w0]     04:32:43  GET /api/feed/stream 200 11.7s stream closed
+[w0] 
+[w0]   vite preview printed:
+[w0]       ➜  Local:   http://127.0.0.1:38963/
+[w0] 
+[w0] e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+[w0] 
+[w0] e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+e2e: worker 0 starts again on a fresh store for the 39 pages left
+[w0] e2e: api on :45365, the built app on http://127.0.0.1:42609, store /tmp/nemia-e2e-YTpkxJ
+[w0] e2e: the dark theme's browser is in Etc/GMT-8, where it is 12:32: its day began hours before the seed
+[w0] 
+[w0] e2e: FAILED — the run-ledger page (/runs/read-the-plan-first-e2e11) in the dark theme: could not be checked: locator.evaluate: Timeout 30000ms exceeded.
+[w0] Call log:
+[w0]   - waiting for locator('article[data-step-part="L"][data-step-name="implement"]')
+[w0] 
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-ledger-dark-failed.png
+[w0] 
+[w0]   the api printed:
+[w0]     04:32:54  GET /api/readiness 200 283ms
+[w0]     04:32:55  GET /api/runs 200 9ms
+[w0]     04:32:55  GET /api/nemia/chat 200 226ms
+[w0]     04:32:55  GET /api/nemia/chat/stream 200 24ms stream open
+[w0]     04:32:56  GET /api/models 200 2ms
+[w0]     04:32:56  GET /api/workflow-keys 200 6ms
+[w0]     04:32:56  GET /api/namespaces/default/agents 200 36ms
+[w0]     04:32:56  GET /api/runs/read-the-plan-first-e2e11 200 14ms
+[w0]     04:32:56  GET /api/nemia 200 3ms
+[w0]     04:32:56  GET /api/models 200 1ms
+[w0]     04:32:56  GET /api/runs/read-the-plan-first-e2e11/steps/plan/transcript 200 5ms
+[w0]     04:32:56  GET /api/namespaces/default/agents 200 25ms
+[w0]     04:32:59  GET /api/pause 200 2ms
+[w0]     04:33:26  GET /api/nemia/chat/stream 200 31.2s stream closed
+[w0]     04:33:26  GET /api/feed/stream 200 31.4s stream closed
+[w0] 
+[w0]   vite preview printed:
+[w0]       ➜  Local:   http://127.0.0.1:42609/
+[w0] 
+[w0] e2e: FAILED — the run-ledger page (/runs/read-the-plan-first-e2e11) in the dark theme: could not be checked: locator.evaluate: Timeout 30000ms exceeded.
+[w0]   waiting for locator('article[data-step-part="L"][data-step-name="implement"]')
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-ledger-dark-failed.png
+[w0] 
+[w0] e2e: FAILED — the run-ledger page (/runs/read-the-plan-first-e2e11) in the dark theme: could not be checked: locator.evaluate: Timeout 30000ms exceeded.
+[w0]   waiting for locator('article[data-step-part="L"][data-step-name="implement"]')
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-ledger-dark-failed.png
+e2e: worker 0 starts again on a fresh store for the 38 pages left
+[w0] e2e: api on :35307, the built app on http://127.0.0.1:34009, store /tmp/nemia-e2e-wedb8x
+[w0] e2e: the dark theme's browser is in Etc/GMT-8, where it is 12:33: its day began hours before the seed
+[w0] e2e: the run-asks page (/runs/read-the-plan-first-e2e11) in the dark theme ✓ 4.0 s (load 0.4 s, idle 1.3 s, expect 1.4 s, quiet 0.6 s, settle 0.3 s, picture 0.0 s)
+[w0] 
+[w0] e2e: FAILED — the step-sizes page (/runs) in the dark theme: the bar says its word — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/step-sizes-dark-failed.png
+[w0] 
+[w0]   the api printed:
+[w0]     04:33:45  GET /api/factories 200 74ms
+[w0]     04:33:45  GET /api/feed/stream 200 1ms stream open
+[w0]     04:33:45  GET /api/runs/a-run-beside-it-e2e1 200 8ms
+[w0]     04:33:45  GET /api/runs/a-run-beside-it-e2e1/steps/plan 200 6ms
+[w0]     04:33:45  GET /api/nemia/chat 200 40ms
+[w0]     04:33:45  GET /api/runs/a-run-beside-it-e2e1/steps/plan 200 7ms
+[w0]     04:33:45  GET /api/runs 200 5ms
+[w0]     04:33:45  GET /api/daemon 200 105ms
+[w0]     04:33:45  GET /api/models 200 2ms
+[w0]     04:33:45  GET /api/workflow-keys 200 4ms
+[w0]     04:33:45  GET /api/namespaces/default/agents 200 24ms
+[w0]     04:33:45  GET /api/nemia/chat/stream 200 39ms stream open
+[w0]     04:33:50  GET /api/pause 200 2ms
+[w0]     04:33:56  GET /api/nemia/chat/stream 200 10.2s stream closed
+[w0]     04:33:56  GET /api/feed/stream 200 10.3s stream closed
+[w0] 
+[w0]   vite preview printed:
+[w0]       ➜  Local:   http://127.0.0.1:34009/
+[w0] 
+[w0] e2e: FAILED — the step-sizes page (/runs) in the dark theme: the bar says its word — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/step-sizes-dark-failed.png
+[w0] 
+[w0] e2e: FAILED — the step-sizes page (/runs) in the dark theme: the bar says its word — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/step-sizes-dark-failed.png
+e2e: worker 0 starts again on a fresh store for the 36 pages left
+[w0] e2e: api on :36355, the built app on http://127.0.0.1:34995, store /tmp/nemia-e2e-uLgbNo
+[w0] e2e: the dark theme's browser is in Etc/GMT-8, where it is 12:34: its day began hours before the seed
+[w0] e2e: the viewer-sheet page (/runs) in the dark theme ✓ 8.9 s (load 0.4 s, idle 1.4 s, expect 5.7 s, quiet 1.1 s, settle 0.3 s, picture 0.0 s)
+[w0] 
+[w0] e2e: FAILED — the answer page (/runs/give-the-board-a-look-e2e0) in the dark theme: could not be checked: locator.getAttribute: Timeout 30000ms exceeded.
+[w0] Call log:
+[w0]   - waiting for locator('[data-asks]').locator('[data-fold="decide"]').first().locator(':scope > [data-slot="disclosure-trigger"]')
+[w0] 
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/answer-dark-failed.png
+[w0] 
+[w0]   the api printed:
+[w0]     04:34:18  GET /api/namespaces/default/agents 200 29ms
+[w0]     04:34:18  GET /api/models 200 6ms
+[w0]     04:34:18  GET /api/workflow-keys 200 5ms
+[w0]     04:34:18  GET /api/runs/give-the-board-a-look-e2e0 200 60ms
+[w0]     04:34:18  GET /api/nemia 200 3ms
+[w0]     04:34:18  GET /api/models 200 7ms
+[w0]     04:34:19  GET /api/namespaces/default/agents 200 65ms
+[w0]     04:34:19  GET /api/runs/give-the-board-a-look-e2e0/steps/implement/transcript 200 89ms
+[w0]     04:34:19  POST /api/namespaces/default/runs/give-the-board-a-look-e2e0/steps/implement/retry 409 115ms
+[w0]     04:34:21  GET /api/runs/give-the-board-a-look-e2e0 200 16ms
+[w0]     04:34:21  GET /api/pause 200 2ms
+[w0]     04:34:23  GET /api/pause 200 2ms
+[w0]     04:34:49  GET /api/feed/stream 200 31.3s stream closed
+[w0]     04:34:50  GET /api/feed/stream 200 33.3s stream closed
+[w0]     04:34:50  GET /api/nemia/chat/stream 200 33.2s stream closed
+[w0] 
+[w0]   vite preview printed:
+[w0]       ➜  Local:   http://127.0.0.1:34995/
+[w0] 
+[w0] e2e: FAILED — the answer page (/runs/give-the-board-a-look-e2e0) in the dark theme: could not be checked: locator.getAttribute: Timeout 30000ms exceeded.
+[w0]   waiting for locator('[data-asks]').locator('[data-fold="decide"]').first().locator(':scope > [data-slot="disclosure-trigger"]')
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/answer-dark-failed.png
+[w0] 
+[w0] e2e: FAILED — the answer page (/runs/give-the-board-a-look-e2e0) in the dark theme: could not be checked: locator.getAttribute: Timeout 30000ms exceeded.
+[w0]   waiting for locator('[data-asks]').locator('[data-fold="decide"]').first().locator(':scope > [data-slot="disclosure-trigger"]')
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/answer-dark-failed.png
+e2e: worker 0 starts again on a fresh store for the 34 pages left
+[w0] e2e: api on :43041, the built app on http://127.0.0.1:34519, store /tmp/nemia-e2e-vi4gHy
+[w0] e2e: the dark theme's browser is in Etc/GMT-8, where it is 12:35: its day began hours before the seed
+[w0] 
+[w0] e2e: FAILED — the try-address page (/runs/go-round-again-e2e2) in the dark theme: chosen: review stays on its current try — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/try-address-dark-failed.png
+[w0] 
+[w0]   the api printed:
+[w0]     04:35:02  GET /api/nemia/chat 200 257ms
+[w0]     04:35:02  GET /api/nemia/chat/stream 200 19ms stream open
+[w0]     04:35:03  GET /api/runs/go-round-again-e2e2 200 9ms
+[w0]     04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement 200 12ms
+[w0]     04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement 200 8ms
+[w0]     04:35:03  GET /api/namespaces/default/agents 200 27ms
+[w0]     04:35:03  GET /api/models 200 1ms
+[w0]     04:35:03  GET /api/workflow-keys 200 4ms
+[w0]     04:35:03  GET /api/nemia 200 3ms
+[w0]     04:35:03  GET /api/models 200 1ms
+[w0]     04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement/transcript 200 5ms
+[w0]     04:35:03  GET /api/namespaces/default/agents 200 24ms
+[w0]     04:35:07  GET /api/pause 200 1ms
+[w0]     04:35:14  GET /api/nemia/chat/stream 200 11.5s stream closed
+[w0]     04:35:14  GET /api/feed/stream 200 11.8s stream closed
+[w0] 
+[w0]   vite preview printed:
+[w0]       ➜  Local:   http://127.0.0.1:34519/
+[w0] 
+[w0] e2e: FAILED — the try-address page (/runs/go-round-again-e2e2) in the dark theme: chosen: review stays on its current try — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/try-address-dark-failed.png
+[w0] 
+[w0] e2e: FAILED — the try-address page (/runs/go-round-again-e2e2) in the dark theme: chosen: review stays on its current try — not visible after 10000 ms
+[w0]   what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/try-address-dark-failed.png
+
+e2e: worker 0 FAILED — the try-address page (/runs/go-round-again-e2e2) in the dark theme: chosen: review stays on its current try — not visible after 10000 ms
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/try-address-dark-failed.png
+
+  the api printed:
+    04:35:02  GET /api/nemia/chat 200 257ms
+    04:35:02  GET /api/nemia/chat/stream 200 19ms stream open
+    04:35:03  GET /api/runs/go-round-again-e2e2 200 9ms
+    04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement 200 12ms
+    04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement 200 8ms
+    04:35:03  GET /api/namespaces/default/agents 200 27ms
+    04:35:03  GET /api/models 200 1ms
+    04:35:03  GET /api/workflow-keys 200 4ms
+    04:35:03  GET /api/nemia 200 3ms
+    04:35:03  GET /api/models 200 1ms
+    04:35:03  GET /api/runs/go-round-again-e2e2/steps/implement/transcript 200 5ms
+    04:35:03  GET /api/namespaces/default/agents 200 24ms
+    04:35:07  GET /api/pause 200 1ms
+    04:35:14  GET /api/nemia/chat/stream 200 11.5s stream closed
+    04:35:14  GET /api/feed/stream 200 11.8s stream closed
+
+  vite preview printed:
+      ➜  Local:   http://127.0.0.1:34519/
+
+e2e: worker 0 FAILED — the answer page (/runs/give-the-board-a-look-e2e0) in the dark theme: could not be checked: locator.getAttribute: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-asks]').locator('[data-fold="decide"]').first().locator(':scope > [data-slot="disclosure-trigger"]')
+
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/answer-dark-failed.png
+
+  the api printed:
+    04:34:18  GET /api/namespaces/default/agents 200 29ms
+    04:34:18  GET /api/models 200 6ms
+    04:34:18  GET /api/workflow-keys 200 5ms
+    04:34:18  GET /api/runs/give-the-board-a-look-e2e0 200 60ms
+    04:34:18  GET /api/nemia 200 3ms
+    04:34:18  GET /api/models 200 7ms
+    04:34:19  GET /api/namespaces/default/agents 200 65ms
+    04:34:19  GET /api/runs/give-the-board-a-look-e2e0/steps/implement/transcript 200 89ms
+    04:34:19  POST /api/namespaces/default/runs/give-the-board-a-look-e2e0/steps/implement/retry 409 115ms
+    04:34:21  GET /api/runs/give-the-board-a-look-e2e0 200 16ms
+    04:34:21  GET /api/pause 200 2ms
+    04:34:23  GET /api/pause 200 2ms
+    04:34:49  GET /api/feed/stream 200 31.3s stream closed
+    04:34:50  GET /api/feed/stream 200 33.3s stream closed
+    04:34:50  GET /api/nemia/chat/stream 200 33.2s stream closed
+
+  vite preview printed:
+      ➜  Local:   http://127.0.0.1:34995/
+
+e2e: worker 0 FAILED — the step-sizes page (/runs) in the dark theme: the bar says its word — not visible after 10000 ms
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/step-sizes-dark-failed.png
+
+  the api printed:
+    04:33:45  GET /api/factories 200 74ms
+    04:33:45  GET /api/feed/stream 200 1ms stream open
+    04:33:45  GET /api/runs/a-run-beside-it-e2e1 200 8ms
+    04:33:45  GET /api/runs/a-run-beside-it-e2e1/steps/plan 200 6ms
+    04:33:45  GET /api/nemia/chat 200 40ms
+    04:33:45  GET /api/runs/a-run-beside-it-e2e1/steps/plan 200 7ms
+    04:33:45  GET /api/runs 200 5ms
+    04:33:45  GET /api/daemon 200 105ms
+    04:33:45  GET /api/models 200 2ms
+    04:33:45  GET /api/workflow-keys 200 4ms
+    04:33:45  GET /api/namespaces/default/agents 200 24ms
+    04:33:45  GET /api/nemia/chat/stream 200 39ms stream open
+    04:33:50  GET /api/pause 200 2ms
+    04:33:56  GET /api/nemia/chat/stream 200 10.2s stream closed
+    04:33:56  GET /api/feed/stream 200 10.3s stream closed
+
+  vite preview printed:
+      ➜  Local:   http://127.0.0.1:34009/
+
+e2e: worker 0 FAILED — the run-ledger page (/runs/read-the-plan-first-e2e11) in the dark theme: could not be checked: locator.evaluate: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('article[data-step-part="L"][data-step-name="implement"]')
+
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-ledger-dark-failed.png
+
+  the api printed:
+    04:32:54  GET /api/readiness 200 283ms
+    04:32:55  GET /api/runs 200 9ms
+    04:32:55  GET /api/nemia/chat 200 226ms
+    04:32:55  GET /api/nemia/chat/stream 200 24ms stream open
+    04:32:56  GET /api/models 200 2ms
+    04:32:56  GET /api/workflow-keys 200 6ms
+    04:32:56  GET /api/namespaces/default/agents 200 36ms
+    04:32:56  GET /api/runs/read-the-plan-first-e2e11 200 14ms
+    04:32:56  GET /api/nemia 200 3ms
+    04:32:56  GET /api/models 200 1ms
+    04:32:56  GET /api/runs/read-the-plan-first-e2e11/steps/plan/transcript 200 5ms
+    04:32:56  GET /api/namespaces/default/agents 200 25ms
+    04:32:59  GET /api/pause 200 2ms
+    04:33:26  GET /api/nemia/chat/stream 200 31.2s stream closed
+    04:33:26  GET /api/feed/stream 200 31.4s stream closed
+
+  vite preview printed:
+      ➜  Local:   http://127.0.0.1:42609/
+
+e2e: 5 failures: run, run-ledger, step-sizes, answer, try-address; 33 pages were handed to no worker, a run naming 5 failures at most
+
+e2e: 5 failures: run, run-ledger, step-sizes, answer, try-address; 33 pages were handed to no worker, a run naming 5 failures at most
+
+e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+
+  the api printed:
+    04:32:31  GET /api/runs 200 9ms
+    04:32:31  GET /api/nemia/chat 200 202ms
+    04:32:31  GET /api/nemia/chat/stream 200 21ms stream open
+    04:32:32  GET /api/models 200 2ms
+    04:32:32  GET /api/workflow-keys 200 6ms
+    04:32:32  GET /api/namespaces/default/agents 200 38ms
+    04:32:32  GET /api/runs/give-the-board-a-look-e2e0 200 31ms
+    04:32:32  GET /api/nemia 200 3ms
+    04:32:32  GET /api/models 200 1ms
+    04:32:32  GET /api/runs/give-the-board-a-look-e2e0/steps/theme/transcript 200 5ms
+    04:32:32  GET /api/namespaces/default/agents 200 20ms
+    04:32:33  GET /api/runs/give-the-board-a-look-e2e0/steps/theme/tries/1/check/output 200 11ms
+    04:32:36  GET /api/pause 200 2ms
+    04:32:43  GET /api/nemia/chat/stream 200 11.6s stream closed
+    04:32:43  GET /api/feed/stream 200 11.7s stream closed
+
+  vite preview printed:
+      ➜  Local:   http://127.0.0.1:38963/
+
+e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+
+e2e: FAILED — the run page (/runs/give-the-board-a-look-e2e0) in the dark theme: theme's node says its job was denied 2 calls, and which on hover — not visible after 10000 ms
+  what it looked like: /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/.e2e/run-dark-failed.png
+npm error Lifecycle script `e2e` failed with error:
+npm error code 1
+npm error path /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/apps/web
+npm error workspace web
+npm error location /home/nemia/.agent-workflows/worktrees/board-a-picked-step-s-side-p-iuam/run/apps/web
+npm error command failed
+npm error command sh -c node test/e2e/run.ts --pages run,run-ledger,run-asks,step-sizes,viewer-sheet,answer,try-address,debug-detail,step-got,gate,session,say,loop,cost,bridge,outcome,folder,factory-untrusted,accept,live,hold,lift,hold-open,debug-path,debug-polled,debug-live,debug-closed,debug-wide,debug-wide-polled,questions,gate-questions,gate-questions-refused,raise-questions,gate-budgets,told-layers,step-told,failed-check,context,unread-session,actor --workers 1

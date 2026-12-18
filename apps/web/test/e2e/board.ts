@@ -622,20 +622,28 @@ export const LEDGER = 'section[aria-label="Every step"]';
 export const partOf = (scope: Page | Locator, step: string) =>
   scope.locator(`article[data-step-part="L"][data-step-name="${step}"]`) satisfies Locator;
 
+/** The page `openedPart` drew a step's page in beside each page of the run, so the next call closes it. */
+const stepTabs = new WeakMap<Page, Page>();
+
 /**
- * A step's part at L on the step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not
- * open for that step (the run page reads a step only when it is opened), then the bar's Open the step. On a step's own page, that part.
+ * A step's part at L on the step's own page, the page the run page's bar opens by Open the step (`066-run-bar` holds that press):
+ * drawn in a second page of the browser, the one before it closed, so the page the caller holds stays on the run page it reads on, and
+ * what the part's controls ask of the api is waited for on `part.page()`. On a step's own page, that part.
  * @param page The run's page.
  * @param step The step's name.
  */
 export async function openedPart(page: Page, step: string) {
-  if (new URL(page.url()).pathname.includes('/steps/')) return partOf(page, step);
-  const bar = page.locator(`aside[data-bar$="/${step}"]`);
-  if ((await bar.count()) === 0) await page.locator(`#step-${step} [data-step-open]`).click();
-  await expectVisible(bar, `the bar of ${step} opens from its row`);
-  await bar.getByRole('link', { name: 'Open the step', exact: true }).click();
-  const part = partOf(page, step);
-  await expectVisible(part, `Open the step shows ${step}'s part whole on its page`);
+  const at = new URL(page.url());
+  const onStep = /^((?:\/factories\/[^/]+)?\/runs\/[^/]+)\/steps\/([^/]+)/.exec(at.pathname);
+  if (onStep?.[2] === encodeURIComponent(step)) return partOf(page, step);
+  const run = onStep?.[1] ?? /^((?:\/factories\/[^/]+)?\/runs\/[^/]+)/.exec(at.pathname)?.[1];
+  if (!run) throw new Refused(`${step}'s part is opened from a run's page: this one is ${at.pathname}`);
+  await stepTabs.get(page)?.close();
+  const tab = await page.context().newPage();
+  stepTabs.set(page, tab);
+  await tab.goto(new URL(`${run}/steps/${encodeURIComponent(step)}${at.search}`, at).href, { waitUntil: 'load' });
+  const part = partOf(tab, step);
+  await expectVisible(part, `${step}'s page draws its part whole`);
   return part;
 }
 

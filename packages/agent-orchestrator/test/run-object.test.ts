@@ -22,6 +22,7 @@ import { runsSummarized, type RunSummary } from '../src/summary/summary.verb.ts'
 import { EngineService as RunsEngine, engineOf } from '../src/runtime-client.ts';
 import { advanceRun, recordOf, startRun, stepTold, stepTries, stepTry, runWith as runEngine, RunObject, runObject } from '../src/runner.ts';
 import { tryShort } from '../src/object/run.verb.ts';
+import { SUMMARY_MAX, summaryLine } from '../src/closeout/envelope.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -166,6 +167,24 @@ test('runObject: the run as one object, its status the list’s judged fields, i
   }
   assert.equal(phases.size, 3, 'three runs in three phases');
   assert.ok(compared >= 3, 'a current try compared on each run');
+});
+
+test("a step's current try carries its sign-off in one line, null where it has none or its closeout does not read", async () => {
+  const id = await started({ a: null, b: null, c: null, d: null });
+  const long = `${'word '.repeat(40)}end\nsecond line`;
+  engine().settle(`${id}-a`, 'succeeded', { closeout: { ...SIGNED, summary: long } });
+  engine().settle(`${id}-b`, 'succeeded', {
+    closeout: { apiVersion: 'nemia/v9', outcome: 'done', summary: 'x', artifacts: [], needs: null },
+  });
+  engine().settle(`${id}-c`, 'working');
+  engine().settle(`${id}-d`, 'succeeded', { closeout: SIGNED });
+  await advanced(id);
+  const a = (await statusOf(id, 'a')).current?.summary;
+  assert.equal(a, summaryLine(long));
+  assert.ok(a !== null && a !== undefined && a.length <= SUMMARY_MAX && a.endsWith('…'));
+  assert.equal((await statusOf(id, 'b')).current?.summary, null);
+  assert.equal((await statusOf(id, 'c')).current?.summary, null);
+  assert.equal((await statusOf(id, 'd')).current?.summary, 'did it');
 });
 
 test('a run serves each handoff its steps read, so every consumes edge of its graph names a thing in its target step', async () => {

@@ -157,7 +157,7 @@
     },
     {
       "term": "Command node",
-      "meaning": "a node with `run:` and no session: its shell line run on the `command` harness, signed off by its exit and the answer it leaves in `WF_ANSWER` (`commandCloseout`, `packages/agent-orchestrator/src/command-node/command-node.ts`), acting as the agent it names. Its kind is `command`."
+      "meaning": "a node with `run:` and no session: its shell line run on the `command` harness, signed off by its exit and the answer it leaves in `WF_ANSWER` (`commandCloseout`, `packages/agent-orchestrator/src/command-node/command-node.ts`), acting as the agent it names. Its closeout's summary is the `summary` its answer gives, else its exit and the last line it printed (`commandSaid`). Its kind is `command`."
     },
     {
       "term": "Check failure policy",

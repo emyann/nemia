@@ -262,7 +262,7 @@ const stepOf = step;
 const tried = (status: RunStepStatus, round: number) => ({
   ...status,
   note: round > 1 ? `round ${round} of 3` : status.note,
-  current: { try: 1, round, phase: status.phase, reason: status.reason, outcome: null, verdict: status.verdict },
+  current: { try: 1, round, phase: status.phase, reason: status.reason, outcome: null, summary: null, verdict: status.verdict },
 });
 
 /** A step at work, its session running. */

@@ -511,18 +511,21 @@ test('a conflict only in derived files is refreshed with no session: the base me
   assert.ok(r.written[0]?.message.includes(pushed.slice(0, 12)), 'names the head CI will judge');
 });
 
-test('REFUSED: a conflict outside the derived files writes False, pushes nothing and leaves the worktree clean on its tip', () => {
+test('REFUSED: a conflict outside the derived files goes back to the step’s own session: False for a retry, merge 1 of 2, nothing pushed, the worktree clean on its tip', () => {
   const w = world('other');
   const run = w.runs['r-1'];
   const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status, x.unblock]),
-    [['ci', 'False', 'retry']],
+    r.written.map((x) => [x.step, x.name, x.status, x.unblock, x.reason]),
+    [['implement', 'ci', 'False', 'retry', 'RefreshRefused']],
     'the step merges its base itself on its next try',
   );
   assert.ok(r.written[0]?.message.includes('git merge main-worktree/HEAD'), 'says the merge to type');
+  assert.ok(r.written[0]?.message.includes('other.txt'), r.written[0]?.message);
+  assert.ok(r.written[0]?.message.includes('merge 1 of 2'), r.written[0]?.message);
+  assert.deepEqual(r.asked, [['step', 'r-1', 'implement', '--json']], 'no merge is asked through the landing: the session merges');
   assert.equal(remoteTip(w), run.tip);
   assert.equal(gitIn(run.run, 'rev-parse', 'HEAD').trim(), run.tip);
   assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
@@ -662,23 +665,6 @@ test('a land step served the checkout waits on a person at its third unmerged re
     ['step', 'refresh'],
   );
   assert.equal(remoteTip(w), run.tip);
-});
-
-test('an implement step whose refresh leaves a path unmerged goes back to its own session: False for a retry, merge 1 of 2, nothing pushed', () => {
-  const w = world('other');
-  const run = w.runs['r-1'];
-  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
-  const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(
-    r.written.map((x) => [x.step, x.name, x.status, x.unblock, x.reason]),
-    [['implement', 'ci', 'False', 'retry', 'RefreshRefused']],
-  );
-  assert.ok(r.written[0]?.message.includes('other.txt'), r.written[0]?.message);
-  assert.ok(r.written[0]?.message.includes('merge 1 of 2'), r.written[0]?.message);
-  assert.deepEqual(r.asked, [['step', 'r-1', 'implement', '--json']], 'no merge is asked through the landing: the session merges');
-  assert.equal(remoteTip(w), run.tip);
-  assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
 });
 
 test('an implement step counts the merges asked of it with the landing’s: a second is retried, a third waits on a person', () => {

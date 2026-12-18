@@ -15,16 +15,17 @@
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
  * (`gh`, in the step's workspace) and act on what `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with
  * words, the step waiting; re-run the failed jobs of a red that is not the change's, once; dispatch a workflow run GitHub queued and never
- * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives <paths>
- * [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's workspace,
- * derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head: a conflict
- * only in those files costs the try nothing. One outside them, a path left unmerged, is written `False` for a retry on implement, whose
- * session is asked to merge the base itself (`send-back.ts`, `retriedBack`), twice at most for a run counted with the landing's
- * send-backs, then `False` for a person, saying how many merges were asked. On the land step, a wait node with no
- * branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the pull
- * request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends it
- * (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, then `False` for a
- * person, saying how many merges were asked. `--once` runs one pass and ends.
+ * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives
+ * <paths> [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's
+ * workspace, derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that
+ * head: a conflict only in those files costs the try nothing. One outside them, a path left unmerged, is written `False` for a retry on
+ * implement, whose session is asked to merge the base itself (`send-back.ts`, `retriedBack`) while fewer than two merges were asked of
+ * it, the landing's send-backs among them, then `False` for a person, saying how many merges were asked. On the land step, a wait node
+ * with no branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the
+ * pull request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends
+ * it (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, counting its own
+ * send-backs alone (implement's own asks are not among them), then `False` for a person, saying how many merges were asked. `--once`
+ * runs one pass and ends.
  *
  * **Level-triggered**: nothing is carried between passes. A condition already True or False for the try is left alone; a write equal to
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a
@@ -39,11 +40,11 @@
  * workflow is written `True` within one pass, saying the local check judged it.
  *
  * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
- * change's or a re-run did not clear, a conflict the step's session merges its base over (a path a refresh left unmerged, twice at
- * most for a run) — on a step with a branch of its own; `person` where no try mends it — the same on a step with none (the land step, a
- * wait node; a conflict goes back to the implementer twice first), a path left unmerged once two merges were asked, a merge left
- * unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base; `recheck` where
- * CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
+ * change's or a re-run did not clear, a conflict the step's session merges its base over (a path a refresh left unmerged, while fewer
+ * than two merges were asked of it) — on a step with a branch of its own; `person` where no try mends it — the same on a step with none
+ * (the land step, a wait node; a conflict goes back to the implementer twice first), a path left unmerged once two merges were asked, a
+ * merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base;
+ * `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.

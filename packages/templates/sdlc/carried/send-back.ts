@@ -1,7 +1,8 @@
 /**
  * What `land.ts` and `ci-watch.ts` both do with a conflict at the landing that no refresh of derived files mends: send it back to the
  * work, once the run was not sent back too often, or leave it to a person. And what `ci-watch.ts` does with one on implement, a step
- * with a session of its own (`retriedBack`): its next try asked to merge the base, against the same bound, each such ask read back from
+ * with a session of its own (`retriedBack`): its next try asked to merge the base while fewer than `SEND_BACKS` merges were asked of it, the landing's
+ * send-backs among them, each such ask read back from
  * what its check printed (`nemia check-output`). The decision is `land-write.ts`'s `sendBackWrite`, proved by
  * `contracts/land-write.contract.ts`; the rest is here, the one copy of the two reads and the write both programs make: the land step's
  * tries from `nemia step <run> <step> --json` (each moved behind by a merge of the base has the cause `merge`), and the merge itself,
@@ -143,8 +144,8 @@ export type Retried<R extends string> = { status: 'False'; message: string; unbl
 
 /**
  * A conflict with the base met on the try of `step`, a step with a session of its own (implement), sent back to that session or left to
- * a person: `False` for a retry, its words naming the merge asked, while the run was asked fewer merges than `SEND_BACKS`, counted with
- * the landing's send-backs (`askedSoFar`); else `False` for a person, saying how many were asked.
+ * a person: `False` for a retry, its words naming the merge asked, while the step was asked fewer merges than `SEND_BACKS`, the landing's
+ * send-backs among them (`askedSoFar`; the landing's own count, `sentBack`, takes none of these asks); else `False` for a person, saying how many were asked.
  * @param id The run.
  * @param step The step, whose tries are counted.
  * @param check The check of the step that waits on the condition written.

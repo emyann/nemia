@@ -21,6 +21,7 @@ export default meta;
 
 /** A run at its gate: the ask, pointing to its step, and its steps, each pressed to show it in the bar. */
 export const AtItsGate: StoryObj<typeof meta> = {
+  tags: ['network'],
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement);
     await expect(bar.getByRole('region', { name: 'Steps' })).toBeInTheDocument();

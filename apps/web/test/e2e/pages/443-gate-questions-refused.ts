@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -40,6 +40,7 @@ export default {
       );
       await refused.goto(url, { waitUntil: 'load' });
       await idle(refused);
+      await openedPart(refused, gated);
       const gate = refused.locator(`section[aria-label="The gate of ${gated}"]`);
       const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
       await asked.getByRole('button', { name: 'Use recommended' }).click();

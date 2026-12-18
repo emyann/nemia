@@ -36,7 +36,7 @@ export default {
     const place = path.join(store!, 'hkb-v2');
     const [filed, trusts] = [storedFactory(file), fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : undefined];
     const caution = page.locator(`article[data-factory-settings="${FACTORY}"] [data-wait="untrusted"]`);
-    const denied = page.locator(`#step-${FAKE.refused} [data-fact="denied"]`);
+    const denied = page.locator(`aside[data-bar$="/${FAKE.refused}"] [data-fact="denied"]`);
     try {
       storeFactory(file, JSON.stringify({ volumes: worked([place]) }, null, 2));
       await visit(page, SETTINGS);

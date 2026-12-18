@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page, Route } from 'playwright';
-import { openFold, photograph, themeOf } from '../board.ts';
+import { openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectInside, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -92,7 +92,7 @@ async function onRun(page: Page, bridge: typeof UP | typeof DOWN) {
   await page.route(isDetail, answered(bridgedStep(bridge)));
   await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
-  const detail = await openFold(page.locator(`#step-${FAKE.unverified}`), 'detail');
+  const detail = await openFold(await openedPart(page, FAKE.unverified), 'detail');
   return openFold(detail, 'spec');
 }
 
@@ -101,6 +101,7 @@ async function onRun(page: Page, bridge: typeof UP | typeof DOWN) {
  * let go after.
  */
 async function expectStep(page: Page) {
+  const size = page.viewportSize();
   try {
     const section = await onRun(page, UP);
     await expectLink(section.locator('[data-fact="reach"] a[data-step-bridge]'), `${FAKE.unverified}'s section`);
@@ -108,10 +109,12 @@ async function expectStep(page: Page) {
     await settled(page);
     await photograph(section, path.join(OUT, `bridge-step-${await themeOf(page)}.png`));
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.setViewportSize({ width: 390, height: 844 });
     const down = await onRun(page, DOWN);
     await expectWhy(page, down.locator('[data-fact="reach"] [data-bridge-why]'), down, `${FAKE.unverified}'s section`, 'step');
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+    if (size) await page.setViewportSize(size);
   }
 }
 

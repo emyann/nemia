@@ -2,7 +2,7 @@
  * What a run's page decides of the run (src/lib/runOverview.ts): its adapters, which hand the contracted functions the right facts from a
  * run as served, on the shapes of a merged build, an intake that hands on and an intake that ends on its closeout; the grouping of
  * Changed and the cutting of an address out of a sentence, which the verifier does not read; and the laws the contract leaves bounded
- * (`rowsOf`, and `spendShown`, whose exact products the solver cannot bound), held on examples. The laws it proves are not restated.
+ * (`rowsOf`'s two laws of the fold), held on examples. The laws it proves are not restated.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

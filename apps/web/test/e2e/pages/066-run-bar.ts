@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page, Request } from 'playwright';
-import { frameScrolled, openConversation, openFromBar, photograph, stepBar, themeOf } from '../board.ts';
+import { openConversation, openFromBar, photograph, stepBar, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, FOLDER, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -78,12 +78,16 @@ async function presses(page: Page) {
 /** The presses of `presses`, in the window it sets. */
 async function pressed(page: Page) {
   await nodeOf(page, FIRST).scrollIntoViewIfNeeded();
-  const scrolled = await frameScrolled(page);
+  const top = () => nodeOf(page, FIRST).evaluate((node) => node.getBoundingClientRect().top);
+  const scrolled = await top();
   await nodeOf(page, FIRST).click();
   await expectShows(page, FIRST, `a click on ${FIRST} shows it in the bar`);
-  const now = await frameScrolled(page);
-  if (now !== scrolled)
-    throw new Refused(`the bar opens in the sheet beside the page and leaves it where it was scrolled — ${scrolled} became ${now}`);
+  await settled(page);
+  const now = await top();
+  if (Math.abs(now - scrolled) > 2)
+    throw new Refused(
+      `the bar opens in the sheet beside the page and leaves the pressed node where it was — ${scrolled} became ${now} from the window's top`,
+    );
   await nodeOf(page, FIRST).click();
   await expectClosed(page, `a click on ${FIRST} again closes the bar`);
 

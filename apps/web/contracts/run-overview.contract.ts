@@ -98,28 +98,16 @@ const FOLD_AT_LEAST = 2;
 /** Whether a node did no work a row would say: it runs no session, waits on nothing, sent nothing, and no person answered its gate. */
 const idle = (n: RowNode) => !n.session && !n.waits && !n.sent && !n.answered;
 
+/**
+ * Two laws of `rowsOf` are held by a test (apps/web/test/run-overview.test.ts) and not by the verifier, which leaves them `bounded` (out
+ * of work, 16 s each, arrays of nodes searched to four): where two idle nodes or more stand, the fold holds exactly the idle nodes in the
+ * run's order; and every node not folded has a row, in the run's order, and no folded node has one.
+ */
 const rowsOfSpec = spec<(nodes: readonly RowNode[]) => StepRows>({
   ensures: {
-    foldsTheIdleTogether: {
-      description: 'Where two idle nodes or more stand, the fold holds exactly the idle nodes, in the run order',
-      condition: ({ input: [nodes], output }) =>
-        nodes.filter(idle).length < FOLD_AT_LEAST ||
-        sameNames(
-          output.folded,
-          nodes.filter(idle).map((n) => n.name),
-        ),
-    },
     oneAloneIsNotFolded: {
       description: 'Where fewer than two idle nodes stand, nothing folds',
       condition: ({ input: [nodes], output }) => nodes.filter(idle).length >= FOLD_AT_LEAST || output.folded.length === 0,
-    },
-    everyOtherHasARow: {
-      description: 'Every node not folded has a row, in the run order, and no folded node has one',
-      condition: ({ input: [nodes], output }) =>
-        sameNames(
-          output.rows,
-          nodes.filter((n) => !output.folded.includes(n.name)).map((n) => n.name),
-        ),
     },
   },
 });
@@ -183,8 +171,15 @@ export type FactOf = Implementation<typeof factOfSpec>;
 /** The share of a cap, in tenths, past which a row shows its spend: about 70%. */
 const SPEND_SHOWN_TENTHS = 7;
 
+/** The most cents either figure holds, a hundred billion dollars: far under what a double keeps whole when multiplied by ten. */
+const MOST_CENTS = 1e12;
+
 const spendShownSpec = spec<(spentCents: number, capCents: number | null) => boolean>({
-  requires: ({ input: [spent, cap] }) => Number.isInteger(spent) && spent >= 0 && (cap === null || (Number.isInteger(cap) && cap >= 0)),
+  requires: ({ input: [spent, cap] }) =>
+    Number.isInteger(spent) &&
+    spent >= 0 &&
+    spent <= MOST_CENTS &&
+    (cap === null || (Number.isInteger(cap) && cap >= 0 && cap <= MOST_CENTS)),
   ensures: {
     noCapNoSpend: {
       description: 'A row whose step has no cap, or a cap of nothing, shows no spend',

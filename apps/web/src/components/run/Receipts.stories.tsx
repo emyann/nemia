@@ -70,6 +70,7 @@ export const LinksNarrow: Story = {
  * names the sheet.
  */
 export const SkillsLoaded: Story = {
+  tags: ['overlay'],
   parameters: { at: '/?receipt=skills' },
   args: {
     run: runOf({

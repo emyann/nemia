@@ -1,0 +1,6 @@
+
+> nemia@1.83.1 check
+> vp check
+
+pass: All 4509 files are correctly formatted (1198ms, 8 threads)
+pass: Found no warnings, lint errors, or type errors in 4533 files (11.6s, 8 threads)

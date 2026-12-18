@@ -1459,6 +1459,7 @@ test("a closeout's picture is a thumbnail captioned by its name, which names its
   assert.match(image, /data-artifact="image"/);
   assert.ok(image.includes(`<a href="${url('shot.png')}" target="_blank" rel="noreferrer"`), image);
   assert.match(image, /<a [^>]*><img src="\/api\/runs\/r-1\/steps\/shoot\/files\/shot\.png" alt=""/);
+  assert.match(image, /<img [^>]*loading="lazy"/, 'a picture loads only once it is in view');
   assert.match(image, />shot\.png<\/span><\/a>/, 'the caption inside the link names it');
   assert.match(text, /<a data-slot="chip" data-variant="assist"[^>]*>/, "the kit's assist chip, a link");
   assert.ok(text.includes(`href="${url('notes.txt')}" target="_blank" rel="noreferrer"`), text);

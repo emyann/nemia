@@ -102,6 +102,7 @@ function StepBody({
       </p>
     );
   }
+  if (!step.read && error) return <ReadTrouble what={`the step ${name}`} error={error} />;
   if (!step.read)
     return (
       <Reading label="Reading the step…" className="flex flex-col gap-4">

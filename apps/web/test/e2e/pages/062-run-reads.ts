@@ -10,9 +10,6 @@ import { store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '.
 const RUN = NEIGHBOUR.id;
 const MOVES = SAYING.step;
 const STILL = NEIGHBOUR.steps.filter((step) => step !== MOVES);
-/** The one step of the run that waits on a person, which its ask reads as it loads, and the givers of MOVES, read with it once opened. */
-const WAITING = 'sketch';
-const GIVERS = ['plan'];
 
 export default {
   /**
@@ -40,6 +37,12 @@ export default {
     const object = `/api/runs/${RUN}`;
     const lines = `/api/runs/${RUN}/record#lines`;
     const timeline = `/api/runs/${RUN}/record#timeline`;
+    const served = (await (await page.request.get(new URL(object, page.url()).href)).json()) as {
+      status: { waitingOnYou: string[] };
+      spec: { steps: Array<{ name: string; after: string[] }> };
+    };
+    const waiting = served.status.waitingOnYou;
+    const givers = served.spec.steps.find((step) => step.name === MOVES)?.after ?? [];
     const sub = (step: string, what: 'tries' | 'told') => `/api/runs/${RUN}/steps/${step}#${what}`;
     page.on('request', heard);
     try {
@@ -50,7 +53,7 @@ export default {
       for (const read of [object, lines, timeline]) {
         if (!loaded.includes(read)) throw new Refused(`the page reads ${read} as it loads — it read ${loaded.join(', ')}`);
       }
-      const unopened = NEIGHBOUR.steps.filter((step) => step !== WAITING).flatMap((step) => [sub(step, 'tries'), sub(step, 'told')]);
+      const unopened = NEIGHBOUR.steps.filter((step) => !waiting.includes(step)).flatMap((step) => [sub(step, 'tries'), sub(step, 'told')]);
       const early = loaded.filter((read) => unopened.includes(read));
       if (early.length) throw new Refused(`the page reads no step it has not opened as it loads — it read ${early.join(', ')}`);
 
@@ -68,7 +71,7 @@ export default {
       const opened = asked.slice(beforePress).filter((read) => read.includes('/steps/'));
       const strays = opened.filter(
         (read) =>
-          !read.startsWith(`/api/runs/${RUN}/steps/${MOVES}#`) && !GIVERS.some((s) => read.startsWith(`/api/runs/${RUN}/steps/${s}#`)),
+          !read.startsWith(`/api/runs/${RUN}/steps/${MOVES}#`) && !givers.some((s) => read.startsWith(`/api/runs/${RUN}/steps/${s}#`)),
       );
       if (strays.length) throw new Refused(`opening ${MOVES} reads that step and its givers alone — it also read ${strays.join(', ')}`);
 

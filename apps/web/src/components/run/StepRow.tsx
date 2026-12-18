@@ -1,5 +1,5 @@
 /**
- * One step on the run's page, closed: what the run alone says of it — its name and state, its agent, its try and round, its cost and its
+ * One step on the run's page, closed: what the run alone says of it — its name and state, its agent, its cost and its
  * one-line sign-off (`current.summary`) — and nothing read of the step. Pressing it opens the step in the frame's side sheet, which
  * reads it.
  * It wraps from about 360 px: the facts take a second line, and the sign-off wraps under them.
@@ -35,8 +35,7 @@ export function StepRow({
   const row = run.steps.find((s) => s.name === step);
   const facts = [
     head.who === 'none' ? null : head.who.name,
-    head.round === 'none' ? null : head.round,
-    head.spend === 'none' ? null : head.spend.said,
+    head.spend === 'none' ? null : `${head.spend.label} ${head.spend.said}`,
   ].filter((fact) => fact !== null);
   const summary = row?.current?.summary ?? null;
   return (

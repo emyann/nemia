@@ -68,24 +68,29 @@ const BLOCKED_TRY: StepTry = {
  * The button of `action` on a card of `run`, and the modal it opens, read from the run's answers, seeded: each step's tries none, but
  * `tries`, by step, where given.
  */
-const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTry[]> = {}) => (
-  <QueryClientProvider
-    client={seeded([
-      [runObjectQuery(run.metadata.name).queryKey, run],
-      [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
-      [runTimelineQuery(run.metadata.name, stepsStamp(run.status.steps)).queryKey, NO_TIME],
-      ...run.status.steps.flatMap((s) => [
-        [stepTriesQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, tries[s.name] ?? []] as const,
-        [stepToldQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, null] as const,
-      ]),
-      [agentsQuery.queryKey, []],
-    ])}
-  >
-    <div style={{ height: 720 }}>
-      <WaitAction run={{ id: run.metadata.name }} action={action} />
-    </div>
-  </QueryClientProvider>
-);
+const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTry[]> = {}) => {
+  const opened = [action.step, ...(run.spec.steps.find((s) => s.name === action.step)?.after ?? [])];
+  return (
+    <QueryClientProvider
+      client={seeded([
+        [runObjectQuery(run.metadata.name).queryKey, run],
+        [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
+        [runTimelineQuery(run.metadata.name, stepsStamp(run.status.steps)).queryKey, NO_TIME],
+        ...run.status.steps
+          .filter((s) => opened.includes(s.name))
+          .flatMap((s) => [
+            [stepTriesQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, tries[s.name] ?? []] as const,
+            [stepToldQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, null] as const,
+          ]),
+        [agentsQuery.queryKey, []],
+      ])}
+    >
+      <div style={{ height: 720 }}>
+        <WaitAction run={{ id: run.metadata.name }} action={action} />
+      </div>
+    </QueryClientProvider>
+  );
+};
 
 /**
  * A waiting card's Approve or Answer and the modal it opens: the step's part at M, read from the run's answers, seeded. The gate's own

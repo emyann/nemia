@@ -33,17 +33,41 @@ export const Done: Story = {
 /** The same at a narrow column: the facts take a second line and the sign-off wraps under them. */
 export const DoneNarrow: Story = { args: Done.args, render: framed(360) };
 
+const LONG = {
+  ...PLAN,
+  summary: 'Parsed the flag, stored it beside the run, and wired the board to read it from the address without a reload.',
+};
+
+/** A step whose sign-off is a long line, at a wide width. */
+export const LongLine: Story = { args: closed(CODES.done, [tryOf(1, CODES.done, true, LONG)]), render: framed(880) };
+
+/** The same long line at a narrow column: it wraps under the facts, and nothing clips or scrolls sideways. */
+export const LongLineNarrow: Story = {
+  args: closed(CODES.done, [tryOf(1, CODES.done, true, LONG)]),
+  render: framed(360),
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>('[data-step-row]')!;
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};
+
 /** A step waiting on you, closed: its state and nothing read of what it asks. */
 export const Waiting: Story = { args: closed(CODES.gate, [tryOf(1, CODES.gate, false, PLAN)]), render: framed(880) };
+
+/** The same at a narrow column. */
+export const WaitingNarrow: Story = { args: Waiting.args, render: framed(360) };
 
 /** A step still to come: a name and its state, no line. */
 export const ToCome: Story = {
   args: closed(CODES.come, []),
-  render: framed(360),
+  render: framed(880),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-step-row-line]')).toBeNull();
   },
 };
+
+/** A step still to come, at a narrow column. */
+export const ToComeNarrow: Story = { args: ToCome.args, render: framed(360) };
 
 /** A press on the row opens the step in the side sheet: the address gains `bar=step:…`. */
 export const Press: Story = {

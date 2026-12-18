@@ -120,6 +120,7 @@ test("a card's picture its text names is shown; a file of it of another type, na
   // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
   const html = renderToStaticMarkup(createElement(Markdown, { files, children: text }));
   assert.match(html, /<img src="\/c\/shot"[^>]*data-card-file/);
+  assert.match(html, /<img [^>]*loading="lazy"/, 'a picture in the text loads once it is in view');
   assert.doesNotMatch(html, /<img[^>]*\/c\/arch/);
   assert.match(html, /<a href="\/c\/arch"[^>]*data-image="true"[^>]*>image: arch<\/a>/);
 });

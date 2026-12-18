@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { useQuery } from '@tanstack/react-query';
 import { StepPart } from '@/components/step/part/StepPart';
 import { SessionQueuedBand, SessionRetryingBand, SessionStoppedBand, SessionUnreadableBand } from '@/components/step/session/SessionBand';
@@ -73,9 +74,13 @@ function SessionRead({ runId, name }: { runId: string; name: string }) {
     return (
       <div className="space-y-3 p-4">
         <RunTrail runId={run.id} name={titleOf(run)} step={name} />
-        <Reading label="Reading the step…" className="flex flex-col gap-4">
-          <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
-        </Reading>
+        {read.error ? (
+          <ReadTrouble what={`the step ${name}`} error={read.error} />
+        ) : (
+          <Reading label="Reading the step…" className="flex flex-col gap-4">
+            <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
+          </Reading>
+        )}
       </div>
     );
   return <Session key={`${run.id}/${step.name}`} run={run} step={step} />;

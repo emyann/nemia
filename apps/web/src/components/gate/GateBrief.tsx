@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { useQuery } from '@tanstack/react-query';
 import { decisionQuery } from '../../lib/api/decision.ts';
 import { useStepsRead, type RunDetail, type StepView } from '../../lib/runView';
@@ -87,6 +88,8 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
       )}
       {facts ? (
         <FactList runId={run.id} facts={facts} label="Facts" className="border-t border-outline-variant pt-2" />
+      ) : looping.error ? (
+        <ReadTrouble what="the steps that loop" error={looping.error} />
       ) : (
         <Reading label="Reading the facts…">
           <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />

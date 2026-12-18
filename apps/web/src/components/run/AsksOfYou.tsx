@@ -4,6 +4,7 @@
  * and, folded, what the command line's decide shows of the run. It lists and points: nothing is answered here.
  */
 import type { ReactNode } from 'react';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { stepAnchor } from '@/lib/asks';
 import { useQuery } from '@tanstack/react-query';
 import { decisionQuery } from '@/lib/api/decision';
@@ -66,6 +67,16 @@ function AskLine({ run, ask, onStep }: { run: string; ask: RunAsk; onStep?: (ste
   );
 }
 
+/** What stands where the asks are not read yet: that they are, or, with `error`, why the read failed. */
+function AsksUnread({ error }: { error: unknown }) {
+  if (error) return <ReadTrouble what="what the run asks of you" error={error} />;
+  return (
+    <Reading label="Reading asks…">
+      <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
+    </Reading>
+  );
+}
+
 /**
  * What the run `run` asks of a person, top of its page: a line per ask, linked to its step's part, or given `onStep` (the frame's bar) a
  * button that shows the step; then its wait on runs and its hold, each in the package's words (`RunWait`), Lift being the run's menu's,
@@ -84,11 +95,7 @@ export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep?: (step: str
   if (read.view && !asks.length && !run.waiting && !run.holding && !run.assignee && !decide) return null;
   return (
     <div data-asks={asks.length} className="space-y-2">
-      {!read.view && (
-        <Reading label="Reading asks…">
-          <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
-        </Reading>
-      )}
+      {!read.view && <AsksUnread error={read.error} />}
       {asks.length > 0 && (
         <Body size="medium" component="div" className="contents">
           <section aria-label="Asks of you" className={cn('space-y-1.5 px-3 py-2', container.yours)}>

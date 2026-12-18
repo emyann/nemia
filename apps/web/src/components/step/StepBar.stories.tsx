@@ -92,6 +92,26 @@ export const Reading: StoryObj<typeof meta> = {
   play: saysReading('Reading the run…'),
 };
 
+/** The step's read failed: the bar says so where the step's card stands, and draws no Reading for good. */
+export const TheStepReadFailed: StoryObj<typeof meta> = {
+  render: () => (
+    <Unread>
+      <div style={{ width: 420 }}>
+        <StepPanel
+          id={AT_WORK.id}
+          name="design"
+          run={{ ...AT_WORK, steps: AT_WORK.steps.map((step) => ({ ...step, read: false, tries: [] })) }}
+          error={new Error('the api did not answer')}
+        />
+      </div>
+    </Unread>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).not.toBeNull());
+    await expect(canvasElement.ownerDocument.body.querySelector('[role="status"]')).toBeNull();
+  },
+};
+
 /** The bar of a step at work, as the sheet holds it: its height, 400 wide, on the page's ground. */
 function Sheet({ children }: { children: ReactNode }) {
   return (

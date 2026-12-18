@@ -28,7 +28,7 @@ const step = (
   message,
   verdict: null,
   raise: null,
-  current: null,
+  current: phase === 'pending' ? null : { try: 1, round: 1, phase, reason, outcome: null, summary: null, verdict: null },
   filed: null,
   taskId: null,
   workspace: null,

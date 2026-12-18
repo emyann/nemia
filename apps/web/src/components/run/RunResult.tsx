@@ -5,6 +5,7 @@
  * step that failed still saying why.
  */
 import { stepAnchor } from '@/lib/asks';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { ink, type Hue } from '@/lib/meaning';
 import { resultOf, resultStepsOf, runEndOf } from '@/lib/runResult';
 import { routedOf } from '@/lib/routing';
@@ -130,7 +131,8 @@ function Gave({ run, step, now }: { run: RunDetail; step: string; now: Date }) {
 
 /** What the final steps `steps` gave, each in turn, read now that the box draws them: `Reading` until they are. */
 function Gaves({ run, steps, now }: { run: RunDetail; steps: readonly string[]; now: Date }) {
-  const { view } = useStepsRead(run.id, run, steps);
+  const { view, error } = useStepsRead(run.id, run, steps);
+  if (!view && error) return <ReadTrouble what="what the final steps gave" error={error} />;
   if (!view)
     return (
       <Reading label="Reading results…">

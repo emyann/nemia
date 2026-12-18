@@ -51,7 +51,11 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
           </Body>
         )}
         {head.spend !== 'none' && (
-          <div data-side-spend className="flex flex-wrap items-baseline gap-x-2.5 border-t border-outline-variant pt-3">
+          <div
+            data-side-spend
+            data-step-spend="words"
+            className="flex flex-wrap items-baseline gap-x-2.5 border-t border-outline-variant pt-3"
+          >
             <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
               {head.spend.label}
             </Label>

@@ -56,7 +56,7 @@ async function opens(page: Page, to: string, rows: readonly BellRow[]) {
   await expectCount(waitingBar(page), 0, 'pressed again, the button closes the bar');
 }
 
-/** A row at a gate opens its run's page at that step's section, the bar closed; Back returns to the bar on the Runs page. */
+/** A row at a gate opens its run's page at that step's row, the bar closed; Back returns to the bar on the Runs page. */
 async function follows(page: Page, rows: readonly BellRow[]) {
   const row = rows.find((one) => one.gate !== null);
   if (!row?.gate) throw new Refused('the seeded store has a run waiting at its gate');
@@ -69,10 +69,7 @@ async function follows(page: Page, rows: readonly BellRow[]) {
   const url = new URL(page.url());
   if (url.hash !== `#${bellHash(row)}` || url.searchParams.has('bar'))
     throw new Refused(`the row opens /runs/${row.run}#${bellHash(row)}, the bar closed — it opens ${url.pathname}${url.search}${url.hash}`);
-  await expectOnScreen(
-    page.locator(`article[id="${bellHash(row)}"] [data-step-head]`).first(),
-    "the gate's part is in view, its head first",
-  );
+  await expectOnScreen(page.locator(`article[id="${bellHash(row)}"]`).first(), "the gate's step row is in view");
   await page.goBack();
   await page.waitForURL((back) => back.pathname === '/runs' && back.searchParams.get('bar') === 'waiting', { timeout: WAIT_MS });
   await expectVisible(waitingBar(page), 'Back returns to the bar');

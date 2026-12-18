@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { askRunAction, fed, photograph, runMenuActions, themeOf, isRunAction, openReceipt } from '../board.ts';
+import { askRunAction, fed, photograph, runMenuActions, themeOf, isRunAction, openReceipt, closeReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -242,6 +242,7 @@ export default {
       const where = await openReceipt(page, 'where');
       await expectVisible(where.locator(`[data-try-tag="${seeded.name}"]`), "the try's page tags it try, in its receipt of where it ran");
       await expectVisible(where.locator(`a[data-agent-link="${seeded.name}"]`), 'and links the agent it tried');
+      await closeReceipt(page);
       const actions = await runMenuActions(page);
       if (!actions.includes('remove')) throw new Refused(`a try's menu offers Remove — it offers ${actions.join(', ')}`);
       await idle(page);

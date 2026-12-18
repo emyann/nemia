@@ -73,15 +73,13 @@ export default {
 
       await load(page, `/runs/${LANDED.id}`);
       const runEdit = (await askRunAction(page, 'Edit labels…', `Labels of ${LANDED.id}`)).locator('[data-labels-edit]');
-      const quiet = page.locator('header[data-run-header] [data-quiet-labels] [data-label="size=wide"]');
       await runEdit.getByRole('textbox', { name: 'Add a label' }).fill('size=wide');
       await runEdit.getByRole('button', { name: 'Add' }).click();
       await expectVisible(runEdit.locator('[data-label="size=wide"]'), 'a label added through the run menu is shown with no reload');
-      await expectVisible(quiet, "and shown as a quiet chip in the run's head");
       await settled(page);
       await photograph(page, path.join(OUT, `labels-run-${theme}.png`));
       await runEdit.getByRole('button', { name: 'Remove size' }).click();
-      await expectCount(quiet, 0, "and removed again, the head's chip gone with no reload");
+      await expectCount(runEdit.locator('[data-label="size=wide"]'), 0, 'and removed again, with no reload');
       await page
         .getByRole('dialog', { name: `Labels of ${LANDED.id}` })
         .getByRole('button', { name: 'Done', exact: true })

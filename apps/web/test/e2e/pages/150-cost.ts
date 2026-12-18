@@ -149,6 +149,7 @@ export default {
       `the run's total says what it cost (${COSTLY.cost})`,
     );
 
+    await closeReceipt(page);
     const raiseRow = async (p: Page, name: string) =>
       (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
     const amountOf = (row: Locator, name: string) =>

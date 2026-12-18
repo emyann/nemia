@@ -80,7 +80,7 @@ export function RunOverview({ run }: { run: RunDetail }) {
           run={run}
           named={named}
           picked={picked}
-          wrap={pressStep((step) => bar.show({ kind: 'step', run: run.id, step }), picked)}
+          wrap={pressStep((step) => bar.toggle({ kind: 'step', run: run.id, step }), picked)}
         />
       </section>
 

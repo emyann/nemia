@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, photograph, readCloseout, themeOf } from '../board.ts';
+import { fed, openedPart, photograph, readCloseout, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { DIAMOND, SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -20,8 +20,7 @@ export default {
   name: 'run-result',
   route: `/runs/${DIAMOND.running.id}`,
   expect: async (page) => {
-    const running = page.locator('[data-run-line]');
-    const stands = running.locator('[data-result-stands="working"]');
+    const stands = page.locator('[data-run-line][data-result-stands="working"]');
     await expectVisible(stands, 'a running run says its result is still at work');
     await expectVisible(
       stands.locator(`a[data-result-step="${AT_WORK}"][href$="#step-${AT_WORK}"]`),
@@ -32,9 +31,9 @@ export default {
 
     await page.goto(new URL(`/runs/${DIAMOND.cancelled.id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const off = page.locator('[data-run-line] [data-result-ended="calledOff"]');
+    const off = page.locator('[data-run-line][data-result-ended="calledOff"]');
     await expectVisible(off.getByText('cancelled'), 'a run called off before its final steps gave says it was called off');
-    await expectCount(page.locator('[data-run-line] [data-result-stands]'), 0, 'and never that they are still to come');
+    await expectCount(page.locator('[data-run-line][data-result-stands]'), 0, 'and never that they are still to come');
     await settled(page);
     await photograph(page.locator('[data-run-line]'), path.join(OUT, `run-result-called-off-${await themeOf(page)}.png`));
 
@@ -44,10 +43,11 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const result = page.locator('[data-run-line]');
-      const gave = page.locator(`[data-run-at-rest] [data-made="${step}"]`);
-      await expectVisible(gave, `the panel at rest says what ${step} made`);
-      await expectCount(result.locator('[data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
-      await expectVisible(gave.getByText(SHAPED.summary), 'what it said, in a line');
+      const part = await openedPart(page, step);
+      const gave = part.locator('[data-part-gave="L"]');
+      await expectVisible(gave, `the step's part draws what ${step} gave`);
+      await expectCount(page.locator('[data-run-line][data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
+      await expectVisible(part.getByText(SHAPED.summary).first(), 'what it said, in a line');
       await readCloseout(gave, 'pr', (read) =>
         expectVisible(read.locator(`[data-field="pr"][data-widget="link"] a[href="${SHAPED.pr}"]`), 'its link, a link'),
       );

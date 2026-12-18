@@ -48,7 +48,11 @@ export default {
         `the panel at rest links the run ${ROUTED.workflowNode} started, ${ROUTED.child}`,
       );
       const result = page.locator('[data-run-line]');
-      await expectCount(result.locator('[data-result-ended], [data-result-stands]'), 0, 'and never that the run ended before it gave');
+      await expectCount(
+        page.locator('[data-run-line][data-result-ended], [data-run-line][data-result-stands]'),
+        0,
+        'and never that the run ended before it gave',
+      );
       await settled(page);
       await photograph(result, path.join(OUT, `run-routed-result-${await themeOf(page)}.png`));
       await photograph(graph, path.join(OUT, `run-routed-graph-${await themeOf(page)}.png`));

@@ -108,7 +108,7 @@ export default {
 
       const result = page.locator('[data-run-line]');
       await expectVisible(
-        result.locator(`[data-result-stands="paused"] a[data-result-step="${FAKE.refused}"]`),
+        page.locator(`[data-run-line][data-result-stands="paused"] a[data-result-step="${FAKE.refused}"]`),
         `the run's result says it stands paused, at ${FAKE.refused}`,
       );
       await settled(page);

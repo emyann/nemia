@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openRunMenu, photograph, runMenuActions, snackbarSaying, themeOf, openReceipt } from '../board.ts';
+import { fed, openRunMenu, photograph, runMenuActions, snackbarSaying, themeOf, openReceipt, closeReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { UNMERGED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -95,6 +95,7 @@ export default {
         page.locator('[data-pruned][data-files-pruned]'),
         "the run's receipt of where it ran says its worktrees and its files were pruned",
       );
+      await closeReceipt(page);
       const actions = await runMenuActions(page);
       if (actions.includes('prune'))
         throw new Refused(`and its menu offers no prune: nothing of it is left on disk — it offers ${actions.join(', ')}`);

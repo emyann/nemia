@@ -63,7 +63,7 @@ export default {
       await expectVisible(chip, 'a step whose check failed is drawn as work to retry');
       const result = page.locator('[data-run-line]');
       await expectVisible(
-        result.locator(`[data-result-stands="yours"] a[data-result-step="${FAKE.refused}"]`),
+        page.locator(`[data-run-line][data-result-stands="yours"] a[data-result-step="${FAKE.refused}"]`),
         `the run's result says it waits on you, at ${FAKE.refused}`,
       );
       await expectVisible(

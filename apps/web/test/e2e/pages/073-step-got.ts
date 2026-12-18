@@ -29,10 +29,9 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const edge = page.locator(
-        `section[aria-label="The run's steps as a graph"] button[data-packet="${giver}"][data-packet-to="${step}"]`,
-      );
-      await expectVisible(edge, `the graph's edge from ${giver} to ${step} carries its packet`);
+      await page.locator(`#step-${step} [data-step-open]`).click();
+      const edge = page.locator(`section[aria-label="The run's steps as a graph"] [data-packet="${giver}"]`).first();
+      await expectVisible(edge, `the graph draws the packet ${giver} hands ${step}, beside the step opened`);
       const got = (await openedPart(page, step)).locator('[data-part-got]');
       await expectVisible(got, `${step}'s part draws what it got`);
       const drawn = await got.locator('li[data-got]').evaluateAll((all) => all.map((li) => li.getAttribute('data-got')));

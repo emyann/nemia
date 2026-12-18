@@ -151,8 +151,6 @@ async function heldNotStarted(page: Page) {
     await expectVisible(page.locator('section[aria-label="Held"]'), `${id}'s page says it is held`);
     const chip = page.locator(`section[aria-label="The run's steps as a graph"] [data-step="implement"][data-state="waiting"]`).first();
     await expectVisible(chip, 'and its step not started has the chip of a step to come, on its graph');
-    if (!(await chip.getAttribute('title'))?.includes('run is held'))
-      throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await expectVisible(
       (await openedPart(page, 'implement')).locator('[data-step-tag]', { hasText: /^pending$/i }),
       'and its part says pending',

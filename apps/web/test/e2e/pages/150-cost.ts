@@ -256,7 +256,7 @@ export default {
       dropStoredAsks(COSTLY.id);
     }
 
-    await closeReceipt(page);
+    await backToRun(page);
     await page.locator(`#step-${over.step} [data-step-open]`).click();
     const bar = stepBar(page, COSTLY.id, over.step);
     await expectVisible(bar.locator('[data-step-tag]', { hasText: /^waiting$/i }), `the bar's word, waits on you, for ${over.status}`);
@@ -275,7 +275,6 @@ export default {
       `and says its resumed session rebuilt its cache`,
     );
     await backToRun(page);
-    await node(over.step).click();
     await settled(page);
   },
 } satisfies PageSpec;

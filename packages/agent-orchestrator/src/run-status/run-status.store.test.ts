@@ -13,7 +13,7 @@ import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.s
 import { runKey, runStatusKey } from '../runs/run-keys.ts';
 import { plantRun } from '../../testing.ts';
 import type { StatusDoc, StatusRecord } from './run-status.ts';
-import { recordIn, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
+import { recordIn, runRowOf, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
 
 /** A store of its own, and the programs run in it. */
 const stored = () => {
@@ -202,4 +202,22 @@ test("a status write is announced under the run's status key and never under its
   );
   assert.deepEqual(names, [runStatusKey('aaaa')]);
   assert.notEqual(runStatusKey('aaaa'), runKey('aaaa'));
+});
+
+test('a run read alone has its revision, and the wall time and clock its record holds only where the controller recorded them', async () => {
+  const s = stored();
+  s.planted(['aaaa']);
+  assert.equal(await s.run(runRowOf('nobody', 0)), undefined, 'no row, no read');
+  const before = await s.run(runRowOf('aaaa', 0));
+  assert.ok(before !== undefined);
+  assert.deepEqual(before.timed, {}, 'a run not yet observed has no clock');
+  const clock = { wallMs: 90, waiting: 10, working: 80 };
+  const finished = recordIn(
+    JSON.stringify({ metadata, spec: { steps: [] }, status: { phase: 'succeeded', state: 'finished', wallMs: 90, clock } }),
+  );
+  assert.ok(finished !== null && 'status' in finished);
+  await s.run(runStatusesWritten(new Map([['aaaa', finished]])));
+  const after = await s.run(runRowOf('aaaa', 5000));
+  assert.ok(after !== undefined && after.revision > before.revision);
+  assert.deepEqual(after.timed, { wallMs: 90, clock });
 });

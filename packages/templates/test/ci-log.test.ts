@@ -2,7 +2,8 @@
  * `failures`, the lines of a failing job's log `pull-request.ts` hands the next try, on a log of the board's e2e shard: a runner that
  * says the page that failed as `<tool>: FAILED — <subject>: <why>`, from each worker and again from the runner, gives that page once, with
  * the line saying what it looked like, rather than npm's tail; and on Vitest's logs, a test it says failed is given once, with its error,
- * its diff and the frame under it, a story whose picture differs and a file that failed whole too, at most 40 lines of a job. And
+ * its diff and the frame under it, a story whose picture differs and a file that failed whole too, at most 40 lines of a job; and on a
+ * contracts job, a contract tsverify did not prove is given once, with its file and tsverify's words under it, and not the tail. And
  * `declaresCi`, whether a tree declares any CI the round's check and the landing can wait on.
  */
 import { describe, test } from 'vitest';
@@ -205,6 +206,66 @@ test('one suite and test of one name in two files are each given, and a summary 
   const { lines } = failures(log);
   assert.equal(lines.filter((line) => line.includes('the layout > refuses a folder')).length, 2, lines.join('\n'));
   for (const told of ['a broke', 'b broke'])
+    assert.ok(
+      lines.some((line) => line.includes(told)),
+      `${told}:\n${lines.join('\n')}`,
+    );
+});
+
+/** The last lines of a contracts job that failed (Actions run 50256288246, job 155010373770), as GitHub serves them, stamped. */
+const UNPROVED = [
+  '── not proved, repeated from above: each contract tsverify did not prove, with its fix ──',
+  'apps/web/src/lib/stepSide.ts',
+  '  ~ takesOf    2 bounded, 1 proved',
+  "    not proved: out of work (the solver's limit per query, `--work`); no counterexample with arrays of at most 4 elements",
+  '##[error]Process completed with exit code 1.',
+].map((line) => `2026-12-18T07:00:00.0000000Z ${line}`);
+
+test("a contract tsverify did not prove fails the job: its file, the contract and tsverify's words under it, not the tail", () => {
+  const { lines, tests } = failures(UNPROVED.join('\n'));
+  assert.equal(tests, true, `a contract not proved is a failing line, so the job is the change's:\n${lines.join('\n')}`);
+  for (const told of ['apps/web/src/lib/stepSide.ts', '~ takesOf', 'not proved: out of work'])
+    assert.ok(
+      lines.some((line) => line.includes(told)),
+      `${told}:\n${lines.join('\n')}`,
+    );
+  for (const noise of ['repeated from above', 'Process completed'])
+    assert.ok(!lines.some((line) => line.includes(noise)), `${noise} is no reason:\n${lines.join('\n')}`);
+});
+
+test('a contract printed where it ran and again in a closing section is given once, and a contract proved is no failure', () => {
+  const report = [
+    'tsverify --cache apps/web/src/lib/stepSide.ts',
+    'apps/web/src/lib/stepSide.ts',
+    '  ✓ sideOf     3 laws  (40 ms)',
+    '  ✗ takesOf    1 counterexample, 2 proved  (90 ms)',
+    '    ✗ keeps every take  (30 ms)',
+    '      e.g. ([])',
+    '',
+    ...UNPROVED.slice(0, 1),
+    'apps/web/src/lib/stepSide.ts',
+    '  ✗ takesOf    1 counterexample, 2 proved  (90 ms)',
+    '    ✗ keeps every take  (30 ms)',
+    '      e.g. ([])',
+  ];
+  const { lines } = failures(report.join('\n'));
+  assert.equal(lines.filter((line) => line.includes('takesOf')).length, 1, lines.join('\n'));
+  assert.ok(!lines.some((line) => line.includes('sideOf')), lines.join('\n'));
+  assert.equal(failures(report.slice(0, 3).join('\n')).tests, false, 'a report that proved all is no failure');
+});
+
+test('a contract whose laws all hold, marked ✓, fails the job where an obligation under it is not proved', () => {
+  const report = [
+    'apps/x.ts',
+    '  ✓ ratioOf  2 laws · obligations 1 counterexample  (40 ms)',
+    '    divisions:',
+    '      ✗ divisor not 0n: total (apps/x.ts:3:10)',
+    '        e.g. (0n)',
+    '##[error]Process completed with exit code 1.',
+  ];
+  const { lines, tests } = failures(report.join('\n'));
+  assert.equal(tests, true, lines.join('\n'));
+  for (const told of ['apps/x.ts', '✓ ratioOf', '✗ divisor not 0n'])
     assert.ok(
       lines.some((line) => line.includes(told)),
       `${told}:\n${lines.join('\n')}`,

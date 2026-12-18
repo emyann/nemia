@@ -8,7 +8,7 @@ import { stepAnchor } from '@/lib/asks';
 import { ink, type Hue } from '@/lib/meaning';
 import { routedOf } from '@/lib/routing';
 import { linkedWords, metConditions, resultNodesOf, resultSourceOf } from '@/lib/runOverview';
-import { resultOf, resultStepsOf, runEndOf } from '@/lib/runResult';
+import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { ENDED, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
@@ -181,5 +181,5 @@ function Stands({ run }: { run: RunDetail }) {
 
 /** The result of the run `run`, said once. */
 export function RunLine({ run }: { run: RunDetail }) {
-  return run.status === 'succeeded' ? <Settled run={run} /> : <Stands run={run} />;
+  return runSucceeded(run) ? <Settled run={run} /> : <Stands run={run} />;
 }

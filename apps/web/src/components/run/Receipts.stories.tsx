@@ -4,8 +4,17 @@ import { Receipts } from './Receipts';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
 /** The run's receipts, a story a state: the links at the foot of the page, and a receipt opened in its sheet by the address. */
-const meta: Meta = { title: 'Run/Receipts' };
+const meta: Meta<typeof Receipts> = { title: 'Run/Receipts', component: Receipts };
 export default meta;
+type Story = StoryObj<typeof Receipts>;
+
+const framed = (width: number) => (args: Parameters<typeof Receipts>[0]) => (
+  <div style={{ width, maxWidth: '100%' }}>
+    <Receipts {...args} />
+  </div>
+);
+
+const DONE = runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]));
 
 const SPAN = {
   taskId: 't-1',
@@ -35,12 +44,9 @@ const tried = (
 });
 
 /** The links, at a wide column: each receipt the run has something of. */
-export const Links: StoryObj = {
-  render: () => (
-    <div style={{ width: 880 }}>
-      <Receipts run={runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))} />
-    </div>
-  ),
+export const Links: Story = {
+  args: { run: DONE },
+  render: framed(880),
   play: async ({ canvasElement }) => {
     const links = [...canvasElement.querySelectorAll('[data-receipt-link]')].map((l) => l.getAttribute('data-receipt-link'));
     await expect(links).toContain('ask');
@@ -50,12 +56,9 @@ export const Links: StoryObj = {
 };
 
 /** The same links at a narrow column: they wrap, and nothing scrolls sideways. */
-export const LinksNarrow: StoryObj = {
-  render: () => (
-    <div style={{ width: 360 }}>
-      <Receipts run={runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))} />
-    </div>
-  ),
+export const LinksNarrow: Story = {
+  args: { run: DONE },
+  render: framed(360),
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-receipts]')!;
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
@@ -66,24 +69,21 @@ export const LinksNarrow: StoryObj = {
  * Two tries of a step: the first loaded one skill by the tool and read another by path; the second's session did not say. The address
  * names the sheet.
  */
-export const SkillsLoaded: StoryObj = {
+export const SkillsLoaded: Story = {
   parameters: { at: '/?receipt=skills' },
-  render: () => (
-    <div style={{ width: 880 }}>
-      <Receipts
-        run={runOf({
-          ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]),
-          timeline: [
-            tried(1, [
-              { skill: 'look', by: 'tool', origin: 'repository', file: null },
-              { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
-            ]),
-            tried(2, null),
-          ],
-        })}
-      />
-    </div>
-  ),
+  args: {
+    run: runOf({
+      ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]),
+      timeline: [
+        tried(1, [
+          { skill: 'look', by: 'tool', origin: 'repository', file: null },
+          { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+        ]),
+        tried(2, null),
+      ],
+    }),
+  },
+  render: framed(880),
   play: async ({ canvasElement }) => {
     const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     const fold = sheet.querySelector('[data-receipt="skills"]');

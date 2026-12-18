@@ -17,7 +17,6 @@ import {
   loopPath,
   packetLabel,
   packetsOf,
-  secondClick,
   type EdgeStep,
   giversOf,
 } from '../src/lib/canvas.ts';
@@ -333,14 +332,6 @@ describe('edgeLine, edgeStroke and loopPath: how an edge is drawn', () => {
     assert.equal(uneven.labelY, 180, 'nodes of different heights: beneath the lower end');
     assert.ok(uneven.path.endsWith(' 0,100'), uneven.path);
   });
-});
-
-test("a double click's second click opens the step its first click showed, wherever it lands, and no other click opens one", () => {
-  assert.equal(secondClick('review', 2), 'review');
-  assert.equal(secondClick('review', 1), null, 'a single click');
-  assert.equal(secondClick('review', 0), null, 'a click the keyboard made');
-  assert.equal(secondClick('review', 3), null, "a triple click's third");
-  assert.equal(secondClick(null, 2), null, 'its first click showed no step');
 });
 
 test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the packet, labelled by the giver; an after edge with none carries none', () => {

@@ -94,7 +94,7 @@ const doneIn = (run: RunDetail, step: StepView) => standsOf(stateOf(run, step)) 
  * The conditions a wait node met, in the order its `waitsFor:` lists them: those whose last write is True with a sentence.
  * @param step The step, as the run's own view says it.
  */
-export function metOf(step: StepView) {
+function metOf(step: StepView) {
   return metConditions(step).map((c) => c.name);
 }
 
@@ -201,7 +201,7 @@ export function costCaps(run: RunDetail) {
 }
 
 /** One folder of the diff: its path, how many files changed under it and the lines added and removed. */
-export type ChangedFolder = { readonly folder: string; readonly files: number; readonly added: number; readonly removed: number };
+type ChangedFolder = { readonly folder: string; readonly files: number; readonly added: number; readonly removed: number };
 
 /**
  * A diff's files grouped by the first two segments of their folder, the largest group first, then by name.
@@ -221,7 +221,7 @@ export function changedByFolder(files: ReadonlyArray<{ path: string; added: numb
 }
 
 /** A piece of a sentence: plain words, or an address to press. */
-export type Piece = { readonly kind: 'text' | 'link'; readonly text: string };
+type Piece = { readonly kind: 'text' | 'link'; readonly text: string };
 
 const ADDRESS = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]/g;
 

@@ -48,6 +48,12 @@ export function resultStepsOf(view: RunDetail) {
 }
 
 /**
+ * Whether the run succeeded.
+ * @param view The run's detail: its status.
+ */
+export const runSucceeded = (view: Pick<RunDetail, 'status'>) => view.status === 'succeeded';
+
+/**
  * How the run ended, where it has: called off (its status, or the moment it was), else ended once its status is one a run ends in
  * (succeeded or failed); null for a run still going. What none of its steps says once it stopped: a step a called-off run never ran
  * reads as still to come.
@@ -55,5 +61,5 @@ export function resultStepsOf(view: RunDetail) {
  */
 export function runEndOf(view: Pick<RunDetail, 'status' | 'cancelledAt'>) {
   if (view.cancelledAt !== null || view.status === 'cancelled') return 'calledOff';
-  return view.status === 'succeeded' || view.status === 'failed' ? 'ended' : null;
+  return runSucceeded(view) || view.status === 'failed' ? 'ended' : null;
 }

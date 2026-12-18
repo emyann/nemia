@@ -36,11 +36,11 @@ export function attemptLine(attempts: StepAttempts, live: boolean, now: number) 
 }
 
 /**
- * What an edge says, which is how the canvases draw it (`StateEdge`): `done`, the work at both its ends is done — solid;
+ * What an edge says, which is how the canvases draw it (`edgeLine`): `done`, the work at both its ends is done — solid;
  * `running`, work is moving along it now — in the running colour, a dot travelling it; `to-come`, what it stands for is
  * still to happen — dashed, and still.
  */
-export type EdgeState = 'to-come' | 'running' | 'done';
+type EdgeState = 'to-come' | 'running' | 'done';
 
 /**
  * Work is moving into a step: its session is at work, or its check is running. Not a step asking a person, a human gate, a
@@ -69,7 +69,7 @@ type CanvasEdge = {
   kind: GraphEdge['kind'];
   state: EdgeState;
   label: string | null;
-  /** A route edge its condition answered another route than: drawn thin and faint (`StateEdge`). False on every other edge. */
+  /** A route edge its condition answered another route than: drawn thin and faint (`edgeLine`). False on every other edge. */
   untaken: boolean;
   /** What passed along it: on an edge whose taker is handed its giver's declared output (`consumes`), that packet; absent on any other. */
   packet?: Packet;
@@ -263,12 +263,3 @@ export function loopPath(source: Point, target: Point, depth = LOOP_DEPTH) {
     labelY: bottom,
   };
 }
-
-/**
- * The step whose session a click opens: on the second click of a double click, `detail` being the browser's count of the clicks, the
- * step `pressed` that its first click showed, wherever the second lands — on the bar the first opened, or on the pane a fit moved the
- * node off. Null for any other click, and where the first click showed no step.
- * @param pressed The step the first click showed, or null where it showed none.
- * @param detail The browser's count of the clicks.
- */
-export const secondClick = (pressed: string | null, detail: number) => (detail === 2 ? pressed : null);

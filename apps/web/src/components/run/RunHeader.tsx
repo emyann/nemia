@@ -9,6 +9,7 @@ import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { clockCounts, inFlight, runClock, standingOf, titleOf } from '@/lib/factory';
 import { container } from '@/lib/meaning';
+import { budgetWord } from '@/lib/money';
 import { askedOf, costCaps, tookOf } from '@/lib/runOverview';
 import type { RunDetail } from '@/lib/runView';
 import { whenWords } from '@/lib/runWords';
@@ -57,7 +58,7 @@ function Figures({ run }: { run: RunDetail }) {
           breakdown={run.cost && run.stepCosts ? costBreakdown(run.cost, run.stepCosts) : null}
         />
         <Body size="small" colorRole="on-surface-variant" data-cost-caps={caps === null ? 'none' : 'set'}>
-          {caps === null ? 'no caps set' : `of ${caps.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in caps`}
+          {caps === null ? 'no caps set' : `of ${budgetWord(caps)} in caps`}
         </Body>
       </span>
     </div>

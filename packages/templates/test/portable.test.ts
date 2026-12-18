@@ -8,8 +8,8 @@
  * prefix `wf/`, which Nemia's machinery names; the store's folder of workflows in a fence
  * (`${{ settings.storeRoot }}/workflows/**`); and the comment lines
  * of `ci-log.ts`, in the carried folder beside `pull-request.ts`, that say what its generic parser reads of node:test's, tsc's,
- * oxlint's and tsverify's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server, which the
- * step that needs one names.
+ * oxlint's and tsverify's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server,
+ * which the step that needs one names.
  *
  * Each word is first refused in planted text (`PLANTED`), each allowance is held to its place, and each file is read for a name it must
  * hold, so a file moved or emptied cannot make the guard pass by reading nothing.

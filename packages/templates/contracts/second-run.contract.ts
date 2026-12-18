@@ -3,10 +3,10 @@
  * `toldOf` and `rerunDue`, which `ci-watch.ts` asks of a red head before it re-runs it once: `Red`, `contracts/ci-write.contract.ts`). A
  * red job is told apart by what GitHub and
  * its own log say of it: a failure whose log names a line that failed it — a test, a type error, a lint rule, a runner's failed subject,
- * a contract the verifier did not prove, as `failures` reads a log — is the change's, and a second run of the same commit would fail it again; any other red (timed out,
- * started up wrong, a failure whose log names no such line: an install, a network step, a runner lost) is the machine's, and a failure
- * whose log could not be read cannot be told, so it keeps the re-run it had. A context is re-run only where no red job of it is the
- * change's: one such job keeps the context red whatever the others do on a second run.
+ * a contract the verifier did not prove, as `failures` reads a log — is the change's, and a second run of the same commit would fail it
+ * again; any other red (timed out, started up wrong, a failure whose log names no such line: an install, a network step, a runner lost)
+ * is the machine's, and a failure whose log could not be read cannot be told, so it keeps the re-run it had. A context is re-run only
+ * where no red job of it is the change's: one such job keeps the context red whatever the others do on a second run.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

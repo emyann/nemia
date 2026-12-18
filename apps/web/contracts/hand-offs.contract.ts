@@ -52,14 +52,16 @@ const same = (arc: { from: string; to: string; thing: string }, edge: { from: st
 const governs = (edges: readonly HandoffEdge[], arc: HandoffArc, edge: HandoffEdge) =>
   same(arc, edge) && (edge.kind === 'consumes' || !edges.some((other) => same(arc, other) && other.kind === 'consumes'));
 
+const handoffsRequires = ({ input: [, edges] }: { input: [string, readonly HandoffEdge[], readonly NodeMark[]] }) =>
+  edges.every(
+    (edge) =>
+      edge.from !== edge.to &&
+      (edge.kind === 'loop' || !edge.goneRound) &&
+      edges.every((other) => !(same(other, edge) && other.kind === edge.kind) || other.goneRound === edge.goneRound),
+  );
+
 const handoffsSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks: readonly NodeMark[]) => HandoffArc[]>({
-  requires: ({ input: [, edges] }) =>
-    edges.every(
-      (edge) =>
-        edge.from !== edge.to &&
-        (edge.kind === 'loop' || !edge.goneRound) &&
-        edges.every((other) => !(same(other, edge) && other.kind === edge.kind) || other.goneRound === edge.goneRound),
-    ),
+  requires: handoffsRequires,
   ensures: {
     onlyThePickedNode: {
       description: 'Every handoff drawn goes into or out of the picked node',
@@ -69,14 +71,25 @@ const handoffsSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks:
       description: 'Every handoff drawn is an edge of the graph that carries its thing, between the same two nodes',
       condition: ({ input: [, edges], output }) => output.every((arc) => edges.some((edge) => same(arc, edge))),
     },
+    nothingThroughASkippedNode: {
+      description: 'Nothing is drawn into or out of a node the run skipped',
+      condition: ({ input: [, , marks], output }) => output.every((arc) => !skipped(marks, arc.from) && !skipped(marks, arc.to)),
+    },
+  },
+});
+
+/**
+ * The laws of `handoffsOf` that the verifier leaves bounded (it runs out of work past arrays of four edges): no counterexample was found,
+ * and no function takes an `Implementation` of them. `test/handoffs.test.ts` runs each on the real function over the graphs the board
+ * draws and sees each refuse the break it names.
+ */
+export const handoffsTestedSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks: readonly NodeMark[]) => HandoffArc[]>({
+  requires: handoffsRequires,
+  ensures: {
     everyHandoffOfThePicked: {
       description: 'Every edge that carries a thing into or out of the picked node is drawn, where neither end was skipped',
       condition: ({ input: [picked, edges, marks], output }) =>
         edges.every((edge) => !drawn(picked, marks, edge) || output.some((arc) => same(arc, edge))),
-    },
-    nothingThroughASkippedNode: {
-      description: 'Nothing is drawn into or out of a node the run skipped',
-      condition: ({ input: [, , marks], output }) => output.every((arc) => !skipped(marks, arc.from) && !skipped(marks, arc.to)),
     },
     eachOnce: {
       description: 'A thing handed from one node to another is drawn once, however many edges carry it',
@@ -103,5 +116,5 @@ const handoffsSpec = spec<(picked: string, edges: readonly HandoffEdge[], marks:
   },
 });
 
-/** `handoffsOf`'s type, which src/lib/handoffs.ts takes. */
+/** `handoffsOf`'s type, which src/lib/handoffs.ts takes: its proved laws are `handoffsSpec`'s, the rest `handoffsTestedSpec`'s. */
 export type HandoffsOf = Implementation<typeof handoffsSpec>;

@@ -1,6 +1,6 @@
 /**
  * A packet — what a step handed the step that takes its declared output — as a chip: its label (the giver's name), and how many fields
- * and files it carried, in the same words on the graph's edge and in the taker's Got.
+ * and files it carried, in the same words on a picked node's handoff in the graph and in the taker's Got.
  */
 import type { Packet } from '@/lib/canvas';
 

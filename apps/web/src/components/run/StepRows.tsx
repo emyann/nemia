@@ -25,14 +25,18 @@ function foldedWords(run: RunDetail, name: string) {
 /** The step list of the run `run`. */
 export function StepRows({ run }: { run: RunDetail }) {
   const agents = useQuery(agentsQuery);
-  const [open, setOpen] = useState(false);
   const { rows, folded } = rowsOf(rowNodesOf(run));
   const hash = useLocation({ select: (l) => l.hash });
   const aimed = folded.some((name) => stepAnchor(name) === hash);
-  const shown = open || aimed;
+  const [open, setOpen] = useState(aimed);
+  const [seen, setSeen] = useState(hash);
+  if (seen !== hash) {
+    setSeen(hash);
+    if (aimed) setOpen(true);
+  }
   useEffect(() => {
     document.getElementById(hash)?.scrollIntoView({ block: 'center' });
-  }, [hash, shown]);
+  }, [hash, open]);
   return (
     <section aria-label="Steps" data-step-rows={rows.length} className="min-w-0 space-y-2">
       {rows.map((name) => (
@@ -43,14 +47,14 @@ export function StepRows({ run }: { run: RunDetail }) {
           <Body size="medium">
             <Pressable
               data-step-fold={folded.length}
-              aria-expanded={shown}
+              aria-expanded={open}
               className="inline text-left underline underline-offset-2"
-              onPress={() => setOpen(!shown)}
+              onPress={() => setOpen(!open)}
             >
               {folded.length} more: {folded.map((name) => foldedWords(run, name)).join(', ')}
             </Pressable>
           </Body>
-          {shown && folded.map((name) => <StepRow key={name} run={run} step={name} agents={agents.data} />)}
+          {open && folded.map((name) => <StepRow key={name} run={run} step={name} agents={agents.data} />)}
         </>
       )}
     </section>

@@ -84,7 +84,11 @@ export const SkillsLoaded: Story = {
       ],
     }),
   },
-  render: framed(880),
+  render: (args) => (
+    <div style={{ width: 880, minHeight: 420 }}>
+      <Receipts {...args} />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     const fold = sheet.querySelector('[data-receipt="skills"]');

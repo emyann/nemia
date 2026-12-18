@@ -63,6 +63,25 @@ export const SpendUnderTheLine: Story = {
   },
 };
 
+const SENT_LONG = (() => {
+  const { run, step } = closed(CODES.done, [tryOf(1, CODES.done, true, PLAN)]);
+  const sent = { run: 'start-the-nightly-build-of-the-docs-and-the-board-with-a-long-name-e2e0', at: '2026-10-12T17:30:00.000Z' };
+  return { run: { ...run, steps: run.steps.map((s) => ({ ...s, sent })) }, step };
+})();
+
+/** A step whose fact is a long run id it started, at a wide width. */
+export const LongFact: Story = { args: SENT_LONG, render: framed(880) };
+
+/** The same long fact at a narrow column: it wraps beside the spend and time, and nothing clips or scrolls sideways. */
+export const LongFactNarrow: Story = {
+  args: SENT_LONG,
+  render: framed(360),
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>('[data-step-row]')!;
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};
+
 /** A step waiting on you: its state and nothing read of what it asks. */
 export const Waiting: Story = { args: closed(CODES.gate, [tryOf(1, CODES.gate, false, PLAN)]), render: framed(880) };
 

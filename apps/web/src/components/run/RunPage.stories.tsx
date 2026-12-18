@@ -106,7 +106,7 @@ export const HandsOn: Story = {
 /** The same intake at a narrow column. */
 export const HandsOnNarrow: Story = { args: { run: HANDS_ON, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
 
-/** A run in flight: where it stands in the line, its working step's row with its spend, and no panel at rest. */
+/** A run in flight: where it stands in the line, its working step's row with its spend, and the cost figure matching it. */
 export const InFlight: Story = {
   args: { run: IN_FLIGHT, width: 1280 },
   play: async ({ canvasElement }) => {

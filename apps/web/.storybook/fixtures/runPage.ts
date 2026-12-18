@@ -104,7 +104,13 @@ export const HANDS_ON = runOfSteps(
 export const IN_FLIGHT = runOfSteps(
   [stepNamed('design', CODES.done, 'Seldon', 'spec'), capped(stepNamed('implement', CODES.work, 'Grace', 'change', false), 4.2, 25), idleNode('land', 'waiting')],
   {},
-  { status: 'running', phase: 'running', reason: 'Running', atWork: { ms: 600000, since: '2026-10-12T17:20:00.000Z', endedAt: null } },
+  {
+    status: 'running',
+    phase: 'running',
+    reason: 'Running',
+    cost: { usd: 4.2, measured: 1, unmeasured: 0, said: '$4.20' },
+    atWork: { ms: 600000, since: '2026-10-12T17:20:00.000Z', endedAt: null },
+  },
 );
 
 /** A run at its gate, waiting on you: its one step asks to be approved. */

@@ -117,7 +117,7 @@ function Settled({ run }: { run: RunDetail }) {
             </span>
           );
         })}
-        {made !== null && <span className="text-on-surface-variant">. Made a {made}</span>}
+        {made !== null && <span className="text-on-surface-variant">. Made the {made}</span>}
       </Body>
     );
   }
@@ -125,7 +125,7 @@ function Settled({ run }: { run: RunDetail }) {
     const route = source.route === null ? null : routedOf(step(source.route)?.message ?? '');
     return (
       <Body size="large" data-run-line="made" className="min-w-0 break-words">
-        Made a {thing(source.step)}
+        Made the {thing(source.step)}
         {source.route !== null && route?.kind === 'routed' && (
           <span className="text-on-surface-variant">
             . <span className="font-mono">{source.route}</span> routed <span className="font-mono">{route.route}</span>

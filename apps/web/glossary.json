@@ -224,7 +224,7 @@
     },
     {
       "term": "Packet",
-      "meaning": "what a step hands the step whose `consumes` names it: drawn on the graph's edge between them, labelled by the giver's name, with the fields and files the giver's shown try gave; the giver's Gave and the taker's Got say the same label (`packetsOf`, `apps/web/src/lib/canvas.ts`). On the run's small graph (`GraphMark`) it is a chip on a picked node's handoff, a page with a folded corner and the thing's name (`handoffsOf`, `apps/web/src/lib/handoffs.ts`).",
+      "meaning": "what a step hands the step whose `consumes` names it: labelled by the giver's name, with the fields and files the giver's shown try gave; the giver's Gave and the taker's Got say the same label (`packetsOf`, `apps/web/src/lib/canvas.ts`). On the run's small graph (`GraphMark`) it is a chip on a picked node's handoff, a page with a folded corner and the thing's name (`handoffsOf`, `apps/web/src/lib/handoffs.ts`).",
       "type": "Packet"
     },
     {

@@ -59,9 +59,9 @@ export default {
       await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-      const chip = graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-state="failed-check"]`);
+      const chip = graph.locator(`[data-step="${FAKE.refused}"][data-state="failed-check"]`);
       await expectTexts(chip, [PERSON['failed-check'].rail], 'a step whose check failed is drawn as work to retry');
-      const result = page.locator('section[data-run-result]');
+      const result = page.locator('[data-run-line]');
       await expectVisible(
         result.locator(`[data-result-stands="yours"] a[data-result-step="${FAKE.refused}"]`),
         `the run's result says it waits on you, at ${FAKE.refused}`,

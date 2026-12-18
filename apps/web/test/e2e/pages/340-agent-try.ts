@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { askRunAction, fed, openFold, photograph, runMenuActions, themeOf, isRunAction } from '../board.ts';
+import { askRunAction, fed, openFold, photograph, runMenuActions, themeOf, isRunAction, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -239,7 +239,7 @@ export default {
 
       await shown.locator(`a[data-try-run="${id}"]`).click();
       await page.waitForURL((url) => url.pathname === `/runs/${id}`, { timeout: WAIT_MS });
-      const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+      const where = await openReceipt(page, 'where');
       await expectVisible(where.locator(`[data-try-tag="${seeded.name}"]`), "the try's page tags it try, in its receipt of where it ran");
       await expectVisible(where.locator(`a[data-agent-link="${seeded.name}"]`), 'and links the agent it tried');
       const actions = await runMenuActions(page);

@@ -40,7 +40,7 @@ export default {
       await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
       const step = await openedPart(page, gated);
       await expectVisible(
-        page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${gated}"] [data-state="held"]`),
+        page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${gated}"][data-state="held"]`),
         `${gated}'s chip is held on its page's graph`,
       );
       await expectVisible(step.locator('[data-step-tag]', { hasText: /^held$/i }), `and its part's tag says held`);
@@ -147,9 +147,7 @@ async function heldNotStarted(page: Page) {
     await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator('section[aria-label="Held"]'), `${id}'s page says it is held`);
-    const chip = page
-      .locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="implement"] [data-state="waiting"]`)
-      .first();
+    const chip = page.locator(`section[aria-label="The run's steps as a graph"] [data-step="implement"][data-state="waiting"]`).first();
     await expectVisible(chip, 'and its step not started has the chip of a step to come, on its graph');
     await expectVisible(
       (await openedPart(page, 'implement')).locator('[data-step-tag]', { hasText: /^pending$/i }),

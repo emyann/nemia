@@ -18,7 +18,7 @@ const WIDE = { width: 1920, height: 1080 };
 const graphOf = (page: Page) => page.locator(`section[aria-label="The run's steps as a graph"]`);
 
 /** The node of the step `step` on the run's canvas. */
-const nodeOf = (page: Page, step: string) => graphOf(page).locator(`.react-flow__node[data-id="${step}"]`);
+const nodeOf = (page: Page, step: string) => graphOf(page).locator(`[data-step="${step}"]`);
 
 /** What the address's search holds for `bar`, or null. */
 const barInUrl = (page: Page) => new URL(page.url()).searchParams.get('bar');
@@ -106,13 +106,13 @@ async function pressed(page: Page) {
   const other = await expectShows(page, OTHER, `a click on ${OTHER} switches the bar to it`);
   await expectCount(stepBar(page, FAKE.id, FIRST), 0, `and ${FIRST} is no longer shown`);
   await expectVisible(other.locator(`article[data-step-part="L"][data-step-name="${OTHER}"]`), `${OTHER}'s bar draws its part`);
-  await expectVisible(graphOf(page).locator(`.react-flow__node.selected[data-id="${OTHER}"]`), `${OTHER}'s node is drawn selected`);
+  await expectVisible(graphOf(page).locator(`[data-step="${OTHER}"][data-picked]`), `${OTHER}'s node is drawn selected`);
 
   await settled(page);
   const bar = await other.boundingBox();
   if (!bar) throw new Refused(`the bar on ${OTHER} is drawn`);
   const under: string[] = [];
-  for (const node of await graphOf(page).locator('.react-flow__node').all()) {
+  for (const node of await graphOf(page).locator('[data-step]').all()) {
     const box = await node.boundingBox();
     if (box && box.x + box.width > bar.x) under.push(String(await node.getAttribute('data-id')));
   }

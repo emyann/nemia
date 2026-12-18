@@ -43,7 +43,7 @@ export default {
 
     await page.goto(new URL(`/runs/${run}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const node = page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${step}"]`);
+    const node = page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${step}"]`);
     const s = { tag: await words(node, '[data-state]', 'the node says its word') };
     const cost = node.locator('[data-cost]');
     const costs = (await cost.count()) ? ((await cost.textContent()) ?? '').replace(/^cost\s*/, '').trim() : null;

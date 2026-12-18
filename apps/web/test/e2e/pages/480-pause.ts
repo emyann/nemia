@@ -77,7 +77,7 @@ async function heldRun(page: Page, theme: string) {
     await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const node = graph.locator(`.react-flow__node[data-id="${FAKE.refused}"]`);
+    const node = graph.locator(`[data-step="${FAKE.refused}"]`);
     await expectTexts(
       node.locator('[data-state="waiting"]'),
       [PAUSE_WORD],

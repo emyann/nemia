@@ -21,7 +21,7 @@ export default {
   name: 'run-result',
   route: `/runs/${DIAMOND.running.id}`,
   expect: async (page) => {
-    const running = page.locator('section[data-run-result]');
+    const running = page.locator('[data-run-line]');
     const stands = running.locator('[data-result-stands="working"]');
     await expectVisible(stands, 'a running run says its result is still at work');
     await expectVisible(
@@ -33,9 +33,9 @@ export default {
 
     await page.goto(new URL(`/runs/${DIAMOND.cancelled.id}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const off = page.locator('section[data-run-result] [data-result-ended="calledOff"]');
+    const off = page.locator('[data-run-line] [data-result-ended="calledOff"]');
     await expectVisible(off.getByText('cancelled'), 'a run called off before its final steps gave says it was called off');
-    await expectCount(page.locator('section[data-run-result] [data-result-stands]'), 0, 'and never that they are still to come');
+    await expectCount(page.locator('[data-run-line] [data-result-stands]'), 0, 'and never that they are still to come');
     await settled(page);
     await photograph(
       page.locator('section[data-run-ask]').locator('..'),
@@ -47,7 +47,7 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const result = page.locator('section[data-run-result]');
+      const result = page.locator('[data-run-line]');
       const gave = result.locator(`[data-result-gave="${step}"]`);
       await expectVisible(gave.locator(`a[data-result-step="${step}"][href$="#step-${step}"]`), `the result names ${step}, linked`);
       await expectCount(result.locator('[data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');

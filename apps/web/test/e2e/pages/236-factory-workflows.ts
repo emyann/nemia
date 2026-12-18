@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
+import { openFold, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, FACTORIES, WORKFLOWS, seedFinished, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -246,7 +246,7 @@ export default {
       try {
         const want = `/factories/${TREED}/workflows/factory/${good.name}`;
         await goto(page, `/factories/${TREED}/runs/${TREE_RUN.id}`);
-        const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+        const where = await openReceipt(page, 'where');
         const ranFrom = where.locator(`a[data-workflow="${good.name}"]`);
         await expectVisible(ranFrom, `the run of the tree's ${good.name} names its workflow in its receipt of where it ran`);
         const href = await ranFrom.getAttribute('href');

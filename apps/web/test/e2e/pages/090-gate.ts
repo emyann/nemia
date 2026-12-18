@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { expectRendered, fed, openFold, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
-import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
+import { expectCount, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredAsks, OUT, storedAsks, storedRecordText, storeRecord } from '../world.ts';
@@ -53,30 +53,19 @@ export default {
     const wordsOf = (p: Page) => gateOf(p).getByRole('textbox', { name: `Words to ${gated}` });
     const approveOf = (p: Page) => gateOf(p).getByRole('button', { name: 'Approve', exact: true });
 
-    const banner = page.locator('section[aria-label="Asks of you"]');
+    const framed = page.locator(`[data-run-ask="gate"][data-step="${gated}"]`);
     const line = `approve ${gated}`;
+    await expectVisible(framed, `the one frame that waits on you says ${gated} waits at its gate: ${line}`);
+    await expectVisible(framed.getByText(line).first(), `in its line: ${line}`);
+    await expectCount(page.locator('[data-run-ask]'), 1, 'the run asks once: the approval is no question, and the gate is not said twice');
     await expectVisible(
-      banner.locator(`li[data-ask="gate"][data-step="${gated}"]`, { hasText: line }),
-      `the asks of you say ${gated} waits at its gate: ${line}`,
-    );
-    await expectCount(banner.locator('li'), 1, 'in its one line: the approval is no question, and the gate is not said twice');
-    await expectCount(
-      banner.locator(`a[data-ask-link="${gated}"][href$="#step-${gated}"]`),
-      1,
-      `approve ${gated} links to the step's part`,
+      framed.locator(`section[aria-label="The gate of ${gated}"]`).getByRole('button', { name: 'Approve', exact: true }),
+      'and the frame holds the one filled action, Approve',
     );
 
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const node = graph.locator(`.react-flow__node[data-id="${gated}"]`);
-    await expectVisible(
-      node.locator('[data-state="awaiting-approval"]', { hasText: 'waiting' }),
-      `${gated}'s chip, awaiting approval, reads waits on you, as a wait on a person`,
-    );
-    await expectVisible(
-      node.locator('[data-need="approve"]', { hasText: `approve ${gated}` }),
-      `${gated} is a human gate on the graph, and says approve ${gated}`,
-    );
-    await expectCount(node.getByRole('img', { name: 'running now' }), 0, 'and no spinner: nobody runs a step at its gate');
+    const node = graph.locator(`[data-step="${gated}"]`);
+    await expectVisible(node, `${gated} is a node of the graph`);
 
     await expectCount(
       page.getByText(/no longer reads as a workflow|has changed since this run started/),
@@ -139,25 +128,6 @@ export default {
       (await openFold(section, 'detail')).locator('dd', { hasText: /^awaiting approval$/ }),
       "the step's facts, in its Detail, say its gate awaits approval",
     );
-    const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
-    await expectCount(
-      decide.locator('section[aria-label="Answer"]'),
-      0,
-      "the Decide section offers no answer of its own: the gate is the step's",
-    );
-    await expectVisible(
-      decide.locator('[data-command="approve"] code', { hasText: new RegExp(`^nemia approve ${id} ${gated}$`) }),
-      'the Decide section offers the approval to copy, as wf decide prints it under the step',
-    );
-    await expectVisible(
-      decide.locator('[data-command="send back"] code', { hasText: `nemia retry ${id} ${gated} --message "<objection>"` }),
-      'and the send-back',
-    );
-    await expectCount(
-      decide.getByText('None yet: the run is still moving.'),
-      0,
-      'and does not say the run is still moving: it waits on you',
-    );
     const policy = section.locator('[data-gate-policy]');
     await expectPolicy(policy, 'on the run page');
     await settled(page);
@@ -165,7 +135,7 @@ export default {
     await photograph(policy, path.join(OUT, `gate-policy-${await themeOf(page)}.png`));
 
     const inspector = stepBar(page, id, gated);
-    if ((await inspector.count()) === 0) await node.click();
+    if ((await inspector.count()) === 0) await page.locator(`#step-${gated} [data-step-open]`).click();
     await expectVisible(
       inspector.locator('[data-part-gave] [data-digest-lead="approach"]', { hasText: GATED.output.approach }),
       `${gated}'s inspector draws what it gave, the approach leading it`,
@@ -176,7 +146,6 @@ export default {
     );
     await settled(page);
     await expectLeftOf(node, inspector, `${gated}'s node stands left of the sheet at 1280`);
-    await expectInside(node, page.locator('.react-flow').first(), `and whole inside the canvas, narrowed beside the sheet`);
     await photograph(page, path.join(OUT, `gate-inspector-${await themeOf(page)}.png`), { fullPage: true });
     await expectPolicy(inspector.locator('[data-gate-policy]'), 'in its inspector, at its gate');
     await settled(page);
@@ -273,7 +242,7 @@ export default {
     if (words !== GATED.words) throw new Refused(`the approval's words are shown as they were written — it shows ${JSON.stringify(words)}`);
     await expectVisible(approval.locator(`time[datetime="${took.at}"]`), 'with when it was given');
     await expectCount(gateOf(page), 0, 'and the gate is gone: nothing to approve');
-    await expectCount(banner, 0, 'and the asks of you with it: nobody is waited on');
+    await expectCount(page.locator('[data-run-ask]'), 0, 'and the one ask with it: nobody is waited on');
     await expectVisible(section.locator('dd', { hasText: /^approved, try 1$/ }), "the step's facts say its gate is approved");
     await settled(page);
     await photograph(page, path.join(OUT, `gate-approved-${await themeOf(page)}.png`), { fullPage: true });

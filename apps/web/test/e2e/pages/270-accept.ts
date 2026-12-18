@@ -32,7 +32,7 @@ export default {
     const press = form.getByRole('button', { name: 'Approve as it stands', exact: true });
     const copied = decide.locator('[data-command="approve"]');
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    const chip = graph.locator(`.react-flow__node[data-id="${step}"] [data-state="exhausted"]`);
+    const chip = graph.locator(`[data-step="${step}"][data-state="exhausted"]`);
     const section = await openedPart(page, step);
     const waiting = page.locator(`section[aria-label="Asks of you"] li[data-step="${step}"]`);
 

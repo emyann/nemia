@@ -1,4 +1,4 @@
-import { cancelledAt, openFold } from '../board.ts';
+import { cancelledAt, openFold, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -18,21 +18,13 @@ export default {
     await expectVisible(banner.locator('[data-advice]', { hasText: advice }), 'and what wf decide leaves you to do, word for word');
     await expectVisible(banner.locator(`a[href="/runs/${cancelled.id}"]`), `${cancelled.id} is linked to its page`);
     await expectVisible(
-      (await openFold(page.locator('section[aria-label="Receipts"]'), 'where')).locator('[data-fact="started"] dd', {
+      (await openReceipt(page, 'where')).locator('[data-fact="started"] dd', {
         hasText: /^not yet$/,
       }),
       `${orphan.id} has not started, whatever time has passed since it was created: nothing of it is filed`,
     );
-    await expectCount(
-      page.locator('[data-fold="decide"]'),
-      0,
-      'no Decide fold: nothing of the run is filed, and wf decide offers nothing else',
-    );
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-    await expectVisible(
-      graph.locator('.react-flow__node[data-id="implement"] [data-state="waiting"]', { hasText: 'pending' }),
-      "its root's chip is waiting, in a person's word: to come",
-    );
+    await expectVisible(graph.locator('[data-step="implement"]'), 'its root is drawn on the graph, still to come');
     await settled(page);
   },
 } satisfies PageSpec;

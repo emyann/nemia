@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, openRunMenu, photograph, runMenuActions, snackbarSaying, themeOf } from '../board.ts';
+import { fed, openFold, openRunMenu, photograph, runMenuActions, snackbarSaying, themeOf, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { UNMERGED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -90,7 +90,7 @@ export default {
       if (fs.existsSync(lane)) throw new Refused(`the prune removes the worktree — ${lane} is still there`);
       if (fs.existsSync(files)) throw new Refused(`the prune removes its files — ${files} is still there`);
       if (!git('branch', '--list', branch).trim()) throw new Refused(`the prune deletes no branch — ${branch} is gone`);
-      await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+      await openReceipt(page, 'where');
       await expectVisible(
         page.locator('[data-pruned][data-files-pruned]'),
         "the run's receipt of where it ran says its worktrees and its files were pruned",

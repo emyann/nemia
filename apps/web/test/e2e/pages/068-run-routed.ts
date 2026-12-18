@@ -22,12 +22,8 @@ export default {
       await page.goto(new URL(`/runs/${ROUTED.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
-      const node = (name: string) => graph.locator(`.react-flow__node[data-id="${name}"]`);
-      await expectCount(
-        graph.locator('.react-flow__node'),
-        6,
-        'the routed run has a node per step, its condition and workflow node among them',
-      );
+      const node = (name: string) => graph.locator(`[data-step="${name}"]`);
+      await expectCount(graph.locator('[data-step]'), 6, 'the routed run has a node per step, its condition and workflow node among them');
       await expectVisible(node(ROUTED.condition).locator('[data-node-kind="condition"]'), `${ROUTED.condition} is drawn as a condition`);
       await expectVisible(
         node(ROUTED.condition).locator(`[data-route="${ROUTED.taken}"][data-taken]`),
@@ -59,7 +55,7 @@ export default {
         1,
         `the one route edge not taken, into ${ROUTED.skipped}, is drawn faint`,
       );
-      const result = page.locator('section[data-run-result]');
+      const result = page.locator('[data-run-line]');
       await expectVisible(
         result.locator(`[data-result-gave="${ROUTED.workflowNode}"] [data-result-sent] a[href="/runs/${ROUTED.child}"]`),
         `the run's result is what its final ${ROUTED.workflowNode} gave: the run it started, linked`,

@@ -53,7 +53,7 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
 
 /** The run `run`'s ask, framed. */
 export function RunAsk({ run }: { run: RunDetail }) {
-  const { show } = useBar();
+  const { show, open } = useBar();
   const read = useStepsRead(run.id, run, askingStepsOf(run));
   const asks = read.view ? runAsksOf(read.view) : [];
   const [first, ...more] = asks;
@@ -70,7 +70,11 @@ export function RunAsk({ run }: { run: RunDetail }) {
               {first.line}
             </Body>
           </div>
-          {first.step !== null ? <Form view={read.view} step={first.step} /> : <Decide run={read.view} />}
+          {first.step === null ? (
+            <Decide run={read.view} />
+          ) : open?.kind === 'step' && open.run === run.id && open.step === first.step ? null : (
+            <Form view={read.view} step={first.step} />
+          )}
         </div>
       </CutFrame>
       {more.length > 0 && (

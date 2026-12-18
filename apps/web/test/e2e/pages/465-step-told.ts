@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, photograph, themeOf, widthPast, openedPart } from '../board.ts';
+import { openFold, photograph, themeOf, widthPast, openedPart, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -184,13 +184,14 @@ export default {
       const back = `/factories/${factory}${step}?repo=${encodeURIComponent(checkout)}`;
       await openFold(await openedPart(page, 'review'), 'detail');
       await expectHref(page, '[data-step-page-link="review"]', back, "the run's step links back to the step's page, in its place");
-      await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+      await openReceipt(page, 'where');
       await expectHref(
         page,
-        `section[aria-label="Receipts"] a[data-workflow="${good.name}"]`,
+        `[data-receipt-sheet="where"] a[data-workflow="${good.name}"]`,
         `/factories/${factory}/workflows/repo/${good.name}?repo=${encodeURIComponent(checkout)}`,
         "the run's receipt of where it ran links its workflow's page, in its place",
       );
+      await closeReceipt(page);
       await settled(page);
       await photograph(page, path.join(OUT, `step-told-run-link-${theme}.png`));
 

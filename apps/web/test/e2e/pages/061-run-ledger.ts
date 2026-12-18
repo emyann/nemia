@@ -12,7 +12,7 @@ const ORDER: ReadonlyArray<readonly [string, string]> = [
   ['header', 'header[data-run-header]'],
   ['graph', `section[aria-label="The run's steps as a graph"]`],
   ['ask', 'section[data-run-ask]'],
-  ['result', 'section[data-run-result]'],
+  ['result', '[data-run-line]'],
   ['ledger', LEDGER],
   ['receipts', 'section[aria-label="Receipts"]'],
 ];

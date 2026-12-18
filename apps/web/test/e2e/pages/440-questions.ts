@@ -169,7 +169,7 @@ export default {
       await idle(page);
       const theme = await themeOf(page);
 
-      await page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="design"]`).dispatchEvent('click');
+      await page.locator(`section[aria-label="The run's steps as a graph"] [data-step="design"]`).dispatchEvent('click');
       const inspector = stepBar(page, id, 'design');
       await readCloseout(inspector.locator('[data-part-gave]'), 'open', async (read) => {
         const asked = read.locator('section[data-questions="open"]');

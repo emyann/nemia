@@ -1,4 +1,4 @@
-import { openFold, openedPart } from '../board.ts';
+import { openFold, openedPart, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,7 +19,7 @@ export default {
   expect: async (page) => {
     const article = page.locator('article').first();
 
-    const where = await openFold(article.locator('section[aria-label="Receipts"]'), 'where');
+    const where = await openReceipt(page, 'where');
     const work = where.locator('[data-path]', { hasText: `/runs/${FOLDER.id}/work` }).first();
     await expectVisible(
       work,

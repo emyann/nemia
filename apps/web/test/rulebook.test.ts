@@ -113,7 +113,8 @@ export const READ_PAGES = [
  * sheet, whose text is a later card's (`DESIGN.md`, *Ink and the one action*: a dialog is a view of its own).
  */
 export const OVER: Readonly<Record<string, string>> = {
-  [`${BOARD}src/components/run/RunMenu.tsx`]: 'its menu opens the questions that remove, hold, lift and prune a run, each in a popover',
+  [`${BOARD}src/components/run/RunMenu.tsx`]:
+    'its menu opens the questions that remove, hold, lift and prune a run and edit its labels, each in a popover',
   [`${BOARD}src/components/run/ApproveModal.tsx`]: "it opens a step's part at M in a modal over the runs page, read once it opens",
 };
 

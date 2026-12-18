@@ -1,7 +1,9 @@
 import { useRef, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { ContextMenu } from '@/components/ui/ds';
 import type { RunView } from '@/lib/api/judged';
-import { runActionsOf, type RunAction } from '@/lib/runActions';
+import { useRouter } from '@tanstack/react-router';
+import type { AskedAction } from '../../../contracts/run-actions.contract';
+import { runActionsOf } from '@/lib/runActions';
 import { cn } from '@/lib/utils';
 import { QuestionPopover } from './RunMenu';
 
@@ -75,9 +77,9 @@ function useLongPress() {
  * keeps its menu.
  *
  * Opened by the pointer's secondary press, a long press on Android and the keyboard's menu key or Shift+F10 on what has the focus inside
- * it, which the kit gives; and a long press on iOS, which it adds (`useLongPress`). A press on what holds no run (`runOf` answers null), or
- * on a run that offers no action, leaves the browser's own menu. `runOf` finds the run under what the menu was asked for on and the
- * element its question opens beside; `className` lays out the area, a `div`, as what it wraps needs.
+ * it, which the kit gives; and a long press on iOS, which it adds (`useLongPress`). A press on what holds no run (`runOf` answers null)
+ * leaves the browser's own menu. `runOf` finds the run under what the menu was asked for on and the element its question opens beside;
+ * `className` lays out the area, a `div`, as what it wraps needs.
  */
 export function RunActions({
   runOf,
@@ -89,19 +91,24 @@ export function RunActions({
   className?: string;
 }) {
   const anchor = useRef<Element | null>(null);
-  const [asked, setAsked] = useState<{ run: RunView; action: RunAction } | null>(null);
+  const [asked, setAsked] = useState<{ run: RunView; action: AskedAction } | null>(null);
+  const router = useRouter();
   const longPress = useLongPress();
   const items = (target: Element) => {
     const found = runOf(target);
     if (!found) return [];
-    return runActionsOf(found.run).map(({ key, label }) => ({
-      id: key,
-      label,
-      onAction: () => {
-        anchor.current = found.at;
-        setAsked({ run: found.run, action: key });
-      },
-    }));
+    return runActionsOf(found.run).map((action) =>
+      action.key === 'card'
+        ? { id: action.key, label: action.label, href: router.buildLocation({ to: '/inbox/$name', params: { name: action.card } }).href }
+        : {
+            id: action.key,
+            label: action.label,
+            onAction: () => {
+              anchor.current = found.at;
+              setAsked({ run: found.run, action: action.key });
+            },
+          },
+    );
   };
   return (
     <div data-run-actions-area {...longPress} className={cn('[-webkit-touch-callout:none]', className)}>

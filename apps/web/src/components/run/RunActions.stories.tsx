@@ -113,12 +113,12 @@ export const OnARow: StoryObj<typeof meta> = {
     const rowAt = (run: RunView) => canvasElement.querySelector(`[role="row"][data-run="${run.id}"]`) as HTMLElement;
     await userEvent.tab();
     await menuKey(userEvent, rowAt(AT_WORK));
-    await expect(await entriesOf(), 'the run at work offers its hold').toEqual(['Hold…']);
+    await expect(await entriesOf(), 'the run at work offers its hold').toEqual(['Hold…', 'Edit labels…']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull());
 
     await menuKey(userEvent, rowAt(HELD));
-    await expect(await entriesOf(), 'the held run offers the lift').toEqual(['Lift…']);
+    await expect(await entriesOf(), 'the held run offers the lift').toEqual(['Lift…', 'Edit labels…']);
     await userEvent.keyboard('{Enter}');
     const asked = await waitFor(() => within(document.body).getByRole('dialog', { name: `Lift the hold on ${HELD.id}` }));
     await expect(within(asked).getByRole('button', { name: 'Lift' })).toBeVisible();
@@ -143,19 +143,19 @@ export const OnACard: StoryObj<typeof meta> = {
     await userEvent.tab();
     const title = within(card(AT_WORK)).getAllByRole('link')[0];
     await menuKey(userEvent, title);
-    await expect(await entriesOf(), 'the run at work offers its hold').toEqual(['Hold…']);
+    await expect(await entriesOf(), 'the run at work offers its hold').toEqual(['Hold…', 'Edit labels…']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.activeElement, 'the focus goes back to the title the menu was asked for on').toBe(title));
 
     await userEvent.pointer({ keys: '[MouseRight]', target: card(HELD) });
-    await expect(await entriesOf(), 'a right-click on the held card offers the lift').toEqual(['Lift…']);
+    await expect(await entriesOf(), 'a right-click on the held card offers the lift').toEqual(['Lift…', 'Edit labels…']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull());
 
     await userEvent.pointer({ keys: '[TouchA>]', target: card(AT_WORK) });
     await new Promise((done) => setTimeout(done, LONG_PRESS_MS + 100));
     await userEvent.pointer({ keys: '[/TouchA]', target: card(AT_WORK) });
-    await expect(await entriesOf(), 'a finger resting on the card opens its menu').toEqual(['Hold…']);
+    await expect(await entriesOf(), 'a finger resting on the card opens its menu').toEqual(['Hold…', 'Edit labels…']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull());
   },
@@ -190,7 +190,12 @@ export const EveryAction: StoryObj<typeof meta> = {
     const body = within(document.body);
     const press = async (entry: string) => {
       await menuKey(userEvent, row);
-      await expect(await entriesOf(), 'every action, in the order of the run page').toEqual(['Remove…', 'Lift…', 'Prune its files…']);
+      await expect(await entriesOf(), 'every action, in the order of the run page').toEqual([
+        'Remove…',
+        'Lift…',
+        'Prune its files…',
+        'Edit labels…',
+      ]);
       await userEvent.click(body.getByRole('menuitem', { name: entry }));
     };
     await userEvent.tab();

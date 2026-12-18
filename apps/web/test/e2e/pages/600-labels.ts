@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, themeOf, runPath } from '../board.ts';
+import { askRunAction, photograph, themeOf, runPath } from '../board.ts';
 import type { LabelStats } from '../../../src/lib/api/labels.ts';
 import { withSelector } from '../../../src/lib/api/selector.ts';
 import { dollars } from '../../../src/lib/money.ts';
@@ -27,8 +27,8 @@ async function load(page: Page, route: string) {
 export default {
   /**
    * A card filed with `team: core` and a landed run labelled `team=core`: the Inbox and Runs filters keep them alone, a label added on the
-   * card's page is written to its frontmatter and removed again, one added on the run's page is shown and removed with no reload, and
-   * the label's page counts the card not started and the run landed. The card, and the run's labels record, are taken back.
+   * card's page is written to its frontmatter and removed again, one added through the run's menu is shown in its head and removed with no
+   * reload, and the label's page counts the card not started and the run landed. The card, and the run's labels record, are taken back.
    */
   name: 'labels',
   route: '/inbox',
@@ -72,14 +72,20 @@ export default {
         throw new Refused(`the label removed leaves the card's frontmatter, the card kept — ${cardFile} holds ${JSON.stringify(removed)}`);
 
       await load(page, `/runs/${LANDED.id}`);
-      const runEdit = page.locator('[data-labels-edit]');
+      const runEdit = (await askRunAction(page, 'Edit labels…', `Labels of ${LANDED.id}`)).locator('[data-labels-edit]');
+      const quiet = page.locator('header[data-run-header] [data-quiet-labels] [data-label="size=wide"]');
       await runEdit.getByRole('textbox', { name: 'Add a label' }).fill('size=wide');
       await runEdit.getByRole('button', { name: 'Add' }).click();
-      await expectVisible(runEdit.locator('[data-label="size=wide"]'), 'a label added on the run page is shown with no reload');
+      await expectVisible(runEdit.locator('[data-label="size=wide"]'), 'a label added through the run menu is shown with no reload');
+      await expectVisible(quiet, "and shown as a quiet chip in the run's head");
       await settled(page);
       await photograph(page, path.join(OUT, `labels-run-${theme}.png`));
       await runEdit.getByRole('button', { name: 'Remove size' }).click();
-      await expectCount(runEdit.locator('[data-label="size=wide"]'), 0, 'and removed again with no reload');
+      await expectCount(quiet, 0, "and removed again, the head's chip gone with no reload");
+      await page
+        .getByRole('dialog', { name: `Labels of ${LANDED.id}` })
+        .getByRole('button', { name: 'Done', exact: true })
+        .click();
 
       await load(page, '/labels/team/core');
       await expectVisible(page.locator('[data-page-name]', { hasText: LABEL }), 'the label page is named by its label');

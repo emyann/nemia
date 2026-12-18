@@ -15,7 +15,7 @@ async function offers(page: Page, want: readonly string[], who: string) {
   await expectCount(page.locator('header[data-run-header] button[data-run-menu]'), 1, `${who}'s actions are behind one button`);
   const actions = await runMenuActions(page);
   if (actions.join() !== want.join()) throw new Refused(`${who}'s menu offers ${want.join(', ')} — it offers ${actions.join(', ')}`);
-  for (const mark of ['[data-remove-run]', '[data-lift]', '[data-hold-reading]', '[data-prune-reading]'])
+  for (const mark of ['[data-remove-run]', '[data-lift]', '[data-hold-reading]', '[data-prune-reading]', '[data-labels-edit]'])
     await expectCount(page.locator(`header[data-run-header] ${mark}`), 0, `and none of them stands in the header outside it (${mark})`);
 }
 
@@ -29,7 +29,7 @@ export default {
   name: 'run-menu',
   route: `/runs/${GATED.id}`,
   expect: async (page) => {
-    await offers(page, ['hold'], GATED.id);
+    await offers(page, ['hold', 'labels'], GATED.id);
     const hold = await askRunAction(page, 'Hold…', `Hold ${GATED.id}`);
     await settled(page);
     await photograph(page, path.join(OUT, `run-menu-hold-${await themeOf(page)}.png`));
@@ -43,13 +43,13 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await offers(page, ['remove', 'prune'], id);
+      await offers(page, ['remove', 'prune', 'labels'], id);
       await page.locator('button[data-run-menu]').focus();
       await page.keyboard.press('Enter');
       const menu = await openRunMenu(page);
       await expectTexts(
         menu.getByRole('menuitem'),
-        ['Remove…', 'Prune its files…'],
+        ['Remove…', 'Prune its files…', 'Edit labels…'],
         "Enter opens the menu on the run's actions, in their order",
       );
       await expectVisible(menu.getByRole('menuitem', { name: 'Remove…' }).and(page.locator(':focus')), 'its first item focused');

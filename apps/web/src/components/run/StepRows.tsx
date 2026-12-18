@@ -22,6 +22,33 @@ function foldedWords(run: RunDetail, name: string) {
   return fact === 'skipped' ? `${name} skipped` : fact === 'routed' ? `${name} took the route ${node.routed}` : name;
 }
 
+/** How long a row the address names is held in view while what stands above it is still being drawn, in ms. */
+const HELD_MS = 2000;
+
+/**
+ * Scrolls the row the address names (`#step-<name>`) to the middle and keeps it there while the page above it changes height — the asks
+ * and the figures are read after the rows are drawn — until a person scrolls, presses a key or `HELD_MS` pass.
+ * @param hash The address's hash.
+ */
+function keepInView(hash: string) {
+  const row = document.getElementById(hash);
+  if (!row) return undefined;
+  const align = () => row.scrollIntoView({ block: 'center' });
+  align();
+  const watch = new ResizeObserver(align);
+  const page = row.closest('[data-frame-page]');
+  for (const child of page?.children ?? []) watch.observe(child);
+  const stop = () => watch.disconnect();
+  const timer = setTimeout(stop, HELD_MS);
+  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+  for (const name of events) window.addEventListener(name, stop, { once: true, passive: true });
+  return () => {
+    clearTimeout(timer);
+    stop();
+    for (const name of events) window.removeEventListener(name, stop);
+  };
+}
+
 /** The step list of the run `run`. */
 export function StepRows({ run }: { run: RunDetail }) {
   const agents = useQuery(agentsQuery);
@@ -34,9 +61,7 @@ export function StepRows({ run }: { run: RunDetail }) {
     setSeen(hash);
     if (aimed) setOpen(true);
   }
-  useEffect(() => {
-    document.getElementById(hash)?.scrollIntoView({ block: 'center' });
-  }, [hash, open]);
+  useEffect(() => keepInView(hash), [hash, open]);
   return (
     <section aria-label="Steps" data-step-rows={rows.length} className="min-w-0 space-y-2">
       {rows.map((name) => (

@@ -1,0 +1,47 @@
+Opening the page of run measure-rounds-01 (5 rounds, 17 pictures, 3192.9 KB) in Chromium 1440x900, 5 cold visits, on 66a8860a0.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 3.96. Times are read beside the load; requests and bytes are the figures.
+
+Beside the baseline taken on b239ef85f:
+
+| figure | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| requests, all | 61 | 79 | 0.77x |
+| requests, board | 39 | 44 | 0.89x |
+| requests, api | 20 | 28 | 0.71x |
+| requests, picture | 0 | 5 | 0.00x |
+| requests, stream | 2 | 2 | 1.00x |
+| requests, other | 0 | 0 | — |
+| bytes on the wire, all | 1196.8 KB | 2454.7 KB | 0.49x |
+| bytes, board | 1180.2 KB | 1485.2 KB | 0.79x |
+| bytes, api | 16.6 KB | 28.3 KB | 0.59x |
+| bytes, picture | 0.0 KB | 941.2 KB | 0.00x |
+| bytes, stream | 0.0 KB | 0.0 KB | — |
+| bytes, other | 0.0 KB | 0.0 KB | — |
+| first draw, p50 | 608 ms | 732 ms | 0.83x |
+| title in the page, p50 | 578 ms | 704 ms | 0.82x |
+| settled, p50 | 723 ms | 832 ms | 0.87x |
+
+Routes of the api and its pictures, over every visit:
+
+| route | requests | bytes |
+| --- | ---: | ---: |
+| /api/runs/:run | 5 | 10.7 KB |
+| /api/readiness | 5 | 10.6 KB |
+| /api/factories?limit=500 | 5 | 6.0 KB |
+| /api/factorycommands | 5 | 5.4 KB |
+| /api/runs/:run/record?include=lines | 5 | 5.0 KB |
+| /api/runs/:run/steps/:step?include=told | 5 | 5.0 KB |
+| /api/runs/:run/record?include=timeline | 5 | 4.8 KB |
+| /api/runs/:run/steps/:step?include=tries&fields=* | 5 | 4.0 KB |
+| /api/daemon?include=daemon | 5 | 3.8 KB |
+| /api/daemon?include=quota | 5 | 3.5 KB |
+| /api/namespaces/measure/proposals?limit=500&fieldSelector=status.phase%3Dwaiting | 5 | 3.4 KB |
+| /api/runs/:run/decision?diffs=* | 5 | 3.4 KB |
+| /api/namespaces/measure/cards?limit=500&fieldSelector=status.inPlay%3Dtrue | 5 | 2.5 KB |
+| /api/namespaces/measure/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 5 | 2.3 KB |
+| /api/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 5 | 2.3 KB |
+| /api/namespaces/default/agents?limit=500&origin=user | 5 | 2.3 KB |
+| /api/nemia | 5 | 2.2 KB |
+| /api/nemia/chat | 5 | 2.1 KB |
+| /api/server?include=version | 5 | 2.1 KB |
+| /api/pause?include=paused | 5 | 1.7 KB |

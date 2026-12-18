@@ -24,8 +24,8 @@
  * with no branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the
  * pull request conflicting where no refresh is named, or the refresh leaving a path unmerged — is sent back instead, as `land.ts` sends
  * it (`send-back.ts`, `nemia refresh <run> --base`): `Unknown` with the reason `SentBack`, twice at most for a run, counting its own
- * send-backs alone (implement's own asks are not among them), then `False` for a person, saying how many merges were asked. `--once`
- * runs one pass and ends.
+ * send-backs alone (the asks of the implementer's own ci are not among them), then `False` for a person, saying how many merges were
+ * asked. `--once` runs one pass and ends.
  *
  * **Level-triggered**: nothing is carried between passes. A condition already True or False for the try is left alone; a write equal to
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a

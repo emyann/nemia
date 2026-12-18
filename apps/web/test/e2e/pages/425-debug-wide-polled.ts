@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
 import { openDebug, photograph, themeOf, openedPart } from '../board.ts';
-import { expectCount, expectInView, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectInView, expectVisible, Refused, settled } from '../checks.ts';
 import { SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
@@ -44,7 +44,6 @@ export default {
       await expectCount(wide.locator('[data-state][data-lit]'), 1, 'one state lit in the sheet');
       const working = wide.locator('[data-state="working"][data-lit]');
       await expectVisible(working, 'the one the panel shows: working');
-      await idle(page);
       await settled(page);
 
       const zoom = await working.locator('[data-state-name]').evaluate((e) => {

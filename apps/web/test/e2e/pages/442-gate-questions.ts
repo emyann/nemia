@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, openFold, photograph, readCloseout, stepBar, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, openFold, photograph, readCloseout, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -45,9 +45,9 @@ async function answer(page: Page, gate: Locator) {
 export default {
   /**
    * A gate whose step asks questions as data: they are drawn in what its part asks of you, and what it gave draws them no more,
-   * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice, in the step's inspector
-   * too. `Use recommended` chooses the one recommended, a click the other; then the approval goes with its note, and the
-   * api writes the approval's words in the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
+   * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice. `Use recommended`
+   * chooses the one recommended, a click the other; then the approval goes with its note, and the api writes the approval's words in
+   * the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
    * with a send-back to the gated step, the objection their note, written as the next try's words. Each write is taken back, and the run
    * with them.
    */
@@ -79,19 +79,6 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-questions-unanswered-${theme}.png`));
 
-      const inspector = stepBar(page, id, gated);
-      const inspected = inspector.locator(`section[aria-label="What ${gated} asks of you"]`);
-      await expectCount(inspected.locator('fieldset[data-question]'), 2, `${gated}'s inspector asks its questions too, a field for each`);
-      const approveThere = inspected.getByRole('button', { name: 'Approve', exact: true });
-      if (await approveThere.isEnabled())
-        throw new Refused("the inspector's Approve waits for every answer too — it was enabled with none");
-      if ((await hint(approveThere)) !== unanswered)
-        throw new Refused(`the inspector's Approve says what is not answered — it says ${await hint(approveThere)}`);
-      await approveThere.scrollIntoViewIfNeeded();
-      await settled(page);
-      await photograph(inspector, path.join(OUT, `gate-questions-inspector-${theme}.png`));
-      await inspector.getByRole('button', { name: 'Close', exact: true }).click();
-      await expectCount(inspector, 0, 'closed, so the rest of the page reads one gate');
       await openedPart(page, gated);
 
       await answer(page, gate);

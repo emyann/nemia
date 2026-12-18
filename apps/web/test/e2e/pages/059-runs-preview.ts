@@ -131,10 +131,7 @@ async function sheetOpens(page: Page, run: string, step: string, where: string, 
   try {
     await open();
     const sheet = stepBar(page, run, step);
-    await expectVisible(
-      sheet.locator(`article[data-step-part="L"][data-step-name="${step}"]`),
-      `${where}: the step opens in the side sheet`,
-    );
+    await expectVisible(sheet.locator(`[data-step-side="${step}"]`), `${where}: the step opens in the side sheet`);
     await idle(page);
     await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(stepBar(page, run, step), 0, `${where}: Close closes the sheet`);

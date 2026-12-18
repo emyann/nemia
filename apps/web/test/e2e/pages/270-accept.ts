@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, openFold, photograph, themeOf, isRunAction, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,7 +25,7 @@ export default {
         `the store is as seeded before the page presses anything — the run's asks hold ${Object.keys(storedAsks(id)).join(', ')}`,
       );
     const seededRecord = storedRecordText(id);
-    const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
+    const decide = page.locator('[data-asks]').locator('section[aria-label="Decide"]');
     const row = (await openedPart(page, step)).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
     const form = row.locator(`form[aria-label="Approve ${step} as it stands"]`);
     const reason = form.getByRole('textbox', { name: `Why ${step} is good enough` });
@@ -40,11 +40,14 @@ export default {
       row.locator('code', { hasText: `nemia approve ${id} ${step} --message "<why>"` }),
       `${step}'s part offers its own approve line, with the reason a loop's requires`,
     );
+    await backToRun(page);
+    await openFold(page.locator('[data-asks]'), 'decide');
     await expectVisible(
       copied.locator('code', { hasText: `nemia approve ${id} ${step} --message "<why>"` }),
       `the Commands section offers nemia approve ${id} ${step} to copy, as nemia decide prints it, labelled approve`,
     );
     await expectCount(copied.locator('form, textarea'), 0, 'and only copies it');
+    await openedPart(page, step);
     await expectVisible(reason, `a box for why ${step} is good enough`);
     if (await press.isEnabled())
       throw new Refused(
@@ -52,7 +55,9 @@ export default {
       );
     await reason.fill('   ');
     if (await press.isEnabled()) throw new Refused('Approve as it stands is disabled while the reason is only whitespace — it was enabled');
+    await backToRun(page);
     await expectVisible(chip, `${step} reads rounds exhausted before it is accepted`);
+    await openedPart(page, step);
 
     const message = 'Good enough to ship: the two findings left are for a later run.';
     await reason.fill(message);
@@ -93,9 +98,10 @@ export default {
         (await openFold(section, 'detail')).locator('[data-note]', { hasText: `accepted as it stands at ${took.at}, its findings open` }),
         `${step}'s note says it was accepted as it stands, as wf get runs says it`,
       );
+      await expectCount(row, 0, 'and its part offers its approval no more');
+      await backToRun(page);
       await expectCount(chip, 0, `${step} no longer reads rounds exhausted`);
       await expectCount(waiting, 0, `the run's page no longer says ${step} is waiting on you`);
-      await expectCount(row, 0, 'and its part offers its approval no more');
       await settled(page);
       await photograph(page, path.join(OUT, `accept-accepted-${await themeOf(page)}.png`), { fullPage: true });
     } finally {
@@ -105,6 +111,7 @@ export default {
 
     await expectVisible(chip, `with the acceptance taken back, ${step} reads rounds exhausted again`);
     await expectVisible(waiting, `and ${step} is waiting on you again`);
+    await openedPart(page, step);
     await expectVisible(row.locator('code', { hasText: `nemia approve ${id} ${step}` }), 'and its part offers its approval again');
     await settled(page);
   },

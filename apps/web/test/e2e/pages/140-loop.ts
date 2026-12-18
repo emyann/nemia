@@ -1,4 +1,4 @@
-import { openFold, partOf, readCloseout, stepBar, openedPart } from '../board.ts';
+import { backToRun, openFold, readCloseout, stepBar, openedPart } from '../board.ts';
 import { expectBeneath, expectCount, expectInside, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -91,6 +91,7 @@ export default {
         `the run's page shows ${name}'s note in its part's Detail, where there is room (${LOOPING.notes[name]})`,
       );
     }
+    await backToRun(page);
     const timeline = (await openFold(page.locator('section[aria-label="Receipts"]'), 'timeline')).locator('section[aria-label="Timeline"]');
     for (const name of LOOPING.steps) {
       await expectCount(
@@ -111,18 +112,13 @@ export default {
       inspector.locator('[data-step-tag]', { hasText: /^waiting$/i }),
       `the step inspector opens on a click on ${LOOPING.exhausted}, its tag saying it waits on you`,
     );
-    await expectVisible(
-      (await openFold(partOf(inspector, LOOPING.exhausted), 'detail')).locator('[data-note]', { hasText: LOOPING.notes.review }),
-      `the inspector's Detail shows ${LOOPING.exhausted}'s note`,
-    );
     await settled(page);
     await expectInside(graph.locator('.react-flow__node'), graph.locator('.react-flow'), 'every step is on the canvas under the open bar');
 
-    await node(LOOPING.target).click();
-    const target = stepBar(page, LOOPING.id, LOOPING.target);
+    const target = await openedPart(page, LOOPING.target);
     const picker = target.locator(`[data-try-picker="${LOOPING.target}"]`);
     const rows = picker.locator('[data-try]');
-    await expectCount(rows, 3, `${LOOPING.target}'s try picker, in its part in the bar, lists its three tries`);
+    await expectCount(rows, 3, `${LOOPING.target}'s try picker, in its part on its page, lists its three tries`);
     for (const [i, label] of ['try 1', 'try 2', 'try 3 (current)'].entries()) {
       await expectVisible(
         picker.locator(`[data-round="${i + 1}"] [data-try="${i + 1}"]`, { hasText: label }),
@@ -144,7 +140,7 @@ export default {
         `and its Gave round 2's reply, as finding → answer · why`,
       ),
     );
-    const detail = await openFold(partOf(target, LOOPING.target), 'detail');
+    const detail = await openFold(target, 'detail');
     const shown = detail.locator('[data-shown-try="2"]');
     await expectVisible(shown.getByText('round 2 · try 2 (round)'), "its Detail's try shown is round 2's");
     await expectVisible(shown.getByText(`${LOOPING.id}-implement-2`, { exact: true }), 'which names its own task');

@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { waitsOnYou } from '../../../src/lib/factory.ts';
-import { askRunAction, fed, photograph, themeOf, isRunAction, rowsAnswered, openedPart } from '../board.ts';
+import { askRunAction, fed, photograph, themeOf, isRunAction, rowsAnswered, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, WAIT_MS } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,9 +25,12 @@ export default {
     const word = `held until a person lifts it (why: ${WHY}; by ${os.userInfo().username})`;
     const theme = await themeOf(page);
     const section = page.locator('section[aria-label="Held"]');
-    const approve = (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true });
     await expectCount(section, 0, `before the hold, ${id}'s page says no hold`);
-    await expectVisible(approve, `before the hold, ${gated}'s Approve is offered`);
+    await expectVisible(
+      (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true }),
+      `before the hold, ${gated}'s Approve is offered`,
+    );
+    await backToRun(page);
     if (storedMarker(id, 'hold') !== null) throw new Refused(`no hold on ${id} before the page puts one — the hold record is there`);
 
     try {
@@ -52,7 +55,12 @@ export default {
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the page says ${word}`);
       if ((await section.getAttribute('data-on-you')) !== 'false')
         throw new Refused('the Held section is not drawn as waiting on you: the hold is the person’s word already given');
-      await expectCount(approve, 0, `and ${gated}'s section offers no Approve`);
+      await expectCount(
+        (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true }),
+        0,
+        `and ${gated}'s section offers no Approve`,
+      );
+      await backToRun(page);
       await expectCount(page.locator('[data-run-state="waiting"], [data-waits-on-you]'), 0, 'and nothing on it says it waits on you');
       const row = (await rowsAnswered(page)).find((r) => r.id === id);
       if (!row || waitsOnYou(row)) throw new Refused(`the api lists ${id} among the runs that wait on no one, which the bell reads`);
@@ -64,7 +72,10 @@ export default {
       await lift.getByRole('button', { name: 'Lift', exact: true }).click();
       await expectCount(section, 0, 'the lift takes it back, and the page says no hold');
       if (storedMarker(id, 'hold') !== null) throw new Refused(`the lift removed the hold record — it is still there`);
-      await expectVisible(approve, `and ${gated}'s Approve is offered again`);
+      await expectVisible(
+        (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true }),
+        `and ${gated}'s Approve is offered again`,
+      );
     } finally {
       await takeBack(page, id, gated);
     }

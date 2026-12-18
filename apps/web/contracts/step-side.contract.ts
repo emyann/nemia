@@ -17,37 +17,88 @@ export type Take = { readonly thing: string; readonly from: string; readonly lin
 /** The hand-offs into the step `step`: the arcs the graph draws whose taker it is, in the graph's order. */
 const into = (step: string, arcs: readonly HandoffArc[]) => arcs.filter((arc) => arc.to === step);
 
-/** The things the step consumes that no step of the run makes: the run was handed them when it started. */
-const handedToTheRun = (consumes: readonly string[], made: readonly string[]) => consumes.filter((thing) => !made.includes(thing));
-
 /** Whether a take is the thing `thing`, from `from`, drawn on `line`. */
 const is = (take: Take | undefined, thing: string, from: string, line: TakeLine) =>
   take !== undefined && take.thing === thing && take.from === from && take.line === line;
 
-const takesOfSpec = spec<
-  (step: string, consumes: readonly string[], made: readonly string[], arcs: readonly HandoffArc[], source: string) => readonly Take[]
->({
-  requires: ({ input: [, consumes] }) => consumes.every((thing, i) => consumes.findIndex((other) => other === thing) === i),
+const intoTakesSpec = spec<(step: string, arcs: readonly HandoffArc[]) => readonly Take[]>({
+  ensures: {
+    oneForEachHandOff: {
+      description: 'There is one take for each hand-off into the step',
+      condition: ({ input: [step, arcs], output }) => output.length === into(step, arcs).length,
+    },
+    eachFromItsMaker: {
+      description: "Each take is a hand-off's thing, from its maker, on its line, in the order the graph draws them",
+      condition: ({ input: [step, arcs], output }) => into(step, arcs).every((arc, i) => is(output.at(i), arc.thing, arc.from, arc.line)),
+    },
+  },
+});
+
+/** `intoTakes`'s type, which src/lib/stepSide.ts takes. */
+export type IntoTakes = Implementation<typeof intoTakesSpec>;
+
+const unmadeSpec = spec<(consumes: readonly string[], made: readonly string[]) => readonly string[]>({
+  ensures: {
+    noneOfThemMade: {
+      description: 'No thing it keeps is made by a step of the run',
+      condition: ({ input: [, made], output }) => output.every((thing) => !made.includes(thing)),
+    },
+    onlyWhatItConsumes: {
+      description: 'Everything it keeps is a thing the step consumes',
+      condition: ({ input: [consumes], output }) => output.every((thing) => consumes.includes(thing)),
+    },
+    everyOtherKept: {
+      description: 'Every thing the step consumes that no step makes is kept',
+      condition: ({ input: [consumes, made], output }) => consumes.every((thing) => made.includes(thing) || output.includes(thing)),
+    },
+  },
+});
+
+/** `unmade`'s type, which src/lib/stepSide.ts takes. */
+export type Unmade = Implementation<typeof unmadeSpec>;
+
+const withOwnSpec = spec<(handOffs: readonly Take[], handed: readonly string[], source: string) => readonly Take[]>({
+  ensures: {
+    handOffsFirst: {
+      description: 'The hand-offs come first, as they were given',
+      condition: ({ input: [handOffs], output }) => handOffs.every((take, i) => is(output.at(i), take.thing, take.from, take.line)),
+    },
+    thenFromTheSource: {
+      description: "After them, each thing the run was handed, from the run's source, dotted, in the order given",
+      condition: ({ input: [handOffs, handed, source], output }) =>
+        handed.every((thing, i) => is(output.at(handOffs.length + i), thing, source, 'brief')),
+    },
+    nothingElse: {
+      description: "Nothing else is taken, but the run's brief alone where there was nothing to take",
+      condition: ({ input: [handOffs, handed, source], output }) =>
+        handOffs.length + handed.length === 0
+          ? output.length === 1 && is(output.at(0), 'brief', source, 'brief')
+          : output.length === handOffs.length + handed.length,
+    },
+  },
+});
+
+/** `withOwn`'s type, which src/lib/stepSide.ts takes. */
+export type WithOwn = Implementation<typeof withOwnSpec>;
+
+const takesOfSpec = spec<(step: string, handed: readonly string[], arcs: readonly HandoffArc[], source: string) => readonly Take[]>({
   ensures: {
     handOffsFirst: {
       description: 'Each hand-off into the step is a take, first, in the order the graph draws them, from its maker and on its line',
-      condition: ({ input: [step, , , arcs], output }) =>
-        into(step, arcs).every((arc, i) => is(output.at(i), arc.thing, arc.from, arc.line)),
+      condition: ({ input: [step, , arcs], output }) => into(step, arcs).every((arc, i) => is(output.at(i), arc.thing, arc.from, arc.line)),
     },
     thenWhatTheRunWasHanded: {
       description:
         "After them, each thing the step consumes that no step of the run makes is taken from the run's source, dotted, in the order it consumes them",
-      condition: ({ input: [step, consumes, made, arcs, source], output }) => {
-        const first = into(step, arcs).length;
-        return handedToTheRun(consumes, made).every((thing, i) => is(output.at(first + i), thing, source, 'brief'));
-      },
+      condition: ({ input: [step, handed, arcs, source], output }) =>
+        handed.every((thing, i) => is(output.at(into(step, arcs).length + i), thing, source, 'brief')),
     },
     theBriefWhereNothingElse: {
       description:
         "A step handed nothing, by a step or by the run, takes the run's brief alone, from the run's source; a step handed something takes those things and nothing else",
-      condition: ({ input: [step, consumes, made, arcs, source], output }) => {
-        const handed = into(step, arcs).length + handedToTheRun(consumes, made).length;
-        return handed === 0 ? output.length === 1 && is(output.at(0), 'brief', source, 'brief') : output.length === handed;
+      condition: ({ input: [step, handed, arcs, source], output }) => {
+        const taken = into(step, arcs).length + handed.length;
+        return taken === 0 ? output.length === 1 && is(output.at(0), 'brief', source, 'brief') : output.length === taken;
       },
     },
   },

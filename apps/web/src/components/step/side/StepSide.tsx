@@ -94,10 +94,10 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
         >
           Open the step
         </Link>
-        <Button variant="text" size="xsmall" onPress={onTold}>
-          What it was told
+        <Button variant="outlined" size="xsmall" onPress={onTold}>
+          Brief
         </Button>
-        <Button variant="text" size="xsmall" onPress={onTalk}>
+        <Button variant="outlined" size="xsmall" onPress={onTalk}>
           Its session
         </Button>
       </nav>

@@ -38,7 +38,7 @@ export const DesignDone: StoryObj = {
     await expect(headings.indexOf('Caps it set')).toBeLessThan(headings.findIndex((h) => h?.startsWith('Tries')));
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Open the step' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'What it was told' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Brief' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Its session' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-take="spec"], [data-take="idea"]')).not.toBeNull();
     const first = canvasElement.querySelector('[data-try="1"]');

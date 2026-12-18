@@ -186,7 +186,7 @@ export const WhatItWasTold: StoryObj<typeof meta> = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await pick(canvasElement, 'What it was told');
+    await pick(canvasElement, 'Brief');
     await expect(canvas.getByRole('region', { name: 'What it was told' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-step-side]'), "in the card's place").toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));

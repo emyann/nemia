@@ -103,7 +103,7 @@ async function pressed(page: Page) {
   await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), `its part whole, at L`);
   await expectCount(first.locator('section[aria-label="Its conversation"]'), 0, 'and no conversation until a person opens it');
   await expectVisible(first.getByRole('link', { name: 'Open the step', exact: true }), `its links open ${FIRST}'s page`);
-  await first.getByRole('button', { name: 'What it was told', exact: true }).click();
+  await first.getByRole('button', { name: 'Brief', exact: true }).click();
   await expectVisible(first.locator('section[aria-label="What it was told"]'), 'What it was told opens in place of the card');
   await first.getByRole('button', { name: 'Back', exact: true }).click();
   await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), 'and Back shows the card again');

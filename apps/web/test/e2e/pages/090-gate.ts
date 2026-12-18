@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { expectRendered, fed, openFold, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
+import { backToRun, expectRendered, fed, openFold, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -139,6 +139,12 @@ export default {
       (await openFold(section, 'detail')).locator('dd', { hasText: /^awaiting approval$/ }),
       "the step's facts, in its Detail, say its gate awaits approval",
     );
+    const policy = section.locator('[data-gate-policy]');
+    await expectPolicy(policy, 'on its own page');
+    await settled(page);
+    await photograph(page, path.join(OUT, `gate-awaiting-${await themeOf(page)}.png`), { fullPage: true });
+    await photograph(policy, path.join(OUT, `gate-policy-${await themeOf(page)}.png`));
+    await backToRun(page);
     const decide = (await openFold(page.locator('[data-asks]'), 'decide')).locator('section[aria-label="Decide"]');
     await expectCount(
       decide.locator('section[aria-label="Answer"]'),
@@ -158,11 +164,6 @@ export default {
       0,
       'and does not say the run is still moving: it waits on you',
     );
-    const policy = section.locator('[data-gate-policy]');
-    await expectPolicy(policy, 'on the run page');
-    await settled(page);
-    await photograph(page, path.join(OUT, `gate-awaiting-${await themeOf(page)}.png`), { fullPage: true });
-    await photograph(policy, path.join(OUT, `gate-policy-${await themeOf(page)}.png`));
 
     const inspector = stepBar(page, id, gated);
     if ((await inspector.count()) === 0) await node.click();
@@ -170,17 +171,10 @@ export default {
       inspector.locator('[data-part-gave] [data-digest-lead="approach"]', { hasText: GATED.output.approach }),
       `${gated}'s inspector draws what it gave, the approach leading it`,
     );
-    await expectVisible(
-      inspector.locator('[data-part-asks]').locator(`section[aria-label="The gate of ${gated}"]`),
-      'and its gate above it, in what it asks of you: the answer is in the bar too',
-    );
     await settled(page);
     await expectLeftOf(node, inspector, `${gated}'s node stands left of the sheet at 1280`);
     await expectInside(node, page.locator('.react-flow').first(), `and whole inside the canvas, narrowed beside the sheet`);
     await photograph(page, path.join(OUT, `gate-inspector-${await themeOf(page)}.png`), { fullPage: true });
-    await expectPolicy(inspector.locator('[data-gate-policy]'), 'in its inspector, at its gate');
-    await settled(page);
-    await photograph(inspector, path.join(OUT, `gate-inspector-policy-${await themeOf(page)}.png`));
     await inspector.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspector, 0, 'closed, so the rest of the page reads one gate');
 

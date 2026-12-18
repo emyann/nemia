@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { LEDGER, openConversation, openFold, partOf, photograph, stepBar, themeOf, openedPart } from '../board.ts';
+import { backToRun, LEDGER, openConversation, openFold, partOf, photograph, stepBar, themeOf, openedPart } from '../board.ts';
 import { OUT } from '../world.ts';
 import { expectCount, expectDrawn, expectInside, expectTwoDeep, expectUncut, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
@@ -77,6 +77,7 @@ export default {
       withDenied += await detail.locator('[data-fact="denied"]').count();
     }
     if (withDenied !== 1) throw new Refused(`no other step's Detail has a denied row: ${withDenied} steps have one`);
+    await backToRun(page);
     await expectCount(
       graph.locator('.react-flow__edge animateMotion'),
       0,
@@ -172,6 +173,7 @@ export default {
       `${FAKE.blocked}'s spec says the mode its Claude Code session runs in (auto · default)`,
     );
 
+    await backToRun(page);
     const timeline = (await openFold(page.locator('section[aria-label="Receipts"]'), 'timeline')).locator('section[aria-label="Timeline"]');
     const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
     for (const [step, [queued, ran]] of Object.entries(FAKE.timeline.sessions)) {
@@ -256,12 +258,12 @@ export default {
     await settled(page);
     await photograph(page, path.join(OUT, `run-activity-${await themeOf(page)}.png`), { fullPage: true });
     await talk.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectVisible(partOf(inspector, SESSION.step).locator('[data-part-said]'), `Back shows ${SESSION.step}'s part again`);
+    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `Back shows ${SESSION.step}'s part again`);
     await expectCount(talk, 0, 'and its conversation is gone');
 
     await graph.locator(`.react-flow__node[data-id="${FAKE.unverified}"]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
-    const gave = partOf(output, FAKE.unverified).locator('[data-part-gave="L"]');
+    const gave = output.locator('[data-part-gave="L"]');
     const palette = gave.locator('[data-artifact="image"]', { hasText: FAKE.artifacts.image }).locator('img');
     await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named as a thumbnail (${FAKE.artifacts.image})`);
     const thumb = gave.locator('a[data-opens-view]', { has: page.locator('img'), hasText: FAKE.artifacts.image });

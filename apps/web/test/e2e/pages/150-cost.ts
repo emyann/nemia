@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
+import { openFold, partOf, photograph, themeOf, stepBar, isRunAction, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectInside, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';
@@ -75,6 +75,7 @@ export default {
       palette.locator('[data-peak="large"]', { hasText: COSTLY.read.palette.peak }),
       `and marks its peak, past 200k with no cap`,
     );
+    await backToRun(page);
     const asksOfYou = page.locator('section[aria-label="Asks of you"]');
     for (const name of COSTLY.steps)
       await expectVisible(
@@ -216,6 +217,8 @@ export default {
       0,
       `${held.target} has no row of its own: it goes again with ${held.step}'s round`,
     );
+    await backToRun(page);
+    await openFold(page.locator('[data-asks]'), 'decide');
     await expectVisible(
       decide.locator('[data-command="once more"] code', { hasText: `nemia retry ${COSTLY.id} ${over.step} --budget <amount>` }),
       'once more: the try with its cap raised, as a line',
@@ -281,13 +284,14 @@ export default {
     }
 
     await node(over.step).click();
-    const inspector = stepBar(page, COSTLY.id, over.step);
-    await openFold(partOf(inspector, over.step), 'detail');
+    const bar = stepBar(page, COSTLY.id, over.step);
+    await expectVisible(bar.locator('[data-step-tag]', { hasText: /^waiting$/i }), `the bar's word, waits on you, for ${over.status}`);
+    const inspector = await openedPart(page, over.step);
+    await openFold(inspector, 'detail');
     await expectVisible(
       inspector.locator('[data-spent="over"]', { hasText: over.of }),
       `the inspector's Detail says what ${over.step}'s tries cost of its cap (${over.of}), red past it`,
     );
-    await expectVisible(inspector.locator('[data-step-tag]', { hasText: /^waiting$/i }), `and its word, waits on you, for ${over.status}`);
     await expectVisible(
       inspector.locator('[data-peak="cap"]', { hasText: COSTLY.read.tokens.peak }),
       `the inspector marks ${over.step}'s peak at its context: 200k cap (${COSTLY.read.tokens.peak})`,
@@ -296,6 +300,8 @@ export default {
       inspector.locator('[data-rebuilt="1"]', { hasText: COSTLY.read.rebuilt }),
       `and says its resumed session rebuilt its cache`,
     );
+    await backToRun(page);
+    await node(over.step).click();
     await settled(page);
     await expectInside(
       graph.locator('.react-flow__node'),

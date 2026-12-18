@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { backToRun, fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -59,14 +59,6 @@ export default {
           `the package refuses to write over the file at try 2's name — the api answered ${answered.status()}: ${JSON.stringify(error)}`,
         );
       }
-      const decide = await openFold(refused.locator('[data-asks]'), 'decide');
-      const decided = refused.waitForResponse((r) => decisionRead(new URL(r.url())), { timeout: WAIT_MS });
-      release();
-      await decided;
-      await expectVisible(
-        decide.locator('section[aria-label="Decide"] section[aria-label="Commands"]'),
-        'what there is to decide is drawn after the refusal: its row is drawn again',
-      );
       await expectVisible(refusedRow.locator('[data-refused]'), 'the refusal is shown beside the box, not swallowed');
       const shown = await refusedRow.locator('[data-refused] p.font-mono').textContent();
       if (shown !== error)
@@ -77,6 +69,15 @@ export default {
       const there = storedAsks(FAKE.id);
       if (Object.keys(there).length !== 1 || there[file] !== '{}\n')
         throw new Refused(`nothing is written on a refusal — the run's asks hold ${Object.keys(there).join(', ')}`);
+      await refused.goto(new URL(`/runs/${FAKE.id}`, refused.url()).href, { waitUntil: 'load' });
+      const decide = await openFold(refused.locator('[data-asks]'), 'decide');
+      const decided = refused.waitForResponse((r) => decisionRead(new URL(r.url())), { timeout: WAIT_MS });
+      release();
+      await decided;
+      await expectVisible(
+        decide.locator('section[aria-label="Decide"] section[aria-label="Commands"]'),
+        'what there is to decide is drawn on the run page after the refusal',
+      );
       await settled(refused);
       await photograph(refused, path.join(OUT, `answer-refused-${await themeOf(refused)}.png`), { fullPage: true });
       await idle(refused);
@@ -112,6 +113,7 @@ export default {
       part.locator('[data-part-asks] [data-note]', { hasText: note }),
       `the step's part says what wf get runs says once the run is read again (${note})`,
     );
+    await backToRun(page);
     await expectVisible(
       page.locator(`section[aria-label="Asks of you"] [data-ask="asked"][data-step="${FAKE.blocked}"]`, { hasText: note }),
       `the asks at the top of the page say it too`,
@@ -132,6 +134,10 @@ export default {
 
     dropStoredAsks(FAKE.id);
     fed(FAKE.id, FAKE.blocked, 'blocked');
-    await expectVisible(box, `with the ask taken back, ${FAKE.blocked} waits on you again, and its box is back once the run is read again`);
+    const boxAgain = (await openedPart(page, FAKE.blocked)).getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` });
+    await expectVisible(
+      boxAgain,
+      `with the ask taken back, ${FAKE.blocked} waits on you again, and its box is back once the run is read again`,
+    );
   },
 } satisfies PageSpec;

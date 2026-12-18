@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, photograph, themeOf, openedPart } from '../board.ts';
+import { fed, openFold, photograph, themeOf, openedPart, backToRun } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
 import { DIAMOND, GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -38,13 +38,14 @@ export default {
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the run's page says ${word}`);
       await expectVisible(section.locator('[data-advice]', { hasText: new RegExp(`^${literal(advice)}$`) }), 'and how to lift it');
       await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
-      const step = await openedPart(page, gated);
       await expectVisible(
         page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${gated}"] [data-state="held"]`),
         `${gated}'s chip is held on its page's graph`,
       );
+      const step = await openedPart(page, gated);
       await expectVisible(step.locator('[data-step-tag]', { hasText: /^held$/i }), `and its part's tag says held`);
       await expectCount(step.getByRole('button', { name: 'Approve', exact: true }), 0, `and ${gated}'s part offers no Approve`);
+      await backToRun(page);
       await expectCount(page.locator('[data-fold="decide"]'), 0, 'and the page no Decide fold');
       await expectCount(page.locator('[data-run-state="waiting"], [data-waits-on-you]'), 0, 'and nothing on it says it waits on you');
       await expectCount(page.locator('[data-gate-band]'), 0, 'and no step of it has a gate band');
@@ -113,6 +114,7 @@ async function heldWithWords(page: Page) {
     dropStoredMarker(id, 'unheld');
     fed(id, gated, 'awaiting approval');
   }
+  await backToRun(page);
   await expectCount(page.locator('section[aria-label="Held"]'), 0, 'with the hold with words lifted, the run page says no hold');
 }
 
@@ -151,12 +153,12 @@ async function heldNotStarted(page: Page) {
       .locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="implement"] [data-state="waiting"]`)
       .first();
     await expectVisible(chip, 'and its step not started has the chip of a step to come, on its graph');
+    if (!(await chip.getAttribute('title'))?.includes('run is held'))
+      throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await expectVisible(
       (await openedPart(page, 'implement')).locator('[data-step-tag]', { hasText: /^pending$/i }),
       'and its part says pending',
     );
-    if (!(await chip.getAttribute('title'))?.includes('run is held'))
-      throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await settled(page);
     await photograph(page, path.join(OUT, `hold-not-started-run-${theme}.png`), { fullPage: true });
   } finally {

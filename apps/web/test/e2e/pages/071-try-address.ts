@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, photograph, readCloseout, themeOf, openedPart } from '../board.ts';
+import { openFold, partOf, photograph, readCloseout, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -8,9 +8,28 @@ import { OUT } from '../world.ts';
 
 const { target, exhausted } = LOOPING;
 
-/** Refuses unless what `target`'s part draws is its first try's, and `exhausted`'s is still its current try's. */
+/** The page of the step `step` of the run `page` is on, with the address's choices of tries kept, and its part. */
+async function stepPartKeeping(page: Page, step: string) {
+  const here = new URL(page.url());
+  const run = here.pathname.replace(/\/steps\/[^/]+$/, '');
+  await page.goto(new URL(`${run}/steps/${encodeURIComponent(step)}${here.search}`, here).href, { waitUntil: 'load' });
+  await idle(page);
+  return partOf(page, step);
+}
+
+/** Refuses unless what `exhausted`'s part draws is still its current try's, and `target`'s is its first try's. */
 async function onTryOne(page: Page, when: string) {
-  const part = await openedPart(page, target);
+  const other = await stepPartKeeping(page, exhausted);
+  await expectVisible(
+    other.locator(`[data-try-picker="${exhausted}"] [data-selected]`).getByText('(current)', { exact: false }),
+    `${when}: ${exhausted} stays on its current try`,
+  );
+  await expectCount(
+    other.locator('[data-part-said]').getByText(LOOPING.earlier[0].review, { exact: true }),
+    0,
+    `${when}: and draws its own current Said, not its first try's`,
+  );
+  const part = await stepPartKeeping(page, target);
   const picker = part.locator(`[data-try-picker="${target}"]`);
   await expectVisible(picker.locator('[data-try="1"][data-selected]'), `${when}: try 1 is the one picked`);
   await expectVisible(
@@ -24,17 +43,6 @@ async function onTryOne(page: Page, when: string) {
     );
   const detail = await openFold(part, 'detail');
   await expectVisible(detail.locator('[data-shown-try="1"]'), `${when}: its Detail shows try 1`);
-
-  const other = await openedPart(page, exhausted);
-  await expectVisible(
-    other.locator(`[data-try-picker="${exhausted}"] [data-selected]`).getByText('(current)', { exact: false }),
-    `${when}: ${exhausted} stays on its current try`,
-  );
-  await expectCount(
-    other.locator('[data-part-said]').getByText(LOOPING.earlier[0].review, { exact: true }),
-    0,
-    `${when}: and draws its own current Said, not its first try's`,
-  );
 }
 
 export default {

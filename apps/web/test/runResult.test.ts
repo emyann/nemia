@@ -21,7 +21,7 @@ test('resultStepsOf: final where no after or route edge leaves the step, a loop 
         { name: 'review', kind: 'step' },
       ],
     },
-    steps: [step(), step({ name: 'review', ...coded('awaiting approval'), closeout: null })],
+    steps: [step(), step({ name: 'review', ...coded('awaiting approval'), closeout: null, current: null })],
   });
   assert.deepEqual(resultStepsOf(view), [
     { name: 'implement', final: false, stands: 'yours', gave: true },

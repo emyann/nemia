@@ -90,6 +90,7 @@ export function Artifacts({
                 <img
                   src={picture.url}
                   alt=""
+                  loading="lazy"
                   className="aspect-[4/3] w-full border border-outline-variant bg-surface-container object-cover object-top"
                 />
                 <span className="mt-1 block truncate font-mono text-on-surface-variant">{picture.name}</span>

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { readGone } from '@/lib/api/gone';
-import { useRunRead, type RunDetail } from '@/lib/runView';
+import { useStepView, type RunDetail } from '@/lib/runView';
 import { titleOf } from '@/lib/factory';
 import { hueOfStep } from '@/lib/stepPart';
 import { BarPanel } from '../frame/BarPanel';
@@ -16,13 +16,14 @@ import { Skeleton } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
- * The bar for the step `step` of the run `run`, titled by the step and described by its run's title. While the run is read it says so; a
+ * The bar for the step `step` of the run `run`, titled by the step and described by its run's title, which reads that step and the steps
+ * that hand it what it got, and no other. While the run is read it says so, and `Reading` stands in the step's place while the step is; a
  * run gone from the store, a read that failed and a step the run no longer has are each said in the bar, which stays open until a person
  * closes it: a read never writes the address.
  */
 export function StepBar({ run: id, step: name }: { run: string; step: string }) {
-  const { view: run, error } = useRunRead(id);
-  return <StepPanel id={id} name={name} run={run} error={error} />;
+  const { run, view, error } = useStepView(id, name);
+  return <StepPanel key={name} id={id} name={name} run={view ?? run} error={error} />;
 }
 
 /**
@@ -101,6 +102,14 @@ function StepBody({
       </p>
     );
   }
+  if (!step.read && error) return <ReadTrouble what={`the step ${name}`} error={error} />;
+  if (!step.read)
+    return (
+      <Reading label="Reading the step…" className="flex flex-col gap-4">
+        <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
+        <Skeleton shape="rectangle" className="h-40" />
+      </Reading>
+    );
   return <StepInspector run={run} step={step} talk={view.talk} said={view.said} onBack={onBack} onSaid={onSaid} />;
 }
 

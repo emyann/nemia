@@ -150,13 +150,13 @@ function loopFact(looping: RunDetail['steps'][number]) {
  * (`tallies`, valued by the api): a step that declares none has nothing counted, and a closeout without either says it signed off, and
  * how. A step not run says so. A looping step a person approved out of rounds (an approval of a loop, its gate's approval) is said
  * accepted as it stands, with their words, not as asking another round, though its closeout still says `again: true` (`acceptedWords`).
- * @param run The run's detail: its steps and what it has cost.
+ * @param run The run's detail, its looping steps opened (`useStepsRead`): its steps and what it has cost.
  * @param decision The run's decision, or null where it has not been read.
  */
 export function gateFacts(run: Pick<RunDetail, 'steps' | 'cost'>, decision: Decidable | null) {
   const facts: GateFact[] = [];
   const loops = run.steps.filter((s) => s.spec?.loop);
-  const round = Math.max(1, ...run.steps.flatMap((s) => s.tries.map((t) => t.round)));
+  const round = Math.max(1, ...run.steps.map((s) => s.current?.round ?? 1));
   const cap = loops.map((s) => s.spec?.rounds).find((n): n is number => typeof n === 'number');
   facts.push({ label: 'round', said: `${cap ? `round ${round} of ${cap}` : `round ${round}`} · cost ${run.cost?.said ?? 'not measured'}` });
   for (const looping of loops) {
@@ -175,7 +175,7 @@ function checkFact(checked: StepView) {
   const verdict = checked.check?.verdict ?? null;
   return {
     label: 'check',
-    said: `${checked.name}: ${verdict ? verdictWords(verdict) : 'not run'}${checked.tries.length > 1 ? ` on try ${checked.tries.at(-1)!.try}` : ''}`,
+    said: `${checked.name}: ${verdict ? verdictWords(verdict) : 'not run'}${(checked.current?.try ?? 0) > 1 ? ` on try ${checked.current?.try}` : ''}`,
     state: verdict?.result === 'passed' ? 'good' : verdict && verdict.result !== 'running' ? 'bad' : undefined,
     step: checked.name,
   } satisfies GateFact;

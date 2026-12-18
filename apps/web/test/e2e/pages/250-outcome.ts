@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar } from '../board.ts';
+import { fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar, openedPart } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -276,7 +276,7 @@ export default {
       await page.goto(new URL(`/runs/${OUTCOME.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
 
-      const again = partOf(page, 'quiet').locator('[data-part-asks] [data-offer="try-again"][data-step="quiet"]');
+      const again = (await openedPart(page, 'quiet')).locator('[data-part-asks] [data-offer="try-again"][data-step="quiet"]');
       await expectVisible(
         again.filter({ hasText: 'quiet gave no closeout the run accepts' }),
         'the row that offers a try of an unsigned step says no closeout was accepted',

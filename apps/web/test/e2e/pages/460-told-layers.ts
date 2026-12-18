@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, widthPast } from '../board.ts';
+import { openFold, photograph, themeOf, widthPast, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FACTORIES, FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -124,7 +124,7 @@ async function expectOnce(section: Locator, words: Array<[string, string]>) {
 
 /** The detail of `step`'s part in the run's ledger, its Detail fold opened: where what it was told now lives. */
 const sectionOf = async (page: Page, step: string) => {
-  const detail = partOf(page, step).locator('[data-part-detail]');
+  const detail = (await openedPart(page, step)).locator('[data-part-detail]');
   await openFold(detail, 'detail');
   return detail;
 };

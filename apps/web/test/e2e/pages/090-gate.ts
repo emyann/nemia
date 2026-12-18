@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { expectRendered, fed, openFold, partOf, photograph, readCloseout, themeOf, stepBar, isRunAction } from '../board.ts';
+import { expectRendered, fed, openFold, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -83,7 +83,7 @@ export default {
       0,
       'no warning about the workflow folder: it reads as the workflow the run froze, its declared output with it',
     );
-    const section = partOf(page, gated);
+    const section = await openedPart(page, gated);
     await expectVisible(
       section.locator('[data-part-asks]').locator(`section[aria-label="The gate of ${gated}"]`),
       `${gated}'s part has its gate, in what it asks of you`,
@@ -164,8 +164,8 @@ export default {
     await photograph(page, path.join(OUT, `gate-awaiting-${await themeOf(page)}.png`), { fullPage: true });
     await photograph(policy, path.join(OUT, `gate-policy-${await themeOf(page)}.png`));
 
-    await node.click();
     const inspector = stepBar(page, id, gated);
+    if ((await inspector.count()) === 0) await node.click();
     await expectVisible(
       inspector.locator('[data-part-gave] [data-digest-lead="approach"]', { hasText: GATED.output.approach }),
       `${gated}'s inspector draws what it gave, the approach leading it`,
@@ -195,6 +195,7 @@ export default {
       );
       await refused.goto(page.url(), { waitUntil: 'load' });
       await idle(refused);
+      await openedPart(refused, gated);
       await expectVisible(approveOf(refused), 'Approve, on a page of its own whose every read of the run is held as it was first read');
       const { gates: _gates, ...ungated } = JSON.parse(seededRecord) as { gates?: string[] };
       storeRecord(id, JSON.stringify(ungated, null, 2));
@@ -239,6 +240,7 @@ export default {
       fed(id, gated, 'awaiting approval');
     }
 
+    await openedPart(page, gated);
     await expectVisible(approveOf(page), `with its gate back on the record, ${gated} waits at it once the run is read again`);
     await wordsOf(page).fill(GATED.words);
     const [response] = await Promise.all([page.waitForResponse(approved, { timeout: WAIT_MS }), approveOf(page).click()]);

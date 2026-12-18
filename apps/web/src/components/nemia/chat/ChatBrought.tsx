@@ -10,7 +10,7 @@ import { readGone } from '@/lib/api/gone';
 import { offersOf, askedOf, type Answer } from '@/lib/asks';
 import { broughtFacts, broughtPart, type BroughtPart } from '@/lib/brought';
 import { titleOf } from '@/lib/factory';
-import { useRunRead, type RunDetail, type StepView } from '@/lib/runView';
+import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { AnswerRow, Continue } from '@/components/gate/Decide';
 import { Approved } from '@/components/gate/Gate';
 import { GateBrief } from '@/components/gate/GateBrief';
@@ -21,8 +21,8 @@ import { Unread } from '@/components/step/StepBar';
 
 /** The step `step` of the run `run`, read live, drawn as the run's page answers it. */
 export function ChatBrought({ run: id, step: name }: { run: string; step: string }) {
-  const { view: run, error } = useRunRead(id);
-  if (run && readGone(error)) return <RunGone run={run} />;
+  const { run: plain, view: run, error } = useStepView(id, name);
+  if (plain && readGone(error)) return <RunGone run={plain} />;
   if (!run) {
     return (
       <Frame part="reading" run={id} step={name}>

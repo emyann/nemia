@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, passTaken, photograph, themeOf } from '../board.ts';
+import { fed, openFold, passTaken, photograph, themeOf, openedPart } from '../board.ts';
 import { expectTexts, idle, settled } from '../checks.ts';
 import { HELD, REGATED, takeBackRegated, writeRegated } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -36,7 +36,7 @@ export default {
       fed(REGATED.id, 'held');
       await page.goto(new URL(`/runs/${REGATED.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const detail = await openFold(partOf(page, 'plan'), 'detail');
+      const detail = await openFold(await openedPart(page, 'plan'), 'detail');
       const byPerson = detail.locator('section[aria-label="The approval of plan"] [data-actor="user"]');
       await expectTexts(byPerson, ['owner, on laptop'], "plan's approval says the owner made it, on the token laptop");
       const byAgent = page.locator('section[aria-label="Held"] [data-actor="user"]');

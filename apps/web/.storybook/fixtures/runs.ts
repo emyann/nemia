@@ -28,7 +28,7 @@ const step = (
   message,
   verdict: null,
   raise: null,
-  current: null,
+  current: { try: 1, round: 1, phase, reason, outcome: null, summary: null, verdict: null } as RunStepStatus['current'],
   filed: null,
   taskId: null,
   workspace: null,
@@ -269,7 +269,7 @@ const tried = (status: RunStepStatus, round: number) => ({
 const working = (name: string) => step(name, 'running', 'Running', 'running', 'running');
 
 /** A step still to come. */
-const toCome = (name: string) => step(name, 'pending', 'Pending', 'pending', 'pending');
+const toCome = (name: string) => ({ ...step(name, 'pending', 'Pending', 'pending', 'pending'), current: null });
 
 /** A step waiting on `on`, said by `message`. */
 const waitingOn = (name: string, on: RunStepStatus['on'], message: string) => ({

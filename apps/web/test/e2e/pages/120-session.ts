@@ -1,4 +1,4 @@
-import { machineBarOf, partOf } from '../board.ts';
+import { machineBarOf, openedPart } from '../board.ts';
 import { expectCount, expectInside, expectNone, expectTexts, expectVisible, Refused } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -18,7 +18,7 @@ export default {
   expect: async (page) => {
     const top = page.locator('header[aria-label="The step"]');
     await expectVisible(top.getByRole('heading', { level: 1, name: SESSION.step, exact: true }), 'the page is headed by the step');
-    const part = partOf(page, SESSION.step);
+    const part = await openedPart(page, SESSION.step);
     await expectVisible(part.locator('[data-step-tag]', { hasText: /^waiting$/i }), "the step's chip, in its part under the top");
     await expectVisible(top.locator(`a[href="/runs/${FAKE.id}"]`, { hasText: FAKE.title }), 'a link back to the run, by what it asked');
     await expectCount(top.locator('[data-following]'), 0, 'a settled task is read once, not followed');

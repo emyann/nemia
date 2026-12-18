@@ -70,19 +70,7 @@ async function expected(page: Page, run: string, step: string) {
   ]);
   const row = runs.find((r) => r.id === run);
   if (!row) throw new Refused(`the api lists the run in flight ${run}`);
-  const names = object.status.steps.map((s) => s.name);
-  const sub = (name: string, what: 'tries' | 'told') => `${at}/steps/${encodeURIComponent(name)}?include=${what}`;
-  const [tries, told] = await Promise.all([
-    Promise.all(names.map((name) => answer<Partial<RunObject.StepTries>>(page, sub(name, 'tries')))),
-    Promise.all(names.map((name) => answer<{ told: RunObject.StepTold } | { message: string }>(page, sub(name, 'told')))),
-  ]);
-  const detail = runDetailOf(
-    object,
-    lines,
-    Object.fromEntries(names.map((name, i) => [name, tries[i].tries ?? []])),
-    Object.fromEntries(names.map((name, i) => [name, 'message' in told[i] ? null : told[i].told])),
-    timeline,
-  );
+  const detail = runDetailOf(object, lines, timeline);
   return stepCardOf({ run: row, step, detail, agents, unchecked: () => true, now: new Date() });
 }
 

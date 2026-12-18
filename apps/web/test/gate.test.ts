@@ -22,8 +22,8 @@ import type { RunDetail } from '../src/lib/runView.ts';
 
 type Step = RunDetail['steps'][number];
 
-const step = (name: string, over: Partial<Step> = {}) =>
-  ({
+const step = (name: string, over: Partial<Step> = {}) => {
+  const made = {
     name,
     status: 'succeeded',
     note: null,
@@ -37,7 +37,10 @@ const step = (name: string, over: Partial<Step> = {}) =>
     tries: [],
     closeout: null,
     ...over,
-  }) as Step;
+  } as Step;
+  const last = made.tries.at(-1);
+  return { ...made, current: last ? ({ try: last.try, round: last.round } as Step['current']) : null } as Step;
+};
 
 const GATE_DECIDE = {
   kind: 'approve',

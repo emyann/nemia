@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page, Route } from 'playwright';
-import { openFold, photograph, themeOf } from '../board.ts';
+import { openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectInside, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -28,7 +28,12 @@ async function onRun(page: Page) {
   await page.route(isDetail, unread);
   await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
-  return openFold(page.locator(`#step-${FAKE.unverified}`), 'detail');
+  const besideDetail = await openFold(await openedPart(page, FAKE.refused), 'detail');
+  const beside = await besideDetail.locator('[data-fact="unread"]').count();
+  if (beside) throw new Refused(`${FAKE.refused}, read beside it, draws no unread row — it draws ${beside}`);
+  await page.locator('aside[data-bar]').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  return openFold(await openedPart(page, FAKE.unverified), 'detail');
 }
 
 export default {
@@ -47,10 +52,6 @@ export default {
       await expectVisible(row, `${FAKE.unverified}'s facts say why its session is unread`);
       const said = await row.textContent();
       if (said !== WHY) throw new Refused(`the unread row says the runtime's words whole — it says ${said}`);
-      const besideDetail = await openFold(page.locator(`#step-${FAKE.refused}`), 'detail');
-      const beside = await besideDetail.locator('[data-fact="unread"]').count();
-      if (beside) throw new Refused(`${FAKE.refused}, read beside it, draws no unread row — it draws ${beside}`);
-      await page.setViewportSize({ width: 390, height: 844 });
       await row.scrollIntoViewIfNeeded();
       await settled(page);
       await expectInside(row, section, `the unread row wraps within ${FAKE.unverified}'s section on a phone, the path it quotes too`);

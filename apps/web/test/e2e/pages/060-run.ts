@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { openConversation, openFold, partOf, photograph, stepBar, themeOf } from '../board.ts';
+import { LEDGER, openConversation, openFold, partOf, photograph, stepBar, themeOf, openedPart } from '../board.ts';
 import { OUT } from '../world.ts';
 import { expectCount, expectDrawn, expectInside, expectTwoDeep, expectUncut, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
@@ -61,7 +61,7 @@ export default {
       graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-state="failed-check"]`),
       `${FAKE.refused}'s refused check is a yellow ringed chip on the run's graph: it waits on you`,
     );
-    const refusedDetail = await openFold(partOf(page, FAKE.refused), 'detail');
+    const refusedDetail = await openFold(await openedPart(page, FAKE.refused), 'detail');
     await expectVisible(
       refusedDetail.locator('section[aria-label="Check"]').getByText(FAKE.said),
       `the run's page shows how ${FAKE.refused}'s check's output ended, in its part's Detail`,
@@ -82,7 +82,7 @@ export default {
       refusedDetail.locator(`[data-fact="denied"] [data-denied]`, { hasText: calls }),
       `${FAKE.refused}'s part names each call denied (${calls}), in its Detail`,
     );
-    for (const step of FAKE.steps) await openFold(partOf(page, step), 'detail');
+    for (const step of FAKE.steps) await openFold(await openedPart(page, step), 'detail');
     await expectCount(page.locator('[data-fact="denied"]'), 1, "and no other step's Detail has a denied row");
 
     const asks = page.locator('[data-asks]');
@@ -128,14 +128,14 @@ export default {
       0,
       'no button among the commands but one that copies',
     );
-    const answer = partOf(page, FAKE.blocked).locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
+    const answer = (await openedPart(page, FAKE.blocked)).locator(`[data-part-asks] [data-offer="answer"][data-step="${FAKE.blocked}"]`);
     await expectVisible(
       answer.getByRole('textbox', { name: `Your answer to ${FAKE.blocked}` }),
       `an answer box for ${FAKE.blocked}, which asks, in what its part asks of you`,
     );
     await expectVisible(answer.getByRole('button', { name: 'Answer and continue' }), 'and its button');
     await expectVisible(answer.getByRole('radio', { name: /^a new session/ }), 'a new session as an option to the nudge');
-    const again = partOf(page, FAKE.refused).locator(`[data-part-asks] [data-offer="try-again"][data-step="${FAKE.refused}"]`);
+    const again = (await openedPart(page, FAKE.refused)).locator(`[data-part-asks] [data-offer="try-again"][data-step="${FAKE.refused}"]`);
     await expectVisible(
       again.getByRole('button', { name: 'Try again' }),
       `Try again for ${FAKE.refused}, whose check refused, in its part`,
@@ -145,8 +145,8 @@ export default {
     await photograph(again, path.join(OUT, `run-try-again-offer-${await themeOf(page)}.png`));
     await expectCount(decide.locator('[data-offer]'), 0, "the Decide section holds no answer: each is in its step's part");
 
-    const tokens = partOf(page, FAKE.unverified);
-    await openFold(tokens.locator('[data-part-detail]'), 'spec');
+    const tokens = await openedPart(page, FAKE.unverified);
+    await openFold(await openFold(tokens, 'detail'), 'spec');
     await expectVisible(
       tokens.locator('dd', { hasText: FAKE.used }),
       `${FAKE.unverified}'s part's Detail says what its session used in wf decide's words (${FAKE.used})`,
@@ -155,15 +155,15 @@ export default {
       tokens.locator('[data-mark="default"]', { hasText: 'workspace-write · default' }),
       `${FAKE.unverified}'s spec says the sandbox its Codex session runs in, filed with none: its harness's choice, marked default (workspace-write · default)`,
     );
-    const review = partOf(page, 'review');
-    await openFold(review.locator('[data-part-detail]'), 'spec');
+    const review = await openedPart(page, 'review');
+    await openFold(await openFold(review, 'detail'), 'spec');
     await expectVisible(
       review.locator('[data-fact="sandbox"] dd', { hasText: /^read-only$/ }),
       "review's spec says its sandbox under Codex's name, read-only, read off a record that says permissionMode: read-only",
     );
     await expectCount(review.locator('[data-fact="permission mode"]'), 0, 'and no permission mode, which codex has not');
-    const blocked = partOf(page, FAKE.blocked);
-    await openFold(blocked.locator('[data-part-detail]'), 'spec');
+    const blocked = await openedPart(page, FAKE.blocked);
+    await openFold(await openFold(blocked, 'detail'), 'spec');
     await expectVisible(
       blocked.locator('[data-mark="default"]', { hasText: 'auto · default' }),
       `${FAKE.blocked}'s spec says the mode its Claude Code session runs in (auto · default)`,
@@ -276,16 +276,16 @@ export default {
       gave.getByText(FAKE.artifacts.path, { exact: true }),
       `a path on its branch is shown as it gave it (${FAKE.artifacts.path})`,
     );
-    const row = partOf(page.locator('section[aria-label="Every step"]'), FAKE.unverified);
-    await expectDrawn(
-      row.locator('[data-part-gave] [data-artifact="image"]', { hasText: FAKE.artifacts.image }).locator('img'),
-      `${FAKE.unverified}'s row of the ledger on the run's page draws the image too`,
+    await expectCount(
+      page.locator(`${LEDGER} #step-${FAKE.unverified} img`),
+      0,
+      `${FAKE.unverified}'s row of the ledger on the run's page is closed: it draws no picture, which loads once the step is opened`,
     );
     await expectVisible(
-      row.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"]`, {
+      gave.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"]`, {
         hasText: FAKE.envelope.value.value,
       }),
-      `${FAKE.unverified}'s row on the run's page draws the value it handed on, linked, beside its files`,
+      `${FAKE.unverified}'s Gave in the bar draws the value it handed on, linked, beside its files`,
     );
     const said = output.locator('[data-part-said]');
     await expectVisible(

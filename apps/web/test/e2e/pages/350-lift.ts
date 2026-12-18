@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { askRunAction, fed, partOf, photograph, themeOf } from '../board.ts';
+import { askRunAction, fed, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
 import { GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -43,7 +43,10 @@ export default {
       await menu.getByRole('button', { name: 'Lift', exact: true }).click();
       await expectCount(section, 0, 'the second press lifts, and the page says no hold');
       lifted('the run page');
-      await expectVisible(partOf(page, gated).getByRole('button', { name: 'Approve', exact: true }), `and offers ${gated}'s Approve again`);
+      await expectVisible(
+        (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true }),
+        `and offers ${gated}'s Approve again`,
+      );
       await expectCount(page.locator('[role="alert"][data-lift-refused]'), 0, 'with no refusal said');
       await settled(page);
       await photograph(page, path.join(OUT, `lift-lifted-${theme}.png`), { fullPage: true });

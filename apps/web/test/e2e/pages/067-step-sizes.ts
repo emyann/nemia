@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator } from 'playwright';
-import { LEDGER, partOf, photograph, stepBar, themeOf } from '../board.ts';
+import { photograph, stepBar, themeOf, openedPart } from '../board.ts';
 import { expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -47,7 +47,7 @@ export default {
     const s = { tag: await words(node, '[data-state]', 'the node says its word') };
     const cost = node.locator('[data-cost]');
     const costs = (await cost.count()) ? ((await cost.textContent()) ?? '').replace(/^cost\s*/, '').trim() : null;
-    const row = partOf(page.locator(LEDGER), step).locator('[data-step-head="L"]');
+    const row = (await openedPart(page, step)).locator('[data-step-head="L"]');
     const ledger = {
       tag: await words(row, '[data-step-tag]', 'the ledger row says its word'),
       spend: await words(row, '[data-step-spend]', 'and its spend'),

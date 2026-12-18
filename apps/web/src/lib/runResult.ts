@@ -4,7 +4,7 @@
  * (`resultStepsOf`), final where no step comes after them on the graph. Pure.
  */
 import type { ResultOf, ResultStep } from '../../contracts/run-result.contract.ts';
-import type { RunDetail, StepView } from './runView.ts';
+import type { RunDetail } from './runView.ts';
 import { nodeKinds } from './routing.ts';
 import { STEP_FACTS, stepState, type StepState } from './status.ts';
 
@@ -29,21 +29,10 @@ export const resultOf: ResultOf = (steps) => {
  */
 export const standsOf = (state: StepState) => STEP_FACTS[state].stands;
 
-/** Whether the step's shown try gave anything: the summary it signed off with, a declared field, a file or a value. */
-const gaveOf = (step: StepView) => {
-  const closeout = step.closeout;
-  return (
-    closeout !== null &&
-    (closeout.summary.trim() !== '' ||
-      Object.keys(closeout.output).length > 0 ||
-      closeout.artifacts.length > 0 ||
-      closeout.values.length > 0)
-  );
-};
-
 /**
  * The run's steps as the box reads them, in the run's order: each final where no `after` or route edge leaves it (a loop's edge back
- * leads to no step after it), where it stands (`standsOf`), and whether it gave: its shown try's closeout, or, for a node that is no
+ * leads to no step after it), where it stands (`standsOf`), and whether it gave: the one-line sign-off its current try signed off with
+ * (the run says it alone, so no step is read for it), or, for a node that is no
  * plain step — a workflow node, which starts a run, or a condition, which takes a route — what it did, which no session signs off.
  * @param view The run's detail: its graph, its steps, its calling off and its hold.
  */
@@ -54,7 +43,7 @@ export function resultStepsOf(view: RunDetail) {
     name: step.name,
     final: !before.has(step.name),
     stands: standsOf(stepState(step, view.cancelledAt !== null, view.holding != null)),
-    gave: nodes.has(step.name) || gaveOf(step),
+    gave: nodes.has(step.name) || step.current?.summary != null,
   })) satisfies ResultStep[];
 }
 

@@ -1,4 +1,4 @@
-import { openFold, partOf } from '../board.ts';
+import { openFold, openedPart } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -35,20 +35,24 @@ export default {
     );
     await expectCount(decide.locator('[data-command]'), 1, 'and nothing else is offered: no branch to land, and none to drop');
 
-    for (const step of FOLDER.steps) await openFold(await openFold(partOf(page, step), 'detail'), 'spec');
-    const mode = article.locator('[data-fact="permission mode"] dd').first();
-    await expectVisible(
-      mode.getByText('dontAsk', { exact: true }),
-      'a step of a folder team says the mode it ran in (dontAsk), the one mode that never asks',
-    );
-    await expectCount(
-      mode.locator('[data-mark]'),
-      0,
-      'and it is marked neither default nor this try: the run filed the mode the workflow says',
-    );
+    for (const step of FOLDER.steps) {
+      const opened = await openFold(await openFold(await openedPart(page, step), 'detail'), 'spec');
+      const mode = opened.locator('[data-fact="permission mode"] dd').first();
+      await expectVisible(
+        mode.getByText('dontAsk', { exact: true }),
+        'a step of a folder team says the mode it ran in (dontAsk), the one mode that never asks',
+      );
+      await expectCount(
+        mode.locator('[data-mark]'),
+        0,
+        'and it is marked neither default nor this try: the run filed the mode the workflow says',
+      );
+    }
 
     for (const step of FOLDER.steps) {
-      const section = partOf(page, step).locator('[data-part-detail]');
+      const opened = await openedPart(page, step);
+      await openFold(await openFold(opened, 'detail'), 'spec');
+      const section = opened.locator('[data-part-detail]');
       await expectVisible(
         section.locator('[data-path]', { hasText: `/work/write` }),
         `${step}'s facts say the folder it worked in, where a git step's say its branch`,
@@ -70,7 +74,8 @@ export default {
       await expectVisible(files.getByText(/· \d+ B$/).first(), `${step}'s files carry their sizes`);
     }
 
-    const note = article.locator(`[aria-label="Files"] [data-opens-view]`, { hasText: FOLDER.note }).first();
+    const noted = await openFold(await openedPart(page, FOLDER.steps[0]), 'detail');
+    const note = noted.locator(`[aria-label="Files"] [data-opens-view]`, { hasText: FOLDER.note }).first();
     const [served] = await Promise.all([
       page.waitForResponse(
         (r) => r.request().method() === 'GET' && decodeURIComponent(new URL(r.url()).pathname).endsWith(`/${FOLDER.note}`),

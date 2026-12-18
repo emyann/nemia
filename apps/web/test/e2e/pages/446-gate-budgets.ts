@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -23,6 +23,7 @@ async function expectUnderTheLine(page: Page) {
   const { underId, gated } = BUDGETING;
   await page.goto(new URL(`/runs/${underId}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
+  await openedPart(page, gated);
   const proposed = page.locator(`section[aria-label="The gate of ${gated}"] section[data-gate-budgets="proposed"]`);
   await expectVisible(proposed.locator('[data-said]'), `under its line of $${BUDGETING.line.under}, ${gated}'s gate draws the run's line`);
   await expectCount(proposed.locator('[data-past-line]'), 0, 'and says nothing of a cost line its caps do not pass');
@@ -69,6 +70,7 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const theme = await themeOf(page);
+      await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
       const proposed = gate.locator('section[data-gate-budgets="proposed"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
@@ -101,10 +103,10 @@ export default {
       if (file.budgets?.[above.step] !== above.usd || file.budgets[under.step] !== under.given || Object.keys(file.budgets).length !== 2)
         throw new Refused(`the approval holds the proposal's caps with the person's over them — it holds ${JSON.stringify(file)}`);
 
-      const caps = partOf(page, gated).locator(
+      const caps = (await openedPart(page, gated)).locator(
         `[data-part-detail] section[aria-label="The approval of ${gated}"] section[data-gate-budgets="approved"]`,
       );
-      await openFold(partOf(page, gated), 'detail');
+      await openFold(await openedPart(page, gated), 'detail');
       await expectVisible(caps, `read again, ${gated}'s approval, in its Detail, shows the caps it set`);
       await expectRows(caps, { above: `$${above.usd}`, under: `$${under.given}` }, 'approved');
       await expectVisible(

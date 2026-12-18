@@ -127,7 +127,7 @@ const total = (extra: Partial<TimelineTotal> = {}) =>
   }) satisfies TimelineTotal;
 
 /** A step of a run's detail signed off after a try replaced by a nudge: a closeout naming each kind of file, a check that refused. */
-export const step = (extra: Partial<Step> = {}) =>
+const stepOf = (extra: Partial<Step> = {}) =>
   ({
     name: 'implement',
     spec: {
@@ -242,6 +242,8 @@ export const step = (extra: Partial<Step> = {}) =>
     spent: { usd: 1.25, measured: 1, unmeasured: 0, said: '$1.25' },
     budget: { usd: 3, said: '$3', of: '$1.25 of $3', over: false },
     raise: { by: 'retry', above: 1.25, said: 'raise it', modes: ['continue', 'fresh', 'recheck'], own: 'failed (check)' },
+    read: true,
+    current: { try: 2, round: 1, phase: 'failed', reason: 'CheckFailed', outcome: 'done', summary: 'Built.', verdict: EXIT_1 },
     tries: [
       {
         try: 1,
@@ -326,6 +328,30 @@ export const step = (extra: Partial<Step> = {}) =>
     ],
     ...extra,
   }) satisfies Step;
+
+/**
+ * A step of a run's detail (`stepOf`); where `extra` gives its tries and not its `current`, its current is the short of the try that is,
+ * as the api serves it, so the tries and the run's own answer say the same.
+ */
+export const step = (extra: Partial<Step> = {}) => {
+  const base = stepOf(extra);
+  if (Object.hasOwn(extra, 'current') || !Object.hasOwn(extra, 'tries')) return base;
+  const now = [...base.tries].reverse().find((t) => t.current);
+  return {
+    ...base,
+    current: now
+      ? {
+          try: now.try,
+          round: now.round,
+          phase: now.phase,
+          reason: now.reason,
+          outcome: now.closeout?.outcome ?? null,
+          summary: now.closeout?.summary ?? null,
+          verdict: now.check?.verdict ?? null,
+        }
+      : null,
+  } satisfies Step;
+};
 
 /** A run's detail, as `GET /api/runs/r-1` answers it: from an inbox card, pruned, waiting and held, its steps `step`'s. */
 export const detail = (extra: Partial<RunDetail> = {}) =>
@@ -648,10 +674,11 @@ export const unpinned = () => ({ ...detail(), kinds: [] }) satisfies RunDetail;
 
 /**
  * The reads a run's detail is composed from (`runDetailOf`), each under the key its query reads it by: the object, the lines, and each
- * step's tries and told at its stamp — what a reader with no loader (`useRunRead`) finds in the cache for `view`. A step's closeout is
+ * tries and told at its stamp of each step `opened` names (every step by default) — what a reader with no loader (`useRunRead`) finds in
+ * the cache for `view`. A step's closeout is
  * its current try's, so a view whose closeout no try carries reads back without one.
  */
-export function readsOf(view: RunDetail) {
+export function readsOf(view: RunDetail, opened: readonly string[] = view.steps.map((s) => s.name)) {
   const { id, factory, createdAt, decide, refresh, workflowPage, from, fromNote, graph, steps, timeline, ...rest } = view;
   const { brief, repo, place, work, workflowDir, try: tried, baseRef, branch, isolate, after, context, ...judged } = rest;
   const statusOf = (s: StepView) => {
@@ -666,6 +693,7 @@ export function readsOf(view: RunDetail) {
       unreadable: _u,
       tries: _tr,
       timeline: _tl,
+      read: _r,
       ...own
     } = s;
     const filed = s.filed;
@@ -704,13 +732,15 @@ export function readsOf(view: RunDetail) {
     [['runs', id], object],
     [['runs', id, 'lines'], lines],
     [runTimelineQuery(id, stepsStamp(steps.map(statusOf))).queryKey, clock],
-    ...steps.flatMap((s) => {
-      const stamp = stepStamp(statusOf(s));
-      return [
-        [['runs', id, 'steps', s.name, 'tries', stamp], s.tries],
-        [['runs', id, 'steps', s.name, 'told', stamp], { body: s.body, told: s.told, layers: s.layers, taskParts: s.taskParts }],
-      ] satisfies Array<[readonly unknown[], unknown]>;
-    }),
+    ...steps
+      .filter((s) => opened.includes(s.name))
+      .flatMap((s) => {
+        const stamp = stepStamp(statusOf(s));
+        return [
+          [['runs', id, 'steps', s.name, 'tries', stamp], s.tries],
+          [['runs', id, 'steps', s.name, 'told', stamp], { body: s.body, told: s.told, layers: s.layers, taskParts: s.taskParts }],
+        ] satisfies Array<[readonly unknown[], unknown]>;
+      }),
   ] satisfies Array<[readonly unknown[], unknown]>;
 }
 

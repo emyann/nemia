@@ -27,6 +27,9 @@ export function pathPoll(read: StepPath | undefined, final: readonly string[], c
   return last && final.includes(last.state) ? false : PATH_POLL_MS;
 }
 
+/** What a step's stamp reads of it: its task, its attempts and its current try, which the run's object and the step rows both carry. */
+type Stamped = Pick<RunStepStatus, 'taskId' | 'attempts'> & { readonly current?: RunStepStatus['current'] };
+
 /**
  * What keys a step's sub-resources by its state in the run object — its tries and what it was told (`stepTriesQuery`, `stepToldQuery`),
  * and its current try's path: its task, how many attempts it has had, and its current try, by number, round, phase, reason, outcome and
@@ -34,7 +37,7 @@ export function pathPoll(read: StepPath | undefined, final: readonly string[], c
  * what a person said to it, move none of it.
  * @param step The step's status in the run object: its task, its attempts and its current try.
  */
-export const stepStamp = <S extends Pick<RunStepStatus, 'taskId' | 'attempts' | 'current'>>(step: S) => {
+export const stepStamp = <S extends Stamped>(step: S) => {
   const c = step.current;
   const now = c
     ? [c.try, c.round, c.phase, c.reason, c.outcome ?? '-', c.verdict ? `${c.verdict.result}:${c.verdict.exit ?? '-'}` : '-'].join('.')
@@ -46,7 +49,7 @@ export const stepStamp = <S extends Pick<RunStepStatus, 'taskId' | 'attempts' | 
  * What keys the run's timeline (`runTimelineQuery`): every step's stamp (`stepStamp`), joined, so it is read again when a step moves.
  * @param steps The run's steps in the run object.
  */
-export const stepsStamp = (steps: ReadonlyArray<Pick<RunStepStatus, 'taskId' | 'attempts' | 'current'>>) => steps.map(stepStamp).join(';');
+export const stepsStamp = (steps: readonly Stamped[]) => steps.map(stepStamp).join(';');
 
 /**
  * The state lit at step `at` of `path`: the state its journal said once that entry was on it; undefined for an empty path.

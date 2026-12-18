@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { barOf } from '@/lib/bar';
 import { stepFileQuery } from '@/lib/api/steps';
 import type { StepArtifact } from '@/lib/api/tries';
-import { useRunRead } from '@/lib/runView';
+import { useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey, viewedFilesOf } from '@/lib/stepPart';
 import { viewClosed, viewOf, viewOpened } from '@/lib/viewAddress';
 import { extensionOf, viewerOf, type Viewer } from '@/lib/viewers';
@@ -64,9 +64,10 @@ export function ViewerSheet() {
   );
 }
 
-/** The file `path` of the step `step` of the run `run`, read with the run, and the way to its step's other files. */
+/** The file `path` of the step `step` of the run `run`, read (that step alone), and the way to its step's other files. */
 function Viewed({ run, step: name, path }: { run: string; step: string; path: string }) {
-  const { view } = useRunRead(run);
+  const { view: plain } = useRunRead(run);
+  const { view } = useStepsRead(run, plain, [name]);
   const step = view?.steps.find((s) => s.name === name);
   const files = step ? viewedFilesOf(step) : [];
   const at = files.findIndex((f) => fileKey(f) === path);

@@ -89,6 +89,7 @@ export function runWith(note: string | null) {
         filed: null,
         body: 'Review it.',
         told: null,
+        read: true,
         layers: null,
         taskParts: null,
         taskId: 't-1',

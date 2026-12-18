@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
+import { openDebug, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,7 +19,7 @@ export default {
   name: 'debug-detail',
   route: `/runs/${id}`,
   expect: async (page) => {
-    const part = partOf(page.locator(LEDGER), target);
+    const part = await openedPart(page, target);
     const { panel } = await openDebug(part, TASK[3]);
     await part.locator(`[data-try-picker="${target}"] [data-try="1"]`).click();
     await page.waitForURL((url) => url.searchParams.get('try') === `${target}:1`);

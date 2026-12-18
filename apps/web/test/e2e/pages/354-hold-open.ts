@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { waitsOnYou } from '../../../src/lib/factory.ts';
-import { askRunAction, fed, partOf, photograph, themeOf, isRunAction, rowsAnswered } from '../board.ts';
+import { askRunAction, fed, photograph, themeOf, isRunAction, rowsAnswered, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, WAIT_MS } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,7 +25,7 @@ export default {
     const word = `held until a person lifts it (why: ${WHY}; by ${os.userInfo().username})`;
     const theme = await themeOf(page);
     const section = page.locator('section[aria-label="Held"]');
-    const approve = partOf(page, gated).getByRole('button', { name: 'Approve', exact: true });
+    const approve = (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true });
     await expectCount(section, 0, `before the hold, ${id}'s page says no hold`);
     await expectVisible(approve, `before the hold, ${gated}'s Approve is offered`);
     if (storedMarker(id, 'hold') !== null) throw new Refused(`no hold on ${id} before the page puts one — the hold record is there`);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator } from 'playwright';
-import { fed, openFold, partOf, photograph, themeOf } from '../board.ts';
+import { fed, openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -29,7 +29,7 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const got = partOf(page, step).locator('[data-part-got]');
+      const got = (await openedPart(page, step)).locator('[data-part-got]');
       await expectVisible(got, `${step}'s part draws what it got`);
       const drawn = await got.locator('li[data-got]').evaluateAll((all) => all.map((li) => li.getAttribute('data-got')));
       const seen = drawn.filter((source) => source !== null && SOURCES.includes(source));
@@ -47,7 +47,8 @@ export default {
       const chip = got.locator(`li[data-got="step"] [data-packet="${giver}"]`);
       await expectVisible(chip, `the line from ${giver} is named by its packet`);
       const said = (await chip.textContent())?.trim() ?? '';
-      if (said !== named) throw new Refused(`the line names the packet as the graph's edge does (${named}) — it says ${said}`);
+      if (named !== giver || !said.startsWith(named))
+        throw new Refused(`the graph's edge names the giver alone (${giver}), and the line names it first (${named}) — it says ${said}`);
       const handed = await opened(got, 'step');
       await expectVisible(handed.getByText(SHAPED.handed), `and opens to what ${giver} handed it`);
       await expectVisible(handed.getByRole('link', { name: `What ${giver} gave` }), `with a link to what ${giver} gave`);

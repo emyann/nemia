@@ -34,6 +34,7 @@ function Lead({ file }: { file: StepArtifact }) {
       <img
         src={file.url}
         alt=""
+        loading="lazy"
         data-file-preview
         className="aspect-[4/3] w-12 border border-outline-variant bg-surface-container object-cover object-top"
       />

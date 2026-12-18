@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { openFold, partOf, photograph, themeOf, widthPast } from '../board.ts';
+import { openFold, photograph, themeOf, widthPast, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -182,7 +182,7 @@ export default {
       await page.waitForURL((url) => url.pathname.endsWith(`/runs/${RECENT.id}`) && url.hash === '#step-review');
       await idle(page);
       const back = `/factories/${factory}${step}?repo=${encodeURIComponent(checkout)}`;
-      await openFold(partOf(page, 'review'), 'detail');
+      await openFold(await openedPart(page, 'review'), 'detail');
       await expectHref(page, '[data-step-page-link="review"]', back, "the run's step links back to the step's page, in its place");
       await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
       await expectHref(

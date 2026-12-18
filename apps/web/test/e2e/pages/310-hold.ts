@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, themeOf } from '../board.ts';
+import { fed, openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
 import { DIAMOND, GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -38,7 +38,7 @@ export default {
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the run's page says ${word}`);
       await expectVisible(section.locator('[data-advice]', { hasText: new RegExp(`^${literal(advice)}$`) }), 'and how to lift it');
       await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
-      const step = partOf(page, gated);
+      const step = await openedPart(page, gated);
       await expectVisible(
         page.locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="${gated}"] [data-state="held"]`),
         `${gated}'s chip is held on its page's graph`,
@@ -57,7 +57,10 @@ export default {
     }
 
     await expectCount(page.locator('section[aria-label="Held"]'), 0, 'with the hold lifted, the run page says no hold');
-    await expectVisible(partOf(page, gated).getByRole('button', { name: 'Approve', exact: true }), `and offers ${gated}'s Approve again`);
+    await expectVisible(
+      (await openedPart(page, gated)).getByRole('button', { name: 'Approve', exact: true }),
+      `and offers ${gated}'s Approve again`,
+    );
     await heldWithWords(page);
     await heldNotStarted(page);
   },
@@ -98,7 +101,7 @@ async function heldWithWords(page: Page) {
     await idle(page);
     await expectVisible(page.locator('section[aria-label="Held"] p.font-mono', { hasText: whole }), `the run's page says ${word}`);
     await expectVisible(
-      (await openFold(partOf(page, gated), 'detail')).locator('[data-note]', {
+      (await openFold(await openedPart(page, gated), 'detail')).locator('[data-note]', {
         hasText: new RegExp(`^${literal(noted)}$`),
       }),
       `and ${gated}'s note, at the gate the hold keeps back, says it too`,
@@ -148,7 +151,10 @@ async function heldNotStarted(page: Page) {
       .locator(`section[aria-label="The run's steps as a graph"] .react-flow__node[data-id="implement"] [data-state="waiting"]`)
       .first();
     await expectVisible(chip, 'and its step not started has the chip of a step to come, on its graph');
-    await expectVisible(partOf(page, 'implement').locator('[data-step-tag]', { hasText: /^pending$/i }), 'and its part says pending');
+    await expectVisible(
+      (await openedPart(page, 'implement')).locator('[data-step-tag]', { hasText: /^pending$/i }),
+      'and its part says pending',
+    );
     if (!(await chip.getAttribute('title'))?.includes('run is held'))
       throw new Refused(`the chip says on hover that it waits on the hold — it says ${JSON.stringify(await chip.getAttribute('title'))}`);
     await settled(page);

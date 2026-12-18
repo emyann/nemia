@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
-import { LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
+import { openDebug, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,7 @@ export default {
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
     const seeded = taskJournalOf(store!, taskId);
-    const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SAYING.step), taskId);
+    const { panel, lifecycle } = await openDebug(await openedPart(page, SAYING.step), taskId);
     await expectVisible(lifecycle.locator('[data-state="working"][data-lit]'), 'draft’s session is at work: working lit');
     try {
       taskJournalAppended(store!, taskId, `${JSON.stringify({ kind: 'stop-requested', at: new Date().toISOString() })}\n`);

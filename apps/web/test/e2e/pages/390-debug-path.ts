@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { LEDGER, openFold, partOf, photograph, themeOf } from '../board.ts';
+import { openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,7 @@ export default {
   name: 'debug-path',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    const detail = await openFold(partOf(page.locator(LEDGER), SESSION.step), 'detail');
+    const detail = await openFold(await openedPart(page, SESSION.step), 'detail');
     const panel = detail.getByRole('region', { name: 'Debug' });
     const trigger = panel.getByRole('button', { name: /Debug$/ });
     await expectVisible(trigger, 'the step has a Debug panel');

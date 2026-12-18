@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, partOf, photograph, readCloseout, themeOf, stepBar, isRunAction } from '../board.ts';
+import { fed, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
@@ -187,7 +187,7 @@ export default {
       await inspector.getByRole('button', { name: 'Close', exact: true }).click();
       await expectCount(inspector, 0, "the inspector's Close closes it, and the page widens again");
 
-      const row = partOf(page, 'spec').locator(`[data-part-asks] li[data-offer="answer"][data-questions][data-step="spec"]`);
+      const row = (await openedPart(page, 'spec')).locator(`[data-part-asks] li[data-offer="answer"][data-questions][data-step="spec"]`);
       const form = row.getByRole('form', { name: 'Answer spec' });
       await expectVisible(form, 'spec, blocked, asks its questions as a form in what its part asks of you');
       await expectVisible(row.locator('[data-said]', { hasText: QUESTIONS.needs }), 'beside what it needs');
@@ -254,7 +254,7 @@ export default {
           `the answers are the next try's message, in the package's words — the run's ask retry-spec-2 holds ${JSON.stringify(ask)}`,
         );
       await expectVisible(
-        partOf(page, 'spec').locator(`[data-part-asks] [data-asked][data-step="spec"]`),
+        (await openedPart(page, 'spec')).locator(`[data-part-asks] [data-asked][data-step="spec"]`),
         "spec's part says its try was asked for",
       );
     } finally {

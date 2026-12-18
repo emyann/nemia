@@ -143,7 +143,10 @@ const contractAt = (all: readonly string[], at: number) => {
   }
   const marked = (said: string) => UNPROVED.includes(said.trimStart()[0] ?? ' ');
   if (![said, ...under.map(bare)].some(marked)) return undefined;
-  return { key: `contract — ${file?.trim() ?? ''} ${said.trim()}`, lines: [...(file === undefined ? [] : [file]), line, ...under.slice(0, DETAIL_LINES)] };
+  return {
+    key: `contract — ${file?.trim() ?? ''} ${said.trim()}`,
+    lines: [...(file === undefined ? [] : [file]), line, ...under.slice(0, DETAIL_LINES)],
+  };
 };
 
 /** What says a failing line once: a test Vitest failed by its name, a runner's failure by its subject, any other by the line itself. */

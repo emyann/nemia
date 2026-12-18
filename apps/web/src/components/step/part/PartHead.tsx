@@ -190,9 +190,8 @@ function Facts({ facts }: { facts: ReadonlyArray<{ key: string; value: string }>
 
 /**
  * The spend: the kit's meter, its label the head's small caps, where a spend and a budget are measured, else its words in ink.
- * @param props.spend The head's spend.
  */
-export function Spend({ spend }: { spend: CardSpend }) {
+function Spend({ spend }: { spend: CardSpend }) {
   if (spend.kind === 'meter')
     return (
       <div data-step-spend="meter" className="border-t border-outline-variant pt-3">

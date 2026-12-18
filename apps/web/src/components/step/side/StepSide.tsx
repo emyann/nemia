@@ -13,7 +13,6 @@ import { useUnchecked } from '@/lib/useUnchecked';
 import { Body, Button, Label } from '@/components/ui/ds';
 import { PartGave } from '../part/PartGave';
 import { PartSaid } from '../part/PartSaid';
-import { Spend } from '../part/PartHead';
 import { CheckVerdictWords } from '../Closeout';
 import { SideCaps } from './SideCaps';
 import { SideTakes } from './SideTakes';
@@ -51,7 +50,21 @@ export function StepSide({ run, step, onTold, onTalk }: { run: RunDetail; step: 
             {line}
           </Body>
         )}
-        {head.spend !== 'none' && <Spend spend={head.spend} />}
+        {head.spend !== 'none' && (
+          <div data-side-spend className="flex flex-wrap items-baseline gap-x-2.5 border-t border-outline-variant pt-3">
+            <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
+              {head.spend.label}
+            </Label>
+            <Body size="medium" component="span" className="font-mono">
+              {head.spend.said}
+            </Body>
+            {head.spend.kind === 'words' && head.spend.note && (
+              <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono">
+                {head.spend.note}
+              </Body>
+            )}
+          </div>
+        )}
       </div>
       {part.said !== 'none' && <PartSaid step={step} said={part.said} />}
       <SideTakes run={run} step={step} />

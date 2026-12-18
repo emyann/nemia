@@ -6,19 +6,36 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
-import { askingStepsOf, runAsksOf, type RunAsk as Ask } from '@/lib/runAsks';
-import { useStepsRead, useStepView, type RunDetail } from '@/lib/runView';
+import { askingStepsOf, runAsksOf } from '@/lib/runAsks';
+import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { useBar } from '@/lib/useBar';
 import { Body, Label, Pressable } from '@/components/ui/ds';
 import { CutFrame } from '../look';
 import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';
+import { Gate } from '../gate/Gate';
+import { askedIn } from '@/lib/asks';
+import { gateOfStep } from '@/lib/gate';
 
-/** The step `step` of the run `run`, read once the frame draws it, as its part at M in the ask's frame. */
-function Form({ run, step, ask }: { run: string; step: string; ask: Ask }) {
-  const { view } = useStepView(run, step);
+/** The step `step` of the run `view`, whose steps the frame has read, as its part at M in the ask's frame. */
+function Form({ view, step }: { view: RunDetail; step: string }) {
   const agents = useQuery(agentsQuery);
-  if (!view) return <Body size="medium">{ask.line}</Body>;
+  const own = view.steps.find((s) => s.name === step);
+  const gate = own ? gateOfStep(view, own) : null;
+  if (own && gate)
+    return (
+      <div data-run-ask-form className="min-w-0">
+        <Gate
+          runId={view.id}
+          step={step}
+          approveLine={own.commands.approve}
+          back={gate.back}
+          framed={false}
+          questions={askedIn(own.closeout)}
+          budgets={own.gate?.budgets}
+        />
+      </div>
+    );
   return (
     <StepPart
       view={view}
@@ -53,7 +70,7 @@ export function RunAsk({ run }: { run: RunDetail }) {
               {first.line}
             </Body>
           </div>
-          {first.step !== null ? <Form run={run.id} step={first.step} ask={first} /> : <Decide run={read.view} />}
+          {first.step !== null ? <Form view={read.view} step={first.step} /> : <Decide run={read.view} />}
         </div>
       </CutFrame>
       {more.length > 0 && (

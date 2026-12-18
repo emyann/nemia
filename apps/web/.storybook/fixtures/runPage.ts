@@ -73,7 +73,12 @@ export const MERGED = runOfSteps(
     idleNode('start-parts', 'waiting'),
   ],
   { 'approve-candidates': { kind: 'workflow', workflow: 'x' }, 'start-parts': { kind: 'workflow', workflow: 'build' } },
-  { status: 'succeeded', cost: { usd: 23.1, measured: 2, unmeasured: 0, said: '$23.10' } },
+  {
+    status: 'succeeded',
+    cost: { usd: 23.1, measured: 2, unmeasured: 0, said: '$23.10' },
+    wallMs: 1_620_000,
+    clock: { wallMs: 1_620_000, sessionsMs: 1_200_000, checksMs: 300_000, personMs: 0, slotMs: 0, restMs: 120_000 },
+  },
 );
 
 /** An intake that ended on its closeout: one step that made a thing, and nothing sent. */

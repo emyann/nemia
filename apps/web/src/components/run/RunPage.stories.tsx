@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
 import { expect } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { RunDetail } from '@/lib/runView';
@@ -12,6 +13,10 @@ import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, MERGED, WAITS_ON_YOU } from '.
  */
 const meta: Meta<{ run: RunDetail; width: number }> = {
   title: 'Pages/Run',
+  tags: ['network'],
+  parameters: {
+    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' }))],
+  },
   render: ({ run, width }) => (
     <QueryClientProvider client={clientFor(run)}>
       <div style={{ width, maxWidth: '100%', containerType: 'inline-size', containerName: 'page' }}>
@@ -37,12 +42,12 @@ export const Merged: Story = {
   args: { run: MERGED, width: 1280 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-run-line="met"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('.react-flow')).toBeNull();
+    await expect(canvasElement.querySelector('.react-flow'), '.react-flow').toBeNull();
     await expect(canvasElement.querySelector('[data-graph-mark="run"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-step-fold="2"]')?.textContent).toContain('2 more');
     await expect(canvasElement.querySelector('[data-at-rest="made"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-run-ask]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-receipt-link="timeline"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-run-ask]'), '[data-run-ask]').toBeNull();
+    await expect(canvasElement.querySelector('[data-receipt-link="where"]')).not.toBeNull();
     await fits(canvasElement);
   },
 };

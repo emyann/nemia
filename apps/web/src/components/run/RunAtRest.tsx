@@ -202,7 +202,9 @@ export function RunAtRest({ run }: { run: RunDetail }) {
                     {s.budget?.of ?? '—'} of {s.budget?.said}
                   </span>
                 </Body>
-                <RuleBar value={s.spent?.usd ?? 0} axis={s.budget?.usd ?? 1} />
+                <div>
+                  <RuleBar value={s.spent?.usd ?? 0} axis={s.budget?.usd ?? 1} />
+                </div>
               </li>
             ))}
           </ul>

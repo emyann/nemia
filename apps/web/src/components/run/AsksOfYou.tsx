@@ -85,7 +85,7 @@ export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep?: (step: str
   return (
     <div data-asks={asks.length} className="space-y-2">
       {!read.view && (
-        <Reading label="Reading what it asks of you…">
+        <Reading label="Reading asks…">
           <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
         </Reading>
       )}

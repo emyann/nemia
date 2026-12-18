@@ -31,7 +31,7 @@ export const Done: Story = {
 };
 
 /** The same at a narrow column: the facts take a second line and the sign-off wraps under them. */
-export const DoneNarrow: Story = { ...Done, render: framed(360) };
+export const DoneNarrow: Story = { args: Done.args, render: framed(360) };
 
 /** A step waiting on you, closed: its state and nothing read of what it asks. */
 export const Waiting: Story = { args: closed(CODES.gate, [tryOf(1, CODES.gate, false, PLAN)]), render: framed(880) };

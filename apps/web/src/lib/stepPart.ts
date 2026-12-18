@@ -149,7 +149,8 @@ function hueOf(state: StepState) {
   return meaning === 'alive' || meaning === 'yours' ? meaning : 'none';
 }
 
-/** Whether a state waits on a person: its drawing's meaning is `yours`. */
+/** Whether a state waits on a person: its drawing's meaning is `yours`.
+ * @param state The step's state. */
 export const waitsOnYou = (state: StepState) => meaningOf(stateDrawn[state].hue) === 'yours';
 
 /** How many rounds the step's loop may run: its own `rounds:`, or that of the step whose loop runs it again; null outside a loop. */

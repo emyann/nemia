@@ -22,7 +22,7 @@ export const tryShown: TryShown = (tries, current, asked) => {
 };
 
 /** Each step's chosen try, by the step's name. */
-export type TryChoices = Readonly<Record<string, number>>;
+type TryChoices = Readonly<Record<string, number>>;
 
 /** A try's number as the address writes it: a whole number from 1, in digits. */
 const TRY = /^[1-9]\d*$/;

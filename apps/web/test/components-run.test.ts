@@ -764,7 +764,7 @@ test('the result reads only the final steps it draws: with none read it draws Re
     steps: [step({ name: 'review', ...coded('verified ✓') })],
   });
   const unread = await routedWith(createElement(RunResult, { run }), readsOf(run, []));
-  assert.match(unread, /Reading what it gave/);
+  assert.match(unread, /Reading results/);
   assert.doesNotMatch(unread, /data-result-gave/);
   const read = await routedWith(createElement(RunResult, { run }), readsOf(run, ['review']));
   assert.match(read, /data-result-gave="review"/);
@@ -774,6 +774,6 @@ test('the asks at the top draw Reading until the steps that wait on you are read
   const { AsksOfYou } = await import('../src/components/run/AsksOfYou.tsx');
   const run = atGate();
   const unread = await routedWith(createElement(AsksOfYou, { run }), readsOf(run, []));
-  assert.match(unread, /Reading what it asks of you/);
+  assert.match(unread, /Reading asks/);
   assert.doesNotMatch(unread, /data-asks="[1-9]/);
 });

@@ -133,7 +133,7 @@ function Gaves({ run, steps, now }: { run: RunDetail; steps: readonly string[]; 
   const { view } = useStepsRead(run.id, run, steps);
   if (!view)
     return (
-      <Reading label="Reading what it gave…">
+      <Reading label="Reading results…">
         <ReadingLines widths={['w-2/3', 'w-1/2']} className="gap-2" />
       </Reading>
     );

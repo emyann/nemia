@@ -819,7 +819,7 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round (`markLine`). A run's graph is read aloud
  * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
  * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
- * @param given `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
+ * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
  * handed on yet (null keeps their room with none drawn; the room is kept whatever is picked, so a pick moves no node), and `fit` to

@@ -105,7 +105,15 @@ const runMarkEdges = () =>
 
 /**
  * A person's marks on a run as a Mermaid state diagram: every move `runMarkMove` makes, by the fact that makes it.
+ * Mermaid reads no hyphen in a state's id, so a mark with one is drawn under an id without it and named by its own word.
  * @public
  */
-export const runMarksDiagram = () =>
-  ['stateDiagram-v2', '  [*] --> open', ...runMarkEdges().map((e) => `  ${e.from} --> ${e.to}: ${RUN_MARK_EVENTS[e.event]}`)].join('\n');
+export const runMarksDiagram = () => {
+  const id = (mark: RunMark) => mark.replaceAll('-', '_');
+  return [
+    'stateDiagram-v2',
+    ...RUN_MARKS.filter((mark) => mark !== id(mark)).map((mark) => `  state "${mark}" as ${id(mark)}`),
+    '  [*] --> open',
+    ...runMarkEdges().map((e) => `  ${id(e.from)} --> ${id(e.to)}: ${RUN_MARK_EVENTS[e.event]}`),
+  ].join('\n');
+};

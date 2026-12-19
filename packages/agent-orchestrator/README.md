@@ -3309,24 +3309,29 @@ marks a run carries are read from those files on every pass and by every verb (`
 <!-- diagram:run-marks:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/run-marks/run-marks.ts').then((m) => console.log(m.runMarksDiagram()))" -->
 ```mermaid
 stateDiagram-v2
+  state "called-off" as called_off
+  state "called-off-held" as called_off_held
+  state "pruned-held" as pruned_held
+  state "called-off-pruned" as called_off_pruned
+  state "called-off-pruned-held" as called_off_pruned_held
   [*] --> open
   open --> held: held
-  open --> called-off: called off
+  open --> called_off: called off
   open --> pruned: pruned
   held --> open: its hold lifted
-  held --> called-off-held: called off
-  held --> pruned-held: pruned
-  called-off --> called-off-pruned: pruned
-  called-off-held --> called-off: its hold lifted
-  called-off-held --> called-off-pruned-held: pruned
-  pruned --> called-off-pruned: called off
+  held --> called_off_held: called off
+  held --> pruned_held: pruned
+  called_off --> called_off_pruned: pruned
+  called_off_held --> called_off: its hold lifted
+  called_off_held --> called_off_pruned_held: pruned
+  pruned --> called_off_pruned: called off
   pruned --> open: its prune taken back
-  pruned-held --> pruned: its hold lifted
-  pruned-held --> called-off-pruned-held: called off
-  pruned-held --> held: its prune taken back
-  called-off-pruned --> called-off: its prune taken back
-  called-off-pruned-held --> called-off-pruned: its hold lifted
-  called-off-pruned-held --> called-off-held: its prune taken back
+  pruned_held --> pruned: its hold lifted
+  pruned_held --> called_off_pruned_held: called off
+  pruned_held --> held: its prune taken back
+  called_off_pruned --> called_off: its prune taken back
+  called_off_pruned_held --> called_off_pruned: its hold lifted
+  called_off_pruned_held --> called_off_held: its prune taken back
 ```
 <!-- diagram:run-marks:end -->
 

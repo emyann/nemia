@@ -1,0 +1,316 @@
+---
+/** The site's home page, at nemia.run: what Nemia is, shown by a sample run that stops at its gate until the visitor answers it. */
+import path from 'node:path';
+import { Image } from 'astro:assets';
+import { blobatar } from 'blobatar';
+import { CONTROLS, FILES, INSTALL, LOG, REPOSITORY } from '../landing/copy.ts';
+import { teamOf } from '../landing/team.ts';
+import { boardColours } from '../theme.ts';
+import board from '../../../web/test/approved/pages-runs--every-state.png';
+import 'blobatar/motion.css';
+import 'blobatar/gaze.css';
+import '../landing/landing.css';
+
+const title = 'Nemia: teams of AI agents that work on your code';
+const description =
+  'Describe a change. One agent writes it, another reviews it, your own commands test it, and the work stops for your decision. Open source, on your machine.';
+const root = path.resolve('../..');
+const colours = boardColours(root);
+const statement = 'In a chat, you steer one agent and check everything it does. In Nemia, a team does the rounds, and you make the decisions.';
+const face = (name: string) => blobatar(name, { size: 112, animate: 'always', background: 'squircle' });
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href="https://nemia.run/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://nemia.run/" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://nemia.run/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style is:inline set:html={colours}></style>
+    <script is:inline>
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('moves');
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />Nemia</a>
+        <nav aria-label="Main">
+          <a href="#how" class="wide-only">How it works</a>
+          <a href="/docs/">Docs</a>
+          <a href={REPOSITORY}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" data-hero>
+        <div class="marks" aria-hidden="true"></div>
+        <div class="wrap">
+          <div class="pitch">
+            <h1 data-title>Recruit intelligence.</h1>
+            <p class="lede">
+              Nemia runs teams of AI agents on your code. You describe a change. One agent writes it, another reviews it, and your own
+              commands test it. The work stops where you want to decide.
+            </p>
+            <div class="install" data-install>
+              <code tabindex="0" aria-label="Install command">{INSTALL}</code>
+              <button type="button" data-copy={INSTALL}>Copy</button>
+            </div>
+            <p class="small">macOS, Linux, and Windows in a WSL terminal. Free and open source, under the MIT license.</p>
+            <div class="actions">
+              <a class="button main" href="/docs/getting-started/">Get started</a>
+              <a class="button" href={REPOSITORY}>View on GitHub</a>
+            </div>
+          </div>
+
+          <div class="run frame" data-run data-state="gate">
+            <div class="run-head">
+              <span class="tag" data-tag>Waiting on you</span>
+              <span class="mono quiet">sample run</span>
+              <span class="mono cost" data-cost>$3.18</span>
+            </div>
+            <h2>cli: export prints JSON with a <code>--json</code> flag</h2>
+            <svg class="graph" viewBox="0 0 520 112" role="img" aria-label="Three steps: implement, review, land. Review can send the work back to implement, and waits for you before land.">
+              <path data-edge="forward" d="M74 64H236" />
+              <path data-edge="back" class="loop" d="M252 44V18H58V44" />
+              <path data-edge="landing" d="M276 64H436" />
+              <path class="gate-bar" d="M276 52V76" />
+              <text class="round" x="155" y="13" data-round>2/3</text>
+              {
+                [
+                  ['implement', 58, 'done'],
+                  ['review', 252, 'yours'],
+                  ['land', 452, 'idle'],
+                ].map(([name, x, state]) => (
+                  <g data-node={name} data-state={state} transform={`translate(${x} 64)`}>
+                    <path class="ring" d="M0-13L13 0L0 13L-13 0Z" />
+                    <path class="mark" d="M0-11L11 0L0 11L-11 0Z" />
+                    <text y="36">{name}</text>
+                  </g>
+                ))
+              }
+              <path class="packet" data-packet d="M0-5L5 0L0 5L-5 0Z" />
+            </svg>
+            <ol class="log" data-log aria-label="What the sample run did">
+              {
+                LOG.map(({ kind, who, text }) => (
+                  <li data-kind={kind}>
+                    <b>{who}</b>
+                    <span>{text}</span>
+                  </li>
+                ))
+              }
+            </ol>
+            <div class="ask">
+              <p data-said role="status" tabindex="-1">The review passed. Does this change land?</p>
+              <div class="answers" data-answers>
+                <button type="button" class="button main" data-approve>Approve</button>
+                <button type="button" class="button" data-back>Send back</button>
+              </div>
+              <button type="button" class="button" data-again hidden>Run it again</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="statement" data-statement>
+        <div class="wrap">
+          <p>{statement.split(' ').map((word) => <><span>{word}</span>{' '}</>)}</p>
+        </div>
+      </section>
+
+      <section id="how">
+        <div class="wrap">
+          <h2>The agents work. You stay in control.</h2>
+          <div class="cards" data-glow>
+            {
+              CONTROLS.map(({ kind, hue, turn, title: name, text }) => (
+                <article class="card" style={`--hue:${hue};--turn:${turn}`} data-card={kind}>
+                  <div class="drawing" aria-hidden="true">
+                    {kind === 'check' && (
+                      <p class="terminal mono">
+                        <span>$ npm test</span>
+                        <span class="bad">exit 1</span>
+                        <span>$ npm test</span>
+                        <span class="good">exit 0</span>
+                      </p>
+                    )}
+                    {kind === 'review' && (
+                      <svg viewBox="0 0 240 110">
+                        <path class="line" d="M70 60H170" />
+                        <path class="line flow" d="M182 44V20H58V44" />
+                        <path class="node" d="M58 47L71 60L58 73L45 60Z" />
+                        <path class="node lit" d="M182 47L195 60L182 73L169 60Z" />
+                      </svg>
+                    )}
+                    {kind === 'gate' && (
+                      <svg viewBox="0 0 240 110">
+                        <path class="line" d="M20 55H98M150 55H220" />
+                        <path class="node lit beat" d="M118 35L138 55L118 75L98 55Z" />
+                        <path class="line lit" d="M150 34V76" />
+                      </svg>
+                    )}
+                    {kind === 'budget' && (
+                      <div class="meter mono">
+                        <span>$14.20</span>
+                        <span>of $20</span>
+                        <i />
+                      </div>
+                    )}
+                    {kind === 'lanes' && (
+                      <svg viewBox="0 0 240 110">
+                        {[22, 55, 88].map((y) => (
+                          <>
+                            <path class="line" d={`M20 ${y}H220`} />
+                            <path class="node lit lane" d={`M20 ${y - 8}L28 ${y}L20 ${y + 8}L12 ${y}Z`} />
+                          </>
+                        ))}
+                      </svg>
+                    )}
+                    {kind === 'machine' && (
+                      <p class="harness">
+                        <span>Claude Code</span>
+                        <span>Codex</span>
+                      </p>
+                    )}
+                  </div>
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                </article>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="files">
+        <div class="wrap two">
+          <div>
+            <h2>Your process is a folder of files</h2>
+            <p class="lede">
+              A workflow is Markdown you can read, review, and share. Each file is one step. Add a step, change who does it, or move the
+              gate: it is an edit to a file.
+            </p>
+            <a class="more" href="/docs/workflows/">How a workflow is written</a>
+          </div>
+          <div class="frame editor" data-files>
+            <div class="tabs" role="tablist" aria-label="The files of a workflow">
+              {
+                FILES.map(({ step }, i) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`tab-${step}`}
+                    aria-controls={`file-${step}`}
+                    aria-selected={i === 0 ? 'true' : 'false'}
+                    tabindex={i === 0 ? 0 : -1}
+                  >
+                    {step}.md
+                  </button>
+                ))
+              }
+            </div>
+            <div class="panels">
+              {
+                FILES.map(({ step, lines, brief, notes }, i) => (
+                  <div role="tabpanel" id={`file-${step}`} aria-labelledby={`tab-${step}`} data-open={i === 0 ? '' : undefined}>
+                    <pre tabindex="0"><code>{'---\n'}{lines.map(([key, value]) => <><b>{key}</b>{`: ${value}\n`}</>)}{`---\n\n${brief}`}</code></pre>
+                    <dl>
+                      {notes.map(([key, says]) => (
+                        <div>
+                          <dt>{key}</dt>
+                          <dd>{says}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="board" data-board>
+        <div class="wrap">
+          <h2>One board for every run</h2>
+          <p class="lede">What waits on you is at the top. Below it, every run in progress, with its step, its time, and its cost.</p>
+          <div class="screen" data-screen>
+            <Image
+              src={board}
+              alt="Nemia’s board with sample data: two runs wait for a person, and seven more are in progress, each drawn as a line of steps"
+              widths={[640, 1200]}
+              sizes="(max-width: 1200px) 94vw, 1120px"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2>Start with the team that builds Nemia</h2>
+          <p class="lede">
+            Nemia comes with sdlc, a team of four and the workflows they follow, from an idea to a merged change. Use it as it is, change
+            it, or write your own.
+          </p>
+          <div class="team" data-glow>
+            {
+              teamOf(root).map(({ name, role, text, hue, turn }) => (
+                <article class="card" style={`--hue:${hue};--turn:${turn}`}>
+                  <span class="face" data-face set:html={face(name)} />
+                  <h3>{name}</h3>
+                  <p class="role">{role}</p>
+                  <p>{text}</p>
+                </article>
+              ))
+            }
+          </div>
+          <a class="more" href="/docs/sdlc/">What the sdlc team does</a>
+        </div>
+      </section>
+
+      <section class="close">
+        <div class="wrap">
+          <h2 data-close>What will you hand over first?</h2>
+          <div class="install" data-install>
+            <code tabindex="0" aria-label="Install command">{INSTALL}</code>
+            <button type="button" data-copy={INSTALL}>Copy</button>
+          </div>
+          <div class="actions">
+            <a class="button main" href="/docs/getting-started/">Get started</a>
+            <a class="button" href="/docs/">Read the docs</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>Nemia, pronounced NEH-mee-ah</span>
+        <nav aria-label="Footer">
+          <a href="/docs/">Docs</a>
+          <a href="/docs/glossary/">Glossary</a>
+          <a href={REPOSITORY}>GitHub</a>
+          <a href={`${REPOSITORY}/releases`}>Releases</a>
+          <a href={`${REPOSITORY}/blob/main/LICENSE`}>MIT license</a>
+        </nav>
+      </div>
+    </footer>
+    <script>
+      import '../landing/page.ts';
+    </script>
+  </body>
+</html>

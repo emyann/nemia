@@ -13,7 +13,7 @@ import { fenceFaults, glossarySections, idsOf, remarkGlossary, tablesIn, typeFau
 import { runningIn, scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
-const PAGE = path.join(ROOT, 'apps', 'docs', 'src', 'content', 'docs', 'glossary.mdx');
+const PAGE = path.join(ROOT, 'apps', 'docs', 'src', 'content', 'docs', 'docs', 'glossary.mdx');
 
 /** A scratch repository holding `files`, by path from its root. */
 const repoWith = (files: Record<string, unknown>) => {

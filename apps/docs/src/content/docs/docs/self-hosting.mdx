@@ -5,7 +5,7 @@ description: From a fresh Linux server to a factory's first run, started from yo
 
 This guide takes a fresh Linux server and gets your factories running on it, step by step. You prepare the machine, put it on a
 private network, install Nemia, open the board, connect the server to GitHub, point your laptop's `nemia` at it, apply a factory, and
-start its first run. [Install](/install/) explains what the installer does, and this page links to it rather than repeating it.
+start its first run. [Install](/docs/install/) explains what the installer does, and this page links to it rather than repeating it.
 
 We first did this on a VPS running Ubuntu 24.04, with 8 vCPUs and 16 GB of memory. The commands below are the ones that worked there.
 Values you need to fill in are in angle brackets: `<server>` is how your laptop reaches the server over SSH, and `<address>` is the
@@ -69,15 +69,15 @@ Install as the Nemia user, over `ssh -t`, because the installer asks its questio
 ssh -t nemia@<address> 'curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --bind <address>'
 ```
 
-`--bind` puts the installer in server mode (like `--serve`). It then asks two questions ([On a server](/install/#on-a-server) explains
+`--bind` puts the installer in server mode (like `--serve`). It then asks two questions ([On a server](/docs/install/#on-a-server) explains
 each), where a laptop install asks none. It asks nothing about a harness: you activate one afterwards
-([Activate a harness](/install/#activate-a-harness)).
+([Activate a harness](/docs/install/#activate-a-harness)).
 
 - **Start at login?** Answer yes. The installer sizes the service to the machine. The 8 vCPU, 16 GB server reported about 15.2 GiB,
   and was sized to 6 concurrent sessions, each limited to 7.6 GiB. The limit is half the machine: a ceiling for one session, not its
   share.
 - **Which address to bind?** `--bind` already gave it the Tailscale address, so it doesn't ask
-  ([Bind it to a private network](/install/#bind-it-to-a-private-network)). Without `--bind`, it lists the machine's private
+  ([Bind it to a private network](/docs/install/#bind-it-to-a-private-network)). Without `--bind`, it lists the machine's private
   addresses by number. A public address, or every interface, is rejected unless you pass `--public`.
 
 Because the store is reachable beyond the machine, every caller needs a personal token. The installer prints none. It creates the
@@ -202,7 +202,7 @@ cat ~/.ssh/id_ed25519.pub
 Then use the repository's SSH URL, `git@github.com:<owner>/<repo>.git`, when you add the factory. The clone's remote is then that URL,
 and git pushes over SSH. The GitHub CLI still opens the pull request, so you still need its sign-in from above.
 
-[A repository by its URL](/install/#a-repository-by-its-url) explains how the daemon clones and maintains a repository given by its
+[A repository by its URL](/docs/install/#a-repository-by-its-url) explains how the daemon clones and maintains a repository given by its
 URL.
 
 ## 6. The laptop
@@ -217,15 +217,15 @@ nemia get runs
 The installer pairs with the server. It shows a short code, which you approve on the server with `nemia pairings approve <code>` or
 on the board's Setup page. A token named after your laptop is then saved, never displayed, in a context that becomes the current one
 (`--token-file` still accepts a token file instead). Run the last command it prints to
-[connect a coding agent](/install/#connect-a-coding-agent) to the server. From then on, the laptop's `nemia` controls the server: reads,
+[connect a coding agent](/docs/install/#connect-a-coding-agent) to the server. From then on, the laptop's `nemia` controls the server: reads,
 runs, the inbox, decisions, and every other command about the store.
-[A client of another machine](/install/#a-client-of-another-machine) explains contexts, and which commands always act on the machine
+[A client of another machine](/docs/install/#a-client-of-another-machine) explains contexts, and which commands always act on the machine
 you type them on.
 
 ## 7. A factory and its first run
 
 From the laptop, apply a factory from a template, using the repository's URL. The laptop's `nemia` sends it to the server, whose
-daemon clones the repository with the credentials from step 5. This example uses the built-in template, [sdlc](/sdlc/), set to check
+daemon clones the repository with the credentials from step 5. This example uses the built-in template, [sdlc](/docs/sdlc/), set to check
 and land its work on GitHub:
 
 ```bash
@@ -239,7 +239,7 @@ On v1.4.0 and earlier, which only create a factory by URL on the server itself, 
 `ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --set github=true --repo <url>'`, the flag those releases used.
 
 With `github=true`, the factory waits on the repository's CI check, named ci unless you set another
-([its settings](/sdlc/#its-settings)). [Before you apply it on GitHub](/sdlc/#before-you-apply-it-on-github) lists what the
+([its settings](/docs/sdlc/#its-settings)). [Before you apply it on GitHub](/docs/sdlc/#before-you-apply-it-on-github) lists what the
 repository needs first: the GitHub CLI signed in on the server, which step 5 did, and a base branch protected to require that CI
 check, so a pull request only merges once it passes.
 
@@ -251,6 +251,6 @@ nemia get runs
 ```
 
 The run works in a worktree of the server's clone. Its first worktree installs the clone's dependencies (about a minute for an npm
-repository), and you install nothing by hand ([A repository by its URL](/install/#a-repository-by-its-url)). Its implement step pushes
+repository), and you install nothing by hand ([A repository by its URL](/docs/install/#a-repository-by-its-url)). Its implement step pushes
 its branch and opens its pull request with the server's GitHub sign-in, and the board shows the run step by step.
-[How a run lives](/how-a-run-lives/) follows it to its end.
+[How a run lives](/docs/how-a-run-lives/) follows it to its end.

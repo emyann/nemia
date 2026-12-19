@@ -2,7 +2,7 @@
  * What the built site must hold, read from the build that `npm run build` writes, so nothing builds the site a second time to
  * assert it: every page of the sidebar is built, no figure prints its style as an attribute, how a run lives draws its sequence,
  * and each code-drawn diagram has one home — the lifecycle the runtime's page, Nemia's machine hers, and the two layers' models the
- * model's page.
+ * model's page. The home page is built too, its sample run at its gate, which a reader with no script answers nothing but reads whole.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
@@ -11,23 +11,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SIDEBAR } from './src/sidebar.ts';
 
-/** The site's pages, in the sidebar's order (`src/sidebar.ts`): each built as its own `index.html`, by its path with no slash around it. */
-export const PAGES = SIDEBAR.flatMap((entry) => entry.items ?? [entry]).map(({ link }) => link.slice(1, -1));
+/**
+ * The site's pages, in the sidebar's order (`src/sidebar.ts`): each built as its own `index.html`, by its path under `/docs/` with no slash
+ * around it.
+ */
+export const PAGES = SIDEBAR.flatMap((entry) => entry.items ?? [entry]).map(({ link }) => link.slice('/docs/'.length, -1));
 
 /** The SVGs of a built page. */
 const svgsOf = (html: string) => html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
 
-/** A page as a person says it: the home page by its path. */
-const said = (page: string) => page || '/';
+/** A page as a person says it: the docs' first page by its path. */
+const said = (page: string) => page || '/docs/';
 
 /**
  * What the site built into `dist` is wrong about, each fault worded with its fix, or nothing: a page not built, a figure whose
  * style is printed as an attribute, a missing sequence, and a code-drawn diagram drawn on other than its one page.
  */
 export const faultsOf = (dist: string) => {
-  const unbuilt = PAGES.filter((page) => !fs.existsSync(path.join(dist, page, 'index.html')));
+  const unbuilt = PAGES.filter((page) => !fs.existsSync(path.join(dist, 'docs', page, 'index.html')));
   if (unbuilt.length > 0) return [`these pages are not built: ${unbuilt.map(said).join(', ')}`];
-  const html = new Map(PAGES.map((page) => [page, fs.readFileSync(path.join(dist, page, 'index.html'), 'utf8')]));
+  const home = path.join(dist, 'index.html');
+  if (!fs.existsSync(home) || !fs.readFileSync(home, 'utf8').includes('data-state="gate"'))
+    return ['the home page is not built with its sample run at its gate: write it in src/pages/index.astro'];
+  const html = new Map(PAGES.map((page) => [page, fs.readFileSync(path.join(dist, 'docs', page, 'index.html'), 'utf8')]));
   const figures = (page: string) => svgsOf(html.get(page) ?? '');
   const homeOf = (word: string, home: string, machine: string) => {
     const drawn = PAGES.filter((page) => figures(page).some((svg) => svg.includes(word)));

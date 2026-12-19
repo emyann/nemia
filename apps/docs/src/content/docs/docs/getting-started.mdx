@@ -17,7 +17,7 @@ curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh |
 Nemia runs on macOS (Apple silicon or Intel), Linux (x64 or arm64), and Windows in a WSL terminal. On a laptop, the installer asks no
 questions. It installs the release, runs Nemia locally, opens the welcome page in your browser, and prints a link to it at
 `http://localhost:8787/welcome`. The link signs that browser in to the board. It works once, within ten minutes. If no browser opens,
-open the link yourself. Later, run `nemia open` to open the board, signed in, at any time. [Install](/install/) explains what the
+open the link yourself. Later, run `nemia open` to open the board, signed in, at any time. [Install](/docs/install/) explains what the
 installer does, its options, and how to install a server.
 
 ## A harness
@@ -28,12 +28,12 @@ its version. Once the harness is signed in (the page tells you how if it isn't),
 through the harness, at a capped cost. Your plan's quota appears once that turn passes.
 
 In a terminal, `nemia doctor fix claude` does the same install. The board's _Setup_ page lists every harness and everything else the
-machine needs ([Activate a harness](/install/#activate-a-harness)). Once both checks pass, _Next_ takes you to the next unfinished
+machine needs ([Activate a harness](/docs/install/#activate-a-harness)). Once both checks pass, _Next_ takes you to the next unfinished
 milestone.
 
 ## A first factory
 
-A factory is where your workflows run, with the agents it hires ([Factories](/factories/)). You can create one in three ways:
+A factory is where your workflows run, with the agents it hires ([Factories](/docs/factories/)). You can create one in three ways:
 
 - **Talk to Nemia** (recommended). Her chat opens beside the page. Tell her what you build, and she creates the factory with you. The
   page moves on once she has created it.
@@ -53,7 +53,7 @@ _Where is the work?_ A factory's runs work in a git repository, called its volum
 - **A folder on this machine.** Type its path, and the page suggests folders as you type. If the folder isn't a git repository yet,
   the page offers `git init`: Nemia turns it into one with a single empty commit, and commits none of your files.
 - **A repository by its URL**, on GitHub, GitLab, or any git host. Nemia clones it with this machine's own git credentials
-  ([A repository by its URL](/install/#a-repository-by-its-url)).
+  ([A repository by its URL](/docs/install/#a-repository-by-its-url)).
 - **A new repository.** Give it a name, and Nemia creates an empty one in its store.
 
 The volume is added as writable. The page then asks you to trust it: no run starts in a folder until a harness trusts it. Click _Not
@@ -75,7 +75,7 @@ back. Once it lands, the hint leads to _You are set_, the last welcome page. It 
 watches your runs for you, land through your git host if the factory's template supports it, and use Nemia from a terminal or a
 coding agent.
 
-[How a run lives](/how-a-run-lives/) follows a run from start to its branch.
+[How a run lives](/docs/how-a-run-lives/) follows a run from start to its branch.
 
 ## From the repository
 

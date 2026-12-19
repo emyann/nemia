@@ -32,7 +32,7 @@ never touched. The Workflow's `resourceVersion` covers every file in the folder,
 the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An
 Agent's spec carries the result schema its `output:` names (`spec.output`, its file and text), written next to it. Resolving a
 conflict in a factory upgrade produces this kind of proposal, for the object that owns the conflicted file (see
-[Factories](/factories/)).
+[Factories](/docs/factories/)).
 
 For each object, Nemia works out whether the change widens access: whether the object it changes would allow a rule it didn't
 before, stop refusing one it refused, or run in a permission mode that reaches further. Removing an object never widens access: what it
@@ -183,7 +183,7 @@ it with every request, and the API reads from it who is asking: that agent, in t
 token whose try has ended, or that Nemia never issued, is rejected. A request with no token is treated as you.
 
 That means any process of yours on the machine is you, and so is a session that drops its token. Nemia's fence and the read-only
-agents of [sdlc](/sdlc/) refuse any command that sets a variable before `nemia`, which is how a session would drop its token. You
+agents of [sdlc](/docs/sdlc/) refuse any command that sets a variable before `nemia`, which is how a session would drop its token. You
 don't have a credential of your own yet.
 
 ## Sources

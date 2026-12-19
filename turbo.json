@@ -155,6 +155,7 @@
         "$TURBO_ROOT$/apps/*/src/**",
         "$TURBO_ROOT$/apps/*/test/**",
         "$TURBO_ROOT$/apps/*/glossary.json",
+        "$TURBO_ROOT$/apps/web/test/approved/pages-runs--every-state.png",
         "$TURBO_ROOT$/apps/web/test/approved/pages-runs--one-waits-on-you.png",
         "$TURBO_ROOT$/apps/web/theme/theme.css",
         "$TURBO_ROOT$/packages/**",
@@ -170,11 +171,14 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/templates/sdlc/agents/*/agent.yaml",
         "$TURBO_ROOT$/packages/*/docs/**",
         "$TURBO_ROOT$/packages/*/glossary.json",
         "$TURBO_ROOT$/packages/*/src/*/glossary.json",
         "$TURBO_ROOT$/apps/*/glossary.json",
+        "$TURBO_ROOT$/apps/web/test/approved/pages-runs--every-state.png",
         "$TURBO_ROOT$/apps/web/test/approved/pages-runs--one-waits-on-you.png",
+        "$TURBO_ROOT$/apps/web/src/styles.css",
         "$TURBO_ROOT$/apps/web/theme/theme.css"
       ]
     },

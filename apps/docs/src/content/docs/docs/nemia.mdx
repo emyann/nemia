@@ -66,7 +66,7 @@ Her instructions also list what she never does: answer a gate on her own judgmen
 repositories, bind herself, or edit a run's record, a journal, or a factory's files by hand. When the system is wrong, she says so
 and proposes a fix.
 
-Before she acts in a factory, she reads its [instruction file](/factories/#its-instruction).
+Before she acts in a factory, she reads its [instruction file](/docs/factories/#its-instruction).
 
 ## The keeper
 
@@ -116,14 +116,14 @@ in `packages/agent-orchestrator/src/nemia/nemia.ts`), and only she uses it. Its 
 When a feed line matches one of them, she is notified and takes a look.
 
 This is the orchestrator's subscription to the store's feed. It is different from A2A's subscription to a session's Task, which the
-board uses to follow a step live (see [A2A](/a2a/#a-subscription)).
+board uses to follow a step live (see [A2A](/docs/a2a/#a-subscription)).
 
 ## Her memory, and your words for her
 
 - **Her memory** is one file per fact, in `~/.agent-workflows/nemia/memory/` (`WF_ROOT`). `nemia memory` reads it. Only she writes it.
 - **Your custom instructions for her** are in `~/.agent-workflows/custom-instructions/nemia.md`. Edit them on her page on the board (the line under her name in the sidebar) or
   with `nemia agents custom nemia`: your language, your time zone, when you want her to answer for you. They are one of her
-  [instruction layers](/agents/#what-an-agent-is-told-five-layers).
+  [instruction layers](/docs/agents/#what-an-agent-is-told-five-layers).
 
 ## Sources
 

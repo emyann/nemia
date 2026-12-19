@@ -25,10 +25,14 @@ const dependedOn = (manifest: Manifest, names: string[]) =>
     .filter((dep) => names.includes(dep))
     .map((dep) => `apps/docs/package.json depends on ${dep}: the docs import no package, they read its docs as text at build`);
 
-/** Each module a piece of code names that is a workspace package, or a relative path out of `apps/docs`, with its file. */
+/**
+ * Each module a piece of code names that is a workspace package, or a relative path out of `apps/docs`, with its file. A picture is no
+ * module: a page shows the board's approved ones by their path, in Markdown and in Astro alike.
+ */
 const reachedFrom = (file: string, text: string, names: string[]) =>
   [...text.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]
     .map((m) => m[1])
+    .filter((spec) => !spec.endsWith('.png'))
     .filter((spec) =>
       spec.startsWith('.')
         ? path.relative(APP, path.resolve(path.dirname(path.join(APP, file)), spec)).startsWith('..')
@@ -57,6 +61,7 @@ test('REFUSED: a dependency on, or an import of, a workspace package', () => {
     "import { mermaid } from './mermaid.ts';",
     "import starlight from '@astrojs/starlight';",
     "import { agentRuntimeLike } from 'agent-runtimes';",
+    "import board from '../../web/test/approved/board.png';",
   ].join('\n');
   assert.deepEqual(reachedFrom('src/x.ts', code, names), [
     'src/x.ts imports agent-runtime: the docs import no package, they read its docs as text at build',

@@ -85,7 +85,7 @@ deny rule for `REPL` is refused.
 To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step
 retried after the line is gone starts a new session or is refused by Claude Code.
 
-Turning it on reaches runs already in flight when the factory's `revisions` is `follow` ([its revisions](/factories/#its-revisions)). A step retried then resumes a session
+Turning it on reaches runs already in flight when the factory's `revisions` is `follow` ([its revisions](/docs/factories/#its-revisions)). A step retried then resumes a session
 that started without Code Mode, and Claude Code keeps that session on the ordinary tools. The try goes on without Code Mode, and its
 log says so in Claude Code's words. The next new session uses Code Mode.
 
@@ -162,7 +162,7 @@ A skill is a folder of instructions and files for one kind of work, with a SKILL
 never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
 factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
 others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see
-`dependencySkills` in [Factories](/factories/)). The first place that has the name wins, with one exception: a name that two volumes
+`dependencySkills` in [Factories](/docs/factories/)). The first place that has the name wins, with one exception: a name that two volumes
 hold is refused, never chosen silently. Write `<name>@<volume>` on the `skills` line to pick one, as `ds-build@web`.
 
 On Claude Code, each step's agent is rendered when the run starts. Its instructions, your custom instructions, and the factory's rules
@@ -287,7 +287,7 @@ An agent's instructions come in five layers, each written by whoever owns it:
    even though a harness presents a folder's files as overriding everything: that framing is the harness's, not Nemia's.
 4. **The factory's rules**: the rules and policies of one factory, given to every agent hired into it, whatever the agent and
    whatever the step. There is one file per factory, kept in your store and never in a repository:
-   `~/.agent-workflows/factories/<name>/RULES.md` (see [Factories](/factories/#its-rules)). Like custom instructions, they only add
+   `~/.agent-workflows/factories/<name>/RULES.md` (see [Factories](/docs/factories/#its-rules)). Like custom instructions, they only add
    text, and they are frozen with every step when the run starts (`StepAgent.factoryRules`). A factory with no rules adds nothing, and
    a step on a remote agent gets none.
 5. **The step's policy**: the step's own text and keys. What this position in this process asks of whoever does its work, such as
@@ -320,7 +320,7 @@ On the board, the run page shows a step's layers separately, as the run froze th
 skills, your custom instructions, the folder's files, the factory's rules if the run froze any, the step's policy and the skills it adds, then the task.
 
 A factory's instruction file, `NEMIA.md`, is not one of these layers. It is written for Nemia, and no step sees it (see
-[Factories](/factories/#its-instruction)).
+[Factories](/docs/factories/#its-instruction)).
 
 ## Sources
 

@@ -9,7 +9,10 @@ import path from 'node:path';
 /** The board's generated theme, from the repository's root. */
 const THEME = 'apps/web/theme/theme.css';
 
-/** The roles the site's stylesheet reads (`src/styles/board.css`), by their name in the board's theme. */
+/** The board's stylesheet, from the repository's root, which writes the colours that carry a meaning beside the theme. */
+const MEANINGS = 'apps/web/src/styles.css';
+
+/** The roles the site's stylesheets read (`src/styles/board.css`, `src/landing/landing.css`), by their name in the board's theme. */
 export const ROLES = [
   '--md-sys-color-background',
   '--md-sys-color-on-secondary-container',
@@ -23,6 +26,18 @@ export const ROLES = [
   '--md-sys-color-surface-container-highest',
   '--md-sys-color-surface-container-low',
   '--md-sys-color-surface-container-lowest',
+] as const;
+
+/** The colours with a meaning the home page reads (`src/landing/landing.css`), by their name in the board's stylesheet. */
+export const HUES = [
+  '--diff-added-mark',
+  '--diff-removed-mark',
+  '--meaning-alive',
+  '--meaning-alive-container',
+  '--meaning-on-alive-container',
+  '--meaning-on-yours',
+  '--meaning-sage',
+  '--meaning-yours',
 ] as const;
 
 /** The block of a stylesheet's system-dark scheme, whose rule opens on this line. */
@@ -41,15 +56,20 @@ const valuesOf = (css: string, role: string) => {
  * @param root The repository's root, where the board's theme is.
  */
 export const boardColours = (root: string) => {
-  const css = fs.readFileSync(path.join(root, THEME), 'utf8');
-  const given = ROLES.map((role) => {
-    const values = valuesOf(css, role);
-    if (!values?.light || !values.dark)
-      throw new Error(
-        `${THEME} gives no ${role} in both schemes: name the role that takes its place in apps/docs/src/theme.ts and src/styles/board.css`,
-        { cause: { role } },
-      );
-    return { role, ...values };
+  const given = [
+    { file: THEME, roles: ROLES },
+    { file: MEANINGS, roles: HUES },
+  ].flatMap(({ file, roles }) => {
+    const css = fs.readFileSync(path.join(root, file), 'utf8');
+    return roles.map((role) => {
+      const values = valuesOf(css, role);
+      if (!values?.light || !values.dark)
+        throw new Error(
+          `${file} gives no ${role} in both schemes: name the one that takes its place in apps/docs/src/theme.ts and the stylesheet that reads it`,
+          { cause: { role } },
+        );
+      return { role, ...values };
+    });
   });
   const block = (scheme: 'light' | 'dark') => given.map((each) => `${each.role}:${each[scheme]}`).join(';');
   return `:root{${block('dark')}}:root[data-theme='light']{${block('light')}}`;

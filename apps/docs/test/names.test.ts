@@ -18,7 +18,7 @@ import { namesOf } from 'test-kit/words';
 
 const APP = path.join(import.meta.dirname, '..');
 const ROOT = path.join(APP, '..', '..');
-const PAGES = path.join(APP, 'src', 'content', 'docs');
+const PAGES = path.join(APP, 'src', 'content', 'docs', 'docs');
 
 /** A name a page may cite: an identifier, a dotted path of them, with `()` after a call. */
 const NAME = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\(\))?$/;
@@ -153,7 +153,7 @@ const tableTexts = (root: string) =>
 
 /** Every text the scan reads, by the name a fault gives it: the pages under the site's content, then the tables' texts under `root`. */
 const scannedTexts = (root: string) => [
-  ...scanned().map((p) => ({ file: path.join('src/content/docs', p), text: fs.readFileSync(path.join(PAGES, p), 'utf8') })),
+  ...scanned().map((p) => ({ file: path.join('src/content/docs/docs', p), text: fs.readFileSync(path.join(PAGES, p), 'utf8') })),
   ...tableTexts(root),
 ];
 

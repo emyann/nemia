@@ -6,10 +6,11 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { INSTALL } from '../src/landing/copy.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-const GETTING_STARTED = fs.readFileSync(path.join(ROOT, 'apps', 'docs', 'src', 'content', 'docs', 'getting-started.mdx'), 'utf8');
+const GETTING_STARTED = fs.readFileSync(path.join(ROOT, 'apps', 'docs', 'src', 'content', 'docs', 'docs', 'getting-started.mdx'), 'utf8');
 
 /** The text between the first bash fence's lines, trimmed, or undefined where there is none. */
 function installOf(text: string) {
@@ -42,6 +43,7 @@ test('the README’s install block is getting-started’s line, and names releas
   const line = installOf(README);
   assert.ok(line);
   assert.equal(line, installOf(GETTING_STARTED));
+  assert.equal(INSTALL, line, 'the home page copies the same line');
   assert.ok(line.includes('releases/latest/download/install.sh'));
 });
 

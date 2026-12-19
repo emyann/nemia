@@ -30,8 +30,8 @@
       "entry": ["src/openapi/print.ts", "bin/*.ts", "test/fixtures/**/*.ts"]
     },
     "apps/docs": {
-      // What Astro loads by name or path (its content config, the zoom every page runs, the stylesheet), and the dev server its tests spawn.
-      "entry": ["src/content.config.mjs", "src/zoom.ts", "src/styles/board.css", "test/dev.ts"]
+      // What Astro loads by name or path (its content config, the zoom every page runs), and the dev server its tests spawn.
+      "entry": ["src/content.config.mjs", "src/zoom.ts", "test/dev.ts"]
     },
     "apps/web": {
       // What the e2e runs by path: its worker, each page (loaded by `pages.ts` from the folder), the story runners and the scripts a

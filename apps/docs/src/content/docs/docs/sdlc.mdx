@@ -5,7 +5,7 @@ description: sdlc is the team that builds Nemia, made generic and built into Nem
 
 sdlc is a factory template that ships with Nemia: the team that builds Nemia, with everything specific to Nemia's repository taken
 out. Apply it to one of your repositories to create a factory that turns an idea into an intent and an intent into a change merged
-into your base branch. Nemia's own [stats-review](/workflows/) workflow, which every factory lists, reads how that work went and proposes what to improve.
+into your base branch. Nemia's own [stats-review](/docs/workflows/) workflow, which every factory lists, reads how that work went and proposes what to improve.
 
 **It owns** five agents, four workflows, the skills their steps use, the scripts their checks run, and the rules given to every agent
 hired into the factory.
@@ -80,7 +80,7 @@ relative to the settings folder, so the fence would block nothing.
 
 To change a setting later without a new version of sdlc, preview the change with `nemia factory upgrade --dry-run`, passing `--to` the version
 the factory is on and a `--set` for each setting. Then run the upgrade command it prints
-([change a setting](/factories/#change-a-setting)).
+([change a setting](/docs/factories/#change-a-setting)).
 
 ## Its labels
 
@@ -120,7 +120,7 @@ nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
 ```
 
 This creates the factory `myapp` on the repository, from sdlc with your settings, and trusts the repository for the harness, as
-[a factory's volumes](/factories/#its-volumes) explains (`--no-trust` skips the trust). The daemon renders the template into the
+[a factory's volumes](/docs/factories/#its-volumes) explains (`--no-trust` skips the trust). The daemon renders the template into the
 factory, and its workflows and agents are yours to change afterwards. You can repeat `--set`, once per setting, and `--volume`
 too, for a factory that works on more than one repository or reads a folder (`:ro`). `nemia factory upgrade --dry-run` and
 `nemia factory upgrade` accept the same name for their template flag.

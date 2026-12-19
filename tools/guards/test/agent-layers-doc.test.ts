@@ -100,7 +100,7 @@ function slice(file: string, from: string, to: RegExp) {
 }
 
 const SKILL = () => slice('packages/agent-orchestrator/skills/create-an-agent/SKILL.md', '## The five layers', /^## /m);
-const PAGE = () => slice('apps/docs/src/content/docs/agents.mdx', '## What an agent is told: five layers', /^## Sources/m);
+const PAGE = () => slice('apps/docs/src/content/docs/docs/agents.mdx', '## What an agent is told: five layers', /^## Sources/m);
 
 /** A fixture's layers, not the code's: three of them headed, at 1, 2 and 4 of four. */
 const PLANTED: Layer[] = [

@@ -24,6 +24,10 @@ its root. A page holds built material only; a term designed and not built sits i
 - **The look is the board's** (`apps/web/DESIGN.md`): `src/theme.ts` reads the colours from `apps/web/theme/theme.css` at build, so no
   colour is written here, and `src/styles/board.css` sets them on Starlight's variables with the board's faces, its cut frame and its
   ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
+- **The home page shows the board by its own approved picture** (`apps/web/test/approved/pages-runs--one-waits-on-you.png`), so it follows
+  the board: a story renamed there fails this build. Its path is an input of `docs#build` and of `pages.yml`, as any new picture's is.
+- **What is read is Barlow at 17 pixels, in lines of about 75 characters** (`--measure`): at 16 its stops fall below the line. A table, a
+  diagram and a block of code keep the whole column.
 - A backticked span with a space in it, or a colon that no digits follow, is read by no check of a page's citations: a command
   (`npm run dev`) or a key with its colon passes unread, so a name the code does not have yet is said in words.
 - **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
@@ -36,7 +40,7 @@ its root. A page holds built material only; a term designed and not built sits i
 ## Publishing
 
 `.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, https://emyann.github.io/nemia/, on each push to main
-that changes what the build reads: this folder, the board's theme, and the packages' docs and glossary tables. A plugin that reads the
+that changes what the build reads: this folder, the board's theme and picture, and the packages' docs and glossary tables. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 
 ## Checks

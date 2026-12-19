@@ -52,6 +52,7 @@
   --label: 'Chakra Petch', var(--__sl-font);
   --sl-line-height: 1.6;
   --sl-content-width: 48rem;
+  --measure: 38rem;
 
   --sl-text-h1: 1.75rem;
   --sl-text-h2: 1.1875rem;
@@ -116,6 +117,26 @@ h1,
 
 :is(h1, h2, h3) code {
   text-transform: none;
+}
+
+/* What is read: Barlow at 17 pixels, where its stops and spaces are drawn evenly, in lines of about 75 characters. A drawing, a table and
+   a block of code keep the whole column. */
+.sl-markdown-content :is(p, ul, ol, blockquote):not(:where(.not-content *, table *)) {
+  max-width: var(--measure);
+  font-size: 1.0625rem;
+}
+
+/* A picture of the board, as wide as the column and cut under its first two lists. */
+.sl-markdown-content .board-top p {
+  max-width: none;
+}
+
+.board-top img {
+  width: 100%;
+  aspect-ratio: 1200 / 945;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--hairline);
 }
 
 /* The labels: what is short, in the squared face and in capitals. */

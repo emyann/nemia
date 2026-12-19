@@ -1,0 +1,70 @@
+# The documentation site (apps/docs), built and published to GitHub Pages: https://emyann.github.io/nemia/.
+#
+# It publishes what main holds and never gates a landing: the build that judges a pull request is ci.yml's. No guard reads this file, so
+# it keeps ci.yml's conventions by hand: a timeout on the job and on each step that reaches the network, GitHub's own actions by major
+# tag, and the node version quoted. The repository's Pages source must be "GitHub Actions" (Settings > Pages).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    # What the build reads: the site, and the text its pages take from the packages (their diagrams, generated documents and glossary
+    # tables), with the dependencies it is built by.
+    paths:
+      - apps/docs/**
+      - apps/*/glossary.json
+      - packages/*/README.md
+      - packages/*/docs/**
+      - packages/**/glossary.json
+      - package-lock.json
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time, and never cut halfway: of the pushes that wait, the newest alone is published.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build the docs site
+    # A dispatch can name any branch; the site is main's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+      - uses: actions/setup-node@v7
+        timeout-minutes: 5
+        with:
+          node-version: '24.16.0'
+      - run: npm ci
+        timeout-minutes: 10
+      - name: Build the site and check what it wrote
+        run: npm run build --workspace docs
+      - uses: actions/upload-pages-artifact@v5
+        timeout-minutes: 5
+        with:
+          path: apps/docs/dist
+
+  deploy:
+    name: publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The deployment alone writes: to Pages, as this workflow, proved by its identity token.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the site
+        id: deployment
+        uses: actions/deploy-pages@v5
+        timeout-minutes: 10

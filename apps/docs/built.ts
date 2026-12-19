@@ -9,26 +9,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { SIDEBAR } from './src/sidebar.ts';
 
-/** The site's pages, in the sidebar's order: each built as its own `index.html`. */
-export const PAGES = [
-  '',
-  'map',
-  'model',
-  'database',
-  'runtime',
-  'a2a',
-  'workflows',
-  'agents',
-  'factories',
-  'proposals',
-  'how-a-run-lives',
-  'nemia',
-  'glossary',
-  'getting-started',
-  'install',
-  'self-hosting',
-];
+/** The site's pages, in the sidebar's order (`src/sidebar.ts`): each built as its own `index.html`, by its path with no slash around it. */
+export const PAGES = SIDEBAR.flatMap((entry) => entry.items ?? [entry]).map(({ link }) => link.slice(1, -1));
 
 /** The SVGs of a built page. */
 const svgsOf = (html: string) => html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];

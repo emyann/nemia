@@ -13,6 +13,7 @@ import {
   type Claims,
   dependencyFolders,
   dueOf,
+  entriesMoved,
   EVERYWHERE,
   jobDueOf,
   LINT_CONFIGS,
@@ -151,6 +152,13 @@ test("on the repository's own claims, a change reaches the jobs that read it and
         ...LEGS.map((leg) => `contracts ${leg}`),
       ],
     },
+    {
+      file: 'apps/docs/src/styles/board.css',
+      due: ['build', 'test docs', 'check'],
+      not: ['test agent-runtime', 'test agent-orchestrator', 'test api', 'e2e', 'e2e-look', 'e2e-stories', 'contracts rest'],
+    },
+    { file: 'apps/docs/CLAUDE.md', due: ['test docs', 'guards'], not: ['test agent-runtime', 'test agent-orchestrator', 'e2e'] },
+    { file: 'apps/api/CLAUDE.md', due: ['test agent-orchestrator'], not: ['test agent-runtime'] },
     { file: 'README.md', due: ['test docs'], not: ['contracts rest', 'e2e', 'check', 'build', 'guards'] },
     {
       file: 'packages/agent-runtime/src/core/domain.ts',
@@ -257,6 +265,30 @@ test("the repository's own guards#test inputs, which turbo caches by, are the on
   ])
     assert.equal(dueOf([file], inputs, folders).due, true, `${file}: the glossary guard reads it`);
   assert.equal(dueOf(['apps/web/public/x.svg'], inputs, folders).due, false);
+});
+
+test("a change of turbo.json reaches the jobs of the workspaces' own entries it changes, and every job by anything else", () => {
+  const workspaces = new Map([
+    ['docs', 'apps/docs'],
+    ['guards', 'tools/guards'],
+  ]);
+  const entry = (...inputs: string[]) => ({ inputs });
+  const turbo = (tasks: Record<string, unknown>, envMode = 'loose') => JSON.stringify({ envMode, tasks });
+  const before = turbo({ build: {}, 'docs#test': entry('a'), 'guards#test': entry('a') });
+  const rows: [string, string, string[] | undefined][] = [
+    ['nothing', before, []],
+    ["a workspace's suite", turbo({ build: {}, 'docs#test': entry('a', 'b'), 'guards#test': entry('a') }), ['test docs']],
+    ['an entry taken off, and the guards', turbo({ build: {}, 'guards#test': entry('b') }), ['test docs', 'guards']],
+    ["a workspace's build", turbo({ build: {}, 'docs#test': entry('a'), 'guards#test': entry('a'), 'docs#build': entry('a') }), ['build']],
+    ['a shared task', turbo({ build: entry('a'), 'docs#test': entry('a'), 'guards#test': entry('a') }), undefined],
+    ['a setting', turbo({ build: {}, 'docs#test': entry('a'), 'guards#test': entry('a') }, 'strict'), undefined],
+    ['an unknown workspace', turbo({ build: {}, 'docs#test': entry('a'), 'guards#test': entry('a'), 'x#test': entry('a') }), undefined],
+    ['a task no job runs', turbo({ build: {}, 'docs#test': entry('a'), 'guards#test': entry('a'), 'docs#dev': entry('a') }), undefined],
+  ];
+  for (const [what, after, jobs] of rows) {
+    const moved = entriesMoved(before, after, workspaces);
+    assert.deepEqual(moved && [...moved].sort(), jobs && [...jobs].sort(), what);
+  }
 });
 
 const A = 'a'.repeat(40);

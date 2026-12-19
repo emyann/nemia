@@ -14,13 +14,15 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `contracts <leg>`, the table in `due.ts` (`WRITTEN`, `LINT_SKIPS`, `LINT_CONFIGS`, `LINT_READS`: every tsconfig and manifest, which the type-aware rules resolve through), which `test/due.test.ts` holds to
   `tools/contracts/legs.ts` and `.oxfmtrc.json`. It fails closed: a path in its `EVERYWHERE` (the lockfile, `turbo.json`, `ci.yml`,
   `due.ts` itself), a path no job claims, an event with no range, a branch's first push and a range git cannot resolve are due for
-  every job. An input of a shape it does not read (`{a,b}`, `?`, `[`, a `**` inside a name) is refused, so a new path a test reads goes
+  every job. A range that changes only workspaces' own `test` and `build` entries of `turbo.json` is due the jobs that run them and no
+  other by it (`entriesMoved`); a shared task or setting there is still due every job. An input of a shape it does not read (`{a,b}`, `?`, `[`, a `**` inside a name) is refused, so a new path a test reads goes
   in its `inputs` in a shape it reads (`**` as a whole segment is read anywhere) — turbo's cache and CI's filter are one list, and
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
-- **A documentation page (`.mdx`) runs neither the runtime's suite nor the orchestrator's**: their scans of every app read code, `.md`
-  and `.json`, so both tasks' `inputs` take `apps/*/src/**/*.mdx` out. A scan of theirs that comes to read a page takes that line off.
+- **A documentation page (`.mdx`) or a stylesheet runs neither the runtime's suite nor the orchestrator's**: their scans of every app
+  read code, `.md` and `.json`, so both tasks' `inputs` take `apps/*/src/**/*.mdx` and `*.css` out, and the one app `CLAUDE.md` the
+  orchestrator's suite reads is the api's. A scan of theirs that comes to read another puts it back.
 - **It reaches the orchestrator only through its three entries** (rule 1, `docs/architecture.md`; `contract.test.ts` holds it, here
   too): `team-words` takes `splitFrontmatter` from `agent-orchestrator/workflow`, and `store-measure` its `Place` type (its test), which is why
   `package.json` declares `agent-orchestrator`. `team-words` reads sdlc's role skills (`packages/templates/sdlc/skills`); sdlc's

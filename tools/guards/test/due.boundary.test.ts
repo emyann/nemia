@@ -196,6 +196,28 @@ test('a push touching the lockfile is due every leg', () => {
   assert.equal(run(root, ['test'], { GITHUB_EVENT_NAME: 'push', BEFORE: first, GITHUB_SHA: after, LEG: 'objects' }).output, 'due=true\n');
 });
 
+test("a range that changes one workspace's entry of turbo.json is due its leg and the guards alone, and a shared task is due every leg", () => {
+  const { root, first } = planted();
+  const guardsTask = { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/workflows/**', '$TURBO_ROOT$/turbo.json'] };
+  const turbo = (tasks: Record<string, unknown>) =>
+    write(root, 'turbo.json', JSON.stringify({ tasks: { 'guards#test': guardsTask, ...tasks } }));
+  turbo({ 'objects#test': { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/docs/**'] } });
+  const own = commit(root, 'packages/objects/x.md');
+  const ranges: Record<string, string>[] = [
+    { GITHUB_EVENT_NAME: 'push', BEFORE: first, GITHUB_SHA: own },
+    { GITHUB_EVENT_NAME: 'pull_request', BASE: first, HEAD_SHA: own },
+  ];
+  for (const range of ranges) {
+    assert.equal(run(root, ['test'], { ...range, LEG: 'objects' }).output, 'due=true\n', 'the workspace whose entry changed');
+    assert.equal(guards(root, range).output, 'due=true\n', 'the guards, which read turbo.json');
+    assert.equal(run(root, ['test'], { ...range, LEG: 'agent-runtime' }).output, 'due=false\n', 'a workspace it does not reach');
+  }
+  turbo({ test: { dependsOn: ['^test'] } });
+  const shared = commit(root, 'packages/objects/y.md');
+  const push = { GITHUB_EVENT_NAME: 'push', BEFORE: own, GITHUB_SHA: shared };
+  assert.equal(run(root, ['test'], { ...push, LEG: 'agent-runtime' }).output, 'due=true\n', 'a shared task');
+});
+
 test('no job, and a key no claim holds, exit 1 and answer nothing', () => {
   const { root, first } = planted();
   const after = commit(root, 'workflows/x.md');

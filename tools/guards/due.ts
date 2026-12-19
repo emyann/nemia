@@ -11,9 +11,12 @@
  * type-checks the whole repository in one pass, so it claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
- * job's claim names, makes every job due. Run as a program from the repository's root, `node tools/guards/due.ts <job>` reads
- * `turbo.json`, the root `package.json`'s `workspaces` and every workspace's manifest, asks git which paths the event's range changed,
- * and appends `due=true` or `due=false` to the file `GITHUB_OUTPUT` names and one line saying which and why to the file
+ * job's claim names, makes every job due. `turbo.json` is one of them, but for a range that changes only workspaces' own `test` and
+ * `build` entries in it: `entriesMoved` names the jobs those entries run, and no other job is due by it.
+ *
+ * Run as a program from the repository's root, `node tools/guards/due.ts <job>` reads `turbo.json`, the root `package.json`'s
+ * `workspaces` and every workspace's manifest, asks git which paths the event's range changed, and appends `due=true` or `due=false`
+ * to the file `GITHUB_OUTPUT` names and one line saying which and why to the file
  * `GITHUB_STEP_SUMMARY` names, which GitHub shows on the run's summary page. It reads, as the gitleaks job of `ci.yml` does:
  *
  * - its first argument, the job, and `LEG`, the leg of a matrix job, when set: the key is `<job> <leg>`;
@@ -61,6 +64,9 @@ export const EVERYWHERE: readonly string[] = [
   '.github/workflows/ci.yml',
   'tools/guards/due.ts',
 ];
+
+/** Turbo's graph, which every job runs on but where a range changes only workspaces' own entries in it (`entriesMoved`). */
+const TURBO = 'turbo.json';
 
 /** The extensions `npm run check` reads none of: oxlint lints none of them, and `.oxfmtrc.json`'s `ignorePatterns` skips each. */
 export const LINT_SKIPS: readonly string[] = ['md', 'json', 'jsonc', 'yaml', 'yml', 'html'];
@@ -284,13 +290,42 @@ const TURBO_JOBS: readonly { job: 'test' | 'build'; task: string; scripts: reado
   { job: 'build', task: 'build', scripts: ['build'] },
 ];
 
+/** The key of the job that runs `job`'s task for the workspace `name`, whose folder is `folder`. */
+const turboKey = (job: 'test' | 'build', name: string, folder: string) => {
+  if (job !== 'test') return job;
+  return folder === GUARDS ? 'guards' : `test ${name}`;
+};
+
+/**
+ * The jobs a change of `turbo.json` reaches, where all it changes is workspaces' own entries (`docs#test`, `docs#build`): the jobs that run
+ * those tasks. Undefined where it changes anything else, a task every workspace shares, a setting beside `tasks`, an entry of a workspace
+ * `workspaces` does not hold or of a task no job runs, which every job is due.
+ *
+ * @param before `turbo.json`'s text at the range's base.
+ * @param after its text at the range's head.
+ * @param workspaces each workspace's folder, by its name.
+ */
+export const entriesMoved = (before: string, after: string, workspaces: ReadonlyMap<string, string>) => {
+  type Turbo = { tasks?: Record<string, unknown> } & Record<string, unknown>;
+  const [old, now] = [before, after].map((text) => JSON.parse(text) as Turbo);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (!same({ ...old, tasks: undefined }, { ...now, tasks: undefined })) return undefined;
+  const names = new Set([...Object.keys(old.tasks ?? {}), ...Object.keys(now.tasks ?? {})]);
+  const moved = new Set<string>();
+  for (const name of names) {
+    if (same(old.tasks?.[name], now.tasks?.[name])) continue;
+    const [workspace, task] = name.split('#');
+    const folder = workspaces.get(workspace);
+    const run = TURBO_JOBS.find((each) => each.task === task);
+    if (folder === undefined || run === undefined) return undefined;
+    moved.add(turboKey(run.job, workspace, folder));
+  }
+  return moved;
+};
+
 /** The claims of the jobs that run a turbo task, each beside its key, read off `turbo.json` and each workspace's scripts. */
 const turboClaims = (root: string, workspaces: Map<string, string>) => {
   const tasks = readJson<{ tasks?: Record<string, { inputs?: string[] }> }>(path.join(root, 'turbo.json')).tasks ?? {};
-  const keyOf = (job: string, name: string, folder: string) => {
-    if (job !== 'test') return job;
-    return folder === GUARDS ? 'guards' : `test ${name}`;
-  };
   return [...workspaces]
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([name, folder]) => {
@@ -298,7 +333,7 @@ const turboClaims = (root: string, workspaces: Map<string, string>) => {
       return TURBO_JOBS.filter((each) => each.scripts.every((script) => scripts[script] !== undefined)).map(
         ({ job, task }) =>
           [
-            keyOf(job, name, folder),
+            turboKey(job, name, folder),
             {
               inputs: tasks[`${name}#${task}`]?.inputs ?? tasks[task]?.inputs ?? ['$TURBO_DEFAULT$'],
               folder,
@@ -358,6 +393,18 @@ export const rangeOf = (env: NodeJS.ProcessEnv) => {
   return { none: `the event ${JSON.stringify(event)}, which names no range` };
 };
 
+/** The jobs the range's change of `turbo.json` reaches, as `entriesMoved` says; undefined where git or the file cannot be read. */
+const turboMoved = (root: string, range: string) => {
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const [base, head] = range.split(/\.{2,3}/);
+  try {
+    const from = range.includes('...') ? git('merge-base', base, head).trim() : base;
+    return entriesMoved(git('show', `${from}:${TURBO}`), git('show', `${head}:${TURBO}`), workspacesOf(root));
+  } catch {
+    return undefined;
+  }
+};
+
 /** The answer for `key` in the repository at `root` under `env`: what git says changed, read against every key's claims. */
 const decide = (root: string, env: NodeJS.ProcessEnv, key: string) => {
   const claims = claimsOf(root);
@@ -373,11 +420,12 @@ const decide = (root: string, env: NodeJS.ProcessEnv, key: string) => {
       why: `git could not resolve ${range.range} in this checkout (a force-push, or a shallow clone): running every job`,
     };
   }
-  return jobDueOf(
-    key,
-    out.split('\n').filter((line) => line !== ''),
-    claims,
-  );
+  const changed = out.split('\n').filter((line) => line !== '');
+  const moved = changed.includes(TURBO) ? turboMoved(root, range.range) : undefined;
+  if (moved === undefined) return jobDueOf(key, changed, claims);
+  if (moved.has(key)) return { due: true, why: `${TURBO} changes the entry of a task ${key} runs` };
+  const everywhere = EVERYWHERE.filter((file) => file !== TURBO);
+  return jobDueOf(key, changed, claims, everywhere);
 };
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

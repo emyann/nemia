@@ -19,6 +19,8 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
+- **A documentation page (`.mdx`) runs neither the runtime's suite nor the orchestrator's**: their scans of every app read code, `.md`
+  and `.json`, so both tasks' `inputs` take `apps/*/src/**/*.mdx` out. A scan of theirs that comes to read a page takes that line off.
 - **It reaches the orchestrator only through its three entries** (rule 1, `docs/architecture.md`; `contract.test.ts` holds it, here
   too): `team-words` takes `splitFrontmatter` from `agent-orchestrator/workflow`, and `store-measure` its `Place` type (its test), which is why
   `package.json` declares `agent-orchestrator`. `team-words` reads sdlc's role skills (`packages/templates/sdlc/skills`); sdlc's

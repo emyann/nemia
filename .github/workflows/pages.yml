@@ -9,10 +9,11 @@ on:
   push:
     branches: [main]
     # What the build reads: the site, and the text its pages take from the packages (their diagrams, generated documents and glossary
-    # tables), with the dependencies it is built by.
+    # tables) and the board's theme, with the dependencies it is built by.
     paths:
       - apps/docs/**
       - apps/*/glossary.json
+      - apps/web/theme/theme.css
       - packages/*/README.md
       - packages/*/docs/**
       - packages/**/glossary.json

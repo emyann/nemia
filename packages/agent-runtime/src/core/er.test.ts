@@ -1,5 +1,5 @@
 /**
- * `erDiagram`: one block per entity in order, then each relation in entity and field order, every line one beautiful-mermaid reads.
+ * `erDiagram`: one block per entity in order, then each relation in entity and field order, every line one Mermaid reads.
  * One fixture model, a row per rule.
  */
 import { describe, test } from 'vitest';

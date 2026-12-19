@@ -1,0 +1,250 @@
+/*
+ * The board's look on Starlight (apps/web/DESIGN.md): a graphite ground under scan lines, ink for what is read and selected, yellow for
+ * the one thing that is yours to do, square corners and the cut one, and the board's four faces. The colours are the board's own roles,
+ * given each page by `src/theme.ts`; this file holds no colour of its own. The faces are served from the site itself.
+ */
+@import '@fontsource/michroma/400.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/400-italic.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+
+:root,
+:root[data-theme='light'] {
+  --ink: var(--md-sys-color-on-surface);
+  --ink-quiet: var(--md-sys-color-on-surface-variant);
+  --hairline: var(--md-sys-color-outline-variant);
+
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--ink);
+  --sl-color-gray-3: var(--ink-quiet);
+  --sl-color-gray-4: var(--md-sys-color-outline);
+  --sl-color-gray-5: var(--hairline);
+  --sl-color-gray-6: var(--md-sys-color-surface-container-highest);
+  --sl-color-gray-7: var(--md-sys-color-surface-container-low);
+  --sl-color-black: var(--md-sys-color-background);
+
+  /* Selection, links and focus are ink on the board, never a hue. */
+  --sl-color-accent-low: var(--md-sys-color-secondary-container);
+  --sl-color-accent: var(--md-sys-color-secondary);
+  --sl-color-accent-high: var(--ink);
+  --sl-color-text: var(--ink);
+  --sl-color-text-accent: var(--ink);
+  --sl-color-text-invert: var(--md-sys-color-on-secondary-container);
+
+  --sl-color-bg: var(--md-sys-color-background);
+  --sl-color-bg-nav: var(--md-sys-color-surface-container-lowest);
+  --sl-color-bg-sidebar: var(--md-sys-color-surface-container-lowest);
+  --sl-color-bg-inline-code: var(--md-sys-color-surface-container-high);
+  --sl-color-bg-accent: var(--md-sys-color-secondary-container);
+  --sl-color-hairline-light: var(--hairline);
+  --sl-color-hairline: var(--hairline);
+  --sl-color-hairline-shade: var(--hairline);
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+
+  --sl-font: 'Barlow';
+  --sl-font-mono: 'JetBrains Mono';
+  --lettering: 'Michroma', var(--__sl-font);
+  --label: 'Chakra Petch', var(--__sl-font);
+  --sl-line-height: 1.6;
+  --sl-content-width: 48rem;
+
+  --sl-text-h1: 1.75rem;
+  --sl-text-h2: 1.1875rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+  --sl-text-h5: 1rem;
+
+  /* A box whose top right and bottom left corners are cut, as the board's frames are, and the same one pixel inside it. */
+  --cut: 16px;
+  --cut-shape: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  --cut-ground: polygon(
+    1px 1px,
+    calc(100% - var(--cut) - 0.41px) 1px,
+    calc(100% - 1px) calc(var(--cut) + 0.41px),
+    calc(100% - 1px) calc(100% - 1px),
+    calc(var(--cut) + 0.41px) calc(100% - 1px),
+    1px calc(100% - var(--cut) - 0.41px)
+  );
+}
+
+/* The board's ground: a glow from the top left corner, and a faint line every four pixels. */
+body {
+  background-image:
+    radial-gradient(900px 420px at 0% 0%, color-mix(in srgb, var(--ink) 7%, transparent), transparent 70%),
+    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ink) 4%, transparent) 0 1px, transparent 1px 4px);
+}
+
+:focus-visible {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+/* The lettering: a page's name, a section's, and the site's. */
+.site-title span,
+h1,
+.sl-markdown-content h2 {
+  font-family: var(--lettering);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.site-title {
+  font-size: 1.125rem;
+  gap: 0.625rem;
+}
+
+.site-title img {
+  height: 1.625rem;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  font-weight: 400;
+}
+
+/* A section opens on a hairline across the page, under its name. */
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 2.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+:is(h1, h2, h3) code {
+  text-transform: none;
+}
+
+/* The labels: what is short, in the squared face and in capitals. */
+.sidebar-content .large,
+.right-sidebar h2,
+.sl-markdown-content th,
+.pagination-links span:not(.link-title),
+starlight-theme-select select {
+  font-family: var(--label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sidebar-content .large,
+.right-sidebar h2 {
+  font-size: var(--sl-text-xs);
+  color: var(--ink-quiet);
+}
+
+.sl-markdown-content th {
+  font-size: var(--sl-text-2xs);
+  color: var(--ink-quiet);
+}
+
+/* The page that is open: a neutral fill under plain ink, with the cut of a tag. */
+.sidebar-content a {
+  border-radius: 0;
+  font-size: 0.9375rem;
+}
+
+.sidebar-content a:hover {
+  background-color: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:is(:hover, :focus) {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+
+/* What is typed into or pressed to go on is square. */
+site-search button[data-open-modal],
+site-search kbd,
+mobile-starlight-toc .toggle,
+.sl-menu-button,
+.pagination-links a,
+dialog,
+.sl-markdown-content code {
+  border-radius: 0;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-color: var(--md-sys-color-outline);
+  text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:hover:not(:where(.not-content *)) {
+  text-decoration-color: currentColor;
+}
+
+/* What is typed is shown as typed: the mono face joins `|-` and `--` into one sign otherwise. */
+:is(code, pre, kbd) {
+  font-variant-ligatures: none;
+}
+
+/* A block of code is a well, sunk in the page. */
+.expressive-code .frame {
+  box-shadow: none;
+}
+
+/* A drawing, in the board's cut frame: a hairline all around, its cuts too, over the frame's ground. */
+figure.diagram {
+  --pele-bg: var(--md-sys-color-surface-container-low);
+  --pele-fg: var(--ink);
+  --pele-muted: var(--ink-quiet);
+  --pele-line: var(--md-sys-color-outline);
+  --pele-surface: var(--md-sys-color-surface-container-high);
+  --pele-surface-alt: var(--md-sys-color-surface-container-highest);
+  --pele-border: var(--md-sys-color-outline);
+  --pele-accent: var(--ink);
+  --pele-font: var(--__sl-font);
+  --pele-font-mono: var(--__sl-font-mono);
+  --pele-radius: 0px;
+
+  position: relative;
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  background-color: var(--hairline);
+  clip-path: var(--cut-shape);
+}
+
+figure.diagram::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--md-sys-color-surface-container-low);
+  clip-path: var(--cut-ground);
+}
+
+figure.diagram .drawing {
+  position: relative;
+}
+
+figure.diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+
+/* A drawing that is zoomed is never taller than the window: it is seen whole, then zoomed into. */
+figure.diagram [data-zoom] svg {
+  max-height: 75vh;
+}
+
+/* Two diagrams beside each other, as wide as the column lets each be at 22rem, else one above the other. */
+.side-by-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.side-by-side > figure.diagram {
+  min-width: 0;
+  margin: 0;
+}
+
+/* A page that sets two models side by side takes the whole width beside the sidebar. */
+:root:has(.side-by-side) {
+  --sl-content-width: 100%;
+}

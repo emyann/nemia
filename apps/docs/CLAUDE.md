@@ -17,9 +17,13 @@ its root. A page holds built material only; a term designed and not built sits i
   into that fence, in the map's order; a table the fence omits, an id with no table, or an id two tables give fails the build, and
   `test/glossary.test.ts` refuses a term's type its workspace does not export. `test/names.test.ts` reads the tables' texts as it reads
   a page.
-- A line beautiful-mermaid would read as nothing fails the build, naming it (`unreadLines`), but the flowchart parser makes a stray word
-  a node, so that guard catches a broken edge, not every slip: read the picture. A sequence and an entity-relation diagram are judged
-  by their SVGs, drawn with the line and without it; 1.1.3 reads no `}o` cardinality, so a relation written with one is named.
+- **Every diagram is Mermaid drawn by Pele** (`pele`, `src/mermaid.ts`), at build: a line it cannot read fails the build, naming the line.
+  A state machine is drawn with one arrow from a state to another, its transitions' labels stacked (`bundled`). One far wider than the
+  column (`data-zoom`) is drawn whole and zoomed by the reader (`src/zoom.ts`). A long row of a flowchart is unreadable in the column:
+  write it `TD`. Every diagram a package's docs hold is read by Pele in `test/mermaid.test.ts`, drawn on a page or not.
+- **The look is the board's** (`apps/web/DESIGN.md`): `src/theme.ts` reads the colours from `apps/web/theme/theme.css` at build, so no
+  colour is written here, and `src/styles/board.css` sets them on Starlight's variables with the board's faces, its cut frame and its
+  ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
 - A backticked span with a space in it, or a colon that no digits follow, is read by no check of a page's citations: a command
   (`npm run dev`) or a key with its colon passes unread, so a name the code does not have yet is said in words.
 - **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
@@ -32,8 +36,8 @@ its root. A page holds built material only; a term designed and not built sits i
 ## Publishing
 
 `.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, https://emyann.github.io/nemia/, on each push to main
-that changes what the build reads: this folder, and the packages' docs and glossary tables. A plugin that reads the repository
-somewhere new adds that path to the workflow's `paths`.
+that changes what the build reads: this folder, the board's theme, and the packages' docs and glossary tables. A plugin that reads the
+repository somewhere new adds that path to the workflow's `paths`.
 
 ## Checks
 

@@ -3,7 +3,7 @@
  * runtime keeps a copy of the same contract (`agent-runtime/src/core/er.ts`), since this layer may not import it outside its client;
  * the two print a model alike, line for line.
  *
- * It prints only the two line forms beautiful-mermaid reads (`node_modules/beautiful-mermaid/src/er/parser.ts`): an attribute,
+ * It prints two of Mermaid's line forms, which Pele draws on the docs: an attribute,
  * `type name [PK|FK] ["comment"]`, and a relation, `A <card>--<card> B : label`.
  */
 import { SchemaAST, type Schema } from 'effect';
@@ -125,7 +125,7 @@ const drawEntity = (model: ErModel, entity: Schema.Top) => {
  * The model's `erDiagram`: a block per entity, in the order given, then every relation, in entity then field order; two-space
  * indents, joined by `\n`, no trailing newline. A field holding an entity draws a relation and no attribute (one, zero or one, or
  * many under an array or a record); one holding an id is the entity's PK, or an FK, drawn from the entity the id names, or from
- * a node named by the id itself when it is another layer's, to the holder (`Owner ||--o{ Holder`: beautiful-mermaid reads no `}o`);
+ * a node named by the id itself when it is another layer's, to the holder (`Owner ||--o{ Holder`);
  * an array or a record of ids is an FK drawn the same way.
  * @param model The layer's model: its entities in the order drawn, and the entity each id names.
  */

@@ -1,5 +1,5 @@
 /**
- * The docs draw a state machine from its own markers and a hand-drawn flowchart as written, and a diagram that would draw short, a
+ * The docs draw a state machine from its own markers and a hand-drawn flowchart as written, and a diagram Pele cannot read, a
  * name no doc holds, a name two docs hold, or a state diagram drawn by hand fails the page, naming it.
  */
 import { test } from 'vitest';
@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Code, Html, Root } from 'mdast';
-import { diagramFrom, diagramIn, remarkMermaid, unreadLines } from '../src/mermaid.ts';
+import { parse } from 'pele';
+import { bundled, diagramFrom, diagramIn, remarkMermaid } from '../src/mermaid.ts';
 import { scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -34,6 +35,14 @@ const drawnPage = (root: string, meta: string | null, body: string) => {
   const quote = tree.children[0];
   assert.ok(quote.type === 'blockquote');
   return quote.children[0];
+};
+
+/** The markdown under a package's `docs/`, by path from `packages/`. */
+const docsOf = (pkg: string) => {
+  const docs = path.join(ROOT, 'packages', pkg, 'docs');
+  return fs.existsSync(docs)
+    ? (fs.readdirSync(docs, { recursive: true }) as string[]).filter((f) => f.endsWith('.md')).map((f) => path.join(pkg, 'docs', f))
+    : [];
 };
 
 /** The message `fn` throws. */
@@ -71,10 +80,8 @@ test('REFUSED: a broken fence, an unknown diagram, a diagram in two docs and a s
     'the diagram twice is held in packages/a/README.md and packages/b/docs/deep/notes.md: give it one home',
   );
   const page = 'apps/docs/src/content/docs/page.mdx';
-  assert.equal(
-    thrown(() => drawnPage(root, null, 'flowchart LR\n  a --> b\n  a --> ')),
-    `${page}: a mermaid fence does not draw: these lines are read as nothing, and left out: a -->`,
-  );
+  const broken = thrown(() => drawnPage(root, null, 'flowchart LR\n  a --> b\n  a --> '));
+  assert.ok(broken.startsWith(`${page}: a mermaid fence does not draw: `) && broken.includes('line 3'), broken);
   assert.match(
     thrown(() => drawnPage(root, 'diagram=no-such-machine', '')),
     /^apps\/docs\/src\/content\/docs\/page\.mdx: the diagram no-such-machine does not draw: no package doc holds the diagram no-such-machine /,
@@ -91,42 +98,35 @@ test('REFUSED: a broken fence, an unknown diagram, a diagram in two docs and a s
   );
 });
 
-test('unreadLines finds each line the renderer drops, in a flowchart, a state diagram and a sequence', () => {
-  assert.deepEqual(unreadLines('flowchart LR\n  a --> b\n  b -->\n  end'), ['b -->', 'end']);
-  assert.deepEqual(unreadLines('stateDiagram-v2\n  a --> b: GO / start\n  a -->> b'), ['a -->> b']);
-  assert.deepEqual(unreadLines('sequenceDiagram\n  A->>B: hello\n  A=>B what'), ['A=>B what']);
-  assert.deepEqual(unreadLines('flowchart TD\n  %% a note\n\n  a[A card] --> b(A run)\n  b --> c'), []);
+test('a state diagram has one arrow from a state to another, its labels stacked, and any other diagram is as written', () => {
+  assert.equal(
+    bundled('stateDiagram-v2\n  [*] --> a\n  a --> b: GO\n  b --> a\n  a --> b: RUN [ready]\n  a --> a: WAIT'),
+    'stateDiagram-v2\n  [*] --> a\n  a --> b: GO<br/>RUN [ready]\n  b --> a\n  a --> a: WAIT',
+  );
+  const flow = 'flowchart LR\n  a --> b\n  a --> b';
+  assert.equal(bundled(flow), flow);
 });
 
-test('unreadLines finds the line an entity-relation diagram drops, a }o among them, and none in a whole one', () => {
-  const model = [
-    'erDiagram',
-    '  Task {',
-    '    TaskId id PK',
-    '    number restarts "optional"',
-    '  }',
-    '  Attempt {',
-    '    AttemptNumber n',
-    '  }',
-    '  Session {',
-    '    string harness',
-    '  }',
-    '  Try {',
-    '    TaskId taskId FK',
-    '  }',
-    '  Task ||--o{ Attempt : attempts',
-    '  Task ||--|| Session : session',
-    '  Task |o--o| Session : held',
-    '  TaskId ||--o{ Try : taskId',
-  ].join('\n');
-  assert.deepEqual(unreadLines(model), []);
-  assert.deepEqual(unreadLines(`${model}\n  Try }o--|| TaskId : taskId`), ['Try }o--|| TaskId : taskId'], 'the renderer reads no }o');
+test('every diagram the packages’ docs hold is one Pele reads, on a page or not', () => {
+  const held = fs
+    .readdirSync(path.join(ROOT, 'packages'))
+    .flatMap((pkg) => [path.join(pkg, 'README.md'), ...docsOf(pkg)])
+    .filter((file) => fs.existsSync(path.join(ROOT, 'packages', file)))
+    .flatMap((file) => {
+      const text = fs.readFileSync(path.join(ROOT, 'packages', file), 'utf8');
+      return [...text.matchAll(/^<!-- diagram:([\w-]+):begin/gm)].map((m) => ({ name: m[1], source: diagramIn(text, m[1]) ?? '' }));
+    });
+  assert.ok(held.length > 5, 'the docs hold diagrams');
+  for (const { name, source } of held) assert.doesNotThrow(() => parse(source), name);
 });
 
 test('a hand-drawn flowchart and both code-drawn diagrams render, each into an SVG holding its own words', () => {
   const flow = drawnPage(ROOT, null, 'flowchart LR\n  card[A card] --> landing[A landing]') as Html;
   assert.equal(flow.type, 'html');
-  assert.match(flow.value, /^<figure class="diagram" style="--drawn-width: [\d.]+px"><svg[\s\S]*A landing[\s\S]*<\/svg><\/figure>$/);
+  assert.match(
+    flow.value,
+    /^<figure class="diagram not-content"><div class="drawing"><svg[\s\S]*A landing[\s\S]*<\/svg><\/div><\/figure>$/,
+  );
   for (const [name, state] of [
     ['lifecycle', 'input-required'],
     ['nemia', 'untrusted'],
@@ -150,33 +150,32 @@ test('REFUSED: a drawn figure keeps no style of its own, which a page would prin
   }
 });
 
-test('every colour a drawn figure reads is defined by the site’s stylesheet', () => {
-  const css = fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'styles', 'accent.css'), 'utf8');
+test('every colour and face a drawing reads is one the site’s stylesheet gives', () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'styles', 'board.css'), 'utf8');
   const read = new Set(
     [
       drawnPage(ROOT, null, 'flowchart LR\n  a[A] --> b{B}'),
+      drawnPage(ROOT, null, 'sequenceDiagram\n  A->>B: hello'),
       drawnPage(ROOT, 'diagram=lifecycle', ''),
-      drawnPage(ROOT, 'diagram=nemia', ''),
-    ].flatMap((node) => [...(node as Html).value.matchAll(/var\((--_[\w-]+)/g)].map((m) => m[1])),
+      drawnPage(ROOT, 'diagram=runtime-model', ''),
+    ].flatMap((node) => [...(node as Html).value.matchAll(/var\((--pele-[\w-]+)/g)].map((m) => m[1])),
   );
-  assert.ok(read.size > 0, 'the figures read derived colours');
-  for (const name of read) assert.match(css, new RegExp(`${name}:`), `${name} is defined`);
+  assert.ok(read.size > 0, 'the drawings read variables');
+  for (const name of read) assert.match(css, new RegExp(`${name}:`), `${name} is given`);
 });
 
-test('a figure carries the width its diagram is drawn at, which the site never scales below three quarters', () => {
-  const drawn = drawnPage(ROOT, 'diagram=lifecycle', '') as Html;
-  const width = /<svg[^>]*\swidth="([\d.]+)"/.exec(drawn.value)?.[1];
-  assert.ok(width, 'the SVG says its width');
-  assert.match(drawn.value, new RegExp(`^<figure class="diagram" style="--drawn-width: ${width}px">`));
-  const css = fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'styles', 'accent.css'), 'utf8');
-  assert.match(css, /min-width:\s*calc\(var\(--drawn-width\) \* 0\.75\)/);
+test('a diagram far wider than the column takes the zoom, and one that fits does not', () => {
+  assert.match((drawnPage(ROOT, 'diagram=lifecycle', '') as Html).value, /<div class="drawing" data-zoom>/);
+  assert.doesNotMatch((drawnPage(ROOT, null, 'flowchart LR\n  card[A card] --> landing[A landing]') as Html).value, /data-zoom/);
 });
 
-test('a figure wider than the column at three quarters says to scroll it, and one that fits says nothing', () => {
-  for (const name of ['lifecycle', 'nemia']) {
-    const drawn = drawnPage(ROOT, `diagram=${name}`, '') as Html;
-    assert.match(drawn.value, /^<figure[^>]*><figcaption>[^<]*scroll it sideways[^<]*<\/figcaption><svg/, `${name} says to scroll`);
-  }
-  const small = drawnPage(ROOT, null, 'flowchart LR\n  card[A card] --> landing[A landing]') as Html;
-  assert.doesNotMatch(small.value, /<figcaption>/);
+test('two diagrams of a page share no id', () => {
+  const fence = { type: 'code', lang: 'mermaid', value: 'flowchart LR\n  a --> b' } as const;
+  const tree: Root = { type: 'root', children: [{ ...fence }, { ...fence }] };
+  remarkMermaid({ root: ROOT })(tree, {});
+  const ids = tree.children.map((node) => new Set([...(node as Html).value.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+  assert.deepEqual(
+    [...ids[0]].filter((id) => ids[1].has(id)),
+    [],
+  );
 });

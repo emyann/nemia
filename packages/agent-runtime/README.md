@@ -2271,7 +2271,7 @@ of pure code sits beside it.
 | `src/core/memory.ts` | a memory limit read off its Kubernetes quantity (`memoryBytesOf`), the words for one it cannot read (`memoryQuantityRefusal`), and the bytes of a whole amount of a unit (`quantityBytes`, proved by `contracts/memory.contract.ts`) |
 | `src/core/model.ts` | the runtime's model as Effect Schemas, a declaration nothing reads through yet (`docs/model.md`): its ids (`TaskId`, by `taskIdRefusal`; `AttemptNumber`; the harness's `SessionId`), its entities, the task's invariant (its attempts number from 1 with no gap) and its diagram (`runtimeModelDiagram`) |
 | `src/core/brand.ts` | an id of the model in its two forms, from Effect's `Brand` (`brandedId`, `brandedCount`, `foreignId`): checked on create, nominal on read |
-| `src/core/er.ts` | a model's entity-relation diagram, drawn from its schemas (`erDiagram`): a block per entity, then each relation, as beautiful-mermaid reads them — pure |
+| `src/core/er.ts` | a model's entity-relation diagram, drawn from its schemas (`erDiagram`): a block per entity, then each relation, as Mermaid reads them — pure |
 | `src/core/own.ts` | a dictionary read that names its miss (`own`): the value a record holds under a key as its own, or `undefined`, a prototype's key included — pure |
 | `src/core/text.ts` | the text before a separator, or the whole of it (`firstPiece`): `split(separator)[0]`, typed as the string it always is — pure |
 | `src/core/due.ts` | how long until the engine's next move by its own clock, pure (`dueIn`, proved by `contracts/due.contract.ts`): each duration `observe` judges (a deadline, the grace window, a respawn's gap, a restart's backoff) as a clock, and the soonest that counts, which a pass reports as `TickReport.dueInMs` |

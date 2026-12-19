@@ -1,36 +1,55 @@
 /**
- * Mermaid on the docs' pages, drawn at build by beautiful-mermaid into an SVG that takes Starlight's colours. A fence
- * `mermaid diagram=<name>` holds nothing: its diagram is the code's own, a state machine or a layer's model as an entity-relation
- * diagram, read from between its `diagram:<name>` markers in the packages' docs, never copied. Any other `mermaid` fence is a
- * flowchart or a sequence drawn on the page. A diagram the renderer would draw short, a line of it read as nothing, fails the page's
- * build, naming the line.
+ * Mermaid on the docs' pages, drawn at build by Pele into an SVG that takes the site's colours and faces (`--pele-*`,
+ * `src/styles/board.css`). A fence `mermaid diagram=<name>` holds nothing: its diagram is the code's own, a state machine or a layer's
+ * model as an entity-relation diagram, read from between its `diagram:<name>` markers in the packages' docs, never copied. Any other
+ * `mermaid` fence is a flowchart or a sequence drawn on the page. A diagram Pele cannot read fails the page's build, naming its line.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseMermaid, renderMermaidSVG } from 'beautiful-mermaid';
 import type { Code, Html, Parent, Root } from 'mdast';
+import { render, type RenderOptions } from 'pele';
 
 /** The headers a diagram drawn on a page opens with: a flowchart or a sequence. A state diagram is its machine's, never drawn by hand. */
 const DRAWN = /^(?:(?:graph|flowchart)\s+(?:TD|TB|LR|BT|RL)|sequenceDiagram)$/;
 
-/** The colours a diagram takes: Starlight's own variables, so one SVG follows the light and the dark theme. */
-const COLOURS = { bg: 'var(--sl-color-bg)', fg: 'var(--sl-color-white)', accent: 'var(--sl-color-accent)', transparent: true };
-
-/** The widest a page's column is, in pixels: Starlight's `--sl-content-width`, 45rem. */
+/** The widest a page's column is, in pixels: the site's `--sl-content-width`, 48rem, less a frame's padding. */
 const COLUMN = 720;
 
-/** The caption of a figure that is wider than the column even at three quarters, above it, since its first screen shows only part of it. */
-const SCROLL = '<figcaption>The diagram is wider than the page: scroll it sideways.</figcaption>';
+/** How a diagram is laid out: within the column, a sequence's messages wrapped and its actors named once, at its head. */
+const LAYOUT: RenderOptions = { maxWidth: COLUMN, config: { sequence: { wrap: true, mirrorActors: false } } };
+
+/** How much wider than the column a diagram is when its words are too small to read once it is drawn whole: it takes the zoom then. */
+const ZOOMED = 1.25;
+
+/** One transition of a state diagram: its two states, and its label where it has one. */
+const TRANSITION = /^\s*(\S+) --> (\S+?)(?:: (.+))?$/;
 
 /**
- * A drawn SVG in a figure, without the style element the renderer gives it: a page prints its CSS as an attribute, and it fetches a
- * font. The colours it derives are the site stylesheet's (`src/styles/accent.css`), and the figure carries the width it is drawn at
- * (`--drawn-width`), below three quarters of which the stylesheet never scales it; one still wider than the column says to scroll it.
+ * A state diagram with one arrow from a state to another, its transitions' labels one under the other, where a machine prints an arrow
+ * each: a machine of sixty transitions is read, not followed. Any other diagram is as written.
+ * @param source The diagram's Mermaid text.
  */
-const figureOf = (svg: string) => {
-  const width = /<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1] ?? '0';
-  const caption = Number(width) * 0.75 > COLUMN ? SCROLL : '';
-  return `<figure class="diagram" style="--drawn-width: ${width}px">${caption}${svg.replace(/<style>[\s\S]*?<\/style>\n?/g, '')}</figure>`;
+export const bundled = (source: string) => {
+  if (!source.trimStart().startsWith('stateDiagram')) return source;
+  const labels = new Map<string, string[]>();
+  const lines = source.split('\n').flatMap((line) => {
+    const move = TRANSITION.exec(line);
+    if (!move) return [line];
+    const arrow = `  ${move[1]} --> ${move[2]}`;
+    const known = labels.get(arrow);
+    const label = move[3] === undefined ? [] : [move[3]];
+    if (known) known.push(...label);
+    else labels.set(arrow, label);
+    return known ? [] : [arrow];
+  });
+  return lines.map((line) => (labels.get(line)?.length ? `${line}: ${labels.get(line)?.join('<br/>')}` : line)).join('\n');
+};
+
+/** A diagram drawn in a figure: the frame, and in it the drawing, which a page zooms (`src/zoom.ts`) where it is far wider than it. */
+const figureOf = (source: string, idPrefix: string) => {
+  const { svg, width } = render(bundled(source), { ...LAYOUT, idPrefix });
+  const zoom = width > COLUMN * ZOOMED ? ' data-zoom' : '';
+  return `<figure class="diagram not-content"><div class="drawing"${zoom}>${svg}</div></figure>`;
 };
 
 /** The `diagram=<name>` a fence's meta names, or undefined for a fence drawn on its page. */
@@ -79,33 +98,8 @@ export const diagramFrom = (root: string, name: string) => {
   return found[0].block;
 };
 
-/** The headers whose diagram the parser does not read, so that a line of it is judged by the SVG drawn with and without it. */
-const RENDERED = new Set(['sequenceDiagram', 'erDiagram']);
-
-/**
- * What a diagram's lines read as: its graph for a flowchart or a state diagram, which the parser reads, else its whole SVG, as for a
- * sequence or an entity-relation diagram.
- */
-const readAs = (lines: string[]) =>
-  RENDERED.has(lines[0])
-    ? renderMermaidSVG(lines.join('\n'))
-    : JSON.stringify(parseMermaid(lines.join('\n')), (_key, value: unknown) => (value instanceof Map ? [...value] : value));
-
-/**
- * The lines of a diagram, after its header, that the renderer reads as nothing: taken away, each leaves what it draws the same.
- * @param source The diagram's Mermaid text, its header on its first line.
- */
-export const unreadLines = (source: string) => {
-  const lines = source
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('%%'));
-  const whole = readAs(lines);
-  return lines.filter((line, i) => i > 0 && readAs(lines.filter((_l, j) => j !== i)) === whole);
-};
-
 /** The SVG of one `mermaid` fence of the page at `page`, or an error naming the page, the diagram and what to change. */
-const drawn = (root: string, page: string, code: Code) => {
+const drawn = (root: string, page: string, code: Code, nth: number) => {
   const name = NAMED.exec(code.meta ?? '')?.[1];
   const what = name ? `the diagram ${name}` : 'a mermaid fence';
   if (name && code.value.trim()) throw new Error(`${page}: ${what} is read from its markers: leave its fence empty`);
@@ -117,9 +111,7 @@ const drawn = (root: string, page: string, code: Code) => {
     );
   try {
     const source = name ? diagramFrom(root, name) : code.value;
-    const unread = unreadLines(source);
-    if (unread.length > 0) throw new Error(`these lines are read as nothing, and left out: ${unread.join(' | ')}`);
-    return { type: 'html', value: figureOf(renderMermaidSVG(source, COLOURS)) } satisfies Html;
+    return { type: 'html', value: figureOf(source, `diagram-${nth}-`) } satisfies Html;
   } catch (error) {
     throw new Error(`${page}: ${what} does not draw: ${(error as Error).message}`, { cause: error });
   }
@@ -139,5 +131,7 @@ const drawEach = (node: Parent, draw: (code: Code) => Html) => {
  */
 export const remarkMermaid =
   ({ root }: { root: string }) =>
-  (tree: Root, file: { path?: string }) =>
-    drawEach(tree, (code) => drawn(root, path.relative(root, file.path ?? 'a page'), code));
+  (tree: Root, file: { path?: string }) => {
+    let nth = 0;
+    drawEach(tree, (code) => drawn(root, path.relative(root, file.path ?? 'a page'), code, (nth += 1)));
+  };

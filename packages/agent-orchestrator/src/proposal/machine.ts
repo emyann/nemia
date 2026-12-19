@@ -93,8 +93,7 @@ export const proposalFinal = () => PROPOSAL_PHASES.filter((s) => !moves().some((
 
 /**
  * A proposal's lifecycle as a Mermaid state diagram: the moves, then the phases it ends in, and a phase no move names on a line of its
- * own. A phase's word is its id, so a `state "<word>" as <id>` line would draw nothing a move does not already (the docs' drawer
- * refuses such a line, `unreadLines`).
+ * own. A phase's word is its id, so a `state "<word>" as <id>` line would draw nothing a move does not already.
  */
 export const proposalDiagram = () =>
   [

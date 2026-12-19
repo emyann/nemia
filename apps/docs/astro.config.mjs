@@ -3,12 +3,17 @@ import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { remarkBase } from './src/base.ts';
 import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
+import { SIDEBAR } from './src/sidebar.ts';
 
 /** The repository's root, where the pages read the package docs' diagrams and the contexts' glossary tables. */
 const root = fileURLToPath(new URL('../..', import.meta.url));
+
+/** The path the site is served under: the repository's on GitHub Pages. Empty once the site has a domain of its own, its `site` then. */
+const base = '/nemia';
 
 /**
  * Inlines every dependency into the prerender environment on `astro build` alone, where Node cannot load `cookie`'s named
@@ -24,12 +29,15 @@ const prerenderInlinedOnBuild = {
 };
 
 export default defineConfig({
+  site: 'https://emyann.github.io',
+  base,
   markdown: {
     processor: unified({
       remarkPlugins: [
         [remarkGlossary, { root }],
         [remarkGenerated, { root }],
         [remarkMermaid, { root }],
+        [remarkBase, { base }],
       ],
     }),
   },
@@ -38,26 +46,7 @@ export default defineConfig({
     starlight({
       title: 'Nemia',
       customCss: ['./src/styles/accent.css'],
-      sidebar: [
-        { label: 'What Nemia is', link: '/' },
-        { label: 'The map', link: '/map/' },
-        { label: 'The model', link: '/model/' },
-        { label: 'The database', link: '/database/' },
-        { label: 'The runtime', link: '/runtime/' },
-        { label: 'A2A', link: '/a2a/' },
-        { label: 'Workflows', link: '/workflows/' },
-        { label: 'Agents', link: '/agents/' },
-        { label: 'Factories', link: '/factories/' },
-        { label: 'Proposals', link: '/proposals/' },
-        { label: 'sdlc, the built-in template', link: '/sdlc/' },
-        { label: 'How a run lives', link: '/how-a-run-lives/' },
-        { label: 'Follow the feed from an agent', link: '/channel/' },
-        { label: 'Nemia', link: '/nemia/' },
-        { label: 'Glossary', link: '/glossary/' },
-        { label: 'Getting started', link: '/getting-started/' },
-        { label: 'Install', link: '/install/' },
-        { label: 'Self-hosting', link: '/self-hosting/' },
-      ],
+      sidebar: SIDEBAR,
       plugins: [starlightLinksValidator()],
     }),
   ],

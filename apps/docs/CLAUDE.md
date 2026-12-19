@@ -22,12 +22,22 @@ its root. A page holds built material only; a term designed and not built sits i
   by their SVGs, drawn with the line and without it; 1.1.3 reads no `}o` cardinality, so a relation written with one is named.
 - A backticked span with a space in it, or a colon that no digits follow, is read by no check of a page's citations: a command
   (`npm run dev`) or a key with its colon passes unread, so a name the code does not have yet is said in words.
+- **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
+  new page is added there, in the group a reader would look for it in.
+- **A page links to another by its path from the site's root** (`/install/`), never with the base path: `src/base.ts` puts it there
+  (`base` in `astro.config.mjs`, `/nemia` on GitHub Pages, emptied when the site has a domain of its own).
 - **A link is to a page or an anchor that is there**: `starlight-links-validator` fails the build on one that is not, its heading's slug
   included.
 
+## Publishing
+
+`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, https://emyann.github.io/nemia/, on each push to main
+that changes what the build reads: this folder, and the packages' docs and glossary tables. A plugin that reads the repository
+somewhere new adds that path to the workflow's `paths`.
+
 ## Checks
 
-- `npm run dev` serves the site on :4321, `npm run build` writes `dist/`; `npm run preview` serves the build, for pictures in light and
+- `npm run dev` serves the site on :4321, under `/nemia/`, `npm run build` writes `dist/`; `npm run preview` serves the build, for pictures in light and
   dark (the theme select, or `localStorage['starlight-theme']`).
 - `npx vitest run test/<file>.test.ts` from here runs one test file. **No test builds the real site**: `npm run build` runs `astro build`
   and then `built.ts` over `dist/`, which is where the pages and the one home of each code-drawn machine are asserted.

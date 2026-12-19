@@ -136,8 +136,10 @@ test("on the repository's own claims, a change reaches the jobs that read it and
   const rows: { file: string; due: string[]; not: string[] }[] = [
     {
       file: 'apps/docs/src/content/docs/x.mdx',
-      due: ['build', 'test docs', 'guards', 'check', 'test agent-runtime', 'test agent-orchestrator'],
+      due: ['build', 'test docs', 'guards', 'check'],
       not: [
+        'test agent-runtime',
+        'test agent-orchestrator',
         'test api',
         'test cli',
         'test web',

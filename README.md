@@ -39,11 +39,13 @@ a harness, a first factory, a first volume, and a first card.
 
 ## Learn more
 
-- [Getting started](apps/docs/src/content/docs/getting-started.mdx): from the install line to your first landed change.
-- [How a run lives](apps/docs/src/content/docs/how-a-run-lives.mdx)
-- [Workflows](apps/docs/src/content/docs/workflows.mdx)
-- [Factories](apps/docs/src/content/docs/factories.mdx)
-- [Install](apps/docs/src/content/docs/install.mdx): what the installer does, its options, and how to install a server.
+The documentation is at [docs.nemia.run](https://docs.nemia.run).
+
+- [Getting started](https://docs.nemia.run/getting-started/): from the install line to your first landed change.
+- [How a run lives](https://docs.nemia.run/how-a-run-lives/)
+- [Workflows](https://docs.nemia.run/workflows/)
+- [Factories](https://docs.nemia.run/factories/)
+- [Install](https://docs.nemia.run/install/): what the installer does, its options, and how to install a server.
 
 ## Contributing
 

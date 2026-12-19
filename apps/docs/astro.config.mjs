@@ -13,8 +13,8 @@ import { boardColours } from './src/theme.ts';
 /** The repository's root, where the pages read the package docs' diagrams and the contexts' glossary tables. */
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
-/** The path the site is served under: the repository's on GitHub Pages. Empty once the site has a domain of its own, its `site` then. */
-const base = '/nemia';
+/** The path the site is served under: none, since it has a domain of its own, set in the repository's Pages settings. */
+const base = '';
 
 /**
  * Inlines every dependency into the prerender environment on `astro build` alone, where Node cannot load `cookie`'s named
@@ -55,7 +55,7 @@ const codeBlocks = {
 };
 
 export default defineConfig({
-  site: 'https://emyann.github.io',
+  site: 'https://docs.nemia.run',
   base,
   markdown: {
     processor: unified({

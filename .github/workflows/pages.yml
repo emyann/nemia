@@ -1,8 +1,9 @@
-# The documentation site (apps/docs), built and published to GitHub Pages: https://emyann.github.io/nemia/.
+# The documentation site (apps/docs), built and published to GitHub Pages: https://docs.nemia.run.
 #
 # It publishes what main holds and never gates a landing: the build that judges a pull request is ci.yml's. No guard reads this file, so
 # it keeps ci.yml's conventions by hand: a timeout on the job and on each step that reaches the network, GitHub's own actions by major
-# tag, and the node version quoted. The repository's Pages source must be "GitHub Actions" (Settings > Pages).
+# tag, and the node version quoted. The repository's Pages source must be "GitHub Actions" and its custom domain docs.nemia.run
+# (Settings > Pages), which the DNS of nemia.run, at Cloudflare, points to emyann.github.io.
 name: pages
 
 on:

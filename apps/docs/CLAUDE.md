@@ -33,19 +33,19 @@ its root. A page holds built material only; a term designed and not built sits i
 - **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
   new page is added there, in the group a reader would look for it in.
 - **A page links to another by its path from the site's root** (`/install/`), never with the base path: `src/base.ts` puts it there
-  (`base` in `astro.config.mjs`, `/nemia` on GitHub Pages, emptied when the site has a domain of its own).
+  (`base` in `astro.config.mjs`, empty since the site has a domain of its own).
 - **A link is to a page or an anchor that is there**: `starlight-links-validator` fails the build on one that is not, its heading's slug
   included.
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, https://emyann.github.io/nemia/, on each push to main
+`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, at https://docs.nemia.run, on each push to main
 that changes what the build reads: this folder, the board's theme and picture, and the packages' docs and glossary tables. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 
 ## Checks
 
-- `npm run dev` serves the site on :4321, under `/nemia/`, `npm run build` writes `dist/`; `npm run preview` serves the build, for pictures in light and
+- `npm run dev` serves the site on :4321, `npm run build` writes `dist/`; `npm run preview` serves the build, for pictures in light and
   dark (the theme select, or `localStorage['starlight-theme']`).
 - `npx vitest run test/<file>.test.ts` from here runs one test file. **No test builds the real site**: `npm run build` runs `astro build`
   and then `built.ts` over `dist/`, which is where the pages and the one home of each code-drawn machine are asserted.

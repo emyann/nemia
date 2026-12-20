@@ -94,15 +94,16 @@ export const FILES = [
   {
     step: 'land',
     lines: [
-      ['kind', 'command'],
+      ['kind', 'step'],
       ['place', 'git'],
       ['after', 'review'],
-      ['run', 'gh pr merge --merge'],
+      ['agent', 'engineer'],
+      ['check', 'gh pr view --json state | grep MERGED'],
     ],
-    brief: 'Merge the pull request.',
+    brief: 'Merge the pull request of this branch.',
     notes: [
-      ['kind', 'This one is a plain command. No agent, no cost.'],
-      ['run', 'How your change lands is yours to write.'],
+      ['after', 'It starts once the review passed and you approved it.'],
+      ['check', 'GitHub says whether it merged, not the agent.'],
     ],
   },
 ] as const;

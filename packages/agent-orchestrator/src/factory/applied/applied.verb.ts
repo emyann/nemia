@@ -21,10 +21,11 @@ import { cloned } from '../clones/clones.verb.ts';
 import { originSetsAt } from './declared.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
-import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
-import { accessIn, openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
-import { TemplateSource } from '../../template/door/templates.model.ts';
-import { BuiltinTemplates, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
+import type { Factory, FactoryAddOn, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
+import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
+import { assembledAt } from './add-ons.verb.ts';
+import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
+import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { declaredSettings, type FactorySpec } from '../../template/index.ts';
 import {
@@ -84,7 +85,15 @@ import { accessKept, accessSwept } from '../../role/applied.store.ts';
  * `<name>/<path>`), and the settings held that it declares none of, dropped (none
  * where nothing was held).
  */
-export type RenderedAt = { name: string; version: string; params: Settings; entries: Entry[]; source: Entry[]; dropped: readonly string[] };
+export type RenderedAt = {
+  name: string;
+  version: string;
+  digest: string;
+  params: Settings;
+  entries: Entry[];
+  source: Entry[];
+  dropped: readonly string[];
+};
 
 /**
  * The `--set` words that give `params`, each `<key>=<value>`.
@@ -100,17 +109,49 @@ export type Unrendered = { problems: string[]; version?: string; name?: string }
  * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own settings,
  * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
  * problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
- * line, with the template's version where it was read. Nothing is written. Refused as `templatePlace` refuses a name, and as the door
+ * line, with the template's version where it was read. With `addOns`, the template and they are assembled first (`assembledAt`), and the
+ * files hold the lock file that says so. Nothing is written. Refused as `templatePlace` refuses a name, and as the door
  * refuses a read.
  */
-export const renderedAt = Effect.fn('renderedAt')(function* (source: string, sets: readonly string[], held?: Settings) {
-  const place = yield* templatePlace(source);
-  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  return yield* tried(() => renderOpened(openedTree(place, tree, packageSkillNames()), sets, held));
+export const renderedAt = Effect.fn('renderedAt')(function* (
+  source: string,
+  sets: readonly string[],
+  held?: Settings,
+  addOns: readonly FactoryAddOn[] = [],
+) {
+  const read = yield* assembledAt(source, addOns);
+  if ('problems' in read) return read satisfies RenderedAt | Unrendered;
+  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
+  if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
+  if (!addOns.length) return rendered satisfies RenderedAt | Unrendered;
+  const lock = lockText({ name: rendered.name, source, version: rendered.version, digest: read.digest }, addOns);
+  const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
+  return { ...rendered, entries } satisfies RenderedAt | Unrendered;
+});
+
+/**
+ * The digest of what `base` held when the status `last` was written, judged by the packages as they are now: the template at `source`
+ * rendered with the settings and the add-ons `last` recorded. Where they no longer render, an add-on's old version gone from its place,
+ * the base's own digest where its lock file names the template `now` was rendered from, so the template did not change under it; else none.
+ * @param source The template's source, as the factory records it.
+ * @param last The status, by the settings and the add-ons it recorded.
+ * @param base The files of the base.
+ * @param now The factory as it is to be, rendered.
+ */
+export const recordedDigest = Effect.fn('recordedDigest')(function* (
+  source: string,
+  last: Pick<Status, 'params' | 'addOns'>,
+  base: readonly Entry[],
+  now: RenderedAt,
+) {
+  const read = yield* renderedOrNot(renderedAt(source, setsOf(last.params), undefined, last.addOns));
+  if (!('problems' in read)) return templateDigestOf(read.entries);
+  const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
+  return locked === now.digest ? templateDigestOf(base) : undefined;
 });
 
 /** The template opened as `read`, rendered with `sets` over `held` where it is given, or why it is not (`renderedAt`). */
-function renderOpened(read: OpenTemplate, given: readonly string[], held: Settings | undefined) {
+function renderOpened(read: OpenTemplate, digest: string, given: readonly string[], held: Settings | undefined) {
   if (read.problems.length)
     return { problems: read.problems.map(problemLine), name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const spec = (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec;
@@ -136,7 +177,7 @@ function renderOpened(read: OpenTemplate, given: readonly string[], held: Settin
     bytes: Buffer.from(file.bytes),
     mode: file.mode,
   }));
-  return { name: read.name, version: spec.version, params, entries, source, dropped } satisfies RenderedAt | Unrendered as
+  return { name: read.name, version: spec.version, digest, params, entries, source, dropped } satisfies RenderedAt | Unrendered as
     | RenderedAt
     | Unrendered;
 }
@@ -176,7 +217,7 @@ const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { tem
   const { source, version } = factory.template;
   const params = factory.settings ?? {};
   const fix = `nemia template lint ${builtinPlace(source, yield* BuiltinTemplates)}`;
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(params)));
+  const read = yield* renderedOrNot(renderedAt(source, setsOf(params), undefined, factory.template.addOns));
   return { now: conditionOf(factory, version, fix, read), named: read.name ?? nameOfSource(source) };
 });
 
@@ -385,7 +426,7 @@ function waiting(
     switched !== undefined
       ? `switched from ${switched.from} ${from} to ${switched.to} ${template.version}, another template, with no common base`
       : from === template.version
-        ? `given its new settings at ${from}`
+        ? `given its new settings or add-ons at ${from}`
         : `upgraded from ${from} to ${template.version}`;
   const diff = `nemia factory upgrade ${name} --to ${template.version}${switched === undefined ? '' : ` --template ${template.source}`} --dry-run`;
   return [
@@ -472,7 +513,7 @@ function upgradePass(
       version: last.version,
       ...(last.template === undefined ? {} : { template: last.template }),
       digest: digestOf(base),
-      params: last.params,
+      ...heldOf(last),
       conditions: waiting(factory, last.version, composed.pending, switched, read, choices),
       upgrade: { from: last.version, to: template.version, conflicts: composed.pending.map((c) => conflictKept(c, read)) },
     };
@@ -485,7 +526,7 @@ function upgradePass(
     version: now.version,
     template: now.name,
     digest: digestOf(now.entries),
-    params: factory.settings ?? {},
+    ...askedOf(factory),
     conditions: upgraded(factory, now.version),
   };
   return stamped(status, last, at, factory);
@@ -515,6 +556,19 @@ function withAccess(status: Status, access: Condition, last: Status | undefined,
   const stamp = { ...access, lastTransitionTime: transitionedAt(held, access.status, at) };
   return { ...status, conditions: [...status.conditions.filter((c) => c.type !== access.type), stamp] } satisfies Status;
 }
+
+/** The settings and the add-ons `last` recorded, as a status that keeps its base says them again. */
+const heldOf = ({ params, addOns }: Status) => ({ params, ...(addOns === undefined ? {} : { addOns }) });
+
+/** The settings and the add-ons `factory` asks, as the status of a base that holds them says. */
+const askedOf = ({ settings = {}, template: { addOns } }: Factory & { template: FactoryTemplate }) => ({
+  params: settings,
+  ...(addOns === undefined ? {} : { addOns }),
+});
+
+/** Whether `factory` asks the settings and the add-ons `last` recorded. */
+const sameAsked = (factory: Factory & { template: FactoryTemplate }, last: Status) =>
+  sameParams(last.params, factory.settings ?? {}) && sameAddOns(last.addOns, factory.template.addOns);
 
 /** The `Applied` condition of a pass that merges nothing: the render's problem, else a version no status names, else `appliedOf`'s. */
 function observedOf(
@@ -640,10 +694,9 @@ const recordedOf = Effect.fn('recordedOf')(function* (
   now: RenderedAt | Condition,
   last: Status | undefined,
 ) {
-  if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, factory.settings ?? {})) return undefined;
+  if ('type' in now || last?.version !== factory.template.version || sameAsked(factory, last)) return undefined;
   if (mergeBaseOf(last.template, now.name) === 'none') return undefined;
-  const read = yield* renderedOrNot(renderedAt(factory.template.source, setsOf(last.params)));
-  return 'problems' in read ? undefined : templateDigestOf(read.entries);
+  return yield* recordedDigest(factory.template.source, last, entriesIn(appliedDir(yield* StoreRoot, factory.name)), now);
 });
 
 /**
@@ -709,7 +762,7 @@ function observed(
     version,
     ...(template === undefined ? {} : { template }),
     digest,
-    params: current ? (factory.settings ?? {}) : (last?.params ?? factory.settings ?? {}),
+    ...(current || last === undefined ? askedOf(factory) : heldOf(last)),
     conditions:
       current && cameByUpgrade(last, now.version)
         ? upgraded(factory, now.version)

@@ -242,7 +242,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.",
+    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.",
   ),
   HttpApiEndpoint.post('resolve', '/api/factories/:factory/resolve', {
     params: factoryOwnParams,

@@ -1,0 +1,72 @@
+/**
+ * The packages a factory is assembled from, pure: whether two lists of add-ons are the same (`sameAddOns`), how one list moved to another
+ * (`addOnMoves`), and the lock file its tree carries (`lockText`), which says exactly what was assembled. A factory with no add-on
+ * carries none, so its tree is the template's render alone.
+ */
+import { frontmatterValues, withValuesAt } from '../../frontmatter/frontmatter.ts';
+import { isMap } from '../../template/index.ts';
+import type { FactoryAddOn } from '../factory.ts';
+
+/** The lock file's place in a factory's tree and base. */
+export const LOCK_FILE = 'nemia.lock.yaml';
+
+/** A template as the lock file names it: its name, where it was read, its version and the digest of its own files. */
+export type LockedTemplate = { name: string; source: string; version: string; digest: string };
+
+/**
+ * Whether `a` and `b` are the same add-ons, in the same order, each at one version, content and place.
+ * @param a One list of add-ons; undefined for none.
+ * @param b The other list; undefined for none.
+ */
+export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryAddOn[] = []) =>
+  a.length === b.length &&
+  a.every((one, i) => {
+    const other = b[i];
+    return other?.name === one.name && other.source === one.source && other.version === one.version && other.digest === one.digest;
+  });
+
+/** An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name. */
+export type AddOnMove = { name: string; from?: string; to?: string };
+
+/**
+ * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name; none where nothing moved.
+ * @param was The add-ons the factory has; undefined for none.
+ * @param now The add-ons it is to have; undefined for none.
+ */
+export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly FactoryAddOn[] = []) {
+  const held = new Map(was.map((one) => [one.name, one]));
+  const wanted = new Set(now.map((one) => one.name));
+  const moves: AddOnMove[] = [];
+  for (const one of now) {
+    const before = held.get(one.name);
+    if (before === undefined) moves.push({ name: one.name, to: one.version });
+    else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: before.version, to: one.version });
+  }
+  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: one.version });
+  return moves;
+}
+
+/**
+ * The lock file of a factory assembled from `template` and `addOns`.
+ * @param template The template, as the lock names it.
+ * @param addOns Each add-on, in the order it was assembled.
+ */
+export const lockText = (template: LockedTemplate, addOns: readonly FactoryAddOn[]) =>
+  withValuesAt('', [
+    [['apiVersion'], 'nemia.dev/v1alpha1'],
+    [['kind'], 'Lock'],
+    [['template'], template],
+    [['addOns'], addOns.map(({ name, source, version, digest }) => ({ name, source, version, digest }))],
+  ]);
+
+/**
+ * The digest of the template the lock file `text` names; none where it does not read as one.
+ * @param text The lock file's text, as a base holds it; undefined where it holds none.
+ */
+export function lockedDigestIn(text: string | undefined) {
+  if (text === undefined) return undefined;
+  const lock = frontmatterValues(text);
+  const template = isMap(lock) ? lock.template : undefined;
+  const digest = isMap(template) ? template.digest : undefined;
+  return typeof digest === 'string' ? digest : undefined;
+}

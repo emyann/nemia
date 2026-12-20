@@ -3,7 +3,8 @@
  * digest its `--dry-run` printed (which previews it and writes nothing), and `resolve` gives a conflict of an upgrade its choice, a
  * `--file` read here and sent as its text; `nemia factory add --template` (`writes.ts`) sends its template as `templateOf` says.
  *
- * A `--template` is sent as `templateSent` says: a builtin template's name as it is; under this machine's context, a folder or an
+ * A `--template`, and each `--add-on`, is sent as `templateSent` says: a builtin's name as it is; under this machine's context, a folder
+ * or an
  * archive by its whole path, which the factory made from it reads again on every pass, as the old path read it; under a remote one, an
  * archive's bytes, or a folder packed by this machine's `nemia template pack`, in base64, since the daemon's machine has neither.
  */
@@ -18,7 +19,7 @@ import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
 import { textOf } from './lines.ts';
-import { adoptLines, approveLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
+import { addOnLines, adoptLines, approveLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -106,6 +107,13 @@ export async function factoryAdopt(args: Args) {
   return 0;
 }
 
+/** The add-ons `--add-on` names, each sent as a template is, and those `--detach` names; neither key where none is given. */
+async function addOnsOf(args: Args) {
+  const addOns = await Promise.all(listArg(args, 'addOns').map((given) => templateSent(given, 'factory upgrade')));
+  const detach = listArg(args, 'detach');
+  return { ...(addOns.length ? { addOns } : {}), ...(detach.length ? { detach } : {}) };
+}
+
 /**
  * `nemia factory upgrade`: an upgrade filed, by the plan's digest where its preview printed one.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
@@ -116,6 +124,7 @@ export async function factoryUpgrade(args: Args) {
   const payload = {
     ...(to === undefined ? {} : { to }),
     ...(await templateOf(args, 'factory upgrade')),
+    ...(await addOnsOf(args)),
     ...setsOf(args),
     ...(plan === undefined ? {} : { plan }),
     ...(switchArg(args, 'downgrade') ? { downgrade: true } : {}),
@@ -132,9 +141,12 @@ export async function factoryUpgrade(args: Args) {
   const filed = await asked('factory upgrade', (c) => c.factories.upgrade({ params: { factory }, query: {}, payload }));
   if ('kind' in filed)
     throw new Refused('nemia factory upgrade was answered with a plan, not an upgrade: ask again with --dry-run to preview it.');
-  const { name, from, file, dropped, conflicts } = filed;
+  const { name, from, file, dropped, conflicts, addOns } = filed;
   said([
-    from === filed.to ? `${name}: its parameters at ${filed.to}` : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
+    from === filed.to
+      ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${filed.to}`
+      : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
+    ...addOnLines(addOns),
     `filed: ${file}`,
     ...(dropped.length ? [`dropped: ${dropped.join(', ')}`] : []),
     conflicts

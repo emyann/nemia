@@ -34,6 +34,7 @@ type Volume = import('objects').Volume;
 type FactoryMade = Required<import('objects').FactoryCreated>;
 type FactoryAdopted = import('objects').FactoryAdopted;
 type FactoryPreview = import('objects').FactoryUpgradePlan | import('objects').FactoryAdoptPlan;
+type FactoryUpgradePlan = import('objects').FactoryUpgradePlan;
 type FactoryUpgraded = import('objects').FactoryUpgraded;
 type FactoryResolved = import('objects').FactoryResolved;
 
@@ -382,5 +383,41 @@ describe("a person previews a templated factory's upgrade, files it by its diges
     );
     assert.deepEqual([body.at, body.to, body.left], [at, '0.2.0', []]);
     assert.ok(fs.readFileSync(body.file, 'utf8').includes('Draft it together.'), 'the text sent is the choice kept');
+  });
+});
+
+describe('a person attaches an add-on sent packed and detaches it by its name; its archive is kept where the factory names it', () => {
+  const s = story(test);
+  const proof = () => {
+    const at = path.join(scratch('nemia-api-templated-add-on-'), 'proof');
+    write(
+      path.join(at, 'nemia.yaml'),
+      'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: proof\n  description: Reads a draft again.\nspec:\n  version: 1.0.0\n  needs: { template: { name: mill } }\n  hires:\n    press/proof: drafter\n  insert:\n    - { workflow: [press], node: proof, after: draft }\n',
+    );
+    write(path.join(at, 'steps', 'proof.md'), '---\nplace: git\n---\nRead the draft again.\n');
+    return at;
+  };
+  const step = () => path.join(root, 'factories', 'proofed', 'tree', 'workflows', 'press', 'proof.md');
+  s.test('its preview names it and writes nothing; filed by that plan, the next pass puts its step in the tree', async () => {
+    await answered(send('POST', '/api/factories', { name: 'proofed', template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }));
+    await reconciled();
+    const before = [fileOf('proofed'), sent()];
+    const addOns = [await given(proof())];
+    const plan = await answered<FactoryUpgradePlan>(send('POST', '/api/factories/proofed/upgrade?dryRun=All', { addOns }));
+    assert.deepEqual(plan.addOns, [{ name: 'proof', to: '1.0.0' }]);
+    assert.deepEqual([fileOf('proofed'), sent()], before, 'a preview files nothing and keeps no archive');
+    await refused('proofed', () => send('POST', '/api/factories/proofed/upgrade', { addOns }), 422);
+    await answered<FactoryUpgraded>(send('POST', '/api/factories/proofed/upgrade', { addOns, plan: plan.next.digest }));
+    const [held] = JSON.parse(fileOf('proofed') ?? '{}').template.addOns;
+    assert.equal(path.dirname(held.source), sentTemplatesDir(root));
+    await reconciled();
+    assert.ok(fs.existsSync(step()));
+  });
+  s.test('detached by its name, the next pass takes its step out of the tree', async () => {
+    const plan = await answered<FactoryUpgradePlan>(send('POST', '/api/factories/proofed/upgrade?dryRun=All', { detach: ['proof'] }));
+    await answered<FactoryUpgraded>(send('POST', '/api/factories/proofed/upgrade', { detach: ['proof'], plan: plan.next.digest }));
+    assert.equal(JSON.parse(fileOf('proofed') ?? '{}').template.addOns, undefined);
+    await reconciled();
+    assert.equal(fs.existsSync(step()), false);
   });
 });

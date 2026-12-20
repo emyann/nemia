@@ -231,9 +231,13 @@ export const volumeMark = (v: Pick<Volume, 'readOnly'>) => (v.readOnly ? ':ro' :
 export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => factory?.revisions ?? DEFAULT_REVISIONS;
 
 /**
- * The template a factory was made from (`nemia factory add --template`): its folder and its version then.
+ * The template a factory was made from (`nemia factory add --template`): its folder and its version then, and the
+ * add-ons that extend it, in the order they are assembled, where it has any.
  */
-export type FactoryTemplate = { source: string; version: string };
+export type FactoryTemplate = { source: string; version: string; addOns?: readonly FactoryAddOn[] };
+
+/** An add-on that extends a factory's template: its name, where it is read, as a template is, and its pinned version and digest. */
+export type FactoryAddOn = { name: string; source: string; version: string; digest: string };
 
 /**
  * Where a factory's instruction is read: a file in its first folder (`folder`, `path` its path there), or the store's file for it.

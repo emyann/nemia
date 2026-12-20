@@ -27,9 +27,12 @@ import { FactoryName } from '../factory.model.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { Effect } from 'effect';
-import type { Factory, FactoryTemplate } from '../factory.ts';
+import type { Factory, FactoryAddOn, FactoryTemplate } from '../factory.ts';
+import { addOnsWanted } from '../applied/add-ons.verb.ts';
+import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';
 import {
   phasesNamed,
+  recordedDigest,
   renderedAt,
   renderedOrNot,
   sameParams,
@@ -94,6 +97,8 @@ type Asked = {
   base: Entry[];
   switched?: Switched;
   same?: SameVersionKind;
+  addOns: readonly FactoryAddOn[];
+  moves: readonly AddOnMove[];
 };
 
 /**
@@ -107,13 +112,13 @@ const sameVersionOf = Effect.fn('sameVersionOf')(function* (
   base: readonly Entry[],
   render: RenderedAt,
   switched: Switched | undefined,
+  addOns: readonly FactoryAddOn[],
 ) {
   if (status === undefined || status.version !== render.version || switched !== undefined) return undefined;
   const [held, wanted] = [templateDigestOf(base), templateDigestOf(render.entries)];
-  if (sameParams(status.params, render.params)) return sameVersionChange({ base: held, recorded: wanted, wanted });
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(status.params)));
-  const recorded = 'problems' in read ? undefined : templateDigestOf(read.entries);
-  return sameVersionChange({ base: held, recorded, wanted });
+  if (sameParams(status.params, render.params) && sameAddOns(status.addOns, addOns))
+    return sameVersionChange({ base: held, recorded: wanted, wanted });
+  return sameVersionChange({ base: held, recorded: yield* recordedDigest(source, status, base, render), wanted });
 });
 
 /** The switch an upgrade onto `render` is, from the base the status `status` names, both templates by name; none where it is no switch. */
@@ -128,8 +133,22 @@ const textOf = (args: Args, key: string) => {
   return typeof value === 'string' ? value : undefined;
 };
 
+/** The words `args` give under `key`, a flag that takes many, in order. */
+const wordsGiven = (args: Args, key: string) => {
+  const given = args[key];
+  return Array.isArray(given) ? given.map(String) : [];
+};
+
 /** The `--set` words `args` give, in order. */
-const setsGiven = (args: Args) => (Array.isArray(args.sets) ? args.sets.map(String) : []);
+const setsGiven = (args: Args) => wordsGiven(args, 'sets');
+
+/** The words of `args` an upgrade's line says again: the template where one was given, each add-on, and each `--set`. */
+const askedWords = (args: Args, source: string) => [
+  ...(textOf(args, 'template') === undefined ? [] : ['--template', source]),
+  ...wordsGiven(args, 'addOns').flatMap((given) => ['--add-on', sourceGiven(given)]),
+  ...wordsGiven(args, 'detach').flatMap((name) => ['--detach', name]),
+  ...setsGiven(args).flatMap((set) => ['--set', set]),
+];
 
 /** A version as a template declares it: three numbers, `x.y.z`. */
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -165,10 +184,13 @@ const renderTo = Effect.fn('renderTo')(function* (
   source: string,
   to: string,
   notDone: string,
-  sets?: readonly string[],
+  sets: readonly string[] | undefined,
+  addOns: readonly FactoryAddOn[],
 ) {
   const params = factory.settings ?? {};
-  const read = yield* renderedOrNot(sets === undefined ? renderedAt(source, setsOf(params)) : renderedAt(source, sets, params));
+  const read = yield* renderedOrNot(
+    sets === undefined ? renderedAt(source, setsOf(params), undefined, addOns) : renderedAt(source, sets, params, addOns),
+  );
   return yield* judgedTo(verb, factory, source, to, notDone, read);
 });
 
@@ -214,7 +236,8 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const filed = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(filed.name));
   const { factory, from, base, status } = yield* tried(() => rendered(home, filed, last, verb, notDone));
-  const to = textOf(args, 'to');
+  const asks = { attach: wordsGiven(args, 'addOns'), detach: wordsGiven(args, 'detach') };
+  const to = textOf(args, 'to') ?? (asks.attach.length + asks.detach.length ? factory.template.version : undefined);
   if (to === undefined || !VERSION.test(to))
     return yield* Effect.fail(
       new Invalid({
@@ -229,13 +252,21 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const given = textOf(args, 'template');
   const source = given === undefined ? factory.template.source : sourceGiven(given);
   if (given !== undefined) yield* templatePlace(source);
-  const render = yield* renderTo(verb, factory, source, to, notDone, setsGiven(args));
+  const addOns = yield* addOnsWanted(factory.template.addOns ?? [], { factory: factory.name, ...asks, verb, notDone });
+  const render = yield* renderTo(verb, factory, source, to, notDone, setsGiven(args), addOns);
   if (given !== undefined && typeof status?.version === 'string' && status.template === undefined && status.upgrade === undefined)
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);
-  const same = yield* sameVersionOf(source, status, base, render, switched);
+  const same = yield* sameVersionOf(source, status, base, render, switched, addOns);
+  const moves = addOnMoves(factory.template.addOns, addOns);
   return yield* tried(() =>
-    upgradeChecked({ factory, from, to, source, render, base, switched, ...(same ? { same } : {}) }, verb, notDone, downgrades, args),
+    upgradeChecked(
+      { factory, from, to, source, render, base, switched, addOns, moves, ...(same ? { same } : {}) },
+      verb,
+      notDone,
+      downgrades,
+      args,
+    ),
   );
 });
 
@@ -295,8 +326,7 @@ function nextOf(home: string, asked: Asked, args: Args) {
     factory.name,
     '--to',
     to,
-    ...(textOf(args, 'template') === undefined ? [] : ['--template', source]),
-    ...setsGiven(args).flatMap((set) => ['--set', set]),
+    ...askedWords(args, source),
     ...(planRequired(asked, args) ? ['--plan', digest] : []),
     ...(asked.switched === undefined && from !== undefined && compareVersions(to, from) < 0 ? ['--downgrade'] : []),
   ];
@@ -304,24 +334,16 @@ function nextOf(home: string, asked: Asked, args: Args) {
 }
 
 /**
- * Whether the upgrade `asked` as `args` give it changes the factory's settings, or is a switch, whose every line asks a choice, so is
+ * Whether the upgrade `asked` as `args` give it changes the factory's settings or its add-ons, whose code its steps then run, or is a
+ * switch, whose every line asks a choice, so is
  * held to its preview's `--plan`.
  */
 const planRequired = (asked: Asked, args: Args) =>
-  asked.switched !== undefined || setsGiven(args).length > 0 || asked.render.dropped.length > 0;
+  asked.switched !== undefined || asked.moves.length > 0 || setsGiven(args).length > 0 || asked.render.dropped.length > 0;
 
 /** The line that previews the upgrade `asked` as `args` give it. */
 const previewLine = (asked: Asked, args: Args) =>
-  `nemia factory upgrade ${[
-    asked.factory.name,
-    '--to',
-    asked.to,
-    ...(textOf(args, 'template') === undefined ? [] : ['--template', asked.source]),
-    ...setsGiven(args).flatMap((set) => ['--set', set]),
-    '--dry-run',
-  ]
-    .map(shellArg)
-    .join(' ')}`;
+  `nemia factory upgrade ${[asked.factory.name, '--to', asked.to, ...askedWords(args, asked.source), '--dry-run'].map(shellArg).join(' ')}`;
 
 /**
  * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
@@ -333,7 +355,7 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   if (plan === undefined) {
     if (!planRequired(asked, args)) return asked;
     throw new Invalid({
-      message: `${verb}: this upgrade ${asked.switched === undefined ? `rewrites ${asked.factory.name}'s settings` : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. ${notDone}`,
+      message: `${verb}: this upgrade ${asked.switched === undefined ? `rewrites ${asked.factory.name}'s settings or its add-ons` : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. ${notDone}`,
       details: { kind: 'Factory', name: asked.factory.name },
     });
   }
@@ -360,7 +382,11 @@ type Planned = {
   merge: TreeMerge;
   next: PlanNext;
   switched?: Switched;
+  addOns?: readonly AddOnMove[];
 };
+
+/** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
+const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
 
 /**
  * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the settings it drops, the
@@ -370,14 +396,31 @@ type Planned = {
 const previewed = Effect.fn('previewed')(function* (args: Args) {
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, 'nemia factory upgrade --dry-run', 'Nothing was written.', false);
-  const { factory, from, to, render, base, switched } = asked;
+  const { factory, from, to, render, base, switched, moves } = asked;
   const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched));
   const next = yield* tried(() => nextOf(home, asked, args));
-  return { kind: 'upgrade', name: factory.name, from, to, merge, next, ...(switched ? { switched } : {}) } satisfies Planned;
+  return {
+    kind: 'upgrade',
+    name: factory.name,
+    from,
+    to,
+    merge,
+    next,
+    ...(switched ? { switched } : {}),
+    ...movesSaid(moves),
+  } satisfies Planned;
 });
 
 /** What `nemia factory upgrade` filed: the factory, the versions, its file, the settings dropped, and the conflicts it waits on. */
-type Upgraded = { name: string; from: string | undefined; to: string; file: string; dropped: readonly string[]; conflicts: number };
+type Upgraded = {
+  name: string;
+  from: string | undefined;
+  to: string;
+  file: string;
+  dropped: readonly string[];
+  conflicts: number;
+  addOns?: readonly AddOnMove[];
+};
 
 /**
  * `nemia factory upgrade`: the version wanted, the template's source and the settings it renders with written into the factory's
@@ -394,13 +437,15 @@ export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {
           const notDone = 'Nothing was upgraded.';
           const home = yield* StoreRoot;
           const asked = yield* upgradeAsked(args, verb, notDone);
-          const { factory, from, to, source, render, base, switched } = yield* tried(() => planHeld(home, asked, args, verb, notDone));
+          const { factory, from, to, source, render, base, switched, addOns, moves } = yield* tried(() =>
+            planHeld(home, asked, args, verb, notDone),
+          );
           const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
           const door = yield* FactoryDoor;
           const now = yield* filedFactory(factory.name, 'upgrade');
-          const template = now.template ?? factory.template;
-          const file = yield* door.factories.rewrite({ ...now, template: { ...template, version: to, source }, settings: render.params });
-          return { name: factory.name, from, to, file, dropped: render.dropped, conflicts };
+          const template = { source, version: to, ...(addOns.length ? { addOns } : {}) };
+          const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
+          return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves) };
         }),
 };
 
@@ -460,7 +505,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
       }),
     );
   const source = factory.template.source;
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(factory.settings ?? {})));
+  const read = yield* renderedOrNot(renderedAt(source, setsOf(factory.settings ?? {}), undefined, factory.template.addOns));
   const ahead = read.version !== undefined && read.version !== to ? read.version : undefined;
   const sameTemplate = read.name === undefined || status?.template === undefined || mergeBaseOf(status.template, read.name) === 'common';
   if (ahead !== undefined && to === from && sameTemplate)
@@ -472,7 +517,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
     );
   const render = yield* judgedTo(verb, factory, source, to, notDone, read);
   const switched = switchOf(status, render);
-  const same = yield* sameVersionOf(source, status, base, render, switched);
+  const same = yield* sameVersionOf(source, status, base, render, switched, factory.template.addOns ?? []);
   if (to === from && switched === undefined && same !== 'params')
     return yield* Effect.fail(
       new Conflict({

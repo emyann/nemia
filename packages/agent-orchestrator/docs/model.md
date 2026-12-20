@@ -251,6 +251,7 @@ erDiagram
   AppliedTemplate {
     TemplateSource source FK
     string version
+    list addOns "optional"
   }
   Hire {
     FactoryName factory FK

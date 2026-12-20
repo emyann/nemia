@@ -330,15 +330,17 @@ Its arguments:
 ## factory_upgrade
 
 ```text
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
     upgrade a templated factory: its file wants --to, and the daemon merges
     the template's change into its tree once each conflict is resolved;
     with --to the version applied and --set, a change of its settings
-    alone, filed with the --plan --dry-run printed for it; --dry-run
+    alone, filed with the --plan --dry-run printed for it; --add-on
+    attaches an add-on, or moves it to the version read, and --detach
+    takes one off, held to a --plan too, with no --to needed; --dry-run
     previews the merge, each conflict with its sides, and writes nothing
 ```
 
-Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.
+Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.
 
 Calls `POST /api/factories/:factory/upgrade`.
 
@@ -348,6 +350,8 @@ Its arguments:
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - to (--to at a shell): The version wanted.
 - template (--template at a shell): The template to read it from, where another than the factory names.
+- addOns (--add-on at a shell): The add-ons to attach, or to move to the version read, each as a template is given.
+- detach (--detach at a shell): The add-ons to detach, by name.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`.
 - plan (--plan at a shell): The digest of the plan its preview printed.
 - downgrade (--downgrade at a shell): Whether to go to a version below the one applied.

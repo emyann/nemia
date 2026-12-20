@@ -66,10 +66,36 @@ export const FactoryVolume = Schema.Struct({
 });
 export type FactoryVolume = typeof FactoryVolume.Type;
 
-/** The template a factory was applied from: its source (a path, or a builtin template's name) and the version wanted. */
+/** An add-on a factory has: its name, where it is read, and the version and digest it is pinned to. */
+const FactoryAddOn = Schema.Struct({
+  name: Schema.String.annotate({ description: "The add-on's name." }),
+  source: Schema.String.annotate({ description: "Where the add-on is read: a path, or a builtin add-on's name." }),
+  version: Schema.String.annotate({ description: 'The version it is pinned to.' }),
+  digest: Schema.String.annotate({ description: 'The digest of its files at that version.' }),
+});
+
+/** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another. */
+const AddOnMove = Schema.Struct({
+  name: Schema.String.annotate({ description: "The add-on's name." }),
+  from: Schema.optionalKey(Schema.String.annotate({ description: 'The version the factory has; absent where it is attached.' })),
+  to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
+});
+
+/** The add-ons an upgrade attaches, detaches or moves, absent where it changes none. */
+const AddOnMoves = Schema.optionalKey(
+  Schema.Array(AddOnMove).annotate({ description: 'The add-ons it attaches, detaches or moves; absent where it changes none.' }),
+);
+
+/**
+ * The template a factory was applied from: its source (a path, or a builtin template's name), the version wanted, and the add-ons that
+ * extend it.
+ */
 export const FactoryTemplate = Schema.Struct({
   source: Schema.String.annotate({ description: "The template's source: a path, or a builtin template's name." }),
   version: Schema.String.annotate({ description: 'The version of the template wanted.' }),
+  addOns: Schema.optionalKey(
+    Schema.Array(FactoryAddOn).annotate({ description: 'The add-ons that extend it, in the order they are assembled; absent for none.' }),
+  ),
 });
 export type FactoryTemplate = typeof FactoryTemplate.Type;
 
@@ -605,6 +631,7 @@ export const FactoryUpgradePlan = Schema.Struct({
       to: Schema.String.annotate({ description: 'The name of the template it switches onto.' }),
     }).annotate({ description: 'The switch onto a template of another name; absent where the template stays.' }),
   ),
+  addOns: AddOnMoves,
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 
@@ -670,7 +697,8 @@ export const FactoryAdoptPlan = Schema.Struct({
 export type FactoryAdoptPlan = typeof FactoryAdoptPlan.Type;
 
 /**
- * An upgrade filed (`POST /api/factories/<factory>/upgrade`): the version wanted, the template where it is read from another, the
+ * An upgrade filed (`POST /api/factories/<factory>/upgrade`): the version wanted, or, where only its add-ons change, the one it has where
+ * none is given; the template where it is read from another, the add-ons to attach and to detach, the
  * settings as `--set` words, the digest of the plan its preview printed (`plan`), and, for a version below the one applied, `downgrade`.
  */
 export const FactoryUpgradeWrite = Schema.Struct({
@@ -678,6 +706,12 @@ export const FactoryUpgradeWrite = Schema.Struct({
   template: Schema.optionalKey(
     TemplateGiven.annotate({ description: 'The template to read it from, where another than the factory names.' }),
   ),
+  addOns: Schema.optionalKey(
+    Schema.Array(TemplateGiven).annotate({
+      description: 'The add-ons to attach, or to move to the version read, each as a template is given.',
+    }),
+  ),
+  detach: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The add-ons to detach, by name.' })),
   sets: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({ description: "The template's settings as `--set` words, `<key>=<value>`." }),
   ),
@@ -697,6 +731,7 @@ export const FactoryUpgraded = Schema.Struct({
   file: Schema.String.annotate({ description: "Its record's key." }),
   dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
   conflicts: describedNumber('How many conflicts wait for a choice.'),
+  addOns: AddOnMoves,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
 

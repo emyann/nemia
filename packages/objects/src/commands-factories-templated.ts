@@ -138,12 +138,35 @@ const FROM_TEMPLATE: Flag = {
   twice: 'take --template once: a factory is made from one template.',
 };
 
-/** `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, a `--set` per setting, `--plan`, `--downgrade` and `--dry-run`. */
+/** `--add-on`, once per add-on to attach or to move to the version read. */
+const ADD_ON: Flag = {
+  flag: '--add-on',
+  kind: 'text',
+  key: 'addOns',
+  many: true,
+  takes: "--add-on takes the name of a builtin add-on, an add-on's folder, the one that holds its nemia.yaml, or an archive of one",
+};
+
+/** `--detach`, once per add-on to take off. */
+const DETACH: Flag = {
+  flag: '--detach',
+  kind: 'text',
+  key: 'detach',
+  many: true,
+  takes: '--detach takes the name of an add-on the factory has: --detach <name>',
+};
+
+/**
+ * `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, an `--add-on` or a `--detach` per add-on, a `--set` per setting,
+ * `--plan`, `--downgrade` and `--dry-run`.
+ */
 const UPGRADE_SPEC: Spec = {
   positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
   flags: [
     TO,
     FROM_TEMPLATE,
+    ADD_ON,
+    DETACH,
     SET,
     {
       flag: '--plan',
@@ -157,7 +180,7 @@ const UPGRADE_SPEC: Spec = {
   ],
   unknown: (arg) =>
     arg.startsWith('-')
-      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive>, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
+      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive>, --add-on <name|folder|archive> and --detach <name> once per add-on, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
       : `nemia factory upgrade upgrades one factory, and ${arg} is a second: nemia factory upgrade <name> --to <x.y.z>.`,
   missing:
     'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--dry-run].',
@@ -170,12 +193,15 @@ const UPGRADE_SPEC: Spec = {
 export const FACTORY_UPGRADE_WORDS = {
   name: 'factory upgrade',
   served: [{ endpoint: 'factories.upgrade' }],
-  usage: '<name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
+  usage:
+    '<name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
   help: [
     'upgrade a templated factory: its file wants --to, and the daemon merges',
     "the template's change into its tree once each conflict is resolved;",
     'with --to the version applied and --set, a change of its settings',
-    'alone, filed with the --plan --dry-run printed for it; --dry-run',
+    'alone, filed with the --plan --dry-run printed for it; --add-on',
+    'attaches an add-on, or moves it to the version read, and --detach',
+    'takes one off, held to a --plan too, with no --to needed; --dry-run',
     'previews the merge, each conflict with its sides, and writes nothing',
   ],
   spec: UPGRADE_SPEC,

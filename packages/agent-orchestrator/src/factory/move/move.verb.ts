@@ -57,7 +57,8 @@ const leftWhy = (runs: readonly string[]) =>
  * template as a request gives one (`templateGiven`), its instruction's words where they are kept in a folder of this machine that no
  * clone carries, and, unless `cards` is `stay`, its cards in play no run was started
  * from (`cards`) and those a run keeps (`left`). Nothing is written. Refused: the default factory (`Conflict`), which has no folder to
- * move; a factory not filed (`NotFound`); a folder past what an archive holds and a template that cannot be packed (`Invalid`).
+ * move, and a factory with add-ons, which no move carries yet (`Conflict`); a factory not filed (`NotFound`); a folder past what an
+ * archive holds and a template that cannot be packed (`Invalid`).
  */
 export const factoryExported = Effect.fn('factoryExported')(function* (name: string, how: { readonly cards?: MoveCards }) {
   const door = yield* FactoryDoor;
@@ -67,6 +68,13 @@ export const factoryExported = Effect.fn('factoryExported')(function* (name: str
   if (isDefaultFactory(record))
     return yield* Effect.fail(
       new Conflict({ message: `${name} is the default factory, which no move takes.`, details: { kind: 'Factory', name } }),
+    );
+  if (record.template?.addOns !== undefined)
+    return yield* Effect.fail(
+      new Conflict({
+        message: `${name} has add-ons (${record.template.addOns.map((one) => one.name).join(', ')}), which no move carries yet: detach each, nemia factory upgrade ${name} --detach <name>, then move it and attach them there.`,
+        details: { kind: 'Factory', name },
+      }),
     );
   const archive = folder.files.length ? (yield* tried(() => packArchive(PACKED_AS, folder.files))).archive.toString('base64') : '';
   const template = record.template === undefined ? undefined : yield* templateGiven(record.template.source);

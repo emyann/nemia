@@ -182,7 +182,7 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.equal(second.dir, first.dir);
     assert.equal(fs.statSync(factoryJson).mtimeMs, written);
     assert.equal(first.dir, path.join(renders, first.digest, 'mill'));
-    assert.deepEqual(first.workflows, ['dev', 'stats-review', 'triage']);
+    assert.deepEqual(first.workflows, ['dev', 'instructions-review', 'stats-review', 'triage']);
     assert.equal(first.hires['dev/review'], 'reviewer');
     assert.equal(first.name, 'mill');
     assert.ok(fs.statSync(path.join(first.dir, 'workflows', 'dev', 'review.md')).isFile());

@@ -16,12 +16,12 @@ import {
   type ChangeVerb,
   DEFAULT_NAMESPACE,
   PROPOSABLE_KINDS,
-  PROPOSAL_OFFERS,
   type Proposal,
   type ProposalCreate,
   type ProposedObject,
 } from 'objects';
 import { asked, discovered, MINIMAL } from '../objects.ts';
+import { proposalLines } from './proposal-lines.ts';
 import { Refused } from '../refused.ts';
 import { objectsOf, type Read, readOf, servedOf, textOf } from './apply.ts';
 import { isObject } from 'effect/Predicate';
@@ -103,21 +103,6 @@ function parsed(args: readonly string[]) {
     throw new Refused('nemia propose: an undo applies once approved, and takes no --at: drop it, `nemia propose --undo <proposal>`');
   return asked;
 }
-
-/**
- * A proposal as the person reads it: its name and phase, whether it widens access, its page on the board, and, while it waits, the line
- * that approves it; `nemia proposals approve|decline` print one so too (`commands/rest/proposals.ts`).
- * @param proposal The proposal as the api answers it.
- * @param namespace The factory it was asked in, named where the proposal's metadata names none.
- */
-export const proposalLines = (proposal: Pick<Proposal, 'metadata' | 'status'>, namespace: string) => {
-  const factory = proposal.metadata.namespace ?? namespace;
-  const { name } = proposal.metadata;
-  const widens = proposal.status.widens ? ' (widens access)' : '';
-  const next = PROPOSAL_OFFERS[proposal.status.phase].approve ? `  approve: nemia proposals approve ${name} -n ${factory}\n` : '';
-  const board = `  board: /factories/${encodeURIComponent(factory)}/proposals/${encodeURIComponent(name)}\n`;
-  return `proposals/${name} ${proposal.status.phase}${widens}\n${board}${next}`;
-};
 
 /** The metadata of a proposed object: its name, its namespace where its kind has one, and the version it is at where it is served. */
 const metadataOf = (namespaced: boolean, name: string, namespace: string, version: string | undefined) => ({

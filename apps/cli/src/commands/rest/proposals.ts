@@ -5,7 +5,7 @@
  */
 import { type Args, DEFAULT_NAMESPACE, PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS } from 'objects';
 import { asked } from '../../objects.ts';
-import { proposalLines } from '../../objects/propose.ts';
+import { proposalLines } from '../../objects/proposal-lines.ts';
 import { textArg } from '../requests.ts';
 
 /** The factory and the proposal's name `args` name, the factory `default` where none is. */

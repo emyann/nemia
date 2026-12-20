@@ -23,7 +23,20 @@
   --lettering: 'Michroma', sans-serif;
   --label: 'Chakra Petch', sans-serif;
   --mono: 'JetBrains Mono', monospace;
-  --cut: 20px;
+  --cut: 24px;
+}
+
+/*
+ * The board's cut, as long as `--cut` says on the part itself: a large frame's 24 pixels, a small card's 16, a button's 12. The shape is
+ * written on each part, since one written on the root alone would keep the root's length everywhere.
+ */
+.button,
+.frame,
+.card,
+.button::before,
+.frame::before,
+.card::before,
+.card::after {
   --cut-shape: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
   --cut-ground: polygon(
     1px 1px,
@@ -191,7 +204,7 @@ nav a:hover {
 
 /* What is pressed: one filled in yellow to a view, every other an outline, both cut. */
 .button {
-  --cut: 10px;
+  --cut: 12px;
 
   position: relative;
   display: inline-flex;
@@ -327,6 +340,10 @@ nav a:hover {
   clip-path: var(--cut-ground);
 }
 
+.card {
+  --cut: 16px;
+}
+
 /* The first screen: the pitch beside a run. Behind them the board's step marks, lit in its hues around the pointer. */
 .hero {
   position: relative;
@@ -453,7 +470,7 @@ nav a:hover {
   font: 600 0.8125rem/1.2 var(--label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
 }
 
 .run[data-state='work'] .tag {

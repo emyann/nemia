@@ -28,6 +28,7 @@ import { factoryTyped } from '../../../test/factory-typed.ts';
 import { appliedDir, conflictDigest, digestOf, entriesIn, resolutionsFile, swapTree, treeDir } from '../applied/applied.store.ts';
 import { dropRecord, factoriesNow, recordRevision } from '../../../testing.ts';
 import { appliedKey, factoryKey } from '../door/index.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
 import { withBuiltins } from '../../../test/templated.ts';
@@ -530,6 +531,20 @@ describe('a setting set again at the version applied: previewed, filed with its 
     assert.match(textIn(appliedDir(ROOT, 'reset'), AGENT), /within 9 dollars/, 'the base is the new render');
     assert.match(textIn(appliedDir(ROOT, 'reset'), REVIEW), /^rounds: 3$/m);
     await assert.rejects(upgrade(), refusedWith('Conflict', 'reset'));
+  });
+  test('it is filed over a base an older Nemia rendered, whose list lacks a workflow Nemia has added since', async () => {
+    vi.spyOn(console, 'log');
+    await applied('older');
+    const file = path.join(appliedDir(ROOT, 'older'), 'factory.json');
+    const wiring = JSON.parse(fs.readFileSync(file, 'utf8')) as { workflows: string[] };
+    const workflows = wiring.workflows.filter((w) => w !== BUILTIN_WORKFLOW_NAMES[0]);
+    assert.equal(workflows.length, wiring.workflows.length - 1, 'the render lists the builtin');
+    fs.chmodSync(file, 0o644);
+    fs.writeFileSync(file, `${JSON.stringify({ ...wiring, workflows }, null, 2)}\n`);
+    const sets = ['older', '--to', '0.1.0', '--set', 'budget=9'];
+    const { plan } = planIn(await previewOf(...sets));
+    await main(['factory', 'upgrade', ...sets, '--plan', plan], noEngine());
+    assert.deepEqual(templated('older').settings, { budget: 9 });
   });
   test('REFUSED Conflict, nothing written: a --set at the version applied, where the template changed under it', async () => {
     vi.spyOn(console, 'log');

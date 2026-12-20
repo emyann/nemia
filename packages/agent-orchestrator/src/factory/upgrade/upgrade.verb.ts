@@ -43,6 +43,7 @@ import {
 import {
   appliedDir,
   digestOf,
+  templateDigestOf,
   entriesIn,
   readResolutions,
   choicesFor,
@@ -108,11 +109,11 @@ const sameVersionOf = Effect.fn('sameVersionOf')(function* (
   switched: Switched | undefined,
 ) {
   if (status === undefined || status.version !== render.version || switched !== undefined) return undefined;
-  const wanted = digestOf(render.entries);
-  if (sameParams(status.params, render.params)) return sameVersionChange({ base: digestOf(base), recorded: wanted, wanted });
+  const [held, wanted] = [templateDigestOf(base), templateDigestOf(render.entries)];
+  if (sameParams(status.params, render.params)) return sameVersionChange({ base: held, recorded: wanted, wanted });
   const read = yield* renderedOrNot(renderedAt(source, setsOf(status.params)));
-  const recorded = 'problems' in read ? undefined : digestOf(read.entries);
-  return sameVersionChange({ base: digestOf(base), recorded, wanted });
+  const recorded = 'problems' in read ? undefined : templateDigestOf(read.entries);
+  return sameVersionChange({ base: held, recorded, wanted });
 });
 
 /** The switch an upgrade onto `render` is, from the base the status `status` names, both templates by name; none where it is no switch. */

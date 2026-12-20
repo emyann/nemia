@@ -19,15 +19,6 @@ spec:
     context: 200k
     fence:
       permissionMode: auto
-      tools:
-        - Read
-        - Grep
-        - Glob
-        - Bash
-        - Skill
-        - Agent
-        - WebFetch
-        - WebSearch
       disallowedTools:
         - { path: fences/every-agent.deny.yaml }
         - { path: fences/machine.deny.yaml }

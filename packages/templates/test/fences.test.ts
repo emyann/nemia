@@ -8,8 +8,8 @@
  * - The three that reach the repository's host or may be given an editor (Seldon, Agora, Grace) deny `gh` whole and an edit of the
  *   store's factories, workflows and inbox, under the store the factory names (`storeRoot`), and none of its runs: a step writes its
  *   own run's folder.
- * - Three are read-only (Iris, Seldon, Agora). They list no tool that edits a file; what the shell could still write is refused by their
- *   instructions alone, which each says in so many words.
+ * - None lists its tools: each has its harness's own. Three are read-only (Iris, Seldon, Agora) by their instructions alone, which each
+ *   says in so many words.
  *
  * What each rule asks of an agent is read from the files themselves, so a line dropped from one is refused on every agent that names it.
  * Each rule is first refused on a copy of sdlc with lines cut, rendered beside sdlc itself on one store; then sdlc as it ships is read, and
@@ -95,13 +95,10 @@ function fencesIn(tree: string) {
   );
 }
 
-/** Whether an agent may edit or write a file: it lists no tools, so has every one, or its list names one that does. */
-const edits = (fence: Fence) => fence.tools.length === 0 || fence.tools.some((tool) => ['Edit', 'Write', 'NotebookEdit'].includes(tool));
-
 /** What the fences `fences` fall short of, a line each, `<agent>: <what>`, the store being `root`. */
 const shortOf = (fences: Record<string, Fence>, root: string) =>
   TEAM.flatMap((agent) => {
-    const { mode, allowed, denied } = fences[agent];
+    const { mode, allowed, denied, tools } = fences[agent];
     const owed = [
       ...linesOf('every-agent.deny.yaml'),
       ...linesOf('machine.deny.yaml'),
@@ -113,7 +110,7 @@ const shortOf = (fences: Record<string, Fence>, root: string) =>
       ...allowed.map((rule) => `${agent}: allows ${rule}`),
       ...owed.filter((rule) => !denied.includes(rule)).map((rule) => `${agent}: denies no ${rule}`),
       ...denied.filter((rule) => !owed.includes(rule)).map((rule) => `${agent}: denies besides, ${rule}`),
-      ...(READ_ONLY.includes(agent) && edits(fences[agent]) ? [`${agent}: may edit a file`] : []),
+      ...tools.map((tool) => `${agent}: lists the tool ${tool}`),
     ];
   });
 
@@ -162,22 +159,21 @@ test('REFUSED: a line cut from a fence file is named on every agent, and a line 
   );
 });
 
-test('REFUSED: another mode, an allow list, an editor on a read-only agent, and a deny added on one agent alone are named', () => {
+test('REFUSED: another mode, an allow list, a tools list, and a deny added on one agent alone are named', () => {
   const fences = fencesOf('shipped');
   const planted = {
     ...fences,
     agora: { ...fences.agora, mode: 'dontAsk', allowed: ['Bash(git diff:*)'] },
     grace: { ...fences.grace, denied: [...fences.grace.denied, `Edit(${STORE}/runs/**)`] },
-    iris: { ...fences.iris, tools: [] },
-    seldon: { ...fences.seldon, tools: [...fences.seldon.tools, 'Edit'], denied: [...fences.seldon.denied, 'Bash(git grep *O*)'] },
+    iris: { ...fences.iris, tools: ['Read'] },
+    seldon: { ...fences.seldon, denied: [...fences.seldon.denied, 'Bash(git grep *O*)'] },
   };
   assert.deepEqual(shortOf(planted, STORE), [
     'agora: runs dontAsk',
     'agora: allows Bash(git diff:*)',
     `grace: denies besides, Edit(${STORE}/runs/**)`,
-    'iris: may edit a file',
+    'iris: lists the tool Read',
     'seldon: denies besides, Bash(git grep *O*)',
-    'seldon: may edit a file',
   ]);
 });
 

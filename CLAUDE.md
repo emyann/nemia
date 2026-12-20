@@ -144,7 +144,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   precedence, and the routing rule that says which layer owns a new instruction (*Where a new instruction goes*).
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
-- **Every agent of sdlc's team runs `auto` with no allow list and a short deny list**, the same for all four: what reaches past the step is in
+- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all four: what reaches past the step is in
   `packages/templates/sdlc/fences/`, each rule with its reason beside it (`every-agent.deny.yaml`: a push, a kill by name, a session by
   hand, the harness's settings, GitHub's merge; `machine.deny.yaml`: what nemia does on this machine without its api, or as the person),
   and Seldon, Agora and Grace deny `gh` whole and an edit of the store's definitions besides. **Add a deny only for harm outside the step's

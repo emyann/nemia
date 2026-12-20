@@ -227,9 +227,9 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
-- **Know what the read-only agents are held by.** Iris, Seldon, and Agora read your repository and change nothing. They have no tool that
-  edits a file, and their instructions tell them not to write by the shell either, but no rule refuses it: like Grace, they run in
-  `auto` mode, where Claude Code judges each call. So they run your checks as they need them, with no list to keep. To hold one of
+- **Know what the read-only agents are held by.** Iris, Seldon, and Agora read your repository and change nothing, because
+  their instructions say so. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
+  each call. So they run your checks as they need them, with no list to keep. To hold one of
   them harder, deny what you want on its step.
 - **Every agent has the same short deny list.** It stops what would reach past the step: a `git push`, a merge, killing other processes by
   name, starting a session by hand, changing Claude Code's settings, and the `nemia` commands that change this machine or would act

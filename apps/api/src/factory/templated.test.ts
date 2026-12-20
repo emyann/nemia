@@ -394,7 +394,7 @@ describe('a person attaches an add-on sent packed and detaches it by its name; i
       path.join(at, 'nemia.yaml'),
       'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: proof\n  description: Reads a draft again.\nspec:\n  version: 1.0.0\n  needs: { template: { name: mill } }\n  hires:\n    press/proof: drafter\n  insert:\n    - { workflow: [press], node: proof, after: draft }\n',
     );
-    write(path.join(at, 'steps', 'proof.md'), '---\nplace: git\n---\nRead the draft again.\n');
+    write(path.join(at, 'steps', 'proof.md'), '---\nkind: step\nplace: git\n---\nRead the draft again.\n');
     return at;
   };
   const step = () => path.join(root, 'factories', 'proofed', 'tree', 'workflows', 'press', 'proof.md');

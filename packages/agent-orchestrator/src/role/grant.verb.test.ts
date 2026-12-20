@@ -165,6 +165,32 @@ test('the built-in system:stats-review binding gives the agent argus the Cluster
     }),
   ));
 
+test('themis reads her own factory and files a proposal there by the built-in system:instructions-review binding, and approves and writes nothing', () =>
+  on(
+    Effect.gen(function* () {
+      const themis = {
+        kind: 'subject',
+        holds: 'agent',
+        name: 'themis',
+        factory: 'acme',
+        run: 'run-1',
+        step: 'review',
+        workflow: 'instructions-review',
+      } as const;
+      const decided = (verb: string, resource: string, factory: string, subresource: string | null = null) =>
+        Effect.map(
+          grantAnswered({ resource, subresource, verb, factory, name: null, run: null } as never, themis),
+          (answer) => answer.decision,
+        );
+      for (const resource of ['workflows', 'agents', 'skills', 'factories', 'proposals'])
+        assert.equal(yield* decided('get', resource, 'acme'), 'granted', resource);
+      assert.equal(yield* decided('create', 'proposals', 'acme'), 'granted');
+      assert.equal(yield* decided('create', 'proposals', 'acme', 'approve'), 'ungranted');
+      assert.equal(yield* decided('update', 'workflows', 'acme'), 'ungranted');
+      assert.equal(yield* decided('create', 'proposals', 'beta'), 'ungranted');
+    }),
+  ));
+
 test('argus reads the stats, runs and cards of his own factory by that binding, writes nothing, and reads no other factory', () =>
   on(
     Effect.gen(function* () {

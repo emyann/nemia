@@ -52,9 +52,13 @@ const OURS = [...TEAM, 'playbook-operator', 'architecture.md', 'CLAUDE.md', 'fea
 
 /**
  * The words of `OURS` a shipped file says in another sense, each by its file, with why: her verbs skill's `tools.md` says the Api's own
- * words, and the Api names a volume's `CLAUDE.md` files, the harness's instruction files in any repository, never this one's doc.
+ * words, and the Api names a volume's `CLAUDE.md` files, the harness's instruction files in any repository, never this one's doc; and the
+ * instructions review's skill reads those files of the repository it reviews.
  */
-const ANOTHER_SENSE: Readonly<Record<string, readonly string[]>> = { 'skills/verbs/tools.md': ['CLAUDE.md'] };
+const ANOTHER_SENSE: Readonly<Record<string, readonly string[]>> = {
+  'skills/verbs/tools.md': ['CLAUDE.md'],
+  'skills/judge-the-instructions/SKILL.md': ['CLAUDE.md'],
+};
 
 /** Where `files` say one of `OURS`, whole and in any case, but a word `ANOTHER_SENSE` gives its file: a line each, `<file>: <word>`. */
 const oursIn = (files: Map<string, string>) =>

@@ -99,7 +99,12 @@ const pipao = (...workflows: string[]) => {
 test('a factory with no volume is filed, working on no repository yet, its instruction kept in the store', async () => {
   fresh();
   await main(['factory', 'add', 'acme'], noEngine());
-  assert.deepEqual(fileOf('acme'), { volumes: [], instruction: { store: true }, workflows: ['stats-review'], generation: 1 });
+  assert.deepEqual(fileOf('acme'), {
+    volumes: [],
+    instruction: { store: true },
+    workflows: ['instructions-review', 'stats-review'],
+    generation: 1,
+  });
   assert.deepEqual(await listedBy(), [['acme', []]]);
 });
 

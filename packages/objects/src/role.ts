@@ -220,7 +220,7 @@ export type ClusterRoleBindingSpec = typeof ClusterRoleBindingSpec.Type;
 
 /**
  * Where a RoleBinding comes from: a RoleStatus's `user` or `template`, or `builtin`, one of Nemia's own in each factory
- * (`system:stats-review`), served read-only.
+ * (`system:stats-review`, `system:instructions-review`), served read-only.
  */
 const RoleBindingStatus = Schema.Struct({
   origin: Schema.Literals(ROLE_ORIGINS).annotate({

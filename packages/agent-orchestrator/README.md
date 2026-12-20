@@ -38,11 +38,13 @@ wf say r-xyz implement "Widen the scope to apps/api too."   # tell a running ste
 wf stats --by agent  # what the runs add up to: the range against the same number of days before it, a row per day and per step
 ```
 
-**Nemia ships one workflow, `stats-review`, with its agent Argus and two skills.** Every other workflow is a repository's own, one folder
+**Nemia ships two workflows.** `stats-review`, with its agent Argus and two skills, reads how the factory's work went and proposes corrections as
+cards; `instructions-review`, with its agent Themis and one skill, reads what every step is told, finds what contradicts or is no longer true, and
+proposes the corrected text. Every other workflow is a repository's own, one folder
 each under `<repo>/workflows/`, or a person's under `~/.agent-workflows/workflows/`; the board's builder and its Agents page write both. The
-names above — `dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The shipped one lives in the package's
-`workflows/` (`stats-review/`, with `agents/argus.md` and `skills/` beside it, where a workflow's agents and skills are looked for first), is
-found last by a start, after the factory's tree, its repository and the person's library, and is on the list of every new factory (`nemia factory add`,
+names above — `dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The shipped ones live in the package's
+`workflows/` (a folder each, with `agents/` and `skills/` beside them, where a workflow's agents and skills are looked for first), are
+found last by a start, after the factory's tree, its repository and the person's library, and are on the list of every new factory (`nemia factory add`,
 and a template's render), which a person may take off: a start of a workflow a factory does not list is refused as for any. The tests run the machinery
 on a small team of their own, `test/fixtures/team/`, which is never built in.
 

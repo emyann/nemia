@@ -1,5 +1,5 @@
 /**
- * The workflow Nemia ships, `stats-review` (`workflows/`, a workflow root of its own): found last by a start, whatever a factory's tree,
+ * A workflow Nemia ships, `stats-review` (`workflows/`, a workflow root of its own): found last by a start, whatever a factory's tree,
  * repository and library hold; loaded in a factory with a repository as git steps and in one with none as folder steps; its agent
  * Argus and its skills resolved from the shipped root; and a factory that does not list it refused a start. The review's scripts are held
  * in `stats-review-cards*.test.ts`, `stats-review-groom*.test.ts` and `stats-review-skill-cards.test.ts`, in a served world.
@@ -25,10 +25,10 @@ function rootWith(name: string) {
 }
 
 describe('the shipped workflow is found last', () => {
-  test('Nemia ships stats-review and nothing else, with its agent and skills in the same root', () => {
-    assert.deepEqual(BUILTIN_WORKFLOW_NAMES, ['stats-review']);
-    assert.ok(fs.existsSync(path.join(BUILTIN_WORKFLOWS, 'agents', 'argus.md')));
-    for (const skill of ['read-the-stats', 'groom-the-inbox'])
+  test('Nemia ships stats-review and instructions-review and nothing else, with their agents and skills in the same root', () => {
+    assert.deepEqual(BUILTIN_WORKFLOW_NAMES, ['instructions-review', 'stats-review']);
+    for (const agent of ['argus.md', 'themis.md']) assert.ok(fs.existsSync(path.join(BUILTIN_WORKFLOWS, 'agents', agent)), agent);
+    for (const skill of ['read-the-stats', 'groom-the-inbox', 'judge-the-instructions'])
       assert.ok(fs.existsSync(path.join(BUILTIN_WORKFLOWS, 'skills', skill, 'SKILL.md')), skill);
   });
 

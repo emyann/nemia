@@ -22,8 +22,8 @@ const named = (items: Item[], name: string) => items.find((item) => item.metadat
 
 describe('the library lists every builtin Nemia ships, with no factory filed', () => {
   test.each([
-    ['workflows', ['stats-review']],
-    ['agents', ['argus']],
+    ['workflows', ['instructions-review', 'stats-review']],
+    ['agents', ['argus', 'themis']],
     ['skills', ['create-an-agent', 'adapt-a-skill', 'grilling', 'grill-me']],
     ['mcpservers', ['github']],
   ])('GET /api/%s holds %j at origin builtin, used by no factory', async (plural, names) => {

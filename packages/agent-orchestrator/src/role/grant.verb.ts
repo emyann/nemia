@@ -6,7 +6,7 @@ import { Effect } from 'effect';
 import type { RoleRule } from 'objects';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
-import { builtinClusterRoleBindings, builtinClusterRoles, builtinStatsReviewBinding } from './builtin.ts';
+import { builtinClusterRoleBindings, builtinClusterRoles, builtinRoleBindings } from './builtin.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { RoleDoor, type RoleDoorShape } from './role.store.ts';
 
@@ -68,20 +68,28 @@ export const boundGrantsFor = (factory: string | null) =>
         rules: yield* clusterRules(binding.spec.roleRef.name),
       });
     }
-    if (factory !== null) grants.push(statsReviewGrant(factory, yield* clusterRules('view')));
+    if (factory !== null) grants.push(...(yield* builtinFactoryGrants([factory], clusterRules)));
     return grants;
   });
 
-/** The grant of the built-in `system:stats-review` binding in the factory `factory`, whose role has `rules`. */
-const statsReviewGrant = (factory: string, rules: readonly RoleRule[]) => {
-  const binding = builtinStatsReviewBinding(factory, new Date(0).toISOString());
-  return {
-    binding: { kind: 'RoleBinding', name: binding.metadata.name, namespace: factory },
-    subjects: binding.spec.subjects,
-    role: binding.spec.roleRef,
-    rules,
-  } satisfies BoundGrant;
-};
+/**
+ * The grants Nemia's built-in RoleBindings make in each of `factories`, their roles' rules read by `rulesOf`, each role once.
+ */
+const builtinFactoryGrants = <E, R>(factories: readonly string[], rulesOf: (name: string) => Effect.Effect<readonly RoleRule[], E, R>) =>
+  Effect.gen(function* () {
+    const bindings = factories.flatMap((factory) => builtinRoleBindings(factory, new Date(0).toISOString()));
+    const rules = new Map<string, readonly RoleRule[]>();
+    for (const name of new Set(bindings.map((binding) => binding.spec.roleRef.name))) rules.set(name, yield* rulesOf(name));
+    return bindings.map(
+      ({ metadata, spec }) =>
+        ({
+          binding: { kind: 'RoleBinding', name: metadata.name, namespace: metadata.namespace },
+          subjects: spec.subjects,
+          role: spec.roleRef,
+          rules: rules.get(spec.roleRef.name) ?? [],
+        }) satisfies BoundGrant,
+    );
+  });
 
 /**
  * Every binding of the store, each with its role's rules: every factory's RoleBindings (a Role of the binding's namespace, or a
@@ -119,8 +127,13 @@ export const boundGrantsEverywhere = Effect.gen(function* () {
       rules: yield* clusterRules(binding.spec.roleRef.name),
     });
   }
-  const viewRules = yield* clusterRules('view');
-  for (const factory of yield* (yield* FactoryDoor).factories.listed()) grants.push(statsReviewGrant(factory.name, viewRules));
+  const factories = yield* (yield* FactoryDoor).factories.listed();
+  grants.push(
+    ...(yield* builtinFactoryGrants(
+      factories.map((factory) => factory.name),
+      clusterRules,
+    )),
+  );
   return grants;
 });
 

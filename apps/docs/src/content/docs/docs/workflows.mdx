@@ -115,6 +115,19 @@ reads something a route can skip, something made that nobody reads and the page 
 that no node reads, and a node that hands a workflow too little or too much. The refusal shows on the workflow's page on the board and in
 `nemia get workflows`. A workflow with a required take cannot be started by `nemia start`: start it from a workflow node that hands it.
 
+The page can also suggest what starts the workflow, at most one time and one card label:
+
+```yaml
+suggests:
+  - kind: time
+    cron: '0 16 * * 5'
+    brief: Write the notes of what was merged this week.
+  - kind: cards
+    labelSelector: kind=release
+```
+
+A suggestion starts nothing by itself. When an add-on brings the workflow to your factory, `nemia factory upgrade` shows each suggestion with the command that accepts it.
+
 ## Its settings
 
 A setting is a value the factory holds, so one workflow can serve factories that differ in small ways: the command that checks the work, or whether it lands on GitHub. The page declares each setting its files read, with its type (`string`, `number` or `boolean`), what it is for, and a default:

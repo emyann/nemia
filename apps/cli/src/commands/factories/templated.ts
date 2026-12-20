@@ -19,7 +19,7 @@ import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
 import { textOf } from './lines.ts';
-import { addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
+import { acceptLines, addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -116,7 +116,7 @@ async function addOnsOf(args: Args) {
 
 /** What an upgrade filed says: the version or the add-ons it moves, its record, the settings dropped, and what merges it. */
 function filedLines(filed: FactoryUpgraded) {
-  const { name, from, file, dropped, conflicts, addOns, first } = filed;
+  const { name, from, file, dropped, conflicts, addOns, first, suggests } = filed;
   return [
     first
       ? firstLine(name)
@@ -131,6 +131,7 @@ function filedLines(filed: FactoryUpgraded) {
       : first
         ? 'it runs with them from now on'
         : 'the daemon merges it on its next pass (nemia up)',
+    ...acceptLines(name, suggests),
   ] satisfies string[];
 }
 

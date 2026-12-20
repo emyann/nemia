@@ -21,6 +21,7 @@ import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken } from './blank.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
+import { suggestedBy, type Suggested } from './suggested.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -386,10 +387,17 @@ type Planned = {
   switched?: Switched;
   addOns?: readonly AddOnMove[];
   first?: true;
+  suggests?: readonly Suggested[];
 };
 
 /** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
 const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
+
+/** What the workflows an upgrade brings suggest starts them, as its answers say them: left out where none suggests any. */
+const suggestsSaid = (base: readonly Entry[], now: readonly Entry[]) => {
+  const suggests = suggestedBy(base, now);
+  return suggests.length ? { suggests } : {};
+};
 
 /**
  * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the settings it drops, the
@@ -411,6 +419,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     next,
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
+    ...(yield* tried(() => suggestsSaid(base, render.entries))),
   } satisfies Planned;
 });
 
@@ -439,9 +448,10 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const digest = planDigest(factory, render, BLANK);
   const line = (...last: string[]) => `nemia factory upgrade ${[name, ...askedWords(args, BLANK), ...last].map(shellArg).join(' ')}`;
   const to = template.version;
+  const suggests = yield* tried(() => suggestsSaid([], render.entries));
   if (dry) {
     const next = { line: line('--plan', digest), digest, dropped: render.dropped };
-    return { kind: 'upgrade', name, from: undefined, to, merge, next, addOns: moves, first: true } satisfies Planned;
+    return { kind: 'upgrade', name, from: undefined, to, merge, next, addOns: moves, first: true, ...suggests } satisfies Planned;
   }
   const plan = textOf(args, 'plan');
   if (plan !== digest)
@@ -452,7 +462,17 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
       }),
     );
   const file = yield* firstAddOnsTaken(asked);
-  return { name, from: undefined, to, file, dropped: render.dropped, conflicts: 0, addOns: moves, first: true } satisfies Upgraded;
+  return {
+    name,
+    from: undefined,
+    to,
+    file,
+    dropped: render.dropped,
+    conflicts: 0,
+    addOns: moves,
+    first: true,
+    ...suggests,
+  } satisfies Upgraded;
 });
 
 /** What `nemia factory upgrade` filed: the factory, the versions, its file, the settings dropped, and the conflicts it waits on. */
@@ -465,6 +485,7 @@ type Upgraded = {
   conflicts: number;
   addOns?: readonly AddOnMove[];
   first?: true;
+  suggests?: readonly Suggested[];
 };
 
 /** A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). */
@@ -481,7 +502,8 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const now = yield* filedFactory(factory.name, 'upgrade');
   const template = { source, version: to, ...(addOns.length ? { addOns } : {}) };
   const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
-  return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves) };
+  const suggests = yield* tried(() => suggestsSaid(base, render.entries));
+  return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves), ...suggests };
 });
 
 /**

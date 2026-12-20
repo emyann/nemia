@@ -21,6 +21,7 @@
  * which that machine clones under its store. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
+import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
 import {
@@ -85,6 +86,19 @@ const AddOnMove = Schema.Struct({
 const FirstAddOns = Schema.optionalKey(
   Schema.Literal(true).annotate({
     description: 'True where the factory was made from no template and takes its first add-ons, keeping what it had; absent otherwise.',
+  }),
+);
+
+/** The triggers the workflows an upgrade brings suggest, each as a person writes it to accept it; absent where none suggests any. */
+const SuggestedTriggers = Schema.optionalKey(
+  Schema.Array(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: 'The name of the Trigger to write; a time trigger is named by its workflow.' }),
+      spec: TriggerSpec,
+    }),
+  ).annotate({
+    description:
+      'The triggers the workflows it brings suggest, each written as a Trigger by whoever accepts it; none is written here, and absent where none is suggested.',
   }),
 );
 
@@ -640,6 +654,7 @@ export const FactoryUpgradePlan = Schema.Struct({
   ),
   addOns: AddOnMoves,
   first: FirstAddOns,
+  suggests: SuggestedTriggers,
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 
@@ -741,6 +756,7 @@ export const FactoryUpgraded = Schema.Struct({
   conflicts: describedNumber('How many conflicts wait for a choice.'),
   addOns: AddOnMoves,
   first: FirstAddOns,
+  suggests: SuggestedTriggers,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
 

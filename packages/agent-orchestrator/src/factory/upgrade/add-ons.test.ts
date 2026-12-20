@@ -219,13 +219,13 @@ async function plain(name: string) {
 }
 
 /** An add-on that needs no template: the workflow `notes`, its step filled by the add-on's own agent. */
-function notes(workflow = 'notes') {
+function notes(workflow = 'notes', suggests = '') {
   const dir = path.join(scratch('wf-add-ons-notes-'), 'notes');
   const own = audit();
   fs.cpSync(path.join(own, 'agents'), path.join(dir, 'agents'), { recursive: true });
   const at = path.join(dir, 'workflows', workflow);
   fs.mkdirSync(at, { recursive: true });
-  fs.writeFileSync(path.join(at, 'WORKFLOW.md'), '---\ndescription: Writes the notes.\n---\n\nNotes.\n');
+  fs.writeFileSync(path.join(at, 'WORKFLOW.md'), `---\ndescription: Writes the notes.\n${suggests}---\n\nNotes.\n`);
   fs.writeFileSync(path.join(at, 'write.md'), '---\nkind: step\nplace: git\nbudget: 2\n---\n\nWrite the notes.\n');
   fs.writeFileSync(
     path.join(dir, 'nemia.yaml'),
@@ -277,5 +277,30 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     await assert.rejects(factory('upgrade', 'apart', '--add-on', notes('dev'), '--dry-run'), refusedAbout('Conflict', about));
     await assert.rejects(factory('upgrade', 'apart', '--add-on', audit(), '--dry-run'), refusedAbout('Invalid', about));
     assert.deepEqual([factoryText(ROOT, 'apart'), fs.existsSync(treeDir(ROOT, 'apart'))], [before, false]);
+  });
+  test('what its workflow suggests starts it is said, as the Trigger to write, and none is written', async () => {
+    await plain('suggested');
+    const time = { kind: 'time', cron: '0 16 * * 5', brief: 'Write the notes of the week.' };
+    const cards = { kind: 'cards', labelSelector: 'kind=release' };
+    const dir = notes('notes', stringify({ suggests: [time, cards] }));
+    const suggests = [
+      { name: 'notes', spec: { when: time, target: { kind: 'Workflow', name: 'notes' } } },
+      { name: 'notes-cards', spec: { when: cards, target: { kind: 'Workflow', name: 'notes' } } },
+    ];
+    const plan = (await factory('upgrade', 'suggested', '--add-on', dir, '--dry-run')) as Plan & { suggests?: unknown };
+    assert.deepEqual(plan.suggests, suggests);
+    const taken = (await factory('upgrade', 'suggested', '--add-on', dir, '--plan', plan.next.digest)) as { suggests?: unknown };
+    assert.deepEqual(taken.suggests, suggests);
+    await pass('suggested');
+    const { schedules, triggers } = templated('suggested');
+    assert.deepEqual([schedules, triggers], [{}, undefined]);
+  });
+  test('REFUSED: an add-on whose workflow suggests a start that does not read', async () => {
+    await plain('unread');
+    const dir = notes('notes', stringify({ suggests: [{ kind: 'time', cron: 'friday', brief: 'Write.' }] }));
+    await assert.rejects(
+      factory('upgrade', 'unread', '--add-on', dir, '--dry-run'),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'unread' }),
+    );
   });
 });

@@ -99,6 +99,30 @@ describe("under this machine's context a person makes a factory from a template'
   });
 });
 
+test("what an add-on's workflow suggests starts it is printed by the upgrade, and the line printed sets that trigger", async () => {
+  const at = path.join(here, 'weekly');
+  write(
+    path.join(at, 'nemia.yaml'),
+    'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: weekly\n  description: Notes each week.\nspec:\n  version: 0.1.0\n',
+  );
+  write(
+    path.join(at, 'workflows', 'notes', 'WORKFLOW.md'),
+    "---\ndescription: Write the notes.\nsuggests:\n  - kind: time\n    cron: 0 16 * * 5\n    brief: Write this week's notes.\n---\n",
+  );
+  write(path.join(at, 'workflows', 'notes', 'write.md'), '---\nkind: step\nplace: git\n---\nWrite the notes.\n');
+  await out(['factory', 'add', 'noted', '--volume', 'mill:rw', '--no-trust']);
+  const asked = ['factory', 'upgrade', 'noted', '--add-on', './weekly'];
+  const plan = await out([...asked, '--dry-run']);
+  assert.match(plan, /^suggests: start notes at 0 16 \* \* 5, asked: Write this week's notes\.$/m);
+  const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
+  const said = await out([...asked, '--plan', digest]);
+  const trigger = /^nemia apply -n noted -f - <<'END'\n([\s\S]*?)^END$/m.exec(said)?.[1] ?? assert.fail(said);
+  assert.doesNotMatch(await out(['get', 'schedules', '-n', 'noted']), /notes/);
+  fs.writeFileSync(path.join(here, 'trigger.yaml'), trigger);
+  await out(['apply', '-n', 'noted', '-f', 'trigger.yaml']);
+  assert.match(await out(['get', 'schedules', '-n', 'noted']), /notes/);
+});
+
 describe("under a remote context, a template folder is packed here and kept by the daemon; a repository is the daemon's path", () => {
   let exposed!: Awaited<ReturnType<typeof servedStore>>;
   let minted!: Said;

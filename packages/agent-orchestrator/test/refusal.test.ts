@@ -232,10 +232,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `workflow/flow.ts`, the pure order a workflow's handoffs
  * make and what it refuses: importing nothing but types and `step/step.ts`, and touching no disk.
+ *
+ * `agent-orchestrator/run` and `agent-orchestrator/workflow` are two more for `suggestion/suggestion.ts`, what a workflow's page suggests
+ * starts it, and `selector-grammar/selector-grammar.ts`, which checks the selector it names: pure, touching no disk, and loading nothing
+ * of the feed.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 243, effect: 15 },
-  'agent-orchestrator/workflow': { all: 177, effect: 15 },
+  'agent-orchestrator/run': { all: 245, effect: 15 },
+  'agent-orchestrator/workflow': { all: 179, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

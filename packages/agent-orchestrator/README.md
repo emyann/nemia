@@ -1388,6 +1388,11 @@ suggests:
 A suggestion starts nothing. When an add-on or an upgrade brings the workflow to a factory, `nemia factory upgrade` says each, with the
 `nemia apply` of the Trigger that accepts it; leave it out, and the workflow starts only when asked (`src/suggestion/suggestion.ts`).
 
+The preview (`--dry-run`) also says what the steps and workflows it brings rely on, worked out from their files: a repository, where a step
+says `place: git`; each MCP server a step or its agent names; and each of the page's `needs:`. It says whether the factory has the
+repository and the servers, its own, the library's it has added or its repositories' `.mcp.json`; a need is checked once the workflow is in
+the factory. It refuses nothing (`src/factory/upgrade/relied.ts`).
+
 Load refuses a workflow that leaves a gap, naming the line to write or delete: a node that reads a thing whose producer a route can skip; a thing
 produced that no node reads and the page does not hand back; a branch answer that goes nowhere; a taken thing no node reads; and a node that hands
 a workflow too little or too much (`src/workflow/gap.ts`, its laws in `contracts/gap.contract.ts`). A workflow is judged against the page of the

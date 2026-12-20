@@ -52,6 +52,25 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
  */
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
 
+/** Where a person gives the factory what it lacks, by its kind. */
+const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;
+
+/**
+ * What the workflows an upgrade brings rely on, a line each: what the factory has, what it lacks and what gives it, and what a machine
+ * need is.
+ * @param name The factory's name.
+ * @param relies The things relied on, as the api answers them; undefined where there is none.
+ */
+const reliesLines = (name: string, relies: FactoryUpgradePlan['relies']) =>
+  (relies ?? []).map((one) => {
+    const what = one.kind === 'repository' ? 'a repository' : one.kind === 'server' ? `the MCP server ${one.name}` : one.name;
+    const head = `relies on: ${what} (${one.workflows.join(', ')})`;
+    if (one.kind === 'need') return `${head}: ${one.message ?? ''}; checked once it is added`;
+    return one.has === true
+      ? `${head}: ${name} has it`
+      : `${head}: ${name} has none; nemia apply -n ${name} -f <file> with ${GIVE[one.kind]}`;
+  });
+
 /**
  * What the workflows an upgrade brings suggest starts them, a line each.
  * @param suggests The triggers as the api answers them; undefined where none is suggested.
@@ -98,7 +117,7 @@ function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePl
  */
 export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
-  const lines = [...headLines(plan), ...addOnLines(plan.addOns), ...suggestLines(plan.suggests)];
+  const lines = [...headLines(plan), ...addOnLines(plan.addOns), ...reliesLines(plan.name, plan.relies), ...suggestLines(plan.suggests)];
   lines.push(`merges cleanly: ${merge.merged.length}`);
   for (const merged of merge.merged) lines.push(`  ${merged.at}  from ${FROM[merged.from]}`);
   lines.push(`conflicts: ${merge.conflicts.length}`);

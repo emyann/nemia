@@ -114,6 +114,7 @@ test("what an add-on's workflow suggests starts it is printed by the upgrade, an
   const asked = ['factory', 'upgrade', 'noted', '--add-on', './weekly'];
   const plan = await out([...asked, '--dry-run']);
   assert.match(plan, /^suggests: start notes at 0 16 \* \* 5, asked: Write this week's notes\.$/m);
+  assert.match(plan, /^relies on: a repository \(notes\): noted has it$/m);
   const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
   const said = await out([...asked, '--plan', digest]);
   const trigger = /^nemia apply -n noted -f - <<'END'\n([\s\S]*?)^END$/m.exec(said)?.[1] ?? assert.fail(said);

@@ -34,7 +34,7 @@ both and cite them, never an interface from memory.
 The intent says what should be true; the spec says how this repository gets there. The engineer and the reviewer read the spec, not the
 intent, so restate the intent's goal and constraints in it.
 
-1. **Read the intent** your brief hands you, then the code it touches. Facts are yours to find: read, search, run the suite, or
+1. **Read the intent** your brief hands you, then the code it touches. Facts are yours to find: read, search, run the checks your step names, or
    dispatch a sub-agent for a wide search. Never ask the person for what you can look up.
 2. **Read the rules the change meets**: the repository's instruction files (`CLAUDE.md` at the root and in each folder the change
    touches) and every architecture or design document they name — its boundaries and what each owns, its size limits (a limit is met

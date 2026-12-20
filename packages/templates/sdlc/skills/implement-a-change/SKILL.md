@@ -21,18 +21,17 @@ description: "Build a change from its spec in this repository: tests first where
    each before it goes: what another package, app or template still reaches is not dead. Keep a compatibility path only where the
    spec gives its reason.
 4. **Work in small commits** with plain messages, as you go; the run commits only what you leave, in one commit under your step's name.
-   Read a file with Read, search with Grep and Glob, and change one with Edit or Write. Never `python3`, `sed`, `grep`, `cat` or
-   `head` in Bash.
+   Read a file with Read, search with Grep and Glob, and change one with Edit or Write, rather than by a script or a shell command
+   where an exact edit does it.
 5. **Check what you changed**: its test files, the tests that read a doc, skill or workflow file you touched, and the packages you
    touched where a file alone does not say enough, each as the repository's instructions say how; then the checks the repository's
    instructions say a session runs whole. Never more than they say: where your step has a check, it runs the rest outside your
    session, and a failing test you did not run comes back as its refusal, answered in the next try. Green is the floor, not the bar.
-   Run every command from the workspace's root, never after a `cd`: the repository's static check (the one command its instructions
-   name for the format, the lint and the types) from the root, and a package's compiler alone, where you measure one, with the
-   package's folder given to it as its project. A `cd`, other than the one into your workspace in a call of its own, is refused.
+   Run a command from the workspace's root unless your step or the repository's instructions name another folder for it; a package's
+   compiler alone, where you measure one, takes the package's folder as its project.
    You run as a job, and a turn you end is your last: run each long command in the foreground, where one call may take 10 minutes,
-   or with `run_in_background`, and wait for it before you sign off. Never wrap a command in `timeout` or `( … )`: your step refuses
-   both. Stop only what you started, by the pid you kept (`$!`, then `kill <pid>`); never `pkill` or `killall`, since other runs share
+   or with `run_in_background`, and wait for it before you sign off. Do not wrap a command in `timeout`: one it cuts short
+   has judged nothing. Stop only what you started, by the pid you kept (`$!`, then `kill <pid>`); never `pkill` or `killall`, since other runs share
    this machine.
 6. **Never make it pass by weakening it**: a test loosened, a limit's ceiling raised, a check skipped. Cut the function; lower the
    ceiling of a file you shrank.

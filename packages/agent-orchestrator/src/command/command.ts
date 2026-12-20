@@ -20,6 +20,7 @@ import {
   SERVER_READ_WORDS,
   WORKFLOWS_KEYS_WORDS,
   RENAMED,
+  REST_PROPOSAL_WORDS,
   STREAM_COMMANDS,
   parseArgv as parseArgvOf,
   toolsOf,
@@ -129,7 +130,8 @@ export const amountIn = (args: Args, key: string) => {
  * that serves it: `nemia decide`, a read, which the client prints off the run's decision (`decisionRead`), served as data
  * (`runs.decision`); `nemia get`, `apply`, `delete`, `label` and `copy`, the client's own verbs over every kind discovery lists (each a
  * general verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia
- * propose`, which asks the api to judge and file a proposal (`proposals.create`) or asks for its undo (`proposals.undo`), and `nemia
+ * propose`, which asks the api to judge and file a proposal (`proposals.create`) or asks for its undo (`proposals.undo`), `nemia
+ * proposals approve` and `decline`, which ask the api to judge a waiting one (`proposals.approve`, `proposals.decline`), and `nemia
  * explain`, which reads discovery (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads
  * itself, with no handler here:
  * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory
@@ -196,6 +198,7 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
     class: 'act',
     served: [{ endpoint: 'proposals.create' }, { endpoint: 'proposals.undo', as: 'propose_undo' }],
   },
+  ...REST_PROPOSAL_WORDS,
   {
     name: 'explain',
     usage: '<resource>[.<field>]...',

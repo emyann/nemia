@@ -3,7 +3,16 @@
  * break the rules (`classBreaks`). Pure: an agent's fence is derived from the classes (`nemiaFence`), and a call's admission reads them
  * (`admissionOf`).
  */
-import { type CommandClass, DRY_RUN_ALL, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS, SKILLS_DROP_WORDS, SKILLS_USE_WORDS } from 'objects';
+import {
+  type CommandClass,
+  DRY_RUN_ALL,
+  LIBRARY_ADD_WORDS,
+  LIBRARY_RM_WORDS,
+  PROPOSALS_APPROVE_WORDS,
+  PROPOSALS_DECLINE_WORDS,
+  SKILLS_DROP_WORDS,
+  SKILLS_USE_WORDS,
+} from 'objects';
 import type { CallClassOf, ClassRead, ClassWord } from '../../contracts/call-class.contract.ts';
 
 /** The class of a command an agent calls (`objects`' `CommandClass`, which the client reads too), said once in its entry. */
@@ -97,15 +106,16 @@ export const heldBy = (c: ClassWord) => c === 'ask' || c === 'none';
 
 /**
  * The client's own verbs (`apps/cli`), which no entry of the table serves, as an agent's fence reads them: a proposal made or undone, and
- * a proposal approved or declined — each an act, which the api judges by who calls (`proposalApproval`, and a decline by its roles); the
+ * a proposal approved or declined, classed by their words — each an act, which the api judges by who calls (`proposalApproval`, and a
+ * decline by its roles); the
  * server's upgrade (`server upgrade`), asked of the person, which the allow of `nemia server`, a read, would reach unasked without its
  * own rule; and the library's writes (`library add`, `library rm`), classed by their words: no entry of the table serves them, so
  * no class would be read for them without these rows.
  */
 export const CLIENT_CLASSES: readonly { readonly name: string; readonly class: CommandClass }[] = [
   { name: 'propose', class: 'act' },
-  { name: 'proposals approve', class: 'act' },
-  { name: 'proposals decline', class: 'act' },
+  { name: PROPOSALS_APPROVE_WORDS.name, class: PROPOSALS_APPROVE_WORDS.class },
+  { name: PROPOSALS_DECLINE_WORDS.name, class: PROPOSALS_DECLINE_WORDS.class },
   { name: 'server upgrade', class: 'ask' },
   { name: LIBRARY_ADD_WORDS.name, class: LIBRARY_ADD_WORDS.class },
   { name: LIBRARY_RM_WORDS.name, class: LIBRARY_RM_WORDS.class },

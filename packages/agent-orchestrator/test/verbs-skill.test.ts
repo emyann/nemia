@@ -85,6 +85,8 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['label', 'act'],
       ['copy', 'act'],
       ['propose', 'act'],
+      ['proposals approve', 'act'],
+      ['proposals decline', 'act'],
       ['explain', 'read'],
       ['record', 'read'],
       ['step', 'read'],

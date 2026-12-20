@@ -101,8 +101,8 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   api's one decide read model and, at a terminal, runs the `nemia` command a person picks as this client runs it; a `git` command it
   prints and never runs. The client judges nothing: `nemia apply -f`
   (`src/objects/apply.ts`, resource-objects' decision 5), which writes each object a file holds through the typed client as its kind
-  takes it (`applyOf`, proved by `contracts/apply.contract.ts`), and `nemia propose` and `nemia proposals approve|decline`
-  (`src/objects/propose.ts`), which ask the api to make and judge a proposal; the api judges who may. A command's name is the longest of
+  takes it (`applyOf`, proved by `contracts/apply.contract.ts`), and `nemia propose` (`src/objects/propose.ts`) and `nemia proposals approve|decline`
+  (`src/commands/rest/proposals.ts`, their words `objects`' own), which ask the api to make and judge a proposal; the api judges who may. A command's name is the longest of
   `MOVED_COMMANDS` its words open with, else its first word (`nameOf`, after `objects`' `renamedIn`): `inbox add` over `inbox`, and a
   word a command does not take refused by its words (`apps/cli/test/route.test.ts`).
 - **The client's own verbs, `get`, `apply` and `explain`, call each kind through `KIND_CALLS`** (`src/objects/kinds.ts`), a table total

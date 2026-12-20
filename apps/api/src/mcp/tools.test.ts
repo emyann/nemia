@@ -30,9 +30,10 @@ const streams = (schema: unknown) => {
 
 /**
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
- * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
+ * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off. Raised from 79 to 81 once, by the card that asked
+ * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`).
  */
-const TOOL_CEILING = 79;
+const TOOL_CEILING = 81;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

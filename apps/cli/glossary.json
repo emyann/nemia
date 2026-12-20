@@ -125,7 +125,7 @@
     },
     {
       "term": "proposals approve|decline",
-      "meaning": "`nemia proposals approve|decline <name> [-n <factory>]` (`apps/cli/src/objects/propose.ts`): a waiting proposal judged on its endpoint, printed as `nemia propose` prints one; a caller the api refuses (`Forbidden`, 403) or a token it does not take (`Unauthorized`, 401) exits 2 in the api's words, as every refusal."
+      "meaning": "`nemia proposals approve|decline <name> [-n <factory>]` (its words `packages/objects/src/commands-rest-proposals.ts`, its runners `apps/cli/src/commands/rest/proposals.ts`): a waiting proposal judged on its endpoint, printed as `nemia propose` prints one; the same words are the MCP port's tools `proposals_approve` and `proposals_decline`; a caller the api refuses (`Forbidden`, 403) or a token it does not take (`Unauthorized`, 401) exits 2 in the api's words, as every refusal."
     },
     {
       "term": "Session token header",

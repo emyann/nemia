@@ -17,6 +17,7 @@ export const SIDEBAR = [
     label: 'Concepts',
     items: [
       { label: 'Factories', link: '/docs/factories/' },
+      { label: 'Templates and add-ons', link: '/docs/packages/' },
       { label: 'Workflows', link: '/docs/workflows/' },
       { label: 'Agents', link: '/docs/agents/' },
       { label: 'How a run lives', link: '/docs/how-a-run-lives/' },
@@ -28,6 +29,7 @@ export const SIDEBAR = [
     label: 'Guides',
     items: [
       { label: 'Use sdlc, the built-in template', link: '/docs/sdlc/' },
+      { label: 'Attach an add-on', link: '/docs/attach-an-add-on/' },
       { label: 'Host Nemia on a server', link: '/docs/self-hosting/' },
       { label: 'Follow the feed from an agent', link: '/docs/channel/' },
     ],

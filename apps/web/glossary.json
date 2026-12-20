@@ -433,6 +433,14 @@
     {
       "term": "Stats page",
       "meaning": "a factory's numbers over the last week, 2 weeks or month against the window before, in five tabs: Overview, Steps, Agents, Skills and Checks, each reading its own view of the stats (`apps/web/src/components/stats/StatsPage.tsx`, at `/factories/<factory>/stats`)."
+    },
+    {
+      "term": "Library tabs",
+      "meaning": "the four tabs of the board's Library, in order: Templates (`/templates`), Add-ons (`/add-ons`), Blocks (`/library`, the store's library of workflows, agents, skills and MCP servers) and Catalogs (`/catalogs`), with a page per template and per add-on; Templates and Add-ons are read-only (`LIBRARY` in `apps/web/src/components/nav/nav.ts`, pages in `apps/web/src/components/library/`).",
+      "see": {
+        "label": "The Library on the board",
+        "href": "/packages/#the-library-on-the-board"
+      }
     }
   ]
 }

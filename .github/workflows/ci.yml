@@ -558,8 +558,9 @@ jobs:
         # path, two controls of other shapes beside them, and a stub shape at a second path. Scanned twice, with the config and
         # without it, and every difference between the two runs is named below.
         #
-        # The controls are generated here, not written down, so this file holds no string any gitleaks rule matches. What the step
-        # refuses is run rather than read, in tools/guards/test/ci-scan.boundary.test.ts.
+        # The controls are made here, not written down, so this file holds no string any gitleaks rule matches. They are digests of fixed
+        # words, the same on every run: gitleaks misses a random key in about 750, whose characters repeat too much, and failed the job. What
+        # the step refuses is run rather than read, in tools/guards/test/ci-scan.boundary.test.ts.
         run: |
           fixture=$(mktemp -d)
           # The reports go outside the fixture: a report holds the secrets it found, so one written beside the fixture's files would be
@@ -582,8 +583,8 @@ jobs:
           while read -r stub; do echo "const token = '$stub';" >> "$allowed"; done < "$stubs"
           # Two controls of other shapes beside them, generated here: one of another rule, one of this rule and another shape. Neither
           # may be allowed by an allowlist scoped to the stubs, and both are what the draft's global [[allowlists]] silently allowed.
-          echo "const pat = 'ghp_$(openssl rand -hex 18)';" >> "$allowed"
-          echo "const apiKey = '$(openssl rand -hex 32)';" >> "$allowed"
+          echo "const pat = 'ghp_$(echo 'ci control token' | sha256sum | cut -c1-36)';" >> "$allowed"
+          echo "const apiKey = '$(echo 'ci control key' | sha256sum | cut -c1-64)';" >> "$allowed"
           head -1 "$stubs" | while read -r stub; do echo "const token = '$stub';"; done \
             > "$fixture/packages/agent-runtime/test/elsewhere.test.ts"
 

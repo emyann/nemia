@@ -430,6 +430,44 @@ test('a write whose answer is past the bound is sent once, asking return=minimal
   );
 });
 
+test("a write's dry run past the bound is read whole in parts, as a read is, and an answerPart alone sends no write", async () => {
+  const tool = portTools(TABLE, CLI_VERBS, Api)
+    .filter((t) => t.kind === 'link')
+    .find((t) => t.endpoint === 'factories.upgrade');
+  assert.ok(tool, 'a tool upgrades a factory');
+  const plan = { kind: 'FactoryUpgraded', changes: words(60_000, 'a long plan') };
+  const sent: Request[] = [];
+  const fetching = {
+    fetch: async (request: Request) => {
+      sent.push(request);
+      return Response.json(plan);
+    },
+  };
+  const asked = (args: Record<string, unknown>) => called(tool, args, new Request('http://127.0.0.1/mcp'), fetching);
+  const texts = (result: Awaited<ReturnType<typeof asked>>) => result.content.map((c) => (c.type === 'text' ? c.text : ''));
+  const args = { factory: 'a', to: '2.0.0', dryRun: 'All' };
+  const slices: string[] = [];
+  let last = '';
+  for (let part: string | undefined, at = 0; at === 0 || part !== undefined; at++) {
+    const result = await asked(part === undefined ? args : { ...args, answerPart: part });
+    const [note = '', slice = ''] = texts(result);
+    assert.equal(result.structuredContent, undefined, 'nothing says it was written');
+    slices.push(slice);
+    last = part ?? last;
+    part = /answerPart (\d+\.[0-9a-f]{16})/.exec(note)?.[1];
+  }
+  assert.deepEqual(JSON.parse(slices.join('')), plan, 'the parts join into the whole plan');
+  assert.ok(
+    sent.every((request) => new URL(request.url).searchParams.get('dryRun') === 'All'),
+    'every call is the dry run',
+  );
+  const before = sent.length;
+  const refused = await asked({ factory: 'a', to: '2.0.0', answerPart: last });
+  assert.equal(refused.isError, true, 'a part asked without the dry run is refused');
+  assert.match(texts(refused)[0] ?? '', /would write/);
+  assert.equal(sent.length, before, 'and sends nothing');
+});
+
 test("step answers a closeout narrowly, its output's fields named and left out, each asked for by name", async () => {
   settled();
   const client = await connected();

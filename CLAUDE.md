@@ -154,17 +154,10 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach
   spelling by spelling, its read set being Argus's, the stats reviewer Nemia ships on `dontAsk`. The set is on the agents, not in
   `.claude/settings.json`, so the team travels to a factory that is not this checkout. The nemia factory's overlays, in its own tree out of
-  git (sdlc names no command of this repository), still add their own denies on each step until they are cut too.
-  The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)
-  in each spelling a step types, so auto mode's classifier never judges it, and deny on both implement steps `--update` and `-u` beside
-  it: the lines and their proof are `packages/agent-orchestrator/test/agent-fences.test.ts`'s (`CANDIDATE_ALLOWS`, `UPDATE_DENIES`).
-- **In the nemia factory, build's design writes the contracts its spec adds** (`change-a-contract`, a skill of the factory's home): the
-  factory's own copy of Seldon,
-  in its tree out of git, adds `Write, Edit` to its tools and allows `Edit(packages/*/contracts/*.contract.ts)` and
-  `Edit(apps/*/contracts/*.contract.ts)`, a contract directly under a package's or an app's `contracts/` and no other file, each relative
-  path read against the workspace, whatever folder the session starts in; a step's fence only narrows its agent's, so the lines are the agent's, never the step's.
-  `packages/agent-orchestrator/test/agent-fences.test.ts` holds them on planted lines: the checkout's contracts written, every other file
-  refused, and the same lines on a step refused at load.
+  git (sdlc names no command of this repository), add two denies alone, on intake and both implement steps: a command that names the
+  live collector's ports (`Bash(*:4317*)`, `Bash(*:4318*)`). What else its steps run or leave alone is said by their instructions.
+- **In the nemia factory, build's design writes the contracts its spec adds** (`change-a-contract`, a skill of the factory's home): a
+  `*.contract.ts` directly under a package's or an app's `contracts/`, and no other file, as its step says; no fence holds it.
 
 ## Where things are
 

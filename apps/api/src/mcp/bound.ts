@@ -144,6 +144,14 @@ export const answerChanged = (tool: string) =>
 export const unknownPart = (tool: string) =>
   `${tool} was given an ${ANSWER_PART_KEY} that names no part of its answer: call it again with the same arguments and no ${ANSWER_PART_KEY}, which answers its first part and names the next.`;
 
+/**
+ * The words of the refusal of a write given an `answerPart`, which is sent to nothing: a part is asked of a read or a dry run, and a
+ * write sent for one would write again.
+ * @param tool The tool's name.
+ */
+export const partOfAWrite = (tool: string) =>
+  `${tool} was not called: ${ANSWER_PART_KEY} reads a part of a long answer, and this call would write. Give the dry run's dryRun with it, or leave it out to write.`;
+
 /** What a write past the bound names of what it wrote, read off its answer's JSON: its kind, name, namespace and revision, where held. */
 const writtenOf = (answer: unknown) => {
   const object =

@@ -8,11 +8,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { faultsOf, PAGES } from '../built.ts';
+import { COUNTER } from '../src/analytics.ts';
 import { scratch } from 'test-kit/scratch';
+
+/** The script that counts a page's visits, as the build writes it. */
+const COUNTED = `<script defer src="${COUNTER.src}"></script>`;
 
 /** A built page holding `figures`, each the words of one SVG. */
 const page = (figures: string[], text = '') =>
-  `<html><body>${text}${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
+  `<html><head>${COUNTED}</head><body>${text}${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
 
 /**
  * A fixture `dist/` as the build writes it: every page, the lifecycle on the runtime's, Nemia's machine on hers, a proposal's on its,
@@ -35,11 +39,11 @@ const built = (figuresOf: Record<string, string[]> = {}) => {
       page(drawn[name] ?? [], name === 'database' ? 'effect_sql_migrations' : ''),
     );
   }
-  fs.writeFileSync(path.join(dist, 'index.html'), '<div data-run data-state="gate"></div>');
+  fs.writeFileSync(path.join(dist, 'index.html'), `${COUNTED}<div data-run data-state="gate"></div>`);
   return dist;
 };
 
-test('REFUSED: a page not built, a figure printing its style, a machine or a model lost and a machine on two pages', () => {
+test('REFUSED: a page not built, one whose visits are not counted, a figure printing its style, a machine or a model lost and a machine on two pages', () => {
   assert.deepEqual(faultsOf(built()), [], 'the site as the build writes it');
   const whole = built();
   fs.rmSync(path.join(whole, 'docs', 'how-a-run-lives'), { recursive: true });
@@ -63,7 +67,10 @@ test('REFUSED: a page not built, a figure printing its style, a machine or a mod
   const bare = built();
   fs.writeFileSync(path.join(bare, 'docs', 'database', 'index.html'), page([]));
   assert.equal(faultsOf(bare).length, 1, 'a database page with no tables is named');
+  const uncounted = built();
+  fs.writeFileSync(path.join(uncounted, 'index.html'), '<div data-run data-state="gate"></div>');
+  assert.deepEqual(faultsOf(uncounted), ['no visit is counted on the home page: give its head the script of src/analytics.ts']);
   const styled = built();
-  fs.writeFileSync(path.join(styled, 'docs', 'map', 'index.html'), '<html><body><figure set:html="<svg/>"></figure></body></html>');
+  fs.writeFileSync(path.join(styled, 'docs', 'map', 'index.html'), `${COUNTED}<figure set:html="<svg/>"></figure>`);
   assert.deepEqual(faultsOf(styled), ["a figure of map prints its style as an attribute: draw it through the site's stylesheet"]);
 });

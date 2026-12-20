@@ -2,13 +2,15 @@
  * What the built site must hold, read from the build that `npm run build` writes, so nothing builds the site a second time to
  * assert it: every page of the sidebar is built, no figure prints its style as an attribute, how a run lives draws its sequence,
  * and each code-drawn diagram has one home — the lifecycle the runtime's page, Nemia's machine hers, and the two layers' models the
- * model's page. The home page is built too, its sample run at its gate, which a reader with no script answers nothing but reads whole.
+ * model's page. Every page carries the script that counts its visits. The home page is built too, its sample run at its gate,
+ * which a reader with no script answers nothing but reads whole.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { COUNTER } from './src/analytics.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 
 /**
@@ -41,7 +43,14 @@ export const faultsOf = (dist: string) => {
       ? []
       : [`${machine} is drawn on ${drawn.map(said).join(', ') || 'no page'}, not on ${said(home)} alone`];
   };
+  const uncounted = [
+    ['the home page', fs.readFileSync(home, 'utf8')] as const,
+    ...PAGES.map((page) => [said(page), html.get(page) ?? ''] as const),
+  ]
+    .filter(([, text]) => !text.includes(COUNTER.src))
+    .map(([page]) => page);
   return [
+    ...(uncounted.length === 0 ? [] : [`no visit is counted on ${uncounted.join(', ')}: give its head the script of src/analytics.ts`]),
     ...PAGES.filter((page) => (html.get(page) ?? '').includes('set:html')).map(
       (page) => `a figure of ${said(page)} prints its style as an attribute: draw it through the site's stylesheet`,
     ),

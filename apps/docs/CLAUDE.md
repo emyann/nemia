@@ -59,6 +59,9 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 that changes what the build reads: this folder, the board's theme and picture, and the packages' docs and glossary tables. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 
+Visits are counted by Cloudflare Web Analytics, with no cookie: `src/analytics.ts` is the script every page carries, and `built.ts` refuses
+a page without it. They are read in the owner's Cloudflare account.
+
 ## Checks
 
 - `npm run dev` serves the site on :4321, `npm run build` writes `dist/`; `npm run preview` serves the build, for pictures in light and

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Image } from 'astro:assets';
 import { blobatar } from 'blobatar';
 import { CONTROLS, FILES, INSTALL, LOG, REPOSITORY } from '../landing/copy.ts';
+import { COUNTER } from '../analytics.ts';
 import { teamOf } from '../landing/team.ts';
 import { boardColours } from '../theme.ts';
 import board from '../../../web/test/approved/pages-runs--every-state.png';
@@ -41,6 +42,7 @@ const face = (name: string) => blobatar(name, { size: 112, animate: 'always', ba
     <script is:inline>
       if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('moves');
     </script>
+    <script is:inline {...COUNTER}></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>

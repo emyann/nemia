@@ -1,0 +1,40 @@
+import { Suspense } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { TemplatePage } from './TemplatePage';
+
+/** A template's page in the Library, its reads seeded: `mill`, its workflows and agents, an add-on for it and a factory made from it. */
+const meta: Meta<typeof TemplatePage> = {
+  title: 'Pages/TemplatePage',
+  component: TemplatePage,
+  args: { name: 'mill' },
+  render: (args) => (
+    <Suspense>
+      <div style={{ width: 1100 }}>
+        <TemplatePage {...args} />
+      </div>
+    </Suspense>
+  ),
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={packagesSeeded()}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
+};
+export default meta;
+
+type Story = StoryObj<typeof TemplatePage>;
+
+/** `mill`: its three workflows with their shapes, its agents, the factory made from it and the add-on for it; one way to make a factory. */
+export const Mill: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-template-workflow]')).toHaveLength(3);
+    await expect(canvasElement.querySelectorAll('[data-template-agent]')).toHaveLength(2);
+    await expect(canvasElement.querySelector('[data-template-add-on="inspect"] a')?.getAttribute('href')).toBe('/add-ons/inspect');
+    await expect(canvasElement.querySelector('[data-made-from]')).toHaveTextContent('2.0.0');
+  },
+};

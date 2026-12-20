@@ -308,8 +308,11 @@ export const write = <A>(schema: Schema.Decoder<A>, may: string, query?: Record<
 const isTable = (answer: unknown): answer is Table =>
   typeof answer === 'object' && answer !== null && Reflect.get(answer, 'kind') === 'Table';
 
-/** A list endpoint's answer, its list: a `Table` where none was asked for is a defect of the api's. */
-const listed = <L>(answer: L | Table) =>
+/**
+ * A list endpoint's answer, its list: a `Table` where none was asked for is a defect of the api's.
+ * @param answer What the list endpoint answered.
+ */
+export const listed = <L>(answer: L | Table) =>
   isTable(answer)
     ? Effect.die(new UnreadAnswer('a list the board read', `The api answered a Table the board did not ask for. ${BUILT_APART}`))
     : Effect.succeed(answer);

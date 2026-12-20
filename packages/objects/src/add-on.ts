@@ -1,0 +1,116 @@
+/**
+ * The AddOn: a package Nemia ships that extends a factory, served as an object no namespace holds (cluster-scoped), by its name. Its
+ * `spec` is its manifest's spec as written (`nemia.yaml` of kind `AddOn`): its version, what it needs, the blocks it lists, the settings
+ * it declares, the agents it hires, the steps it inserts and what it adds to steps a template has. Its `status` is what Nemia read of it:
+ * where it is read from, its content's digest, the names of the workflows, agents, skills and programs it brings, and what stops it being
+ * read, where something does.
+ *
+ * Attaching it stays a Factory's action (`nemia factory upgrade --add-on`). Plain Schemas of JSON, as every object of this package is.
+ */
+import { Schema } from 'effect';
+import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { TemplateParameter, TemplateText } from './template.ts';
+
+/** The versions an add-on works with: Nemia's, and a template's name and versions. */
+export const AddOnNeeds = Schema.Struct({
+  nemia: Schema.optionalKey(Schema.String.annotate({ description: "The versions of Nemia it works with, as a range: '>=1.88'." })),
+  template: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: 'The template it goes into.' }),
+      version: Schema.optionalKey(Schema.String.annotate({ description: "The template's versions it works with, as a range." })),
+    }).annotate({ description: 'The template it goes into; absent for an add-on that goes into any factory.' }),
+  ),
+}).annotate({ description: 'The versions it works with; a key left out holds no bound.' });
+export type AddOnNeeds = typeof AddOnNeeds.Type;
+
+/** The blocks an add-on lists by name, kept once beside the folder of add-ons it is in. */
+export const AddOnBlocks = Schema.Struct({
+  workflows: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The workflows it lists.' })),
+  agents: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The agents it lists.' })),
+  skills: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The skills it lists.' })),
+}).annotate({ description: 'The blocks it shares with other add-ons, by kind and name.' });
+export type AddOnBlocks = typeof AddOnBlocks.Type;
+
+/** A step an add-on inserts: its name, the workflows it goes into, and the step it goes after or before. */
+export const AddOnInsert = Schema.Struct({
+  workflow: Schema.Array(Schema.String).annotate({ description: 'The workflows the step goes into.' }),
+  node: Schema.String.annotate({ description: "The step's name." }),
+  after: Schema.optionalKey(Schema.String.annotate({ description: 'The step it goes after, taking over its followers.' })),
+  before: Schema.optionalKey(Schema.String.annotate({ description: 'The step it goes in front of, alone.' })),
+}).annotate({ description: 'A step it inserts, and where.' });
+export type AddOnInsert = typeof AddOnInsert.Type;
+
+/** What an add-on adds to a step a template has; it changes and removes nothing. */
+export const AddOnExtend = Schema.Struct({
+  output: Schema.optionalKey(
+    Schema.Struct({ path: Schema.String.annotate({ description: 'A file of the add-on: a closeout schema.' }) }).annotate({
+      description: 'The closeout fields it adds, as a schema file of the add-on.',
+    }),
+  ),
+  instructions: Schema.optionalKey(TemplateText.annotate({ description: "A section added at the end of the step's instructions." })),
+  checks: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String.annotate({ description: "The check's name." }),
+        run: Schema.optionalKey(Schema.String.annotate({ description: 'The command it runs.' })),
+      }),
+    ).annotate({ description: 'The named checks it adds.' }),
+  ),
+  skills: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The skills it adds.' })),
+  consumes: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'What the step now reads from an earlier one.' })),
+  deny: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The tools the step is denied besides.' })),
+}).annotate({ description: 'What it adds to one step of the template.' });
+export type AddOnExtend = typeof AddOnExtend.Type;
+
+/** The manifest's spec, as written; a key it does not give is absent. */
+export const AddOnSpec = Schema.Struct({
+  version: Schema.optionalKey(Schema.String.annotate({ description: "The content's version." })),
+  description: Schema.optionalKey(Schema.String.annotate({ description: 'What the add-on is.' })),
+  needs: Schema.optionalKey(AddOnNeeds),
+  blocks: Schema.optionalKey(AddOnBlocks),
+  settings: Schema.optionalKey(
+    Schema.Record(Schema.String, TemplateParameter).annotate({ description: 'The settings it declares, by name.' }),
+  ),
+  hires: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String).annotate({ description: 'The agent that fills each <workflow>/<step> it brings.' }),
+  ),
+  insert: Schema.optionalKey(Schema.Array(AddOnInsert).annotate({ description: 'The steps it inserts, in order.' })),
+  extend: Schema.optionalKey(
+    Schema.Record(Schema.String, AddOnExtend).annotate({ description: 'What it adds to each <workflow>/<step> of the template.' }),
+  ),
+}).annotate({
+  description: "The add-on's manifest as written: its version, needs, blocks, settings, hires, the steps it inserts and those it extends.",
+});
+export type AddOnSpec = typeof AddOnSpec.Type;
+
+/** What Nemia read of an add-on: where it is read from, its digest, what it brings, and each problem that stops it being read. */
+export const AddOnStatus = Schema.Struct({
+  source: Schema.String.annotate({ description: 'Where the add-on is read from.' }),
+  digest: Schema.optionalKey(Schema.String.annotate({ description: "Its content's digest; absent where its tree does not read." })),
+  workflows: Schema.Array(Schema.String).annotate({ description: 'The names of the workflows it brings, sorted.' }),
+  agents: Schema.Array(Schema.String).annotate({ description: 'The names of the agents it brings, sorted.' }),
+  skills: Schema.Array(Schema.String).annotate({ description: 'The names of the skills it brings, sorted.' }),
+  programs: Schema.Array(Schema.String).annotate({ description: 'The names of the programs it brings, sorted.' }),
+  problems: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({ description: 'Each problem that stops it being read or attached, as a person reads one.' }),
+  ),
+}).annotate({
+  description: 'What Nemia read of the add-on: where it is read from, its digest, what it brings, and each problem that stops it.',
+});
+export type AddOnStatus = typeof AddOnStatus.Type;
+
+/** An add-on, as an object. */
+export const AddOn = Schema.Struct({
+  apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
+  kind: Schema.Literal('AddOn').annotate({
+    description: 'What the object is: an AddOn, a package Nemia builds in that extends a factory.',
+  }),
+  metadata: ObjectMeta,
+  spec: AddOnSpec,
+  status: AddOnStatus,
+});
+export type AddOn = typeof AddOn.Type;
+
+/** A page of the add-ons. */
+export const AddOnList = listOf('AddOn', AddOn);
+export type AddOnList = typeof AddOnList.Type;

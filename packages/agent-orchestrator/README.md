@@ -2504,6 +2504,10 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   Taking the last add-on off leaves the factory on `blank`.
 - `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there.
 
+Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as a `Template` is (`GET /api/addons`, `GET
+/api/addons/<name>`, `nemia get addons`; `src/template/object/add-on.verb.ts`): its manifest's spec, each key kept where it reads, and the
+workflows, agents, skills and programs it brings, with every problem its check finds.
+
 ### A template's programs: `programs/<name>/program.yaml`
 
 A template declares the long-lived programs that write its conditions, a document kind of its own beside workflows, agents and skills:

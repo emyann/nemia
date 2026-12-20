@@ -156,7 +156,7 @@ async function inTheAddress(page: Page) {
   await expectVisible(page.locator('header', { hasText: 'Runs' }), 'with the Runs page beside it');
   await storeLineOf(page, 'Library').click();
   await idle(page);
-  await expectClosed(page, '/library', 'a link to another page closes the bar');
+  await expectClosed(page, '/templates', 'a link to another page closes the bar');
 }
 
 /**

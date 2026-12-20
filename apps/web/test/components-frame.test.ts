@@ -64,12 +64,12 @@ test("a tab's page is drawn under the strip of Settings' tabs, each a link to it
 });
 
 test("the Library's pages are drawn under the strip named Library, each a link, the page's own alone selected", async () => {
-  const html = await frameTabsAt('/workflows');
+  const html = await frameTabsAt('/add-ons');
   assert.match(html, /role="tablist"[^>]*aria-label="Library"|aria-label="Library"[^>]*role="tablist"/, html);
   assert.deepEqual(tabsIn(html), [
-    { tag: 'a', href: '/library', name: 'Library', selected: false },
-    { tag: 'a', href: '/agents', name: 'Agents and skills', selected: false },
-    { tag: 'a', href: '/workflows', name: 'Workflows', selected: true },
+    { tag: 'a', href: '/templates', name: 'Templates', selected: false },
+    { tag: 'a', href: '/add-ons', name: 'Add-ons', selected: true },
+    { tag: 'a', href: '/library', name: 'Blocks', selected: false },
     { tag: 'a', href: '/catalogs', name: 'Catalogs', selected: false },
   ]);
 });

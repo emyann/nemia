@@ -1,10 +1,11 @@
 /**
- * A page of workflows or templates as a table (`workflowTable`, `templateTable`), Kubernetes' server-side printing of a list (`objects`'
- * `Table`), as `kind-table.ts` gives the agents' and skills': the columns `nemia get workflows` and `nemia get templates` print,
- * priority 0 by default and 1 when asked wide, a row per item of the page in its order, and the item's metadata beside its cells
- * (`PartialObjectMetadata`). It reads only what a list serves of each, never a file's content (`LISTED_WITHOUT`). Pure.
+ * A page of workflows, templates or add-ons as a table (`workflowTable`, `templateTable`, `addOnTable`), Kubernetes' server-side printing
+ * of a list (`objects`' `Table`), as `kind-table.ts` gives the agents' and skills': the columns `nemia get workflows`, `nemia get
+ * templates` and `nemia get addons` print, priority 0 by default and 1 when asked wide, a row per item of the page in its order, and the
+ * item's metadata beside its cells (`PartialObjectMetadata`). It reads only what a list serves of each, never a file's content
+ * (`LISTED_WITHOUT`). Pure.
  */
-import type { ProgramList, Table, TableColumnDefinition, TemplateList, WorkflowList } from 'objects';
+import type { AddOnList, ProgramList, Table, TableColumnDefinition, TemplateList, WorkflowList } from 'objects';
 import { definitionNote } from './kind-table.ts';
 import { column, firstLine, tableOf } from './table-of.ts';
 
@@ -59,8 +60,8 @@ const TEMPLATE_COLUMNS: readonly TableColumnDefinition[] = [
   column('Skills', 'The names of its skills.', 1),
 ];
 
-/** A template's problems as a cell: the first's first line, and how many more; `''` for none. */
-const problemsCell = ({ status: { problems = [] } }: TemplateListed) => {
+/** A template's or an add-on's problems as a cell: the first's first line, and how many more; `''` for none. */
+const problemsCell = ({ status: { problems = [] } }: { status: { problems?: readonly string[] } }) => {
   const [first] = problems;
   if (first === undefined) return '';
   return problems.length === 1 ? firstLine(first) : `${firstLine(first)} (and ${problems.length - 1} more)`;
@@ -82,6 +83,36 @@ const templateCells = (template: TemplateListed) => [
  * @param list The page of templates, as the list answers it.
  */
 export const templateTable = (list: TemplateList) => tableOf(list, TEMPLATE_COLUMNS, templateCells) satisfies Table;
+
+/** The columns of an add-on's row, in the order its cells are. */
+const ADD_ON_COLUMNS: readonly TableColumnDefinition[] = [
+  column('Name', "The add-on's name.", 0),
+  column('Version', "Its content's version.", 0),
+  column('Template', 'The template it goes into; empty for any factory.', 0),
+  column('Description', 'The first line of what the add-on is.', 0),
+  column('Problems', 'The first problem that stops it being read or attached, and how many there are.', 0),
+  column('Workflows', 'The names of the workflows it brings.', 1),
+  column('Agents', 'The names of the agents it brings.', 1),
+  column('Skills', 'The names of the skills it brings.', 1),
+];
+
+/** The cells of `addOn`'s row, in `ADD_ON_COLUMNS`' order. */
+const addOnCells = (addOn: AddOnList['items'][number]) => [
+  addOn.metadata.name,
+  addOn.spec.version ?? '',
+  addOn.spec.needs?.template?.name ?? '',
+  firstLine(addOn.spec.description),
+  problemsCell(addOn),
+  addOn.status.workflows.join(', '),
+  addOn.status.agents.join(', '),
+  addOn.status.skills.join(', '),
+];
+
+/**
+ * `list` as a table: `ADD_ON_COLUMNS`, and a row per add-on of the page.
+ * @param list The page of add-ons, as the list answers it.
+ */
+export const addOnTable = (list: AddOnList) => tableOf(list, ADD_ON_COLUMNS, addOnCells) satisfies Table;
 
 /** The columns of a template's program's row, in the order its cells are. */
 const PROGRAM_COLUMNS: readonly TableColumnDefinition[] = [

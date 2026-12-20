@@ -12,8 +12,8 @@
  * (`nemia inbox add`); a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
  * where none is, as a McpServer; a Proposal is read here and made
  * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
- * the Template, the Event, the UngrantedCall and the User take no write, and the last two no watch. Under `--dry-run` each write is sent
- * as a dry run (`dryRun=All`): the api checks it as it would write it and writes nothing.
+ * the Template, the AddOn, the Event, the UngrantedCall and the User take no write, and the last two no watch. Under `--dry-run` each
+ * write is sent as a dry run (`dryRun=All`): the api checks it as it would write it and writes nothing.
  */
 import { Effect, Schema } from 'effect';
 import {
@@ -496,6 +496,11 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { all: (s) => (c) => everyPage((page) => c.templates.listAll({ query: query(s, page) })) },
     watch: { all: (s) => (u) => u.templates.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.templates.get({ params: { name } }) },
+  },
+  AddOn: {
+    list: { all: (s) => (c) => everyPage((page) => c.addOns.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.addOns.listAll({ query: watching(s) }) },
+    get: { all: (name) => (c) => c.addOns.get({ params: { name } }) },
   },
   Subscription: {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },

@@ -6,7 +6,7 @@
  * cards, the factories, a factory's MCP servers, proposals, roles and role bindings and the store-wide ones, the
  * subscriptions and the feed's events. Past a default page alone (`SOME`): the runs, the workflows
  * with their hires and schedules, your agents and your skills, whose lists read each object whole on every page.
- * The builtin templates and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
+ * The builtin templates and add-ons and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
  * none: their pages are read, and not planted past one. Each read is a test of its own, run in the order `PAGES` names them, since your
  * skills are planted and taken away before your agents are planted: every list walked in one test ran into the test's limit on a CI
  * runner, a read of the templates or the library costing a few seconds a page.
@@ -188,6 +188,7 @@ const PAGES: Readonly<
   'triggers.list': { url: `/api/namespaces/${FACTORY}/triggers` },
   'workflows.list': { url: `/api/namespaces/${WORKFLOW_FACTORY}/workflows`, planted: WORKFLOWS },
   'templates.listAll': { url: '/api/templates' },
+  'addOns.listAll': { url: '/api/addons' },
   'templates.workflows': { url: '/api/templates/sdlc/workflows' },
   'templates.agents': { url: '/api/templates/sdlc/agents' },
   'templates.skills': { url: '/api/templates/sdlc/skills' },

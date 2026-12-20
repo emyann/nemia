@@ -25,9 +25,10 @@ const GROUPS = [
 ] as const;
 
 /**
- * The store's library, in no factory, in two groups: your library, then what Nemia comes with (Built in). Each group draws each
- * kind's items, each with what it says it is for, the factories that use it and a link to its page (an MCP server has none, and is
- * found by its name on this page); a copy of a builtin that has changed since it was made, and a builtin your own copy replaces, are
+ * The Library's Blocks: the store's library, in no factory, in two groups: your library, then what Nemia comes with (Built in), under
+ * the links to the Workflows page and the Agents and skills page, each a kind's own. Each group draws each kind's items, each with what
+ * it says it is for, the factories that use it and a link to its page (an MCP server has none, and is found by its name on this page);
+ * a copy of a builtin that has changed since it was made, and a builtin your own copy replaces, are
  * said so. A group that holds nothing is one line. The agents a harness keeps for its user are offered to import. A factory adds an
  * item on its own page for that kind. The items are filtered by the address's `query` (`?q=`) as a person types, each keystroke
  * handed to `onQuery`: while it holds a text, a kind a group keeps nothing of is not drawn, and where the page keeps nothing at all
@@ -41,7 +42,13 @@ export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query
   const nothing = filtering && kept('user').length === 0 && kept('builtin').length === 0;
   return (
     <article className="flex flex-col gap-8" data-library-page>
-      <ListFilter label="Filter" text={text} onText={setText} />
+      <div className="flex flex-col gap-3">
+        <ListFilter label="Filter" text={text} onText={setText} />
+        <p className="text-body-medium text-on-surface-variant" data-library-pages>
+          Every workflow on one page: <TextLink to="/workflows">Workflows</TextLink>. Every agent and skill:{' '}
+          <TextLink to="/agents">Agents and skills</TextLink>.
+        </p>
+      </div>
       {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
       {!nothing &&
         GROUPS.map(({ group, heading, none }) => (

@@ -135,6 +135,8 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'skills.listLibrary': LIST,
   'skills.getLibrary': ONE,
   'skills.filesLibrary': { shape: 'one', why: "a skill's files by path, as many as its folder holds" },
+  'addOns.listAll': LIST,
+  'addOns.get': ONE,
   'templates.listAll': LIST,
   'templates.get': ONE,
   'templates.workflows': LIST,

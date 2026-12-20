@@ -39,6 +39,7 @@ import {
 import { namespaceParams, cardParams, templateParams, documentParams, subscriptionParams, eventNameParams } from './api-params.ts';
 import { ProposalsGroup } from './proposal-api.ts';
 import { CatalogsGroup } from './catalog-api.ts';
+import { AddOnsGroup } from './add-on-api.ts';
 import { ClusterRoleBindingsGroup, ClusterRolesGroup, RoleBindingsGroup, RolesGroup } from './role-api.ts';
 import { RunsGroup } from './run-api.ts';
 import { FilesGroup } from './file-api.ts';
@@ -254,7 +255,7 @@ export class DiscoveryGroup extends HttpApiGroup.make('discovery').add(
 
 /**
  * The plural each kind is served by, its paths' collection (`/api/<plural>` and `/api/namespaces/<namespace>/<plural>`): the name of the
- * group that serves it, read off the group.
+ * group that serves it, read off the group (but the AddOn's, whose group is `addOns`).
  */
 export const RESOURCE_PLURALS = {
   Run: RunsGroup.identifier,
@@ -271,6 +272,7 @@ export const RESOURCE_PLURALS = {
   Agent: AgentsGroup.identifier,
   Skill: SkillsGroup.identifier,
   Template: TemplatesGroup.identifier,
+  AddOn: 'addons',
   Program: ProgramsGroup.identifier,
   UngrantedCall: UngrantedCallsGroup.identifier,
   User: UsersGroup.identifier,
@@ -303,6 +305,7 @@ export const Api = HttpApi.make('nemia')
   .add(SkillsGroup)
   .add(TemplatesGroup)
   .add(FactoryTemplateGroup)
+  .add(AddOnsGroup)
   .add(ProgramsGroup)
   .add(SubscriptionsGroup)
   .add(EventsGroup)

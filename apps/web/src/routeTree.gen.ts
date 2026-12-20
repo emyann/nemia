@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AddOnsRouteImport } from './routes/add-ons'
 import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CatalogsRouteImport } from './routes/catalogs'
@@ -21,15 +22,18 @@ import { Route as RolesRouteImport } from './routes/roles'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
+import { Route as AddOnsAddOnRouteImport } from './routes/add-ons_.$addOn'
 import { Route as AgentsNewRouteImport } from './routes/agents_.new'
 import { Route as CatalogsCatalogRouteImport } from './routes/catalogs_.$catalog'
 import { Route as FactoriesFactoryRouteImport } from './routes/factories.$factory'
 import { Route as InboxNameRouteImport } from './routes/inbox_.$name'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as TemplatesTemplateRouteImport } from './routes/templates_.$template'
 import { Route as WelcomeCardRouteImport } from './routes/welcome_.card'
 import { Route as WelcomeFactoryRouteImport } from './routes/welcome_.factory'
 import { Route as WelcomeNextRouteImport } from './routes/welcome_.next'
@@ -67,6 +71,11 @@ import { Route as FactoriesFactoryWorkflowsFromWorkflowStepEditRouteImport } fro
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AddOnsRoute = AddOnsRouteImport.update({
+  id: '/add-ons',
+  path: '/add-ons',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgentsRoute = AgentsRouteImport.update({
@@ -124,6 +133,11 @@ const StatsRoute = StatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TemplatesRoute = TemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TokensRoute = TokensRouteImport.update({
   id: '/tokens',
   path: '/tokens',
@@ -137,6 +151,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
 const WorkflowsRoute = WorkflowsRouteImport.update({
   id: '/workflows',
   path: '/workflows',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AddOnsAddOnRoute = AddOnsAddOnRouteImport.update({
+  id: '/add-ons_/$addOn',
+  path: '/add-ons/$addOn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgentsNewRoute = AgentsNewRouteImport.update({
@@ -167,6 +186,11 @@ const RunsIndexRoute = RunsIndexRouteImport.update({
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/runs/$runId',
   path: '/runs/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesTemplateRoute = TemplatesTemplateRouteImport.update({
+  id: '/templates_/$template',
+  path: '/templates/$template',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeCardRoute = WelcomeCardRouteImport.update({
@@ -353,6 +377,7 @@ const FactoriesFactoryWorkflowsFromWorkflowStepEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/add-ons': typeof AddOnsRoute
   '/agents': typeof AgentsRoute
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
@@ -364,14 +389,17 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
+  '/add-ons/$addOn': typeof AddOnsAddOnRoute
   '/agents/new': typeof AgentsNewRoute
   '/catalogs/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/templates/$template': typeof TemplatesTemplateRoute
   '/welcome/card': typeof WelcomeCardRoute
   '/welcome/factory': typeof WelcomeFactoryRoute
   '/welcome/next': typeof WelcomeNextRoute
@@ -409,6 +437,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/add-ons': typeof AddOnsRoute
   '/agents': typeof AgentsRoute
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
@@ -420,14 +449,17 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
+  '/add-ons/$addOn': typeof AddOnsAddOnRoute
   '/agents/new': typeof AgentsNewRoute
   '/catalogs/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/templates/$template': typeof TemplatesTemplateRoute
   '/welcome/card': typeof WelcomeCardRoute
   '/welcome/factory': typeof WelcomeFactoryRoute
   '/welcome/next': typeof WelcomeNextRoute
@@ -466,6 +498,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/add-ons': typeof AddOnsRoute
   '/agents': typeof AgentsRoute
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
@@ -477,14 +510,17 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
+  '/add-ons_/$addOn': typeof AddOnsAddOnRoute
   '/agents_/new': typeof AgentsNewRoute
   '/catalogs_/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox_/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/templates_/$template': typeof TemplatesTemplateRoute
   '/welcome_/card': typeof WelcomeCardRoute
   '/welcome_/factory': typeof WelcomeFactoryRoute
   '/welcome_/next': typeof WelcomeNextRoute
@@ -524,6 +560,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/add-ons'
     | '/agents'
     | '/audit'
     | '/catalogs'
@@ -535,14 +572,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/templates'
     | '/tokens'
     | '/welcome'
     | '/workflows'
+    | '/add-ons/$addOn'
     | '/agents/new'
     | '/catalogs/$catalog'
     | '/factories/$factory'
     | '/inbox/$name'
     | '/runs/$runId'
+    | '/templates/$template'
     | '/welcome/card'
     | '/welcome/factory'
     | '/welcome/next'
@@ -580,6 +620,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/add-ons'
     | '/agents'
     | '/audit'
     | '/catalogs'
@@ -591,14 +632,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/templates'
     | '/tokens'
     | '/welcome'
     | '/workflows'
+    | '/add-ons/$addOn'
     | '/agents/new'
     | '/catalogs/$catalog'
     | '/factories/$factory'
     | '/inbox/$name'
     | '/runs/$runId'
+    | '/templates/$template'
     | '/welcome/card'
     | '/welcome/factory'
     | '/welcome/next'
@@ -636,6 +680,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/add-ons'
     | '/agents'
     | '/audit'
     | '/catalogs'
@@ -647,14 +692,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/templates'
     | '/tokens'
     | '/welcome'
     | '/workflows'
+    | '/add-ons_/$addOn'
     | '/agents_/new'
     | '/catalogs_/$catalog'
     | '/factories/$factory'
     | '/inbox_/$name'
     | '/runs/$runId'
+    | '/templates_/$template'
     | '/welcome_/card'
     | '/welcome_/factory'
     | '/welcome_/next'
@@ -693,6 +741,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AddOnsRoute: typeof AddOnsRoute
   AgentsRoute: typeof AgentsRoute
   AuditRoute: typeof AuditRoute
   CatalogsRoute: typeof CatalogsRoute
@@ -704,14 +753,17 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
   StatsRoute: typeof StatsRoute
+  TemplatesRoute: typeof TemplatesRoute
   TokensRoute: typeof TokensRoute
   WelcomeRoute: typeof WelcomeRoute
   WorkflowsRoute: typeof WorkflowsRoute
+  AddOnsAddOnRoute: typeof AddOnsAddOnRoute
   AgentsNewRoute: typeof AgentsNewRoute
   CatalogsCatalogRoute: typeof CatalogsCatalogRoute
   FactoriesFactoryRoute: typeof FactoriesFactoryRoute
   InboxNameRoute: typeof InboxNameRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
+  TemplatesTemplateRoute: typeof TemplatesTemplateRoute
   WelcomeCardRoute: typeof WelcomeCardRoute
   WelcomeFactoryRoute: typeof WelcomeFactoryRoute
   WelcomeNextRoute: typeof WelcomeNextRoute
@@ -755,6 +807,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/add-ons': {
+      id: '/add-ons'
+      path: '/add-ons'
+      fullPath: '/add-ons'
+      preLoaderRoute: typeof AddOnsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agents': {
@@ -834,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/templates': {
+      id: '/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof TemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tokens': {
       id: '/tokens'
       path: '/tokens'
@@ -853,6 +919,13 @@ declare module '@tanstack/react-router' {
       path: '/workflows'
       fullPath: '/workflows'
       preLoaderRoute: typeof WorkflowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/add-ons_/$addOn': {
+      id: '/add-ons_/$addOn'
+      path: '/add-ons/$addOn'
+      fullPath: '/add-ons/$addOn'
+      preLoaderRoute: typeof AddOnsAddOnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agents_/new': {
@@ -895,6 +968,13 @@ declare module '@tanstack/react-router' {
       path: '/runs/$runId'
       fullPath: '/runs/$runId'
       preLoaderRoute: typeof RunsRunIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/templates_/$template': {
+      id: '/templates_/$template'
+      path: '/templates/$template'
+      fullPath: '/templates/$template'
+      preLoaderRoute: typeof TemplatesTemplateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome_/card': {
@@ -1133,6 +1213,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AddOnsRoute: AddOnsRoute,
   AgentsRoute: AgentsRoute,
   AuditRoute: AuditRoute,
   CatalogsRoute: CatalogsRoute,
@@ -1144,14 +1225,17 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
   StatsRoute: StatsRoute,
+  TemplatesRoute: TemplatesRoute,
   TokensRoute: TokensRoute,
   WelcomeRoute: WelcomeRoute,
   WorkflowsRoute: WorkflowsRoute,
+  AddOnsAddOnRoute: AddOnsAddOnRoute,
   AgentsNewRoute: AgentsNewRoute,
   CatalogsCatalogRoute: CatalogsCatalogRoute,
   FactoriesFactoryRoute: FactoriesFactoryRoute,
   InboxNameRoute: InboxNameRoute,
   RunsRunIdRoute: RunsRunIdRoute,
+  TemplatesTemplateRoute: TemplatesTemplateRoute,
   WelcomeCardRoute: WelcomeCardRoute,
   WelcomeFactoryRoute: WelcomeFactoryRoute,
   WelcomeNextRoute: WelcomeNextRoute,

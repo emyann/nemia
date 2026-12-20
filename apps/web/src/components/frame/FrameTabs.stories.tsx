@@ -45,16 +45,16 @@ export const OnTokens: Story = {
   },
 };
 
-/** On the Library's Agents and skills page: the strip named Library, its four tabs, Agents and skills alone selected. */
-export const OnAgents: Story = {
-  args: { path: '/agents' },
+/** On the Library's Add-ons page: the strip named Library, its four tabs, Add-ons alone selected. */
+export const OnAddOns: Story = {
+  args: { path: '/add-ons' },
   play: async ({ canvasElement }) => {
     const strip = within(canvasElement).getByRole('tablist', { name: 'Library' });
     const tabs = within(strip).getAllByRole('tab');
-    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Library', 'Agents and skills', 'Workflows', 'Catalogs']);
-    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/library', '/agents', '/workflows', '/catalogs']);
-    await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Agents and skills');
-    await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /agents.');
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Templates', 'Add-ons', 'Blocks', 'Catalogs']);
+    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/templates', '/add-ons', '/library', '/catalogs']);
+    await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Add-ons');
+    await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /add-ons.');
   },
 };
 
@@ -81,12 +81,12 @@ async function stripHolds(canvasElement: HTMLElement) {
 
 /** In a 640 px column the Library's strip holds its four tabs, scrolling what does not fit. */
 export const At640: Story = {
-  args: { path: '/agents', width: 640 },
+  args: { path: '/add-ons', width: 640 },
   play: async ({ canvasElement }) => stripHolds(canvasElement),
 };
 
 /** The same in a 360 px column, a phone's. */
 export const At360: Story = {
-  args: { path: '/agents', width: 360 },
+  args: { path: '/add-ons', width: 360 },
   play: async ({ canvasElement }) => stripHolds(canvasElement),
 };

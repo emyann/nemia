@@ -103,6 +103,24 @@ test("a start opens the place it is given: the record's base, branch and reposit
   assert.ok(!('placeSkill' in run) && !('placeSkill' in rooted.runs.read(run.id)), 'no place is named on a new record');
 });
 
+test("a start brings a clone up to its remote first: the record's base is the commit pushed since the clone was made", async () => {
+  const remote = aRepo();
+  const clone = path.join(fs.mkdtempSync(path.join(ROOT, 'clone-')), 'repo');
+  execFileSync('git', ['clone', '-q', remote, clone]);
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'since'], { cwd: remote });
+  const newest = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: remote, encoding: 'utf8' }).trim();
+  assert.equal((await started(PLAIN, clone)).baseRef, newest);
+});
+
+test('a clone whose remote cannot be read starts from the commit it holds', async () => {
+  const remote = aRepo();
+  const clone = path.join(fs.mkdtempSync(path.join(ROOT, 'clone-')), 'repo');
+  execFileSync('git', ['clone', '-q', remote, clone]);
+  const held = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: clone, encoding: 'utf8' }).trim();
+  fs.rmSync(remote, { recursive: true });
+  assert.equal((await started(PLAIN, clone)).baseRef, held);
+});
+
 test('a record written when a run named its place still reads, the name kept as it was written', async () => {
   const run = await started(PLAIN, aRepo());
   const named = { skill: 'git', version: 'a'.repeat(64) };

@@ -638,6 +638,25 @@ const folderRun = Effect.fn('folderRun')(function* (id: string, told: Told, step
   return run;
 });
 
+/** How long a start waits for the remote before it starts from the checkout as it is: half a minute, since a person waits on it. */
+const START_FOLLOW_MS = 30_000;
+
+/**
+ * The skills of a run on `repo` (`skillsOfRun`), and before them, for a run that cuts worktrees (`isolate`), the checkout brought up to its
+ * remote (the place's `follow`): the run then starts from the newest commit, not the one the last step left the checkout at. A follow that
+ * is refused, not heard or left undone keeps no run from starting: each step's cut asks it again, and says why in the run's log
+ * (`workspaceFor`).
+ */
+const skillsFollowed = Effect.fn('skillsFollowed')(function* (
+  home: string,
+  factory: Factory | undefined,
+  repo: string | undefined,
+  isolate: boolean,
+) {
+  if (repo !== undefined && isolate) yield* (yield* PlaceService).ask('follow', { repo }, { deadlineMs: START_FOLLOW_MS });
+  return yield* tried(() => skillsOfRun(home, factory, repo));
+});
+
 /**
  * A repository run's record on `repo`, as the place the program was given opens it (`openPlace`): the commit HEAD is at and the
  * branch checked out there. Fails with the place's refusal, or an `--after`'s (`afterRefusal`), where the runs it waits on
@@ -1032,7 +1051,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
         details: { causes: [{ reason: unmounted.reason, ...(unmounted.field === undefined ? {} : { field: unmounted.field }) }] },
       }),
     );
-  const skills = yield* tried(() => skillsOfRun(home, factory, folder ? undefined : opts.repo));
+  const skills = yield* skillsFollowed(home, factory, folder ? undefined : repo, isolate);
   const told = {
     ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings, skills),
     ...handedSaved(handedThrough),

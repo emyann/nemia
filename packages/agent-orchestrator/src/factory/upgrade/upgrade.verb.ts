@@ -43,6 +43,7 @@ import {
 import {
   appliedDir,
   digestOf,
+  templateDigestOf,
   entriesIn,
   readResolutions,
   choicesFor,
@@ -108,8 +109,8 @@ const sameVersionOf = Effect.fn('sameVersionOf')(function* (
   switched: Switched | undefined,
 ) {
   if (status === undefined || status.version !== render.version || switched !== undefined) return undefined;
-  const wanted = digestOf(render.entries);
-  if (sameParams(status.params, render.params)) return sameVersionChange({ base: digestOf(base), recorded: wanted, wanted });
+  const wanted = templateDigestOf(render.entries);
+  if (sameParams(status.params, render.params)) return sameVersionChange({ base: templateDigestOf(base), recorded: wanted, wanted });
   const read = yield* renderedOrNot(renderedAt(source, setsOf(status.params)));
   const recorded = 'problems' in read ? undefined : digestOf(read.entries);
   return sameVersionChange({ base: digestOf(base), recorded, wanted });

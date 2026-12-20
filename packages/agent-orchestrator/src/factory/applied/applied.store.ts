@@ -267,6 +267,33 @@ export function digestOf(entries: readonly Entry[]) {
   return `sha256:${hash.digest('hex')}`;
 }
 
+/** The workflow `name`'s page in a tree: what says the tree holds the workflow itself. */
+const pageAt = (name: string) => `workflows/${name}/WORKFLOW.md`;
+
+/**
+ * The sha256 of `entries` as their template alone made them (`digestOf`): the workflows `factory.json` lists that `entries` hold no page
+ * of are Nemia's own, listed by each render and changed by a release of Nemia, so they are left out. What tells whether a template
+ * changed under a base; `digestOf` names the base's bytes.
+ * @param entries The files of a base or a render, in any order.
+ */
+export function templateDigestOf(entries: readonly Entry[]) {
+  const held = new Set(entries.map((entry) => entry.path));
+  return digestOf(entries.map((entry) => (entry.path === 'factory.json' ? { ...entry, bytes: ownWiring(entry.bytes, held) } : entry)));
+}
+
+/** The bytes of a `factory.json`, its `workflows` those the tree holds a page of (`held`); as they are where they read as no such list. */
+function ownWiring(bytes: Buffer, held: ReadonlySet<string>) {
+  let wiring: unknown;
+  try {
+    wiring = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return bytes;
+  }
+  if (typeof wiring !== 'object' || wiring === null || !('workflows' in wiring) || !Array.isArray(wiring.workflows)) return bytes;
+  const workflows = wiring.workflows.filter((name) => held.has(pageAt(String(name))));
+  return Buffer.from(JSON.stringify({ ...wiring, workflows }));
+}
+
 /**
  * Every file of the folder `dir`, by its path in it with `/`, its bytes and its mode; none where there is no folder. A link is skipped.
  * @param dir The folder to read.

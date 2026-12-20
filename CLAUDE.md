@@ -148,8 +148,8 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   `packages/templates/sdlc/fences/`, each rule with its reason beside it (`every-agent.deny.yaml`: a push, a kill by name, a session by
   hand, the harness's settings, GitHub's merge; `machine.deny.yaml`: what nemia does on this machine without its api, or as the person),
   and each denies an edit of the store's definitions; Seldon, Agora and Grace deny `gh` whole besides. **Add a deny only for harm outside the step's
-  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Seldon, Agora
-  and Usher are read-only by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
+  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Agora
+  and Usher are read-only, and Seldon writes only what his step names (a contract), by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
   `packages/templates/test/fences.test.ts` proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), that ordinary work
   runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach
   spelling by spelling, its read set being Argus's, the stats reviewer Nemia ships on `dontAsk`. The set is on the agents, not in

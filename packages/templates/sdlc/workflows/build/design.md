@@ -26,7 +26,7 @@ Say in the spec how each part shows that what it builds holds, so the implemente
 line each kept or absorbed assertion guards, broken once and seen failing; on a feature, the test written first and seen failing.
 
 Run the repository's checks that only read, as its instructions say what each is for: its static check, and one test file where a decision
-rests on it. Run nothing that writes the workspace or watches it, and never the whole suite, a build or an end-to-end run: other steps
+rests on it. Run nothing that writes the workspace, but to check a file this step asks you to write, nor one that watches it, and never the whole suite, a build or an end-to-end run: other steps
 share this machine's memory, and the implement step's round is judged on them.
 
 The review is handed your declared fields, `sources` among them, and may not reach the pages you read: the passage you quote there

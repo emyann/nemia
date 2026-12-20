@@ -27,7 +27,8 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 | Grace  | lead software engineer  |
 | Agora  | code reviewer           |
 
-Seldon, Agora, Iris, and Usher are told to read the repository and never write to it. Grace writes to it, and can't push. Every agent's
+Agora, Iris, and Usher are told to read the repository and never write to it. Seldon writes only what his step asks for, such as the
+contracts the implementation must meet. Grace writes the change, and can't push. Every agent's
 fence blocks edits to your store's factories, workflows, and inbox.
 
 ## Its workflows
@@ -228,8 +229,8 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
-- **Know what the read-only agents are held by.** Iris, Seldon, Agora, and Usher read your repository and change nothing, because
-  their instructions say so. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
+- **Know what the read-only agents are held by.** Iris, Agora, and Usher read your repository and change nothing, because
+  their instructions say so, and Seldon writes nothing but what his step asks for. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
   each call. So they run your checks as they need them, with no list to keep. To hold one of
   them harder, deny what you want on its step.
 - **Every agent has the same short deny list.** It stops what would reach past the step: a `git push`, a merge, killing other processes by

@@ -8,7 +8,7 @@
  *   edit of the store's factories, workflows and inbox, under the store the factory names (`storeRoot`), and none of its runs: a step
  *   writes its own run's folder.
  * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
- * - None lists its tools: each has its harness's own. Four are read-only (Iris, Seldon, Agora, Usher) by their instructions alone,
+ * - None lists its tools: each has its harness's own. Three are read-only (Iris, Agora, Usher) by their instructions alone,
  *   which each says in so many words.
  *
  * What each rule asks of an agent is read from the files themselves, so a line dropped from one is refused on every agent that names it.
@@ -35,7 +35,7 @@ import { copyOf, rendered, SDLC } from './template.ts';
 const STORE = '//srv/nemia-store';
 
 /** The agents of the team that read the repository and never write it. */
-const READ_ONLY = ['agora', 'iris', 'seldon', 'usher'];
+const READ_ONLY = ['agora', 'iris', 'usher'];
 
 /** The agents that deny `gh` whole. */
 const HOST = ['agora', 'grace', 'seldon'];
@@ -346,7 +346,7 @@ test('the refused-call paragraph is in RULES.md, which every step holds, and in 
 /** The opening of the paragraph that makes an agent read-only, which its fence does not. */
 const READ_ONLY_WORDS = 'You are read-only, and it is yours to keep';
 
-test("each read-only agent's instructions say it is read-only, since its fence does not hold it; the writer's do not", () => {
+test("each read-only agent's instructions say it is read-only, since its fence does not hold it; those of the two who write do not", () => {
   const says = [...promptsOf(SDLC)].filter(([, text]) => text.replace(/\s+/g, ' ').includes(READ_ONLY_WORDS)).map(([file]) => file);
   assert.deepEqual(
     says.sort(),

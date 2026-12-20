@@ -1,0 +1,12 @@
+{
+ "denials": [],
+ "usage": {
+  "costUsd": 0,
+  "apiMs": 0
+ },
+ "skills": [],
+ "files": [],
+ "ranOn": "claude-opus-5-5",
+ "harnessVersion": "2.1.353",
+ "ranIn": "auto"
+}

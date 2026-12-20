@@ -5,8 +5,8 @@
  * `canUseTool` returns; both are proved by `contracts/permission.contract.ts`.
  *
  * The person is shown what the SDK handed over (`CanUseTool`'s `title`, `displayName`, `description`, `decisionReason` and
- * `blockedPath`, `sdk.d.ts:246`) and a shell call's command as typed, never words made from the call's input. Always allow returns the
- * SDK's `suggestions` whole as `updatedPermissions`, as its comment on them says (`sdk.d.ts:246-257`).
+ * `blockedPath`, `sdk.d.ts:259`) and a shell call's command as typed, never words made from the call's input. Always allow returns the
+ * SDK's `suggestions` whole as `updatedPermissions`, as its comment on them says (`sdk.d.ts:259-270`).
  */
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
 import type { PermissionAnswered, PermissionAskOf } from '../../../contracts/permission.contract.ts';

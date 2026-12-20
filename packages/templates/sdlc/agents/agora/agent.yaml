@@ -17,7 +17,7 @@ spec:
     effort: high
     context: 400k
     fence:
-      permissionMode: dontAsk
+      permissionMode: auto
       tools:
         - Read
         - Grep
@@ -27,29 +27,13 @@ spec:
         - Agent
         - WebFetch
         - WebSearch
-      allowedTools:
-        - { path: fences/docs.allow.yaml }
-        - Agent
-        - { path: fences/read-only.allow.yaml }
-        - { path: fences/help.allow.yaml }
-        - { path: fences/store-reads.allow.yaml }
-        - { path: fences/browser.allow.yaml }
-        - mcp__github__pull_request_read
-        - mcp__github__list_pull_requests
-        - mcp__github__search_pull_requests
-        - mcp__github__get_commit
-        - mcp__github__list_commits
-        - mcp__github__get_file_contents
-        - mcp__github__issue_read
-        - mcp__github__list_issues
-        - mcp__github__actions_get
-        - mcp__github__actions_list
-        - mcp__github__get_job_logs
       disallowedTools:
-        - { path: fences/read-only.deny.yaml }
-        - { path: fences/git-grep.deny.yaml }
-        - { path: fences/run-code.deny.yaml }
-        - { path: fences/browser.deny.yaml }
+        - { path: fences/every-agent.deny.yaml }
+        - { path: fences/machine.deny.yaml }
+        # gh whole, which writes a pull request, an issue or a repository as the machine's account: GitHub is read through its server.
+        - Bash(gh)
+        - Bash(gh:*)
+        - Read(${{ settings.storeRoot }}/credential)
         - Edit(${{ settings.storeRoot }}/factories/**)
         - Edit(${{ settings.storeRoot }}/workflows/**)
         - Edit(${{ settings.storeRoot }}/inbox/**)

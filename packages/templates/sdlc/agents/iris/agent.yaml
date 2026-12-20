@@ -29,6 +29,6 @@ spec:
         - WebFetch
         - WebSearch
       disallowedTools:
-        - { path: fences/read-only.deny.yaml }
+        - { path: fences/every-agent.deny.yaml }
         - { path: fences/machine.deny.yaml }
         - Read(${{ settings.storeRoot }}/credential)

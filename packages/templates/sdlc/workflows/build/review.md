@@ -30,10 +30,9 @@ repository's suite on the commit implement pushed, and the check `push` proved t
 the checks' words, that verdict among them; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
 **Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
-the commit you are reviewing. You open, edit, merge and close none: those are refused you, and a person's.
+the commit you are reviewing. You open, edit, comment on, merge and close none.
 
-Run the repository's checks yourself where a finding needs a run to stand on, each bare and one command per call, as its settings
-allow you; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on the commit implement pushed,
+Run the repository's checks yourself where a finding needs a run to stand on, a test file at a time; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on the commit implement pushed,
 and its verdict is in the check you are handed.
 
 ${{ else }}
@@ -42,8 +41,7 @@ This factory has no remote: there is no pull request to read and no CI. The impl
 (`${{ settings.localCheck }}`) on this round's tree, and nothing else ran the suite. Your brief hands you its exit and the end of
 its output; a check that did not pass is a finding, and so is a round whose tests nothing ran.
 
-Run the repository's checks yourself where a finding needs a run to stand on, each bare and one command per call, as its settings
-allow you; run nothing that writes the workspace or watches it, and never the whole suite: the local check judged this round's
+Run the repository's checks yourself where a finding needs a run to stand on, a test file at a time; run nothing that writes the workspace or watches it, and never the whole suite: the local check judged this round's
 tree, and its verdict is in the check you are handed.
 
 ${{ end }}
@@ -81,7 +79,7 @@ names shows the base's landings with the change: read the change alone with `git
 **Check the outside pages the spec rests on.** Design's `sources`, which your brief hands you with the rest of its declared fields,
 are each page outside the repository the spec rests on, as design read it: its address, the day, the passage word for word and the
 claims the spec takes from it. Check each claim of the spec and of the change that rests on such a page against its passage. A claim
-with no passage there, on a page your fence refuses:
+with no passage there, on a page you cannot read:
 
 A claim with no passage there stops the landing: sign off `blocked`, with `needs` naming each claim and its page, and a person answers with
 `nemia retry <run> review --message "<what the page says>"`.

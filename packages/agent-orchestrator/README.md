@@ -3797,8 +3797,8 @@ whole: it changes only by a proposal a person approves, never by a session. Its 
 it first: writable by the step's own rules alone (a `ruled` mount, which the runtime gives no allow or deny of its own), or read-only
 where its fence writes nothing. The step's rules were written for the folder it works on, and still mean it: a relative path in a
 `Read`, `Edit`, `Write` or `NotebookEdit` rule is read in the workspace (`Edit(**)` is filed `Edit(//<workspace>/**)`), and
-`${{ workspace }}` anywhere in a rule is the workspace's path, put in at filing, which is how a `Bash` rule names it, as sdlc's
-read-only agents allow `Bash(cd ${{ workspace }})`. The session is told the workspace as `WF_WORKSPACE` and in its brief, its project
+`${{ workspace }}` anywhere in a rule is the workspace's path, put in at filing, which is how a `Bash` rule names it, as
+`Bash(cd ${{ workspace }})` does. The session is told the workspace as `WF_WORKSPACE` and in its brief, its project
 servers are read from the home's `.mcp.json` where it has one and else from the workspace's (`projectMcpFrom`), and its check runs in
 the workspace as before. A factory with no home, a run started before homes were, a step on Codex or a remote agent, and a folder run
 start in their workspace, filed as they were.

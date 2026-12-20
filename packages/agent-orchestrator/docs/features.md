@@ -5777,9 +5777,8 @@ Left, each to its own card:
   reads `needs-auth`.
 - **The `actions` toolset's tool names**, measured 2026-11-14 from the server's published source: `actions_list`, `actions_get`,
   `actions_run_trigger` and `get_job_logs` are the four tools `pkg/github/actions.go` of `github/github-mcp-server` registers at
-  `0663b830582af923e30fb14cb2e10dd3248baa86`, ungated by any feature flag. They match the fences: Agora's three reads
-  (`packages/templates/sdlc/agents/agora/agent.yaml`) and the writers' deny of `actions_run_trigger`
-  (`packages/templates/sdlc/fences/writers.deny.yaml`). They were not read off a live session: the server answers `401` (`missing required
+  `0663b830582af923e30fb14cb2e10dd3248baa86`, ungated by any feature flag. They match the deny of `actions_run_trigger` every agent of sdlc takes
+  (`packages/templates/sdlc/fences/every-agent.deny.yaml`). They were not read off a live session: the server answers `401` (`missing required
   Authorization header`) to a request without a token, so no step here can list its tools, and no test holds them.
 - **Codex**: 0.154 can hand GitHub no client secret, so its token exchange is refused (`incorrect_client_credentials`). A release that
   takes `mcp_servers.<n>.oauth.client_secret` (Codex's documentation names one, saved in its own store) would need: the runtime writing

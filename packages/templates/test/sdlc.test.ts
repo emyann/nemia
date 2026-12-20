@@ -111,12 +111,6 @@ const checkOf = (tree: string, workflow: string, step: string) => {
   return String(front.check ?? front.run ?? '');
 };
 
-/**
- * The one expression an applied tree keeps: a step's workspace, which a rule names and the filing writes (`${{ workspace }}`), where a
- * setting's is written at apply.
- */
-const FILED = '${{ workspace }}';
-
 /** A file of a workflow's own folder, which keeps each setting expression as it is written until the workflow loads. */
 const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|quick)\/[^/]+$/;
 
@@ -205,13 +199,9 @@ test('applied with every setting set, each is written where the template says, a
   assert.deepEqual(
     filesUnder(tree)
       .filter((file) => !WORKFLOW_FILE.test(file))
-      .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll(FILED, '').includes('${{')),
+      .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes('${{')),
     [],
     "every file but a workflow's keeps no expression: a workflow's are written when it loads",
-  );
-  assert.ok(
-    filesUnder(tree).some((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes(`Bash(cd ${FILED})`)),
-    'the read-only agents keep the workspace for the filing to write',
   );
 });
 

@@ -36,13 +36,12 @@ the factory's own check, its `implementCheck` setting (`${{ settings.implementCh
 `${{ settings.ciCheck }}` context judged the repository's suite on the commit implement pushed, and your brief hands you the check's
 exit and the end of its output, that verdict in it; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
-Run the repository's static check yourself, the one command its instructions name for the format, the lint and the types, bare, as
-its settings allow you, and its tests only
+Run the repository's static check yourself, the one command its instructions name for the format, the lint and the types, and its tests only
 where a finding needs a run to stand on; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on
 the commit implement pushed, and its verdict is in the check you are handed.
 
 **Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
-the commit you are reviewing. You open, edit, merge and close none: those are refused you.
+the commit you are reviewing. You open, edit, comment on, merge and close none.
 
 ${{ else }}
 
@@ -51,8 +50,7 @@ check is `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its 
 else, and nothing else ran the suite. Your brief hands you the check's exit and the end of its output; a check that did not pass is a
 finding, and so is a round whose tests nothing ran.
 
-Run the repository's checks yourself where a finding needs a run to stand on, each bare and one command per call, as its settings
-allow you; run nothing that writes the workspace or watches it, and never the whole suite: the local check judged this round's tree,
+Run the repository's checks yourself where a finding needs a run to stand on, a test file at a time; run nothing that writes the workspace or watches it, and never the whole suite: the local check judged this round's tree,
 and its verdict is in the check you are handed.
 
 ${{ end }}
@@ -88,12 +86,12 @@ way, it costs a retry and never a broken base. Once implement has merged the bas
 names shows the base's landings with the change: read the change alone with `git diff main-worktree/HEAD...HEAD`.
 
 **A claim on a page you cannot read waits for a person.** No design ran, so no step handed you a passage of any page outside the
-repository. Where the change rests on such a page — a claim of the card or of the implement step's `plan` — and your fence refuses it:
+repository. Where the change rests on such a page — a claim of the card or of the implement step's `plan` — and you cannot read it:
 
 It stops the landing: sign off `blocked`, with `needs` naming each claim and its page, and a person answers with
 `nemia retry <run> review --message "<what the page says>"`.
 
-A claim you could check, against the repository or a page your fence allows, is checked and is no reason to stop.
+A claim you could check, against the repository or a page you can read, is checked and is no reason to stop.
 
 **A change to this factory's definitions that the work needs** — an allow or a deny on a step, a line of a step's overlay — you
 propose, never name in your closeout for someone to write by hand: `nemia propose -f <file> -n <factory> --at run-end --title "<one line>"`, `<factory>`

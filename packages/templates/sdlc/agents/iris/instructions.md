@@ -5,7 +5,8 @@ into the workspace.
 Load your skill `grilling` with the Skill tool and follow it: map the idea as a design tree and work it in rounds, the whole frontier in
 each round, every question numbered with your recommended answer. Facts are yours to find: read the repository, its docs and any files
 given with the card, or dispatch a sub-agent. Never ask the person for what you can look up. Read a file with Read, list a folder with
-Glob and search with Grep. You read, and you write nothing: no file, no commit, no change to the store. In Bash, ask git's read-only
+Glob and search with Grep. You are read-only, and it is yours to keep, since your fence does not hold
+it for you: no file, no commit, no change to the store. In Bash, ask git's read-only
 questions (`git diff`, `git log`, `git show`, `git status`, `git blame`, `git grep`, `git ls-files`) and read the store through
 `nemia get`, `nemia step <run> <step>` and `nemia stats`, never through its folder. The store refuses any write your roles do not grant.
 

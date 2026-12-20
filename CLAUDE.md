@@ -144,27 +144,17 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   precedence, and the routing rule that says which layer owns a new instruction (*Where a new instruction goes*).
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
-- **Every agent of sdlc's team reads the repository through git**, and the rules that fence it are sdlc's own: the lines several agents
-  share are in `packages/templates/sdlc/fences/`, each with its reason beside it — the read set of the two read-only agents on `dontAsk` (Seldon, Agora) and what it would let
-  git or gh write, run or read outside by (`read-only.allow.yaml`, `read-only.deny.yaml`, and `git-grep.deny.yaml`, `git grep`'s own, which Iris does not take), the writers' refusals (`writers.deny.yaml`,
-  Grace's list), the store's reads the three take (`store-reads.allow.yaml`: `nemia get`, `inbox`, `ls`, `step`, `stats`), the browser's, and what nemia does on this machine without its api (`machine.deny.yaml`), which Iris takes beside `read-only.deny.yaml`: she runs `auto` with no allow list, the api's roles holding the store — and each agent names the files its role takes. Read a file's reasons before you add a
-  verb or a deny: a verb is added by asking what file it can be made to write and what program it can be made to run. The denies hold
-  the spellings as typed: one the shell rejoins (quoted, escaped, brace-split, built from a `$`) passes them. None of the three allows a `gh` beyond a tool's help (Agora reads the pull request through the GitHub server); the three read a tool's own help and version, gh's by `gh help <core command>` (never `gh
-  <command> --help`, which can run an alias or an extension) and claude's by exact lines measured safe (`help.allow.yaml`), while
-  the writers keep gh refused whole. A refused call goes at the top of a sign-off (sdlc's `RULES.md`). `packages/templates/test/fences.test.ts`
-  holds the agents to the files and proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), each read open
-  and each write refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves, on the same lines, what each deny refuses
-  spelling by spelling. The set is on the agents, not in `.claude/settings.json`, so the team travels to a factory that is not this
-  checkout. The nemia factory's overlays, in its own tree out of git (sdlc names no command of this repository), deny too on each step
-  of the four what the settings and shadcn's skill allow that writes the workspace or runs the suite: shadcn's CLI in each spelling an
-  allow reaches (`npx shadcn@latest`, `pnpm dlx`, `bunx --bun`), its one read being the board's pinned `npx shadcn view` the settings
-  allow, and `npm test`; intake, which runs no test, `node --test` and `npx turbo run test` besides, while design and
-  review keep the checks their notes name and are refused a build on that line (`npx turbo run test *build*`) and a file of the e2e's
-  (`node --test *e2e/*`, the folder: the board's `test/e2e-*.test.ts` stay open). Design and review measure by the one check
-  (`npm run check`, `npx vp check`, which the settings allow; `--fix` and `--fix-dangerously`, which write, denied), and by the compiler
-  and the linter alone (`npx tsrs --noEmit`, `npx oxlint`), and deny on that line what would write or watch, the
-  compiler's options by their first letters in each case, and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`);
-  intake denies both whole.
+- **Every agent of sdlc's team runs `auto` with no allow list and a short deny list**, the same for all four: what reaches past the step is in
+  `packages/templates/sdlc/fences/`, each rule with its reason beside it (`every-agent.deny.yaml`: a push, a kill by name, a session by
+  hand, the harness's settings, GitHub's merge; `machine.deny.yaml`: what nemia does on this machine without its api, or as the person),
+  and Seldon, Agora and Grace deny `gh` whole and an edit of the store's definitions besides. **Add a deny only for harm outside the step's
+  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Seldon and Agora
+  are read-only by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
+  `packages/templates/test/fences.test.ts` proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), that ordinary work
+  runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach
+  spelling by spelling, its read set being Argus's, the stats reviewer Nemia ships on `dontAsk`. The set is on the agents, not in
+  `.claude/settings.json`, so the team travels to a factory that is not this checkout. The nemia factory's overlays, in its own tree out of
+  git (sdlc names no command of this repository), still add their own denies on each step until they are cut too.
   The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)
   in each spelling a step types, so auto mode's classifier never judges it, and deny on both implement steps `--update` and `-u` beside
   it: the lines and their proof are `packages/agent-orchestrator/test/agent-fences.test.ts`'s (`CANDIDATE_ALLOWS`, `UPDATE_DENIES`).

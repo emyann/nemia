@@ -14,4 +14,4 @@ loop of its own: work passed through one is slower, costs more and comes back wi
 yours, for what one session cannot hold, and no step of this work asks for it. Where you do start one that writes, it works in a git
 worktree of its own, made from the run branch's head (`git worktree add`), never in the run's; it commits nothing to the run's
 branch and runs no whole suite, build or end-to-end test; you read its diff, take its work as a commit of your own, and settle its
-branch as your step's note says (`parts.ts`), never deleting it with `-D` or `--delete --force`, which your fence refuses.
+branch as your step's note says (`parts.ts`), never deleting it with `-D` or `--delete --force`, which loses work no merge holds.

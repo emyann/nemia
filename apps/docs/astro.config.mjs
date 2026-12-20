@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { COUNTER } from './src/analytics.ts';
 import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
@@ -78,7 +79,10 @@ export default defineConfig({
     starlight({
       title: 'Nemia',
       logo: { src: './public/favicon.svg', alt: '' },
-      head: [{ tag: 'style', content: boardColours(root) }],
+      head: [
+        { tag: 'style', content: boardColours(root) },
+        { tag: 'script', attrs: COUNTER },
+      ],
       customCss: ['./src/styles/board.css'],
       expressiveCode: codeBlocks,
       sidebar: SIDEBAR,

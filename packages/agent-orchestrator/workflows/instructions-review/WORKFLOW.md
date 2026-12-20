@@ -1,0 +1,18 @@
+---
+description: Read what every step of the factory is told, find what contradicts or is no longer true, and propose each correction.
+settings:
+  lightMemoryRequest:
+    type: string
+    description: "The memory the session of the review's step asks of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits it. The session keeps its limit, the daemon's default. Empty asks the daemon's default request."
+    default: 1Gi
+    group: Machine
+---
+Nemia ships this workflow, and every new factory lists it from the start. Take it off the factory's `workflows` list (`nemia edit factories/<factory>`) and a start of it is refused.
+
+**Takes:** no card; started on demand. Worth a run after a template's upgrade or a change to an agent, a step or the rules. To run it on a schedule, add one with `nemia schedule`. A brief that names workflows, steps or agents narrows it to them.
+
+**Runs:** the instructions reviewer reads each step as its agent meets it: the agent's instructions, the factory's rules, the step's own words, its skills, its fence and its checks. It looks for texts that contradict each other, that say what is no longer so, that ask for what the fence refuses, or that repeat a rule kept elsewhere, and files the corrected text as proposals, one per workflow, agent or skill it corrects. Where it cannot tell which of two texts the person means, it asks. Nemia's own workflows are not read.
+
+**Costs:** one session, not measured yet.
+
+**Hands on:** proposals in this factory, each waiting for a person's approval, and a report. It changes nothing itself, files no card and starts no run. A factory made from no template has no tree a proposal writes, so its corrections are in the report alone.

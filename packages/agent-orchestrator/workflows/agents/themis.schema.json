@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "properties": {
+    "report": {
+      "type": "string",
+      "description": "The report, in markdown, short: what was read, each finding with the words that disagree quoted and where each is, what it proposes, and what must be fixed somewhere no proposal reaches."
+    },
+    "findings": {
+      "type": "array",
+      "description": "One entry per finding, the most harmful first. Empty where the factory's words agree.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["contradiction", "false", "impossible", "misplaced"],
+            "description": "contradiction: two texts a step reads cannot both be followed. false: a text says what is no longer so. impossible: a step is asked for what its fence, tools or place refuse. misplaced: a rule said twice, or in a text it does not belong to, that will drift."
+          },
+          "steps": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The steps that read it, each <workflow>/<step>."
+          },
+          "says": {
+            "type": "string",
+            "description": "What is wrong and what it makes an agent do, in one or two plain sentences."
+          },
+          "proposals": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The names of the proposals that correct it, as nemia propose answered them, one for each object it is in; empty where none does, the report saying why."
+          }
+        },
+        "required": ["kind", "steps", "says", "proposals"],
+        "additionalProperties": false
+      }
+    },
+    "open": {
+      "x-shape": "questions",
+      "description": "Each contradiction where you cannot tell which text the person means, as a question whose options are the two readings. Empty only when nothing is undecided."
+    }
+  },
+  "required": ["report", "findings", "open"],
+  "additionalProperties": false
+}

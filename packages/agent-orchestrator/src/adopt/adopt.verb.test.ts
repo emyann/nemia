@@ -160,7 +160,7 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
     assert.deepEqual(Object.keys(file.schedules as object), ['dev']);
     assert.deepEqual(file.instruction, { store: true });
     assert.deepEqual(file.later, { kept: true });
-    assert.deepEqual(file.workflows, ['dev', 'stats-review'], 'the hand-made wiring is kept in the file, unread');
+    assert.deepEqual(file.workflows, ['dev', 'instructions-review', 'stats-review'], 'the hand-made wiring is kept in the file, unread');
     assert.deepEqual(bytesUnder(appliedDir(ROOT, 'crew')), bytesUnder(treeDir(ROOT, 'crew')), 'the base and the tree are the render');
     const read = readFactoryAt(ROOT, 'crew');
     assert.equal(read.tree, treeDir(ROOT, 'crew'));

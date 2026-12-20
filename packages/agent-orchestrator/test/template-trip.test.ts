@@ -268,7 +268,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
       () => fs.writeFileSync(path.join(appliedDir(ROOT, 'trip'), 'factory.json'), '{}'),
       (err: NodeJS.ErrnoException) => err.code === 'EACCES',
     );
-    assert.deepEqual(readFactoryAt(ROOT, 'trip').workflows, ['dev', 'stats-review', 'triage']);
+    assert.deepEqual(readFactoryAt(ROOT, 'trip').workflows, ['dev', 'instructions-review', 'stats-review', 'triage']);
     fs.writeFileSync(review, fs.readFileSync(review, 'utf8').replace('budget: 7', 'budget: 9'));
     const written = recordRevision(ROOT, appliedKey('trip'));
     assert.deepEqual(await reconciled(factory('trip')), status, 'a second pass reads the archive to the same base');

@@ -1,11 +1,12 @@
 /**
  * The built-in ClusterRoles (`src/role/builtin.ts`) are `builtinGrants` answered over objects' rule vocabulary: each role's rules cover
- * exactly the pairs of a resource and a verb the vocabulary holds that the function grants it, and nothing else.
+ * exactly the pairs of a resource and a verb the vocabulary holds that the function grants it, and nothing else. The roles of Nemia's own
+ * (`SYSTEM_ROLE_NAMES`) grant what is written here.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES, RULE_VOCABULARY } from 'objects';
-import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
+import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, SYSTEM_ROLE_NAMES, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
 
 const pairsOf = (rules: readonly { readonly resources: readonly string[]; readonly verbs: readonly string[] }[]) =>
   rules.flatMap((rule) => rule.resources.flatMap((resource) => rule.verbs.map((verb) => `${resource} ${verb}`))).sort();
@@ -14,9 +15,9 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
   const roles = builtinClusterRoles('2026-01-01T00:00:00.000Z');
   assert.deepEqual(
     roles.map((role) => role.metadata.name),
-    [...BUILTIN_ROLE_NAMES, DISCOVERY_NAME],
+    [...BUILTIN_ROLE_NAMES, ...SYSTEM_ROLE_NAMES],
   );
-  for (const role of roles.filter((one) => one.metadata.name !== DISCOVERY_NAME)) {
+  for (const role of roles.filter((one) => !SYSTEM_ROLE_NAMES.includes(one.metadata.name))) {
     const expected = RULE_VOCABULARY.flatMap((entry) =>
       entry.verbs
         .filter((verb) =>
@@ -33,6 +34,12 @@ test('the discovery role grants a get of discovery, of health and of the review 
   const role = builtinClusterRoles('2026-01-01T00:00:00.000Z').find((one) => one.metadata.name === DISCOVERY_NAME);
   assert.deepEqual(pairsOf(role?.spec.rules ?? []), ['discovery get', 'health get', 'selfsubjectreview get']);
   assert.equal(role?.status.origin, 'builtin');
+});
+
+test('the instructions review role grants what view grants and the filing of a proposal, and nothing else', () => {
+  const roles = builtinClusterRoles('2026-01-01T00:00:00.000Z');
+  const granted = (name: string) => pairsOf(roles.find((one) => one.metadata.name === name)?.spec.rules ?? []);
+  assert.deepEqual(granted('system:instructions-review'), [...granted('view'), 'proposals create'].sort());
 });
 
 test('only admin reaches the roles and bindings', () => {

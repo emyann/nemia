@@ -79,11 +79,28 @@ const DISCOVERY_RULES = [
 ] as const satisfies readonly RoleRule[];
 
 /**
- * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, with origin `builtin`.
+ * The name of the built-in ClusterRole that lets the instructions reviewer read a factory and propose in it, and of the RoleBinding that
+ * gives it to the Agent `themis` in every factory (`system:instructions-review`).
+ */
+const INSTRUCTIONS_REVIEW_NAME = 'system:instructions-review';
+
+/** The built-in roles served beside `view`, `edit` and `admin`: their names, held for Nemia. */
+export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME, INSTRUCTIONS_REVIEW_NAME];
+
+/**
+ * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery` and `system:instructions-review` (what `view` grants, and
+ * the filing of a proposal, which only a person's approval applies), with origin `builtin`.
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  [...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })), { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] }].map(
+  [
+    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
+    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
+    {
+      name: INSTRUCTIONS_REVIEW_NAME,
+      rules: [...rulesOf('view'), { resources: ['proposals'], resourceNames: [], verbs: ['create'] } satisfies RoleRule],
+    },
+  ].map(
     ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,
@@ -98,28 +115,43 @@ export const builtinClusterRoles = (at: string) =>
  * The name of the built-in RoleBinding, in every factory, that lets the stats reviewer (the Agent `argus`) read that factory
  * (`system:stats-review`).
  */
-export const STATS_REVIEW_NAME = 'system:stats-review';
+const STATS_REVIEW_NAME = 'system:stats-review';
 
 /** The Agent the built-in `system:stats-review` binding names: the builtin stats reviewer (`workflows/agents/argus.md`). */
-export const STATS_REVIEWER = 'argus';
+const STATS_REVIEWER = 'argus';
+
+/** The Agent the built-in `system:instructions-review` binding names: the builtin instructions reviewer (`workflows/agents/themis.md`). */
+const INSTRUCTIONS_REVIEWER = 'themis';
+
+/** The names of the built-in RoleBindings every factory has, held for Nemia. */
+export const BUILTIN_BINDING_NAMES: readonly string[] = [STATS_REVIEW_NAME, INSTRUCTIONS_REVIEW_NAME];
 
 /**
- * The built-in RoleBinding `system:stats-review` of the factory `factory`: the ClusterRole `view` bound to the stats reviewer there, so the
- * builtin review reads its own factory in any factory, as Kubernetes binds its system components. It reaches no other factory.
- * @param factory The factory the binding is in.
- * @param at The time it is said to have been made.
+ * The built-in RoleBindings of the factory `factory`, one for the agent of each builtin workflow, so it works on its own factory in any
+ * factory, as Kubernetes binds its system components, and on no other: `system:stats-review`, the ClusterRole `view` to the stats reviewer,
+ * and `system:instructions-review`, the ClusterRole of that name to the instructions reviewer.
+ * @param factory The factory the bindings are in.
+ * @param at The time they are said to have been made.
  */
-export const builtinStatsReviewBinding = (factory: string, at: string) =>
-  ({
-    apiVersion: API_VERSION,
-    kind: 'RoleBinding',
-    metadata: { name: STATS_REVIEW_NAME, namespace: factory, creationTimestamp: at, resourceVersion: '0' },
-    spec: {
-      roleRef: { kind: 'ClusterRole', name: 'view' },
-      subjects: [{ kind: 'Agent', name: STATS_REVIEWER }],
-    },
-    status: { origin: 'builtin' },
-  }) as const;
+export const builtinRoleBindings = (factory: string, at: string) =>
+  (
+    [
+      [STATS_REVIEW_NAME, 'view', STATS_REVIEWER],
+      [INSTRUCTIONS_REVIEW_NAME, INSTRUCTIONS_REVIEW_NAME, INSTRUCTIONS_REVIEWER],
+    ] as const
+  ).map(
+    ([name, role, agent]) =>
+      ({
+        apiVersion: API_VERSION,
+        kind: 'RoleBinding',
+        metadata: { name, namespace: factory, creationTimestamp: at, resourceVersion: '0' },
+        spec: {
+          roleRef: { kind: 'ClusterRole', name: role },
+          subjects: [{ kind: 'Agent', name: agent }],
+        },
+        status: { origin: 'builtin' },
+      }) as const,
+  );
 
 /** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to
  * `cluster-admin`. */

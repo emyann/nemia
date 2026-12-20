@@ -26,13 +26,14 @@ import { grantCallerOf, type ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import {
+  BUILTIN_BINDING_NAMES,
   BUILTIN_ROLE_NAMES,
   DISCOVERY_NAME,
   OWNER_BINDING_NAME,
-  STATS_REVIEW_NAME,
+  SYSTEM_ROLE_NAMES,
   builtinClusterRoleBindings,
   builtinClusterRoles,
-  builtinStatsReviewBinding,
+  builtinRoleBindings,
 } from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
 import { boundGrantsEverywhere, rulesOfRoleRef } from './grant.verb.ts';
@@ -184,7 +185,7 @@ const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
   namespaced: false,
   granted: (_door, _namespace, _name, spec) => Effect.succeed([{ scope: null, rules: spec.rules }]),
   collection: (door) => door.clusterRoles,
-  builtinNames: [...BUILTIN_ROLE_NAMES, DISCOVERY_NAME],
+  builtinNames: [...BUILTIN_ROLE_NAMES, ...SYSTEM_ROLE_NAMES],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRole',
@@ -209,11 +210,11 @@ const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
       (rules) => [{ scope: namespace, rules }] satisfies readonly GrantedRules[],
     ),
   collection: (door) => door.bindings,
-  builtinNames: [STATS_REVIEW_NAME],
+  builtinNames: BUILTIN_BINDING_NAMES,
   builtins: (at, namespace) =>
     namespace === null
       ? []
-      : [builtinStatsReviewBinding(namespace, BUILTIN_SINCE)].map((binding) => ({
+      : builtinRoleBindings(namespace, BUILTIN_SINCE).map((binding) => ({
           ...binding,
           spec: { roleRef: { ...binding.spec.roleRef }, subjects: binding.spec.subjects.map((s) => ({ ...s })) },
           metadata: { ...binding.metadata, resourceVersion: at.stamp(undefined, binding.metadata.name) },

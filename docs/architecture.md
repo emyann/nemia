@@ -675,7 +675,7 @@ and `list`, given a holder's path. Their files layers (`agentFiles(home)`, `skil
 is the very bytes today's writers write and no database is its source; their memory stand-ins (`agentDoorMemory`, `skillDoorMemory`, in
 `STAND_INS`) are held to the files by one table of walks each (`test/agent-walks.ts`, `test/skill-walks.ts`). Which root a name is read
 from is one pure, proved decider for both layers and both doors (`lookedUp`, `src/skills/skills.ts`, `contracts/lookup.contract.ts`),
-Nemia's builtin skills, found last. The one workflow Nemia ships, `stats-review` (`BUILTIN_WORKFLOWS`, with its agent and skills in the shipped folder's own root), is found last the same way (`workflowFolder`) and is on the list of every new factory. A write checks the name on create, then what the draft renders to through the model's `Agent` or
+Nemia's builtin skills, found last. The two workflows Nemia ships, `stats-review` and `instructions-review` (`BUILTIN_WORKFLOWS`, with their agents and skills in the shipped folder's own root), are found last the same way (`workflowFolder`) and are on the list of every new factory. A write checks the name on create, then what the draft renders to through the model's `Agent` or
 `Skill`, then the version it was read at, judged by `definitionVersionRefusal` (`src/agents/agents.ts`,
 `contracts/definition-version.contract.ts`) before either layer acts; the place, a link, a sidecar and a step still naming an agent stay
 the files' own refusals. What still calls the agent and skill stores — the folder's load for its synchronous readers and the version,

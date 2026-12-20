@@ -1671,7 +1671,7 @@
     },
     {
       "term": "Builtin workflow",
-      "meaning": "a workflow Nemia carries in its own package (`packages/agent-orchestrator/workflows/`, `BUILTIN_WORKFLOWS` in `packages/agent-orchestrator/src/folder/folder.store.ts`): found last by a start, after the factory's tree, its repository and the person's library, and listed by every new factory (`BUILTIN_WORKFLOW_NAMES`). Today there is one, `stats-review`."
+      "meaning": "a workflow Nemia carries in its own package (`packages/agent-orchestrator/workflows/`, `BUILTIN_WORKFLOWS` in `packages/agent-orchestrator/src/folder/folder.store.ts`): found last by a start, after the factory's tree, its repository and the person's library, and listed by every new factory (`BUILTIN_WORKFLOW_NAMES`). Today there are two, `stats-review` and `instructions-review`."
     },
     {
       "term": "factory.repository",
@@ -1679,7 +1679,15 @@
     },
     {
       "term": "system:stats-review",
-      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `argus` in that factory alone, so the builtin review reads its own factory (`builtinStatsReviewBinding`, `packages/agent-orchestrator/src/role/builtin.ts`)."
+      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `argus` in that factory alone, so the builtin review reads its own factory (`builtinRoleBindings`, `packages/agent-orchestrator/src/role/builtin.ts`)."
+    },
+    {
+      "term": "system:instructions-review",
+      "meaning": "the ClusterRole Nemia serves that grants what `view` does and the filing of a proposal, and the RoleBinding of that name it gives every factory, to the Agent `themis` in that factory alone, so the builtin review reads what its steps are told and proposes corrections, which a person approves (`builtinRoleBindings`, `packages/agent-orchestrator/src/role/builtin.ts`)."
+    },
+    {
+      "term": "lead",
+      "meaning": "something the instructions review's script sees in what a step is told that may be wrong: a call its fence refuses, one it says is refused that no deny reaches, a file, script or skill that is not there, or a sentence two texts both say. The reviewer judges each; a lead is no finding (`packages/agent-orchestrator/workflows/instructions-review/told.ts`)."
     }
   ]
 }

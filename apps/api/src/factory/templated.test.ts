@@ -300,7 +300,7 @@ describe('a person previews the takeover of a hand-made factory, then takes it o
     const plan = await answered<FactoryPreview>(send('POST', '/api/factories/plain/adopt?dryRun=All', { template: await given(press) }));
     assert.equal(plan.kind, 'adopt');
     if (plan.kind !== 'adopt') return;
-    assert.deepEqual(plan.plan.workflows.added, ['press', 'stats-review']);
+    assert.deepEqual(plan.plan.workflows.added, ['instructions-review', 'press', 'stats-review']);
     digest = plan.digest;
     assert.deepEqual(sent(), before, 'a preview keeps none of what it was sent');
   });

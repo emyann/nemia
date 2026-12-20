@@ -108,8 +108,8 @@ of its kind, never from an older file that looks alike:
   package's readers (`splitFrontmatter` for the block, `readFrontmatter` for its YAML, both from `agent-orchestrator/workflow`), never a
   parser of its own.
 - **A test that needs a realistic folder reads the tests' team** (`test/fixtures/team`, `test/team.ts`), never a shipped one: a
-  person's factories get no workflow or agent from the package but the one Nemia ships, `stats-review` (`workflows/`: its agent Argus and two
-  skills in the root's `agents/` and `skills/`, `BUILTIN_WORKFLOWS`), which `test/stats-review*.ts` run on their own fixtures and `test/nemia-shipped.test.ts` holds.
+  person's factories get no workflow or agent from the package but the two Nemia ships, `stats-review` and `instructions-review` (`workflows/`: their agents Argus and Themis
+  and their skills in the root's `agents/` and `skills/`, `BUILTIN_WORKFLOWS`), which `test/stats-review*.ts` and `test/instructions-review.test.ts` run on their own fixtures and `test/nemia-shipped.test.ts` holds.
 - **The api reads `agent-orchestrator`, `agent-orchestrator/run` and `agent-orchestrator/workflow`**, its tests with
   `await import`: the api's typecheck fails on a name a subpath no longer exports, so before moving a name out of `run.ts` or
   `workflow.ts`, re-export from `run.ts` what the api reads there.

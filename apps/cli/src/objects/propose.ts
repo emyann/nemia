@@ -3,8 +3,7 @@
  * (`objectsOf`, `readOf`), each object stamped with the `resourceVersion` served now where the file says none (absent where none is
  * served: the object is made), and sent to the api as one `ProposalCreate`, which names the proposal, reads who proposes from the
  * request's token and judges it. `nemia propose --undo <proposal>` asks the api to propose the objects back
- * (`proposals.undo`). `nemia proposals approve|decline <name>` judge one. Each prints the proposal's name and phase, whether it widens
- * access, and, while it waits, the line that approves it.
+ * (`proposals.undo`). Each prints the proposal's name and phase, whether it widens access, and, while it waits, the line that approves it.
  *
  * The client judges nothing: a proposal the caller may not make or approve is the api's refusal (`Forbidden`, `Unauthorized`), said in
  * its words and exited with as every refusal (`src/objects.ts`).
@@ -43,15 +42,6 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
       --body <text>            why, in your words, as Markdown, shown beside the change
       --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
       --undo <proposal>        propose undoing a proposal that applied
-`;
-
-const PROPOSALS_HELP = `nemia proposals approve <name> [-n <factory>]
-nemia proposals decline <name> [-n <factory>]
-
-Approve or decline a waiting proposal. Prints the proposal's name, its phase, whether it widens access, and the line that approves it. List them
-with nemia get proposals -n <factory>; read one with nemia get proposal <name> -n <factory> -o yaml.
-
-  -n, --namespace <factory>    the factory the proposal is in; default where none is named
 `;
 
 /** What `args` ask of propose. */
@@ -116,11 +106,11 @@ function parsed(args: readonly string[]) {
 
 /**
  * A proposal as the person reads it: its name and phase, whether it widens access, its page on the board, and, while it waits, the line
- * that approves it.
+ * that approves it; `nemia proposals approve|decline` print one so too (`commands/rest/proposals.ts`).
  * @param proposal The proposal as the api answers it.
  * @param namespace The factory it was asked in, named where the proposal's metadata names none.
  */
-const proposalLines = (proposal: Pick<Proposal, 'metadata' | 'status'>, namespace: string) => {
+export const proposalLines = (proposal: Pick<Proposal, 'metadata' | 'status'>, namespace: string) => {
   const factory = proposal.metadata.namespace ?? namespace;
   const { name } = proposal.metadata;
   const widens = proposal.status.widens ? ' (widens access)' : '';
@@ -250,27 +240,4 @@ async function proposalMade(verb: string, namespace: string, payload: ProposalCr
     await asked(verb, (c) => c.proposals.create({ params: { namespace }, query: {}, payload }), undefined, undefined, MINIMAL),
     namespace,
   );
-}
-
-/**
- * `nemia proposals approve|decline <name>`: the proposal judged by the caller, as the api allows it.
- * @param args The words typed after `proposals`: `approve` or `decline`, the proposal's name, and `-n <factory>`.
- */
-export async function proposals(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(PROPOSALS_HELP);
-    return 0;
-  }
-  const [action, name, ...rest] = args;
-  if ((action !== 'approve' && action !== 'decline') || name === undefined || name.startsWith('-'))
-    throw new Refused(
-      'nemia proposals: say what to do with which proposal, `nemia proposals approve <name> -n <factory>` or `nemia proposals decline <name> -n <factory>`',
-    );
-  const namespace = options(rest, 'proposals', { '-n': 'namespace', '--namespace': 'namespace' }).get('namespace') ?? DEFAULT_NAMESPACE;
-  const params = { params: { namespace, name } };
-  const judged = await asked(`proposals ${action}`, (c) =>
-    action === 'approve' ? c.proposals.approve(params) : c.proposals.decline(params),
-  );
-  process.stdout.write(proposalLines(judged, namespace));
-  return 0;
 }

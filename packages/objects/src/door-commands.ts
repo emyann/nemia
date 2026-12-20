@@ -118,6 +118,7 @@ export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from 
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
 export { STATUS_WORDS } from './commands-rest-nemia.ts';
 export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
+export { PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS, REST_PROPOSAL_WORDS } from './commands-rest-proposals.ts';
 export { AUDIT_WORDS, sinceOf } from './commands-rest-audit.ts';
 export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { ACCESS_WORDS } from './commands-rest-access.ts';

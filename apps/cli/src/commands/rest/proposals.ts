@@ -1,0 +1,34 @@
+/**
+ * A waiting proposal judged, the person's side: `nemia proposals approve <name> [-n <factory>]` (`proposals.approve`) and `nemia proposals
+ * decline <name> [-n <factory>]` (`proposals.decline`), each printed as `nemia propose` prints a proposal. The client judges nothing: a
+ * caller the api refuses is its refusal (`Forbidden`, `Unauthorized`), said in its words and exited with as every refusal.
+ */
+import { type Args, DEFAULT_NAMESPACE, PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS } from 'objects';
+import { asked } from '../../objects.ts';
+import { proposalLines } from '../../objects/propose.ts';
+import { textArg } from '../requests.ts';
+
+/** The factory and the proposal's name `args` name, the factory `default` where none is. */
+const paramsOf = (args: Args) => ({ namespace: textArg(args, 'namespace') ?? DEFAULT_NAMESPACE, name: textArg(args, 'name') ?? '' });
+
+/**
+ * `nemia proposals approve`'s runner: the proposal approved, as the api allows it, and printed.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function proposalsApprove(args: Args) {
+  const params = paramsOf(args);
+  const judged = await asked(PROPOSALS_APPROVE_WORDS.name, (c) => c.proposals.approve({ params }));
+  process.stdout.write(proposalLines(judged, params.namespace));
+  return 0;
+}
+
+/**
+ * `nemia proposals decline`'s runner: the proposal declined, as the api allows it, and printed.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function proposalsDecline(args: Args) {
+  const params = paramsOf(args);
+  const judged = await asked(PROPOSALS_DECLINE_WORDS.name, (c) => c.proposals.decline({ params }));
+  process.stdout.write(proposalLines(judged, params.namespace));
+  return 0;
+}

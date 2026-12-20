@@ -7,6 +7,10 @@
     "version": "1.0.0",
     "digest": "sha256:d1c181911f0cad9706a4428a14be6f4c7e27684ae715adf8d87864187579148c"
   },
+  "blank": {
+    "version": "1.0.0",
+    "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
+  },
   "sdlc": {
     "version": "17.0.0",
     "digest": "sha256:cc9b00c538b4151ee8e3b5552bf27143141e3f723f24c55fbe6b61718062b5fd"

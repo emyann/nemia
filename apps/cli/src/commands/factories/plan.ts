@@ -45,8 +45,15 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
     from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`,
   );
 
+/**
+ * What the first add-ons of a factory made from no template leave as it is.
+ * @param name The factory's name.
+ */
+export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
+
 /** The head of an upgrade's plan: the versions, or, for a switch, both templates and that the merge has no common base. */
-function headLines({ name, from, to, switched, addOns }: FactoryUpgradePlan) {
+function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePlan) {
+  if (first) return [firstLine(name)];
   const was = from ?? UNKNOWN;
   if (switched === undefined)
     return [was === to ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];

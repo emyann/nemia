@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DRY_RUN_ALL, type Args } from 'objects';
+import { DRY_RUN_ALL, type Args, type FactoryUpgraded } from 'objects';
 import { chosenOf } from '../../context.ts';
 import { captured } from '../../local.ts';
 import { asked } from '../../objects.ts';
@@ -19,7 +19,7 @@ import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
 import { textOf } from './lines.ts';
-import { addOnLines, adoptLines, approveLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
+import { addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -114,6 +114,26 @@ async function addOnsOf(args: Args) {
   return { ...(addOns.length ? { addOns } : {}), ...(detach.length ? { detach } : {}) };
 }
 
+/** What an upgrade filed says: the version or the add-ons it moves, its record, the settings dropped, and what merges it. */
+function filedLines(filed: FactoryUpgraded) {
+  const { name, from, file, dropped, conflicts, addOns, first } = filed;
+  return [
+    first
+      ? firstLine(name)
+      : from === filed.to
+        ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${filed.to}`
+        : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
+    ...addOnLines(addOns),
+    `filed: ${file}`,
+    ...(dropped.length ? [`dropped: ${dropped.join(', ')}`] : []),
+    conflicts
+      ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} wait for a choice: nemia factory upgrade ${name} --to ${filed.to} --dry-run shows each, and nemia factory resolve its line; the daemon merges once each has one`
+      : first
+        ? 'it runs with them from now on'
+        : 'the daemon merges it on its next pass (nemia up)',
+  ] satisfies string[];
+}
+
 /**
  * `nemia factory upgrade`: an upgrade filed, by the plan's digest where its preview printed one.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
@@ -141,18 +161,7 @@ export async function factoryUpgrade(args: Args) {
   const filed = await asked('factory upgrade', (c) => c.factories.upgrade({ params: { factory }, query: {}, payload }));
   if ('kind' in filed)
     throw new Refused('nemia factory upgrade was answered with a plan, not an upgrade: ask again with --dry-run to preview it.');
-  const { name, from, file, dropped, conflicts, addOns } = filed;
-  said([
-    from === filed.to
-      ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${filed.to}`
-      : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
-    ...addOnLines(addOns),
-    `filed: ${file}`,
-    ...(dropped.length ? [`dropped: ${dropped.join(', ')}`] : []),
-    conflicts
-      ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} wait for a choice: nemia factory upgrade ${name} --to ${filed.to} --dry-run shows each, and nemia factory resolve its line; the daemon merges once each has one`
-      : 'the daemon merges it on its next pass (nemia up)',
-  ]);
+  said(filedLines(filed));
   return 0;
 }
 

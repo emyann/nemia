@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
+import { Effect } from 'effect';
 import { describe, test, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { factoryText, readFactoryAt, recordText } from '../../../testing.ts';
@@ -20,6 +21,9 @@ import { setKey } from '../../../test/step-key.ts';
 import { teamCopy } from '../../../test/team.ts';
 import { templated as programsAt } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
+import { StoreRoot } from '../../config/root.store.ts';
+import { FactoryDoor } from '../door/factories.store.ts';
+import { FactoryName } from '../factory.model.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { appliedDir, treeDir } from '../applied/applied.store.ts';
 import { appliedKey } from '../door/index.ts';
@@ -186,4 +190,92 @@ test('REFUSED, nothing written: no plan, no add-on, other files under its versio
   await filed('refusing', '--add-on', dir);
   fs.appendFileSync(path.join(dir, 'steps/audit.md'), 'Changed under its version.\n');
   await assert.rejects(factory('upgrade', 'refusing', '--add-on', dir, '--dry-run'), refusedAbout('Conflict', about));
+});
+
+/** A factory `name` made from no template, with the workflow `mine` of its repository attached, an agent hired, and rules. */
+async function plain(name: string) {
+  vi.spyOn(console, 'log');
+  const repo = scratch('wf-add-ons-plain-');
+  fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
+  stand().world.repository(repo, {});
+  stand().world.commit(repo, 'base');
+  await factory('add', name, '--volume', `${repo}:rw`);
+  const door = <A>(program: Effect.Effect<A, unknown, StoreRoot>) => Effect.runSync(Effect.provideService(program, StoreRoot, ROOT));
+  door(
+    Effect.gen(function* () {
+      const at = yield* FactoryDoor;
+      const now = readFactoryAt(ROOT, name);
+      yield* at.factories.rewrite({
+        ...now,
+        workflows: ['dev'],
+        hires: { 'dev/review': 'reviewer' },
+        requiredLabels: ['area'],
+        instruction: { store: true },
+      });
+      yield* at.rules.write(FactoryName.read(name), 'Say it plainly.');
+      yield* at.instruction.write(FactoryName.read(name), 'This factory writes the notes.\n');
+    }),
+  );
+}
+
+/** An add-on that needs no template: the workflow `notes`, its step filled by the add-on's own agent. */
+function notes(workflow = 'notes') {
+  const dir = path.join(scratch('wf-add-ons-notes-'), 'notes');
+  const own = audit();
+  fs.cpSync(path.join(own, 'agents'), path.join(dir, 'agents'), { recursive: true });
+  const at = path.join(dir, 'workflows', workflow);
+  fs.mkdirSync(at, { recursive: true });
+  fs.writeFileSync(path.join(at, 'WORKFLOW.md'), '---\ndescription: Writes the notes.\n---\n\nNotes.\n');
+  fs.writeFileSync(path.join(at, 'write.md'), '---\nkind: step\nplace: git\nbudget: 2\n---\n\nWrite the notes.\n');
+  fs.writeFileSync(
+    path.join(dir, 'nemia.yaml'),
+    stringify({
+      apiVersion: 'nemia.dev/v1alpha1',
+      kind: 'AddOn',
+      metadata: { name: 'notes', description: 'Writes the notes.' },
+      spec: { version: '1.0.0', hires: { [`${workflow}/write`]: 'auditor' } },
+    }),
+  );
+  return dir;
+}
+
+describe('a factory made from no template takes an add-on, and keeps what it had', () => {
+  test('its own workflow, hire, labels, rules and instruction stay; the add-on joins, and is taken off again', async () => {
+    await plain('plain');
+    const dir = notes();
+    const before = factoryText(ROOT, 'plain');
+    const plan = (await factory('upgrade', 'plain', '--add-on', dir, '--dry-run')) as Plan & { first?: boolean };
+    assert.deepEqual([plan.first, plan.addOns, plan.merge.conflicts], [true, [{ name: 'notes', to: '1.0.0' }], []]);
+    assert.equal(factoryText(ROOT, 'plain'), before, 'a preview writes nothing');
+    await factory('upgrade', 'plain', '--add-on', dir, '--plan', plan.next.digest);
+    const has = () => {
+      const { workflows, hires, requiredLabels, template } = templated('plain');
+      return { workflows, hires, requiredLabels, addOns: template.addOns?.map((one) => one.name) };
+    };
+    const mine = { 'dev/review': 'reviewer' };
+    const joined = {
+      workflows: ['dev', 'notes'],
+      hires: { ...mine, 'notes/write': 'auditor' },
+      requiredLabels: ['area'],
+      addOns: ['notes'],
+    };
+    assert.deepEqual(has(), joined, 'before the daemon passes');
+    assert.deepEqual([(await pass('plain')).conditions[0]?.status, has()], ['True', joined]);
+    assert.deepEqual([inTree('plain', 'RULES.md'), inTree('plain', 'NEMIA.md')], ['Say it plainly.\n', 'This factory writes the notes.\n']);
+    await filed('plain', '--detach', 'notes');
+    assert.equal((await pass('plain')).conditions[0]?.reason, 'Upgraded');
+    assert.deepEqual(has(), { workflows: ['dev'], hires: mine, requiredLabels: ['area'], addOns: undefined });
+    assert.equal(inTree('plain', 'RULES.md'), 'Say it plainly.\n');
+  });
+  test('REFUSED, nothing written: no plan, another plan, a name it has already, and a step of a template it is not made from', async () => {
+    await plain('apart');
+    const before = factoryText(ROOT, 'apart');
+    const about = { kind: 'Factory', name: 'apart' };
+    const dir = notes();
+    await assert.rejects(factory('upgrade', 'apart', '--add-on', dir), refusedAbout('Invalid', about));
+    await assert.rejects(factory('upgrade', 'apart', '--add-on', dir, '--plan', 'sha256:0'), refusedAbout('Conflict', about));
+    await assert.rejects(factory('upgrade', 'apart', '--add-on', notes('dev'), '--dry-run'), refusedAbout('Conflict', about));
+    await assert.rejects(factory('upgrade', 'apart', '--add-on', audit(), '--dry-run'), refusedAbout('Invalid', about));
+    assert.deepEqual([factoryText(ROOT, 'apart'), fs.existsSync(treeDir(ROOT, 'apart'))], [before, false]);
+  });
 });

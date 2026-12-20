@@ -9,6 +9,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { CLOSEOUT_SCHEMA } from '../src/closeout/closeout.ts';
 import { workflowsIn } from '../src/folder/folder.store.ts';
+import { BLANK } from '../src/factory/upgrade/blank.ts';
 import { ours } from 'test-kit/repo';
 
 export const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -100,12 +101,13 @@ function wordsOf(template: string) {
 }
 
 /**
- * Every template Nemia ships, read: the folders of `packages/templates` that hold a `nemia.yaml`.
+ * Every template of a team Nemia ships, read: the folders of `packages/templates` that hold a `nemia.yaml`, but the empty one the core
+ * itself puts a factory on (`BLANK`), which is no team's and whose name is plain English.
  * @param kept The names the core says for its own reasons (`KEPT_NAMES`), left out of what is counted.
  */
 export function templateWords(kept: ReadonlySet<string>) {
   const root = path.join(ROOT, 'packages', 'templates');
-  const templates = subfolders(root).filter((t) => fs.existsSync(path.join(root, t, 'nemia.yaml')));
+  const templates = subfolders(root).filter((t) => t !== BLANK && fs.existsSync(path.join(root, t, 'nemia.yaml')));
   const read = templates.map(wordsOf);
   const unique = (list: readonly string[]) => [...new Set(list)].filter((w) => !kept.has(w)).sort();
   return {

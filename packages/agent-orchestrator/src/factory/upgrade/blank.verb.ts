@@ -1,0 +1,112 @@
+/**
+ * The first add-on of a factory made from no template, as `nemia factory upgrade --add-on` asks it: the factory goes onto the empty
+ * template (`BLANK`) with the add-on in it, and keeps what it had, its workflows where they are (`blank.ts`). What it would change is
+ * read whole before anything is written (`firstAddOnsAsked`), and written by `firstAddOnsTaken`.
+ */
+import { Effect } from 'effect';
+import { StoreRoot } from '../../config/root.store.ts';
+import { leftoverRefusal } from '../../adopt/index.ts';
+import { tried } from '../../runtime-client.ts';
+import { Conflict, Invalid } from '../../refusal/refusal.ts';
+import { addOnsWanted } from '../applied/add-ons.verb.ts';
+import { addOnMoves } from '../applied/packages.ts';
+import { renderedAt } from '../applied/applied.verb.ts';
+import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
+import { FactoryDoor } from '../door/factories.store.ts';
+import { workedOn, type Factory, type FactoryTemplate } from '../factory.ts';
+import { FactoryName } from '../factory.model.ts';
+import { BLANK, ownTree, takenWorkflows, wiringWith, wordsOwn, type OwnWords } from './blank.ts';
+import { mergeTrees } from './index.ts';
+
+/** What is asked: the add-ons by their sources, the `--set` words, and the verb and the words its refusals carry. */
+type FirstAsked = { attach: readonly string[]; sets: readonly string[]; verb: string; notDone: string };
+
+/** The rules and the instruction `factory` keeps; refused where either is there and does not read, since its tree would lose it. */
+const wordsOf = Effect.fn('wordsOf')(function* (factory: Factory, { verb, notDone }: FirstAsked) {
+  const door = yield* FactoryDoor;
+  const name = FactoryName.read(factory.name);
+  const rules = yield* door.rules.read(name);
+  const kept = factory.instruction !== undefined || workedOn(factory).length > 0;
+  const instruction = kept ? yield* door.instruction.read(name) : { words: null, error: null };
+  const why = rules.error ?? instruction.error;
+  if (why !== null)
+    return yield* Effect.fail(new Conflict({ message: `${verb}: ${why} ${notDone}`, details: { kind: 'Factory', name: factory.name } }));
+  return { rules: rules.words, instruction: instruction.words } satisfies OwnWords;
+});
+
+/** The folders `applied` and `tree` there already that are not what is to be written: one a takeover stopped half way left is taken. */
+const leftovers = (home: string, name: string, base: readonly Entry[], tree: readonly Entry[]) =>
+  (
+    [
+      ['applied', appliedDir(home, name), base],
+      ['tree', treeDir(home, name), tree],
+    ] as const
+  ).flatMap(([word, dir, wanted]) => {
+    const there = entriesIn(dir);
+    return there.length && digestOf(there) !== digestOf(wanted) ? [word] : [];
+  });
+
+/**
+ * The first add-ons of `factory`, made from no template, read whole: the empty template rendered with them, the tree the factory would
+ * run from, the merge a preview shows, and the factory as its record would say it. Refused, nothing written: an add-on that does not
+ * pass, or goes into a template this factory is not made from (`Invalid`); a workflow the factory has already under a name an add-on
+ * brings, rules or an instruction that do not read, and a base or a tree there already that is none of this (`Conflict`).
+ * @param factory The factory, made from no template.
+ * @param asked The add-ons and the settings asked, and the words of a refusal.
+ */
+export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory: Factory, asked: FirstAsked) {
+  const home = yield* StoreRoot;
+  const { name } = factory;
+  const { attach, sets, verb, notDone } = asked;
+  const about = { kind: 'Factory', name } as const;
+  const addOns = yield* addOnsWanted([], { factory: name, attach, detach: [], verb, notDone });
+  const render = yield* renderedAt(BLANK, sets, factory.settings ?? {}, addOns);
+  if ('problems' in render)
+    return yield* Effect.fail(
+      new Invalid({ message: `${verb}: ${name} cannot take it:\n${render.problems.join('\n')}\n${notDone}`, details: about }),
+    );
+  const taken = takenWorkflows(factory, render.entries);
+  if (taken.length)
+    return yield* Effect.fail(
+      new Conflict({
+        message: `${verb}: ${name} has ${taken.length === 1 ? 'a workflow' : 'workflows'} named ${taken.join(', ')} already, and a factory has one of a name: detach yours first, nemia edit factories/${name}, or leave the add-on out. ${notDone}`,
+        details: about,
+      }),
+    );
+  const read = treeWiringOf(render.entries);
+  if (!('wiring' in read))
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${verb}: the render holds no factory.json that reads, the wiring a tree runs by. ${notDone}`,
+        details: about,
+      }),
+    );
+  const words = yield* wordsOf(factory, asked);
+  const wiring = wiringWith(factory, read.wiring, render.entries);
+  const tree = ownTree(render.entries, wiring, words);
+  const left = leftovers(home, name, render.entries, tree);
+  if (left.length)
+    return yield* Effect.fail(new Conflict({ message: `${verb}: ${leftoverRefusal(name, left)} ${notDone}`, details: about }));
+  const template = { source: BLANK, version: render.version, addOns } satisfies FactoryTemplate;
+  const next: Factory = { ...factory, ...wiring, template, tree: treeDir(home, name), settings: render.params };
+  return { render, tree, template, next, moves: addOnMoves([], addOns), merge: mergeTrees([], wordsOwn(words), tree) };
+});
+
+/**
+ * The first add-ons `asked` written: the render staged as the factory's base, the tree it runs from beside it, then its record, which
+ * the daemon's next pass reads as any templated factory's. Stopped half way, the same command finishes it. Answers the record's file.
+ * @param asked What `firstAddOnsAsked` read.
+ */
+export const firstAddOnsTaken = Effect.fn('firstAddOnsTaken')(function* (asked: {
+  render: { entries: readonly Entry[] };
+  tree: readonly Entry[];
+  next: Factory;
+}) {
+  const home = yield* StoreRoot;
+  const { render, tree, next } = asked;
+  yield* tried(() => {
+    stageFolder(appliedDir(home, next.name), render.entries, true);
+    stageFolder(treeDir(home, next.name), tree, false);
+  });
+  return yield* (yield* FactoryDoor).factories.rewrite(next);
+});

@@ -10,18 +10,22 @@ import { TemplateParameters } from './TemplateParameters';
 /** Whether a template can be applied: Nemia read it with no problem. */
 const readable = (template: Template) => (template.status.problems ?? []).length === 0;
 
+/** Whether a template is offered: one that brings no workflow is the From scratch way, which the welcome has beside this one. */
+const offered = (template: Template) => !readable(template) || template.status.workflows.length > 0;
+
 /** What a template's tile says: its description, or for one that cannot be applied, its problems. */
 const lineOf = (template: Template) =>
   readable(template) ? (template.spec.description ?? '') : (template.status.problems ?? []).join('; ');
 
 /**
- * The template way's form: each template Nemia builds in as a tile, its description its line, one Nemia cannot read offered disabled
- * with its problems; what the chosen one gives, its workflows and agents by name; the parameters it asks drawn open and the rest folded,
- * each field starting at its default; a name; the template applied with no volume, each field the person changed from its default sent
- * as a `--set` word and every other parameter left at its default, `onMade` told its name once the api answered. Picking another
- * template starts its fields again. A refusal is said in the api's words.
+ * The template way's form: each template Nemia builds in that brings a workflow as a tile, its description its line, one Nemia cannot
+ * read offered disabled with its problems; what the chosen one gives, its workflows and agents by name; the parameters it asks drawn
+ * open and the rest folded, each field starting at its default; a name; the template applied with no volume, each field the person
+ * changed from its default sent as a `--set` word and every other parameter left at its default, `onMade` told its name once the api
+ * answered. Picking another template starts its fields again. A refusal is said in the api's words.
  */
-export function TemplateForm({ templates, onMade }: { templates: readonly Template[]; onMade: (name: string) => void }) {
+export function TemplateForm({ templates: every, onMade }: { templates: readonly Template[]; onMade: (name: string) => void }) {
+  const templates = every.filter(offered);
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const [given, setGiven] = useState<{ template: string; values: Record<string, string> }>({ template: '', values: {} });
   const chosen = templates.find((t) => t.metadata.name === picked && readable(t)) ?? templates.find(readable);

@@ -2423,7 +2423,7 @@ checks:
 
 ### An add-on: a package that extends a template
 
-A factory is made from one template, and a template can be extended by add-ons. An add-on is a folder in the template's own layout whose
+A factory is made from one template or from none, and either takes add-ons. An add-on is a folder in the template's own layout whose
 `nemia.yaml` is of kind `AddOn`: it carries whole workflows, agents, skills, programs and `carried/` files of its own, and says in its
 manifest where the rest goes.
 
@@ -2471,6 +2471,12 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   holds another version, or other files under the same version, moves nothing: the factory keeps what it runs, and its `Applied` condition says
   which add-on and the command that moves it. A factory with no add-on has no lock file.
 - **Detached**, a file of the add-on you changed is asked about, as any conflict. A run already started finishes on its own files.
+- **A factory made from no template takes one the same way**, by `--add-on` alone (`firstAddOnsAsked`, `src/factory/upgrade/blank.verb.ts`):
+  it goes onto `blank`, the empty template Nemia ships, with the add-on in it. Its attached workflows stay where they are, and its hires,
+  labels, policies, rules and instruction are laid into the tree it runs from as its own edits, so each later upgrade keeps them. An
+  instruction it read from a file of its repository is copied there, and no longer follows that file. Refused, nothing written: an
+  add-on that inserts into or extends a template this factory is not made from, and a workflow under a name the factory has attached.
+  Taking the last add-on off leaves the factory on `blank`.
 - `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there.
 
 ### A template's programs: `programs/<name>/program.yaml`

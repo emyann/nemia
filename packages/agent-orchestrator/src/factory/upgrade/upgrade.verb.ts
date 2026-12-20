@@ -18,6 +18,8 @@ import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from 'objec
 import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
+import { BLANK } from './blank.ts';
+import { firstAddOnsAsked, firstAddOnsTaken } from './blank.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
@@ -161,7 +163,7 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
   const name = factory.name;
   if (factory.template === undefined)
     throw new Invalid({
-      message: `${verb}: ${name} is not made from a template, so it has none to upgrade; to put one onto it in place, nemia factory adopt ${name} --template <name|folder|archive> --dry-run previews the takeover, then nemia factory adopt. ${notDone}`,
+      message: `${verb}: ${name} is not made from a template, so it has none to upgrade; to add a workflow to it, name the add-on alone, nemia factory upgrade ${name} --add-on <name|folder|archive> --dry-run; to put a template onto it in place, nemia factory adopt ${name} --template <name|folder|archive> --dry-run previews the takeover, then nemia factory adopt. ${notDone}`,
       details: { kind: 'Factory', name },
     });
   const base = entriesIn(appliedDir(home, name));
@@ -383,6 +385,7 @@ type Planned = {
   next: PlanNext;
   switched?: Switched;
   addOns?: readonly AddOnMove[];
+  first?: true;
 };
 
 /** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
@@ -411,6 +414,47 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
   } satisfies Planned;
 });
 
+/**
+ * The factory `args` name where it is made from no template and asked add-ons alone, so it takes its first ones on the empty template
+ * (`firstAddOnsAsked`); none where the upgrade is a templated factory's, or asks a template or a version, which `upgradeAsked` refuses.
+ */
+const firstOf = Effect.fn('firstOf')(function* (args: Args) {
+  if (!wordsGiven(args, 'addOns').length || wordsGiven(args, 'detach').length) return undefined;
+  if (textOf(args, 'template') !== undefined || textOf(args, 'to') !== undefined) return undefined;
+  const factory = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
+  return factory.template === undefined ? factory : undefined;
+});
+
+/**
+ * The first add-ons of `factory`, made from no template (`firstOf`): previewed under `--dry-run`, else written, held to the `--plan` its
+ * preview printed, since an add-on brings code its steps run.
+ */
+const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Factory) {
+  const dry = args.dryRun === DRY_RUN_ALL;
+  const verb = `nemia factory upgrade${dry ? ' --dry-run' : ''}`;
+  const notDone = dry ? 'Nothing was written.' : 'Nothing was upgraded.';
+  const asked = yield* firstAddOnsAsked(factory, { attach: wordsGiven(args, 'addOns'), sets: setsGiven(args), verb, notDone });
+  const { render, template, moves, merge } = asked;
+  const { name } = factory;
+  const digest = planDigest(factory, render, BLANK);
+  const line = (...last: string[]) => `nemia factory upgrade ${[name, ...askedWords(args, BLANK), ...last].map(shellArg).join(' ')}`;
+  const to = template.version;
+  if (dry) {
+    const next = { line: line('--plan', digest), digest, dropped: render.dropped };
+    return { kind: 'upgrade', name, from: undefined, to, merge, next, addOns: moves, first: true } satisfies Planned;
+  }
+  const plan = textOf(args, 'plan');
+  if (plan !== digest)
+    return yield* Effect.fail(
+      new (plan === undefined ? Invalid : Conflict)({
+        message: `${verb}: ${plan === undefined ? 'an add-on brings code the steps run, so it is attached only by a plan a person previewed' : `--plan ${plan} is not the plan now: the factory's file, the add-on or its settings changed since it was previewed`}: ${line('--dry-run')}. ${notDone}`,
+        details: { kind: 'Factory', name },
+      }),
+    );
+  const file = yield* firstAddOnsTaken(asked);
+  return { name, from: undefined, to, file, dropped: render.dropped, conflicts: 0, addOns: moves, first: true } satisfies Upgraded;
+});
+
 /** What `nemia factory upgrade` filed: the factory, the versions, its file, the settings dropped, and the conflicts it waits on. */
 type Upgraded = {
   name: string;
@@ -420,7 +464,25 @@ type Upgraded = {
   dropped: readonly string[];
   conflicts: number;
   addOns?: readonly AddOnMove[];
+  first?: true;
 };
+
+/** A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). */
+const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
+  const verb = 'nemia factory upgrade';
+  const notDone = 'Nothing was upgraded.';
+  const home = yield* StoreRoot;
+  const asked = yield* upgradeAsked(args, verb, notDone);
+  const { factory, from, to, source, render, base, switched, addOns, moves } = yield* tried(() =>
+    planHeld(home, asked, args, verb, notDone),
+  );
+  const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
+  const door = yield* FactoryDoor;
+  const now = yield* filedFactory(factory.name, 'upgrade');
+  const template = { source, version: to, ...(addOns.length ? { addOns } : {}) };
+  const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
+  return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves) };
+});
 
 /**
  * `nemia factory upgrade`: the version wanted, the template's source and the settings it renders with written into the factory's
@@ -430,23 +492,11 @@ type Upgraded = {
 export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {
   ...FACTORY_UPGRADE_WORDS,
   handler: (args) =>
-    args.dryRun === DRY_RUN_ALL
-      ? previewed(args)
-      : Effect.gen(function* () {
-          const verb = 'nemia factory upgrade';
-          const notDone = 'Nothing was upgraded.';
-          const home = yield* StoreRoot;
-          const asked = yield* upgradeAsked(args, verb, notDone);
-          const { factory, from, to, source, render, base, switched, addOns, moves } = yield* tried(() =>
-            planHeld(home, asked, args, verb, notDone),
-          );
-          const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
-          const door = yield* FactoryDoor;
-          const now = yield* filedFactory(factory.name, 'upgrade');
-          const template = { source, version: to, ...(addOns.length ? { addOns } : {}) };
-          const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
-          return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves) };
-        }),
+    Effect.gen(function* () {
+      const first = yield* firstOf(args);
+      if (first !== undefined) return yield* firstTaken(args, first);
+      return yield* args.dryRun === DRY_RUN_ALL ? previewed(args) : upgradeFiled(args);
+    }),
 };
 
 /**

@@ -36,7 +36,7 @@ input.on('line', (text) => {
     return;
   }
   if (line.type === 'control_request')
-    print({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: {} } });
+    print({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: { settings_applied: true } } });
   else if (line.type === 'user' && brief === undefined) {
     brief = String(line.message?.content ?? '');
     print({ type: 'system', subtype: 'init', session_id: sessionId, cwd: process.cwd(), tools: [], model: 'gated' });

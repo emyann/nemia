@@ -12,7 +12,7 @@ import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../
 import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, type FenceBlock } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { isReadme, isWorkflowPage, splitFrontmatter, type HarnessPassed } from '../step/step.ts';
-import { workflowPageParts } from '../folder/folder.ts';
+import { pageSuggestions, workflowPageParts } from '../folder/folder.ts';
 import { budgetOf, countOf, gateOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { routeOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
@@ -571,9 +571,19 @@ function needRefusals(held: Held, placeNeeds: readonly string[]) {
   });
 }
 
+/** Why a page's `suggests:` does not read, or undefined where it does or there is none. */
+function unreadSuggestion(page: string) {
+  try {
+    pageSuggestions(page);
+    return undefined;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 /**
  * What a workflow's page (`WORKFLOW.md`) lacks or holds wrongly: a frontmatter that does not read, no one-line `description:`, which is
- * what the workflow is for, and `needs:` that do not read as machine needs.
+ * what the workflow is for, `needs:` that do not read as machine needs, and `suggests:` that do not read as what may start it.
  */
 function workflowPageRefusals(held: Held, text: (file: string) => string, files: readonly string[], needsOf: NeedsOf) {
   return [...held.workflows].flatMap(([, { file }]) => {
@@ -596,6 +606,8 @@ function workflowPageRefusals(held: Held, text: (file: string) => string, files:
         at: ['needs'],
         message: `${file}'s frontmatter declares no needs that read (${why}): mend its \`needs:\` list, each a name, a message and a check.`,
       });
+    const unread = unreadSuggestion(words);
+    if (unread !== undefined) refusals.push({ file, at: ['suggests'], message: `${file}: ${unread}` });
     return refusals;
   });
 }

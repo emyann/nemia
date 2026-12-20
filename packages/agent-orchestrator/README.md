@@ -1374,6 +1374,20 @@ an `optional: true` one may be left out, but a node that has the thing before it
 whoever started it, which its nodes produce, whether or not a node also reads them; a product nobody reads must be listed there, but a looping step's, which the step it runs again reads. A workflow or card node that starts another workflow hands it what it `consumes:`, and a
 `forEach:` node hands each item's run the same things.
 
+A page can also say what it suggests starts the workflow, in a Trigger's own words, at most one of each kind:
+
+```yaml
+suggests:
+  - kind: time
+    cron: "0 16 * * 5"
+    brief: Write the notes of what was merged this week.
+  - kind: cards
+    labelSelector: kind=release
+```
+
+A suggestion starts nothing. When an add-on or an upgrade brings the workflow to a factory, `nemia factory upgrade` says each, with the
+`nemia apply` of the Trigger that accepts it; leave it out, and the workflow starts only when asked (`src/suggestion/suggestion.ts`).
+
 Load refuses a workflow that leaves a gap, naming the line to write or delete: a node that reads a thing whose producer a route can skip; a thing
 produced that no node reads and the page does not hand back; a branch answer that goes nowhere; a taken thing no node reads; and a node that hands
 a workflow too little or too much (`src/workflow/gap.ts`, its laws in `contracts/gap.contract.ts`). A workflow is judged against the page of the

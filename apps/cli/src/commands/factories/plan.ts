@@ -5,6 +5,7 @@
  * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
+import { stringify } from 'yaml';
 import type { FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
 /** The version a base holds where no status names it, as the plan and the upgrade print it. */
@@ -51,6 +52,31 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
  */
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
 
+/**
+ * What the workflows an upgrade brings suggest starts them, a line each.
+ * @param suggests The triggers as the api answers them; undefined where none is suggested.
+ */
+const suggestLines = (suggests: FactoryUpgradePlan['suggests']) =>
+  (suggests ?? []).map(({ spec: { when, target } }) =>
+    when.kind === 'time'
+      ? `suggests: start ${target.name} at ${when.cron}${when.tz === undefined ? '' : ` (${when.tz})`}, asked: ${when.brief}`
+      : `suggests: start ${target.name} on each card labelled ${when.labelSelector}`,
+  );
+
+/**
+ * The lines that accept each suggestion, as a person types them: its Trigger, applied to the factory.
+ * @param name The factory's name.
+ * @param suggests The triggers as the api answers them; undefined where none is suggested.
+ */
+export const acceptLines = (name: string, suggests: FactoryUpgradePlan['suggests']) =>
+  (suggests ?? []).flatMap((one) => [
+    '',
+    `to start ${one.spec.target.name} as suggested${one.spec.when.kind === 'time' ? ', on its schedule' : ', on its cards'}:`,
+    `nemia apply -n ${name} -f - <<'END'`,
+    ...linesOf(stringify({ apiVersion: 'nemia/v1', kind: 'Trigger', metadata: { name: one.name }, spec: one.spec })),
+    'END',
+  ]);
+
 /** The head of an upgrade's plan: the versions, or, for a switch, both templates and that the merge has no common base. */
 function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePlan) {
   if (first) return [firstLine(name)];
@@ -72,7 +98,7 @@ function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePl
  */
 export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
-  const lines = [...headLines(plan), ...addOnLines(plan.addOns)];
+  const lines = [...headLines(plan), ...addOnLines(plan.addOns), ...suggestLines(plan.suggests)];
   lines.push(`merges cleanly: ${merge.merged.length}`);
   for (const merged of merge.merged) lines.push(`  ${merged.at}  from ${FROM[merged.from]}`);
   lines.push(`conflicts: ${merge.conflicts.length}`);

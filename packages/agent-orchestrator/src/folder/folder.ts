@@ -37,6 +37,7 @@ import {
   type SettingsDeclared,
   type SettingsHeld,
 } from '../setting/setting.ts';
+import { suggestionsOf } from '../suggestion/suggestion.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { PageSetting, PageTake } from '../../contracts/workflow-page-written.contract.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
@@ -291,6 +292,7 @@ export function parseFolder(
   const [first, ...rest] = placed(causes);
   if (first !== undefined) throw new WorkflowError([first, ...rest]);
   const page = pageHanding(read?.('WORKFLOW.md'));
+  pageSuggestions(read?.('WORKFLOW.md') ?? '');
   try {
     validate(
       steps,
@@ -320,6 +322,15 @@ export function pageHanding(page: string | undefined) {
   if (page === undefined) return { takes: [] as PageTake[], handsBack: [] as string[] };
   const { takes, handsBack } = workflowPageParts(page);
   return { takes: takesOf(takes), handsBack: handsBackOf(handsBack) };
+}
+
+/**
+ * What a workflow's page suggests starts it (`suggests:`), none where it says nothing; one that does not read is refused, naming it.
+ * @param page The text of the folder's WORKFLOW.md, empty where it has none.
+ */
+export function pageSuggestions(page: string) {
+  const others: Readonly<Record<string, unknown>> = workflowPageParts(page).others;
+  return suggestionsOf(others.suggests);
 }
 
 /** The things a page's `takes:` names, each with its `description:` and `optional:`; a declaration that does not read is refused. */

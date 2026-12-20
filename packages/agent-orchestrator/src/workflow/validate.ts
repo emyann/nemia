@@ -317,6 +317,14 @@ function validateCommands(steps: readonly StepSpec[]) {
           message: `${s.name}: \`run:\` makes it a command node, which takes no \`${refused[0]}:\` — ${refused[1]}. Delete the \`${refused[0]}:\` line, or the \`run:\` line to make it a step.`,
         },
       ]);
+    if (s.agent === undefined)
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueRequired',
+          field: stepField(s.name, 'agent'),
+          message: `${s.name}: a command node acts as the agent it names, and this one names none. Add \`agent: <name>\`, the agent whose \`nemia\` calls it makes.`,
+        },
+      ]);
     const own = typeof s.agent === 'object' ? s.agent.body : s.body;
     if (own.trim())
       throw new WorkflowError([
@@ -324,14 +332,6 @@ function validateCommands(steps: readonly StepSpec[]) {
           reason: 'FieldValueInvalid',
           field: stepField(s.name, 'run'),
           message: `${s.name}: a command node (\`run:\`) runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or delete \`run:\` to make it a step.`,
-        },
-      ]);
-    if (s.agent === undefined)
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueInvalid',
-          field: stepField(s.name, 'agent'),
-          message: `${s.name}: a command node acts as the agent it names, and this one names none. Add \`agent: <name>\`, the agent whose \`nemia\` calls it makes.`,
         },
       ]);
   }

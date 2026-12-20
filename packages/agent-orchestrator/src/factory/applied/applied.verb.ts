@@ -238,21 +238,25 @@ const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { tem
   return { now: conditionOf(factory, version, fix, read), named: read.name ?? nameOfSource(source) };
 });
 
-/** The render `read` as `factory`, applied at `version`, takes it: rendered, or the `Applied` condition that says why it is not. */
+/**
+ * The render `read` as `factory`, applied at `version`, takes it: rendered, or the `Applied` condition that says why it is not. A template
+ * at another version is said first, even where it does not render with the factory's settings as they are: a version that dropped or
+ * added a setting is one to upgrade to, which settles the settings, and not a template to mend.
+ */
 function conditionOf(factory: Factory & { template: FactoryTemplate }, version: string, fix: string, read: RenderedAt | Unrendered) {
+  if (read.version !== undefined && read.version !== version)
+    return condition(
+      'Applied',
+      false,
+      'VersionDrift',
+      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}: its base and tree are left as they are. Put the template back at ${version}, or upgrade to ${read.version}: nemia factory upgrade ${factory.name} --to ${read.version} --dry-run, then nemia factory upgrade ${factory.name} --to ${read.version}.`,
+    ) satisfies RenderedAt | Condition as RenderedAt | Condition;
   if ('problems' in read) {
     const more = read.problems.length > 1 ? ` (and ${read.problems.length - 1} more: ${fix})` : '';
     return condition('Applied', false, 'TemplateInvalid', `The template does not render: ${read.problems[0]}${more}`) satisfies
       | RenderedAt
       | Condition;
   }
-  if (read.version !== version)
-    return condition(
-      'Applied',
-      false,
-      'VersionDrift',
-      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}: its base and tree are left as they are. Put the template back at ${version}, or upgrade to ${read.version}: nemia factory upgrade ${factory.name} --to ${read.version} --dry-run, then nemia factory upgrade ${factory.name} --to ${read.version}.`,
-    ) satisfies RenderedAt | Condition;
   return read satisfies RenderedAt | Condition;
 }
 

@@ -1682,6 +1682,41 @@ Its arguments:
 - title: The title: one line that says what the proposal changes.
 - body: Why it is undone, as Markdown, in the proposer's words; absent where the title says it.
 
+## proposals_approve
+
+```text
+  nemia proposals approve <name> [-n <factory>]
+    approve a waiting proposal, where your roles grant it: it applies
+    once approved, or once its run has succeeded. Prints its name, its phase
+    and whether it widens access; nemia get proposals -n <factory> lists them
+```
+
+Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. Answers the Proposal as it stands after.
+
+Calls `POST /api/namespaces/:namespace/proposals/:name/approve`.
+
+Its arguments:
+
+- namespace (-n, --namespace at a shell): The factory's namespace.
+- name (<name> at a shell): The object's name in the namespace.
+
+## proposals_decline
+
+```text
+  nemia proposals decline <name> [-n <factory>]
+    decline a waiting proposal, where your roles grant it: nothing of it is
+    applied, and who declined it is recorded. Prints its name and its phase
+```
+
+Declines a factory's proposal, by the person alone. Answers the Proposal as it stands after.
+
+Calls `POST /api/namespaces/:namespace/proposals/:name/decline`.
+
+Its arguments:
+
+- namespace (-n, --namespace at a shell): The factory's namespace.
+- name (<name> at a shell): The object's name in the namespace.
+
 ## explain
 
 ```text

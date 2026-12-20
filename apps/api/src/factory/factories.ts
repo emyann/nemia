@@ -48,6 +48,7 @@ import {
   Invalid as Refused,
   withResolutionProposerAs,
   withTemplateTaken,
+  withTemplatesTaken,
 } from 'agent-orchestrator';
 import {
   Api,
@@ -137,7 +138,7 @@ const withTemplate = <A, E, R>(
 
 /** An upgrade's preview as the Api answers it: its merge without its files' builds, a version no status names left out. */
 const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRADE.handler>>, { kind: 'upgrade' }>) => {
-  const { name, from, to, merge, next, switched } = planned;
+  const { name, from, to, merge, next, switched, addOns } = planned;
   return {
     kind: 'upgrade',
     name,
@@ -146,6 +147,7 @@ const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRAD
     merge: { base: merge.base, merged: merge.merged, conflicts: merge.conflicts },
     next: { line: next.line, digest: next.digest, dropped: next.dropped },
     ...(switched === undefined ? {} : { switched }),
+    ...(addOns === undefined ? {} : { addOns }),
   } satisfies FactoryUpgradePlan;
 };
 
@@ -205,12 +207,19 @@ const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, d
  * `nemia factory upgrade`: `factory`'s upgrade filed, from the template sent where one was; under `dryRun`, the upgrade previewed, nothing
  * written and nothing sent kept.
  */
-const upgraded = (factory: string, { to, template, sets, plan, downgrade }: FactoryUpgradeWrite, dryRun: DryRun | undefined) =>
+const upgraded = (
+  factory: string,
+  { to, template, addOns = [], detach, sets, plan, downgrade }: FactoryUpgradeWrite,
+  dryRun: DryRun | undefined,
+) =>
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/upgrade`, factory, 'params.factory');
+    const keep = dryRun === undefined ? 'made' : 'never';
     const answer = await s.inRequest(
-      withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
-        FACTORY_UPGRADE.handler({ factory, to, template: source, sets, plan, downgrade, dryRun }),
+      withTemplate(template, keep, (source) =>
+        withTemplatesTaken(addOns, keep, (sources) =>
+          FACTORY_UPGRADE.handler({ factory, to, template: source, addOns: sources, detach, sets, plan, downgrade, dryRun }),
+        ),
       ),
     );
     if ('kind' in answer) return planOf(answer);

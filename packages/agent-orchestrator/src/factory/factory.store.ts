@@ -145,6 +145,9 @@ const FactoryFileSchema = Schema.StructWithRest(
         Schema.Struct({
           source: Schema.String,
           version: Schema.String,
+          addOns: Schema.optionalKey(
+            Schema.Array(Schema.Struct({ name: Schema.String, source: Schema.String, version: Schema.String, digest: Schema.String })),
+          ),
           params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
         }),
         [Schema.Record(Schema.String, Schema.Unknown)],
@@ -227,13 +230,20 @@ const settingsHeldOf = (content: FactoryFile) => {
   return held === undefined || Object.keys(held).length === 0 ? {} : { settings: held };
 };
 
+/** The template a factory file names: its source, the version wanted and its add-ons where it has any; none where it names none. */
+function templateHeldOf({ template }: FactoryFile) {
+  if (template === undefined) return undefined;
+  const { source, version, addOns = [] } = template;
+  return { source, version, ...(addOns.length ? { addOns } : {}) };
+}
+
 /**
  * The factory `name` its file's `content` says: none attached, hired or scheduled when the file names none, and where its instruction is
  * kept and whether its runs follow merged revisions only when the file says. A factory made from a template reads its workflows, hires,
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
 function factoryOf(home: string, name: string, content: FactoryFile, over?: TreeWiringNext) {
-  const template = content.template === undefined ? undefined : { source: content.template.source, version: content.template.version };
+  const template = templateHeldOf(content);
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
@@ -419,7 +429,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('costLines', factory.costLines);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('settings', factory.settings !== undefined && Object.keys(factory.settings).length ? factory.settings : undefined);
-  const { params: _formerSettings, ...templateKept } = content?.template ?? {};
+  const { params: _formerSettings, addOns: _formerAddOns, ...templateKept } = content?.template ?? {};
   kept('template', factory.template === undefined ? undefined : { ...templateKept, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
   return next as FactoryFile;

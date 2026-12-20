@@ -274,21 +274,33 @@ export function builtinTemplatesIn(folder: string) {
     .sort();
 }
 
+/** The builtin `what` named `source` in `folder`, or `source` as it is where it is a path; refused `NotFound` where none has that name. */
+const builtinAt = Effect.fn('builtinAt')(function* (what: 'template' | 'add-on', folder: string, source: string) {
+  if (templateNameRefusal(source) !== null) return source;
+  const builtins = builtinTemplatesIn(folder);
+  if (builtins.includes(source)) return path.join(folder, source);
+  const has = builtins.length ? `its builtin ${what}s are ${builtins.join(', ')}` : `it has no builtin ${what}`;
+  return yield* Effect.fail(
+    new NotFound({
+      message: `Nemia has no builtin ${what} named ${source} (looked in ${folder}): ${has}. Name one of them, or a folder of that name by its path, ./${source}.`,
+      details: { kind: 'Template', name: source },
+    }),
+  );
+});
+
 /**
  * The whole path a template's source is read at: a path as it is, and a template's name its folder among the builtin templates
  * (`BuiltinTemplates`). Refused `NotFound` where no builtin template has that name, naming those there are and the `./<name>` spelling
  * of a folder.
  */
 export const templatePlace = Effect.fn('templatePlace')(function* (source: string) {
-  if (templateNameRefusal(source) !== null) return source;
-  const folder = yield* BuiltinTemplates;
-  const builtins = builtinTemplatesIn(folder);
-  if (builtins.includes(source)) return path.join(folder, source);
-  const has = builtins.length ? `its builtin templates are ${builtins.join(', ')}` : 'it has no builtin template';
-  return yield* Effect.fail(
-    new NotFound({
-      message: `Nemia has no builtin template named ${source} (looked in ${folder}): ${has}. Name one of them, or a folder of that name by its path, ./${source}.`,
-      details: { kind: 'Template', name: source },
-    }),
-  );
+  return yield* builtinAt('template', yield* BuiltinTemplates, source);
+});
+
+/**
+ * The whole path an add-on's source is read at, as `templatePlace` reads a template's: a name is a builtin add-on's, in `add-ons/` beside
+ * the builtin templates.
+ */
+export const addOnPlace = Effect.fn('addOnPlace')(function* (source: string) {
+  return yield* builtinAt('add-on', path.join(yield* BuiltinTemplates, 'add-ons'), source);
 });

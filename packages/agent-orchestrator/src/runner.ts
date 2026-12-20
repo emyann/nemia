@@ -751,7 +751,7 @@ export { reconcileOnce } from './factory/applied/applied.verb.ts';
 export { FACTORY_ADOPT } from './adopt/adopt.verb.ts';
 export { FACTORY_RESOLVE, FACTORY_UPGRADE } from './factory/upgrade/upgrade.verb.ts';
 export { withResolutionProposerAs } from './factory/upgrade/proposed.verb.ts';
-export { sentTemplatesDir, templateGiven, withTemplateTaken } from './template/given.store.ts';
+export { sentTemplatesDir, templateGiven, withTemplateTaken, withTemplatesTaken } from './template/given.store.ts';
 export { factoryExported, factoryImported } from './factory/move/move.verb.ts';
 export {
   libraryAddList,

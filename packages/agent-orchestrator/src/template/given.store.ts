@@ -98,3 +98,22 @@ export const withTemplateTaken = <A, E, R>(given: TemplateGiven, keep: 'never' |
         }),
     );
   });
+
+/**
+ * `use` given the source of each template of `given`, taken as `withTemplateTaken` takes one, in their order.
+ * @param given The request's templates, as `templateGiven` read each; none for none.
+ * @param keep `never` to remove every archive this request wrote as it ends; `made` to keep them unless `use` failed.
+ * @param use What is done with the templates' sources, given their places.
+ */
+export function withTemplatesTaken<A, E, R>(
+  given: readonly TemplateGiven[],
+  keep: 'never' | 'made',
+  use: (sources: readonly string[]) => Effect.Effect<A, E, R>,
+) {
+  type Using = (sources: readonly string[]) => Effect.Effect<A, E | Refusal, R | StoreRoot>;
+  const all = given.reduceRight<Using>(
+    (next, one) => (sources) => withTemplateTaken(one, keep, (source) => next([...sources, source])),
+    use,
+  );
+  return all([]);
+}

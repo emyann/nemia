@@ -216,7 +216,8 @@ const UpgradeSchema = Schema.Struct({
 /**
  * What the controller observed of a templated factory: the template's version its base holds, and its name where the controller has
  * named it (a status written before names were recorded has none, until a pass names it); the base's digest, the settings it was
- * rendered with, its conditions, `Applied` and `ConflictsPending`, and the upgrade waiting on the person's choices, where one does; the
+ * rendered with, the add-ons it was assembled with where it had any, its conditions, `Applied` and `ConflictsPending`, and the upgrade
+ * waiting on the person's choices, where one does; the
  * factory's generation the pass read (`observedGeneration`), absent on a status written before the field; a key a later `nemia` writes is
  * kept.
  */
@@ -226,6 +227,9 @@ const StatusSchema = Schema.StructWithRest(
     template: Schema.optionalKey(Schema.String),
     digest: Schema.NullOr(Schema.String),
     params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+    addOns: Schema.optionalKey(
+      Schema.Array(Schema.Struct({ name: Schema.String, source: Schema.String, version: Schema.String, digest: Schema.String })),
+    ),
     conditions: Schema.Array(ConditionSchema),
     upgrade: Schema.optionalKey(UpgradeSchema),
     observedGeneration: Schema.optionalKey(Schema.Number),

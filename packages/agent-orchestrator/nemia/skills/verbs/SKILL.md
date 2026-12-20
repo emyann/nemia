@@ -578,11 +578,13 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_adopt
                                on the port: factory_adopt
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
                                upgrade a templated factory: its file wants --to, and the daemon merges
                                the template's change into its tree once each conflict is resolved;
                                with --to the version applied and --set, a change of its settings
-                               alone, filed with the --plan --dry-run printed for it; --dry-run
+                               alone, filed with the --plan --dry-run printed for it; --add-on
+                               attaches an add-on, or moves it to the version read, and --detach
+                               takes one off, held to a --plan too, with no --to needed; --dry-run
                                previews the merge, each conflict with its sides, and writes nothing
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_upgrade

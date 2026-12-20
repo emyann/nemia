@@ -60,12 +60,16 @@ const CardTrigger = Schema.Struct({
 /**
  * The template a factory was applied from (`nemia factory add --template`), as its file records it under `template`: the template's
  * source, the
- * version its file wants, and the settings given with `--set`. Its source is read by name alone (Q22), as the file wrote it: a
+ * version its file wants, the add-ons that extend it, each pinned, and the settings given with `--set`. Its source is read by name alone
+ * (Q22), as the file wrote it: a
  * template's whole path, or the name of a builtin template, which `templatePlace` resolves to its folder on each read.
  */
 const AppliedTemplate = Schema.Struct({
   source: TemplateSource.OnRead,
   version: Schema.String,
+  addOns: Schema.optional(
+    Schema.Array(Schema.Struct({ name: Schema.String, source: TemplateSource.OnRead, version: Schema.String, digest: Schema.String })),
+  ),
 }).annotate({ identifier: 'AppliedTemplate' });
 /** @public */
 export type AppliedTemplate = typeof AppliedTemplate.Type;

@@ -2451,8 +2451,25 @@ spec:
 
 Assembled (`assembledTree`, `src/template/template.store.ts`) the template and its add-ons are one template's tree, checked as any
 template's. What has no place there, or is there already, is refused in the add-on's name and nothing is assembled. `nemia template lint
-<add-on>` checks an add-on by itself, and `--template <template>` in that template. A factory takes no add-on yet: the format and its check
-come first.
+<add-on>` checks an add-on by itself, and `--template <template>` in that template.
+
+A factory takes its add-ons through the same operation as a new version of its template, `nemia factory upgrade`:
+
+```
+nemia factory upgrade <factory> --add-on <name|folder|archive> --dry-run   # what it would change, and the plan's digest
+nemia factory upgrade <factory> --add-on <name|folder|archive> --plan <digest>
+nemia factory upgrade <factory> --detach <name> --dry-run
+```
+
+- **Attached, moved or detached**, the template and the add-ons listed are assembled again and merged with the factory's tree, so your own
+  edits stay and what both sides changed is a conflict you choose. `--add-on` with an add-on the factory has moves it to the version read.
+  Either flag needs the `--plan` its `--dry-run` prints, since an add-on brings code the factory's steps run; neither needs `--to`.
+- **Pinned.** The factory's record lists each add-on with its source, version and digest (`template.addOns`), in the order they are
+  assembled, and its tree carries `nemia.lock.yaml`, which names the template and the add-ons it was assembled from. An add-on whose folder
+  holds another version, or other files under the same version, moves nothing: the factory keeps what it runs, and its `Applied` condition says
+  which add-on and the command that moves it. A factory with no add-on has no lock file.
+- **Detached**, a file of the add-on you changed is asked about, as any conflict. A run already started finishes on its own files.
+- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them there.
 
 ### A template's programs: `programs/<name>/program.yaml`
 

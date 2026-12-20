@@ -36,10 +36,20 @@ function sideLines(name: string, text: string | null) {
   return [`    ${name}:`, ...linesOf(text).map((line) => `      | ${line}`)];
 }
 
+/**
+ * The lines of the add-ons an upgrade changes, one each: attached, detached, or moved from a version to another.
+ * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
+ */
+export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
+  (moves ?? []).map(({ name, from, to }) =>
+    from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`,
+  );
+
 /** The head of an upgrade's plan: the versions, or, for a switch, both templates and that the merge has no common base. */
-function headLines({ name, from, to, switched }: FactoryUpgradePlan) {
+function headLines({ name, from, to, switched, addOns }: FactoryUpgradePlan) {
   const was = from ?? UNKNOWN;
-  if (switched === undefined) return [was === to ? `${name}: its parameters at ${to}` : `${name}: ${was} → ${to}`];
+  if (switched === undefined)
+    return [was === to ? `${name}: its ${addOns === undefined ? 'parameters' : 'add-ons'} at ${to}` : `${name}: ${was} → ${to}`];
   return [
     `${name}: ${switched.from} ${was} → ${switched.to} ${to}`,
     `switch: ${switched.to} is another template than ${switched.from}, the one ${name}'s base was rendered from, so the merge has no common base: nothing tells your own work from what ${switched.from} left, and each conflict below, a file only your tree holds among them, asks your choice`,
@@ -55,7 +65,7 @@ function headLines({ name, from, to, switched }: FactoryUpgradePlan) {
  */
 export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
-  const lines = headLines(plan);
+  const lines = [...headLines(plan), ...addOnLines(plan.addOns)];
   lines.push(`merges cleanly: ${merge.merged.length}`);
   for (const merged of merge.merged) lines.push(`  ${merged.at}  from ${FROM[merged.from]}`);
   lines.push(`conflicts: ${merge.conflicts.length}`);

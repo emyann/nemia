@@ -626,6 +626,7 @@ const PINNED: Record<string, string[]> = {
     'templateGiven',
     'withResolutionProposerAs',
     'withTemplateTaken',
+    'withTemplatesTaken',
     'serverSignInState',
     'serverSignOut',
     'servesOnStore',

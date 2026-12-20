@@ -22,6 +22,8 @@ import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken } from './blank.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
 import { suggestedBy, type Suggested } from './suggested.ts';
+import type { Relied } from './relied.ts';
+import { reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -384,6 +386,7 @@ type Planned = {
   to: string;
   merge: TreeMerge;
   next: PlanNext;
+  relies?: readonly Relied[];
   switched?: Switched;
   addOns?: readonly AddOnMove[];
   first?: true;
@@ -398,6 +401,12 @@ const suggestsSaid = (base: readonly Entry[], now: readonly Entry[]) => {
   const suggests = suggestedBy(base, now);
   return suggests.length ? { suggests } : {};
 };
+
+/** What the steps and workflows an upgrade brings rely on, as its preview says it: left out where they rely on nothing. */
+const reliesSaid = Effect.fn('reliesSaid')(function* (factory: Factory, base: readonly Entry[], now: readonly Entry[]) {
+  const relies = yield* reliedOn(factory, base, now);
+  return relies.length ? { relies } : {};
+});
 
 /**
  * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the settings it drops, the
@@ -420,6 +429,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
     ...(yield* tried(() => suggestsSaid(base, render.entries))),
+    ...(yield* reliesSaid(factory, base, render.entries)),
   } satisfies Planned;
 });
 
@@ -451,7 +461,19 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const suggests = yield* tried(() => suggestsSaid([], render.entries));
   if (dry) {
     const next = { line: line('--plan', digest), digest, dropped: render.dropped };
-    return { kind: 'upgrade', name, from: undefined, to, merge, next, addOns: moves, first: true, ...suggests } satisfies Planned;
+    const relies = yield* reliesSaid(factory, [], render.entries);
+    return {
+      kind: 'upgrade',
+      name,
+      from: undefined,
+      to,
+      merge,
+      next,
+      addOns: moves,
+      first: true,
+      ...suggests,
+      ...relies,
+    } satisfies Planned;
   }
   const plan = textOf(args, 'plan');
   if (plan !== digest)

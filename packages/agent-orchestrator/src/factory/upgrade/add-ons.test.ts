@@ -303,4 +303,21 @@ describe('a factory made from no template takes an add-on, and keeps what it had
       refusedAbout('Invalid', { kind: 'Factory', name: 'unread' }),
     );
   });
+  test('what its workflow relies on is said before it is added, with what the factory has of it', async () => {
+    const need = { name: 'gh', message: 'the GitHub CLI', check: 'command -v gh' };
+    const dir = notes('notes', stringify({ needs: [need] }));
+    const step = path.join(dir, 'workflows', 'notes', 'write.md');
+    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('place: git', 'place: git\nmcp: docs, wiki'));
+    await plain('relying');
+    const { volumes } = templated('relying');
+    fs.writeFileSync(path.join(volumes[0]?.path ?? assert.fail('no volume'), '.mcp.json'), JSON.stringify({ mcpServers: { docs: {} } }));
+    const plan = (await factory('upgrade', 'relying', '--add-on', dir, '--dry-run')) as Plan & { relies?: unknown };
+    const workflows = ['notes'];
+    assert.deepEqual(plan.relies, [
+      { kind: 'repository', name: 'repository', workflows, has: true },
+      { kind: 'server', name: 'docs', workflows, has: true },
+      { kind: 'server', name: 'wiki', workflows, has: false },
+      { kind: 'need', name: 'gh', workflows, message: 'the GitHub CLI' },
+    ]);
+  });
 });

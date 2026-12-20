@@ -102,6 +102,21 @@ const SuggestedTriggers = Schema.optionalKey(
   }),
 );
 
+/** One thing the steps and workflows an upgrade brings rely on that no package carries. */
+const ReliedOn = Schema.Struct({
+  kind: Schema.Literals(['repository', 'server', 'need']).annotate({
+    description: 'What it is: a repository to work on, an MCP server a session loads, or a need of the machine a workflow declares.',
+  }),
+  name: Schema.String.annotate({ description: "The server's or the need's name; `repository` for a repository." }),
+  workflows: Schema.Array(Schema.String).annotate({ description: 'The workflows that rely on it.' }),
+  has: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: 'Whether the factory has it now; absent for a need, which is checked once the workflow is in the factory.',
+    }),
+  ),
+  message: Schema.optionalKey(Schema.String.annotate({ description: 'What a need is, in its words; absent for the others.' })),
+});
+
 /** The add-ons an upgrade attaches, detaches or moves, absent where it changes none. */
 const AddOnMoves = Schema.optionalKey(
   Schema.Array(AddOnMove).annotate({ description: 'The add-ons it attaches, detaches or moves; absent where it changes none.' }),
@@ -655,6 +670,11 @@ export const FactoryUpgradePlan = Schema.Struct({
   addOns: AddOnMoves,
   first: FirstAddOns,
   suggests: SuggestedTriggers,
+  relies: Schema.optionalKey(
+    Schema.Array(ReliedOn).annotate({
+      description: 'What the steps and workflows it brings rely on, and whether the factory has it; absent where they rely on nothing.',
+    }),
+  ),
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 

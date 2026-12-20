@@ -25,10 +25,11 @@ them.
 Say in the spec how each part shows that what it builds holds, so the implementer's parts carry it: on a rewrite of tests, the source
 line each kept or absorbed assertion guards, broken once and seen failing; on a feature, the test written first and seen failing.
 
-The checks you may run here are the ones the repository's settings allow you, each bare and one command per call; what each is for,
-the repository's instructions say. Run nothing that writes the workspace or watches it.
+Run the repository's checks that only read, as its instructions say what each is for: its static check, and one test file where a decision
+rests on it. Run nothing that writes the workspace, but to check a file this step asks you to write, nor one that watches it, and never the whole suite, a build or an end-to-end run: other steps
+share this machine's memory, and the implement step's round is judged on them.
 
-The review is handed your declared fields, `sources` among them, and may fetch none of the pages you read: the passage you quote there
+The review is handed your declared fields, `sources` among them, and may not reach the pages you read: the passage you quote there
 is all it has of each. A claim of the spec whose passage is not in `sources` is one the review cannot check: it stops the landing for
 a person's answer, since no gate follows the review unless the run was started with a gate at review.
 

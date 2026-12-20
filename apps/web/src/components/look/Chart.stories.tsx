@@ -47,7 +47,7 @@ const STEPS: CompareRow[] = [
   { name: 'implement', now: 310, before: 280, figure: '310' },
   { name: 'review', now: 96, before: 90, figure: '96' },
   { name: 'land', now: 28, before: 31, figure: '28' },
-  { name: 'usher', now: 12, before: null, figure: '12' },
+  { name: 'router', now: 12, before: null, figure: '12' },
 ];
 
 /** Twelve rows, more than a narrow column has room for. */
@@ -145,7 +145,7 @@ export const CompareBarsWide: StoryObj<Sized> = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(barsOf(canvasElement).length).toBe(STEPS.length));
     await expect(canvasElement.querySelectorAll('[data-before-tick]').length).toBe(STEPS.length - 1);
-    await expect(canvasElement.querySelector('[data-bar="usher"] [data-before-tick]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-bar="router"] [data-before-tick]')).toBeNull();
     await expect(canvasElement.querySelector('[role="group"]')?.getAttribute('aria-label')).toContain('Runs by step');
   },
 };

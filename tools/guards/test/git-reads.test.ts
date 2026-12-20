@@ -2,31 +2,34 @@
  * The git `.claude/settings.json` allows every session in this checkout — a person's own among them: git's read-only verbs, and nothing
  * that writes, runs a program or moves a ref.
  *
- * An allow rule matches by prefix, so the fence is the list itself: a `Bash(git …)` allow that is not a line of the read set sdlc's
- * read-only agents allow themselves (`READS`, read from the template's fence file, where each line's reason is written) fails, and a
+ * An allow rule matches by prefix, so the fence is the list itself: a `Bash(git …)` allow that is not a line of the read set Argus,
+ * the stats reviewer Nemia ships on `dontAsk`, allows itself (`READS`, read from its file) fails, and a
  * verb that writes, runs a program or reaches past the step's own directory (`NEVER`) is refused even there.
  *
- * The agents' set is wider than the settings may be: `grep` stays off the settings for the reason `NEVER` gives — an allow here reaches
- * every session in the checkout, including a person's own in a shell they did not fence, and this list has no deny beside it. The
- * agents allow it and deny the pager option in every spelling git takes, which is why they may.
+ * Argus's set is wider than the settings may be: `grep` stays off the settings for the reason `NEVER` gives — an allow here reaches
+ * every session in the checkout, including a person's own in a shell they did not fence, and this list has no deny beside it. Argus
+ * allows it and denies the pager option in every spelling git takes, which is why it may.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import yaml from 'js-yaml';
 
 const REPO = path.join(import.meta.dirname, '..', '..', '..');
 const SETTINGS = path.join(REPO, '.claude', 'settings.json');
 
 /**
- * The read set sdlc's read-only agents allow themselves, as its fence file writes it: every git allow the settings may hold is one of
- * its lines, word for word, or one's command alone (`Bash(git status)` beside `Bash(git status:*)`), so the settings name no read the
- * agents' own set does not. `git merge-tree --write-tree` writes tree objects into the object store and moves no ref, index or file.
+ * The read set Argus allows itself, as its frontmatter writes it on one line: every git allow the settings may hold is one of
+ * its lines, word for word, or one's command alone (`Bash(git status)` beside `Bash(git status:*)`), so the settings name no read
+ * Argus's own set does not. `git merge-tree --write-tree` writes tree objects into the object store and moves no ref, index or file.
  */
 const READS = (
-  yaml.load(fs.readFileSync(path.join(REPO, 'packages', 'templates', 'sdlc', 'fences', 'read-only.allow.yaml'), 'utf8')) as string[]
-).filter((rule) => rule.startsWith('Bash(git'));
+  /^ *allowedTools: (.*)$/m.exec(
+    fs.readFileSync(path.join(REPO, 'packages', 'agent-orchestrator', 'workflows', 'agents', 'argus.md'), 'utf8'),
+  )?.[1] ?? ''
+)
+  .split(/, (?![^()]*\))/)
+  .filter((rule) => rule.startsWith('Bash(git'));
 
 /** Whether `rule` is a line of the read set, or the command alone of one that also takes what follows it. */
 const onTheReadSet = (rule: string) => READS.includes(rule) || READS.includes(rule.replace(/\)$/, ':*)'));
@@ -36,8 +39,8 @@ const onTheReadSet = (rule: string) => READS.includes(rule) || READS.includes(ru
  * `-O<cmd>` runs a program; and `fetch`. Any option before the verb is refused apart from these — `git -C <dir>` above all, since
  * `Bash(git -C:*)` would admit `git -C <dir> push`, which the deny `Bash(git push:*)` does not match.
  *
- * `grep` is on this list and on the team's read-only agents' allow both: an allow here is answered by no deny, while each of those
- * agents denies the pager option in every spelling — a capital `O` after `git grep`, and `--op` with every longer spelling of
+ * `grep` is on this list and on Argus's allow both: an allow here is answered by no deny, while Argus
+ * denies the pager option in every spelling — a capital `O` after `git grep`, and `--op` with every longer spelling of
  * `--open-files-in-pager` — beside the allow (`agent-fences.test.ts`, `GIT_RUNS_A_PROGRAM`). A deny is what makes the verb allowable,
  * and the settings carry none.
  */
@@ -85,7 +88,7 @@ function refusalOf(rule: string) {
   if (NEVER.includes(verb)) return `${rule}: git ${verb} writes, runs a program or moves a ref`;
   if (verb === 'branch' && !(rest.length === 0 || (rest.length === 1 && rest[0] === '--list')))
     return `${rule}: git branch other than --list moves refs`;
-  if (!onTheReadSet(rule)) return `${rule}: not on the read set of sdlc's read-only agents`;
+  if (!onTheReadSet(rule)) return `${rule}: not on the stats reviewer's read set`;
   return undefined;
 }
 
@@ -99,7 +102,7 @@ test('every git allow in the shipped settings is a read on the named list, and t
   assert.deepEqual(
     unheld,
     ['Bash(git grep:*)', 'Bash(git branch --contains:*)', 'Bash(git worktree list:*)'],
-    "the read set's lines the settings may not hold: each answered on the agents by its denies or by its narrow form",
+    "the read set's lines the settings may not hold: each answered on the agent by its denies or by its narrow form",
   );
   for (const rule of ['Bash(git merge-tree:*)', 'Bash(git merge-base:*)', 'Bash(git ls-tree:*)'])
     assert.ok(
@@ -109,7 +112,7 @@ test('every git allow in the shipped settings is a read on the named list, and t
   assert.deepEqual(
     (shipped().deny ?? []).filter((r) => r.startsWith('Bash(git')),
     [],
-    "no git deny: a push and a forced branch delete are refused by each step's own fence (agent-fences.test.ts), and a person's session may push",
+    "no git deny: a push is refused by each step's own fence (agent-fences.test.ts), and a person's session may push",
   );
 });
 

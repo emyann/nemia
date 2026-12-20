@@ -40,11 +40,11 @@ const frontDoorOf = (name: string) => {
     return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : undefined;
   };
   const agents = path.join(treeOf(name), 'workflows', 'agents');
-  const iris = parseAgent('iris', fs.readFileSync(path.join(agents, 'iris.md'), 'utf8'), readIn(agents));
-  return parseFolder(files, readIn(folder), new Map([['iris', iris]]), undefined, {
+  const parsed = (agent: string) => parseAgent(agent, fs.readFileSync(path.join(agents, `${agent}.md`), 'utf8'), readIn(agents));
+  return parseFolder(files, readIn(folder), new Map(['iris', 'usher'].map((agent) => [agent, parsed(agent)])), undefined, {
     factory: name,
     workflow: 'front-door',
-    agents: { door: 'iris', answer: 'iris' },
+    agents: { door: 'usher', answer: 'iris' },
   });
 };
 
@@ -61,7 +61,7 @@ test('with no setting set, the factory has the front-door trigger, selecting the
 test("every hire of sdlc names an agent of the team, the front door's among them", () => {
   const agents = fs.readdirSync(path.join(treeOf('door'), 'workflows', 'agents')).map((leaf) => leaf.replace(/\.md$/, ''));
   const hires = wiringOf('door').hires;
-  assert.deepEqual([hires['front-door/door'], hires['front-door/answer']], ['iris', 'iris']);
+  assert.deepEqual([hires['front-door/door'], hires['front-door/answer']], ['usher', 'iris']);
   assert.deepEqual(
     Object.values(hires).filter((agent) => !agents.includes(agent)),
     [],

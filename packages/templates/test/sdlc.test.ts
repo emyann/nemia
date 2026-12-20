@@ -111,12 +111,6 @@ const checkOf = (tree: string, workflow: string, step: string) => {
   return String(front.check ?? front.run ?? '');
 };
 
-/**
- * The one expression an applied tree keeps: a step's workspace, which a rule names and the filing writes (`${{ workspace }}`), where a
- * setting's is written at apply.
- */
-const FILED = '${{ workspace }}';
-
 /** A file of a workflow's own folder, which keeps each setting expression as it is written until the workflow loads. */
 const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|quick)\/[^/]+$/;
 
@@ -166,12 +160,15 @@ test('nemia template lint passes sdlc and prints its digest', () => {
   assert.match(real.out, /^digest of the content: sha256:[0-9a-f]{64}$/m);
 });
 
-/** A store whose daemon recorded what Claude Code lists: `claude-opus-5-5`, which the alias `opus` resolves to. */
+/** A store whose daemon recorded what Claude Code lists of the team's models: each id, with the alias that resolves to it. */
 const recordedStore = () => {
   const env = storeEnv(scratch('nemia-sdlc-models-'));
   const root = env.WF_ROOT ?? '';
   fs.mkdirSync(root, { recursive: true });
-  const models = [{ id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: true }];
+  const models = [
+    { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: true },
+    { id: 'claude-haiku-5-5', aliases: ['haiku'], name: 'Haiku 5.5', keepsAuto: true },
+  ];
   fs.writeFileSync(path.join(root, 'models.json'), JSON.stringify({ claude: { at: '2026-11-26T10:00:00.000Z', models } }));
   return env;
 };
@@ -205,13 +202,9 @@ test('applied with every setting set, each is written where the template says, a
   assert.deepEqual(
     filesUnder(tree)
       .filter((file) => !WORKFLOW_FILE.test(file))
-      .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll(FILED, '').includes('${{')),
+      .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes('${{')),
     [],
     "every file but a workflow's keeps no expression: a workflow's are written when it loads",
-  );
-  assert.ok(
-    filesUnder(tree).some((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes(`Bash(cd ${FILED})`)),
-    'the read-only agents keep the workspace for the filing to write',
   );
 });
 
@@ -450,10 +443,10 @@ test("the factory's local check holds no single quote, which the landing program
   assert.ok(manifest.includes('holds no single quote'), "localCheck's description says so");
 });
 
-test('nemia.yaml hires four agents and no release engineer, and its settings keep no memory for a land check', () => {
+test('nemia.yaml hires five agents and no release engineer, and its settings keep no memory for a land check', () => {
   const manifest = fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8');
   assert.ok(!manifest.includes('landingCheckMemory'));
-  assert.match(manifest, /Four agents fill their steps/);
+  assert.match(manifest, /Five agents fill their steps/);
   assert.ok(manifest.includes('--gate review'), 'the description says where a person approves before a landing');
   assert.ok(!/^ {4}(build|quick)\/land:/m.test(manifest), 'no hire for a land step');
   assert.ok(!/\botto\b/i.test(manifest));
@@ -804,13 +797,13 @@ test('an intake that starts build without handing the intent it has is refused, 
   );
 });
 
-test('the team is four agents, and Ada is none of them', () => {
+test('the team is five agents, and Ada is none of them', () => {
   const agents = fs
     .readdirSync(path.join(treeOf('set'), 'workflows', 'agents'))
     .filter((leaf) => leaf.endsWith('.md'))
     .map((leaf) => leaf.slice(0, -'.md'.length))
     .sort();
-  assert.deepEqual(agents, ['agora', 'grace', 'iris', 'seldon']);
+  assert.deepEqual(agents, ['agora', 'grace', 'iris', 'seldon', 'usher']);
 });
 
 test("build's design, read with Seldon, declares the later steps' budgets as data: the budgets shape, expanded and required", () => {

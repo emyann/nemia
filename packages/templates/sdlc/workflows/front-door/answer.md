@@ -1,9 +1,6 @@
 ---
 kind: step
 place: git
-claude:
-  fence:
-    tools: Read, Grep, Glob, WebFetch, WebSearch, Skill
 memoryRequest: ${{ settings.lightMemoryRequest }}
 output: answer.schema.json
 ---

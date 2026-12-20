@@ -30,7 +30,19 @@ import { firstPiece } from '../piece/piece.ts';
 import { contentDigest, pathRefusals, type TreeFile } from '../archive/archive.ts';
 import { walkFolder, type TemplateTree } from './door/templates.store.ts';
 import { templateNameRefusal, type Problem } from './door/templates.ts';
-import { checkTemplate, documentFile, draftOf, spelled, type Draft, type ReadFolder, type Source } from './index.ts';
+import {
+  assembled,
+  checkAddOn,
+  checkTemplate,
+  declaredSettings,
+  documentFile,
+  draftOf,
+  isAddOn,
+  spelled,
+  type Draft,
+  type ReadFolder,
+  type Source,
+} from './index.ts';
 import type { Refusal } from './layout.ts';
 
 export type { Problem } from './door/templates.ts';
@@ -194,7 +206,8 @@ export type CheckedTemplate = TemplateTree & { folder: ReadFolder; version: unkn
 
 /**
  * The tree `tree` checked: every problem at once, sorted by file then line — what its read found (a link, a path longer than an archive
- * holds), a document that does not parse, and each that `checkTemplate` refuses, at the line its value stands on. `packageSkills` names
+ * holds), a document that does not parse, and each that `checkTemplate` refuses, at the line its value stands on. An add-on's tree is
+ * checked as one (`checkAddOn`): what it names of a template is read once it is in one (`assembledTree`). `packageSkills` names
  * Nemia's own skills, the place's and the builtin ones, a template may name (`packageSkillNames`). Pure.
  * @param tree The template's tree as read: its files and the problems the read found.
  * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
@@ -210,7 +223,9 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
     return found === undefined ? '' : Buffer.from(found.bytes).toString('utf8');
   };
   const refusals: Refusal[] = [
-    ...checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), needsDeclaredIn, SHIPPED_PLACE_NEEDS, lists),
+    ...(isAddOn(folder)
+      ? checkAddOn(folder, text)
+      : checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), needsDeclaredIn, SHIPPED_PLACE_NEEDS, lists)),
     ...accessSpecRefusals(folder),
   ];
   for (const refusal of refusals) {
@@ -221,6 +236,47 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
   problems.sort((a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || (a.col ?? 0) - (b.col ?? 0));
   const manifest = folder.documents.get('nemia.yaml') as { spec?: { version?: unknown } } | null | undefined;
   return { ...tree, problems, folder, version: manifest?.spec?.version };
+}
+
+/**
+ * The tree of `template` with each add-on of `addOns` in it, in their order, as `checkedTree` checks any template's: under the template's
+ * name and version, its digest the assembled content's. Where a package does not pass by itself, or an add-on has no place in the
+ * template, the tree stays the template's and its problems say so, an add-on's under its name: `<add-on>/nemia.yaml`. Pure.
+ * @param template The template's tree as read.
+ * @param addOns Each add-on's tree as read, in the order the factory lists them.
+ * @param nemia This Nemia's version, which an add-on's `needs` are read against.
+ * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
+ * @param lists The models each harness lists, as the store recorded them; none where undefined.
+ */
+export function assembledTree(
+  template: TemplateTree,
+  addOns: readonly TemplateTree[],
+  nemia: string,
+  packageSkills: readonly string[],
+  lists?: ModelLists,
+) {
+  const checked = checkedTree(template, packageSkills, lists);
+  const own = addOns.map((addOn) => {
+    const read = checkedTree(addOn, packageSkills, lists);
+    const kind = isAddOn(read.folder) ? [] : [{ file: 'nemia.yaml', message: 'is no add-on: its kind is AddOn.' }];
+    return { ...read, problems: [...kind, ...read.problems] };
+  });
+  const under = (name: string, problem: Problem) => ({ ...problem, file: `${name}/${problem.file}` });
+  const alone = [...checked.problems, ...own.flatMap((addOn) => addOn.problems.map((problem) => under(addOn.name, problem)))];
+  if (alone.length) return { ...checked, problems: alone } satisfies CheckedTemplate;
+  const texts = new Map(template.files.map((file) => [file.path, file]));
+  const text = (file: string) => Buffer.from(texts.get(file)?.bytes ?? []).toString('utf8');
+  const declared = new Set(Object.keys(declaredSettings(checked.folder, text)));
+  const { files, refusals } = assembled(checked, own, nemia, declared);
+  if (refusals.length) {
+    const problems = refusals.map(({ addOn, at, message }) => {
+      const manifest = addOns.find((one) => one.name === addOn)?.files.find((file) => file.path === 'nemia.yaml');
+      const parsed = parseDocument('nemia.yaml', Buffer.from(manifest?.bytes ?? []).toString('utf8'), []);
+      return under(addOn, { file: 'nemia.yaml', ...(parsed && lineOf(parsed, at)), message });
+    });
+    return { ...checked, problems } satisfies CheckedTemplate;
+  }
+  return checkedTree(folderTreeOf(template.name, [...files]), packageSkills, lists) satisfies CheckedTemplate;
 }
 
 /**

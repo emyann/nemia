@@ -2421,6 +2421,39 @@ checks:
 - **A condition is kept as a file of the run's asks** (`condition-<step>~<try>~<name>`), read on every pass and laid on the step's record
   as a person's route is, never in the record itself.
 
+### An add-on: a package that extends a template
+
+A factory is made from one template, and a template can be extended by add-ons. An add-on is a folder in the template's own layout whose
+`nemia.yaml` is of kind `AddOn`: it carries whole workflows, agents, skills, programs and `carried/` files of its own, and says in its
+manifest where the rest goes.
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata: { name: security-review, description: Reads a change for security before the review. }
+spec:
+  version: 1.0.0
+  needs: { nemia: ">=1.88", template: { name: sdlc, version: ">=16 <17" } }
+  hires: { build/security-review: auditor }
+  insert:
+    - { workflow: [build], node: security-review, before: review }
+  extend:
+    build/review: { consumes: [risks], instructions: { path: review.md } }
+```
+
+- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` where its file names that as `output:`, into each
+  workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
+  waited on. The step's own file says no `after:`. Two add-ons at one place run in the order the factory lists them.
+- **`extend`** adds to a step of the template: closeout fields (`output: { path }`), a section at the end of its instructions, named checks,
+  skills, things it consumes and denied tools (`deny`). It changes and removes nothing, and a name the step has already is refused.
+- **`needs`** are the versions it works with, comparisons apart by spaces; `settings` are declared beside the template's, under names of
+  their own; `hires` fill the steps it brings, and no other.
+
+Assembled (`assembledTree`, `src/template/template.store.ts`) the template and its add-ons are one template's tree, checked as any
+template's. What has no place there, or is there already, is refused in the add-on's name and nothing is assembled. `nemia template lint
+<add-on>` checks an add-on by itself, and `--template <template>` in that template. A factory takes no add-on yet: the format and its check
+come first.
+
 ### A template's programs: `programs/<name>/program.yaml`
 
 A template declares the long-lived programs that write its conditions, a document kind of its own beside workflows, agents and skills:

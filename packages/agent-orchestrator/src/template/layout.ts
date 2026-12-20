@@ -79,9 +79,12 @@ export type FactorySpec = {
 /** A template's card trigger (`FactorySpec.triggers`): its selector, and its target, a workflow of the template. */
 type TemplateTrigger = { selector: string; target: { kind: 'Workflow'; name: string } };
 
-/** What each of a template's YAML files is, and the name its document must carry: its folder's, or the template's for the manifest. */
+/**
+ * What each of a package's YAML files is, and the name its document must carry: its folder's, or the package's for the manifest, whose
+ * kind says which package it is.
+ */
 export type DocumentFile = {
-  kind: 'FactoryTemplate' | 'Agent' | 'Skill' | 'Program' | 'Role' | 'RoleBinding' | 'ClusterRoleBinding' | 'Lock';
+  kind: 'FactoryTemplate' | 'AddOn' | 'Agent' | 'Skill' | 'Program' | 'Role' | 'RoleBinding' | 'ClusterRoleBinding' | 'Lock';
   name: string | undefined;
 };
 
@@ -99,10 +102,10 @@ const DOCUMENT_FILES = [
  * The kind of document `file` holds and the name it must carry, or undefined for a file that is not one of the layout's documents.
  * @param file The file's path in the template's folder.
  * @param template The template's name, the name its `nemia.yaml` must carry.
+ * @param manifest The kind of the package, which its `nemia.yaml` holds: a template, or an add-on.
  */
-export function documentFile(file: string, template: string) {
-  if (file === 'nemia.yaml')
-    return { kind: 'FactoryTemplate', name: template } satisfies DocumentFile | undefined as DocumentFile | undefined;
+export function documentFile(file: string, template: string, manifest: 'FactoryTemplate' | 'AddOn' = 'FactoryTemplate') {
+  if (file === 'nemia.yaml') return { kind: manifest, name: template } satisfies DocumentFile | undefined as DocumentFile | undefined;
   if (file === 'nemia.lock.yaml') return { kind: 'Lock', name: undefined } satisfies DocumentFile | undefined as DocumentFile | undefined;
   const [holder, name, leaf, ...more] = file.split('/');
   const kind = DOCUMENT_FILES.find(([folder, document]) => folder === holder && document === leaf)?.[2];
@@ -181,8 +184,11 @@ const HOLDS = {
   clusterrolebindings: ['clusterrolebinding.yaml', 'a cluster role binding'],
 } as const;
 
-/** What the folders of `files` lack or are misnamed: a folder of workflows/, agents/ or skills/ without its file, or not named a Name. */
-function folderRefusals(files: readonly string[]) {
+/**
+ * What the folders of `files` lack or are misnamed: a folder of workflows/, agents/ or skills/ without its file, or not named a Name.
+ * @param files The files of the package's folder, each by its path from it.
+ */
+export function folderRefusals(files: readonly string[]) {
   const folders = new Set(
     files.flatMap((file) => {
       const [holder, name, ...rest] = file.split('/');
@@ -311,6 +317,15 @@ export const TEMPLATE_STEP_KEYS: readonly string[] = [
   ...HARNESS_FENCE_KEYS,
 ];
 
+/** The settings a manifest declares, each by its name. */
+const SETTINGS: Shape = {
+  fields: {},
+  rest: {
+    fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean', group: 'string' },
+    required: ['type', 'description'],
+  },
+};
+
 /** Each kind's spec. */
 const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
   FactoryTemplate: {
@@ -318,13 +333,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       version: 'string',
       instruction: 'text',
       rules: 'text',
-      settings: {
-        fields: {},
-        rest: {
-          fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean', group: 'string' },
-          required: ['type', 'description'],
-        },
-      },
+      settings: SETTINGS,
       hires: { fields: {}, rest: 'string' },
       revisions: 'revisions',
       triggers: {
@@ -341,6 +350,36 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       imports: { list: 'not-yet' },
     },
     required: ['version', 'hires'],
+  },
+  AddOn: {
+    fields: {
+      version: 'string',
+      needs: {
+        fields: { nemia: 'string', template: { fields: { name: 'string', version: 'string' }, required: ['name'] } },
+      },
+      settings: SETTINGS,
+      hires: { fields: {}, rest: 'string' },
+      insert: {
+        list: {
+          fields: { workflow: 'strings', node: 'string', after: 'string', before: 'string' },
+          required: ['workflow', 'node'],
+        },
+      },
+      extend: {
+        fields: {},
+        rest: {
+          fields: {
+            output: { fields: { path: 'string' }, required: ['path'] },
+            instructions: 'text',
+            checks: { list: { fields: { name: 'string', run: 'string' }, required: ['name'], rest: 'any' } },
+            skills: 'strings',
+            consumes: 'strings',
+            deny: 'strings',
+          },
+        },
+      },
+    },
+    required: ['version'],
   },
   Agent: {
     fields: {
@@ -495,9 +534,10 @@ function envelopeRefusals(file: string, expected: DocumentFile, doc: Record<stri
  * @param file The document's path in the template's folder.
  * @param doc The document as YAML parsed it.
  * @param template The template's name.
+ * @param manifest The kind of the package, which its `nemia.yaml` holds: a template, or an add-on.
  */
-export function documentRefusals(file: string, doc: unknown, template: string) {
-  const expected = documentFile(file, template);
+export function documentRefusals(file: string, doc: unknown, template: string, manifest: 'FactoryTemplate' | 'AddOn' = 'FactoryTemplate') {
+  const expected = documentFile(file, template, manifest);
   if (expected === undefined) return [];
   if (!isMap(doc)) return [{ file, at: [], message: `${file} is not a map of keys: write the document, ${expected.kind}.` }];
   return [...envelopeRefusals(file, expected, doc), ...shapeRefusals(file, documentShape(expected.kind), doc, [])];

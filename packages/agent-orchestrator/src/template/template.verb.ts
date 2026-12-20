@@ -15,7 +15,9 @@ import { leftOut, type Flag, type Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writerText as textOf } from '../yours/yours.ts';
-import { TemplateDoor } from './door/templates.store.ts';
+import { TemplateDoor, templatePlace } from './door/templates.store.ts';
+import { sourceGiven } from './door/templates.ts';
+import { VERSION } from '../version/version.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
@@ -24,6 +26,7 @@ import type { Agent } from '../agents/agents.ts';
 import { TemplateSource } from './door/templates.model.ts';
 import {
   archiveAsked,
+  assembledTree,
   checkedTree,
   exportTree,
   folderAsked,
@@ -35,7 +38,7 @@ import {
   type FactoryParts,
 } from './template.store.ts';
 
-const TEMPLATE_HELP = `nemia template lint <folder|archive>
+const TEMPLATE_HELP = `nemia template lint <folder|archive> [--template <template>]
 nemia template export <folder> --from <repo> [--factory <name>]
 nemia template pack <folder> [--out <file>]
 nemia template unpack <archive> <dir>
@@ -51,7 +54,9 @@ it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
                  a setting its page or nemia.yaml does not declare, a harness block's key, word or option its harness lacks
                  or the runtime sets itself, any block on an a2a: agent, and a git or url source, not yet read.
                  A folder with none prints that it passes, and the digest of its content. An archive is
-                 checked as the folder it holds.
+                 checked as the folder it holds. An add-on's folder, whose nemia.yaml is of kind AddOn, is linted
+                 too: by itself, and with --template in that template, a builtin one by its name or a folder
+                 or archive by its path, where each step it inserts and each step it extends must be there.
   nemia template export writes a new folder from the repository --from: each workflow of its workflows/ —
                  with --factory, only those the factory attaches, and its hires, instruction and rules — the
                  agents their steps name and the skills those agents and steps name, found where a run finds them;
@@ -75,21 +80,45 @@ with such entries is refused: pack the folder with nemia template pack.`;
 /** Why the api serves no template: a template is a folder on the machine nemia runs on. */
 const HERE = { side: 'cli', why: 'a template is a folder on the machine nemia runs on; the board reads none yet' } as const;
 
-/** `nemia template lint`'s spec: the folder or archive, and nothing else. */
+/** `nemia template lint`'s spec: the folder or archive, and the template an add-on's is linted in. */
 const CHECK_SPEC: Spec = {
   positionals: [{ key: 'folder', takes: 'required', kind: 'text' }],
-  flags: [],
-  unknown: (arg) => `nemia template lint reads one folder or archive, and does not take ${arg}: nemia template lint <folder|archive>.`,
+  flags: [
+    {
+      flag: '--template',
+      kind: 'text',
+      key: 'template',
+      takes: 'nemia template lint --template takes the template the add-on goes into: --template <template>',
+    },
+  ],
+  unknown: (arg) =>
+    `nemia template lint reads one folder or archive, and does not take ${arg}: nemia template lint <folder|archive> [--template <template>].`,
   missing: "nemia template lint takes a template's folder or archive: nemia template lint <folder|archive>.",
 };
 
 /** The line that says the digest of a template's content. */
 const digestLine = (digest: string | undefined) => `digest of the content: ${digest ?? 'none'}`;
 
-/** The folder or archive `folder`, read through the Template door and checked: it passes with its digest, or every problem is refused. */
-const lintedTemplate = Effect.fn('templateLint')(function* (folder: string) {
-  const read = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(path.resolve(folder)));
-  const { problems, digest } = checkedTree(read, packageSkillNames(), listedModels(yield* StoreRoot));
+/**
+ * The folder or archive `folder`, read through the Template door and checked: it passes with its digest, or every problem is refused. With
+ * `into`, the template an add-on goes into, what the two make together is checked too (`assembledTree`).
+ */
+const lintedTemplate = Effect.fn('templateLint')(function* (folder: string, into: string | undefined) {
+  const { templates } = yield* TemplateDoor;
+  const read = yield* templates.read(TemplateSource.read(path.resolve(folder)));
+  const lists = listedModels(yield* StoreRoot);
+  const alone = checkedTree(read, packageSkillNames(), lists);
+  const { digest } = alone;
+  const problems =
+    into === undefined || alone.problems.length
+      ? alone.problems
+      : assembledTree(
+          yield* templates.read(TemplateSource.read(yield* templatePlace(sourceGiven(into)))),
+          [read],
+          VERSION,
+          packageSkillNames(),
+          lists,
+        ).problems;
   if (problems.length)
     return yield* Effect.fail(
       new Invalid({
@@ -103,15 +132,15 @@ const lintedTemplate = Effect.fn('templateLint')(function* (folder: string) {
 /** `nemia template lint`: the folder or archive passes, with the digest of its content, or every problem it has, refused at once. */
 const TEMPLATE_CHECK: Command<{ folder: string; digest: string | undefined }> = {
   name: 'template lint',
-  usage: '<folder|archive>',
-  help: ["check a template's folder or archive: every problem at once, each at its", 'file and line'],
+  usage: '<folder|archive> [--template <template>]',
+  help: ["check a template's or an add-on's folder or archive: every problem at once,", 'each at its file and line'],
   spec: CHECK_SPEC,
   check: (args) => leftOut(CHECK_SPEC, args),
   writes: false,
   class: 'read',
   only: HERE,
   manual: TEMPLATE_HELP,
-  handler: (args) => lintedTemplate(textOf(args, 'folder') ?? ''),
+  handler: (args) => lintedTemplate(textOf(args, 'folder') ?? '', textOf(args, 'template')),
   print: ({ folder, digest }) => [`${folder} passes`, digestLine(digest)],
 };
 

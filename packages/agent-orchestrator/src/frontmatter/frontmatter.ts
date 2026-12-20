@@ -230,6 +230,18 @@ export function frontmatterOfValues(values: Readonly<Record<string, unknown>>) {
 }
 
 /**
+ * The YAML `text` with each value of `set` at its keys, the maps on the way made where they are missing; every other key, its comments and
+ * its quotes as written. For a file whose keys hold maps of values of YAML's own types: a manifest, a workflow page's settings.
+ * @param text The YAML document's text.
+ * @param set Each value set, with the keys that lead to it.
+ */
+export function withValuesAt(text: string, set: ReadonlyArray<readonly [at: readonly string[], value: unknown]>) {
+  const doc = parseDocument(text);
+  for (const [at, value] of set) doc.setIn(at, doc.createNode(value));
+  return doc.toString({ lineWidth: 0 });
+}
+
+/**
  * A block read as `readFrontmatter` reads it, or null where it refuses it: for a reader that never refuses, as a file's one key is read
  * for a listing (`frontmatterKey`), or a file that is a card only when its block reads as one (`cardToStart`).
  * @param block The frontmatter's lines between its two `---`.

@@ -217,6 +217,11 @@
       "type": "Template"
     },
     {
+      "term": "Add-on",
+      "meaning": "a package that extends a factory made from a template: a folder in the template's layout whose manifest, nemia.yaml, is of kind `AddOn`. It brings whole building blocks (workflows, agents, skills, programs), inserts steps into the template's workflows and adds to the steps they have, changing and removing nothing: `packages/agent-orchestrator/src/template/add-on.ts`. Assembled with a template (`assembled`, beside it) it makes another template's tree, so a run reads plain workflow files.",
+      "type": "AddOnSpec"
+    },
+    {
       "term": "Template source",
       "meaning": "where a template is read from: its folder or its archive, by its whole path, checked when a template is written and read by name alone, so a factory's file written before the check still reads.",
       "type": "TemplateSource"

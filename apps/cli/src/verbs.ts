@@ -18,19 +18,7 @@ export type ReadVerb = (typeof READ_VERBS)[number];
  * (`src/watch/channel.ts`): no process answers it. `nemia server upgrade` (`src/server/upgrade.ts`), which upgrades the daemon a context
  * names through its api, is a subcommand of the moved command `server` (`MOVED_COMMANDS`), never `service`, this machine's login unit.
  */
-export const CLIENT_VERBS = [
-  'get',
-  'apply',
-  'delete',
-  'label',
-  'copy',
-  'edit',
-  'explain',
-  'propose',
-  'proposals',
-  'decide',
-  'channel',
-] as const;
+export const CLIENT_VERBS = ['get', 'apply', 'delete', 'label', 'copy', 'edit', 'explain', 'propose', 'decide', 'channel'] as const;
 
 /** One of `CLIENT_VERBS`. */
 export type ClientVerb = (typeof CLIENT_VERBS)[number];

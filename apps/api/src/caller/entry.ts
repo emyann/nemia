@@ -40,11 +40,26 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
   'agents.copyLibrary',
 ]);
 
+/**
+ * The endpoints the person kept before a verb linked them, `proposals approve` and `proposals decline`: judged out of an agent's reach
+ * still, refused unless a role grants them at every access mode, so the tools and the shell lines that call them give an agent no
+ * approval it did not have. Their verbs' own class is what an agent's fence and the port's hints read.
+ */
+const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.decline']);
+
+/**
+ * `entry` as a request of `endpoint` is judged by: out of an agent's reach where the person kept the endpoint (`KEPT_HELD`), else as
+ * it is.
+ * @param endpoint The endpoint the entry links, its group and name joined by a dot.
+ * @param entry The entry that links it.
+ */
+const keptOf = (endpoint: string, entry: AdmissionEntry) => (KEPT_HELD.has(endpoint) ? { ...entry, class: 'none' as const } : entry);
+
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
   for (const entry of TABLED)
-    for (const link of entry.served ?? []) linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), entry]);
+    for (const link of entry.served ?? []) linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), keptOf(link.endpoint, entry)]);
   for (const entry of TABLED)
     if (entry.general !== undefined)
       for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))
@@ -85,8 +100,9 @@ const asksKeptPart = (endpoint: string, query: unknown) => {
 
 /**
  * The command entry the endpoint `endpoint` (`<group>.<endpoint>`) serves, as a request of it by `method` is judged: the strictest
- * for an agent of the entries that link it; where none does, one named for the endpoint, of its class in `UNLINKED`, else a read for a
- * GET and out of reach otherwise; a read where the request asks none of the part that keeps the entry's class (`KEPT_PART`).
+ * for an agent of the entries that link it, out of reach for one the person kept (`KEPT_HELD`); where none does, one named for the
+ * endpoint, of its class in `UNLINKED`, else a read for a GET and out of reach otherwise; a read where the request asks none of the
+ * part that keeps the entry's class (`KEPT_PART`).
  * @param endpoint The endpoint, its group and name joined by a dot.
  * @param request The request: its HTTP method (a GET no entry links is a read), its query, whose `include` names the parts it asks of an
  *   endpoint that serves several, and its body, whose fields tell a write an agent proposes instead from one it asks.

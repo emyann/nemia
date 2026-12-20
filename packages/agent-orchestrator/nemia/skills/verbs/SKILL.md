@@ -557,6 +557,17 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
                                each tool's words: tools.md#propose, tools.md#propose_undo
                                on the port: propose, propose_undo
+  nemia proposals approve <name> [-n <factory>]
+                               approve a waiting proposal, where your roles grant it: it applies
+                               once approved, or once its run has succeeded. Prints its name, its phase
+                               and whether it widens access; nemia get proposals -n <factory> lists them
+                               each tool's words: tools.md#proposals_approve
+                               on the port: proposals_approve
+  nemia proposals decline <name> [-n <factory>]
+                               decline a waiting proposal, where your roles grant it: nothing of it is
+                               applied, and who declined it is recorded. Prints its name and its phase
+                               each tool's words: tools.md#proposals_decline
+                               on the port: proposals_decline
 ```
 
 ## Prompts the person

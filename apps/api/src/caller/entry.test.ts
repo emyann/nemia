@@ -11,10 +11,12 @@ import { Api } from 'objects';
 import { heldBy, requestClassOf } from 'agent-orchestrator';
 import { entryOf } from './entry.ts';
 
-describe('entryOf: an endpoint is the entry that links it; one no entry links is a read for a GET, an act for a chat send, and out of reach otherwise', () => {
+describe('entryOf: an endpoint is the entry that links it, out of reach where the person kept it; one no entry links is a read for a GET, an act for a chat send, and out of reach otherwise', () => {
   for (const [endpoint, method, name, cls] of [
     ['runs.approve', 'POST', 'approve', 'answer'],
     ['tokens.mint', 'POST', 'token add', 'none'],
+    ['proposals.approve', 'POST', 'proposals approve', 'none'],
+    ['proposals.decline', 'POST', 'proposals decline', 'none'],
     ['runs.record', 'GET', 'record', 'read'],
     ['runs.condition', 'PUT', 'condition', 'act'],
     ['steps.step', 'GET', 'step', 'read'],

@@ -11,6 +11,7 @@ import { authWhoami } from './auth.ts';
 import { series } from './meters.ts';
 import { status } from './nemia.ts';
 import { boardOpen, pairingsApprove, pairingsLs } from './pairing.ts';
+import { proposalsApprove, proposalsDecline } from './proposals.ts';
 import { logs, memory } from './reads.ts';
 import { server } from './server.ts';
 import { stats } from './stats.ts';
@@ -27,6 +28,8 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   'pairings ls': pairingsLs,
   'pairings approve': pairingsApprove,
   open: boardOpen,
+  'proposals approve': proposalsApprove,
+  'proposals decline': proposalsDecline,
   'token add': tokenAdd,
   'token ls': tokenLs,
   'token rm': tokenRm,

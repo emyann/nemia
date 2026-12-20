@@ -1,7 +1,7 @@
 /**
  * `nemia`, a client of the api: every store verb asks the api serving the store the context in use names (`context.ts`) over HTTP. A
  * command whose words the client holds (`MOVED_COMMANDS`) is parsed, helped and run here (`commands/commanded.ts`); the client's own
- * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `edit`, `explain`, `propose`, `proposals`, `decide`,
+ * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `edit`, `explain`, `propose`, `decide`,
  * `channel`) ask
  * it whatever else is typed, each saying its own help (`channel` serves the feed to a Claude Code session over stdio,
  * `watch/channel.ts`); and its reads `doctor` and `daemon` (`READ_VERBS`) ask it too. A verb about this machine (`MACHINE_VERBS`) and a
@@ -32,7 +32,7 @@ import { edit } from './objects/edit.ts';
 import { decide } from './objects/decide.ts';
 import { explain } from './objects/explain.ts';
 import { get } from './objects/get.ts';
-import { propose, proposals } from './objects/propose.ts';
+import { propose } from './objects/propose.ts';
 import { channel } from './watch/channel.ts';
 import { server, serverHint } from './server/upgrade.ts';
 
@@ -53,7 +53,6 @@ const own = (entry: Entry): Readonly<Record<ClientVerb, (args: readonly string[]
   edit,
   explain,
   propose,
-  proposals,
   decide: (args) => decide(args, (argv) => main(argv, entry)),
   channel,
 });

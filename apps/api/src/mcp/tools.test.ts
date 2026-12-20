@@ -353,7 +353,7 @@ test('REFUSED: a read whose endpoint already takes answerPart, which the port ke
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.part' as ApiEndpointName }] }], TAKEN), /answerPart/);
 });
 
-test('every read of text lists answerPart, and no write and no file read does', () => {
+test('every read of text and every write with a dry run lists answerPart, and no other write and no file read does', () => {
   const lists = (t: (typeof TOOLS)[number]) => 'answerPart' in t.inputSchema.properties;
   const reads = TOOLS.filter(lists);
   assert.ok(
@@ -365,7 +365,7 @@ test('every read of text lists answerPart, and no write and no file read does', 
     'workflows_step lists it',
   );
   for (const t of TOOLS) {
-    if (t.method !== 'GET') assert.ok(!lists(t), `${t.name} writes, and takes no answerPart`);
+    if (t.method !== 'GET') assert.equal(lists(t), 'dryRun' in t.inputSchema.properties, `${t.name}: a part is of its dry run alone`);
     if (t.kind === 'link' && (t.endpoint === 'steps.file' || t.endpoint === 'files.content'))
       assert.ok(!lists(t), `${t.name} hands over a file`);
   }

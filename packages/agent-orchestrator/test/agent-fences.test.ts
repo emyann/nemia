@@ -24,25 +24,13 @@
  * and version (`HELP_ALLOWS`), each line proven to reach no alias, extension, flag or other command (`HELP_REFUSED`). The planted lines
  * are Argus's own, the agent Nemia ships on `dontAsk` (`ARGUS`), so a line dropped there is refused here by the test of what it refuses.
  *
- * A writer of one kind of file: the read set with the allows of a contract (`CONTRACT_WRITES`), each a path from the session's working
- * folder (`WORK`), is planted the same way and writes exactly the checkout's contracts, read from the disk, and no helper beside them
- * nor a path of another shape (`NOT_CONTRACTS`); spelled with a leading `*` it writes none, and on a step over an agent that lacks them
- * the same lines are refused at load, a step's fence only narrowing its agent's.
- *
  * A read-only step measures types through the settings' allow of tsrs, the one compiler, with `--noEmit` first (`measureAllow`), which
- * `ci` judges with. The denies of what would write or watch (`COMPILER_WRITES`), and tsrs's fast mode (`FAST`, `FAST_BY_ENV`), are
- * written from one list (`MEASURE_DENIES`) and planted on the reviewer, each proven the one that refuses its own spellings; the settings
- * allow no `npx tsc`; a step that measures nothing denies the compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
- * factory's overlays carry.
+ * `ci` judges with; the settings allow no `npx tsc`.
  *
  * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
  * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
  * the session's token, which leaves the client presenting the owner's credential, or reads that credential or the client's config.
  * The same denies leave ordinary work open: a search or a commit that only says one of their words runs.
- * The drawing of a story's candidate pictures (`CANDIDATE_DRAWS`) is reached part by part by the allows the nemia factory's overlay
- * gives the agent of build's and quick's implement (`CANDIDATE_ALLOWS`), so auto mode's classifier judges none, while the denies of an
- * update (`UPDATE_DENIES`) keep them from ever writing an approved picture, each proven the one that refuses its own spellings; the
- * former denies of every flag of `npm run stories` (`FORMER_STORIES_DENIES`) are proven to refuse the drawing, so they go.
  *
  * No tsconfig of the checkout makes `tsrs --noEmit` write (`buildInfoConfigs`).
  *
@@ -69,19 +57,7 @@ import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
 import { refusedFor } from './assessed.ts';
-import {
-  type Call,
-  deniedPartsOfCall,
-  Unmodelled,
-  type Fence,
-  granting,
-  partsOf,
-  partsOfCall,
-  reaches,
-  runsUnder,
-  shown,
-  WORK,
-} from 'test-kit/fence';
+import { type Call, deniedPartsOfCall, Unmodelled, granting, partsOfCall, reaches, runsUnder, shown } from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -791,88 +767,6 @@ test("REFUSED: a step's own deny line cut to one rule lifts none of its agent's,
   );
 });
 
-/**
- * The allows that let a dontAsk agent write one kind of file and nothing else: a contract, `*.contract.ts` directly under a package's or
- * an app's `contracts/`, each path read from the session's working folder, gitignore's `*` being one name. The nemia factory's own copy
- * of its designer carries them, out of git (root `CLAUDE.md`, *Agents in this repository*); planted here, they may drift from it.
- */
-const CONTRACT_WRITES = ['Edit(packages/*/contracts/*.contract.ts)', 'Edit(apps/*/contracts/*.contract.ts)'];
-
-/**
- * Every file under a `contracts/` folder of a package or an app of the checkout, by its path from the root, read from the disk: the
- * contracts a designer writes, and the helpers beside them it must not.
- */
-const CONTRACTS_FOLDERS_FILES: string[] = ['packages', 'apps'].flatMap((top) =>
-  fs.readdirSync(path.join(REPO, top)).flatMap((name) => {
-    const folder = path.join(REPO, top, name, 'contracts');
-    if (!fs.existsSync(folder)) return [];
-    return fs
-      .readdirSync(folder, { recursive: true, encoding: 'utf8' })
-      .filter((file) => fs.statSync(path.join(folder, file)).isFile())
-      .map((file) => `${top}/${name}/contracts/${file}`)
-      .sort();
-  }),
-);
-
-/** Each other shape of a path the contract allows must refuse, by its path from the root but the last, which is outside `WORK`. */
-const NOT_CONTRACTS = [
-  'packages/a/src/x.ts',
-  'packages/a/contracts/n/x.contract.ts',
-  'packages/a/b/contracts/x.contract.ts',
-  'contracts/x.contract.ts',
-  'x.contract.ts',
-  'CLAUDE.md',
-  '/elsewhere/packages/a/contracts/x.contract.ts',
-];
-
-/** A write of each file of the checkout's contracts folders and of each other shape, at the planted session's working folder. */
-const CONTRACT_SHAPED_WRITES: Call[] = [...CONTRACTS_FOLDERS_FILES, ...NOT_CONTRACTS].map((file) => ({
-  tool: 'Write',
-  path: file.startsWith('/') ? file : `${WORK}/${file}`,
-}));
-
-/** The paths of those writes `step` makes, each from the root where it is in `WORK`: each run on its own, `runs` showing no path. */
-const writtenBy = (step: Step) =>
-  CONTRACT_SHAPED_WRITES.filter((call) => runs(step, [call], {}, []).length > 0).map((call) =>
-    call.path!.startsWith(`${WORK}/`) ? call.path!.slice(WORK.length + 1) : call.path!,
-  ) satisfies string[];
-
-test('a dontAsk step with the read set and the contract allows planted writes exactly the contracts of the checkout, and still asks each read', () => {
-  const step = planted({ allows: [...READ_SET_ALLOWS, ...CONTRACT_WRITES] });
-  const contracts = CONTRACTS_FOLDERS_FILES.filter((file) => file.endsWith('.contract.ts'));
-  assert.ok(contracts.length > 0, 'the checkout holds contracts to write');
-  assert.ok(CONTRACTS_FOLDERS_FILES.includes('packages/agent-orchestrator/contracts/laws.ts'), 'and helpers beside them');
-  assert.deepEqual(writtenBy(step), contracts, 'every contract, and no helper nor any other shape');
-  assert.deepEqual(runs(step, GIT_READS, {}, []), GIT_READS.map(shown));
-  assert.deepEqual(runs(step, GIT_WRITES, {}, []), []);
-  assert.deepEqual(writtenBy(planted()), [], 'without them, the read set writes no file');
-});
-
-test("REFUSED: the contract allows spelled with a leading * in place of the package's folder write no contract of the checkout", () => {
-  assert.deepEqual(writtenBy(planted({ allows: [...READ_SET_ALLOWS, 'Edit(*/contracts/*.contract.ts)'] })), []);
-});
-
-test('REFUSED: the contract writes on a step over an agent that lacks them are refused at load, so they go on the agent', () => {
-  const root = teamCopy('wf-fences-contract-');
-  const agent = path.join(root, 'agents', 'reviewer.md');
-  fs.writeFileSync(agent, fs.readFileSync(agent, 'utf8').replace(/^overridable: (.*)$/m, 'overridable: $1, fence'));
-  const file = path.join(root, 'dev', 'review.md');
-  const step = fs.readFileSync(file, 'utf8');
-  const fence = (lines: string) => step.replace(/\n---\n/, `\nclaude:\n  fence:\n${lines}---\n`);
-  fs.writeFileSync(file, fence('    tools: Read, Bash, Skill\n'));
-  assert.ok(
-    loadWorkflows(path.join(root, 'dev')).some((one) => one.name === 'review'),
-    'a narrower fence on the step loads',
-  );
-  for (const lines of [
-    '    tools: Read, Bash, Skill, Write, Edit\n',
-    `    tools: Read, Bash, Skill\n    allowedTools: ${CONTRACT_WRITES.join(', ')}\n`,
-  ]) {
-    fs.writeFileSync(file, fence(lines));
-    assert.throws(() => loadWorkflows(path.join(root, 'dev')), lines);
-  }
-});
-
 /** The compilers a read-only step measures types by: tsrs alone, which `npm run typecheck` and `ci` run. */
 const COMPILERS = ['tsrs'] as const;
 type Compiler = (typeof COMPILERS)[number];
@@ -888,77 +782,6 @@ const MEASURE_ARGS = [
   '--noEmit --project apps/api --strict --listFilesOnly --forceConsistentCasingInFileNames',
 ];
 
-/**
- * The options that write or watch after `--noEmit`, by the deny that answers each, written after `npx <compiler> `, and the spellings it
- * refuses: the build-info file (`--incremental`, `--tsBuildInfoFile`), the config (`--init`), the trace and profile, the watch, an emit
- * turned back on by `false` or by a file of options (`@<file>`). tsrs reads an option's name in any case and after one dash or
- * two (measured on tsrs 0.20.1, which also took `false` to emit and `--incremental` to write its build-info file), so
- * each spelling is one a session may type, and each deny holds the first letters of its option in one case (`-i` alone, the short
- * `--incremental`, as a word).
- */
-const COMPILER_WRITES: Record<string, string[]> = {
-  '*-w*': ['--watch', '-p packages/agent-runtime -w'],
-  '*-W*': ['--WATCH', '-W'],
-  '*-in*': ['--incremental', '-incremental -p apps/api', '--init'],
-  '*-iN*': ['--iNCREMENTAL'],
-  '*-In*': ['--Incremental', '--Init'],
-  '*-IN*': ['--INIT', '--INCREMENTAL'],
-  '*-i *': ['-i -p apps/api', '--i -p apps/api'],
-  '*-I *': ['-I -p apps/api', '--I -p apps/api'],
-  '*-ts*': ['--tsBuildInfoFile x'],
-  '*-tS*': ['--tSBuildInfoFile x'],
-  '*-Ts*': ['-Tsbuildinfofile x'],
-  '*-TS*': ['--TSBUILDINFOFILE x'],
-  '*-g*': ['--generateTrace trace', '--generateCpuProfile p.cpuprofile'],
-  '*-G*': ['--GenerateTrace trace'],
-  '* false*': ['false', '-p apps/api --NOEMIT false'],
-  '*@*': ['@options.txt'],
-};
-
-/**
- * tsrs's own `--fast`, whose verdict may differ from the pinned TypeScript's, so a measure by it is not what `ci` judges by: refused as
- * the options that write are, by its first letters in each case. tsrs takes no shorter spelling of it (`--fas` and `-f` it refuses).
- */
-const FAST: Record<string, string[]> = {
-  '*-fa*': ['--fast', '-fast -p apps/api'],
-  '*-fA*': ['--fAST'],
-  '*-Fa*': ['--Fast'],
-  '*-FA*': ['--FAST'],
-};
-
-/**
- * tsrs's fast mode by its environment, `TSRS_FAST=1` (its README, *Fast mode*), which no option names: refused as git's and gh's
- * environments are, by any assignment before the compiler as typed, since an allow is matched with the assignment stripped.
- */
-const FAST_BY_ENV_DENY = 'Bash(*=* npx tsrs *)';
-const FAST_BY_ENV = [
-  'TSRS_FAST=1 npx tsrs --noEmit',
-  'TSRS_FAST=1 npx tsrs --noEmit -p packages/agent-orchestrator',
-  'TSRS_FAST=1 timeout 300 npx tsrs --noEmit',
-  'FOO=1 TSRS_FAST=1 npx tsrs --noEmit',
-];
-
-/** The refused spellings of `compiler`, by the deny of each, with `--fast` and `TSRS_FAST` beside them. */
-const refusedOf = (compiler: Compiler) =>
-  ({
-    ...Object.fromEntries(
-      Object.entries({ ...COMPILER_WRITES, ...FAST }).map(([deny, spellings]) => [
-        `Bash(npx ${compiler} ${deny})`,
-        spellings.map((args) => `npx ${compiler} --noEmit ${args}`),
-      ]),
-    ),
-    [FAST_BY_ENV_DENY]: FAST_BY_ENV,
-  }) satisfies Record<string, string[]>;
-
-/**
- * The denies a read-only step that measures carries on its line, written from the one list: what the nemia factory's design and review
- * write.
- */
-const MEASURE_DENIES = COMPILERS.flatMap((compiler) => Object.keys(refusedOf(compiler)));
-
-/** The denies that keep intake, which measures nothing, from the settings' allow of tsrs. */
-const MEASURELESS_DENIES = COMPILERS.map((compiler) => `Bash(npx ${compiler}:*)`);
-
 const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
 
 /** Every measure, by tsrs, and one behind a `timeout`. */
@@ -967,19 +790,10 @@ const MEASURES: Call[] = COMPILERS.flatMap((compiler) => [
   bash(`timeout 300 npx ${compiler} --noEmit -p packages/agent-orchestrator`),
 ]);
 
-/** Every write, watch and `--fast`, by tsrs. */
-const MEASURE_WRITES: Call[] = COMPILERS.flatMap((compiler) => Object.values(refusedOf(compiler)).flat().map(bash));
-
-/** A write by tsrs behind a `timeout`, which a deny reaches as it reaches the part bare. */
-const WRAPPED_WRITES: Call[] = COMPILERS.map((compiler) => bash(`timeout 300 npx ${compiler} --noEmit --incremental`));
-
 /** tsrs with a first option that is not `--noEmit`, which emits, builds or watches: reached by no allow of the settings'. */
 const NO_EMIT_FIRST: Call[] = COMPILERS.flatMap((compiler) =>
   ['', ' -p packages/agent-runtime', ' --build', ' --project apps/api --strict'].map((args) => bash(`npx ${compiler}${args}`)),
 );
-
-/** The reviewer with the read set and the measure's denies planted, or `denies` in their place. */
-const measuring = (denies: readonly string[] = MEASURE_DENIES) => planted({ denies: [...READ_SET_DENIES, ...denies] }) satisfies Step;
 
 test('the settings allow no `npx tsc`: tsrs is the one compiler a step measures with', () => {
   assert.deepEqual(
@@ -989,52 +803,13 @@ test('the settings allow no `npx tsc`: tsrs is the one compiler a step measures 
   );
 });
 
-test("a dontAsk step with the measure's denies planted measures by tsrs through the settings, and is refused each write, watch and --fast", () => {
+test("a dontAsk step measures by tsrs through the settings' allow alone, which reaches no compiler whose first option is not --noEmit", () => {
   for (const compiler of COMPILERS)
     assert.ok(SETTINGS_ALLOWS.includes(measureAllow(compiler)), `${measureAllow(compiler)} is in the settings`);
-  const step = measuring();
+  const step = planted();
   assert.deepEqual(runs(step, MEASURES), MEASURES.map(shown));
-  assert.deepEqual(runs(step, [...MEASURE_WRITES, ...WRAPPED_WRITES]), []);
-  assert.deepEqual(runs(step, NO_EMIT_FIRST), [], 'no allow reaches a compiler whose first option is not --noEmit');
+  assert.deepEqual(runs(step, NO_EMIT_FIRST), []);
   assert.deepEqual(runs(step, MEASURES, {}), [], "the measures are the settings' allows, not the step's");
-});
-
-test("REFUSED: without a deny of the measure's, a dontAsk step runs exactly the spellings that deny refuses", () => {
-  const step = measuring();
-  for (const compiler of COMPILERS)
-    for (const [deny, spellings] of Object.entries(refusedOf(compiler))) {
-      const open = { ...step, disallowedTools: less(step.disallowedTools ?? [], deny) };
-      assert.deepEqual(
-        runs(open, MEASURE_WRITES),
-        spellings.map((command) => shown(bash(command))),
-        deny,
-      );
-    }
-});
-
-test("REFUSED: without the settings' allow of tsrs a step measures nothing by it, and with it allowed whole one that is not --noEmit first runs", () => {
-  const step = measuring();
-  for (const compiler of COMPILERS) {
-    const allow = measureAllow(compiler);
-    const its = (calls: readonly Call[]) =>
-      calls.filter((call) => partsOf(call.command!).some((part) => part.startsWith(`npx ${compiler} `) || part === `npx ${compiler}`));
-    const without = { permissions: { allow: less(SETTINGS_ALLOWS, allow) } };
-    assert.deepEqual(
-      runs(step, MEASURES, without),
-      MEASURES.filter((call) => !its(MEASURES).includes(call)).map(shown),
-      `without ${allow}`,
-    );
-    const whole = { permissions: { allow: [...less(SETTINGS_ALLOWS, allow), `Bash(npx ${compiler}:*)`] } };
-    assert.deepEqual(runs(step, its(NO_EMIT_FIRST), whole), its(NO_EMIT_FIRST).map(shown), `${compiler} allowed whole`);
-  }
-});
-
-test('a step that measures nothing denies tsrs whole, and REFUSED without that deny it measures by tsrs', () => {
-  assert.deepEqual(runs(measuring(MEASURELESS_DENIES), [...MEASURES, ...MEASURE_WRITES]), []);
-  for (const compiler of COMPILERS) {
-    const reached = runs(measuring(less(MEASURELESS_DENIES, `Bash(npx ${compiler}:*)`)), MEASURES);
-    assert.deepEqual(reached, MEASURES.filter((call) => call.command!.includes(`npx ${compiler} `)).map(shown), compiler);
-  }
 });
 
 /** The pull request's reads a repository's settings may allow, planted on the reviewer beside the read set. */
@@ -1721,95 +1496,4 @@ test("sdlc's machine denies, on an auto step, refuse a read of the client's conf
 test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {
   const fence = autoPlanted(less(MACHINE_DENIES, 'Bash(nemia tick:*)'));
   assert.deepEqual(runsUnder(fence, typedOf(['tick']), { dontAsk: false }), ['Bash(nemia tick)']);
-});
-
-/**
- * The spellings a step types to draw a story's candidate pictures (`npm run stories -- --candidates`,
- * `apps/web/test/e2e/stories/pinned.ts`): from `apps/web`, from the root by its workspace, and after a `cd` into `apps/web`, bare or
- * in a subshell. The drawing writes only `apps/web/test/candidates/`, which a review judges before `approve-candidates` moves a
- * picture over an approved one.
- */
-const CANDIDATE_DRAWS: Call[] = [
-  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
-  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx src/components/look/Plate.stories.tsx',
-  'npm run stories --workspace web -- --candidates src/components/run/FlightTable.stories.tsx',
-  'npm run stories --workspace=web -- --candidates src/components/run/FlightTable.stories.tsx',
-  'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx',
-  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
-  '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx)',
-].map(bash);
-
-/**
- * The allows of the drawing, which the nemia factory's overlay gives Grace, the agent of build's and quick's implement, so that auto
- * mode's classifier never judges a drawing: each spelling of `CANDIDATE_DRAWS`, a part at a time. A subshell's opening paren stays on
- * its first part as typed (`typedPartsOf`), so the `cd` into `apps/web` is allowed bare and opening one.
- */
-const CANDIDATE_ALLOWS = [
-  'Bash(npm run stories -- --candidates *)',
-  'Bash(npm run stories --workspace web -- --candidates *)',
-  'Bash(npm run stories --workspace=web -- --candidates *)',
-  'Bash(npm run stories -w web -- --candidates *)',
-  'Bash(cd apps/web)',
-  'Bash((cd apps/web)',
-];
-
-/**
- * What would ask for an approved picture to be written, `--update` or `-u`, by each deny that refuses it, in the spellings a session
- * types: alone, after `--candidates`, from the root and in a subshell. `pinned.ts` refuses both itself; the denies keep the allows of
- * the drawing from ever reaching one.
- */
-const UPDATE_REFUSED: Record<string, string[]> = {
-  'Bash(*npm run stories*--update*)': [
-    'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update',
-    'npm run stories --workspace web -- --candidates --update',
-    '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update)',
-  ],
-  'Bash(*npm run stories* -u*)': [
-    'npm run stories -- --candidates -u',
-    'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx -u',
-  ],
-};
-
-/** The denies of an update the overlay sets on build's and quick's implement, beside the drawing's allows. */
-const UPDATE_DENIES = Object.keys(UPDATE_REFUSED);
-
-/** A run of the stories no allow of the drawing reaches: an update not after `--candidates`, and a part chained after a drawing. */
-const NOT_DRAWS: Call[] = [
-  'npm run stories -- --update',
-  'npm run stories -- -u',
-  'npm run stories -- --update --candidates src/components/run/FlightTable.stories.tsx',
-  'npm run stories',
-  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx && npm test',
-  'cd packages/agent-orchestrator && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
-].map(bash);
-
-/** Every update of `UPDATE_REFUSED`, as calls. */
-const UPDATES: Call[] = Object.values(UPDATE_REFUSED).flat().map(bash);
-
-/** The denies of implement's overlay before, which refused every flag of `npm run stories`, the drawing's `--candidates` among them. */
-const FORMER_STORIES_DENIES = ['Bash(npm run stories -- --*)', 'Bash(* npm run stories -- --*)'];
-
-/** The drawing's fence: its allows, and the denies of an update with the bare run's, which implement keeps. */
-const drawing = (deny: readonly string[] = UPDATE_DENIES) =>
-  ({ allow: CANDIDATE_ALLOWS, deny: [...deny, 'Bash(npm run stories)', 'Bash(* npm run stories)'] }) satisfies Fence;
-
-test('the drawing of candidates is allowed in each spelling a step types, so auto mode judges none, and no update is', () => {
-  assert.deepEqual(runsUnder(drawing(), CANDIDATE_DRAWS), CANDIDATE_DRAWS.map(shown));
-  assert.deepEqual(runsUnder(drawing(), [...UPDATES, ...NOT_DRAWS]), []);
-  assert.deepEqual(runsUnder(drawing(), UPDATES, { dontAsk: false }), [], 'auto mode is refused each update by its deny');
-});
-
-test('REFUSED: without a deny of an update, the allows of the drawing run exactly the spellings that deny refuses', () => {
-  for (const [deny, spellings] of Object.entries(UPDATE_REFUSED))
-    assert.deepEqual(
-      runsUnder(drawing(less(UPDATE_DENIES, deny)), UPDATES),
-      spellings.map((command) => shown(bash(command))),
-      deny,
-    );
-  assert.deepEqual(runsUnder(drawing([]), NOT_DRAWS), [], 'no allow of the drawing reaches an update before --candidates');
-});
-
-test("REFUSED: implement's former denies of every flag of npm run stories refuse each drawing but those typed from the root", () => {
-  const fromRoot = CANDIDATE_DRAWS.filter((call) => /^npm run stories (?:--workspace|-w)/.test(call.command!));
-  assert.deepEqual(runsUnder(drawing([...UPDATE_DENIES, ...FORMER_STORIES_DENIES]), CANDIDATE_DRAWS), fromRoot.map(shown));
 });

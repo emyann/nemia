@@ -33,6 +33,7 @@ import { appliedKey } from '../door/index.ts';
 import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { filedFromTemplate, reconcileOnce } from './applied.verb.ts';
 import { RoleDoor, type RoleDoorShape } from '../../role/role.store.ts';
@@ -281,6 +282,42 @@ describe('what the controller says of a template or settings moved since the ren
     assert.notEqual(edited.digest, first.digest);
     assert.doesNotMatch(review(appliedDir(ROOT, 'moved')), /^rounds: 5$/m);
     assert.doesNotMatch(review(treeDir(ROOT, 'moved')), /^rounds: 5$/m);
+  });
+});
+
+/** The base of `name` as an older Nemia rendered it, one builtin workflow fewer in its list. */
+function renderedByAnOlderNemia(name: string) {
+  const file = path.join(appliedDir(ROOT, name), 'factory.json');
+  const wiring = JSON.parse(fs.readFileSync(file, 'utf8')) as { workflows: string[] };
+  const workflows = wiring.workflows.filter((w) => w !== BUILTIN_WORKFLOW_NAMES[0]);
+  assert.equal(workflows.length, wiring.workflows.length - 1, 'the render lists the builtin');
+  const { mode } = fs.statSync(file);
+  fs.chmodSync(file, 0o644);
+  fs.writeFileSync(file, `${JSON.stringify({ ...wiring, workflows }, null, 2)}\n`);
+  fs.chmodSync(file, mode);
+}
+
+describe("the workflows a release of Nemia adds to every factory's list are no change of its template", () => {
+  test('the base still reads as the template, and a change of the settings merges', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    await apply('released', dir, repo, '--set', 'budget=7');
+    await reconciled(templated('released'));
+    renderedByAnOlderNemia('released');
+    const after = await reconciled(templated('released'));
+    assert.deepEqual([after.conditions[0]?.status, after.conditions[0]?.reason], ['True', 'Rendered']);
+    rewrite('released', { ...recordOf('released'), settings: { ...recordOf('released').settings, budget: 9 } });
+    const moved = await reconciled(templated('released'));
+    assert.deepEqual([moved.conditions[0]?.reason, moved.params.budget], ['Upgraded', 9]);
+  });
+  test('REFUSED: a file the template itself changed under its version is a change of it still', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    await apply('dropped', dir, repo, '--set', 'budget=7');
+    await reconciled(templated('dropped'));
+    renderedByAnOlderNemia('dropped');
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
+    assert.equal((await reconciled(templated('dropped'))).conditions[0]?.reason, 'ContentChanged');
   });
 });
 

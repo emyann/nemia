@@ -30,6 +30,7 @@ import { declaredSettings, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
   digestOf,
+  templateDigestOf,
   entriesIn,
   readResolutions,
   appliedSourceDir,
@@ -205,9 +206,12 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
 export const sameParams = (a: Settings, b: Settings) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
 
-/** The `Applied` condition of a base whose digest is `base`, against the template rendered now (`now`) and the status last written. */
+/**
+ * The `Applied` condition of a base whose template's digest (`templateDigestOf`) is `base`, against the template rendered now (`now`) and
+ * the status last written.
+ */
 function appliedOf(factory: Factory & { template: FactoryTemplate }, base: string, now: RenderedAt, last: Status | undefined) {
-  if (base === digestOf(now.entries))
+  if (base === templateDigestOf(now.entries))
     return condition(
       'Applied',
       true,
@@ -404,7 +408,7 @@ function waiting(
  * Whether an upgrade is due: the base was applied at a known version, does not hold the template now, and the version wanted is
  * another, or the template now is another than the one the base holds (a switch, whatever the versions), or, at the same version, the
  * base is still the template rendered with the settings it was recorded with (`recorded`), so the settings alone changed
- * (`sameVersionChange`).
+ * (`sameVersionChange`). `digest` is the base's, as its template made it (`templateDigestOf`).
  */
 const upgradeDue = (
   factory: Factory & { template: FactoryTemplate },
@@ -414,10 +418,10 @@ const upgradeDue = (
   recorded: string | undefined,
 ) =>
   typeof last?.version === 'string' &&
-  digest !== digestOf(now.entries) &&
+  digest !== templateDigestOf(now.entries) &&
   (last.version !== factory.template.version ||
     mergeBaseOf(last.template, now.name) === 'none' ||
-    sameVersionChange({ base: digest, recorded, wanted: digestOf(now.entries) }) === 'params');
+    sameVersionChange({ base: digest, recorded, wanted: templateDigestOf(now.entries) }) === 'params');
 
 /**
  * The upgrade of `factory` from the version its base `base` holds (`last`) to the render `now`, as a pass reads it, writing nothing: the
@@ -571,7 +575,7 @@ const composedOf = Effect.fn('composedOf')(function* (name: string) {
   if ('type' in now || !base.length) return undefined;
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(name));
   const recorded = yield* recordedOf(factory, now, last);
-  if (typeof last?.version !== 'string' || !upgradeDue(factory, now, digestOf(base), last, recorded)) return undefined;
+  if (typeof last?.version !== 'string' || !upgradeDue(factory, now, templateDigestOf(base), last, recorded)) return undefined;
   const phases = yield* phasesNamed(name, readResolutions(home, name)?.proposals ?? {});
   const { choices, read } = upgradeRead(home, factory, now, base, { ...last, version: last.version }, phases);
   const unchosen = Object.fromEntries(read.merge.conflicts.map((c) => [c.at, 'ours'] satisfies [string, Choice]));
@@ -639,7 +643,7 @@ const recordedOf = Effect.fn('recordedOf')(function* (
   if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, factory.settings ?? {})) return undefined;
   if (mergeBaseOf(last.template, now.name) === 'none') return undefined;
   const read = yield* renderedOrNot(renderedAt(factory.template.source, setsOf(last.params)));
-  return 'problems' in read ? undefined : digestOf(read.entries);
+  return 'problems' in read ? undefined : templateDigestOf(read.entries);
 });
 
 /**
@@ -677,7 +681,7 @@ function reconciledWith(
   const base = entriesIn(appliedDir(home, factory.name));
   if (base.length && !fs.existsSync(treeDir(home, factory.name))) stageFolder(treeDir(home, factory.name), base, false);
   const digest = base.length ? digestOf(base) : null;
-  if (!('type' in now) && digest !== null && upgradeDue(factory, now, digest, last, recorded))
+  if (!('type' in now) && base.length && upgradeDue(factory, now, templateDigestOf(base), last, recorded))
     return upgradePass(home, factory, now, base, last as Status & { version: string }, at, phases);
   return observed(home, factory, now, base, digest, last, named, at);
 }
@@ -696,7 +700,8 @@ function observed(
   named: string | undefined,
   at: string,
 ) {
-  const current = !('type' in now) && digest === digestOf(now.entries);
+  const made = base.length ? templateDigestOf(base) : null;
+  const current = !('type' in now) && made === templateDigestOf(now.entries);
   if (current && !fs.existsSync(appliedSourceDir(home, factory.name))) stageFolder(appliedSourceDir(home, factory.name), now.source, true);
   const version = base.length ? (current ? now.version : (last?.version ?? null)) : null;
   const template = base.length ? namedBase(factory, current ? now.name : undefined, last, named) : undefined;
@@ -708,7 +713,7 @@ function observed(
     conditions:
       current && cameByUpgrade(last, now.version)
         ? upgraded(factory, now.version)
-        : [observedOf(factory, now, digest, version, last), NO_CONFLICTS],
+        : [observedOf(factory, now, made, version, last), NO_CONFLICTS],
   };
   return stamped(status, last, at, factory);
 }

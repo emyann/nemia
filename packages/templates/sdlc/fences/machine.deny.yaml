@@ -4,6 +4,9 @@
 # writes, but `upgrade`, whose dry run is denied with it. A deny matches a command as typed: one the shell rejoins passes it. The store's
 # own writes through the api (`inbox add`, `apply`, `approve`, …) are not here: the api refuses each the caller's roles do not grant.
 #
+# Until isolation: remove this whole file, and each agent's own denies of the store's credential and folders, once a session runs in a
+# sandbox that holds no store, no client config and no service of the host. Nothing here would then have anything to reach.
+#
 # A login unit installed, removed or restarted.
 - Bash(nemia service install:*)
 - Bash(nemia service uninstall:*)

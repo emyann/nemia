@@ -1,4 +1,6 @@
-# What no agent of the team may do, whatever its role. Every agent runs in auto mode: the harness's classifier judges each call, and no
+# What no agent of the team may do, whatever its role. A group marked "Until isolation" stands in for a sandbox: remove it once a
+# session runs in one of its own. The others reach past a sandbox too, and stay.
+# Every agent runs in auto mode: the harness's classifier judges each call, and no
 # allow list bounds it, so this list is short and holds only what reaches past the step — another session, another run, the base branch, the
 # harness's own settings. A rule here stops a call whose harm another run or a person would meet; what an agent should not do in its own
 # workspace is said in its instructions, never added here. A deny matches a command as typed: one the shell rejoins passes it.
@@ -8,24 +10,25 @@
 - CronCreate
 - CronDelete
 - RemoteTrigger
-# A push, which the run's scripts make.
+# A push, which the run's scripts make. Until isolation, where the sandbox holds no credential of the repository's host; each agent's own
+# deny of `gh` goes with it.
 - Bash(git push)
 - Bash(git push:*)
-# A kill by name, which reaches the daemon and every other run's processes, in each spelling a session types.
+# Until isolation: a kill by name, which reaches the daemon and every other run's processes, in each spelling a session types.
 - Bash(*pkill *)
 - Bash(*killall *)
 - Bash(*kill *pgrep*)
 - Bash(*pgrep*kill *)
 - Bash(*xargs kill*)
-# A session started by hand, in the background or under remote control, which outlives the step and no fence reaches.
+# Until isolation: a session started by hand, in the background or under remote control, which outlives the step and no fence reaches.
 - Bash(claude *--bg*)
 - Bash(claude *--background*)
 - Bash(claude *remote-control*)
-# A harness's settings, whose allows would widen this fence for every later session.
+# Until isolation: a harness's settings, whose allows would widen this fence for every later session.
 - Edit(//**/.claude/settings.local.json)
 - Edit(~/.claude/settings.json)
 - Edit(~/.claude.json)
-# The browser's one tool that runs a script of the session's own outside the page, in the browser's process.
+# Until isolation: the browser's one tool that runs a script of the session's own outside the page, in the browser's process.
 - mcp__playwright__browser_run_code_unsafe
 # GitHub's merge, its approval, its writes of files behind the run's branch, and its run trigger: the landing program merges, a person
 # or the review step judges, the run's scripts push, and the ci-watch program re-runs.

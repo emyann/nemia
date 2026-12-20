@@ -16,7 +16,8 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   by an agent's list as `- { path: fences/<file>.yaml }` and written out whole by the render. Every agent runs `auto` with no allow list and
   takes both files: `every-agent.deny.yaml` (what reaches past the step: a push, a kill by name, a session by hand, the harness's settings,
   GitHub's merge) and `machine.deny.yaml` (what nemia does on this machine without its api, the session's token and the person's
-  credentials). **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
+  credentials). A group marked *Until isolation* stands in for a sandbox and is
+  removed when sessions run in one; `machine.deny.yaml` goes whole. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
   instructions, as the read-only agents' (Iris, Seldon, Agora) say they change nothing. `test/fences.test.ts` proves on the rendered fences what
   each refuses, and that ordinary work runs. A line holding a `${{ settings.… }}` stays on the agent: a shared file's lines are not
   rendered with the settings.

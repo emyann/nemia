@@ -1,7 +1,7 @@
 /**
  * Claude Code's own account sign-in, driven through the Agent SDK: the harness half of a "Sign in with Claude" a person makes from a page.
  *
- * The SDK's `query()` object has three methods `sdk.d.ts` does not declare, read off `sdk.mjs` 0.3.337 (`docs/harness.md`, *An account
+ * The SDK's `query()` object has three methods `sdk.d.ts` does not declare, read off `sdk.mjs` 0.3.353 (`docs/harness.md`, *An account
  * sign-in through the SDK*): `claudeAuthenticate(loginWithClaudeAi)`, which answers the two addresses of the sign-in,
  * `claudeOAuthCallback(code,
  * state)`, which hands Claude Code the one-time code claude.ai shows after the person approves, and `claudeOAuthWaitForCompletion()`, which
@@ -55,7 +55,7 @@ export type ClaudeLoginSession = {
 export type ClaudeLoginAsk = (how: { readonly cwd: string; readonly executable: string | undefined }) => Promise<ClaudeLoginSession>;
 
 /**
- * The SDK's account sign-in methods, which `sdk.mjs` 0.3.337 defines on `query()`'s object and `sdk.d.ts` does not declare. The one
+ * The SDK's account sign-in methods, which `sdk.mjs` 0.3.353 defines on `query()`'s object and `sdk.d.ts` does not declare. The one
  * place they are typed: each is read through `LOGIN_METHODS`, so an SDK that renames one fails by its name.
  */
 export type ClaudeLoginSdk = {
@@ -80,7 +80,7 @@ export const loginMethodOf = <K extends (typeof LOGIN_METHODS)[number]>(sdk: Cla
   const method = sdk[name];
   if (typeof method !== 'function') {
     throw new Error(
-      `this Agent SDK has no \`${name}\` on its query object, which 0.3.337 had. Read its sdk.mjs and change harness/claude/login.ts.`,
+      `this Agent SDK has no \`${name}\` on its query object, which 0.3.353 had. Read its sdk.mjs and change harness/claude/login.ts.`,
     );
   }
   return method as NonNullable<ClaudeLoginSdk[K]>;

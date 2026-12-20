@@ -669,6 +669,7 @@ const PINNED_JOB_OPTIONS = {
   permissionMode: 'dontAsk',
   settingSources: ['project'],
   settings: { autoMemoryEnabled: false },
+  settingsDelivery: 'initialize',
   systemPrompt: { type: 'preset', preset: 'claude_code' },
   strictMcpConfig: true,
   model: 'opus',

@@ -7,7 +7,7 @@
  * reasons end on stderr alone, which the SDK does not hand on. From SDK 0.3.337 a run in which auto mode could not check an action ends
  * in error and `query()` throws (`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR` opts out): that would end a long-lived session past its
  * turn, and fail a job on a classifier outage, so the runtime opts out, as before 0.3.337 (0.3.353 still reads the variable; its
- * `askWhenAutoModeCannotCheck`, which would send such an action to `canUseTool`, is not set, since a job has nobody to ask); the denial
+ * askWhenAutoModeCannotCheck, which would send such an action to `canUseTool`, is not set, since a job has nobody to ask); the denial
  * still carries its reason on the stream.
  */
 export const CLAUDE_JOB_ENV: Record<string, string> = {

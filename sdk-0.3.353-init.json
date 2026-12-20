@@ -1,7 +1,7 @@
 {
  "type": "system",
  "subtype": "init",
- "cwd": "/home/nemia/.agent-workflows/worktrees/runtime-the-factory-s-sessio-p5bw/run/.measure-0353/cwd",
+ "cwd": "/scratch/cwd",
  "session_id": "df15da1b-d1eb-4406-85aa-13f1e0e5becf",
  "tools": [],
  "mcp_servers": [],
@@ -172,7 +172,7 @@
  "served_by_anthropic": true,
  "uuid": "5bd46dda-2f09-4be3-8b46-f5f79ab0795a",
  "sandbox_enabled": false,
- "original_cwd": "/home/nemia/.agent-workflows/worktrees/runtime-the-factory-s-sessio-p5bw/run/.measure-0353/cwd",
+ "original_cwd": "/scratch/cwd",
  "additional_directories": [],
  "messaging_socket_path": "/run/user/1000/cc-socks/3892838.sock",
  "fast_mode_state": "off",

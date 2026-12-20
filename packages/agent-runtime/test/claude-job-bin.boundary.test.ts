@@ -5,7 +5,7 @@
  *
  * What it holds, each a rule the bin states and nothing else proves:
  *
- * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2226`) — the argv the SDK gives it
+ * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2280`) — the argv the SDK gives it
  *   carries `--permission-prompts=none` (the joined form from SDK 0.3.295; read through `sdkArgValue`, which takes either and
  *   refuses an absent flag), so no decision of this process is asked for, which is the point: a decision held here would die with
  *   this process, unanswered;
@@ -18,7 +18,7 @@
  *   result, so only the bin's own end of it leaves), and goes on where Claude Code says a continued session runs without it, with no
  *   reason word, its words on stderr;
  * - a session Claude Code refuses to start for the updated Consumer Terms leaves 1 with the reason in words that say what to do (a
- *   stand-in that, as Claude Code 2.1.337 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
+ *   stand-in that, as Claude Code 2.1.353 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
  *
  * A boundary test: real processes, the bin's and the Claude Code the SDK spawns for it, and nothing of either stood in for.
  */
@@ -54,6 +54,20 @@ const standIn = (dir: string, after: string) => {
   );
   return at;
 };
+
+/**
+ * `after`, run once the SDK's `initialize` request has been read off stdin: the request is written to `initialize.json` and its
+ * settings confirmed (`settings_applied`), which the SDK waits for before it goes on, as Claude Code confirms them.
+ */
+const confirmingSettings = (dir: string, after: string) =>
+  [
+    `require('node:readline').createInterface({ input: process.stdin }).once('line', (line) => {`,
+    `  const sent = JSON.parse(line);`,
+    `  fs.writeFileSync(${JSON.stringify(path.join(dir, 'initialize.json'))}, JSON.stringify(sent.request));`,
+    `  process.stdout.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: sent.request_id, response: { settings_applied: true } } }) + '\\n');`,
+    `  ${after.replaceAll('\n', ' ')}`,
+    `});`,
+  ].join('\n');
 
 /** The spawn request `request` written where the bin reads one, as the runner writes it, with the files it named (`io`). */
 const requestFile = (dir: string, request: object, io: object = {}) => {
@@ -183,14 +197,22 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
         },
         ...ending,
       ].map((l) => JSON.stringify(l));
-      const claude = standIn(dir, `process.stdout.write(${JSON.stringify(`${lines.join('\n')}\n`)}, () => ${tail});`);
+      const printing = `process.stdout.write(${JSON.stringify(`${lines.join('\n')}\n`)}, () => ${tail});`;
+      const claude = standIn(dir, confirmingSettings(dir, printing));
       const at = requestFile(dir, { name: 'ae/t/5', brief: 'b', cwd: dir, config: { claude: { codeMode: true } } });
 
       const { code, err } = await ranBin(at, { AE_CLAUDE_EXECUTABLE: claude });
 
       const argv = JSON.parse(fs.readFileSync(path.join(dir, 'argv.json'), 'utf8')) as string[];
-      const settings = JSON.parse(sdkArgValue(argv, '--settings') ?? '{}') as { env?: Record<string, string> };
-      assert.equal(settings.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1', `the switch rides the settings' env: ${argv.join(' ')}`);
+      const { settings } = JSON.parse(fs.readFileSync(path.join(dir, 'initialize.json'), 'utf8')) as {
+        settings?: { env?: Record<string, string> };
+      };
+      assert.equal(
+        settings?.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE,
+        '1',
+        `the switch rides the settings' env on the initialize request: ${argv.join(' ')}`,
+      );
+      assert.ok(!argv.some((a) => a === '--settings' || a.startsWith('--settings=')), 'and no --settings on the command line');
       assert.equal(code, left, err);
       assert.match(err, said, err);
     },

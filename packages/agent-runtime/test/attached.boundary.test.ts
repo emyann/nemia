@@ -174,7 +174,7 @@ describe('a long-lived attached session takes turns, is interrupted, parks betwe
     assert.equal(
       init.appendSystemPrompt,
       'you are the agent',
-      "the agent's own prompt is appended on the initialize request (`sdk.d.ts:5121`), as its text and not its file's path",
+      "the agent's own prompt is appended on the initialize request (`sdk.d.ts:5396`), as its text and not its file's path",
     );
     const [argv] = lines(dir, 'argv.jsonl') as string[][];
     assert.ok(!argv.includes('--append-system-prompt-file'), "the prompt is no flag: the SDK carries it in the session's init");
@@ -527,7 +527,7 @@ describe(
     });
     s.test('its servers ride the initialize request, never the child’s argv, strict, and the window rides the settings', () => {
       const [argv] = lines(dir, 'argv.jsonl') as string[][];
-      const [init] = lines(dir, 'initialize.jsonl') as { mcpServers?: unknown }[];
+      const [init] = lines(dir, 'initialize.jsonl') as { mcpServers?: unknown; settings?: unknown }[];
       assert.deepEqual(
         init?.mcpServers,
         { probe: { command: 'probe-server', args: ['--once'] } },
@@ -537,10 +537,14 @@ describe(
       assert.ok(argv.includes('--strict-mcp-config'), '`strictMcpConfig` is still the fence');
       assert.equal(fs.existsSync(stale), false, 'a config an older runtime left under this name is cleared at the spawn, never read');
       assert.ok(!argv.includes('--autocompact'), 'the window is no flag of ours any more');
+      assert.ok(
+        !argv.some((a) => a === '--settings' || a.startsWith('--settings=')),
+        'the settings are no flag: they ride the initialize request',
+      );
       assert.deepEqual(
-        JSON.parse(sdkArgValue(argv, '--settings')),
+        init?.settings,
         { autoMemoryEnabled: false, autoCompactWindow: 150_000 },
-        'it rides the one settings object, beside auto-memory off: `Settings.autoCompactWindow`, which the SDK spells as `--settings`',
+        'it rides the one settings object, beside auto-memory off: `Settings.autoCompactWindow`, on the initialize request',
       );
     });
     s.test('its sighting says the mode its init line said it ran in, read off its capture as a job’s stream is', () => {

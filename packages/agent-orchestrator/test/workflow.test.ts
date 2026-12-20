@@ -232,7 +232,12 @@ describe('REFUSED: a command node or a named check the run could not file as wri
     [
       'a command node that names no agent',
       { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nrun: node notes.ts\n---\n' },
-      ['FieldValueRequired', 'steps[file-notes]'],
+      ['FieldValueRequired', 'steps[file-notes].agent'],
+    ],
+    [
+      'a command node that names no agent and has an instruction, its agent asked for first',
+      { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nrun: node notes.ts\n---\nFile them.\n' },
+      ['FieldValueRequired', 'steps[file-notes].agent'],
     ],
     [
       'a check with a key a check does not take',

@@ -102,7 +102,7 @@ function agentless(
   gather: Gathered,
 ) {
   refuseFenceBlock(name, fenced, meta.harness);
-  bodiedOrWaits(name, own, meta);
+  bodiedOrSessionless(name, own, meta);
   const step = {
     ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled, undefined, gather),
     ...passedOf(fenced),
@@ -551,9 +551,12 @@ function placedOrWaits(name: string, meta: Partial<Record<NodeKey, string>>) {
   if (meta.kind !== 'wait') placeRequired(name, meta.place);
 }
 
-/** A step with no agent has something to say, which a wait node has not: it runs no session. */
-function bodiedOrWaits(name: string, own: string, meta: Partial<Record<NodeKey, string>>) {
-  if (!own && meta.kind !== 'wait')
+/**
+ * A step with no agent has something to say. A wait node and a command node run no session, so they have nothing: what a command node
+ * lacks here is its agent, which the folder's read refuses in those words (`validateCommands`).
+ */
+function bodiedOrSessionless(name: string, own: string, meta: Partial<Record<NodeKey, string>>) {
+  if (!own && meta.kind !== 'wait' && meta.kind !== 'command')
     throw new WorkflowError([
       { reason: 'FieldValueRequired', message: `${name}: the body is empty — a step with nothing to say is not a step` },
     ]);

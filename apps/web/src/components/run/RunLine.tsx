@@ -12,6 +12,7 @@ import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult
 import type { RunDetail, StepView } from '@/lib/runView';
 import { ENDED, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
+import { cardsWords } from '@/lib/cardWords';
 import { TextLink } from '../look';
 import { Body } from '@/components/ui/ds';
 
@@ -77,11 +78,7 @@ function SentWords({ step }: { step: StepView }) {
         </TextLink>
       </>
     );
-  return (
-    <>
-      filed {sent.cards.length} {sent.cards.length === 1 ? 'card' : 'cards'}
-    </>
-  );
+  return <>{cardsWords(sent.cards)}</>;
 }
 
 /** The line of a run that succeeded. */

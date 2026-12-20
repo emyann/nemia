@@ -33,20 +33,20 @@ async function expectTab(page: Page, name: string, assertion: string, place = PL
   await expectCount(litOf(page), 1, `${assertion}: and no other place`);
 }
 
-/** One press on the Library's strip: Agents and skills opens its own page, its tab alone selected, the rail and header saying Library. */
+/** One press on the Library's strip: Add-ons opens its own page, its tab alone selected, the rail and header saying Library. */
 async function libraryPress(page: Page) {
-  await page.goto(new URL('/library', page.url()).href);
+  await page.goto(new URL('/templates', page.url()).href);
   await idle(page);
   await expectTexts(
     frameTabsOf(page, 'Library').getByRole('tab'),
-    ['Library', 'Agents and skills', 'Workflows', 'Catalogs'],
-    'the Library strip holds Library, Agents and skills, Workflows, then Catalogs',
+    ['Templates', 'Add-ons', 'Blocks', 'Catalogs'],
+    'the Library strip holds Templates, Add-ons, Blocks, then Catalogs',
   );
-  await expectTab(page, 'Library', 'on /library the Library tab is selected', 'Library');
-  await frameTabsOf(page, 'Library').getByRole('tab', { name: 'Agents and skills', exact: true }).click();
+  await expectTab(page, 'Templates', 'on /templates the Templates tab is selected', 'Library');
+  await frameTabsOf(page, 'Library').getByRole('tab', { name: 'Add-ons', exact: true }).click();
   await idle(page);
-  expectAt(page, '/agents', 'a press on Agents and skills opens its own address');
-  await expectTab(page, 'Agents and skills', 'and selects its tab alone', 'Library');
+  expectAt(page, '/add-ons', 'a press on Add-ons opens its own address');
+  await expectTab(page, 'Add-ons', 'and selects its tab alone', 'Library');
   await expectVisible(
     page.locator('header[data-frame-header] [data-page-name]').getByText('Library', { exact: true }),
     'and the header names Library',
@@ -132,7 +132,7 @@ export default {
    * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Setup, Tokens, Roles and Audit log, in a strip
    * under the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens
    * the same tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. The Library has a strip of its
-   * own, Library, Agents and skills, Workflows and Catalogs: a press on one tab opens its page, the rail and the header saying
+   * own, Templates, Add-ons, Blocks and Catalogs: a press on one tab opens its page, the rail and the header saying
    * Library. A page with one view, Stats, has no strip. The window's size is taken back.
    */
   name: 'tabs',

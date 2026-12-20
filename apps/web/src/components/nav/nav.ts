@@ -51,16 +51,22 @@ const SETTINGS: Strip = {
   ],
 };
 
-/** The strip of the Library, its tabs in their order: what the factories add of every kind, the agents and skills, and the workflows. */
+/**
+ * The strip of the Library, its tabs in their order: the templates a factory is made from, the add-ons that extend one, the blocks
+ * (workflows, agents, skills and servers) a factory adds, and the catalogs read for more.
+ */
 const LIBRARY: Strip = {
   label: 'Library',
   tabs: [
-    { to: '/library', label: 'Library' },
-    { to: '/agents', label: 'Agents and skills' },
-    { to: '/workflows', label: 'Workflows' },
+    { to: '/templates', label: 'Templates' },
+    { to: '/add-ons', label: 'Add-ons' },
+    { to: '/library', label: 'Blocks' },
     { to: '/catalogs', label: 'Catalogs' },
   ],
 };
+
+/** The Library's pages no tab names: the workflows, and the agents and skills, each a page of blocks of one kind. */
+const LIBRARY_PAGES = ['/workflows', '/agents'];
 
 /**
  * The strip of the place whose tab's page `path` is, itself and not a page under it; none on any other page.
@@ -75,7 +81,11 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePla
   { lights: under('/welcome'), place: 'home', name: 'Welcome' },
   { lights: (path) => under('/runs')(path) || under('/labels')(path), place: 'waiting', name: 'Runs' },
   { lights: under('/inbox'), place: 'waiting', name: 'Inbox' },
-  { lights: (path) => LIBRARY.tabs.some((tab) => under(tab.to)(path)), place: 'library', name: 'Library' },
+  {
+    lights: (path) => [...LIBRARY.tabs.map((tab) => tab.to), ...LIBRARY_PAGES].some((to) => under(to)(path)),
+    place: 'library',
+    name: 'Library',
+  },
   { lights: under('/stats'), place: 'stats', name: 'Stats' },
   { lights: (path) => SETTINGS.tabs.some((tab) => under(tab.to)(path)), place: 'account', name: 'Settings' },
   { lights: under('/nemia'), place: 'nemia', name: 'Nemia' },
@@ -177,7 +187,7 @@ export const STORE_LINES: { readonly top: readonly StoreLine[]; readonly foot: r
     { id: 'waiting', label: 'Waiting', href: '/runs', glyph: 'waiting' },
   ],
   foot: [
-    { id: 'library', label: 'Library', href: '/library', glyph: 'library' },
+    { id: 'library', label: 'Library', href: '/templates', glyph: 'library' },
     { id: 'stats', label: 'Stats', href: '/stats', glyph: 'stats' },
   ],
 };

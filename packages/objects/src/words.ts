@@ -1042,6 +1042,7 @@ export const KINDS = [
   'Agent',
   'Skill',
   'Template',
+  'AddOn',
   'Program',
   'UngrantedCall',
   'User',

@@ -29,7 +29,7 @@ describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open 
     assert.deepEqual(
       STORE_LINES.foot.map((line) => [line.label, line.href]),
       [
-        ['Library', '/library'],
+        ['Library', '/templates'],
         ['Stats', '/stats'],
       ],
     );
@@ -159,6 +159,10 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/catalogs', 'Library'],
     ['/catalogs/my-skills', 'Library'],
     ['/library/x', 'Library'],
+    ['/templates', 'Library'],
+    ['/templates/sdlc', 'Library'],
+    ['/add-ons', 'Library'],
+    ['/add-ons/security-review', 'Library'],
     ['/stats', 'Stats'],
     ['/tokens', 'Settings'],
     ['/nemia', 'Nemia'],
@@ -177,22 +181,24 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
       path,
     );
   }
-  for (const path of ['/library', '/agents', '/workflows']) {
+  for (const path of ['/templates', '/add-ons', '/library', '/catalogs']) {
     assert.equal(tabsOf(path)?.label, 'Library', path);
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.label),
-      ['Library', 'Agents and skills', 'Workflows', 'Catalogs'],
+      ['Templates', 'Add-ons', 'Blocks', 'Catalogs'],
       path,
     );
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.to),
-      ['/library', '/agents', '/workflows', '/catalogs'],
+      ['/templates', '/add-ons', '/library', '/catalogs'],
       path,
     );
   }
   for (const path of [
     '/settings/x',
     '/setupx',
+    '/agents',
+    '/workflows',
     '/agents/new',
     '/agents/skills/new',
     '/workflows/repo/dev',

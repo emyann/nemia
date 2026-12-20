@@ -33,6 +33,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   Agent: ['spec.instructions', 'spec.output.text', 'status.source'],
   Skill: ['spec.body', 'spec.files[].text'],
   Template: ['spec.instruction', 'spec.rules'],
+  AddOn: [],
   Program: [],
   UngrantedCall: [],
   User: [],

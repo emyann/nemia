@@ -1344,7 +1344,7 @@ async function withRegated(page: Page, drawn: () => Given) {
   await narrow(page);
   await contrastHolds(page, ['[data-now-words]']);
 
-  await enterOnPlace(page, 'Library', '/library');
+  await enterOnPlace(page, 'Library', '/templates');
   await expectVisible(
     storeLineOf(page, 'Library').and(litOf(page)),
     'reached with Enter, Agents sits in the Library, which is lit in the rail',

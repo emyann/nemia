@@ -1,18 +1,58 @@
 /**
  * The templates Nemia builds in (`GET /api/templates`), each `objects`' `Template` as the api serves it: what it is, its workflows and
  * agents, and each problem that stops it being applied. Read by the welcome's factory step, which applies one by its name. And the
+ * Library's Templates and a template's page, which read one with its workflows and agents. And the
  * template a factory applied, at the version it applied (`/api/factories/<name>/template`), which the Template tab of its settings
  * draws; not polled, since the applied version holds still, and keyed under the factory so a write that reads the factories again reads
  * them again.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { factoryTemplate, templates } from './objects.ts';
+import { Effect } from 'effect';
+import { AgentList, Template, WorkflowList } from 'objects';
+import { call, everyPage, factoryTemplate, listed, read, templates } from './objects.ts';
 
 /** The templates Nemia builds in, in the order the api lists them. Not polled: they change with Nemia's version. */
 export const templatesQuery = queryOptions({
   queryKey: ['templates'],
   queryFn: async () => (await templates.list()).items,
 });
+
+/**
+ * The template `name` Nemia builds in, as the Library's page of it reads it.
+ * @param name The template's name.
+ */
+export const templateQuery = (name: string) =>
+  queryOptions({ queryKey: ['templates', name], queryFn: () => call((c) => c.templates.get({ params: { name } }), read(Template)) });
+
+/**
+ * The workflows of the template `name`, rendered with its settings' defaults.
+ * @param name The template's name.
+ */
+export const templateWorkflowsQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['templates', name, 'workflows'],
+    queryFn: async () =>
+      (
+        await everyPage((asked) =>
+          call((c) => c.templates.workflows({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(WorkflowList)),
+        )
+      ).items,
+  });
+
+/**
+ * The agents of the template `name`.
+ * @param name The template's name.
+ */
+export const templateAgentsQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['templates', name, 'agents'],
+    queryFn: async () =>
+      (
+        await everyPage((asked) =>
+          call((c) => c.templates.agents({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(AgentList)),
+        )
+      ).items,
+  });
 
 /**
  * The template the factory `name` applied: its description, parameters, hires and the names of what it brings.

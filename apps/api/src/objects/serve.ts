@@ -66,7 +66,7 @@ import { stepsHandlers } from '../steps/index.ts';
 import { type Listed, watchable } from '../watch/watch.ts';
 import { discoveryHandlers } from '../discovery/discovery.ts';
 import { eventsFollowed, eventsHandlers, subscriptionsHandlers } from '../feed-objects/index.ts';
-import { factoryTemplateHandlers, templatesHandlers } from '../template-objects/index.ts';
+import { addOnsHandlers, factoryTemplateHandlers, templatesHandlers } from '../template-objects/index.ts';
 import { serverHandlers, sessionHandlers } from '../server/index.ts';
 import { nemiaHandlers } from '../nemia/index.ts';
 import { readinessHandlers } from '../readiness/readiness.ts';
@@ -267,6 +267,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         clusterRoleBindingsHandlers,
         templatesHandlers,
         factoryTemplateHandlers,
+        addOnsHandlers,
         subscriptionsHandlers,
         eventsHandlers,
         discoveryHandlers,

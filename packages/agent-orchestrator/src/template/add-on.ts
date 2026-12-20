@@ -1,0 +1,222 @@
+/**
+ * An add-on: a package that extends a factory made from a template, a folder in the template's own layout whose `nemia.yaml` is of kind
+ * `AddOn`. It holds whole building blocks (workflows, agents, skills, programs, access, carried files), each step it inserts as
+ * `steps/<node>.md`, and says in its manifest where each goes (`spec.insert`) and what it adds to steps the template has
+ * (`spec.extend`). What an add-on breaks by itself (`checkAddOn`); what it breaks with a template is told once it is assembled with one
+ * (`assembled`, `assemble.ts`). Pure.
+ */
+import {
+  documentFile,
+  documentRefusals,
+  folderRefusals,
+  inLayout,
+  isMap,
+  isPathItem,
+  type ReadFolder,
+  type Refusal,
+  type TemplateSetting,
+} from './layout.ts';
+import { rangeRefusal } from './range.ts';
+import { keysIn } from './step-text.ts';
+
+/** Where an add-on inserts a step: the step `node` of its `steps/`, in each workflow of `workflow`, after one step or before one. */
+export type Insert = { workflow: readonly string[]; node: string; after?: string; before?: string };
+
+/** A file of the add-on named in its manifest. */
+type Named = { path: string };
+
+/**
+ * What an add-on adds to a step the template has: fields of its closeout (a schema file), a section at the end of its instructions, named
+ * checks, skills, things it reads from an earlier step, and calls it is denied. Nothing here changes or takes away what the step has.
+ */
+export type Extend = {
+  output?: Named;
+  instructions?: string | Named;
+  checks?: ReadonlyArray<{ name: string; run?: string; [key: string]: unknown }>;
+  skills?: readonly string[];
+  consumes?: readonly string[];
+  deny?: readonly string[];
+};
+
+/** An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, and where it goes. */
+export type AddOnSpec = {
+  version: string;
+  needs?: { nemia?: string; template?: { name: string; version?: string } };
+  settings?: Readonly<Record<string, TemplateSetting>>;
+  hires?: Readonly<Record<string, string>>;
+  insert?: readonly Insert[];
+  extend?: Readonly<Record<string, Extend>>;
+};
+
+/** The folder an add-on keeps the steps it inserts in. */
+const STEPS = 'steps/';
+
+/**
+ * The file of the step `node` an add-on inserts.
+ * @param node The step's name.
+ */
+export const stepFileOf = (node: string) => `${STEPS}${node}.md`;
+
+/**
+ * The closeout schema of the step `node` an add-on inserts, where it has one.
+ * @param node The step's name.
+ */
+export const stepSchemaOf = (node: string) => `${STEPS}${node}.schema.json`;
+
+/**
+ * The manifest's spec of the add-on `folder`, as its check holds it.
+ * @param folder The add-on's folder as read.
+ */
+export const addOnSpec = (folder: ReadFolder) => {
+  const manifest = folder.documents.get('nemia.yaml');
+  return (isMap(manifest) && isMap(manifest.spec) ? manifest.spec : { version: '' }) as AddOnSpec;
+};
+
+/**
+ * Whether the manifest of `folder` says it is an add-on.
+ * @param folder The package's folder as read.
+ */
+export const isAddOn = (folder: ReadFolder) => {
+  const manifest = folder.documents.get('nemia.yaml');
+  return isMap(manifest) && manifest.kind === 'AddOn';
+};
+
+/**
+ * The files of the add-on its manifest reads and no factory receives: the manifest, the steps it inserts, which are written into the
+ * workflows they go in, and the files its `extend` names, which are added to the steps they extend.
+ * @param folder The add-on's folder as read.
+ */
+export function addOnsOwnFiles(folder: ReadFolder) {
+  const named = Object.values(addOnSpec(folder).extend ?? {}).flatMap((extend) =>
+    [extend.output, extend.instructions].flatMap((one) => (isPathItem(one) ? [one.path] : [])),
+  );
+  return new Set(['nemia.yaml', ...folder.files.filter((file) => file.startsWith(STEPS)), ...named]);
+}
+
+/** The files a factory has one of, which its template writes and no add-on brings. */
+const TEMPLATES_OWN = ['NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
+
+/** Where an add-on's file may be, said once for each refused. */
+const LAYOUT =
+  'An add-on holds nemia.yaml, steps/<step>.md for each step it inserts, the closeout of one at steps/<step>.schema.json where it has one, and whole workflows/, agents/, skills/, programs/, roles/, rolebindings/, clusterrolebindings/ and carried/ as a template lays them out';
+
+/** What an add-on's files break: no manifest, a file that is the template's own, one outside the layout, and a block without its file. */
+function fileRefusals(folder: ReadFolder) {
+  const named = new Set([...addOnsOwnFiles(folder)].filter((file) => !file.startsWith(STEPS)));
+  const outside = folder.files.flatMap((file) => {
+    if (TEMPLATES_OWN.includes(file) || file.startsWith('home/'))
+      return [{ file, at: [], message: `${file} is the template's to write, and an add-on only adds beside it: remove it.` }];
+    if (/^steps\/[^/]+(?:\.md|\.schema\.json)$/.test(file) || inLayout(file, named)) return [];
+    return [{ file, at: [], message: `${file} is outside an add-on's layout. ${LAYOUT}. Move it there, or remove it.` }];
+  });
+  return [...outside, ...folderRefusals(folder.files)] satisfies Refusal[];
+}
+
+/** What each insert breaks: not one of `after` and `before`, no file of its step, or a step inserted twice in one workflow. */
+function insertRefusals(folder: ReadFolder, spec: AddOnSpec) {
+  const inserts = spec.insert ?? [];
+  const places = inserts.flatMap((insert, i) => insert.workflow.map((workflow) => ({ i, key: `${workflow}/${insert.node}` })));
+  const each = inserts.flatMap((insert, i) => {
+    const at = ['spec', 'insert', i];
+    const refusals: string[] = [];
+    if ((insert.after === undefined) === (insert.before === undefined))
+      refusals.push(`the insert of ${insert.node} says where it goes once: write \`after: <step>\` or \`before: <step>\`.`);
+    if (!folder.files.includes(stepFileOf(insert.node)))
+      refusals.push(`the insert names ${insert.node}, and ${stepFileOf(insert.node)} is not there: write the step, or name one there is.`);
+    if (places.some((place) => place.i < i && places.some((own) => own.i === i && own.key === place.key)))
+      refusals.push(`${insert.node} is inserted twice in one workflow: a workflow has one step of a name. Remove one insert.`);
+    return refusals.map((message) => ({ file: 'nemia.yaml', at, message }));
+  });
+  const inserted = new Set(inserts.flatMap((insert) => [stepFileOf(insert.node), stepSchemaOf(insert.node)]));
+  const unplaced = folder.files
+    .filter((file) => file.startsWith(STEPS) && !inserted.has(file))
+    .map((file) => ({ file, at: [], message: `${file} is inserted nowhere: name it under spec.insert of nemia.yaml, or remove it.` }));
+  return [...each, ...unplaced] satisfies Refusal[];
+}
+
+/** What each `<workflow>/<step>` the manifest keys by breaks: not a step's address, or a file it names that is not there. */
+function extendRefusals(folder: ReadFolder, spec: AddOnSpec) {
+  return Object.entries(isMap(spec.extend) ? (spec.extend as Record<string, Extend>) : {}).flatMap(([key, extend]) => {
+    const at = ['spec', 'extend', key];
+    const refusals: Refusal[] = [];
+    if (key.split('/').length !== 2 || key.split('/').includes(''))
+      refusals.push({ file: 'nemia.yaml', at, message: `${key} is not <workflow>/<step>: name the step it extends.` });
+    for (const word of ['output', 'instructions'] as const) {
+      const value = isMap(extend) ? extend[word] : undefined;
+      if (isPathItem(value) && !folder.files.includes(value.path))
+        refusals.push({
+          file: 'nemia.yaml',
+          at: [...at, word],
+          message: `${value.path} is not in the add-on: carry the file, or name one there is.`,
+        });
+    }
+    return refusals;
+  });
+}
+
+/** What `spec.needs` breaks: a range that does not read, and no template named by an add-on that goes into one. */
+function needsRefusals(spec: AddOnSpec) {
+  const needs = isMap(spec.needs) ? spec.needs : {};
+  const ranges: Array<[string[], string | undefined]> = [
+    [['spec', 'needs', 'nemia'], needs.nemia],
+    [['spec', 'needs', 'template', 'version'], isMap(needs.template) ? needs.template.version : undefined],
+  ];
+  const unread = ranges.flatMap(([at, range]) => {
+    const why = typeof range === 'string' ? rangeRefusal(range) : undefined;
+    return why === undefined ? [] : [{ file: 'nemia.yaml', at, message: why }];
+  });
+  const placed = (spec.insert ?? []).length > 0 || Object.keys(spec.extend ?? {}).length > 0;
+  if (!placed || needs.template !== undefined) return unread satisfies Refusal[];
+  return [
+    ...unread,
+    {
+      file: 'nemia.yaml',
+      at: ['spec', 'needs'],
+      message:
+        'the add-on inserts or extends steps of a template and names none: write needs: { template: { name: <template>, version: "<range>" } }.',
+    },
+  ] satisfies Refusal[];
+}
+
+/** Each step an add-on inserts whose own file says where it goes, which its manifest does, or does not read. */
+const stepRefusals = (folder: ReadFolder, text: (file: string) => string) =>
+  folder.files
+    .filter((file) => file.startsWith(STEPS) && file.endsWith('.md'))
+    .flatMap((file) => {
+      try {
+        return keysIn(file, text(file)).has('after')
+          ? [{ file, at: [], message: `${file} says \`after:\`, and spec.insert of nemia.yaml says where it goes: remove the line.` }]
+          : [];
+      } catch (err) {
+        return [{ file, at: [], message: err instanceof Error ? err.message : String(err) }];
+      }
+    }) satisfies Refusal[];
+
+/** An add-on's version, x.y.z, as a template's. */
+const VERSION = /^\d+\.\d+\.\d+$/;
+
+/**
+ * Every problem the add-on `folder` has by itself: its files, each document's shape, its version, what it needs, and each insert and
+ * extension that names no file of it. What it names of a template is read once it is assembled with one.
+ * @param folder The add-on's folder as read: its files and documents.
+ * @param text The words of one of the folder's files, by its path.
+ */
+export function checkAddOn(folder: ReadFolder, text: (file: string) => string) {
+  const documents = [...folder.documents].flatMap(([file, doc]) =>
+    documentFile(file, folder.name, 'AddOn') ? documentRefusals(file, doc, folder.name, 'AddOn') : [],
+  );
+  const files = fileRefusals(folder);
+  if (documents.length) return [...documents, ...files] satisfies Refusal[];
+  const spec = addOnSpec(folder);
+  const version = VERSION.test(spec.version)
+    ? []
+    : [{ file: 'nemia.yaml', at: ['spec', 'version'], message: `version ${spec.version} is not x.y.z: write three numbers.` }];
+  return [
+    ...files,
+    ...version,
+    ...needsRefusals(spec),
+    ...stepRefusals(folder, text),
+    ...insertRefusals(folder, spec),
+    ...extendRefusals(folder, spec),
+  ] satisfies Refusal[];
+}

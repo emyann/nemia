@@ -95,9 +95,9 @@ test("the help of the commands this CLI still serves — the machine's and those
   assert.equal(
     helpOf(TABLE.filter((c) => c.only?.side !== 'api' && !moved.includes(c.name))),
     [
-      '  nemia template lint <folder|archive>',
-      "                               check a template's folder or archive: every problem at once, each at its",
-      '                               file and line',
+      '  nemia template lint <folder|archive> [--template <template>]',
+      "                               check a template's or an add-on's folder or archive: every problem at once,",
+      '                               each at its file and line',
       '  nemia template export <folder> --from <repo> [--factory <name>]',
       '                               write a template from a repository and a factory, and say where each',
       '                               part came from',

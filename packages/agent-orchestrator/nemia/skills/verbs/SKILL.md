@@ -59,9 +59,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                never type --rules, --clear-rules, --instruction, --clear-instruction: propose the factory's rules or instruction instead (nemia propose)
                                each tool's words: tools.md#factory_words, tools.md#factory_words_put
                                on the port: factory_words, factory_words_put
-  nemia template lint <folder|archive>
-                               check a template's folder or archive: every problem at once, each at its
-                               file and line
+  nemia template lint <folder|archive> [--template <template>]
+                               check a template's or an add-on's folder or archive: every problem at once,
+                               each at its file and line
                                CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
   nemia check-output <runId> <step> [--try <n>] [--check <name>] [--stderr] [--from <n> | --before <n>] [--limit <n>] [--last <n>] [--match <text>]
                                what a step's try's check printed, its latest try or --try <n>, the check

@@ -69,6 +69,17 @@ export const Refused: Story = {
   },
 };
 
+/** A template that brings no workflow, listed first: not offered, sdlc chosen. */
+export const Empty: Story = {
+  args: {
+    templates: [{ ...SDLC, metadata: { ...SDLC.metadata, name: 'blank' }, status: { ...SDLC.status, workflows: [], agents: [] } }, SDLC],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-template-offer="blank"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-template-offer="sdlc"]')).toHaveAttribute('data-selected', 'true');
+  },
+};
+
 /** A template Nemia cannot read: offered disabled, its problem its line, sdlc still chosen. */
 export const OneBroken: Story = {
   args: { templates: [SDLC, BROKEN] },

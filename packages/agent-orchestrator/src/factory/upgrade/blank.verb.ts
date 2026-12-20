@@ -5,7 +5,7 @@
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
-import { leftoverRefusal } from '../../adopt/adopt-refusals.ts';
+import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';

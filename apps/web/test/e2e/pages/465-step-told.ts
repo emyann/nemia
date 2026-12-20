@@ -203,7 +203,7 @@ export default {
       await expectVisible(page.locator('aside a[href*="/agents/"]'), 'back on the step, in the run’s factory');
       await expectHref(
         page,
-        `article nav[aria-label="Where you are"] a:text-is("${good.name}")`,
+        `article nav[aria-label="Where you are"] a:has(span:text-is("${good.name}"))`,
         `/factories/${factory}/workflows/repo/${good.name}?repo=${encodeURIComponent(checkout)}`,
         "whose trail's level of its workflow keeps the place",
       );

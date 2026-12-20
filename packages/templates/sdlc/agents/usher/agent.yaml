@@ -1,0 +1,24 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Agent
+metadata:
+  name: usher
+spec:
+  role: Usher
+  description: Reads a card and chooses where it goes, and nothing else. A cheap, read-only judge for a routing step.
+  overridable:
+    - output
+    - fence
+  harness: claude
+  claude:
+    model: claude-haiku-5-5
+    effort: low
+    context: 200k
+    fence:
+      permissionMode: auto
+      disallowedTools:
+        - { path: fences/every-agent.deny.yaml }
+        - { path: fences/machine.deny.yaml }
+        - Read(${{ settings.storeRoot }}/credential)
+        - Edit(${{ settings.storeRoot }}/factories/**)
+        - Edit(${{ settings.storeRoot }}/workflows/**)
+        - Edit(${{ settings.storeRoot }}/inbox/**)

@@ -144,12 +144,12 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   precedence, and the routing rule that says which layer owns a new instruction (*Where a new instruction goes*).
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
-- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all four: what reaches past the step is in
+- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all five: what reaches past the step is in
   `packages/templates/sdlc/fences/`, each rule with its reason beside it (`every-agent.deny.yaml`: a push, a kill by name, a session by
   hand, the harness's settings, GitHub's merge; `machine.deny.yaml`: what nemia does on this machine without its api, or as the person),
-  and Seldon, Agora and Grace deny `gh` whole and an edit of the store's definitions besides. **Add a deny only for harm outside the step's
-  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Seldon and Agora
-  are read-only by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
+  and each denies an edit of the store's definitions; Seldon, Agora and Grace deny `gh` whole besides. **Add a deny only for harm outside the step's
+  own workspace**: a rule that stops ordinary work costs more than it saves, and isolation is to carry the rest. Iris, Seldon, Agora
+  and Usher are read-only by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
   `packages/templates/test/fences.test.ts` proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), that ordinary work
   runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach
   spelling by spelling, its read set being Argus's, the stats reviewer Nemia ships on `dontAsk`. The set is on the agents, not in
@@ -200,7 +200,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (`packages/templates/CLAUDE.md`). The nemia factory runs on it; its overlays (pictures, this repository's fences, checks and
   skills) live in the factory's own tree, out of git. sdlc's `agents/`: Iris (product engineer), Seldon (software architect), Grace
   (lead software engineer, who builds a card herself in one session and fills implement in `build` and `quick`), Agora (code
-  reviewer). And four workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
+  reviewer), Usher (who fills front-door's `door` and only routes, on a small model). And four workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
   started `--after` the intake run: a spec a person approves, then implement and a review whose pass files an ungated land), `quick` (a card that settles its change, whatever its size, to main: implement, then a review whose
   pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says). The stats review is Nemia's, not sdlc's (`stats-review`, above). The orchestrator never imports it: it finds a builtin template by path.
 - `apps/cli/` — `nemia` and `wf`, the client of the api: the moved reads over HTTP, every other verb and `--local` on the

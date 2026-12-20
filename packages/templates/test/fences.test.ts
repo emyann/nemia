@@ -4,12 +4,12 @@
  * (each rule with its reason beside it) and named by each agent as a `{ path }` item.
  *
  * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, a harness's settings, GitHub's merge) and
- *   `machine.deny.yaml` (what nemia does on this machine without its api, or as the person), and is refused the owner's credential.
- * - The three that reach the repository's host or may be given an editor (Seldon, Agora, Grace) deny `gh` whole and an edit of the
- *   store's factories, workflows and inbox, under the store the factory names (`storeRoot`), and none of its runs: a step writes its
- *   own run's folder.
- * - None lists its tools: each has its harness's own. Three are read-only (Iris, Seldon, Agora) by their instructions alone, which each
- *   says in so many words.
+ *   `machine.deny.yaml` (what nemia does on this machine without its api, or as the person), and is refused the owner's credential and an
+ *   edit of the store's factories, workflows and inbox, under the store the factory names (`storeRoot`), and none of its runs: a step
+ *   writes its own run's folder.
+ * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
+ * - None lists its tools: each has its harness's own. Four are read-only (Iris, Seldon, Agora, Usher) by their instructions alone,
+ *   which each says in so many words.
  *
  * What each rule asks of an agent is read from the files themselves, so a line dropped from one is refused on every agent that names it.
  * Each rule is first refused on a copy of sdlc with lines cut, rendered beside sdlc itself on one store; then sdlc as it ships is read, and
@@ -35,13 +35,13 @@ import { copyOf, rendered, SDLC } from './template.ts';
 const STORE = '//srv/nemia-store';
 
 /** The agents of the team that read the repository and never write it. */
-const READ_ONLY = ['agora', 'iris', 'seldon'];
+const READ_ONLY = ['agora', 'iris', 'seldon', 'usher'];
 
-/** The agents that deny `gh` whole and an edit of the store's definitions. */
+/** The agents that deny `gh` whole. */
 const HOST = ['agora', 'grace', 'seldon'];
 
 /** Every agent of the team. */
-const TEAM = ['agora', 'grace', 'iris', 'seldon'];
+const TEAM = ['agora', 'grace', 'iris', 'seldon', 'usher'];
 
 /** gh whole, denied by a line of each of `HOST`. */
 const GH = ['Bash(gh)', 'Bash(gh:*)'];
@@ -103,7 +103,8 @@ const shortOf = (fences: Record<string, Fence>, root: string) =>
       ...linesOf('every-agent.deny.yaml'),
       ...linesOf('machine.deny.yaml'),
       `Read(${root}/credential)`,
-      ...(HOST.includes(agent) ? [...GH, ...storeDenies(root)] : []),
+      ...storeDenies(root),
+      ...(HOST.includes(agent) ? GH : []),
     ];
     return [
       ...(mode === 'auto' ? [] : [`${agent}: runs ${String(mode)}`]),
@@ -177,7 +178,7 @@ test('REFUSED: another mode, an allow list, a tools list, and a deny added on on
   ]);
 });
 
-test("sdlc's four agents carry their fences, on either way it lands, each rule once", () => {
+test("sdlc's agents carry their fences, on either way it lands, each rule once", () => {
   for (const way of ['shipped', 'github']) {
     const fences = fencesOf(way);
     assert.deepEqual(Object.keys(fences).sort(), TEAM, way);
@@ -292,13 +293,10 @@ test('each shared deny refuses a call of the list', () => {
   assert.deepEqual(idle, []);
 });
 
-test("Seldon's, Agora's and Grace's fences refuse gh and an edit of the store's definitions, and Grace opens her pull request", () => {
-  const refused: Call[] = [
-    bash('gh pr merge 1'),
-    bash('gh'),
-    ...['factories', 'workflows', 'inbox'].map((folder) => ({ tool: 'Edit', path: `/srv/nemia-store/${folder}/x` })),
-  ];
-  for (const agent of HOST) assert.deepEqual(runsOf('shipped', agent, refused), [], agent);
+test("every agent's fence refuses an edit of the store's definitions, three refuse gh, and Grace opens her pull request", () => {
+  const edits: Call[] = ['factories', 'workflows', 'inbox'].map((folder) => ({ tool: 'Edit', path: `/srv/nemia-store/${folder}/x` }));
+  for (const agent of TEAM) assert.deepEqual(runsOf('shipped', agent, edits), [], agent);
+  for (const agent of HOST) assert.deepEqual(runsOf('shipped', agent, [bash('gh pr merge 1'), bash('gh')]), [], agent);
   const opens: Call[] = ['create_pull_request', 'update_pull_request'].map((tool) => ({ tool: `mcp__github__${tool}` }));
   assert.deepEqual(runsOf('github', 'grace', [...opens, bash('git commit -m x')]), [...opens.map(shown), 'Bash(git commit -m x)']);
 });
@@ -338,7 +336,7 @@ const promptsOf = (template: string) =>
 
 test('the refused-call paragraph is in RULES.md, which every step holds, and in no agent; REFUSED: a copy in an agent is named', () => {
   const prompts = promptsOf(SDLC);
-  assert.equal(prompts.size, 5, 'RULES.md and every agent are read');
+  assert.equal(prompts.size, TEAM.length + 1, 'RULES.md and every agent are read');
   assert.deepEqual(refusedCallCopies(prompts), ['RULES.md']);
   prompts.set('agents/agora/instructions.md', `${prompts.get('agents/agora/instructions.md')}\n${prompts.get('RULES.md')}`);
   prompts.set('RULES.md', '');

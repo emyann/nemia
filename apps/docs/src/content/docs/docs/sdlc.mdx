@@ -19,21 +19,22 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 
 ## Its agents
 
-| Agent  | Its role               |
-| ------ | ---------------------- |
-| Iris   | product engineer       |
-| Seldon | software architect     |
-| Grace  | lead software engineer |
-| Agora  | code reviewer          |
+| Agent  | Its role                |
+| ------ | ----------------------- |
+| Iris   | product engineer        |
+| Usher  | usher, who routes cards |
+| Seldon | software architect      |
+| Grace  | lead software engineer  |
+| Agora  | code reviewer           |
 
-Seldon, Agora, and Iris read the repository and never write to it. Grace writes to it, and can't push. Every agent that
-can edit files has a fence that blocks edits to your store's factories, workflows, and inbox. Iris can't edit files at all.
+Seldon, Agora, Iris, and Usher are told to read the repository and never write to it. Grace writes to it, and can't push. Every agent's
+fence blocks edits to your store's factories, workflows, and inbox.
 
 ## Its workflows
 
 - **front-door** routes a raw card to the workflow it needs, with no gate. sdlc's `front-door` trigger queues here every card that is
   in the sprint, ready to work (`sdlc/stage=sprint` and `sdlc/state=ready-to-work`, see [its labels](#its-labels)), and names no
-  workflow. Iris, as a read-only judge, then sends it unchanged to intake, build, or quick, answers it, or files it back to the
+  workflow. Usher, as a read-only judge on a small model, then sends it unchanged to intake, build, or quick, answers it, or files it back to the
   backlog. She only asks you when she can't tell.
 - **intake** turns an idea into an intent, with Iris asking you about anything it leaves open. You approve the intent and its route
   together at `next`: take both with `nemia approve <run> next`; change the intent with `nemia retry <run> intake --message "<what to change>"`;
@@ -227,7 +228,7 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
-- **Know what the read-only agents are held by.** Iris, Seldon, and Agora read your repository and change nothing, because
+- **Know what the read-only agents are held by.** Iris, Seldon, Agora, and Usher read your repository and change nothing, because
   their instructions say so. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
   each call. So they run your checks as they need them, with no list to keep. To hold one of
   them harder, deny what you want on its step.

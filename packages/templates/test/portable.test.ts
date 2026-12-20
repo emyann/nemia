@@ -264,6 +264,6 @@ test('REFUSED: an agent that names a skill not its role’s, or an MCP server', 
 
 test("each agent of sdlc names only its role's skills, and no MCP server", () => {
   const files = sdlc();
-  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 4, 'the four agents are read');
+  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 5, 'the five agents are read');
   assert.deepEqual(foreign(files), []);
 });

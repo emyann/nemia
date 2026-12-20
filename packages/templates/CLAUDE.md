@@ -18,7 +18,7 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   GitHub's merge) and `machine.deny.yaml` (what nemia does on this machine without its api, the session's token and the person's
   credentials). A group marked *Until isolation* stands in for a sandbox and is
   removed when sessions run in one; `machine.deny.yaml` goes whole. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
-  instructions, as the read-only agents' (Iris, Seldon, Agora) say they change nothing. `test/fences.test.ts` proves on the rendered fences what
+  instructions, as the read-only agents' (Iris, Seldon, Agora, Usher) say they change nothing. `test/fences.test.ts` proves on the rendered fences what
   each refuses, and that ordinary work runs. A line holding a `${{ settings.… }}` stays on the agent: a shared file's lines are not
   rendered with the settings.
 - **Two copies kept on purpose.** The `github` setting chooses the passage of each note that differs by it (`${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line) and the check lines: a note is read by an agent whole, and one note per way of landing would copy everything the two share. And every

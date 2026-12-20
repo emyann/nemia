@@ -23,3 +23,6 @@ spec:
         - { path: fences/every-agent.deny.yaml }
         - { path: fences/machine.deny.yaml }
         - Read(${{ settings.storeRoot }}/credential)
+        - Edit(${{ settings.storeRoot }}/factories/**)
+        - Edit(${{ settings.storeRoot }}/workflows/**)
+        - Edit(${{ settings.storeRoot }}/inbox/**)

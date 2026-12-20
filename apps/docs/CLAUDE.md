@@ -19,7 +19,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   scroll, a press; `src/landing/hue.ts`, `page.ts`). Nothing is hidden in the stylesheet for a script to show, but the title, which shows
   itself after 2.5 seconds if no script does.
 - The team's names are read from the template at build (`src/landing/team.ts`), by role.
-- The workflow it shows (`FILES`) is one Nemia loads: after changing it, load it with the orchestrator's `loadWorkflows`.
+- The workflow it shows (`FILES`) is one Nemia loads, held by `tools/guards/test/home-page-workflow.test.ts`.
 - `public/share.png` is the picture a link to the site is shared with: the first screen at 1200 by 630, taken by hand after it changes.
 
 ## Pages and diagrams

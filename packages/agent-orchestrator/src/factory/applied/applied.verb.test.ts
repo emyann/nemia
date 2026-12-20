@@ -412,6 +412,21 @@ describe('the controller names the template a base holds, even where the base is
     const status = await reconciled(templated('drift'));
     assert.deepEqual([status.conditions[0].reason, status.template], ['VersionDrift', 'team']);
   });
+  test('the template moved to a version without a setting the factory holds (VersionDrift): an upgrade, not a template to mend', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    await apply('setting-gone', dir, repo, '--set', 'budget=7', '--set', 'model=sonnet');
+    await reconciled(templated('setting-gone'));
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.version = '0.2.0';
+      delete spec.settings.model;
+    });
+    edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
+      delete spec.claude.model;
+    });
+    const { conditions } = await reconciled(templated('setting-gone'));
+    assert.deepEqual([conditions[0].status, conditions[0].reason], ['False', 'VersionDrift']);
+  });
   test("the settings in the factory's file changed with the template's files under its version (ParamsChanged): named", async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();

@@ -226,6 +226,22 @@ describe('a template assembled with add-ons is a template: each step in its plac
     const carrying = tree('maker', { 'nemia.yaml': manifest('maker', ''), 'agents/maker/agent.yaml': agent('maker') });
     assertRefused(assemble(carrying), 'maker', 'agents/maker is there already, from the template');
   });
+  test('a block two add-ons list goes in once, each filling its steps, and is refused where its files differ or its step has two agents', () => {
+    const listing = (name: string, page = 'Reports.', hired = 'writer') =>
+      tree(name, {
+        'nemia.yaml': manifest(name, `  blocks:\n    workflows: [report]\n    agents: [writer]\n  hires:\n    report/write: ${hired}\n`),
+        'workflows/report/WORKFLOW.md': `---\ndescription: ${page}\n---\nThe page.\n`,
+        'workflows/report/write.md': '---\nkind: step\nplace: folder\n---\nWrite.\n',
+        'agents/writer/agent.yaml': agent('writer'),
+        'agents/writer/instructions.md': 'You write.\n',
+      });
+    const made = assemble(listing('one'), listing('two'));
+    assert.deepEqual(made.problems, []);
+    assert.equal(made.files.filter((file) => file.path === 'agents/writer/agent.yaml').length, 1);
+    assert.match(textOf(made, 'nemia.yaml'), /report\/write: writer/);
+    assertRefused(assemble(listing('one'), listing('two', 'Other.')), 'two', 'workflows/report is there from one with other files');
+    assertRefused(assemble(listing('one'), listing('two', 'Reports.', 'maker')), 'two', 'report/write has writer hired into it');
+  });
   test('a template or a Nemia of another version is refused', () => {
     const needing = (needs: string) => assemble(tree('a', { 'nemia.yaml': manifest('a', '', needs) }));
     assertRefused(needing('    template: { name: team, version: ">=3" }\n'), 'a', "needs team >=3, and this factory's is 2.1.0");
@@ -257,6 +273,11 @@ describe('an add-on is checked by itself: its files, its version, what it needs 
     );
     refused({ ...whole, 'nemia.yaml': (whole['nemia.yaml'] ?? '').replace('version: 1.0.0', 'version: "1"') }, 'is not x.y.z');
     refused({ ...whole, 'nemia.yaml': (whole['nemia.yaml'] ?? '').replace('">=2 <3"', '"~2"') }, 'no range of versions');
+    const listed = (names: string) => ({ ...whole, 'nemia.yaml': `${whole['nemia.yaml'] ?? ''}  blocks:\n    agents: ${names}\n` });
+    assert.deepEqual(problemsOf(listed('[a]')), []);
+    refused(listed('[b]'), 'agents/b is not beside the add-ons/ folder');
+    refused(listed('[a, a]'), 'listed twice');
+    refused(listed('[../a]'), 'is no name of a block');
     refused({ ...whole, 'nemia.yaml': manifest('a', '  remove: [dev/review]\n') }, 'spec.remove is no key of spec');
   });
   test("a step's file that says where it goes is refused, since its manifest does", () => {

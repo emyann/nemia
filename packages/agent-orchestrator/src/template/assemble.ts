@@ -9,7 +9,7 @@ import { withValuesAt } from '../frontmatter/frontmatter.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { expressionsIn } from '../setting/setting.ts';
 import { FRONTMATTER } from '../step/step.ts';
-import { addOnsOwnFiles, addOnSpec, stepFileOf, stepSchemaOf, type AddOnSpec, type Insert } from './add-on.ts';
+import { addOnsOwnFiles, addOnSpec, blocksListed, stepFileOf, stepSchemaOf, type AddOnSpec, type Insert } from './add-on.ts';
 import { extended, schemaIn } from './extend.ts';
 import { insertedInto, insertRefusal, settled, type Node, type Where } from './insert.ts';
 import { isMap, type ReadFolder, type TemplateSetting } from './layout.ts';
@@ -24,12 +24,15 @@ export type AddOnRefusal = { addOn: string; at: ReadonlyArray<string | number>; 
 
 /**
  * The tree being assembled: each file by its path, the workflows as their order reads them, who brought each step, the
- * last step put after each place, the settings the add-ons declared, and the refusals.
+ * add-ons that list each block (`spec.blocks`), the agent an add-on hired into each step, the last step put after each place, the settings
+ * the add-ons declared, and the refusals.
  */
 type Draft = {
   files: Map<string, TreeFile>;
   workflows: Map<string, readonly Node[]>;
   brought: Map<string, string>;
+  shared: Map<string, Set<string>>;
+  hired: Map<string, string>;
   last: Map<string, string>;
   declared: Set<string>;
   refusals: AddOnRefusal[];
@@ -91,13 +94,44 @@ function needRefusals(addOn: string, spec: AddOnSpec, template: Package, nemia: 
   return refusals;
 }
 
-/** Puts the add-on's own files in the tree, refusing a file, or a folder of one, that is there already. */
+/** Whether the files of `block` in `addOn` are the tree's, file for file. */
+function sameBlock(draft: Draft, addOn: Package, block: string) {
+  const within = (path: string) => path.startsWith(`${block}/`);
+  const own = addOn.files.filter((file) => within(file.path));
+  const there = [...draft.files.keys()].filter(within);
+  return own.length === there.length && own.every((file) => textOf(draft.files.get(file.path)) === textOf(file));
+}
+
+/**
+ * The blocks `addOn` lists that another add-on listing them brought: each the same one, files and all, and left as it is, or refused, since
+ * a factory has one version of a block.
+ */
+function blocksShared(draft: Draft, addOn: Package) {
+  const name = addOn.folder.name;
+  const shared = new Set<string>();
+  for (const block of blocksListed(addOn.folder.documents.get('nemia.yaml'))) {
+    const before = draft.shared.get(block);
+    draft.shared.set(block, new Set([...(before ?? []), name]));
+    if (before === undefined) continue;
+    shared.add(block);
+    if (sameBlock(draft, addOn, block)) continue;
+    draft.refusals.push({
+      addOn: name,
+      at: ['spec', 'blocks'],
+      message: `${block} is there from ${[...before].join(', ')} with other files, and a factory has one version of a block: move both add-ons to versions that list the same one.`,
+    });
+  }
+  return shared;
+}
+
+/** Puts the add-on's own files in the tree, refusing a file, or a folder of one, that is there already, but for a block both list. */
 function carry(draft: Draft, addOn: Package) {
   const own = addOnsOwnFiles(addOn.folder);
+  const shared = blocksShared(draft, addOn);
   for (const file of addOn.files) {
-    if (own.has(file.path)) continue;
     const [holder, name] = file.path.split('/');
     const block = holder === 'carried' ? file.path : `${holder}/${name}`;
+    if (own.has(file.path) || shared.has(block)) continue;
     const before =
       draft.brought.get(block) ??
       ([...draft.files.keys()].some((p) => p === block || p.startsWith(`${block}/`)) ? 'the template' : undefined);
@@ -238,9 +272,16 @@ function manifested(draft: Draft, addOn: Package, spec: AddOnSpec, declared: Rea
   for (const [key, agent] of Object.entries(spec.hires ?? {})) {
     const at = ['spec', 'hires', key];
     const [workflow = ''] = key.split('/');
-    if (draft.brought.get(key) !== name && draft.brought.get(`workflows/${workflow}`) !== name)
+    const brings = `workflows/${workflow}`;
+    const before = draft.hired.get(key);
+    if (before !== undefined && before !== agent)
+      draft.refusals.push({ addOn: name, at, message: `${key} has ${before} hired into it by another add-on: a step has one agent.` });
+    else if (draft.brought.get(key) !== name && draft.brought.get(brings) !== name && !draft.shared.get(brings)?.has(name))
       draft.refusals.push({ addOn: name, at, message: `${key} is not a step it brings, and an add-on hires only into its own.` });
-    else set.push([at, agent]);
+    else {
+      draft.hired.set(key, agent);
+      set.push([at, agent]);
+    }
   }
   if (set.length) write(draft, 'nemia.yaml', withValuesAt(textOf(draft.files.get('nemia.yaml')) ?? '', set));
 }
@@ -270,6 +311,8 @@ export function assembled(template: Package, addOns: readonly Package[], nemia: 
     files: new Map(template.files.map((file) => [file.path, file])),
     workflows: workflowsIn(template),
     brought: new Map(),
+    shared: new Map(),
+    hired: new Map(),
     last: new Map(),
     declared: new Set(),
     refusals: [],

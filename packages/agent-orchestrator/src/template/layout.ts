@@ -358,6 +358,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
         fields: { nemia: 'string', template: { fields: { name: 'string', version: 'string' }, required: ['name'] } },
       },
       settings: SETTINGS,
+      blocks: { fields: { workflows: 'strings', agents: 'strings', skills: 'strings' } },
       hires: { fields: {}, rest: 'string' },
       insert: {
         list: {

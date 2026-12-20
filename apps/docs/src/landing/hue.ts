@@ -56,7 +56,8 @@ export const lightMarks = (hero: HTMLElement) => {
 };
 
 /**
- * Lights a group's cards under the pointer, and the edges of the ones near it; with no pointer that hovers, each as it is read.
+ * Lights a group's cards under the pointer, and the edges of the ones near it; with no pointer that hovers, each as it is read. The pointer
+ * is followed over the whole page, so an edge is as bright as the pointer is near, on its way out of the group too, and none stays lit.
  * @param group What holds the cards.
  */
 export const lightCards = (group: HTMLElement) => {
@@ -72,21 +73,30 @@ export const lightCards = (group: HTMLElement) => {
     );
     return;
   }
+  const here = springValue<number>(0, TRAIL);
+  const pointer = { x: 0, y: 0 };
+  const draw = () => {
+    const boxes = cards.map((card) => card.getBoundingClientRect());
+    for (const [i, card] of cards.entries()) {
+      const box = boxes[i];
+      const x = pointer.x - box.left;
+      card.style.setProperty('--x', `${x}px`);
+      card.style.setProperty('--y', `${pointer.y - box.top}px`);
+      card.style.setProperty('--shift', `${(x / box.width - 0.5) * 24}`);
+      card.style.setProperty('--lit', `${here.get() * Math.max(0, 1 - distanceTo(box, pointer.x, pointer.y) / REACH)}`);
+    }
+  };
   const light = trailing((x, y) => {
-    for (const card of cards) {
-      const box = card.getBoundingClientRect();
-      card.style.setProperty('--x', `${x - box.left}px`);
-      card.style.setProperty('--y', `${y - box.top}px`);
-      card.style.setProperty('--shift', `${((x - box.left) / box.width - 0.5) * 24}`);
-      card.style.setProperty('--lit', `${Math.max(0, 1 - distanceTo(box, x, y) / REACH)}`);
-    }
+    pointer.x = x;
+    pointer.y = y;
+    draw();
   });
-  group.addEventListener('pointerenter', (event) => light.jump(event.clientX, event.clientY));
-  group.addEventListener('pointermove', (event) => light.follow(event.clientX, event.clientY));
-  group.addEventListener('pointerleave', () => {
-    for (const card of cards) {
-      const lit = Number(card.style.getPropertyValue('--lit'));
-      animate(lit, 0, { duration: 0.4, onUpdate: (now) => card.style.setProperty('--lit', `${now}`) });
-    }
+  here.on('change', draw);
+  addEventListener('scroll', draw, { passive: true });
+  addEventListener('pointermove', (event) => {
+    if (here.get() === 0) light.jump(event.clientX, event.clientY);
+    light.follow(event.clientX, event.clientY);
+    here.set(1);
   });
+  document.documentElement.addEventListener('pointerleave', () => here.set(0));
 };

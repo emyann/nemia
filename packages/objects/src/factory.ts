@@ -81,6 +81,13 @@ const AddOnMove = Schema.Struct({
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
 });
 
+/** Whether the factory was made from no template and takes its first add-ons: present, and true, only then. */
+const FirstAddOns = Schema.optionalKey(
+  Schema.Literal(true).annotate({
+    description: 'True where the factory was made from no template and takes its first add-ons, keeping what it had; absent otherwise.',
+  }),
+);
+
 /** The add-ons an upgrade attaches, detaches or moves, absent where it changes none. */
 const AddOnMoves = Schema.optionalKey(
   Schema.Array(AddOnMove).annotate({ description: 'The add-ons it attaches, detaches or moves; absent where it changes none.' }),
@@ -632,6 +639,7 @@ export const FactoryUpgradePlan = Schema.Struct({
     }).annotate({ description: 'The switch onto a template of another name; absent where the template stays.' }),
   ),
   addOns: AddOnMoves,
+  first: FirstAddOns,
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 
@@ -732,6 +740,7 @@ export const FactoryUpgraded = Schema.Struct({
   dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
   conflicts: describedNumber('How many conflicts wait for a choice.'),
   addOns: AddOnMoves,
+  first: FirstAddOns,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
 

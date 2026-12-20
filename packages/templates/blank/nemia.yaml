@@ -1,0 +1,8 @@
+apiVersion: nemia.dev/v1alpha1
+kind: FactoryTemplate
+metadata:
+  name: blank
+  description: "An empty factory: no workflow, agent or rule of its own. Add workflows and add-ons to it one at a time."
+spec:
+  version: 1.0.0
+  hires: {}

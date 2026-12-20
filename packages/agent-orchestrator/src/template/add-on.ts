@@ -1,5 +1,5 @@
 /**
- * An add-on: a package that extends a factory made from a template, a folder in the template's own layout whose `nemia.yaml` is of kind
+ * An add-on: a package that extends a factory, a folder in the template's own layout whose `nemia.yaml` is of kind
  * `AddOn`. It holds whole building blocks (workflows, agents, skills, programs, access, carried files), each step it inserts as
  * `steps/<node>.md`, and says in its manifest where each goes (`spec.insert`) and what it adds to steps the template has
  * (`spec.extend`). What an add-on breaks by itself (`checkAddOn`); what it breaks with a template is told once it is assembled with one

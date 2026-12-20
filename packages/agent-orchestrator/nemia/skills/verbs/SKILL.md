@@ -595,7 +595,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                with --to the version applied and --set, a change of its settings
                                alone, filed with the --plan --dry-run printed for it; --add-on
                                attaches an add-on, or moves it to the version read, and --detach
-                               takes one off, held to a --plan too, with no --to needed; --dry-run
+                               takes one off, held to a --plan too, with no --to needed; a factory
+                               made from no template takes add-ons the same way; --dry-run
                                previews the merge, each conflict with its sides, and writes nothing
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_upgrade

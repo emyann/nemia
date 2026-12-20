@@ -36,6 +36,27 @@ test('a folder there and empty is written into, and a write leaves nothing stage
   assert.equal(fs.statSync(path.join(root, 'shop', 'workflows', 'dev', 'run.sh')).mode & 0o777, 0o755);
 });
 
+test('an add-on is read with the blocks it lists from beside its add-ons folder, which its digest holds, and with none where it is kept elsewhere', () => {
+  const { root, door } = place();
+  const repository = path.join(root, 'shared');
+  const lay = (at: string, text: string) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, text);
+  };
+  const addOn = path.join(repository, 'add-ons', 'reports');
+  lay(path.join(addOn, 'nemia.yaml'), 'kind: AddOn\nspec:\n  version: 1.0.0\n  blocks:\n    agents: [writer, missing]\n');
+  const read = () => done(door.templates.read(TemplateSource.read(addOn)));
+  lay(path.join(repository, 'agents', 'writer', 'agent.yaml'), 'one');
+  lay(path.join(repository, 'agents', 'other', 'agent.yaml'), 'not listed');
+  const before = read();
+  assert.deepEqual(before.files.map((file) => file.path).sort(), ['agents/writer/agent.yaml', 'nemia.yaml']);
+  lay(path.join(repository, 'agents', 'writer', 'agent.yaml'), 'two');
+  assert.notEqual(read().digest, before.digest);
+  const elsewhere = path.join(repository, 'mine', 'reports');
+  fs.cpSync(addOn, elsewhere, { recursive: true });
+  assert.equal(done(door.templates.read(TemplateSource.read(elsewhere))).files.length, 1);
+});
+
 /** The refusal an effect fails with, as its tag, exit and details. */
 const refusedBy = (effect: Effect.Effect<unknown, { readonly _tag: string; readonly exitCode?: number; readonly details?: unknown }>) => {
   const result = Effect.runSync(Effect.result(effect));

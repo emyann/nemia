@@ -22,6 +22,8 @@ import { AlreadyExists, Invalid, NotFound, type Refusal } from '../../refusal/re
 import { ARCHIVE_LIMIT, contentDigest, packArchive, pathRefusals, unpackArchive, type TreeFile } from '../../archive/archive.ts';
 import { TemplateSource, TemplateTreeWrite } from './templates.model.ts';
 import { templateNameRefusal, type Problem } from './templates.ts';
+import { frontmatterValues } from '../../frontmatter/frontmatter.ts';
+import { blocksListed } from '../index.ts';
 
 /** A template's tree as read: its name (its folder's, or an archive's top folder), its files, what stops one being read, its digest. */
 export type TemplateTree = { name: string; files: TreeFile[]; problems: Problem[]; digest: string | undefined };
@@ -165,12 +167,47 @@ export function walkFolder(dir: string, problems: Problem[], under = '') {
   );
 }
 
-/** The tree of the folder `dir`: each file's path, permission bits and bytes, as `walk` finds them. */
-function readTree(dir: string, problems: Problem[]) {
-  return walkFolder(dir, problems).map((file) => {
+/** The tree of the folder `dir`, or of `under` in it: each file's path, permission bits and bytes, as `walk` finds them. */
+function readTree(dir: string, problems: Problem[], under = '') {
+  return walkFolder(dir, problems, under).map((file) => {
     const at = path.join(dir, file);
     return { path: file, mode: fs.statSync(at).mode & 0o777, bytes: fs.readFileSync(at) };
   }) satisfies TreeFile[];
+}
+
+/** Whether `at` is a folder, and no link to one. */
+const isFolder = (at: string) => fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() === true;
+
+/**
+ * The folder whose blocks the add-on at `dir` may list: the one that holds the `add-ons/` folder the add-on is in; undefined for an add-on
+ * kept anywhere else.
+ */
+const sharedWith = (dir: string) => {
+  const holder = path.dirname(path.resolve(dir));
+  return path.basename(holder) === 'add-ons' ? path.dirname(holder) : undefined;
+};
+
+/** The manifest among `files`, as YAML's values; undefined where there is none or it does not read, which the check refuses at its line. */
+function manifestIn(files: readonly TreeFile[]) {
+  const manifest = files.find((file) => file.path === 'nemia.yaml');
+  if (manifest === undefined) return undefined;
+  try {
+    return frontmatterValues(Buffer.from(manifest.bytes).toString('utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The files of the blocks the add-on at `dir` lists (`spec.blocks`), read from beside its `add-ons/` folder as if they were its own, so its
+ * digest, its archive and whatever assembles it hold them. A block its own folder has is not read again, and one found nowhere is the
+ * check's to refuse.
+ */
+function blocksAround(dir: string, files: readonly TreeFile[], problems: Problem[]) {
+  const wanted = blocksListed(manifestIn(files)).filter((block) => !files.some((file) => file.path.startsWith(`${block}/`)));
+  const around = wanted.length ? sharedWith(dir) : undefined;
+  if (around === undefined) return [];
+  return [...new Set(wanted)].filter((block) => isFolder(path.join(around, block))).flatMap((block) => readTree(around, problems, block));
 }
 
 /** What is at `at`: a folder that holds files, an empty one, something else, or nothing. */
@@ -205,7 +242,8 @@ export function templateFiles() {
         if (!stat?.isDirectory()) throw noTemplateAt(source);
         const name = path.basename(source);
         const problems: Problem[] = [];
-        const files = readTree(source, problems);
+        const own = readTree(source, problems);
+        const files = [...own, ...blocksAround(source, own, problems)];
         const long = pathRefusals(name, files);
         problems.push(...long);
         return { name, files, problems, digest: long.length ? undefined : contentDigest(name, files) };

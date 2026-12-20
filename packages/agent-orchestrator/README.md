@@ -2468,6 +2468,12 @@ spec:
 - **`needs`** are the versions it works with, comparisons apart by spaces; `settings` are declared beside the template's, under names of
   their own; `hires` fill the steps it brings, and no other.
 
+- **`blocks`** lists workflows, agents and skills by name (`blocks: { workflows: [triage], agents: [writer] }`) that are kept once, in the
+  `workflows/`, `agents/` and `skills/` beside the `add-ons/` folder the add-on is in, so two add-ons share one without a copy each. The
+  add-on is read with them (`blocksAround`, `src/template/door/templates.store.ts`). Its digest and its archive hold them, so a listed block that changes needs a new version of every add-on that lists it. A
+  factory has one version of a block: two add-ons that list it with other files do not go in together, and removing one leaves the block
+  while the other lists it.
+
 Assembled (`assembledTree`, `src/template/template.store.ts`) the template and its add-ons are one template's tree, checked as any
 template's. What has no place there, or is there already, is refused in the add-on's name and nothing is assembled. `nemia template lint
 <add-on>` checks an add-on by itself, and `--template <template>` in that template. The check loads every workflow as a start does, each

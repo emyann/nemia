@@ -38,11 +38,49 @@ export type Extend = {
   deny?: readonly string[];
 };
 
+/** The blocks an add-on lists by name, each kept once beside the `add-ons/` folder it is in. */
+type BlocksListed = { workflows?: readonly string[]; agents?: readonly string[]; skills?: readonly string[] };
+
+/** A block's name, as its folder is called. */
+const BLOCK_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * The folder of each block the manifest `manifest` lists under `spec.blocks` (`agents/writer`), in its order, a name no folder may have
+ * left out; none for a package that is no add-on or lists none.
+ * @param manifest The package's `nemia.yaml`, parsed.
+ */
+export function blocksListed(manifest: unknown) {
+  if (!isMap(manifest) || manifest.kind !== 'AddOn' || !isMap(manifest.spec) || !isMap(manifest.spec.blocks)) return [];
+  const { blocks } = manifest.spec;
+  return ['workflows', 'agents', 'skills'].flatMap((holder) => {
+    const names: unknown = blocks[holder];
+    return Array.isArray(names) ? names.filter((name) => BLOCK_NAME.test(String(name))).map((name) => `${holder}/${String(name)}`) : [];
+  });
+}
+
+/** What `spec.blocks` breaks: a name no folder may have, one listed twice, and a block the add-on was not read with. */
+function blockRefusals(folder: ReadFolder, spec: AddOnSpec) {
+  const blocks = isMap(spec.blocks) ? (spec.blocks as Record<string, readonly string[]>) : {};
+  return Object.entries(blocks).flatMap(([holder, names]) =>
+    names.flatMap((name, i) => {
+      const at = ['spec', 'blocks', holder, i];
+      const refused = (message: string) => [{ file: 'nemia.yaml', at, message }];
+      if (!BLOCK_NAME.test(name)) return refused(`${JSON.stringify(name)} is no name of a block: lowercase words joined by dashes.`);
+      if (names.indexOf(name) < i) return refused(`${name} is listed twice under ${holder}: keep one.`);
+      if (folder.files.some((file) => file.startsWith(`${holder}/${name}/`))) return [];
+      return refused(
+        `${holder}/${name} is not beside the add-ons/ folder the add-on is in: write it there, or take the name off the list.`,
+      );
+    }),
+  ) satisfies Refusal[];
+}
+
 /** An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, and where it goes. */
 export type AddOnSpec = {
   version: string;
   needs?: { nemia?: string; template?: { name: string; version?: string } };
   settings?: Readonly<Record<string, TemplateSetting>>;
+  blocks?: BlocksListed;
   hires?: Readonly<Record<string, string>>;
   insert?: readonly Insert[];
   extend?: Readonly<Record<string, Extend>>;
@@ -215,6 +253,7 @@ export function checkAddOn(folder: ReadFolder, text: (file: string) => string) {
     ...files,
     ...version,
     ...needsRefusals(spec),
+    ...blockRefusals(folder, spec),
     ...stepRefusals(folder, text),
     ...insertRefusals(folder, spec),
     ...extendRefusals(folder, spec),

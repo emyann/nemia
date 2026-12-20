@@ -79,7 +79,7 @@ test('REFUSED: a version bumped and not recorded', () => {
 });
 
 test('each template of the workspace is at the version and the digest released.json records', () => {
-  assert.deepEqual(templatesIn(TEMPLATES), ['sdlc'], 'the workspace ships sdlc');
+  assert.deepEqual(templatesIn(TEMPLATES), ['add-ons/approve-candidates', 'add-ons/security-review', 'sdlc'], 'what the workspace ships');
   assert.deepEqual(
     apart(TEMPLATES).map(({ message }) => message),
     [],

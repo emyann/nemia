@@ -82,8 +82,9 @@ function world() {
 /** The record of the workspace `ws` as its file holds it. */
 const record = (ws: string) => JSON.parse(fs.readFileSync(path.join(ws, RELEASED), 'utf8')) as Records;
 
-/** sdlc's `spec.version` in the workspace `ws`. */
-const versionOf = (ws: string) => /^ {2}version: (\S+)$/m.exec(fs.readFileSync(path.join(ws, 'sdlc', 'nemia.yaml'), 'utf8'))![1];
+/** The `spec.version` of `name`, sdlc unless given, in the workspace `ws`. */
+const versionOf = (ws: string, name = 'sdlc') =>
+  /^ {2}version: (\S+)$/m.exec(fs.readFileSync(path.join(ws, name, 'nemia.yaml'), 'utf8'))![1];
 
 /** `text` with a line appended: a change of a template's content. */
 const appended = (line: string) => (text: string) => `${text}${line}\n`;
@@ -134,7 +135,7 @@ const unmerged = (root: string) => ok(root, 'diff', '--name-only', '--diff-filte
 
 /** Each template of the workspace `ws` whose version or digest is not the one its record holds: none where the record is sound. */
 const apart = (ws: string) =>
-  templatesIn(ws).filter((t) => record(ws)[t]?.version !== versionOf(ws) || record(ws)[t]?.digest !== digestOf(ws, t, modesOf(ws)));
+  templatesIn(ws).filter((t) => record(ws)[t]?.version !== versionOf(ws, t) || record(ws)[t]?.digest !== digestOf(ws, t, modesOf(ws)));
 
 test('two siblings that bumped the same minor both land: the second takes the minor above the first', () => {
   const at = world();

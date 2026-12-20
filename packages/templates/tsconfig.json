@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["test", "sdlc/**/*.ts", "released.ts", "contracts"]
+  "include": ["test", "sdlc/**/*.ts", "add-ons/**/*.ts", "released.ts", "contracts"]
 }

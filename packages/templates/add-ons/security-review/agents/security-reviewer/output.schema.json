@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "risks": {
+      "type": "array",
+      "description": "Each risk the change opens or makes worse, with a way to use it. Empty when there is none.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string", "description": "The file, by path from the workspace root." },
+          "line": { "type": ["integer", "null"], "description": "The line it is about; null when it is about something absent, such as a check nobody wrote." },
+          "severity": {
+            "type": "string",
+            "enum": ["high", "medium", "low"],
+            "description": "What using it gives: `high`, another person's data, code run, or a permission nobody granted; `medium`, part of that, or that with a condition rarely met; `low`, anything less."
+          },
+          "what": { "type": "string", "description": "How it is used: who, by what input, to what result." },
+          "fix": { "type": "string", "description": "The smallest change that closes it." }
+        },
+        "required": ["file", "line", "severity", "what", "fix"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["risks"],
+  "additionalProperties": false
+}

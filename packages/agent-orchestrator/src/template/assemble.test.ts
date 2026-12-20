@@ -35,14 +35,14 @@ const agent = (name: string, more = '') =>
 const team = () =>
   tree('team', {
     'nemia.yaml':
-      'apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: team\nspec:\n  version: 2.1.0\n  # who works where\n  hires:\n    dev/design: maker\n    dev/implement: maker\n    dev/review: judge\n',
+      'apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: team\nspec:\n  version: 2.1.0\n  # who works where\n  hires:\n    dev/design: maker\n    dev/implement: maker\n    dev/review: judge\n    dev/land: maker\n',
     'workflows/dev/WORKFLOW.md': '---\ndescription: Builds a change.\n---\nThe page.\n',
-    'workflows/dev/design.md': '---\nproduces: spec\nplace: folder\noutput: design.schema.json\n---\nDesign it.\n',
+    'workflows/dev/design.md': '---\nkind: step\nproduces: spec\nplace: folder\noutput: design.schema.json\n---\nDesign it.\n',
     'workflows/dev/design.schema.json': schema('spec'),
     'workflows/dev/implement.md':
-      '---\nconsumes: spec\nproduces: change\nplace: folder\noutput: implement.schema.json\ncheck: npm test\n---\nBuild it.\n',
+      '---\nkind: step\nconsumes: spec\nproduces: change\nplace: folder\noutput: implement.schema.json\ncheck: npm test\n---\nBuild it.\n',
     'workflows/dev/implement.schema.json': schema('change'),
-    'workflows/dev/review.md': '---\n# reads both\nconsumes: [spec, change]\nplace: folder\nloop: implement\n---\nReview it.\n',
+    'workflows/dev/review.md': '---\n# reads both\nkind: step\nconsumes: [spec, change]\nplace: folder\nloop: implement\n---\nReview it.\n',
     'workflows/dev/land.md': '---\nkind: command\nafter: review\nplace: folder\nrun: ./land\n---\n',
     'agents/maker/agent.yaml': agent('maker'),
     'agents/maker/instructions.md': 'You build.\n',
@@ -61,7 +61,7 @@ const manifest = (name: string, spec: string, needs = '    template:\n      name
   `apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: ${name}\n  description: Adds.\nspec:\n  version: 1.0.0\n  needs:\n${needs}${spec}`;
 
 /** An add-on that inserts a step `node` of its own agent in dev, at `where`. */
-const inserting = (name: string, node: string, where: string, step = `---\nplace: folder\n---\nWork.\n`) =>
+const inserting = (name: string, node: string, where: string, step = `---\nkind: step\nplace: folder\n---\nWork.\n`) =>
   tree(name, {
     'nemia.yaml': manifest(
       name,
@@ -115,7 +115,9 @@ describe('a template assembled with add-ons is a template: each step in its plac
     const made = assemble(inserting('audit', 'security', 'before: review'));
     assert.deepEqual(made.problems, []);
     assert.deepEqual([afterOf(made, 'security'), afterOf(made, 'review')], [['implement'], ['security']]);
-    const reads = assemble(inserting('audit', 'security', 'before: review', '---\nconsumes: change\nplace: folder\n---\nWork.\n'));
+    const reads = assemble(
+      inserting('audit', 'security', 'before: review', '---\nkind: step\nconsumes: change\nplace: folder\n---\nWork.\n'),
+    );
     assert.deepEqual(afterOf(reads, 'security'), [], 'the producer of what it consumes is its wait already');
   });
   test('two add-ons at one place run in the order the factory lists them, after a step and before one', () => {
@@ -138,7 +140,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
       'audit',
       'security',
       'before: review',
-      '---\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\n---\nWork.\n',
+      '---\nkind: step\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\n---\nWork.\n',
     );
     const text = textOf(audit as never, 'nemia.yaml');
     const files = audit.files.filter((f) => f.path !== 'nemia.yaml');
@@ -258,12 +260,12 @@ describe('an add-on is checked by itself: its files, its version, what it needs 
     refused({ ...whole, 'nemia.yaml': manifest('a', '  remove: [dev/review]\n') }, 'spec.remove is no key of spec');
   });
   test("a step's file that says where it goes is refused, since its manifest does", () => {
-    const step = inserting('a', 'x', 'after: review', '---\nafter: design\nplace: folder\n---\nWork.\n');
+    const step = inserting('a', 'x', 'after: review', '---\nkind: step\nafter: design\nplace: folder\n---\nWork.\n');
     assert.ok(checkedTree(step, packageSkillNames()).problems.some((p) => p.file === 'steps/x.md' && p.message.includes('after')));
   });
 });
 
-test("the lint's `--template` checks an add-on in that template, and refuses a place that is not there at its line", async () => {
+test("the lint's `--template` checks an add-on in that template, and refuses a place that is not there at its line, and a workflow that would not start", async () => {
   const at = scratch('add-on-lint-');
   const laid = (one: ReturnType<typeof tree>) => {
     for (const { path: file, bytes } of one.files) {
@@ -278,6 +280,13 @@ test("the lint's `--template` checks an add-on in that template, and refuses a p
   await typed(['template', 'lint', placed, '--template', into]);
   await typed(['template', 'lint', lost]);
   await assert.rejects(typed(['template', 'lint', lost, '--template', into]), refusedAbout('Invalid', { kind: 'Template', name: 'lost' }));
+  const unread = laid(inserting('unread', 'list', 'after: review', '---\nkind: step\nproduces: names\nplace: folder\n---\nList them.\n'));
+  fs.writeFileSync(path.join(unread, 'agents/unread/output.schema.json'), schema('names'));
+  await typed(['template', 'lint', unread]);
+  await assert.rejects(
+    typed(['template', 'lint', unread, '--template', into]),
+    refusedAbout('Invalid', { kind: 'Template', name: 'unread' }),
+  );
   const [problem] = assemble(inserting('lost', 'x', 'after: reviw')).problems;
   assert.deepEqual([problem?.file, problem?.line], ['lost/nemia.yaml', 15]);
 });

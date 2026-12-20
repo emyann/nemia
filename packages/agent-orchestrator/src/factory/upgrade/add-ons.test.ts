@@ -85,7 +85,7 @@ function audit() {
         extend: { 'dev/review': { instructions: 'Name what the audit must read.' } },
       },
     }),
-    'steps/audit.md': '---\nbudget: 2\n---\n\nAudit the change.\n',
+    'steps/audit.md': '---\nkind: step\nplace: git\nbudget: 2\n---\n\nAudit the change.\n',
     'agents/auditor/agent.yaml': stringify({
       apiVersion: 'nemia.dev/v1alpha1',
       kind: 'Agent',
@@ -94,7 +94,7 @@ function audit() {
     }),
     'agents/auditor/instructions.md': 'You audit changes.\n',
     'agents/auditor/output.schema.json':
-      '{ "type": "object", "required": ["verdict"], "properties": { "verdict": { "type": "string" } } }\n',
+      '{ "type": "object", "additionalProperties": false, "required": ["verdict"], "properties": { "verdict": { "type": "string" } } }\n',
   };
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });

@@ -1,6 +1,14 @@
 {
+  "add-ons/approve-candidates": {
+    "version": "1.0.0",
+    "digest": "sha256:60eb9f52e15ae681e3cf11c87797fbcfa80d39580c65cfc3bf954f1f8ebea755"
+  },
+  "add-ons/security-review": {
+    "version": "1.0.0",
+    "digest": "sha256:d1c181911f0cad9706a4428a14be6f4c7e27684ae715adf8d87864187579148c"
+  },
   "sdlc": {
-    "version": "16.4.0",
-    "digest": "sha256:ab6a73d977eccc623c1f5d2d8f45dfbd5bc0b5a373e6c09099a44c8a3331f0ea"
+    "version": "17.0.0",
+    "digest": "sha256:cc9b00c538b4151ee8e3b5552bf27143141e3f723f24c55fbe6b61718062b5fd"
   }
 }

@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { filesUnder, SDLC } from './template.ts';
+import { ADD_ONS, filesUnder, SDLC } from './template.ts';
 
 /** This repository's words, which no file of sdlc may say, each with text that says it. */
 const PLANTED: Record<string, string> = {
@@ -113,7 +113,6 @@ const ROLE_SKILLS = [...OWN_SKILLS, 'git', 'grilling'];
 /** What each step's body must hold, by the step's name. */
 const STEP_HOLDS: Record<string, string> = {
   design: 'spec',
-  'approve-candidates': 'approve.ts',
   land: 'waitsFor',
   intake: 'route.schema.json',
   implement: 'pull request',
@@ -165,8 +164,11 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
 /** The name `file` must hold, or none where no rule takes it. */
 const holdOf = (file: string) => HOLDS.find(([pattern]) => pattern.test(file))?.[1](file);
 
+/** Every file of the package `dir`, by its path from it, with its text. */
+const filesOf = (dir: string) => new Map(filesUnder(dir).map((file) => [file, fs.readFileSync(path.join(dir, file), 'utf8')]));
+
 /** Every file of sdlc, by its path from the template, with its text. */
-const sdlc = () => new Map(filesUnder(SDLC).map((file) => [file, fs.readFileSync(path.join(SDLC, file), 'utf8')]));
+const sdlc = () => filesOf(SDLC);
 
 /** Each skill an agent of `files` names that is not a role's, and each MCP server one names: a line each, `<file>: <name>`. */
 const foreign = (files: Map<string, string>) =>
@@ -245,6 +247,12 @@ test("every file of sdlc is read, and holds a name it must, and none says this r
   }
   assert.ok(files.has('skills/implement-a-change/rules.json'), "implement-a-change's rules are read");
   assert.deepEqual(oursIn(files), []);
+});
+
+test("no file of an add-on says this repository's words", () => {
+  const dirs = fs.readdirSync(ADD_ONS).map((name) => path.join(ADD_ONS, name));
+  assert.ok(dirs.length >= 2, 'the add-ons are read');
+  for (const dir of dirs) assert.deepEqual(oursIn(filesOf(dir)), [], path.basename(dir));
 });
 
 test('the parser keeps its generic lines for node:test, tsc and oxlint, which the allowance is for', () => {

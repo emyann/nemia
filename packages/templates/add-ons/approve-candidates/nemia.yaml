@@ -1,0 +1,22 @@
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata:
+  name: approve-candidates
+  description: Puts each file a review approved in place of the one the repository's checks compare against, before the landing.
+spec:
+  version: 1.0.0
+  needs: { template: { name: sdlc, version: ">=17 <18" } }
+  hires: { build/approve-candidates: grace, quick/approve-candidates: grace }
+  settings:
+    approveCommand:
+      type: string
+      description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
+      default: "true"
+      group: Checks
+  insert:
+    - { workflow: [build, quick], node: approve-candidates, after: review }
+  extend:
+    build/implement: { instructions: { path: implement.md } }
+    build/review: { instructions: { path: review.md }, output: { path: approved.schema.json } }
+    quick/implement: { instructions: { path: implement.md } }
+    quick/review: { instructions: { path: review.md }, output: { path: approved.schema.json } }

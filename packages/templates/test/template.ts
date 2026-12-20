@@ -18,6 +18,7 @@ import {
   builtinGitPlace,
   engine,
   FACTORY_ADD,
+  FACTORY_UPGRADE,
   parseArgv,
   PlaceService,
   runWith,
@@ -32,6 +33,9 @@ export const TEMPLATES = path.join(import.meta.dirname, '..');
 
 /** The template this workspace ships. */
 export const SDLC = path.join(TEMPLATES, 'sdlc');
+
+/** The folder of the add-ons this workspace ships, each a folder of it. */
+export const ADD_ONS = path.join(TEMPLATES, 'add-ons');
 
 /**
  * The command `entry`, typed with `words` after its name, on the store `env` names, run on its handler as the api runs it, over the real
@@ -87,8 +91,18 @@ export function copyOf(from: string, edit: Record<string, (text: string) => stri
   return folder;
 }
 
-/** A factory to apply: its name, the template's folder, and its `--set` words, each `<key>=<value>`. */
-export type Applied = { name: string; template: string; sets?: string[] };
+/**
+ * A factory to apply: its name, the template's folder, its `--set` words, each `<key>=<value>`, and the `nemia factory upgrade` words filed
+ * one after the other, each by the plan its dry run answers, once the template is rendered.
+ */
+export type Applied = { name: string; template: string; sets?: string[]; upgrades?: readonly (readonly string[])[] };
+
+/** The digest of the plan the upgrade `words` of `name` previews. */
+const planOf = async (env: NodeJS.ProcessEnv, name: string, words: readonly string[]) => {
+  const plan = await handled(env, FACTORY_UPGRADE, [name, ...words, '--dry-run']);
+  if (!('next' in plan)) throw new Error(`nemia factory upgrade ${name} --dry-run answered no plan`);
+  return (plan.next as { digest: string }).digest;
+};
 
 /**
  * Each of `factories` applied on one scratch store, each over a scratch repository of its own, then rendered by `nemia up`, stopped once
@@ -123,11 +137,20 @@ export async function rendered(factories: readonly Applied[]) {
   let said = '';
   up.stderr.on('data', (chunk: Buffer) => (said += chunk.toString()));
   const exited = new Promise((resolve) => up.once('exit', resolve));
-  try {
-    for (let polls = 0; !settled(); polls++) {
+  const until = async (done: () => boolean) => {
+    for (let polls = 0; !done(); polls++) {
       if (polls > 600 || up.exitCode !== null) throw new Error(`nemia up wrote no status for every factory: ${said}`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+  };
+  try {
+    await until(settled);
+    for (const { name, upgrades = [] } of factories)
+      for (const words of upgrades) {
+        const before = statusOf(name)?.digest;
+        await handled(env, FACTORY_UPGRADE, [name, ...words, '--plan', await planOf(env, name, words)]);
+        await until(() => statusOf(name)?.digest !== before);
+      }
   } finally {
     up.kill('SIGTERM');
     await exited;

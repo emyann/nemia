@@ -24,6 +24,7 @@ import { FactoryName } from '../factory.model.ts';
 import type { Factory, FactoryAddOn, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { assembledAt } from './add-ons.verb.ts';
+import { loadRefusals } from './loads.ts';
 import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
@@ -82,8 +83,8 @@ import { accessKept, accessSwept } from '../../role/applied.store.ts';
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
  * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
- * `<name>/<path>`), and the settings held that it declares none of, dropped (none
- * where nothing was held).
+ * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), and the agent its wiring hires into
+ * each `<workflow>/<step>`.
  */
 export type RenderedAt = {
   name: string;
@@ -93,6 +94,7 @@ export type RenderedAt = {
   entries: Entry[];
   source: Entry[];
   dropped: readonly string[];
+  hires: Readonly<Record<string, string>>;
 };
 
 /**
@@ -110,7 +112,8 @@ export type Unrendered = { problems: string[]; version?: string; name?: string }
  * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
  * problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
  * line, with the template's version where it was read. With `addOns`, the template and they are assembled first (`assembledAt`), and the
- * files hold the lock file that says so. Nothing is written. Refused as `templatePlace` refuses a name, and as the door
+ * files hold the lock file that says so, and a workflow of the result that does not load is a problem too (`loadRefusals`). Nothing is
+ * written. Refused as `templatePlace` refuses a name, and as the door
  * refuses a read.
  */
 export const renderedAt = Effect.fn('renderedAt')(function* (
@@ -124,6 +127,8 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
   const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
   if (!addOns.length) return rendered satisfies RenderedAt | Unrendered;
+  const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
+  if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
   const lock = lockText({ name: rendered.name, source, version: rendered.version, digest: read.digest }, addOns);
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
   return { ...rendered, entries } satisfies RenderedAt | Unrendered;
@@ -177,9 +182,21 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
     bytes: Buffer.from(file.bytes),
     mode: file.mode,
   }));
-  return { name: read.name, version: spec.version, digest, params, entries, source, dropped } satisfies RenderedAt | Unrendered as
+  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, hires: rendered.wiring.hires } satisfies
     | RenderedAt
-    | Unrendered;
+    | Unrendered as RenderedAt | Unrendered;
+}
+
+/**
+ * Why the workflows of the template `read` do not load, each setting at its default, a line each (`loadRefusals`): none where they do, and
+ * none where a setting has no default, since no value is known to fill it with. What `nemia template lint` says past the files alone.
+ * @param read The template opened, which passes its check.
+ */
+export function unloadedWorkflows(read: OpenTemplate) {
+  const { settings, refusals } = resolveSettings(declaredSettings(read.folder, read.text), []);
+  if (refusals.length) return [];
+  const rendered = renderOpened(read, '', setsOf(settings), undefined);
+  return 'problems' in rendered ? rendered.problems : loadRefusals(rendered.entries, rendered.hires, rendered.params);
 }
 
 /** A condition, as Kubernetes words one. */

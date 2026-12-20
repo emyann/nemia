@@ -70,7 +70,7 @@ export const handingRefusal: HandingRefusal = (h) => {
 const SCENARIOS = 4096;
 
 /** A step with its waits worked out. */
-type Ordered = Pick<StepSpec, 'name' | 'after' | 'routes' | 'produces' | 'consumes' | 'forEach' | 'route' | 'workflow'>;
+type Ordered = Pick<StepSpec, 'name' | 'after' | 'routes' | 'produces' | 'consumes' | 'forEach' | 'route' | 'workflow' | 'loop'>;
 
 /**
  * Every way the routes can answer, as the set of nodes each leaves running: a node runs where it waits on nothing, or where its condition
@@ -136,7 +136,8 @@ function upstreams(steps: readonly Ordered[]) {
 
 /**
  * What `gapRefusal` reads of a workflow: each node with its product and each thing it reads, whether a route can reach it without the
- * thing's producer, and whether it reads a field of it.
+ * thing's producer, and whether it reads a field of it. What a looping step produces is read by the step it runs again, which each round
+ * is handed it.
  * @param steps The workflow's steps in its order, with their waits worked out.
  * @param page What the workflow's page takes and hands back.
  */
@@ -150,7 +151,7 @@ export function gapWorkflow(steps: readonly Ordered[], page: PageHanding) {
     nodes: steps.map((s) => ({
       name: s.name,
       produces: s.produces ?? null,
-      unread: s.produces !== undefined && !readThings.has(s.produces) && !page.handsBack.includes(s.produces),
+      unread: s.produces !== undefined && s.loop === undefined && !readThings.has(s.produces) && !page.handsBack.includes(s.produces),
       reads: consumedOf(s).map((thing) => {
         const producer = taken.includes(thing) ? undefined : producerOf(steps, thing);
         return {

@@ -1371,7 +1371,7 @@ handsBack: [merged-change]
 
 A take is a thing a node of the workflow reads by name (`consumes: [intent]`), made by whoever started the run. A required take must be handed;
 an `optional: true` one may be left out, but a node that has the thing before it must hand it all the same. `handsBack:` lists the things a run hands back to
-whoever started it, which its nodes produce, whether or not a node also reads them; a product nobody reads must be listed there. A workflow or card node that starts another workflow hands it what it `consumes:`, and a
+whoever started it, which its nodes produce, whether or not a node also reads them; a product nobody reads must be listed there, but a looping step's, which the step it runs again reads. A workflow or card node that starts another workflow hands it what it `consumes:`, and a
 `forEach:` node hands each item's run the same things.
 
 Load refuses a workflow that leaves a gap, naming the line to write or delete: a node that reads a thing whose producer a route can skip; a thing
@@ -2451,7 +2451,9 @@ spec:
 
 Assembled (`assembledTree`, `src/template/template.store.ts`) the template and its add-ons are one template's tree, checked as any
 template's. What has no place there, or is there already, is refused in the add-on's name and nothing is assembled. `nemia template lint
-<add-on>` checks an add-on by itself, and `--template <template>` in that template.
+<add-on>` checks an add-on by itself, and `--template <template>` in that template. The check loads every workflow as a start does, each
+setting at its default, and so does an upgrade that assembles add-ons, with the factory's own settings: a workflow that would not start is
+refused before anything is written. A step an add-on gives closeout fields must have an agent that offers `output` (`overridable:`).
 
 A factory takes its add-ons through the same operation as a new version of its template, `nemia factory upgrade`:
 

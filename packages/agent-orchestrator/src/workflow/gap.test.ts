@@ -83,6 +83,20 @@ describe('a gap in what a workflow hands on is refused at load', () => {
     load({ one: makes('x'), two: reads(['x'], 'y') }, page('handsBack: [y]\n'));
   });
 
+  test('what a looping step produces, the step it runs again reads', () => {
+    const loops = { one: makes('x'), two: reads(['x'], 'y', 'loop: one\n') };
+    const again = JSON.stringify({
+      type: 'object',
+      properties: { again: { type: 'boolean' } },
+      required: ['again'],
+      additionalProperties: false,
+    });
+    parseFolder(
+      Object.entries(loops).map(([name, text]) => [name, text] as const),
+      (file) => (file === 'WORKFLOW.md' ? page('') : again),
+    );
+  });
+
   test('what the page takes, a node reads', () => {
     refused(() => load({ one: makes('y') }, page('takes:\n  x: {}\nhandsBack: [y]\n')), 'x');
     load({ one: reads(['x'], 'y') }, page('takes:\n  x: {}\nhandsBack: [y]\n'));

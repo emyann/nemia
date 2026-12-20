@@ -1,0 +1,26 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Agent
+metadata:
+  name: security-reviewer
+spec:
+  role: Security reviewer
+  description: Reads a change for what it opens to an attacker, and hands each risk to the reviewer with how it would be used.
+  overridable:
+    - fence
+    - skills
+    - mcp
+  harness: claude
+  output:
+    path: agents/security-reviewer/output.schema.json
+  claude:
+    model: claude-opus-5-5
+    effort: medium
+    context: 400k
+    fence:
+      permissionMode: auto
+      disallowedTools:
+        # What writes to the repository's host as the machine's account, from a step that only reads.
+        - Bash(git push)
+        - Bash(git push:*)
+        - Bash(gh)
+        - Bash(gh:*)

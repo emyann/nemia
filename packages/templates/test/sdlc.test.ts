@@ -50,7 +50,6 @@ const TREES = await rendered([
       'landingRefresh=node x.ts cut',
       'landingDerives=a.json',
       'landingInstall=x install',
-      'approveCommand=node x/approve.ts',
       'lightMemoryRequest=768Mi',
       'implementMemoryRequest=3Gi',
     ],
@@ -294,10 +293,9 @@ const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     implement: ['next'],
     'start-parts': ['next'],
     review: ['implement'],
-    'approve-candidates': ['review'],
-    land: ['approve-candidates'],
+    land: ['review'],
   },
-  quick: { implement: [], review: ['implement'], 'approve-candidates': ['review'], land: ['approve-candidates'] },
+  quick: { implement: [], review: ['implement'], land: ['review'] },
   intake: { intake: [], next: ['intake'], 'file-cards': ['next'], 'to-build': ['next'], 'to-quick': ['next'] },
   'front-door': {
     door: [],
@@ -331,13 +329,11 @@ test("a build run's graph draws each hand-off: the spec, the change implement ma
     { from: 'design', to: 'review', kind: 'consumes', thing: 'spec' },
     { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
     { from: 'review', to: 'implement', kind: 'loop', rounds: 5, thing: 'findings' },
-    { from: 'review', to: 'approve-candidates', kind: 'consumes', thing: 'findings' },
     { from: 'design', to: 'start-parts', kind: 'consumes', thing: 'spec' },
   ]);
   assert.deepEqual(edgesOf('quick'), [
     { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
     { from: 'review', to: 'implement', kind: 'loop', rounds: 2, thing: 'findings' },
-    { from: 'review', to: 'approve-candidates', kind: 'consumes', thing: 'findings' },
   ]);
 });
 
@@ -401,30 +397,6 @@ test('the land steps are wait nodes, with no session, no agent and no workspace,
     }
 });
 
-test("the approve-candidates step of build and quick is a command node of grace's, after review, that runs approve.ts with the factory's command, and land follows it", () => {
-  for (const workflow of ['build', 'quick'])
-    for (const [name, github, command] of [
-      ['set', 'true', 'node x/approve.ts'],
-      ['plain', 'false', 'true'],
-    ] as const) {
-      const steps = loaded(name, workflow);
-      const approve = steps.find((step) => step.name === 'approve-candidates');
-      assert.deepEqual(approve?.after, ['review'], `${name}: ${workflow}/approve-candidates follows review`);
-      assert.equal(
-        typeof approve?.agent === 'object' ? approve.agent.name : approve?.agent,
-        'grace',
-        `${name}: ${workflow}/approve-candidates acts as grace`,
-      );
-      assert.ok(approve?.run?.includes('approve.ts'), `${name}: ${workflow}/approve-candidates runs approve.ts`);
-      assert.ok(approve?.run?.includes(`--github ${github}`) && approve.run.includes(`--command "${command}"`), approve?.run);
-      assert.deepEqual(
-        steps.find((step) => step.name === 'land')?.after,
-        ['approve-candidates'],
-        `${name}: ${workflow}/land follows approve`,
-      );
-    }
-});
-
 test('every condition the land steps wait on is written by exactly one program of the factory', () => {
   const tree = treeOf('set');
   const writers = (name: string) => ['ci-watch', 'land'].filter((program) => programIn(tree, program).writes.includes(name));
@@ -457,8 +429,6 @@ test("the light steps and the implement steps ask the memory the factory sets, 1
     ['front-door', 'door', '1Gi', '768Mi'],
     ['front-door', 'answer', '1Gi', '768Mi'],
     ['intake', 'intake', '1Gi', '768Mi'],
-    ['build', 'approve-candidates', '1Gi', '768Mi'],
-    ['quick', 'approve-candidates', '1Gi', '768Mi'],
     ['build', 'implement', '4Gi', '3Gi'],
     ['quick', 'implement', '4Gi', '3Gi'],
   ];
@@ -929,7 +899,7 @@ test("each of sdlc's checks, either way, refuses with the variable it reads a fr
         read += 1;
         assert.deepEqual(unguarded(check), [], `${name}: ${workflow}/${file}:\n${check}`);
       }
-  assert.ok(read >= 6, `the checks that read a frozen folder were found: ${read}`);
+  assert.ok(read >= 4, `the checks that read a frozen folder were found: ${read}`);
 });
 
 test('no hire names Otto, and the release engineer has no folder or skill left', () => {

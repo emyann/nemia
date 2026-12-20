@@ -1,5 +1,6 @@
 /**
- * The record of what this workspace releases (`released.json`: by template, its version and the digest of its content) and the one
+ * The record of what this workspace releases (`released.json`: by template, and by add-on as `add-ons/<name>`, its version and the
+ * digest of its content) and the one
  * command that cuts it again: `node packages/templates/released.ts cut`, the command the landing runs where a run's branch lacks its
  * base (the factory's landingRefresh setting in sdlc).
  *
@@ -93,13 +94,21 @@ export function modesOf(dir: string) {
   );
 }
 
-/** The templates of the workspace `root`: each folder of it that holds a `nemia.yaml`. */
+/** The folder of the workspace that holds the add-ons Nemia ships. */
+const ADD_ONS = 'add-ons';
+
+/** The folders directly under `at` that hold a `nemia.yaml`; none where there is no such folder. */
+const packagesIn = (at: string) =>
+  fs.existsSync(at)
+    ? fs
+        .readdirSync(at, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(at, entry.name, 'nemia.yaml')))
+        .map((entry) => entry.name)
+    : [];
+
+/** The packages of the workspace `root`, by path: each template, and each add-on as `add-ons/<name>`. */
 export const templatesIn = (root: string) =>
-  fs
-    .readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, entry.name, 'nemia.yaml')))
-    .map((entry) => entry.name)
-    .sort();
+  [...packagesIn(root), ...packagesIn(path.join(root, ADD_ONS)).map((name) => `${ADD_ONS}/${name}`)].sort();
 
 /**
  * `nemia template lint <folder>` by the orchestrator's CLI, bounded, on a store and home of its own under `work`: an environment that

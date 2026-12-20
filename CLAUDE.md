@@ -195,7 +195,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (lead software engineer, who builds a card herself in one session and fills implement in `build` and `quick`), Agora (code
   reviewer), Usher (who fills front-door's `door` and only routes, on a small model). And four workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
   started `--after` the intake run: a spec a person approves, then implement and a review whose pass files an ungated land), `quick` (a card that settles its change, whatever its size, to main: implement, then a review whose
-  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says). The stats review is Nemia's, not sdlc's (`stats-review`, above). The orchestrator never imports it: it finds a builtin template by path.
+  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says). The stats review is Nemia's, not sdlc's (`stats-review`, above). Beside it, `add-ons/`: the add-ons Nemia ships for it, `approve-candidates` and `security-review`, which a factory attaches by name. The orchestrator never imports it: it finds a builtin template or add-on by path.
 - `apps/cli/` — `nemia` and `wf`, the client of the api: the moved reads over HTTP, every other verb and `--local` on the
   orchestrator's own CLI, spawned (`apps/cli/CLAUDE.md`).
 - `apps/docs/` — the documentation site (Astro Starlight) for a person who will use Nemia: landed material only, the state diagrams read

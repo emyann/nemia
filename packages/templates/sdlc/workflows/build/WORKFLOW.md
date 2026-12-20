@@ -41,11 +41,6 @@ settings:
     description: "How the factory judges and lands its work. false (the default): with no remote, the implement step's check runs localCheck on each round's tree, and the landing merges the run's result in the repository's own checkout, judged by localCheck on the merged tree. true: the implement step pushes its branch and opens a pull request through the factory's github MCP server, which the factory adds and signs in (the github-server need), and the review step reads it through the same server; its check runs roundCheck, the factory's ci-watch program writes the CI context ciCheck names as a condition the step waits on, and the landing merges that pull request on GitHub; set it with --set github=true. It follows the factory's first writable volume: true where that volume is cloned from github.com, false where it is a folder of the machine or another host's clone; a later volume leaves it as it is. Where neither the pull request's head nor the base branch declares a CI workflow in .github/workflows, the implement step's local check runs localCheck and the program writes the condition True, and the landing merges with no context."
     default: false
     group: Landing
-  approveCommand:
-    type: string
-    description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
-    default: "true"
-    group: Checks
   implementCheck:
     type: string
     description: "A command of the factory's own that the implement step's check of build and of quick runs on each round's tree, from the workspace's root, either way: after sdlc's own scripts and before anything is pushed or the local check runs, so a non-zero exit refuses the round with nothing pushed. A script of the factory's own is written as node \"$WF_CARRIED_FILES/<script>.ts\", a file the factory keeps once in its carried folder. sh runs it inside { ...; }, so it is a whole command, its quotes and braces balanced. true, the default, checks nothing."
@@ -88,7 +83,7 @@ settings:
     group: Machine
   lightMemoryRequest:
     type: string
-    description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, intake's intake, and the approve-candidates step of build and quick. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, and intake's intake. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
     default: 1Gi
     group: Machine
 ---
@@ -96,7 +91,7 @@ settings:
 
 **Refuses:** an idea still loose (intake), a change its card settles with nothing to decide (quick), a question (the door's answer).
 
-**Runs:** design writes a spec, or cuts the work into parts, each built by a build run of its own. A person approves at design's gate. Implement builds it. Review sends it back while a finding is worth a round, five at most. Its pass has the approve-candidates step move the candidate files review named (a picture a change moved, say) over the files they replace, then lands the change on main with no further gate, unless the run was started with `--gate review`.
+**Runs:** design writes a spec, or cuts the work into parts, each built by a build run of its own. A person approves at design's gate. Implement builds it. Review sends it back while a finding is worth a round, five at most. Its pass lands the change on main with no further gate, unless the run was started with `--gate review`.
 
 **Costs:** the most of the three: a spec, a person's approval and up to five review rounds.
 

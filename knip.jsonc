@@ -23,7 +23,7 @@
     },
     "packages/templates": {
       // What a run executes by path from its frozen copy: a template's carried scripts and its workflows' scripts, and the release cut.
-      "entry": ["released.ts", "*/carried/*.ts", "*/workflows/**/*.ts"]
+      "entry": ["released.ts", "*/carried/*.ts", "*/workflows/**/*.ts", "add-ons/*/carried/*.ts"]
     },
     "apps/api": {
       // `print.ts`, run by path to print the OpenAPI document, the page bin, and the fixtures tests spawn by path.

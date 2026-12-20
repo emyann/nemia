@@ -13,7 +13,7 @@
  * on a person. Where it changes nothing, nothing is committed.
  *
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
- * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file,
+ * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, the template's, beside this file in a run,
  * so the pull request the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing
  * takes the branch from the checkout. It answers `{ "summary": <a line>, "approved": <count>, "commit": <sha or null> }` (`answerOf`),
  * the summary being what the run shows of the try, never the paths, which its commit already holds: the runtime keeps 4096 bytes of
@@ -29,7 +29,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { PERSONS_EXIT, Refusal, git, run } from './exec.ts';
+
+/** A reason the node is refused: said on stderr, exit 1, or `PERSONS_EXIT` where its `cause` is that. */
+class Refusal extends Error {}
+
+/** The exit of a refusal only a person answers, which no try of the step does. */
+const PERSONS_EXIT = 78;
+
+/** Run `cmd` with `args`, bounded to two minutes, reading nothing from stdin. */
+function run(cmd: string, args: string[]) {
+  const ran = spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+  return { status: ran.status, out: ran.stdout ?? '', err: (ran.stderr ?? '').trim() || (ran.error?.message ?? '') };
+}
+
+/** What git printed for `args`, trimmed; refuses, saying what could not be told, when git fails. */
+function git(what: string, ...args: string[]) {
+  const ran = run('git', args);
+  if (ran.status !== 0) throw new Refusal(`cannot tell ${what}, since \`git ${args.join(' ')}\` failed: ${ran.err}`);
+  return ran.out.trim();
+}
 
 /** The subject of the approval's commit, its body the named paths. */
 const SUBJECT = 'Approve the candidates review named';

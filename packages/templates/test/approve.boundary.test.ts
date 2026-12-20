@@ -1,6 +1,7 @@
 /**
- * sdlc's approve-candidates node (`sdlc/carried/approve.ts`), driven as the run drives it: in a scratch repository on a run's branch whose
- * `origin` is a bare repository, with a closeout of review in `WF_CLOSEOUT` and a recording command standing for the factory's
+ * The approve-candidates add-on's node (`add-ons/approve-candidates/carried/approve.ts`), driven as the run drives it: in a scratch
+ * repository on a run's branch whose `origin` is a bare repository, with a closeout of review in `WF_CLOSEOUT` and a recording command
+ * standing for the factory's
  * `approveCommand`. A closeout naming two candidates runs the command with exactly those paths, commits once, and on GitHub pushes the
  * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command
  * that changes nothing commits nothing; a command that exits 1 fails the node with no commit; a dirty workspace is a person's refusal,
@@ -18,8 +19,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { bareOrigin, gitIn, tip } from './origin.ts';
+import { ADD_ONS, SDLC } from './template.ts';
 
-const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'approve.ts');
+/** The carried folder as a run of sdlc with the add-on freezes it: the template's scripts and the add-on's, side by side. */
+const CARRIED = scratch('wf-approve-carried-');
+for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'approve-candidates', 'carried')])
+  fs.cpSync(from, CARRIED, { recursive: true });
+const SCRIPT = path.join(CARRIED, 'approve.ts');
 
 const PERSONS = 78;
 const BRANCH = 'wf/r-1/run';

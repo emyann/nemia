@@ -3,7 +3,7 @@
  * a Trigger's own words. It starts nothing: a person accepts one by writing its Trigger, or leaves it out. Pure.
  */
 import { refuse } from '../step/step.ts';
-import { selectorsRefusal } from '../watch/selector.ts';
+import { selectorsRefusal } from '../selector-grammar/selector-grammar.ts';
 
 /** One start a workflow suggests, as a Trigger's `when` says it. */
 export type Suggestion =

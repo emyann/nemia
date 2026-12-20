@@ -1,10 +1,11 @@
 /**
  * Claude Code as the Agent SDK runs it, for the api's test seat: the stand-in the fake `claude` on PATH hands every call that is not
- * `claude agents`. It speaks the SDK's stdio protocol (`@anthropic-ai/claude-agent-sdk` 0.3.337, as
+ * `claude agents`. It speaks the SDK's stdio protocol (`@anthropic-ai/claude-agent-sdk` 0.3.353, as
  * `packages/agent-runtime/test/fixtures/stand-in-claude.ts` speaks it for the runtime's own tests): a line of JSON each way, a
  * `control_request` answered by a `control_response` carrying the request's own id.
  *
- * `initialize`, which the SDK opens every query with, is answered with an empty success; the usage request (`get_usage`, which the
+ * `initialize`, which the SDK opens every query with, is answered with a success that confirms the settings it carried
+ * (`settings_applied`, which the SDK waits for); the usage request (`get_usage`, which the
  * runtime's quota asks) is answered with the whole recorded control response the seat left in `STANDIN_ANSWER`, `@ID@` in it replaced
  * by the request's own id, so a fixture recorded from Claude Code 2.1.278 is what the SDK parses; any other subtype is an empty
  * success. It notes each usage request it answered on `STANDIN_CALLS`, which the seat's `asks()` counts, and its end there once its
@@ -140,7 +141,7 @@ readline
       process.stdout.write(usageAnswered(id));
       return;
     }
-    print({ type: 'control_response', response: { subtype: 'success', request_id: id, response: {} } });
+    print({ type: 'control_response', response: { subtype: 'success', request_id: id, response: line.request?.subtype === 'initialize' ? { settings_applied: true } : {} } });
   })
   .on('close', () => {
     if (answered > 0) note(`usage-ended pid=${process.pid}`);

@@ -69,7 +69,7 @@ input.on('line', (text) => {
   if (line.type === 'control_request') {
     if (first) fs.writeFileSync(path.join(record, 'initialize.json'), text);
     first = false;
-    print({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: {} } });
+    print({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: { settings_applied: true } } });
   } else if (line.type === 'user' && !started) {
     started = true;
     fs.writeFileSync(path.join(record, 'user.json'), text);

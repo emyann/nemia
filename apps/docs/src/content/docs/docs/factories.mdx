@@ -24,7 +24,7 @@ nemia start "add a flag" --workflows build --factory pipao
 ```
 
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
-[sdlc](/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name.
+[sdlc](/docs/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name.
 
 ## Its volumes
 
@@ -63,7 +63,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   the change, and no proposal changes them.
 - **A factory says who gets each skill.** The Skills page of the factory's board has a _Who gets it_ choice on each skill (_Every run_, _Runs in
   one repository_, _Only where named_), written to the factory's own list of skills: the choice reaches the runs started after the change.
-  A step or an agent that names a skill still gets it (see [Agents](/agents/)).
+  A step or an agent that names a skill still gets it (see [Agents](/docs/agents/)).
 - **A volume can say where its dependencies ship skills.** `dependencySkills` lists paths from the volume's folder, with `*` standing for
   any run of characters within one name. For an npm repository, give the folders of its installed packages that hold a skills folder, one path for plain packages and one for scoped ones. Nemia lists
   the skills it finds there with the repository's own, for the runs that work in it, and any run can name one as `<name>@<volume>`. It
@@ -124,7 +124,7 @@ nemia edit factories/pipao   # take the line out again
 ```
 
 - If a gate's caps would let the run exceed its line, the gate says so, and Nemia at `auto` never approves that gate on her own
-  ([What a step may spend](/workflows/#what-a-step-may-spend)). The line doesn't cut anything.
+  ([What a step may spend](/docs/workflows/#what-a-step-may-spend)). The line doesn't cut anything.
 - A run keeps the line it started with: a later change only affects runs started after it.
 - Lines are yours. They live in the factory's own file (`"costLines": { "build": 80 }`), never in a template, and
   `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories -o wide` lists them in its Cost lines column, and on the board, each
@@ -165,7 +165,7 @@ A step doesn't have to name its agent: a factory can hire one into it. A hire ma
 Runs and cards created before every run had a factory belong to the default factory. It isn't a file: it holds that history, offers
 every workflow, hires no one, and starts nothing. A start that names it is rejected (`defaultStartRefusal`). A start that names no
 factory runs in the factory whose repository you run it from. Run from a folder outside any repository, it is rejected, with the
-factory to create for that folder. With a [remote context](/self-hosting/), which has no folder on the daemon's machine to run from,
+factory to create for that folder. With a [remote context](/docs/self-hosting/), which has no folder on the daemon's machine to run from,
 it runs in the factory whose repository is the daemon's own.
 
 ## Its rules
@@ -177,7 +177,7 @@ a template keeps the file in its tree, where a template can ship it and an upgra
 - `nemia factory words <name> --rules <path>` writes them, `nemia factory words <name>` prints them (with the instruction), and
   `--clear-rules` removes them. The factory's settings page on the board also reads, writes, and clears them.
 - Every step of every run started in the factory receives them, after the agent's custom instructions and before the step's own
-  policy. They are the fourth of an agent's [instruction layers](/agents/#what-an-agent-is-told-five-layers), and the step's own
+  policy. They are the fourth of an agent's [instruction layers](/docs/agents/#what-an-agent-is-told-five-layers), and the step's own
   policy outranks them. A step on a remote agent receives none.
 - A run reads them when it starts and keeps them (`StepAgent.factoryRules`), like every revision it resolved. An edit affects runs
   started after it. A run already in progress gets it only if the factory follows revisions or a person refreshes the run
@@ -191,12 +191,12 @@ A factory has one instruction file: what Nemia should know about this body of wo
 root of the factory's first repository, edited alongside the code it describes. The factory's file can point to another file in that
 repository instead, or keep the text in your store, for a repository you'd rather not write to.
 
-- [Nemia](/nemia/) reads it before she acts in the factory.
+- [Nemia](/docs/nemia/) reads it before she acts in the factory.
 - The board shows it on the factory's settings page, and the API serves it
   (`packages/agent-orchestrator/src/factory/instruction.store.ts`).
 - Steps don't receive it. What every agent hired into the factory must know belongs in [its rules](#its-rules). What applies in one
   repository belongs in the files the harness reads there, `CLAUDE.md` or `AGENTS.md`. Those are the fourth and the third of an
-  agent's [instruction layers](/agents/#what-an-agent-is-told-five-layers).
+  agent's [instruction layers](/docs/agents/#what-an-agent-is-told-five-layers).
 
 ## Its revisions
 
@@ -277,7 +277,7 @@ code.
 ## Move it to another store
 
 You can move a factory from one store to another, such as from your laptop to a server, without a shell on either machine. Each store
-is a [context](/install/#a-client-of-another-machine) in `nemia config`. `--to` names the destination store, and `--from` the store
+is a [context](/docs/install/#a-client-of-another-machine) in `nemia config`. `--to` names the destination store, and `--from` the store
 the factory is in now (by default, the current context).
 
 ```bash
@@ -315,7 +315,7 @@ source's runs and callers.
   trusts.
 - **MCP server sign-ins don't move.** A server's token is kept in the runtime's or the harness's own store, on the machine whose
   daemon signed in, not in the factory's folder. On the target, click _Sign in_ on the server's row again
-  ([from a remote browser](/install/#signing-in-from-a-remote-browser) if the daemon runs on a server).
+  ([from a remote browser](/docs/install/#signing-in-from-a-remote-browser) if the daemon runs on a server).
 - **The source keeps its factory**, untouched, until you run `nemia delete factories/<name>` in the source's context. Until then, both
   stores have it, and both may run its schedules.
 

@@ -29,17 +29,21 @@ const built = (figuresOf: Record<string, string[]> = {}) => {
     ...figuresOf,
   };
   for (const name of PAGES) {
-    fs.mkdirSync(path.join(dist, name), { recursive: true });
-    fs.writeFileSync(path.join(dist, name, 'index.html'), page(drawn[name] ?? [], name === 'database' ? 'effect_sql_migrations' : ''));
+    fs.mkdirSync(path.join(dist, 'docs', name), { recursive: true });
+    fs.writeFileSync(
+      path.join(dist, 'docs', name, 'index.html'),
+      page(drawn[name] ?? [], name === 'database' ? 'effect_sql_migrations' : ''),
+    );
   }
+  fs.writeFileSync(path.join(dist, 'index.html'), '<div data-run data-state="gate"></div>');
   return dist;
 };
 
 test('REFUSED: a page not built, a figure printing its style, a machine or a model lost and a machine on two pages', () => {
   assert.deepEqual(faultsOf(built()), [], 'the site as the build writes it');
   const whole = built();
-  fs.rmSync(path.join(whole, 'how-a-run-lives'), { recursive: true });
-  fs.rmSync(path.join(whole, 'glossary'), { recursive: true });
+  fs.rmSync(path.join(whole, 'docs', 'how-a-run-lives'), { recursive: true });
+  fs.rmSync(path.join(whole, 'docs', 'glossary'), { recursive: true });
   assert.deepEqual(faultsOf(whole), ['these pages are not built: how-a-run-lives, glossary'], 'named in the sidebar’s order');
   assert.deepEqual(faultsOf(built({ runtime: [] })), ['the lifecycle is drawn on no page, not on runtime alone']);
   assert.deepEqual(
@@ -53,10 +57,13 @@ test('REFUSED: a page not built, a figure printing its style, a machine or a mod
   assert.deepEqual(faultsOf(built({ model: ['a task counts its AttemptNumber'] })), [
     "the orchestrator's model is drawn on no page, not on model alone",
   ]);
+  const homeless = built();
+  fs.rmSync(path.join(homeless, 'index.html'));
+  assert.equal(faultsOf(homeless).length, 1, 'a site with no home page is named');
   const bare = built();
-  fs.writeFileSync(path.join(bare, 'database', 'index.html'), page([]));
+  fs.writeFileSync(path.join(bare, 'docs', 'database', 'index.html'), page([]));
   assert.equal(faultsOf(bare).length, 1, 'a database page with no tables is named');
   const styled = built();
-  fs.writeFileSync(path.join(styled, 'map', 'index.html'), '<html><body><figure set:html="<svg/>"></figure></body></html>');
+  fs.writeFileSync(path.join(styled, 'docs', 'map', 'index.html'), '<html><body><figure set:html="<svg/>"></figure></body></html>');
   assert.deepEqual(faultsOf(styled), ["a figure of map prints its style as an attribute: draw it through the site's stylesheet"]);
 });

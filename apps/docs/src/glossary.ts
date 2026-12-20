@@ -127,7 +127,7 @@ export const fenceFaults = (tables: Table[], order: string[]) =>
           ({
             kind: 'omitted',
             context: t.context,
-            says: `${t.file} is the table of ${t.context}, which the glossary fence omits: add ${t.context} to the fence of apps/docs/src/content/docs/glossary.mdx, in the map's order`,
+            says: `${t.file} is the table of ${t.context}, which the glossary fence omits: add ${t.context} to the fence of apps/docs/src/content/docs/docs/glossary.mdx, in the map's order`,
           }) satisfies Fault,
       ),
     ...order

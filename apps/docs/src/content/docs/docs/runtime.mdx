@@ -39,7 +39,7 @@ session to continue. In a workflow, the orchestrator does this.
 
 A harness is the program a session runs in. The runtime has three built in, chosen per task: `claude` (Claude Code, every session on
 the Agent SDK), `codex`, and `command`, a plain process. A remote agent at an address is a fourth kind. The runtime reaches all of them
-the same way, over A2A (see [A2A](/a2a/)). To add your own harness, declare it with a `HarnessSpec`.
+the same way, over A2A (see [A2A](/docs/a2a/)). To add your own harness, declare it with a `HarnessSpec`.
 
 ## The engine
 
@@ -68,7 +68,7 @@ A task submitted with `restartPolicy` set to `Always` is a **long-lived session*
 it. On Claude Code, it runs attached, inside the process that holds the runtime's sessions (the daemon). Without the daemon, it can't
 start. Between turns it is idle (`idleOf`): nothing happens and nobody is asked anything. `say` sends it its next message. If it ends
 without anyone asking it to stop, it starts again on the same conversation. The wait before restarting starts at 10 seconds, doubles
-for each end in a row, and is capped at 300 seconds. [Nemia](/nemia/) runs this way.
+for each end in a row, and is capped at 300 seconds. [Nemia](/docs/nemia/) runs this way.
 
 ## Admission
 
@@ -86,7 +86,7 @@ limit.
 
 **Admitting a tool call is a different thing.** A task's `callAdmission` names a command that is consulted before some of its
 session's tool calls. It answers allow, ask the person, or deny (`packages/agent-runtime/src/harness/admission.ts`). This is about one
-call inside a running session, not about whether a task starts. [Nemia](/nemia/#what-she-is-allowed-to-do) is fenced this way.
+call inside a running session, not about whether a task starts. [Nemia](/docs/nemia/#what-she-is-allowed-to-do) is fenced this way.
 
 ## The lifecycle of a task
 

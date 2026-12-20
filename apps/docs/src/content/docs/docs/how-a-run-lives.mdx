@@ -52,17 +52,17 @@ sequenceDiagram
 1. **A card.** A short Markdown brief. It can wait in the inbox (`~/.agent-workflows/inbox/`) until someone starts it. Once started,
    the card stays and shows its run's phase. The inbox lists the cards still open. To see cards whose run has ended, use a
    filter (`nemia get cards --all`, or Closed on the Inbox page).
-2. **The start.** `nemia start` in a [factory](/factories/) writes the run's record. The record freezes the workflow folder as it is
+2. **The start.** `nemia start` in a [factory](/docs/factories/) writes the run's record. The record freezes the workflow folder as it is
    now, every step's agent and hire, and the check commands. Nothing the run does later reads the folder again.
 3. **The tick starts a step.** On its next pass, the tick finds a step whose `after` is satisfied. It submits that step's task to the
    runtime, queued, with the run's momentum as its priority. Only the tick writes the run's record.
 4. **The engine runs it.** On its own pass, the engine admits the queued task when its pool has room and spawns its session on the
    harness. From then on, it compares the journal with the harness on every pass, until the session ends.
-5. **The closeout and the check.** The session signs off with its [closeout](/workflows/#the-closeout). The tick sees the task
+5. **The closeout and the check.** The session signs off with its [closeout](/docs/workflows/#the-closeout). The tick sees the task
    settle, commits what the step left, and starts its check. The engine runs the check like any other task, and its exit code is the
    verdict.
 6. **What comes next.** The tick asks `assess` again. The answer is the next step, a retry if the check failed, a new round if a
-   reviewer asked for one, or nothing while a [gate](/workflows/#a-gate) waits for a person.
+   reviewer asked for one, or nothing while a [gate](/docs/workflows/#a-gate) waits for a person.
 7. **The end.** When the last step has passed, the run ends with its branch. `nemia decide <run>` says where the branch stands and
    how to merge it. Merging it is up to the person or the workflow's own steps.
 
@@ -112,7 +112,7 @@ copied. `patch` writes the whole body and the label edits of each card, at the v
 replaces the card's files with them, and one with empty `files` keeps the card's own. A name that the run's card does not carry, or any
 name in a run started from no card, stops the node: its record names the file and the card, and the next pass tries again. `delete` removes each card that is not started, and never the run's own card. A card that is gone, started, written since the
 step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
-sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
+sdlc's [front door](/docs/sdlc/#its-workflows) is a routing workflow.
 
 ### A card that waits on others
 
@@ -136,7 +136,7 @@ Each file has exactly one writer, so the two loops never conflict:
 - **The run's record** is written only by the tick.
 - **A task's journal** is written only by the runtime.
 - **A person's actions**, such as a cancel or an answer, go in their own files, read alongside the record.
-- **The feed**, the log of everything that happened, is written by the daemon and followed by the board and by [Nemia](/nemia/).
+- **The feed**, the log of everything that happened, is written by the daemon and followed by the board and by [Nemia](/docs/nemia/).
 
 ## Sources
 

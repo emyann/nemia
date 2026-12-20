@@ -3,7 +3,6 @@ import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
-import { remarkBase } from './src/base.ts';
 import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
@@ -13,8 +12,15 @@ import { boardColours } from './src/theme.ts';
 /** The repository's root, where the pages read the package docs' diagrams and the contexts' glossary tables. */
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
-/** The path the site is served under: none, since it has a domain of its own, set in the repository's Pages settings. */
-const base = '';
+/**
+ * The addresses the docs had while they were the whole site, each sent to its page under `/docs/`: GitHub sends a reader of the site's
+ * earlier hosts here with the path they asked for.
+ */
+const redirects = Object.fromEntries(
+  SIDEBAR.flatMap((entry) => entry.items ?? [entry])
+    .filter(({ link }) => link !== '/docs/')
+    .map(({ link }) => [link.slice('/docs'.length, -1), link]),
+);
 
 /**
  * Inlines every dependency into the prerender environment on `astro build` alone, where Node cannot load `cookie`'s named
@@ -55,15 +61,14 @@ const codeBlocks = {
 };
 
 export default defineConfig({
-  site: 'https://docs.nemia.run',
-  base,
+  site: 'https://nemia.run',
+  redirects,
   markdown: {
     processor: unified({
       remarkPlugins: [
         [remarkGlossary, { root }],
         [remarkGenerated, { root }],
         [remarkMermaid, { root }],
-        [remarkBase, { base }],
       ],
     }),
   },

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { boardColours, ROLES } from '../src/theme.ts';
+import { boardColours, HUES, ROLES } from '../src/theme.ts';
 
 const APP = path.join(import.meta.dirname, '..');
 
@@ -12,14 +12,19 @@ const APP = path.join(import.meta.dirname, '..');
 const boardWith = (without: readonly string[] = []) => {
   const root = scratch('docs-theme-');
   const given = (value: string, roles: readonly string[]) => roles.map((role) => `    ${role}: ${value};`).join('\n');
-  fs.mkdirSync(path.join(root, 'apps/web/theme'), { recursive: true });
-  fs.writeFileSync(
-    path.join(root, 'apps/web/theme/theme.css'),
-    `:root {\n${given('white', ROLES)}\n}\n\n@media (prefers-color-scheme: dark) {\n  :root {\n${given(
+  const sheet = (file: string, roles: readonly string[]) => {
+    fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+    const dark = given(
       'black',
-      ROLES.filter((role) => !without.includes(role)),
-    )}\n  }\n}\n`,
-  );
+      roles.filter((role) => !without.includes(role)),
+    );
+    fs.writeFileSync(
+      path.join(root, file),
+      `:root {\n${given('white', roles)}\n}\n\n@media (prefers-color-scheme: dark) {\n  :root {\n${dark}\n  }\n}\n`,
+    );
+  };
+  sheet('apps/web/theme/theme.css', ROLES);
+  sheet('apps/web/src/styles.css', HUES);
   return root;
 };
 
@@ -31,11 +36,16 @@ test('the board’s dark scheme is the docs’ own, and its light one is under t
 
 test('REFUSED: a role the board gives no longer in one of its schemes, by its name', () => {
   assert.throws(() => boardColours(boardWith([ROLES[2]])), { cause: { role: ROLES[2] } });
+  assert.throws(() => boardColours(boardWith([HUES[0]])), { cause: { role: HUES[0] } });
 });
 
 test('the roles read are those the site draws with, all given by the board', () => {
-  const drawn = ['src/styles/board.css', 'astro.config.mjs'].map((file) => fs.readFileSync(path.join(APP, file), 'utf8')).join('\n');
+  const drawn = ['src/styles/board.css', 'src/landing/landing.css', 'astro.config.mjs']
+    .map((file) => fs.readFileSync(path.join(APP, file), 'utf8'))
+    .join('\n');
   const used = new Set([...drawn.matchAll(/var\((--md-sys-color-[\w-]+)/g)].map((m) => m[1]));
   assert.deepEqual([...used].sort(), [...ROLES].sort());
+  const hues = new Set([...drawn.matchAll(/var\((--(?:meaning|diff)-[\w-]+)/g)].map((m) => m[1]));
+  assert.deepEqual([...hues].sort(), [...HUES].sort());
   assert.doesNotThrow(() => boardColours(path.join(APP, '..', '..')));
 });

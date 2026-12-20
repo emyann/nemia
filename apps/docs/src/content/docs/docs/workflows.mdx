@@ -42,7 +42,7 @@ Every file starts with `kind`, which says what the file is: `step` (a session wi
 - `produces` names the handoff the step makes: what its `output` schema describes. One step produces each handoff.
 - `consumes` lists the handoffs the step reads. It starts once their producers have finished, so the order of a workflow follows from what its steps hand on.
 - `after` lists steps that must finish first where nothing is handed on. A step that already waits on one through a handoff is refused if it names it too.
-- `agent` names who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/agents/)).
+- `agent` names who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/docs/agents/)).
 - `check` is a command that measures the work.
 - `gate` makes a person approve before anything after the step starts.
 - `loop` and `rounds` send the work back for another round. A looping step that `produces:` something hands it to the step it runs again, and the run graph draws it on the loop edge.

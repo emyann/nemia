@@ -57,8 +57,8 @@ layer above. No workflow term (a workflow, a step, a gate, a factory, a closeout
 a remote agent at an address. A session is an A2A Task. Starting one sends a message, and stopping one sends a cancel. Only
 `packages/agent-runtime/src/a2a/` imports the A2A library (`packages/agent-runtime/test/a2a-boundary.test.ts`).
 
-A task's whole life, from queued to finished, is a statechart drawn from its code. See [the lifecycle of a task](/runtime/#the-lifecycle-of-a-task)
-on the runtime's page, and [A2A](/a2a/) for how the runtime reaches each harness.
+A task's whole life, from queued to finished, is a statechart drawn from its code. See [the lifecycle of a task](/docs/runtime/#the-lifecycle-of-a-task)
+on the runtime's page, and [A2A](/docs/a2a/) for how the runtime reaches each harness.
 
 ## The orchestrator
 
@@ -78,11 +78,11 @@ run; and `agent-orchestrator/workflow` (`packages/agent-orchestrator/src/workflo
 
 **Inside it,** every file is one of five kinds: pure, store, verb, model, or the client (`packages/agent-orchestrator/test/boundary.test.ts`). Its control loops, the controllers, are in `packages/agent-orchestrator/src/controller/`.
 
-[How a run lives](/how-a-run-lives/) shows how a run moves through it, pass by pass. Workflows, agents, and factories each have their
-own page: [Workflows](/workflows/), [Agents](/agents/), [Factories](/factories/).
+[How a run lives](/docs/how-a-run-lives/) shows how a run moves through it, pass by pass. Workflows, agents, and factories each have their
+own page: [Workflows](/docs/workflows/), [Agents](/docs/agents/), [Factories](/docs/factories/).
 
 **Nemia, the store's built-in agent,** is a long-lived session. The daemon's keeper starts her while a binding names her,
-and stops her once none does. Her roles, her state machine, and what she may do are on [her page](/nemia/).
+and stops her once none does. Her roles, her state machine, and what she may do are on [her page](/docs/nemia/).
 
 ## The API
 

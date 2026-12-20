@@ -39,7 +39,7 @@ const freePort = () =>
 const root = process.argv[2];
 if (!root) throw new Error('dev.ts: name the site root as the first argument');
 const server = await dev({ root, server: { port: await freePort() } });
-const page = await fetch(`http://localhost:${server.address.port}/runtime/`);
+const page = await fetch(`http://localhost:${server.address.port}/docs/runtime/`);
 const html = await page.text();
 await server.stop();
 console.log(

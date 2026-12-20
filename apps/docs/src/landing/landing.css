@@ -1,0 +1,1055 @@
+/*
+ * The home page's look: the board's (apps/web/DESIGN.md), dark alone, with its hues let out where the board keeps them for a state. The
+ * roles and the meanings are the board's own, given by `src/theme.ts`; a card's hue is its own, in degrees (`--hue`), and is drawn only
+ * under the pointer and in its drawing.
+ */
+@import '@fontsource/michroma/400.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+
+:root {
+  color-scheme: dark;
+  --ground: var(--md-sys-color-background);
+  --ink: var(--md-sys-color-on-surface);
+  --quiet: var(--md-sys-color-on-surface-variant);
+  --edge: var(--md-sys-color-outline);
+  --hairline: var(--md-sys-color-outline-variant);
+  --box: var(--md-sys-color-surface-container-low);
+  --well: var(--md-sys-color-surface-container-lowest);
+  --yours: var(--meaning-yours);
+  --alive: var(--meaning-alive);
+  --lettering: 'Michroma', sans-serif;
+  --label: 'Chakra Petch', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --cut: 20px;
+  --cut-shape: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  --cut-ground: polygon(
+    1px 1px,
+    calc(100% - var(--cut) - 0.41px) 1px,
+    calc(100% - 1px) calc(var(--cut) + 0.41px),
+    calc(100% - 1px) calc(100% - 1px),
+    calc(var(--cut) + 0.41px) calc(100% - 1px),
+    1px calc(100% - var(--cut) - 0.41px)
+  );
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    400 1.0625rem/1.6 'Barlow',
+    sans-serif;
+  font-variant-ligatures: none;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+dl,
+dd,
+pre {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--lettering);
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+section h2 {
+  font-size: clamp(1.25rem, 2.8vw, 2rem);
+  max-width: 24ch;
+  text-transform: uppercase;
+}
+
+h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+pre,
+code {
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.wrap {
+  position: relative;
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+main > section {
+  padding-block: clamp(4.5rem, 10vw, 8rem);
+}
+
+.lede {
+  max-width: 36rem;
+  margin-top: 1.25rem;
+  font-size: 1.1875rem;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.75rem 1rem;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* The head of the page. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ground) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.top .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 4rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  font-family: var(--lettering);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+nav {
+  display: flex;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  background: linear-gradient(var(--ink), var(--ink)) 0 calc(50% + 0.8em) / 0 1px no-repeat;
+  transition: background-size 0.25s ease-out;
+}
+
+nav a:hover {
+  background-size: 100% 1px;
+}
+
+/* What is pressed: one filled in yellow to a view, every other an outline, both cut. */
+.button {
+  --cut: 10px;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 1.375rem;
+  border: 0;
+  background: var(--edge);
+  color: var(--ink);
+  font: 600 0.9375rem/1 var(--label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  clip-path: var(--cut-shape);
+  isolation: isolate;
+  cursor: pointer;
+}
+
+.button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ground);
+  clip-path: var(--cut-ground);
+  transition: background-color 0.15s;
+}
+
+.button:hover::before {
+  background: color-mix(in srgb, var(--ink) 14%, var(--ground));
+}
+
+.button.main {
+  background: var(--yours);
+  color: var(--meaning-on-yours);
+}
+
+.button.main::before {
+  background: var(--yours);
+}
+
+.button.main:hover::before {
+  background: color-mix(in srgb, white 35%, var(--yours));
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--ground);
+  outline-offset: -6px;
+}
+
+.button:not(.main):focus-visible {
+  outline-color: var(--ink);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.install {
+  display: flex;
+  max-width: 36rem;
+  margin-top: 2rem;
+  border: 1px solid var(--edge);
+  background: var(--well);
+}
+
+.install code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
+}
+
+.install button {
+  min-width: 5.5rem;
+  border: 0;
+  border-left: 1px solid var(--edge);
+  background: none;
+  color: var(--ink);
+  font: 600 0.8125rem/1 var(--label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.install button:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.small {
+  margin-top: 0.75rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1.25rem;
+}
+
+/* A box in the board's cut frame, its hairline drawn along the cuts. */
+.frame,
+.card {
+  position: relative;
+  background: var(--hairline);
+  clip-path: var(--cut-shape);
+  isolation: isolate;
+}
+
+.frame::before,
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--box);
+  clip-path: var(--cut-ground);
+}
+
+/* The first screen: the pitch beside a run. Behind them the board's step marks, lit in its hues around the pointer. */
+.hero {
+  position: relative;
+  overflow: clip;
+  display: grid;
+  align-items: center;
+  min-height: min(calc(100svh - 4rem), 58rem);
+  padding-block: 3rem !important;
+}
+
+.hero .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 33rem);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.hero h1 {
+  font-size: clamp(1.75rem, 3.3vw, 2.875rem);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+/* The marks fade out behind what is read. */
+.pitch {
+  position: relative;
+  isolation: isolate;
+}
+
+.pitch::before {
+  content: '';
+  position: absolute;
+  inset: -1.5rem -2rem;
+  z-index: -1;
+  background: var(--ground);
+  filter: blur(22px);
+}
+
+.moves .hero h1 {
+  opacity: 0;
+  animation: shown 0s 2.5s forwards;
+}
+
+@keyframes shown {
+  to {
+    opacity: 1;
+  }
+}
+
+.marks,
+.marks::after {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M22 17l5 5-5 5-5-5z'/%3E%3C/svg%3E");
+
+  position: absolute;
+  inset: 0;
+  mask-image: var(--mark);
+  mask-size: 44px 44px;
+}
+
+.marks {
+  background:
+    radial-gradient(circle at 80% 40%, color-mix(in srgb, var(--alive) 22%, transparent), transparent 55%),
+    color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.marks::after {
+  --ripple: -20%;
+
+  content: '';
+  background:
+    radial-gradient(
+      26rem circle at var(--x, 78%) var(--y, 45%),
+      hsl(calc(250 + var(--shift, 0)) 95% 76% / var(--lit, 0)),
+      hsl(calc(310 + var(--shift, 0)) 95% 68% / calc(var(--lit, 0) * 0.55)) 45%,
+      transparent 75%
+    ),
+    radial-gradient(
+      circle at 78% 45%,
+      transparent calc(var(--wave, -30) * 1% - 9%),
+      color-mix(in srgb, var(--alive) 75%, transparent) calc(var(--wave, -30) * 1%),
+      transparent calc(var(--wave, -30) * 1% + 9%)
+    );
+}
+
+/* The sample run. Its state is on the frame, and each step's on its mark, so a still page shows it whole at its gate. */
+.run {
+  --tone: var(--alive);
+
+  padding: 1.25rem 1.5rem 1.5rem;
+  transition: background-color 0.3s;
+}
+
+.run[data-state='gate'] {
+  --tone: var(--yours);
+
+  background: var(--yours);
+}
+
+.run[data-state='landed'] {
+  --tone: var(--diff-added-mark);
+}
+
+.run::before {
+  background:
+    radial-gradient(30rem circle at 50% -20%, color-mix(in srgb, var(--tone) 13%, transparent), transparent 70%), var(--box) !important;
+}
+
+.run-head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.cost {
+  margin-left: auto;
+  padding-right: 0.75rem;
+}
+
+.tag {
+  min-width: 8.75rem;
+  padding: 0.3125rem 0.75rem;
+  background: var(--tone);
+  color: var(--meaning-on-yours);
+  font: 600 0.8125rem/1.2 var(--label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+
+.run[data-state='work'] .tag {
+  background: var(--meaning-alive-container);
+  color: var(--meaning-on-alive-container);
+}
+
+.run h2 {
+  max-width: none;
+  margin-top: 0.875rem;
+  font:
+    600 1.125rem/1.4 'Barlow',
+    sans-serif;
+  font-variant-ligatures: none;
+  text-transform: none;
+}
+
+.run h2 code {
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+.graph {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  overflow: visible;
+}
+
+.graph path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.graph .loop {
+  stroke-dasharray: 4 4;
+}
+
+.graph text {
+  fill: var(--ink);
+  font: 600 12px var(--label);
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+
+.graph .round {
+  fill: var(--quiet);
+  font-family: var(--mono);
+}
+
+.graph .gate-bar {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+[data-node] .mark {
+  fill: var(--box);
+  transition:
+    fill 0.25s,
+    stroke 0.25s;
+}
+
+[data-node] .ring {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-node][data-state='done'] .mark {
+  fill: var(--meaning-sage);
+  stroke: var(--meaning-sage);
+}
+
+[data-node][data-state='alive'] {
+  --lit: var(--alive);
+}
+
+[data-node][data-state='yours'] {
+  --lit: var(--yours);
+}
+
+[data-node]:is([data-state='alive'], [data-state='yours']) .mark {
+  fill: var(--lit);
+  stroke: var(--lit);
+  filter: drop-shadow(0 0 7px var(--lit));
+}
+
+[data-node]:is([data-state='alive'], [data-state='yours']) text {
+  fill: var(--lit);
+}
+
+[data-node]:is([data-state='alive'], [data-state='yours']) .ring {
+  stroke: var(--lit);
+  opacity: 0.4;
+}
+
+.moves [data-node]:is([data-state='alive'], [data-state='yours']) .ring {
+  animation: ring 2.2s ease-out infinite;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.graph .packet {
+  fill: var(--ink);
+  stroke: none;
+  opacity: 0;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 14.5rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  overflow: hidden;
+  background: var(--well);
+  list-style: none;
+  font: 400 0.8125rem/1.55 var(--mono);
+  mask-image: linear-gradient(to bottom, transparent, black 2.5rem);
+  font-variant-ligatures: none;
+}
+
+.log li {
+  display: grid;
+  flex: none;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  padding-block: 0.0625rem;
+}
+
+.log b {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.log [data-kind='agent'] b {
+  color: var(--alive);
+}
+
+.log [data-kind='person'] b {
+  color: var(--yours);
+}
+
+.log [data-kind='add'] {
+  color: var(--diff-added-mark);
+}
+
+.log [data-kind='add'] b {
+  color: inherit;
+  text-align: right;
+  padding-right: 0.75rem;
+}
+
+.log [data-kind='good'] span {
+  color: var(--diff-added-mark);
+}
+
+.log [data-kind='bad'] span {
+  color: var(--diff-removed-mark);
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  min-height: 3.25rem;
+  margin-top: 1rem;
+}
+
+.ask p {
+  flex: 1 1 11rem;
+  line-height: 1.35;
+}
+
+.ask p:focus {
+  outline: none;
+}
+
+.answers {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ask .button {
+  padding-inline: 1.125rem;
+}
+
+/* The one thought said large, lit as it is read. */
+.statement p {
+  max-width: 22ch;
+  font: 400 clamp(1.5rem, 4.4vw, 3.25rem) / 1.35 var(--lettering);
+  text-wrap: balance;
+  max-width: 100%;
+}
+
+/* The cards. A hue follows the pointer over a group of them: on each card's ground, and on the edge of its neighbours as it nears. */
+.cards,
+.team {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 3rem;
+}
+
+.team {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.card {
+  --h: calc(var(--hue) + var(--shift, 0));
+
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.5rem 1.75rem;
+  background:
+    radial-gradient(
+      20rem circle at var(--x, 50%) var(--y, 0%),
+      hsl(var(--h) 95% 72% / var(--lit, 0)),
+      hsl(calc(var(--h) + var(--turn, 50)) 95% 65% / calc(var(--lit, 0) * 0.5)) 45%,
+      transparent 75%
+    ),
+    var(--hairline);
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    24rem circle at var(--x, 50%) var(--y, 0%),
+    hsl(var(--h) 90% 65% / 0.34),
+    hsl(calc(var(--h) + var(--turn, 50)) 90% 60% / 0.16) 45%,
+    transparent 72%
+  );
+  clip-path: var(--cut-ground);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.card:hover::after,
+.card[data-lit]::after {
+  opacity: 1;
+}
+
+.card[data-lit] {
+  --lit: 1;
+}
+
+.card h3 {
+  margin-top: 1.25rem;
+}
+
+.card p:not(.terminal, .harness, .role) {
+  margin-top: 0.5rem;
+  color: color-mix(in srgb, var(--ink) 82%, var(--quiet));
+}
+
+.drawing {
+  display: grid;
+  place-items: center;
+  height: 8rem;
+}
+
+.drawing svg {
+  width: 100%;
+  height: 100%;
+}
+
+.drawing path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.drawing .node {
+  fill: var(--box);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.drawing .lit {
+  stroke: hsl(var(--hue) 90% 72%);
+}
+
+.drawing .node.lit {
+  fill: hsl(var(--hue) 90% 72%);
+  filter: drop-shadow(0 0 8px hsl(var(--hue) 90% 60% / 0.7));
+}
+
+[data-card='gate'] .lit {
+  stroke: var(--yours);
+}
+
+[data-card='gate'] .node.lit {
+  fill: var(--yours);
+}
+
+.drawing .flow {
+  stroke: hsl(var(--hue) 90% 72%);
+  stroke-dasharray: 5 5;
+}
+
+.terminal {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.5rem 2rem;
+}
+
+.terminal .bad {
+  color: var(--diff-removed-mark);
+}
+
+.terminal .good {
+  color: var(--diff-added-mark);
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.625rem;
+  width: min(100%, 15rem);
+}
+
+.meter i {
+  --full: 71%;
+
+  grid-column: 1 / -1;
+  height: 10px;
+  background: linear-gradient(90deg, hsl(calc(var(--hue) - 60) 90% 72%), hsl(var(--hue) 90% 68%)) 0 0 / var(--full) 100% no-repeat
+    var(--md-sys-color-surface-container-high);
+}
+
+.harness {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.harness span {
+  padding: 0.5rem 0.875rem;
+  border: 1px solid hsl(var(--hue) 80% 65% / 0.6);
+  font: 600 0.9375rem/1.2 var(--label);
+}
+
+/* A face stands on its own plate, dimmed as the board dims it in the dark. */
+.face svg > path {
+  opacity: 0.25;
+}
+
+.face svg {
+  --mo-track-travel: 3px;
+
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.team h3 {
+  font: 400 1.0625rem/1.3 var(--lettering);
+  text-transform: uppercase;
+}
+
+.team .role {
+  margin-top: 0.375rem;
+  color: hsl(var(--hue) 80% 76%);
+  font: 600 0.875rem/1.3 var(--label);
+  letter-spacing: 0.04em;
+}
+
+/* The workflow's files: a tab for each, its text beside what its keys mean. */
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.tabs {
+  display: flex;
+  padding: 0 1.5rem 0 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tabs button {
+  position: relative;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: 400 0.875rem/1 var(--mono);
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--ink);
+}
+
+.tabs [aria-selected='true'] {
+  color: var(--ink);
+}
+
+.tabs [aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+.panels {
+  display: grid;
+}
+
+.panels > div {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-rows: 1fr auto;
+  visibility: hidden;
+  min-width: 0;
+}
+
+.panels > [data-open] {
+  visibility: visible;
+}
+
+.editor pre {
+  padding: 1.5rem;
+  overflow-x: auto;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.editor pre b {
+  color: var(--alive);
+  font-weight: 400;
+}
+
+.editor dl {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0 1px 1px;
+  padding: 1.125rem 1.5rem 1.5rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.editor dl div {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+}
+
+.editor dt {
+  color: var(--alive);
+  font: 400 0.875rem/1.7 var(--mono);
+}
+
+/* The board itself, raised as it comes into view. */
+.board {
+  perspective: 1400px;
+}
+
+.screen {
+  position: relative;
+  height: min(46rem, 88vw);
+  margin-top: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to bottom, black 70%, transparent);
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.close {
+  border-top: 1px solid var(--hairline);
+  background: radial-gradient(50rem 24rem at 50% 110%, color-mix(in srgb, var(--alive) 24%, transparent), transparent);
+}
+
+.close h2 {
+  font-size: clamp(1.375rem, 4.4vw, 3rem);
+  max-width: 18ch;
+}
+
+footer {
+  border-top: 1px solid var(--hairline);
+  padding-block: 1.5rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+}
+
+footer nav {
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+@media (max-width: 62rem) {
+  .hero .wrap,
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero h1 {
+    font-size: clamp(1.375rem, 6.6vw, 3.25rem);
+  }
+
+  .cards,
+  .team {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .wide-only {
+    display: none;
+  }
+
+  .cards,
+  .team {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run {
+    padding-inline: 1rem;
+  }
+
+  .run-head .quiet {
+    display: none;
+  }
+
+  .log {
+    height: 18rem;
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .log li {
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+  }
+
+  .actions .button,
+  .answers,
+  .answers .button,
+  .ask > .button {
+    flex: 1 1 auto;
+  }
+
+  .tabs button {
+    flex: 1;
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .screen {
+    height: 30rem;
+  }
+
+  .screen img {
+    width: 44rem;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,9 +1,26 @@
-# apps/docs — the documentation site
+# apps/docs — the site: the home page and the documentation
 
 Pages for a person who will use Nemia, on Astro Starlight: what Nemia is, the map of its four parts, a page for each part and idea
 (the runtime, A2A, workflows, agents, factories, how a run lives, Nemia), a glossary, and getting started. It sits beside the
 layers, not among them: it imports no workspace package and depends on none, and reads the repository's text at build, by path from
 its root. A page holds built material only; a term designed and not built sits in the glossary under its `planned` badge.
+
+One Astro app serves both at https://nemia.run: the home page at `/` (`src/pages/index.astro`) and the docs under `/docs/`, which Starlight
+draws from `src/content/docs/docs/`. The addresses the docs had at the root are redirects (`astro.config.mjs`).
+
+## The home page
+
+- Its words are `src/landing/copy.ts`, its look `src/landing/landing.css`: the board's, dark alone, with a hue of its own for each card,
+  drawn under the pointer and in the card's drawing.
+- **The sample run stops at its gate until the visitor answers it** (`src/landing/run.ts`, drawn by
+  `stage.ts`). The markup holds the run at that gate, so a reader
+  with no script, or who asks for less motion, sees it whole.
+- **Anime.js plays what moves by itself** (the title, the run, the cards' drawings) and **Motion what follows the visitor** (the pointer, the
+  scroll, a press; `src/landing/hue.ts`, `page.ts`). Nothing is hidden in the stylesheet for a script to show, but the title, which shows
+  itself after 2.5 seconds if no script does.
+- The team's names are read from the template at build (`src/landing/team.ts`), by role.
+- The workflow it shows (`FILES`) is one Nemia loads: after changing it, load it with the orchestrator's `loadWorkflows`.
+- `public/share.png` is the picture a link to the site is shared with: the first screen at 1200 by 630, taken by hand after it changes.
 
 ## Pages and diagrams
 
@@ -24,7 +41,7 @@ its root. A page holds built material only; a term designed and not built sits i
 - **The look is the board's** (`apps/web/DESIGN.md`): `src/theme.ts` reads the colours from `apps/web/theme/theme.css` at build, so no
   colour is written here, and `src/styles/board.css` sets them on Starlight's variables with the board's faces, its cut frame and its
   ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
-- **The home page shows the board by its own approved picture** (`apps/web/test/approved/pages-runs--one-waits-on-you.png`), so it follows
+- **The board is shown by its own approved pictures** (`apps/web/test/approved/`), on the docs' first page and on the home page, so they follow
   the board: a story renamed there fails this build. Its path is an input of `docs#build` and of `pages.yml`, as any new picture's is.
 - **What is read is Barlow at 17 pixels, in lines of about 75 characters** (`--measure`): at 16 its stops fall below the line. A table, a
   diagram and a block of code keep the whole column.
@@ -32,14 +49,13 @@ its root. A page holds built material only; a term designed and not built sits i
   (`npm run dev`) or a key with its colon passes unread, so a name the code does not have yet is said in words.
 - **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
   new page is added there, in the group a reader would look for it in.
-- **A page links to another by its path from the site's root** (`/install/`), never with the base path: `src/base.ts` puts it there
-  (`base` in `astro.config.mjs`, empty since the site has a domain of its own).
+- **A page links to another by its path from the site's root** (`/docs/install/`).
 - **A link is to a page or an anchor that is there**: `starlight-links-validator` fails the build on one that is not, its heading's slug
   included.
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, at https://docs.nemia.run, on each push to main
+`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, at https://nemia.run, on each push to main
 that changes what the build reads: this folder, the board's theme and picture, and the packages' docs and glossary tables. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 

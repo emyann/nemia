@@ -444,6 +444,13 @@ describe('a person attaches an add-on sent packed and detaches it by its name; i
     await reconciled();
     assert.equal(fs.existsSync(step()), false);
   });
+  s.test('REFUSED: a rename of a block the filing does not attach and a start no workflow suggests are 422s, nothing filed', async () => {
+    const before = fileOf('proofed');
+    const renames = [{ block: 'workflow/notes@bench', name: 'weekly' }];
+    await refused('proofed', () => send('POST', '/api/factories/proofed/upgrade?dryRun=All', { to: '0.1.0', renames }), 422);
+    await refused('proofed', () => send('POST', '/api/factories/proofed/upgrade?dryRun=All', { to: '0.1.0', accept: ['nothing'] }), 422);
+    assert.equal(fileOf('proofed'), before);
+  });
 });
 
 describe("an agent's session is refused what only a person files, whatever its roles grant", () => {

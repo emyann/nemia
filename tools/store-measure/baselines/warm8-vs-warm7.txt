@@ -1,0 +1,34 @@
+| warm | before | now |
+|---|---|---|
+| heap limit, MB | 2348.8 | 2348.8 |
+| runs held (finished, open) | 10010 (10000, 10) | 10010 (10000, 10) |
+| pass p50, ms (max) | 114.6 (125.9) | 99.0 (158.7) |
+| pass allocated p50, MB (max) | 57.6 (71.8) | 18.6 (21.2) |
+| per run held: KB, ms | 5.8, 0.011 | 1.9, 0.010 |
+| status step p50, ms (n) | 40.2 (5) | 12.5 (5) |
+| runs judged in full (by clause) | 10 (status 10, settled 10, inFlight 10) | 10 (status 10, settled 10, inFlight 10) |
+| daemon ended (completed) | answered (true) | answered (true) |
+| resident p50, MB | 854.6 | 1000.2 |
+| resident peak, MB | 976.3 | 1113.3 |
+| used heap p50, peak, MB | 193.6, 699.9 | 231.0, 845.8 |
+| samples (blind ms) | 2233 (4843.1) | 2248 (5976.6) |
+| frozen conversion: ms, disk reads | 0.9, 1 | 0.9, 1 |
+| start: first answer, ms | 21.5 | 26.9 |
+| sessions started (of wanted), ms | 10 of 10, 2421.2 | 10 of 10, 2499.2 |
+| idle: processor share of one core | 7.29% over 70 s | 7.59% over 70 s |
+| idle: resident p50, peak, MB | 854.5, 856.3 | 995.5, 1108.6 |
+| idle: read of finished runs | 0 reads, 0 rows | 0 reads, 0 rows |
+| idle: read of runs in flight | 880 reads, 292 rows | 880 reads, 284 rows |
+| idle: read of the rest of the store | 2957 reads, 506 rows | 1706 reads, 658 rows |
+| probe: run folder outside artifacts and inputs, record (largest), KB | 0.0, 0.8 | 0.0, 0.8 |
+| idle: seconds that read the store | 58 | 60 |
+| probe: queued to started, p50, p95 ms | 445.0, 502.0 | 399.0, 447.0 |
+| probe: ended to acted on, p50, p95 ms | 64.0, 76.0 | 60.0, 78.0 |
+| one run moving: processor ms, reads (p50) | 759.7, 251803 | 676.3, 231301 |
+| runs list: p50, p95 ms, reads p50 | 19.7, 29.8, 104 | 23.4, 26.9, 104 |
+| runs in flight list: p50, p95 ms, reads p50 | 29.1, 37.9, 23 | 30.7, 33.8, 23 |
+| spawned by the daemon | git rev-parse x6, sh -c x18, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 | git rev-parse x6, sh -c x18, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 |
+
+Read with pass-copy2-vs-copy1.txt: warm7 was taken at an older commit, and the commit before this change already allocates 19.2 MB a
+pass on this seed (resident peak 1117 MB), so this change's own share on the seed is 0.6 MB a pass. Bar 1 (resident under 1 GB at
+10,000 finished runs) reads 1113 MB and is missed, before and after this change alike.

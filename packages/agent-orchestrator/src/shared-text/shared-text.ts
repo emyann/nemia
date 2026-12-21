@@ -37,3 +37,6 @@ export const sharedTexts = (maxChars: number) => {
     return value;
   };
 };
+
+/** The process's one table of shared texts, for the Run door's records and the frozen steps alike: one per reader would copy each text. */
+export const processTexts = sharedTexts(SHARED_TEXT_CHARS);

@@ -1682,7 +1682,7 @@
       "copiedMb": 0,
       "top": [
         {
-          "head": "`/home/nemia/.agent-work",
+          "head": "`~/.agent-work",
           "bytes": 4936,
           "copies": 0
         },

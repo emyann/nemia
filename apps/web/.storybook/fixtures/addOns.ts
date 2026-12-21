@@ -43,7 +43,7 @@ export const LEDGER: AddOn = {
 
 /** The factory made from `mill`, with `inspect` attached. */
 export const MILL_FACTORY = (() => {
-  const factory = millFactory();
+  const factory = millFactory({ name: 'mill' });
   return { ...factory, template: { ...factory.template, source: 'mill', addOns: [{ name: 'inspect', version: '1.2.0' }] } } as typeof factory;
 })();
 

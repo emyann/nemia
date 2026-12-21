@@ -181,11 +181,11 @@ The board's **Library** shows the packages and blocks of your store, in four tab
 - **Templates** lists each template Nemia ships that brings a workflow, marked official, with a link to [Nemia's catalog](/docs/catalog/), with the way to make a factory from it. Its page shows its
   workflows and agents, the factories made from it, and the add-ons for it.
 - **Add-ons** lists each add-on Nemia ships, marked official, as a grid or a list. Its page shows the steps it inserts and where, what it adds to
-  each step of the template, the blocks it brings, its settings, the template it works with, and the factories that have it.
+  each step of the template, the blocks it brings, its settings, the template it works with, and each factory, with Add or Remove: the board shows what the change does, and files it once you press.
 - **Blocks** lists the store's library: the workflows, agents, skills, and MCP servers in your library, then those Nemia comes with.
 - **Catalogs** lists the repositories Nemia reads for skills and plugins, as [Catalogs](/docs/agents/#catalogs) explains.
 
-The Templates and Add-ons tabs are read-only. Attach or detach an add-on with `nemia factory upgrade`, or with the API
+The Templates tab is read-only. Attach or detach an add-on with Add or Remove on its page, with `nemia factory upgrade`, or with the API
 (`POST /api/factories/<factory>/upgrade`). The API also serves the add-ons Nemia ships: `GET /api/addons` and `GET /api/addons/<name>`,
 which `nemia get addons` reads.
 

@@ -21,6 +21,8 @@ import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
+import { runObject } from '../src/object/run.verb.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-gate-proposal-');
@@ -113,6 +115,18 @@ const planned = async (factoryName: string, changes: unknown[]) => {
   return run.id;
 };
 
+/** The changes the gate of `plan` lists for the run `id`, as a read of the run alone serves them: its definition items judged. */
+const gateChangesOf = async (id: string) => {
+  const e = stage.board().e;
+  const inRequest = ((program: Effect.Effect<unknown, unknown>) =>
+    stage.runWith(e, Effect.provideService(program, StoreRoot, ROOT))) as never;
+  const object = await stage.runWith(
+    e,
+    Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() }, inRequest }), StoreRoot, ROOT),
+  );
+  return 'status' in object ? (object.status.steps.find((step) => step.name === 'plan')?.gate?.changes ?? []) : [];
+};
+
 const sentOf = (id: string) => runRecord(ROOT, id).steps.act?.sent;
 
 describe('a yes at a gate applies a definition change through the proposal machinery', () => {
@@ -131,6 +145,23 @@ describe('a yes at a gate applies a definition change through the proposal machi
       sent(id).map((p) => p.act),
       ['approved'],
     );
+  });
+  s.test('the gate serves each definition the item changes with its fields diffed, before anyone answers', async () => {
+    factory('shown');
+    const id = await planned('shown', [await agentItem('shown', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+    const [change] = await gateChangesOf(id);
+    const [object] = change?.objects ?? [];
+    assert.deepEqual([object?.kind, object?.name, object?.verb, object?.access], ['Agent', 'implementer', 'update', 'same']);
+    const lines = (object?.fields ?? []).flatMap((field) => field.lines);
+    assert.ok(
+      lines.some((line) => line.kind === 'added' && line.words.some((word) => word.text.includes('Design it well'))),
+      'the line the item adds is served as added',
+    );
+    assert.ok(
+      lines.some((line) => line.kind === 'removed' && line.words.some((word) => word.text.includes('Design the change'))),
+      'the line it replaces is served as removed',
+    );
+    assert.equal(await proposalOf('shown', `${id}-act-wording`), undefined, 'the judgement files nothing');
   });
   s.test('a no files nothing and is recorded declined', async () => {
     const file = factory('declined');

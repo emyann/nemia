@@ -1,6 +1,7 @@
 /**
  * What the machinery judges of each definition item behind a gate that still awaits approval, before anyone answers: the lines it widens
- * access by, or why it cannot apply (`proposalMade`, as a dry run: it writes nothing). The gate lists the result beside the item
+ * access by, or why it cannot apply (`proposalMade`, as a dry run: it writes nothing), and the fields it changes in each definition
+ * as it stands now (`changesDiffed`). The gate lists the result beside the item
  * (`gateChanges`), and `nemia approve` refuses a bare yes while one that widens is unanswered. The item is judged as the step that signed
  * its list off would propose it, in the run's factory.
  */
@@ -11,8 +12,9 @@ import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { proposalBodyOf } from '../changes/index.ts';
 import { proposalMade } from '../propose/propose.verb.ts';
+import { changesDiffed } from '../approval/lines.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { NOT_JUDGED, proposalItemsAwaiting, type Judged } from './gate-changes.ts';
+import { NOT_JUDGED, proposalItemsAwaiting, type GateObject, type Judged } from './gate-changes.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 
 /**
@@ -52,7 +54,7 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
   const items = proposalItemsAwaiting(run, steps, closeoutOf);
   if (items.length === 0) return NOT_JUDGED;
   const home = yield* StoreRoot;
-  const seen = new Map<string, { widenedBy: string[]; message: string | null }>();
+  const seen = new Map<string, { widenedBy: string[]; message: string | null; objects: GateObject[] }>();
   for (const { node, producer, item } of items) {
     const made = yield* Effect.result(
       proposalMade(
@@ -64,11 +66,16 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
         gateProposalName(run.id, node, item.name),
       ),
     );
+    const factory = run.factory ?? DEFAULT_NAMESPACE;
     seen.set(
       `${node}/${item.name}`,
       made._tag === 'Success'
-        ? { widenedBy: made.success.status.changes.flatMap((c) => c.widenedBy ?? []), message: null }
-        : { widenedBy: [], message: made.failure.message },
+        ? {
+            widenedBy: made.success.status.changes.flatMap((c) => c.widenedBy ?? []),
+            message: null,
+            objects: yield* changesDiffed({ home }, factory, made.success),
+          }
+        : { widenedBy: [], message: made.failure.message, objects: [] },
     );
   }
   return ((node, name) => seen.get(`${node}/${name}`)) satisfies Judged;

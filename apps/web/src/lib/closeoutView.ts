@@ -9,6 +9,13 @@ import { defineCatalog, evaluateStaticSpec, type ResolvedNode, type Spec } from 
 import { schema } from '@json-render/react/schema';
 import { ACCESS_CHANGES, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_PHASES } from 'objects';
 import { z } from 'zod';
+import type { Question } from './api/tries';
+import type { FieldWidget } from './fieldWidget';
+import type { Frozen } from './frozen';
+import type { StepView } from './runView';
+
+/** A step's gate as the api serves it, which holds what the machinery made of a shaped field: its changes judged, its budgets. */
+type Gate = NonNullable<StepView['gate']>;
 
 /** A view, as its author writes it: json-render's flat map of elements under a root. */
 export type CloseoutViewSpec = Spec;
@@ -95,8 +102,38 @@ const VIEW_PARTS = {
     props: z.object({ title: z.string(), text: z.string(), tone: z.enum(TONES).nullable() }),
     description: 'A note, or a thing that went wrong.',
   },
-  Link: { props: z.object({ label: z.string(), href: z.string() }), description: 'A link out.' },
-  Field: { props: z.object({ name: z.string() }), description: 'A field of the output, by its own widget.' },
+  Link: { props: z.object({ label: z.string().nullable(), href: z.string() }), description: 'A link out.' },
+  YesNo: { props: z.object({ value: z.boolean(), note: z.string().nullable() }), description: 'A yes or a no, and what it means.' },
+  Figure: { props: z.object({ value: z.number() }), description: 'A number, alone.' },
+  Json: { props: z.object({ value: z.unknown() }), description: 'A value as the JSON it came as.' },
+  Parts: {
+    props: z.object({ parts: z.array(z.object({ name: z.string(), title: z.string(), after: z.array(z.string()).optional() })) }),
+    description: 'The parts a step cut its work into, in order.',
+  },
+  ChangeList: {
+    props: z.object({ items: z.array(z.object({ name: z.string() }).loose()) }),
+    description: 'The changes a step lists, as it wrote them.',
+  },
+  Changes: {
+    props: z.object({
+      step: z.string(),
+      awaiting: z.boolean(),
+      changes: z.custom<Frozen<NonNullable<Gate['changes']>>>(Array.isArray),
+    }),
+    description: 'The changes judged, with diffs.',
+  },
+  Questions: {
+    props: z.object({ field: z.string(), questions: z.custom<readonly Frozen<Question>[]>(Array.isArray) }),
+    description: 'The questions a step asks, each with its options.',
+  },
+  Budgets: {
+    props: z.object({
+      step: z.string(),
+      budgets: z.custom<Frozen<NonNullable<Gate['budgets']>>>((value) => typeof value === 'object' && value !== null),
+    }),
+    description: 'The budgets a step proposes for the steps after it.',
+  },
+  Field: { props: z.object({ name: z.string() }), description: 'A field, by its own part.' },
 };
 
 /** The name of a part a view may name. */
@@ -114,13 +151,22 @@ const VIEW_FUNCTIONS = {
 };
 
 /**
- * What a view reads, by JSON Pointer: the step's output under `/output/<field>` and the values it handed on under `/values/<name>`.
+ * What a view reads, by JSON Pointer: the step's output under `/output/<field>`, the values it handed on under `/values/<name>`, and
+ * what the machinery made of its shaped fields: the questions it read of a questions field under `/questions/<field>`, and the gate's
+ * changes and budgets under `/gate/changes` and `/gate/budgets`.
  * @param output The closeout's output, by field.
  * @param values The values the step handed on, each a name and its value.
+ * @param made The questions the closeout parsed, by field, and the step's gate; none where the step has none.
  */
-export const viewStateOf = (output: Readonly<Record<string, unknown>>, values: ReadonlyArray<{ name: string; value: unknown }>) => ({
+export const viewStateOf = (
+  output: Readonly<Record<string, unknown>>,
+  values: ReadonlyArray<{ name: string; value: unknown }>,
+  made: { questions?: ReadonlyArray<{ field: string; questions: unknown }>; gate?: Frozen<Gate> | null } = {},
+) => ({
   output: { ...output },
   values: Object.fromEntries(values.map((v) => [v.name, v.value])),
+  questions: Object.fromEntries((made.questions ?? []).map((q) => [q.field, q.questions])),
+  gate: { changes: made.gate?.changes ?? null, budgets: made.gate?.budgets ?? null },
 });
 
 /** The most parts a resolved view may hold: a view that repeats over a long list is cut there. */
@@ -167,18 +213,79 @@ export function viewIssuesOf(node: ViewNode): string[] {
   return [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()].flatMap(viewIssuesOf);
 }
 
+/** A field of a step's output as the default view reads it: its name, its widget, what it holds, and what its schema says of it. */
+export type ViewField = { name: string; widget: FieldWidget; value: unknown; note: string | null };
+
+/** What the default view knows of the step besides its fields: its name, and what its gate and its closeout made of its shaped fields. */
+export type ViewStep = { name: string; awaiting: boolean; changes: boolean; budgets: boolean; questions: readonly string[] };
+
+/** A field's name as a JSON Pointer's token. */
+const token = (name: string) => name.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/** Whether a value is an object that is no list. */
+const record = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What a widget's part is picked from: the field's value, its path in the view's state, the field and the step. */
+type Picked = { value: unknown; at: { $state: string }; field: ViewField; step: ViewStep };
+
+/** A part and its props where `fits`, else null. */
+const when = (fits: boolean, type: ViewPart, props: Record<string, unknown>) => (fits ? { type, props } : null);
+
 /**
- * The view of a closeout whose step has none: each field that holds something under its title, drawn by its own widget, in the order
- * the step declares them.
- * @param fields The names of the fields that hold something, each with the title to say it by.
+ * Each widget's part and its props (`widgetOf` names the widget): the field handed by its path, or the machinery's own reading of it
+ * where the field is of a shape it expands (questions, changes, budgets); null where what the field holds is not what the part takes.
  */
-export function defaultViewOf(fields: ReadonlyArray<{ name: string; title: string }>) {
+const PICKS: Record<FieldWidget, (picked: Picked) => { type: ViewPart; props: Record<string, unknown> } | null> = {
+  prose: ({ value, at }) => when(typeof value === 'string', 'Prose', { text: at }),
+  words: ({ value, at }) => when(typeof value === 'string', 'Tag', { word: at }),
+  number: ({ value, at }) => when(typeof value === 'number', 'Figure', { value: at }),
+  yesNo: ({ value, at, field }) => when(typeof value === 'boolean', 'YesNo', { value: at, note: field.note }),
+  list: ({ value, at }) => when(Array.isArray(value), 'List', { items: at }),
+  table: ({ value, at }) => when(Array.isArray(value) && value.every(record), 'Table', { rows: at }),
+  record: ({ value, at }) => when(record(value), 'Rows', { value: at }),
+  link: ({ value, at }) => when(typeof value === 'string', 'Link', { label: null, href: at }),
+  commit: ({ value, at }) => when(typeof value === 'string', 'CopyId', { id: at, of: null }),
+  parts: ({ value, at }) => when(Array.isArray(value), 'Parts', { parts: at }),
+  questions: ({ field, step }) =>
+    when(step.questions.includes(field.name), 'Questions', {
+      field: field.name,
+      questions: { $state: `/questions/${token(field.name)}` },
+    }),
+  changes: ({ value, at, step }) =>
+    step.changes
+      ? { type: 'Changes', props: { step: step.name, awaiting: step.awaiting, changes: { $state: '/gate/changes' } } }
+      : when(Array.isArray(value), 'ChangeList', { items: at }),
+  budgets: ({ step }) => when(step.budgets, 'Budgets', { step: step.name, budgets: { $state: '/gate/budgets' } }),
+  json: () => null,
+};
+
+/** The part that draws `field`, and its props: its widget's, or the JSON part where the field holds what that part does not take. */
+function partOf(field: ViewField, step: ViewStep) {
+  const at = { $state: `/output/${token(field.name)}` };
+  return PICKS[field.widget]({ value: field.value, at, field, step }) ?? { type: 'Json', props: { value: at } };
+}
+
+/**
+ * The view of one field alone: the part its schema picks, over what the field holds.
+ * @param field The field, as the default view reads it.
+ * @param step What the default view knows of the step.
+ */
+export const fieldViewOf = (field: ViewField, step: ViewStep) =>
+  ({ root: 'field', elements: { field: { ...partOf(field, step), children: [] } } }) satisfies CloseoutViewSpec;
+
+/**
+ * The view of a closeout whose step has none: each field that holds something under its title, drawn by the part its schema picks
+ * (`partOf`), in the order the step declares them. It is a view like an author's, built of the catalog's parts alone.
+ * @param fields The fields that hold something, each with the title to say it by.
+ * @param step What the default view knows of the step.
+ */
+export function defaultViewOf(fields: ReadonlyArray<ViewField & { title: string }>, step: ViewStep) {
   const elements: CloseoutViewSpec['elements'] = {
     root: { type: 'Stack', props: { gap: 'large' }, children: fields.map((f) => `section:${f.name}`) },
   };
   for (const field of fields) {
     elements[`section:${field.name}`] = { type: 'Section', props: { title: field.title }, children: [`field:${field.name}`] };
-    elements[`field:${field.name}`] = { type: 'Field', props: { name: field.name }, children: [] };
+    elements[`field:${field.name}`] = { ...partOf(field, step), children: [] };
   }
   return { root: 'root', elements } satisfies CloseoutViewSpec;
 }

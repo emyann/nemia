@@ -3,43 +3,60 @@
  * parts. The view is resolved first, off the closeout, and the board draws the tree it is given: a part the catalog names by the
  * component its registry holds for it (`PARTS`), taken through the catalog's door (`components/catalog`), and a part that does not
  * draw as a quiet line saying why, the rest drawn around it. A step with no view is drawn by the default one, each field that holds
- * something under its title. A prototype: nothing serves a view yet, so only the stories draw this.
+ * something under its title by the part its schema picks, so no path draws a closeout but a view. A prototype: nothing serves a
+ * view yet, so only the stories draw this.
  */
 import { createContext, use, useState, type ReactNode } from 'react';
 import { CircleXIcon, InfoIcon } from 'lucide-react';
 import {
   defaultViewOf,
+  fieldViewOf,
   resolvedViewOf,
   viewIssuesOf,
   viewStateOf,
   type CloseoutViewSpec,
+  type ViewField,
   type ViewNode,
   type ViewPart,
   type ViewPartProps,
+  type ViewStep,
 } from '@/lib/closeoutView';
 import { digestFieldOf, partTitle } from '@/lib/closeoutDigest';
+import { descriptionOf } from '@/lib/outcome';
 import type { StepView } from '@/lib/runView';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Tag } from '@/components/ui/ds';
 import {
+  Budgets,
+  ChangeList,
+  Changes,
   CompareBars,
   CopyId,
   CutTag,
+  Dash,
   DiffCount,
-  Field,
+  Figure,
   Frame,
+  Json,
   List,
   Notice,
   ObjectChip,
+  Parts,
   Prose,
+  Questions,
   Rows,
   SplitBar,
   Stat,
   Table,
+  YesNo,
 } from '@/components/catalog';
 import type { Gave } from './CloseoutReader';
 
-/** The closeout a view's `Field` parts read their field from. */
-const Closeout = createContext<{ step: StepView; gave: Gave } | null>(null);
+/** What a view's `Field` parts read their field from: the step's fields, what the default view knows of the step, and the view's state. */
+const Closeout = createContext<{
+  fields: readonly (ViewField & { given: boolean })[];
+  step: ViewStep;
+  state: ReturnType<typeof viewStateOf>;
+} | null>(null);
 
 /** What the board's component of the part `K` takes: the part's props, each path read, and what the part holds. */
 type Drawn<K extends ViewPart> = { props: ViewPartProps<K>; children: ReactNode };
@@ -66,9 +83,13 @@ function OutLink({ props }: Drawn<'Link'>) {
   const web = /^https?:\/\//.test(props.href);
   return (
     <Body size="small" component="p" className="break-all">
-      <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
-        {props.label}
-      </Label>{' '}
+      {props.label !== null && (
+        <>
+          <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
+            {props.label}
+          </Label>{' '}
+        </>
+      )}
       {web ? (
         <a
           href={props.href}
@@ -85,24 +106,17 @@ function OutLink({ props }: Drawn<'Link'>) {
   );
 }
 
-/** A field of the step's output by its name, drawn by its own widget; a line saying so where the step declares no such field. */
+/**
+ * A field of the step's output by its name, drawn by the part its schema picks, as the default view draws it; a dash while it is not
+ * given, and a line saying so where the step declares no such field.
+ */
 function OwnField({ props }: Drawn<'Field'>) {
   const closeout = use(Closeout);
-  const field = closeout?.gave.fields.find((f) => f.name === props.name);
+  const field = closeout?.fields.find((f) => f.name === props.name);
   if (!closeout || field === undefined) return <Undrawn>The step declares no field `{props.name}`.</Undrawn>;
-  const { step } = closeout;
-  return (
-    <Field
-      named={false}
-      name={field.name}
-      widget={field.widget}
-      value={field.value}
-      given={field.given}
-      schema={step.closeout?.schema[field.name] ?? null}
-      questions={step.closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
-      budgets={step.gate?.budgets ?? null}
-    />
-  );
+  if (!field.given || field.value === null || field.value === undefined) return <Dash />;
+  const { root } = resolvedViewOf(fieldViewOf(field, closeout.step), closeout.state);
+  return root === null ? <Dash /> : <Node node={root} />;
 }
 
 /**
@@ -161,6 +175,14 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
     );
   },
   Link: OutLink,
+  YesNo: ({ props }) => <YesNo value={props.value} note={props.note} />,
+  Figure: ({ props }) => <Figure value={props.value} />,
+  Json: ({ props }) => <Json value={props.value} />,
+  Parts: ({ props }) => <Parts value={props.parts} />,
+  ChangeList: ({ props }) => <ChangeList value={props.items} />,
+  Changes: ({ props }) => <Changes step={props.step} changes={props.changes} proposed={props.awaiting} />,
+  Questions: ({ props }) => <Questions field={props.field} headed={false} questions={props.questions} />,
+  Budgets: ({ props }) => <Budgets step={props.step} budgets={props.budgets} />,
   Field: OwnField,
 };
 
@@ -198,12 +220,28 @@ function Node({ node }: { node: ViewNode }) {
  * @param props.view The view the step's author wrote, or null for none.
  */
 export function CloseoutView({ step, gave, view }: { step: StepView; gave: Gave; view: CloseoutViewSpec | null }) {
-  const state = viewStateOf(step.closeout?.output ?? {}, gave.values);
-  const held = gave.fields.filter((f) => !digestFieldOf(f).empty && f.given).map((f) => ({ name: f.name, title: partTitle(f.name) }));
+  const state = viewStateOf(step.closeout?.output ?? {}, gave.values, { questions: step.closeout?.questions, gate: step.gate });
+  const fields = gave.fields.map((f) => ({
+    name: f.name,
+    widget: f.widget,
+    value: f.value,
+    given: f.given,
+    note: descriptionOf(step.closeout?.schema[f.name]) ?? null,
+    title: partTitle(f.name),
+    empty: digestFieldOf(f).empty,
+  }));
+  const about: ViewStep = {
+    name: step.name,
+    awaiting: step.gate?.awaiting ?? false,
+    changes: (step.gate?.changes?.length ?? 0) > 0,
+    budgets: step.gate?.budgets !== undefined,
+    questions: (step.closeout?.questions ?? []).filter((q) => q.questions.length > 0).map((q) => q.field),
+  };
+  const held = fields.filter((f) => !f.empty && f.given);
   const own = view === null ? null : resolvedViewOf(view, state);
-  const root = own?.root ?? resolvedViewOf(defaultViewOf(held), state).root;
+  const root = own?.root ?? resolvedViewOf(defaultViewOf(held, about), state).root;
   return (
-    <Closeout value={{ step, gave }}>
+    <Closeout value={{ fields, step: about, state }}>
       <div data-closeout-view={own?.root ? 'own' : 'default'} className="flex min-w-0 flex-col gap-4">
         {own?.refused && <Undrawn>The step's view is not drawn: {own.refused}</Undrawn>}
         {root === null ? <Undrawn>Nothing was given.</Undrawn> : <Node node={root} />}

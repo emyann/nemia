@@ -44,7 +44,7 @@ const partOf = (value: unknown) => {
 };
 
 /** The parts a step cut its work into, in the order they start: each one's name and title, and the parts it waits on. */
-function Parts({ value }: { value: unknown }) {
+export function Parts({ value }: { value: unknown }) {
   const parts = Array.isArray(value) ? value.map(partOf) : [];
   if (!Array.isArray(value) || parts.some((p) => p === null)) return null;
   return (
@@ -71,7 +71,7 @@ const cardOf = (value: unknown) => {
 };
 
 /** The changes a step lists for an applying node to carry out, in order: action, name, title and label edits, wrapping where narrow. */
-function Changes({ value }: { value: unknown }) {
+export function ChangeList({ value }: { value: unknown }) {
   const cards = Array.isArray(value) ? value.map(cardOf) : [];
   if (!Array.isArray(value) || cards.some((c) => c === null)) return null;
   return (
@@ -114,9 +114,9 @@ type Given = {
   named: boolean;
 };
 
-/** A yes or a no, and what the schema says it means beside it. */
-function YesNo({ value, schema }: { value: unknown; schema: unknown }) {
-  const description = descriptionOf(schema);
+/** A yes or a no, and what it means beside it. */
+export function YesNo({ value, note }: { value: unknown; note: string | null }) {
+  const description = note;
   return (
     <p>
       <Label size="large" component="span" data-yesno={value ? 'yes' : 'no'} className="uppercase">
@@ -132,6 +132,15 @@ function YesNo({ value, schema }: { value: unknown; schema: unknown }) {
   );
 }
 
+/** A number alone, in the mono face. */
+export function Figure({ value }: { value: unknown }) {
+  return (
+    <Body size="large" component="span" className="font-mono">
+      {textOf(value)}
+    </Body>
+  );
+}
+
 /** Each widget's drawing of a value, or null where the value is not of the shape it draws, for JSON to draw it instead. */
 const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   prose: ({ value }) => (typeof value === 'string' ? <Markdown>{value}</Markdown> : null),
@@ -143,18 +152,14 @@ const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   list: ({ value }) => (Array.isArray(value) ? <List items={value} /> : null),
   table: ({ value }) => (Array.isArray(value) ? <Table rows={value} /> : null),
   record: ({ value }) => (isObject(value) ? <Rows value={value} /> : null),
-  yesNo: ({ value, schema }) => <YesNo value={value} schema={schema} />,
-  number: ({ value }) => (
-    <Body size="large" component="span" className="font-mono">
-      {textOf(value)}
-    </Body>
-  ),
+  yesNo: ({ value, schema }) => <YesNo value={value} note={descriptionOf(schema) ?? null} />,
+  number: ({ value }) => <Figure value={value} />,
   link: ({ value }) => (typeof value === 'string' ? <Link value={value} /> : null),
   commit: ({ value }) => (typeof value === 'string' ? <CopyId id={value} /> : null),
   questions: ({ name, questions, named }) =>
     questions && questions.length > 0 ? <QuestionsRead field={name} headed={named} questions={questions} /> : null,
   parts: ({ value }) => <Parts value={value} />,
-  changes: ({ value }) => <Changes value={value} />,
+  changes: ({ value }) => <ChangeList value={value} />,
   budgets: ({ name, budgets }) => (budgets ? <GateBudgetRows step={name} budgets={budgets} /> : null),
   json: () => null,
 };

@@ -9,6 +9,7 @@ import {
   STRAY_VIEW,
   changeRun,
   proposesRun,
+  shapedRun,
   specRun,
 } from '../../../.storybook/fixtures/closeoutViews';
 import { Unread } from '../../../.storybook/unread';
@@ -88,6 +89,28 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-closeout-view]')).toHaveAttribute('data-closeout-view', 'default');
     await expect(canvasElement.querySelectorAll('[data-view-section]').length).toBe(11);
+  },
+};
+
+/**
+ * A step with no view and a field of every kind: each drawn by the part its schema picks, a shaped field by what the gate made of it,
+ * so the changes carry each definition's diff and the questions their options. No part is drawn but through the catalog.
+ */
+export const Shaped: Story = {
+  args: { run: shapedRun(), view: null },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-closeout-view]')).toHaveAttribute('data-closeout-view', 'default');
+    await expect(canvasElement.querySelectorAll('[data-view-section]').length).toBe(14);
+    await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-yesno]')).toHaveAttribute('data-yesno', 'yes');
+    await expect(canvasElement.querySelectorAll('[data-part]').length).toBe(2);
+    await expect(canvasElement.querySelector('[data-questions="open"]')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-gate-budgets="proposed"]')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-gate-changes="proposed"]')).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
+    await expect(canvasElement.querySelector('[data-gate-changes] input[type="checkbox"]'), 'a view only shows').toBeNull();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /build/ }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-line]').length).toBeGreaterThan(0));
   },
 };
 

@@ -115,6 +115,7 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
 import { answerOptionsRefusalOf } from './answer-options.ts';
 import { TaskId } from '../core/model.ts';
+import { hostBackend } from '../harness/host.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
@@ -981,7 +982,7 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const attached = attachedSessions(root, claudeExecutable, { cgroupParent, ...(harnessBin ? { harnessBin } : {}) });
+    const attached = attachedSessions(root, claudeExecutable, { backend: hostBackend({ cgroupParent }), harnessBin });
     const made = runnersOf(harnesses, { ...options, root, attached });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);

@@ -32,6 +32,7 @@ import { ORIGIN_KINDS } from './origin-kinds.ts';
 export type { TranscriptOriginKind } from './origin-kinds.ts';
 
 export { RunnerError } from './error.ts';
+import type { NetworkWord } from '../../contracts/backend.contract.ts';
 
 export type SpawnRequest = {
   /** The join key, ours, chosen before the session exists. */
@@ -57,6 +58,8 @@ export type SpawnRequest = {
    * that runs its brief to its end.
    */
   restartPolicy?: 'Always';
+  /** What the session may reach of the network, which the backend holds or refuses at its start (`Backend.place`). Absent: open. */
+  network?: NetworkWord;
   /**
    * What the session's telemetry says it is: the labels its task was filed with, and `task`, its id. Set by the engine at every spawn;
    * a harness that exports says it on its session's resource, and only when `telemetry` is set.

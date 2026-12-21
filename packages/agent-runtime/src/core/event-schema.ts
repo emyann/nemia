@@ -179,6 +179,7 @@ const Filed = event('filed', {
   labels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   traceparent: Schema.optionalKey(Schema.String),
   resources: Schema.optionalKey(ResourcesSchema),
+  network: Schema.optionalKey(Schema.Literals(['open', 'none'])),
 });
 
 /** A moment on the monotonic clock, as the engine stamps an attempt's start, spawn and end, and a gap (`Monotonic`, `core/clock.ts`). */

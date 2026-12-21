@@ -458,6 +458,8 @@ export type Event =
        * listing or silence is not its end, and that only a stop from outside ends. Absent on a job, which runs to its end.
        */
       restartPolicy?: 'Always';
+      /** The network the task was filed asking for, `'open'` or `'none'`, carried for the backend, never read by `decide`. Absent: open. */
+      network?: 'open' | 'none';
       /**
        * The layer above's labels, a Pod's `metadata.labels`: names to texts its sessions' telemetry says beside the task's id.
        * Carried for the runner, never read by `decide`. Absent when none were given.
@@ -693,6 +695,8 @@ export type State = {
   holdOpen?: true;
   /** Filed long-lived: only a stop from outside ends its session. See the `filed` event. */
   restartPolicy?: 'Always';
+  /** Filed asking for no network: carried for the backend, never read by `decide`. See the `filed` event. */
+  network?: 'open' | 'none';
   /** The layer above's labels, as filed. See the `filed` event. `decide` never reads them. */
   labels?: Record<string, string>;
   /** The trace context of the span that filed the task. See the `filed` event. `decide` never reads it. */

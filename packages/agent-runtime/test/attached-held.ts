@@ -12,7 +12,7 @@ import { Effect, Exit, Logger, Scope } from 'effect';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { filesOf, readRun, type AttachedRun } from '../src/harness/claude/attached-file.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
-import type { ScopeAt } from '../src/harness/scope.ts';
+import { hostBackend, type ScopeAt } from '../src/harness/host.ts';
 import { scratch } from 'test-kit/scratch';
 import { writeWhole } from '../src/core/engine/drain.ts';
 import { until } from '../src/waits/index.ts';
@@ -80,7 +80,7 @@ export const holder = async (root: string, letGoMs?: number, callsShare?: number
     gonePollMs: POLL_MS,
     ...(letGoMs === undefined ? {} : { letGoMs }),
     ...(callsShare === undefined ? {} : { callsShare }),
-    ...at,
+    backend: hostBackend(at),
   });
   const scope = Scope.makeUnsafe();
   const said: string[] = [];

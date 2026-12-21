@@ -305,6 +305,7 @@ const spawnRequestOf = (taskId: string, state: State, name: string, n: number) =
     config: configForTurn(state.config, turnOf(state, attempt?.turn ?? 0).config),
     closeoutSchema: state.closeoutSchema,
     ...(state.restartPolicy ? { restartPolicy: state.restartPolicy } : {}),
+    ...(state.network ? { network: state.network } : {}),
     resumeFrom: attempt?.resumeFrom,
     resource: { ...state.labels, [TASK_LABEL]: taskId },
     traceparent: state.traceparent,

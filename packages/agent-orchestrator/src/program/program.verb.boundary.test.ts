@@ -3,7 +3,7 @@
  * (`storeAdmission`, `storeLimits`) and a planted machine: it asks the memory a program holds at rest (`PROGRAM_RESOURCES`) and no limit,
  * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
- * runtime's `scopeFor` does on a host that makes no scope, the program starts bare. A boundary test: the engine's stand-in has no pass
+ * runtime's host backend does on a host that makes no scope, the program starts bare. A boundary test: the engine's stand-in has no pass
  * that admits.
  */
 import { secretsStandIn } from '../../test/promised.ts';

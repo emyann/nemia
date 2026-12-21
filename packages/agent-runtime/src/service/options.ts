@@ -18,6 +18,8 @@ import { CAPABILITIES } from '../harness/declaration.ts';
 import { CLAUDE_DECLARATION } from '../harness/claude/vocabulary.ts';
 import { REMOTE_DECLARATION } from '../a2a/vocabulary.ts';
 import { tokened } from '../harness/mcp-token.ts';
+import type { Backend } from '../harness/backend.ts';
+import { hostBackend } from '../harness/host.ts';
 import { secreted, type Secrets } from '../harness/secret-env.ts';
 import { telemetered, telemetryRefusalOf, type Telemetry } from '../harness/telemetry.ts';
 import {
@@ -265,6 +267,11 @@ export type TaskSpec = {
    * `deadlineSeconds` or `closeoutSchema`, and unless `'Always'`.
    */
   restartPolicy?: 'Always';
+  /**
+   * What of the network the session may reach: `'open'`, the default, or `'none'`. Which a session gets is the engine's backend's to hold:
+   * the host's cannot wall, so a task asking `'none'` ends `unstartable` there, naming what to change.
+   */
+  network?: 'open' | 'none';
   /** Choose the id yourself, to keep it in step with a row in your own database. */
   id?: string;
   /**
@@ -393,7 +400,7 @@ type RunnersGiven = {
   claudeExecutable?: string;
   /** The folder each harness's program is looked for in first, at every spawn (`EngineOptions.harnessBin`). */
   harnessBin?: string;
-  /** The slice each limited session's scope is made in. */
+  /** The slice each limited session's scope is made in (`hostBackend`, which `runnersOf` builds once). */
   cgroupParent?: string;
 };
 
@@ -403,26 +410,28 @@ type RunnersGiven = {
  * @param harnesses The engine's harnesses, each by its name.
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
-export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: RunnersGiven) =>
-  Object.fromEntries(
+export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: RunnersGiven) => {
+  const backend = hostBackend({ cgroupParent: given.cgroupParent });
+  return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
-      const ops = runnerOf(name, h, given);
+      const ops = runnerOf(name, h, given, backend);
       const telemetry = given.telemetry ? telemetered(ops, given.telemetry) : ops;
       return [name, tokened(secreted(telemetry, given.secrets), given.root)] satisfies [string, RunnerOps];
     }),
   ) satisfies Record<string, RunnerOps>;
+};
 
 /**
  * The harness `h`, configured under `name`, as the seam's value: a spec that looks for its program (`inHarnessBin`) looks in the
  * engine's `harnessBin` first.
  */
-const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven) => {
-  const { root, credentials, missingCredential, harnessBin, cgroupParent } = given;
+const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven, backend: Backend) => {
+  const { root, credentials, missingCredential, harnessBin } = given;
   return (
     h === 'claude'
-      ? claudeOf(given)
+      ? claudeOf(given, backend)
       : isSpec(h)
-        ? detachedOps(harnessBin && h.inHarnessBin ? h.inHarnessBin(harnessBin) : h, root, cgroupParent ? { cgroupParent } : {})
+        ? detachedOps(harnessBin && h.inHarnessBin ? h.inHarnessBin(harnessBin) : h, root, { backend })
         : isRemote(h)
           ? remoteOps(name, h, root, credentials, undefined, { missingCredential })
           : h
@@ -430,13 +439,13 @@ const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven) => {
 };
 
 /** Claude Code's runner, built from what `runnersOf` is given. */
-const claudeOf = ({ root, attached, claudeExecutable, harnessBin, cgroupParent }: RunnersGiven) =>
+const claudeOf = ({ root, attached, claudeExecutable, harnessBin }: RunnersGiven, backend: Backend) =>
   claudeCodeOps(
     {
       root,
       ...(claudeExecutable ? { claudeExecutable } : {}),
       ...(harnessBin ? { harnessBin } : {}),
-      ...(cgroupParent ? { cgroupParent } : {}),
+      backend,
     },
     attached,
   ) satisfies RunnerOps;

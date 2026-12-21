@@ -87,12 +87,11 @@ test('a journal entry is a task’s id and an event as the journal holds it', ()
   assert.equal(decode({ taskId: 't-1', event: { kind: 'no-such-kind', at: 'x' } })._tag, 'Failure');
 });
 
-test('the diagram names every entity, and the place a session runs as the host', () => {
+test('the diagram names every entity', () => {
   const lines = Model.runtimeModelDiagram().split('\n');
-  for (const name of ['Task', 'Attempt', 'Session', 'JournalEntry', 'HarnessArgs', 'Mount', 'ExecutionPlace']) {
+  for (const name of ['Task', 'Attempt', 'Session', 'JournalEntry', 'HarnessArgs', 'Mount']) {
     assert.ok(lines.includes(`  ${name} {`), name);
   }
-  assert.ok(lines.includes('    host place'));
   assert.ok(lines.includes('  Task ||--o{ Attempt : attempts'));
   assert.ok(lines.includes('  Task ||--o{ JournalEntry : taskId'));
 });

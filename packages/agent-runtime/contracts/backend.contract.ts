@@ -13,7 +13,8 @@
  *   deny rule alone, or its open network);
  * - `refused`: the backend cannot give it, so the session is not started (fail closed), with the words the backend says for that word.
  *
- * - `placementOf`: whether a request is placed, or refused on the first word it asks, in the order `AskedWord` lists them, that its backend refuses.
+ * - `placementOf`: whether a request is placed, or refused on the first word it asks that its backend refuses, in the order `AskedWord`
+ *   lists them.
  * - `wallsOf`: whether a backend walls its sessions — the machine need "this machine walls its sessions" — which holds exactly when it
  *   leaves no word `unwalled`.
  *
@@ -55,49 +56,25 @@ export type Asked = {
 /** A request placed on its backend, or refused on one word it asks. */
 export type Placement = { readonly kind: 'placed' } | { readonly kind: 'refused'; readonly word: AskedWord };
 
+/** The words, in the order `AskedWord` lists them. */
+const WORDS: readonly AskedWord[] = [
+  'memoryLimit',
+  'readOnlyMount',
+  'writableMount',
+  'secretEnv',
+  'credentials',
+  'networkOpen',
+  'networkNone',
+];
+
 /** Whether `asked` asks `word` and `holds` refuses it. */
-const refusedHere = (asked: Asked, holds: Holds, word: AskedWord) =>
-  word === 'memoryLimit'
-    ? asked.memoryLimit && holds.memoryLimit === 'refused'
-    : word === 'readOnlyMount'
-      ? asked.readOnlyMount && holds.readOnlyMount === 'refused'
-      : word === 'writableMount'
-        ? asked.writableMount && holds.writableMount === 'refused'
-        : word === 'secretEnv'
-          ? asked.secretEnv && holds.secretEnv === 'refused'
-          : word === 'credentials'
-            ? asked.credentials && holds.credentials === 'refused'
-            : word === 'networkOpen'
-              ? asked.networkOpen && holds.networkOpen === 'refused'
-              : asked.networkNone && holds.networkNone === 'refused';
+const refusedHere = (asked: Asked, holds: Holds, word: AskedWord) => asked[word] && holds[word] === 'refused';
 
 /** The first word, in the order `AskedWord` lists them, that `asked` asks and `holds` refuses; undefined where none is. */
-const firstRefused = (asked: Asked, holds: Holds): AskedWord | undefined =>
-  refusedHere(asked, holds, 'memoryLimit')
-    ? 'memoryLimit'
-    : refusedHere(asked, holds, 'readOnlyMount')
-      ? 'readOnlyMount'
-      : refusedHere(asked, holds, 'writableMount')
-        ? 'writableMount'
-        : refusedHere(asked, holds, 'secretEnv')
-          ? 'secretEnv'
-          : refusedHere(asked, holds, 'credentials')
-            ? 'credentials'
-            : refusedHere(asked, holds, 'networkOpen')
-              ? 'networkOpen'
-              : refusedHere(asked, holds, 'networkNone')
-                ? 'networkNone'
-                : undefined;
+const firstRefused = (asked: Asked, holds: Holds) => WORDS.find((word) => refusedHere(asked, holds, word));
 
 /** Whether `holds` leaves any word to the harness alone. */
-const anyUnwalled = (holds: Holds) =>
-  holds.memoryLimit === 'unwalled' ||
-  holds.readOnlyMount === 'unwalled' ||
-  holds.writableMount === 'unwalled' ||
-  holds.secretEnv === 'unwalled' ||
-  holds.credentials === 'unwalled' ||
-  holds.networkOpen === 'unwalled' ||
-  holds.networkNone === 'unwalled';
+const anyUnwalled = (holds: Holds) => WORDS.some((word) => holds[word] === 'unwalled');
 
 const placementOfSpec = spec<(asked: Asked, holds: Holds) => Placement>({
   requires: ({ input: [asked] }) => asked.networkOpen !== asked.networkNone,
@@ -115,7 +92,8 @@ const placementOfSpec = spec<(asked: Asked, holds: Holds) => Placement>({
       condition: ({ input: [asked, holds], output }) => (output.kind === 'refused' ? refusedHere(asked, holds, output.word) : true),
     },
     refusalNamesTheFirstInOrder: {
-      description: 'Of several refused words, the refusal names the first in the order `AskedWord` lists them, so the same request is refused in the same words',
+      description:
+        'Of several refused words, the refusal names the first in the order `AskedWord` lists them, so the same request is refused in the same words',
       condition: ({ input: [asked, holds], output }) => (output.kind === 'refused' ? output.word === firstRefused(asked, holds) : true),
     },
   },

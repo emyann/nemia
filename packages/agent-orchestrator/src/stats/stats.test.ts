@@ -357,6 +357,41 @@ const planner = [step('design', [], { by: 'planner' })];
 describe("`factsOf`: one run's timeline and record as a fact per try that ended, and one for the run once it finished", () => {
   rowsOf([
     {
+      name: "a try's check time is all its checks', and a check on a condition took its wait — CI's — not its task's instant",
+      check: () => {
+        const checks = [
+          { name: 'local', run: 'npm test', after: [] },
+          { name: 'ci', condition: 'ci', after: ['local'] },
+        ];
+        const steps = [step('ship', [], { by: 'shipper', checks })];
+        const base = readOf('r-ci', steps, { ship: [{ end: at(1) }] });
+        const plus = (minutes: number) => minus(at(1), -minutes * MIN);
+        const run = { ...base.run, steps: { ship: { taskId: 'r-ci-ship-1', check: { taskId: 'sl', tasks: { local: 'sl', ci: 'sc' } } } } };
+        const views = new Map([
+          ['r-ci-ship-1', ended(at(1), 1)],
+          ['sl', ended(plus(10), null, false, 10 * MIN)],
+          ['sc', ended(plus(40), null, false, 0)],
+        ]);
+        const filed = new Map([
+          ['r-ci-ship-1', minus(at(1), 70 * MIN)],
+          ['sl', at(1)],
+          ['sc', plus(40)],
+        ]);
+        const [fact] = factsOf({ ...base, run, timeline: timeline(run, filedViews(views, filed), steps) }).tries;
+        assert.deepEqual(
+          [fact?.checkMs, fact?.ranMs, fact?.checks.map((c) => [c.name, c.ms])],
+          [
+            40 * MIN,
+            100 * MIN,
+            [
+              ['local', 10 * MIN],
+              ['ci', 30 * MIN],
+            ],
+          ],
+        );
+      },
+    },
+    {
       name: 'rounds are the rounds of the step with `loop:`',
       check: () => assert.deepEqual(factsOf(twoRounds('r1')).runs[0].rounds, [2]),
     },

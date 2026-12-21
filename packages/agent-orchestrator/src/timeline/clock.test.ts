@@ -172,6 +172,39 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
     const clock = clockOf(asked, filedViews(new Map([['c', view]]), new Map([['c', at(10)]])), STEPS, [], Date.parse(at(11)));
     assert.deepEqual(clock, { wallMs: 60 * MIN, sessionsMs: 15 * MIN, checksMs: 0, personMs: 25 * MIN, slotMs: 0, restMs: 20 * MIN });
   });
+  test("a check's wait on its condition — CI's verdict — is the checks' time, while it waits and once it is decided", () => {
+    const SHIP = [
+      {
+        name: 'ship',
+        kind: 'step' as const,
+        after: [],
+        body: '',
+        checks: [
+          { name: 'local', run: 'npm test', after: [] },
+          { name: 'ci', condition: 'ci', after: ['local'] },
+        ],
+      },
+    ] as unknown as StepSpec[];
+    const shipped = run({
+      after: undefined,
+      slotHeldAt: undefined,
+      steps: { ship: { taskId: 's', check: { taskId: 'sl', tasks: { local: 'sl', ci: 'sc' } } } },
+    });
+    const views = new Map([
+      ['s', ran(at(10), at(10, 20))],
+      ['sl', ran(at(10, 20), at(10, 25))],
+    ]);
+    const filed = new Map([
+      ['s', at(10)],
+      ['sl', at(10, 20)],
+      ['sc', at(11, 5)],
+    ]);
+    const waiting = clockReadingOf(shipped, filedViews(views, filed), SHIP, [], UNTIL);
+    assert.equal(waiting.growing, 'checksMs');
+    assert.deepEqual(waiting.clock, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 100 * MIN, personMs: 0, slotMs: 0, restMs: 0 });
+    const decided = clockOf(shipped, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
+    assert.deepEqual(decided, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 45 * MIN, personMs: 0, slotMs: 0, restMs: 55 * MIN });
+  });
   test('a clock read before the run was created is empty, never negative', () => {
     assert.deepEqual(clockOf(run(), filedViews(VIEWS, FILED), STEPS, ['plan'], Date.parse(at(9))), {
       wallMs: 0,

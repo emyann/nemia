@@ -155,6 +155,32 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
       "a round's and the run's rows are of no step and no try",
     );
   });
+  test("a try's check row is all its checks together, a wait on a condition among it, and the run's check row their sum", () => {
+    const SHIP = {
+      name: 'ship',
+      kind: 'step' as const,
+      after: [],
+      checks: [
+        { name: 'local', run: 'npm test', after: [] },
+        { name: 'ci', condition: 'ci', after: ['local'] },
+      ],
+    } as unknown as StepSpec;
+    const run = {
+      id: 'r-ci',
+      workflowDir: '/w/quick',
+      createdAt: at('10:00'),
+      steps: { ship: { taskId: 'ship', check: { taskId: 'local', tasks: { local: 'local', ci: 'ci' } } } },
+    } as unknown as Run;
+    const tasks: Record<string, [string, TaskClock]> = {
+      ship: ['10:00', task('10:00', '10:20')],
+      local: ['10:20', task('10:20', '10:25')],
+      ci: ['11:05', task('11:05', '11:05')],
+    };
+    const views = new Map(Object.entries(tasks).map(([id, [, view]]) => [id, view]));
+    const filed = new Map(Object.entries(tasks).map(([id, [when]]) => [id, at(when)]));
+    const rows = timelineRows(run, timeline(run, filedViews(views, filed), [SHIP]), [SHIP]);
+    assert.deepEqual([valueOf(rows, '01 ship check', 'ran', 1), valueOf(rows, 'run', 'check')], [45 * MIN, 45 * MIN]);
+  });
   test("the rows' names, sorted as text, are the workflow's order with each check under its step", () => {
     const names = ['k', 'j', 'i', 'h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
     const steps = names.map(

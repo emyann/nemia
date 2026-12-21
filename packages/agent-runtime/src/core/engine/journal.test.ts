@@ -911,7 +911,7 @@ describe("the files store refuses by itself, under the feed's lock, a second fil
   });
 });
 
-describe('the files store keeps only the journals the engine names warm', () => {
+describe('the files store keeps only the journals the engine names warm, or reads on two passes running', () => {
   const planted = () => {
     const dir = root();
     const files = ['a', 'b', 'c', 'd', 'e'].map((id) => path.join(dir, `${id}.jsonl`));
@@ -936,7 +936,7 @@ describe('the files store keeps only the journals the engine names warm', () => 
       sizeOf(first),
     );
   });
-  test('a warm journal is read for what was appended alone, and warming none drops it', () => {
+  test('a warm journal is read for what was appended alone, and dropped once a pass ends that neither warmed nor read it', () => {
     const [a] = planted();
     assert.ok(a);
     const reader = journalReader();
@@ -954,6 +954,33 @@ describe('the files store keeps only the journals the engine names warm', () => 
     );
     assert.equal(reader.held(), 1);
     reader.warm([]);
+    assert.equal(reader.held(), 1, 'read in the pass that ended, it is held still');
+    reader.warm([]);
     assert.equal(reader.held(), 0);
+  });
+  test('an entry the schema passed once is not asked of again: a journal read twice is checked once', async () => {
+    let asked = 0;
+    const usage = new Proxy(
+      { costUsd: 1 },
+      {
+        get: (target, key, receiver) => {
+          asked++;
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    const entries = [filedAt('2026-01-01T00:00:00Z'), { kind: 'measured', at: '2026-01-01T00:00:01Z', attempt: 1, usage }];
+    const layer = Journal.layer({
+      append: () => Effect.void,
+      read: () => Effect.succeed([...entries]),
+      list: Effect.succeed(['t1']),
+      feed: (after) => Effect.succeed({ entries: [], cursor: after }),
+    });
+    const read = () => Effect.runPromise(readOf('t1').pipe(Effect.provide(layer)));
+    const first = await read();
+    const once = asked;
+    assert.ok(once > 0, 'the first read asks the schema of the entry');
+    assert.deepEqual(await read(), first, 'the second read gives the same events');
+    assert.equal(asked, once, 'and asks nothing of the entry again');
   });
 });

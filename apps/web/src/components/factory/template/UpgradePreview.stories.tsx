@@ -16,8 +16,18 @@ type Story = StoryObj<typeof meta>;
 const ATTACH = upgradePlan({
   addOns: [{ name: 'security-review', to: '1.0.0' }],
   relies: [{ kind: 'repository', name: 'repository', workflows: ['security-review/scan'], has: false }],
+  breaks: ['workflows/security-review/steps/scan-the-whole-repository-for-secrets-and-report.md: the step hires an agent no file defines'],
 });
-const DETACH = upgradePlan({ addOns: [{ name: 'approve-candidates', from: '1.2.0' }] });
+const DETACH = upgradePlan({
+  addOns: [{ name: 'approve-candidates', from: '1.2.0' }],
+  merge: {
+    base: 'common',
+    merged: [],
+    conflicts: [
+      { at: 'workflows/approve-candidates/agents/the-candidate-approver-with-a-long-name.md:12-40', base: 'a', ours: 'b', theirs: 'c' },
+    ],
+  },
+});
 
 /** An add-on attached, with what its workflow relies on and the factory lacks. */
 export const Attach: Story = {

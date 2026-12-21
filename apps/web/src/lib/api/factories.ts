@@ -282,7 +282,10 @@ export const factoryViewQuery = (name: string) =>
  */
 export const setAccess = (name: string, mode: AccessMode, dryRun: boolean) => factories.setAccess(name, mode, dryRun);
 
-/** The upgrade `ask` of the factory `name`, filed, or with `dry` only previewed: the api's answer, a plan or the filing. */
+/**
+ * Kept here, not in the `factories` group of objects.ts, which is at its line cap. The upgrade `ask` of the factory `name`, filed, or
+ * with `dry` only previewed: the api's answer, a plan or the filing.
+ */
 const asked = (name: string, ask: FactoryUpgradeWrite, dry: boolean) =>
   call(
     (c) => c.factories.upgrade({ params: { factory: name }, query: dry ? { dryRun: 'All' } : {}, payload: ask }),

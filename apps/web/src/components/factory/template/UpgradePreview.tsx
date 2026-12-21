@@ -149,13 +149,18 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
  * The offer under a plan: the words that say what the press does, or why there is none, and the press. The offer is the one
  * `upgradeOffer` decides.
  */
-function Offer({ plan, press }: { plan: FactoryUpgradePlan; press: () => void }) {
+function Offer({ plan, press, pending }: { plan: FactoryUpgradePlan; press: () => void; pending: boolean }) {
   const offer = upgradeOffer({ breaks: plan.breaks?.length ?? 0, conflicts: plan.merge.conflicts.length });
   if (offer.kind === 'held')
     return (
-      <Body size="medium" component="p" className="text-failure" data-upgrade-held>
-        Held: {offer.breaks} would not load.
-      </Body>
+      <div className="flex flex-col gap-1 text-failure" data-upgrade-held>
+        <Body size="medium" component="p">
+          Held: {offer.breaks} {offer.breaks === 1 ? 'workflow' : 'workflows'} would not load.
+        </Body>
+        <Body size="medium" component="p">
+          Fix what is listed above, then preview again.
+        </Body>
+      </div>
     );
   return (
     <div className="flex flex-col gap-2">
@@ -165,7 +170,7 @@ function Offer({ plan, press }: { plan: FactoryUpgradePlan; press: () => void })
           : 'Merged on the next pass.'}
       </Body>
       <div>
-        <CutPress data-upgrade-press onPress={press}>
+        <CutPress data-upgrade-press pending={pending} isDisabled={pending} onPress={press}>
           Upgrade
         </CutPress>
       </div>
@@ -211,7 +216,7 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
       {plan !== null && (
         <>
           <UpgradePlanView plan={plan} />
-          <Offer plan={plan} press={() => filed.mutate(plan.next.digest)} />
+          <Offer plan={plan} press={() => filed.mutate(plan.next.digest)} pending={filed.isPending} />
         </>
       )}
     </div>

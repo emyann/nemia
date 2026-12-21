@@ -95,7 +95,7 @@ export const Breaks: Story = {
     await preview(canvasElement, userEvent);
     await expect(sections(canvasElement)).toContain('breaks');
     await expect(canvasElement.querySelector('[data-upgrade-press]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-upgrade-held]')?.textContent).toContain('Held: 1 would not load');
+    await expect(canvasElement.querySelector('[data-upgrade-held]')?.textContent).toContain('Held: 1 workflow would not load');
   },
 };
 

@@ -334,10 +334,21 @@ export const unkeptLine = (note: string, at: string) =>
  * it holds of each step's try (`shots`): a one-shot is counted and never becomes a step's last word, or the next pass would say the
  * step's real word again.
  */
-export type FeedFold = { said: Map<string, FeedSaid>; shots: Map<string, number> };
+export type FeedFold = {
+  said: Map<string, FeedSaid>;
+  shots: Map<string, number>;
+  /** The `Clash/` and `Wait/` keys of `said` whose last word is a clash or a stalled wait: what a pass settles,
+  read without walking `said`. */
+  standing: Set<string>;
+  /** The notes of each put the feed holds, by the put's key up to its note (`putKey`): what a lift is read off, without walking `shots`. */
+  puts: Map<string, Set<string>>;
+  /** The keys of `said` and `shots` that are of each run, by the run's id: what a `removed` forgets, without walking either. */
+  ofRun: Map<string, Set<string>>;
+};
 
 /** A fold of nothing. */
-export const freshFold = () => ({ said: new Map(), shots: new Map() }) satisfies FeedFold;
+export const freshFold = () =>
+  ({ said: new Map(), shots: new Map(), standing: new Set(), puts: new Map(), ofRun: new Map() }) satisfies FeedFold;
 
 /**
  * A process's fold of the feed, as far as it has read it: the id of the row it read to (`cursor`). A memo whose cursor is past the feed's
@@ -383,24 +394,49 @@ const onceKey = (involved: Involved, reason: Reason, tried: number | undefined, 
 const onceInvolved = (run: string, step: string | undefined) =>
   (step === undefined ? { kind: 'Run', name: run } : { kind: 'Step', name: `${run}/${step}` }) satisfies Involved;
 
-/** What a one-shot's key says the line is about, as `onceKey` joined it after the reason. */
-const onceAbout = (key: string) => key.slice(key.indexOf(' ') + 1);
-
 /** The reason `line` names, its own where it has one, else the word's by the table. */
 const reasonOfLine = (line: FeedLine, involved: Involved) => (line.reason ?? reasonOf(line, involved.kind)) satisfies Reason;
 
 /** A run and every step and one-shot of it taken out of the fold: what a `removed` line says the store no longer has. */
 function forget(fold: FeedFold, run: string) {
   fold.said.delete(foldKey({ kind: 'Run', name: run }));
-  for (const key of fold.said.keys()) if (key.startsWith(`Step/${run}/`)) fold.said.delete(key);
-  for (const key of fold.shots.keys())
-    if (onceAbout(key).startsWith(`Run/${run}#`) || onceAbout(key).startsWith(`Step/${run}/`)) fold.shots.delete(key);
+  for (const key of fold.ofRun.get(run) ?? []) {
+    fold.said.delete(key);
+    fold.shots.delete(key);
+  }
+  fold.ofRun.delete(run);
+  for (const reason of PUT_REASONS) fold.puts.delete(putKey(onceInvolved(run, undefined), reason));
 }
+
+/** The reasons whose puts the fold indexes (`FeedFold.puts`): a hold's, an assignee's and the store's pause. */
+const PUT_REASONS = ['HoldPut', 'AssigneePut', 'StorePaused'] as const;
+
+/** A put's key up to its note, which `FeedFold.puts` is by: where a put of `reason` about `involved` is, whatever its note. */
+const putKey = (involved: Involved, reason: Reason) => onceKey(involved, reason, undefined, '');
+
+/** The run a thing is of, by what it is about: a run's own name, a step's run, none for any other. */
+const runOf = (involved: Involved) =>
+  involved.kind === 'Run' ? involved.name : involved.kind === 'Step' ? involved.name.slice(0, involved.name.indexOf('/')) : undefined;
+
+/** Files `key`, said or counted of `involved`, under its run in `fold.ofRun`, where it is of one. */
+const filed = (fold: FeedFold, involved: Involved, key: string) => {
+  const run = runOf(involved);
+  if (run === undefined) return;
+  const keys = fold.ofRun.get(run);
+  if (keys) keys.add(key);
+  else fold.ofRun.set(run, new Set([key]));
+};
 
 /** Counts one occurrence of the one-shot `line` says, under its key (`onceKey`). */
 const counted = (fold: FeedFold, line: FeedLine, involved: Involved, reason: Reason) => {
   const key = onceKey(involved, reason, line.try, line.note);
   fold.shots.set(key, (fold.shots.get(key) ?? 0) + 1);
+  filed(fold, involved, key);
+  if ((line.try ?? 0) !== 0 || !PUT_REASONS.some((r) => r === reason)) return;
+  const at = putKey(involved, reason);
+  const notes = fold.puts.get(at);
+  if (notes) notes.add(line.note ?? '');
+  else fold.puts.set(at, new Set([line.note ?? '']));
 };
 
 /**
@@ -435,7 +471,9 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
       forget(fold, involved.name);
       continue;
     }
-    fold.said.set(foldKey(involved), saidOf(l));
+    const key = foldKey(involved);
+    fold.said.set(key, saidOf(l));
+    filed(fold, involved, key);
   }
   return fold;
 }
@@ -464,11 +502,21 @@ function foldFactory(fold: FeedFold, l: FactoryLine) {
   if (reason === 'ConflictsPending' || reason === 'ConflictsSettled') fold.said.set(conflictsKey(l.factory), { ...saidOf(l), reason });
   if (reason === 'AddsMissing' || reason === 'AddsResolved') fold.said.set(addsKey(l.factory), { ...saidOf(l), reason });
   const card = l.labels?.card;
-  if ((reason === 'TriggersClash' || reason === 'ClashSettled') && card !== undefined)
+  if ((reason === 'TriggersClash' || reason === 'ClashSettled') && card !== undefined) {
     fold.said.set(clashKey(l.factory, card), { ...saidOf(l), reason });
-  if ((reason === 'CardWaitStalled' || reason === 'CardWaitFreed') && card !== undefined)
+    standingAs(fold, clashKey(l.factory, card), reason === 'TriggersClash');
+  }
+  if ((reason === 'CardWaitStalled' || reason === 'CardWaitFreed') && card !== undefined) {
     fold.said.set(waitKey(l.factory, card), { ...saidOf(l), reason });
+    standingAs(fold, waitKey(l.factory, card), reason === 'CardWaitStalled');
+  }
 }
+
+/** Keeps `key` in `fold.standing` while `stands`, and takes it out when it does not. */
+const standingAs = (fold: FeedFold, key: string, stands: boolean) => {
+  if (stands) fold.standing.add(key);
+  else fold.standing.delete(key);
+};
 
 /** The word and the note `line` says, as the fold keeps them. */
 const saidOf = (line: FeedLine) => ({ word: line.word, ...(line.note !== undefined ? { note: line.note } : {}) });
@@ -589,10 +637,7 @@ function holdOnce(
     ...(since !== undefined ? [{ word: LINE_WORDS.HoldPut, note: since, ...(holder ? { actor: holder } : {}) }] : []),
     ...(lifting !== undefined ? [{ word: LINE_WORDS.HoldLifted, note: lifting, source: 'tick' as const }] : []),
   ];
-  const puts = onceKey(involved, 'HoldPut', undefined, '');
-  for (const key of fold.shots.keys()) {
-    if (!key.startsWith(puts)) continue;
-    const note = key.slice(puts.length);
+  for (const note of fold.puts.get(putKey(involved, 'HoldPut')) ?? []) {
     if (note === standing || note === lifting) continue;
     out.push({ word: LINE_WORDS.HoldLifted, note, ...liftedBy(note, unheld) });
   }
@@ -618,12 +663,9 @@ function assigneeOnce(
     assignee && standing !== undefined
       ? [{ word: LINE_WORDS.AssigneePut, note: standing, ...(assignee.actor ? { actor: assignee.actor } : {}) }]
       : [];
-  const puts = onceKey(involved, 'AssigneePut', undefined, '');
   const ended = (note: string) =>
     (['AssigneeGivenBack', 'AssigneeLapsed'] as const).some((reason) => fold.shots.has(onceKey(involved, reason, undefined, note)));
-  for (const key of fold.shots.keys()) {
-    if (!key.startsWith(puts)) continue;
-    const note = key.slice(puts.length);
+  for (const note of fold.puts.get(putKey(involved, 'AssigneePut')) ?? []) {
     if (note === standing || ended(note)) continue;
     out.push(assigneeEnd(note, unassigned && note === holdSince(unassigned.since) ? unassigned : undefined));
   }
@@ -701,10 +743,7 @@ function storeOnce(fold: FeedFold, pause: FeedPause, resumed?: FeedResumed) {
           },
         ]
       : [];
-  const puts = onceKey(STORE_INVOLVED, 'StorePaused', undefined, '');
-  for (const key of fold.shots.keys()) {
-    if (!key.startsWith(puts)) continue;
-    const note = key.slice(puts.length);
+  for (const note of fold.puts.get(putKey(STORE_INVOLVED, 'StorePaused')) ?? []) {
     if (note !== standing) out.push({ word: LINE_WORDS.StoreResumed, note, ...liftedBy(note, resumed) });
   }
   return out;
@@ -914,8 +953,8 @@ function clashLines(fold: FeedFold, at: string, clashes: FeedClashes) {
         `card ${card} waits: triggers ${by.join(', ')} would send it to two workflows. Change a labelSelector (nemia apply -f trigger.yaml -n ${factory}), or the card's labels.`,
       ),
     );
-  const ended = [...fold.said.entries()].flatMap(([key, said]) => {
-    if (!key.startsWith('Clash/') || said.reason !== 'TriggersClash' || now.has(key)) return [];
+  const ended = [...fold.standing].flatMap((key) => {
+    if (!key.startsWith('Clash/') || now.has(key)) return [];
     const [factory = '', ...rest] = key.slice('Clash/'.length).split('/');
     const card = rest.join('/');
     return [clashLine(at, factory, card, 'ClashSettled', `card ${card} clashes no more`)];
@@ -951,8 +990,8 @@ function waitLines(fold: FeedFold, at: string, waits: FeedWaits) {
   const begun = waits
     .filter(({ factory, card }) => fold.said.get(waitKey(factory, card))?.reason !== 'CardWaitStalled')
     .map(({ factory, card, waits: said }) => line(factory, card, 'CardWaitStalled', `card ${card} ${said.join('; ')}`));
-  const ended = [...fold.said.entries()].flatMap(([key, said]) => {
-    if (!key.startsWith('Wait/') || said.reason !== 'CardWaitStalled' || now.has(key)) return [];
+  const ended = [...fold.standing].flatMap((key) => {
+    if (!key.startsWith('Wait/') || now.has(key)) return [];
     const [factory = '', ...rest] = key.slice('Wait/'.length).split('/');
     const card = rest.join('/');
     return [line(factory, card, 'CardWaitFreed', `card ${card} waits on no card only a person can release`)];

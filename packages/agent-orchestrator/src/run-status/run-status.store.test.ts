@@ -102,6 +102,15 @@ test('a first observation writes the row, the same again keeps it, a moved statu
   assert.equal((await s.run(runStatusesHeld())).has('gone'), false);
 });
 
+test('a run with a row that the pass did not observe is left as it is, with the observed one written', async () => {
+  const s = stored();
+  s.planted(['aaaa', 'bbbb']);
+  assert.equal(await s.run(runStatusesWritten(new Map([['aaaa', recordOf('running')]]))), 1, 'only the observed run is written');
+  const held = await s.run(runStatusesHeld());
+  assert.equal(held.has('aaaa'), true);
+  assert.equal(held.has('bbbb'), false, 'the run no one observed has no status written');
+});
+
 test("a status is written beside the row without moving the run's stamps or opening it, and its labels with it", async () => {
   const s = stored();
   s.planted(['aaaa']);

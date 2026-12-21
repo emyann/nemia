@@ -53,3 +53,18 @@ export const Detach: Story = {
 
 /** The same, in a narrow column. */
 export const DetachNarrow: Story = { ...Detach, args: { width: 360 } };
+
+const FIRST = upgradePlan({ first: true, from: undefined, to: '1.0.0', addOns: [{ name: 'security-review', to: '1.0.0' }] });
+
+/** A factory made with no template takes its first add-on: it goes onto the blank template, and the versions line says it had none. */
+export const FirstAddOn: Story = {
+  args: { width: 1100 },
+  render: ({ width }) => column(width, <UpgradePlanView plan={FIRST} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-plan-section="first"]')?.textContent).toContain('blank');
+    await expect(canvasElement.querySelector('[data-plan-versions]')?.textContent).toContain('no template');
+  },
+};
+
+/** The same, in a narrow column. */
+export const FirstAddOnNarrow: Story = { ...FirstAddOn, args: { width: 360 } };

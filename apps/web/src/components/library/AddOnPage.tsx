@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AddOn } from 'objects';
 import { TextLink } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body, Button } from '@/components/ui/ds';
 import { addOnQuery } from '@/lib/api/addOns';
-import { factoriesQuery } from '@/lib/api/factories';
-import { broughtOf, extendsOf, fitOf, havingAddOn, placesOf } from '@/lib/packages';
+import { factoriesQuery, type Factory } from '@/lib/api/factories';
+import { addOnOffer } from '@/lib/addOnOffer';
+import { broughtOf, extendsOf, fitOf, placesOf } from '@/lib/packages';
+import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
+import { AddOnSheet } from './AddOnSheet';
 import { BroughtLine, PackageHead, PackageProblems, PackageRow, PackageSection } from './PackageParts';
 
 /** The blocks an add-on brings, by kind, each with its names. */
@@ -32,9 +36,19 @@ function Brings({
   ));
 }
 
-/** Beside an add-on's sections: what it works with, and the factories that have it. */
-function AddOnAside({ addOn, having }: { addOn: AddOn; having: readonly string[] }) {
+/** The sheet an Add or Remove press opened: the factory and what it was offered. */
+type Opened = { readonly factory: string; readonly offer: ReturnType<AddOnOfferOf> };
+
+/**
+ * Beside an add-on's sections: what it works with, and each factory with the press it is offered, Add, or Remove with the version it
+ * holds. A press opens the sheet that previews and files it.
+ * @param props.addOn The add-on.
+ * @param props.factories Every factory.
+ */
+function AddOnAside({ addOn, factories }: { addOn: AddOn; factories: readonly Factory[] }) {
   const fit = fitOf(addOn);
+  const name = addOn.metadata.name;
+  const [opened, open] = useState<Opened | null>(null);
   return (
     <aside className="flex min-w-0 flex-col gap-6">
       <PackageSection title="Works with">
@@ -57,18 +71,37 @@ function AddOnAside({ addOn, having }: { addOn: AddOn; having: readonly string[]
         )}
       </PackageSection>
       <PackageSection title="Factories">
-        {having.length === 0 ? (
+        {factories.length === 0 ? (
           <Body size="medium" component="p" className="text-on-surface-variant">
-            No factory has it.
+            No factory yet.
           </Body>
         ) : (
-          having.map((factory) => (
-            <TextLink key={factory} to="/factories/$factory/settings" params={{ factory }}>
-              {factory}
-            </TextLink>
-          ))
+          factories.map((factory) => {
+            const offer = addOnOffer(name, factory);
+            return (
+              <div
+                key={factory.name}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1"
+                data-add-on-factory={factory.name}
+                data-offer={offer.kind}
+              >
+                <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} className="min-w-0 truncate">
+                  {factory.name}
+                </TextLink>
+                {offer.kind === 'remove' && (
+                  <Body size="small" component="span" className="font-mono text-on-surface-variant">
+                    {offer.version}
+                  </Body>
+                )}
+                <Button variant="outlined" size="small" className="ml-auto" onPress={() => open({ factory: factory.name, offer })}>
+                  {offer.kind === 'remove' ? 'Remove' : 'Add'}
+                </Button>
+              </div>
+            );
+          })
         )}
       </PackageSection>
+      {opened !== null && <AddOnSheet addOn={name} factory={opened.factory} offer={opened.offer} onClose={() => open(null)} />}
     </aside>
   );
 }
@@ -81,7 +114,7 @@ function AddOnAside({ addOn, having }: { addOn: AddOn; having: readonly string[]
  */
 export function AddOnPage({ name }: { name: string }) {
   const { data: addOn } = useSuspenseQuery(addOnQuery(name));
-  const having = havingAddOn(name, useQuery(factoriesQuery).data ?? []);
+  const factories = useQuery(factoriesQuery).data ?? [];
   const places = placesOf(addOn);
   const extensions = extendsOf(addOn);
   const settings = Object.entries(addOn.spec.settings ?? {});
@@ -145,7 +178,7 @@ export function AddOnPage({ name }: { name: string }) {
             </PackageSection>
           )}
         </div>
-        <AddOnAside addOn={addOn} having={having} />
+        <AddOnAside addOn={addOn} factories={factories} />
       </div>
     </article>
   );

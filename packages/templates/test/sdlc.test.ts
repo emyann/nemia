@@ -31,16 +31,15 @@ import {
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
-import { copyOf, filesUnder, handled, nemia, rendered, SDLC, storeEnv } from './template.ts';
+import { ADD_ONS, copyOf, filesUnder, handled, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
-/** The template, copied once, and applied twice on one store: with every setting set, and with none. */
+/** The template, copied once, and applied on one store: on GitHub with every setting set, on GitHub with none, and in the checkout with none. */
 const COPY = copyOf(SDLC);
 const TREES = await rendered([
   {
     name: 'set',
     template: COPY,
-    sets: [
-      'github=true',
+    ...onGithub([
       'ciCheck=gate',
       'roundCheck=echo round',
       'localCheck=echo local',
@@ -52,8 +51,9 @@ const TREES = await rendered([
       'landingInstall=x install',
       'lightMemoryRequest=768Mi',
       'implementMemoryRequest=3Gi',
-    ],
+    ]),
   },
+  { name: 'github', template: COPY, ...onGithub() },
   { name: 'plain', template: COPY },
   { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest='] },
 ]);
@@ -119,12 +119,12 @@ const WAYS = [
   ['quick', 'implement'],
 ] as const;
 
-/** The opening of a check's branch on the rendered way `github`. */
-const branchOn = (github: boolean) => `if [ "${github}" = true ]; then `;
+/** The opening of the local check's branch, which a factory with github-landing takes when CI is declared and any other never does. */
+const LOCAL_OPENS = 'if [ -f "$WF_CARRIED_FILES/pull-request.ts" ] && node "$WF_CARRIED_FILES/pull-request.ts" declares-ci; then ';
 
-/** The words an implement step's note opens with on the way `github`: the passage that applies, and no other. */
+/** The words an implement step's note holds on the way `github`: the passage its landing add-on adds, and no other. */
 const answer = (github: boolean) =>
-  github ? /^\*\*Open the pull request before you sign off\*\*/ : /^This factory has no remote: nothing is pushed/;
+  github ? /\*\*Open the pull request before you sign off\*\*/ : /This factory has no remote: nothing is pushed/;
 
 /** The words each review step's note opens its passage with, by workflow, on GitHub and in the checkout. */
 const REVIEW_OPENS = {
@@ -139,7 +139,7 @@ const REVIEW_OPENS = {
 function keepsOneWay(tree: string, github: boolean) {
   for (const [workflow, step] of WAYS) {
     const body = stepIn(tree, workflow, step).body;
-    assert.match(body, answer(github), `${workflow}/${step}'s note opens with the way`);
+    assert.match(body, answer(github), `${workflow}/${step}'s note holds the way`);
     assert.doesNotMatch(body, answer(!github), `${workflow}/${step}'s note holds no passage of the other way`);
   }
   for (const [workflow, opens] of Object.entries(REVIEW_OPENS)) {
@@ -187,13 +187,10 @@ test('applied with every setting set, each is written where the template says, a
   const build = checkOf(tree, 'build', 'implement');
   assert.ok(build.includes('{ echo round; }'), build);
   for (const workflow of ['build', 'quick'])
-    assert.ok(
-      checkOf(tree, workflow, 'implement').includes('push --labels "work=fix:fix"; fi && '),
-      `${workflow}/implement labels by the rules set`,
-    );
+    assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels "work=fix:fix"'), `${workflow}/implement labels by the rules set`);
   for (const [workflow, step] of WAYS) {
     const check = checkOf(tree, workflow, step);
-    assert.ok(check.includes(branchOn(true)), `${workflow}/${step} branches on GitHub:\n${check}`);
+    assert.ok(check.includes(LOCAL_OPENS), `${workflow}/${step} asks whether CI is declared:\n${check}`);
     assert.ok(check.includes('; else { echo local; }; fi'), `and its other way is the local check the factory set:\n${check}`);
   }
   keepsOneWay(tree, true);
@@ -241,13 +238,13 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
   for (const workflow of ['build', 'quick']) {
     const implement = checksIn(set, workflow, 'implement');
     assert.deepEqual(
-      implement.slice(-2).map((c) => [c.name, c.condition]),
-      [
-        ['local', undefined],
-        ['ci', 'ci'],
-      ],
-      `${workflow}/implement ends on the local check, then the ci condition`,
+      implement.map((c) => c.name),
+      workflow === 'build'
+        ? ['probe', 'parts', 'own', 'local', 'push', 'round', 'ci']
+        : ['size', 'probe', 'parts', 'own', 'local', 'push', 'ci'],
+      `${workflow}/implement holds github-landing's checks after sdlc's, and ends on the ci condition`,
     );
+    assert.deepEqual(implement.at(-1)?.condition, 'ci');
     const land = loaded('set', workflow).find((step) => step.name === 'land');
     assert.deepEqual(land?.waitsFor, ['turn', 'ci', 'landed', 'base-ci'], `${workflow}/land waits on the four conditions`);
     for (const c of implement.filter((c) => c.run !== undefined))
@@ -258,25 +255,27 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
     assert.deepEqual(
       checksIn(plain, workflow, 'implement').filter((c) => c.condition !== undefined),
       [],
-      `${workflow}: the round waits on no condition where github is false`,
+      `${workflow}: the round waits on no condition with local-landing`,
     );
 });
 
 test('applied with no --set, each setting takes its default', () => {
-  const tree = treeOf('plain');
-  assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
-  assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
-  const build = checkOf(tree, 'build', 'implement');
+  const github = treeOf('github');
+  assert.match(programIn(github, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
+  assert.ok(programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
+  const build = checkOf(github, 'build', 'implement');
   assert.ok(build.includes('{ npm run --if-present check; }'), build);
   for (const workflow of ['build', 'quick'])
-    assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels ""; fi && '), `${workflow}/implement labels nothing by default`);
+    assert.ok(checkOf(github, workflow, 'implement').includes('push --labels ""'), `${workflow}/implement labels nothing by default`);
+  keepsOneWay(github, true);
+  const tree = treeOf('plain');
   for (const [workflow, step] of WAYS) {
     const check = checkOf(tree, workflow, step);
-    assert.ok(check.includes(branchOn(false)), `${workflow}/${step} is in the checkout by default:\n${check}`);
     assert.ok(
       check.includes('; else { node "$WF_CARRIED_FILES/local-check.ts" --runner npm; }; fi'),
-      `and the local check it runs there is the carried local-check.ts:\n${check}`,
+      `the local check it runs is the carried local-check.ts:\n${check}`,
     );
+    assert.doesNotMatch(check, /pull-request\.ts" push|round/, `${workflow}/${step} pushes nothing in the checkout`);
   }
   keepsOneWay(tree, false);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
@@ -356,13 +355,15 @@ test("the factory's landing refresh and local check reach the landing program as
   );
   for (const workflow of ['build', 'quick'])
     assert.ok(stepIn(treeOf('set'), workflow, 'review').body.includes('`a.json`'), `${workflow}/review names the derived paths`);
-  const plain = programIn(treeOf('plain'), 'land').run;
+  const github = programIn(treeOf('github'), 'land').run;
   assert.ok(
-    plain.includes('--github false --check "ci" --refresh "" --derives "" --install ""'),
+    github.includes('--github true --check "ci" --refresh "" --derives "" --install ""'),
     'unset, each is given empty, which the program takes as no refresh and no install',
   );
+  assert.ok(github.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${github}`);
+  const plain = programIn(treeOf('plain'), 'land').run;
+  assert.ok(plain.includes('--github false --check ci'), plain);
   assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\''), plain);
-  assert.ok(plain.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${plain}`);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {
@@ -550,21 +551,18 @@ test("build's and quick's implement load with a policy that fails the step on 78
 const PARTS_END = '/parts.ts" check && ';
 
 /** The factory's own check, `command`, as the implement check runs it: a clause of its own, between sdlc's scripts and the way's `if`. */
-const ownClause = (command: string, github: boolean) => `${PARTS_END}{ ${command}; } && ${branchOn(github)}`;
+const ownClause = (command: string) => `${PARTS_END}{ ${command}; } && ${LOCAL_OPENS.slice(0, 'if [ -f '.length)}`;
 
 /** How many times `part` is in `text`. */
 const count = (text: string, part: string) => text.split(part).length - 1;
 
 test("the factory's own check runs in build's and quick's implement check, either way, after sdlc's scripts and before the way's branch", () => {
-  for (const [name, github] of [
-    ['set', true],
-    ['own', false],
-  ] as const)
+  for (const name of ['set', 'own'])
     for (const workflow of ['build', 'quick']) {
       const check = checkOf(treeOf(name), workflow, 'implement');
       assert.equal(count(check, '{ echo own; }'), 1, `${name}: ${workflow}/implement runs it once:\n${check}`);
       assert.equal(
-        count(check, ownClause('echo own', github)),
+        count(check, ownClause('echo own')),
         1,
         `${name}: ${workflow}/implement runs it after parts.ts, before the way:\n${check}`,
       );
@@ -576,29 +574,13 @@ test("the factory's own check runs in build's and quick's implement check, eithe
 test("unset, the factory's own check is a clause that does nothing, and setting it changes that clause alone", () => {
   for (const workflow of ['build', 'quick'] as const) {
     const check = checkOf(treeOf('plain'), workflow, 'implement');
-    assert.equal(count(check, ownClause('true', false)), 1, `${workflow}/implement runs \`true\` in its place:\n${check}`);
+    assert.equal(count(check, ownClause('true')), 1, `${workflow}/implement runs \`true\` in its place:\n${check}`);
     assert.equal(
       checkOf(treeOf('own'), workflow, 'implement').replace('{ echo own; }', '{ true; }'),
       check,
       'and setting it changes that clause alone',
     );
   }
-});
-
-test('REFUSED: a github that is no boolean, at apply, naming the --set that fixes it, which an undeclared setting does not', async () => {
-  const env = storeEnv(scratch('nemia-sdlc-way-'));
-  const repo = path.join(env.HOME!, 'repo');
-  fs.mkdirSync(repo);
-  spawnSync('git', ['init', '-q'], { cwd: repo, env });
-  await assert.rejects(
-    handled(env, FACTORY_ADD, ['x', '--template', COPY, '--volume', `${repo}:rw`, '--no-trust', '--set', 'github=yes']),
-    /--set github=(?:true|false)\b/,
-  );
-  assert.equal(
-    fs.existsSync(path.join(env.WF_ROOT!, 'factories', 'x')) || factoryText(env.WF_ROOT!, 'x') !== undefined,
-    false,
-    'and no factory is filed',
-  );
 });
 
 test("each step that writes its own output has its schema beside it, the template's bytes, and so has each agent", () => {
@@ -870,8 +852,8 @@ function unguarded(check: string) {
   ];
 }
 
-/** What of `check` runs in the tree `name`: in the checkout (`plain`), what is before its GitHub branch, which is never taken there. */
-const takenIn = (name: string, check: string) => (name === 'set' ? check : (check.split(branchOn(false))[0] ?? ''));
+/** What of `check` runs in the tree `name`: in the checkout (`plain`), what is before the local check's branch on the add-on's file, which is never taken there. */
+const takenIn = (name: string, check: string) => (name === 'set' ? check : (check.split(LOCAL_OPENS.slice(0, 'if [ -f '.length))[0] ?? ''));
 
 test("REFUSED: a check that reads a script from the working folder where its frozen folder's variable is unset", () => {
   assert.deepEqual(unguarded('node "./probe.ts" check && node "${WF_CARRIED_FILES:?run it in a run}/parts.ts" check'), [
@@ -1022,8 +1004,13 @@ const baseParagraph = (workflow: string) => {
 test("build's and quick's review weigh a moved base alike, by the reads that say whether it can change the verdict", () => {
   const build = baseParagraph('build');
   assert.equal(baseParagraph('quick'), build, "quick's paragraph on the base is build's");
-  for (const read of ['git diff -U0', 'git merge-tree --write-tree', 'mergeable'])
+  for (const read of ['git diff -U0', 'git merge-tree --write-tree'])
     assert.ok(build.includes(read), `the paragraph names ${read}`);
+  for (const workflow of ['build', 'quick'])
+    assert.ok(
+      fs.readFileSync(path.join(ADD_ONS, 'github-landing', `${workflow}-review.md`), 'utf8').includes('mergeable'),
+      `github-landing adds what ${workflow}'s review reads of a pull request's mergeable`,
+    );
 });
 
 /** The paragraph of each review note that tells a gate on the review itself, which the run's brief cannot. */

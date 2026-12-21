@@ -56,13 +56,13 @@ spec:
       checks:
         - name: push
           run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
-          after: [own]
+          after: [local]
         - name: round
           run: '{ ${{ settings.roundCheck }}; }'
           after: [push]
         - name: ci
           condition: ci
-          after: [local, push]
+          after: [round]
     build/review:
       mcp: [github]
       instructions: { path: build-review.md }
@@ -72,10 +72,10 @@ spec:
       checks:
         - name: push
           run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
-          after: [own]
+          after: [local]
         - name: ci
           condition: ci
-          after: [local, push]
+          after: [push]
     quick/review:
       mcp: [github]
       instructions: { path: quick-review.md }

@@ -53,7 +53,7 @@ export const Narrow: Story = {
   decorators: seededWith(),
   render: () => (
     <Suspense>
-      <div style={{ width: 360 }}>
+      <div className="@container/page" style={{ width: 360 }}>
         <AddOnsPage />
       </div>
     </Suspense>

@@ -44,7 +44,7 @@ export const One: Story = {
 export const Narrow: Story = {
   render: () => (
     <Suspense>
-      <div style={{ width: 360 }}>
+      <div className="@container/page" style={{ width: 360 }}>
         <TemplatesPage />
       </div>
     </Suspense>

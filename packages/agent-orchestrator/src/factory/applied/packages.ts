@@ -36,7 +36,7 @@ export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryA
  * An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name; one taken from a catalog with
  * the trust label the person gave that catalog.
  */
-export type AddOnMove = { name: string; from?: string; to?: string; trust?: CatalogTrust };
+export type AddOnMove = { name: string; from?: string; to?: string; trust?: CatalogTrust; when?: string };
 
 /**
  * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name, one from a catalog said at its

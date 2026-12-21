@@ -37,6 +37,12 @@ import { filedByAPerson } from './filer.verb.ts';
 import { Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
+import { templateRead } from '../applied/from-catalog.verb.ts';
+import { TemplateSource } from '../../template/door/templates.model.ts';
+import { TemplateDoor } from '../../template/door/templates.store.ts';
+import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
+import { upgradeDeclaredIn } from '../../template/index.ts';
+import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
@@ -114,6 +120,7 @@ type Asked = {
   same?: SameVersionKind;
   addOns: readonly FactoryAddOn[];
   moves: readonly AddOnMove[];
+  removed: readonly string[];
 };
 
 /**
@@ -141,6 +148,53 @@ const switchOf = (status: Status | undefined, render: RenderedAt) =>
   status?.template !== undefined && mergeBaseOf(status.template, render.name) === 'none'
     ? { from: status.template, to: render.name }
     : undefined;
+
+/**
+ * The entries of `spec.upgrade` of the template `at` names, and the keys it declares removed: what an upgrade that crosses into its
+ * major reads.
+ */
+const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
+  const place = yield* templateRead(at);
+  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
+  return { name: tree.name, ...(yield* tried(() => upgradeDeclaredIn(checkedTree(tree, packageSkillNames()).folder))) };
+});
+
+/**
+ * What the declaration of the template version an upgrade crosses into adds to it: none for a switch, which the target's name against the
+ * status's decides before any render; else the add-ons it
+ * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
+ * `--detach` may name before the factory has it), and the settings it declares removed. None where the upgrade does not cross into a
+ * higher major, which reads no declaration.
+ */
+const declaredFor = Effect.fn('declaredFor')(function* (
+  at: TemplateAt,
+  asked: { factory: Templated; from: string | undefined; to: string; status: Status | undefined; detach: readonly string[] },
+) {
+  const { factory, status } = asked;
+  if (!crossesMajor(asked.from, asked.to)) return NO_DECLARATION;
+  const { name: templateName, listed, removed } = yield* declaredAt(at);
+  if (status?.template !== undefined && mergeBaseOf(status.template, templateName) === 'none') return NO_DECLARATION;
+  const entries = listed.map(({ entry }) => entry);
+  const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
+    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? [{ key, value }] : [],
+  );
+  const had = (factory.template.addOns ?? []).map((one) => one.name);
+  const holding = entries.filter((one) => upgradeHolds(one, held));
+  const picks = upgradePicks(entries, held, had, asked.detach).map((name) => {
+    const when = holding
+      .find((one) => one.name === name)
+      ?.whenSetting.map((one) => `${one.key}=${String(one.value)}`)
+      .join(', ');
+    return { name, when: when ?? '' };
+  });
+  return { picks, holding: holding.map((one) => one.name), removed } satisfies Declared;
+});
+
+/** What a declaration adds to an upgrade: the add-ons it picks and the words each was picked by, those that hold, and what it removes. */
+type Declared = { picks: readonly { name: string; when: string }[]; holding: readonly string[]; removed: readonly string[] };
+
+/** The declaration of an upgrade that reads none. */
+const NO_DECLARATION = { picks: [], holding: [], removed: [] } satisfies Declared;
 
 /** The words under `key`, or none. */
 const textOf = (args: Args, key: string) => {
@@ -266,6 +320,53 @@ const upgradeTemplate = Effect.fn('upgradeTemplate')(function* (
   return taken;
 });
 
+/** What an upgrade is asked of, as `renderedWith` reads it. */
+type RenderAsked = {
+  factory: Templated;
+  from: string | undefined;
+  to: string;
+  status: Status | undefined;
+  at: TemplateAt;
+  args: Args;
+  asks: { attach: readonly string[]; detach: readonly string[] };
+  verb: string;
+  notDone: string;
+};
+
+/**
+ * The factory's add-ons once the upgrade is done and the template rendered with them: those asked, then those the version's declaration
+ * picks (`declaredFor`) where the upgrade is no switch, the render read again with them. A `--detach` of an add-on the declaration would
+ * pick is taken as the word that it is not. Refused where an add-on a declaration picks does not assemble, naming the declaration.
+ */
+const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
+  const { factory, from, to, status, at, args, asks, verb, notDone } = asked;
+  const { source } = at;
+  const declared = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach });
+  const had = factory.template.addOns ?? [];
+  const skipped = asks.detach.filter((name) => !had.some((one) => one.name === name) && declared.holding.includes(name));
+  const addOns = yield* addOnsWanted(had, {
+    factory: factory.name,
+    attach: asks.attach,
+    detach: asks.detach.filter((name) => !skipped.includes(name)),
+    verb,
+    notDone,
+  });
+  const attached = declared.picks.length
+    ? yield* addOnsWanted(addOns, { factory: factory.name, attach: declared.picks.map((one) => one.name), detach: [], verb, notDone })
+    : addOns;
+  const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
+    Effect.mapError((error) =>
+      error instanceof Invalid && declared.picks.length
+        ? new Invalid({
+            message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
+            details: error.details,
+          })
+        : error,
+    ),
+  );
+  return { attached, render, declared };
+});
+
 /**
  * The upgrade of the factory `args` name to `--to`, as `verb` asks it, refused in order before anything is written: the factory, one made
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
@@ -299,16 +400,33 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const at = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, verb, notDone);
   const { source } = at;
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
-  const addOns = yield* addOnsWanted(factory.template.addOns ?? [], { factory: factory.name, ...asks, verb, notDone });
-  const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), addOns);
+  const { attached, render, declared } = yield* renderedWith({ factory, from, to, status, at, args, asks, verb, notDone });
   if (given !== undefined && typeof status?.version === 'string' && status.template === undefined && status.upgrade === undefined)
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);
-  const same = yield* sameVersionOf(at, status, base, render, switched, addOns);
-  const moves = yield* trustedMoves(addOnMoves(factory.template.addOns, addOns), addOns);
+  const same = yield* sameVersionOf(at, status, base, render, switched, attached);
+  const trusted = yield* trustedMoves(addOnMoves(factory.template.addOns, attached), attached);
+  const moves = trusted.map((move) => {
+    const when = declared.picks.find((one) => one.name === move.name)?.when;
+    return when === undefined ? move : { ...move, when };
+  });
   return yield* tried(() =>
     upgradeChecked(
-      { factory, from, to, source, at, trust, render, base, switched, addOns, moves, ...(same ? { same } : {}) },
+      {
+        factory,
+        from,
+        to,
+        source,
+        at,
+        trust,
+        render,
+        base,
+        switched,
+        addOns: attached,
+        moves,
+        removed: declared.removed,
+        ...(same ? { same } : {}),
+      },
       verb,
       notDone,
       downgrades,
@@ -377,7 +495,9 @@ function nextOf(home: string, asked: Asked, args: Args) {
     ...(planRequired(asked, args) ? ['--plan', digest] : []),
     ...(asked.switched === undefined && from !== undefined && compareVersions(to, from) < 0 ? ['--downgrade'] : []),
   ];
-  return { line: `nemia factory upgrade ${words.map(shellArg).join(' ')}`, digest, dropped: render.dropped };
+  const removed = render.dropped.filter((key) => asked.removed.includes(key));
+  const dropped = render.dropped.filter((key) => !asked.removed.includes(key));
+  return { line: `nemia factory upgrade ${words.map(shellArg).join(' ')}`, digest, dropped, ...(removed.length ? { removed } : {}) };
 }
 
 /**
@@ -606,6 +726,7 @@ type Upgraded = {
   to: string;
   file: string;
   dropped: readonly string[];
+  removed?: readonly string[];
   conflicts: number;
   addOns?: readonly AddOnMove[];
   first?: true;
@@ -635,7 +756,19 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   };
   const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
   const suggests = yield* tried(() => suggestsSaid(base, render.entries));
-  return { name: factory.name, from, to, file, dropped: render.dropped, conflicts, ...movesSaid(moves), ...suggests };
+  const removed = render.dropped.filter((key) => asked.removed.includes(key));
+  const dropped = render.dropped.filter((key) => !asked.removed.includes(key));
+  return {
+    name: factory.name,
+    from,
+    to,
+    file,
+    dropped,
+    ...(removed.length ? { removed } : {}),
+    conflicts,
+    ...movesSaid(moves),
+    ...suggests,
+  };
 });
 
 /**

@@ -20,7 +20,7 @@ const manifest = (name: string) =>
     '  description: Proofs each change.',
     'spec:',
     '  version: 1.0.0',
-    '  needs: { template: { name: mill, version: ">=0.1 <1" } }',
+    '  needs: { template: { name: mill, version: ">=0.1 <2" } }',
     `  hires: { dev/proof: ${name}-agent }`,
     '  settings:',
     '    proofCommand: { type: string, description: What the proof runs., default: "true" }',
@@ -67,3 +67,54 @@ export function listing(builtins: string, entries: readonly Record<string, unkno
   fs.writeFileSync(file, stringify(doc, { lineWidth: 0 }));
   return path.join(builtins, 'mill');
 }
+
+/** The manifest of the template `dir`, its spec changed by `change`, which is given the spec as it reads and may edit it. */
+export function respecified(dir: string, change: (spec: Record<string, unknown> & { settings?: Record<string, unknown> }) => void) {
+  const file = path.join(dir, 'nemia.yaml');
+  const doc = parse(fs.readFileSync(file, 'utf8'));
+  change(doc.spec);
+  fs.writeFileSync(file, stringify(doc, { lineWidth: 0 }));
+}
+
+/**
+ * `mill` as it was before its second major, in the folder `dir` it was exported into: at 0.9.0, declaring `remote` (a boolean) and
+ * `proofCommand`, which `proof` and `rival` declare too.
+ * @param dir The template's folder.
+ * @param proofCommand Whether it declares `proofCommand`, which a factory that has `proof` or `rival` at it cannot render with.
+ */
+export function millBefore(dir: string, proofCommand = true) {
+  respecified(dir, (spec) => {
+    spec.version = '0.9.0';
+    spec.settings = {
+      ...spec.settings,
+      remote: { type: 'boolean', description: 'Whether the proof runs remotely.', default: false },
+      ...(proofCommand && { proofCommand: { type: 'string', description: 'What the proof runs.', default: 'true' } }),
+    };
+  });
+}
+
+/**
+ * `mill` at the version `version`, in its folder `dir`: `remote` and `proofCommand` no longer declared by it, and the declaration
+ * `upgrade` under `spec.upgrade` (none to give none).
+ * @param dir The template's folder.
+ * @param upgrade What the version declares, as the manifest writes it.
+ * @param version The version it is at.
+ */
+export function millAfter(dir: string, upgrade: Record<string, unknown> | undefined, version = '1.0.0') {
+  respecified(dir, (spec) => {
+    spec.version = version;
+    delete spec.settings?.remote;
+    delete spec.settings?.proofCommand;
+    if (upgrade === undefined) delete spec.upgrade;
+    else spec.upgrade = upgrade;
+  });
+}
+
+/** What a template's second major declares: its factory's `remote` setting picks `proof` where it was on and `rival` where off. */
+export const REMOTE_PICKS = {
+  addOns: [
+    { name: 'proof', whenSetting: { remote: true } },
+    { name: 'rival', whenSetting: { remote: false } },
+  ],
+  removedSettings: ['remote'],
+};

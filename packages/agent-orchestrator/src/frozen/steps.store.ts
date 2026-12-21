@@ -35,9 +35,9 @@ const decode = Schema.decodeUnknownSync(Schema.Array(FrozenStepSchema));
 export type FrozenStepsCaps = { readonly own: number; readonly whole: number };
 
 /**
- * The process's caps. Read off the live store's 214 frozen `steps.json` files on 2026-12-21, by parsing each and summing its strings of
- * `SHARED_TEXT_MIN` characters or more: 31 MB whole, 6.2 MB of their own, 7.5 MB of distinct shared texts. A cap of 4 MB on the whole
- * let entries go and parse them again on every pass (`tools/store-measure/baselines/pass-copy3.txt`, the `steps.store.ts` row).
+ * The process's caps, sized over what a live store holds: its 214 frozen `steps.json` files, each parsed and its strings of
+ * `SHARED_TEXT_MIN` characters or more summed, weigh 31 MB whole, 6.2 MB of their own and 7.5 MB of distinct shared texts, so neither
+ * cap lets an entry go on such a store, while each still bounds what the memo pins.
  */
 export const FROZEN_STEPS_BYTES = { own: 16 * 1024 * 1024, whole: 64 * 1024 * 1024 } satisfies FrozenStepsCaps;
 

@@ -85,6 +85,7 @@ export const AddToFactory: Story = {
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }], plan: 'sha256-fixture' }));
     await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };
 
@@ -102,6 +103,7 @@ export const RemoveFromFactory: Story = {
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ detach: ['inspect'], plan: 'sha256-fixture' }));
     await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };
 

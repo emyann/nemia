@@ -1,6 +1,7 @@
 /**
  * The runtime's tasks as rows (`taskEventRows`), over a scratch store's keyspace: the order of a task's rows, what an append refuses and
- * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, and a warm task read past what a process holds.
+ * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, a warm task read past what a process holds, and a
+ * task whose last seq did not move read from what the process holds.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -114,4 +115,36 @@ test('a warm task reads the rows another writer appended since, and a task forgo
     [refiled, event(1), event(2)],
     'forgotten and filed again between two reads, with more rows than were held, it reads the new rows alone',
   );
+});
+
+/** Writes `doc` over the task's row `seq` in place, as no append does: a read that answers it read the row again. */
+const rewritten = (s: ReturnType<typeof rows>, task: string, seq: number, doc: unknown) =>
+  done(
+    Effect.flatMap(s.open, (k) =>
+      k.within((tx) => tx.rows.run('UPDATE task_events SET doc = ? WHERE task = ? AND seq = ?', [JSON.stringify(doc), task, seq])),
+    ),
+  );
+
+test('a task whose last seq did not move is answered from what the process holds, until a warm call that follows no read of it', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1)]);
+  rewritten(s, 'a', 1, { kind: 'filed', rewritten: true });
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1)], 'its seq did not move: no row is read again');
+  done(s.another.append('a', event(2)));
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'its seq moved: the new row alone is read');
+  s.rows.warm([]);
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'read since the call before, it is kept through it');
+  s.rows.warm([]);
+  s.rows.warm([]);
+  assert.deepEqual(
+    done(s.rows.read('a')),
+    [{ kind: 'filed', rewritten: true }, event(1), event(2)],
+    'neither warm nor read between two calls, it is dropped and read afresh',
+  );
+  s.rows.warm(['a']);
+  s.rows.warm(['a']);
+  rewritten(s, 'a', 2, { kind: 'starting', rewritten: true });
+  assert.deepEqual(done(s.rows.read('a')), [{ kind: 'filed', rewritten: true }, event(1), event(2)], 'warm, it is kept unread');
 });

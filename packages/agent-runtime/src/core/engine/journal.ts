@@ -136,7 +136,8 @@ export type PlainJournalOps = {
   readonly subscribe?: (onChange: () => void) => () => void;
   /**
    * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass. A store may keep their journals in
-   * memory, and keeps no other. Given whole after each pass, so a call missed is corrected by the next.
+   * memory, and those it read since the call before, and keeps no other. Given whole after each pass, so a call missed is corrected by
+   * the next.
    */
   readonly warm?: (taskIds: readonly string[]) => void;
   /**

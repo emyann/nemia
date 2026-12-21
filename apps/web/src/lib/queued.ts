@@ -35,7 +35,8 @@ export const queuedSaid = (wait: QueuedFor, what = 'It') => {
  * what is free and what is kept for a person's turn; for a slot, with its pool's ceiling; or while the server is paused.
  * @param queued The step's `queuedFor`: which task waits, and why.
  */
-export const queuedWords = ({ task, wait }: { task: QueuedTask; wait: QueuedFor }) => {
+export const queuedWords = (queued: { task: QueuedTask; wait: QueuedFor }) => {
+  const { task, wait } = queued;
   if (wait.for === 'paused') return 'while the server is paused';
   if (wait.for === 'slot') return `for a slot: ${wait.pool} has ${wait.ceiling} at work`;
   const kept = wait.keptBytes === null ? '' : `, ${memoryWord(wait.keptBytes)} kept`;

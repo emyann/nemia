@@ -124,6 +124,9 @@ const TAGS: Record<StepKind, Omit<HeadTag, 'word'>> = {
 /** The tag of a step queued for room on the machine: at rest, grey, whatever its kind, since nothing of it is at work. */
 const QUEUED_TAG: Omit<HeadTag, 'word'> = { color: 'neutral', variant: 'tonal' };
 
+/** A head's tag but its word: its kind's (`TAGS`), but at rest for a step queued for room (`QUEUED_TAG`). */
+const tagOf = (state: StepState, kind: StepKind) => (state === 'queued' ? QUEUED_TAG : TAGS[kind]);
+
 /** The kind of each phase that says it alone; a step to come or stopped is done where a session of it ran, else to come. */
 const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
   running: 'work',
@@ -394,7 +397,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
     step,
     kind,
     hue: hueOf(state),
-    tag: { word, ...(state === 'queued' ? QUEUED_TAG : TAGS[kind]) },
+    tag: { word, ...tagOf(state, kind) },
     state,
     word,
     who: whoOf(row ? agentOf(row) : null, agents),

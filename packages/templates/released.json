@@ -12,7 +12,7 @@
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "17.1.0",
-    "digest": "sha256:c04d97dee52ca5081db70ee2dc582bc8ccfc591af18a9dd01c969b3246cb9887"
+    "version": "17.2.0",
+    "digest": "sha256:4971499b2badac448476183bd1a67e81421ed8f76744cc9901f0c05c97ab3fa1"
   }
 }

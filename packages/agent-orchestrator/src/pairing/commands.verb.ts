@@ -14,7 +14,7 @@ import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Env } from '../config/config.store.ts';
-import { daemonStanding } from '../daemon/daemon.store.ts';
+import { apiUrlOn } from '../daemon/daemon.store.ts';
 import { tried } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { Conflict } from '../refusal/refusal.ts';
@@ -104,12 +104,6 @@ export const boardBase = (leaseUrl: string | undefined, env: Env) =>
     '$1localhost',
   );
 
-/** The url the api ticking the store `home` serves at, off its lease, or undefined where none ticks it. */
-const leaseUrl = (home: string) => {
-  const standing = daemonStanding(home);
-  return standing.kind === 'ticking' && standing.file.by === 'api' ? standing.file.url : undefined;
-};
-
 /** `nemia pairings ls`. */
 const PAIRINGS_LS: Served<PairingList> = {
   ...PAIRINGS_LS_WORDS,
@@ -130,7 +124,7 @@ const PAIRINGS_APPROVE: Served<Pairing> = {
 const linkHandler = (args: Args) =>
   Effect.flatMap(StoreRoot, (home) =>
     tried(() =>
-      linkMinted(home, typeof args.base === 'string' ? args.base : boardBase(leaseUrl(home), process.env), OWNER_USER, Date.now()),
+      linkMinted(home, typeof args.base === 'string' ? args.base : boardBase(apiUrlOn(home), process.env), OWNER_USER, Date.now()),
     ),
   );
 

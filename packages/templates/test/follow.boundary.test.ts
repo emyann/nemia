@@ -1,21 +1,24 @@
 /**
  * How sdlc's two long-running programs follow the factory's runs (`sdlc/carried/follow.ts`, read by `land.ts` and `ci-watch.ts`): each
- * spawned whole, with no `--once`, against a stub `nemia` first on the PATH whose `get runs --watch` is what each case varies. The stub
- * records each start of the watch and each pass's read of the runs in logs a case waits on, by `fs.watch`, never by a sleep.
+ * spawned whole, with no `--once`, against a stub api (a local HTTP server of this file, handed as `NEMIA_SERVER`, since the program is a
+ * child process, where MSW reaches nothing) whose watch of the runs is what each case varies, and a stub `nemia` first on the PATH for
+ * the passes' reads and the conditions. Each watch request the stub api gets, and each pass's read of the runs, is logged in a file a case
+ * waits on, by `fs.watch`, never by a sleep.
  *
- * The pure decisions of when a pass begins and what a woken one reads are proved by `contracts/pace.contract.ts`; here is only that the
- * programs hold the clock and the child as it says: a line wakes a pass before the backstop, a quiet watch leaves the backstop alone, and
- * a watch that is refused or ended is started again without the passes stopping; and that a woken pass of `ci-watch.ts` reads GitHub
- * only for a condition nothing is written for yet; and that the watch is narrowed to the runs not finished, as the passes read them
- * (`--field-selector status.state!=finished`, in the first case's log of the watch's argv). A second start of the watch marks the end of
- * the woken pass, which comes before it.
+ * The pure decisions of when a pass begins, which frames wake one and what a woken pass reads are proved by `contracts/pace.contract.ts`;
+ * here is only that the programs hold the clock and the stream as it says: a frame wakes a pass before the backstop, a BOOKMARK wakes
+ * none, a quiet watch leaves the backstop alone, a watch that is refused or ended is opened again without the passes stopping, with no
+ * `NEMIA_SERVER` none is opened and the program says so, and no `nemia … --watch` child is ever spawned; that a woken pass of
+ * `ci-watch.ts` reads GitHub only for a condition nothing is written for yet; and that the watch asks the factory's unfinished runs
+ * with the session's token. A second open of the watch marks the end of the woken pass, which comes before it.
  *
- * Its subject is a spawned program and its child: a boundary file.
+ * Its subject is a spawned program and its stream: a boundary file.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { ghIn, gitIn, type Rule } from './origin.ts';
@@ -23,33 +26,60 @@ import { ghIn, gitIn, type Rule } from './origin.ts';
 const CARRIED = path.join(import.meta.dirname, '..', 'sdlc', 'carried');
 
 /**
- * The stub `nemia`: a `get … --watch` (the programs' is `get runs <scope> --field-selector status.state!=finished --watch`) is logged, its
- * whole argv, in `watch.log` and acts as `NEMIA_WATCH` says (`line`: one line, then alive and silent; `quiet`: alive and silent;
- * `refused`: the refusal of an old release, exit 2; `ended`: one line, exit 3); any other `get` is a pass's read, logged in
- * `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in `conditions.log`.
+ * The stub `nemia`: a `get` is a pass's read, logged in `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in
+ * `conditions.log`; a `--watch` anywhere is logged in `stale.log`, which stays empty, since no program spawns a watch child.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
 const argv = process.argv.slice(2);
 const log = (name, line) => fs.appendFileSync(path.join(process.env.NEMIA_DIR, name), line + '\\n');
-if (argv[0] === 'get' && argv.includes('--watch')) {
-  log('watch.log', JSON.stringify(argv));
-  const mode = process.env.NEMIA_WATCH;
-  if (mode === 'refused') {
-    process.stderr.write('nemia get: --watch is no option of get\\n');
-    process.exit(2);
-  }
-  if (mode === 'line' || mode === 'ended') process.stdout.write('runs/r-1\\n');
-  if (mode === 'ended') process.exit(3);
-  setInterval(() => {}, 1000);
-} else if (argv[0] === 'get') {
+if (argv.includes('--watch')) log('stale.log', JSON.stringify(argv));
+if (argv[0] === 'get') {
   log('passes.log', JSON.stringify(argv));
   process.stdout.write(process.env.NEMIA_RUNS ?? '{"items":[]}');
 } else {
   log('conditions.log', JSON.stringify(argv));
 }
 `;
+
+/**
+ * How the stub api answers the watch: `line` one ADDED frame then open and silent; `bookmark` BOOKMARKs only, open; `quiet` open and
+ * silent; `refused` 404; `ended` one ADDED frame, then closed.
+ */
+type Watch = 'line' | 'bookmark' | 'quiet' | 'refused' | 'ended';
+
+/** The stub api on a free local port, logging each watch request (url, authorization) in `watch.log` of `dir`; closed by the caller. */
+async function stubApi(dir: string, mode: Watch) {
+  const open = new Set<http.ServerResponse>();
+  const server = http.createServer((req, res) => {
+    fs.appendFileSync(
+      path.join(dir, 'watch.log'),
+      JSON.stringify({ url: req.url, authorization: req.headers.authorization, accept: req.headers.accept }) + '\n',
+    );
+    if (mode === 'refused') {
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end('{"kind":"Status","status":"Failure","code":404}');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    if (mode === 'line' || mode === 'ended') res.write('event: ADDED\ndata: {"type":"ADDED","object":{}}\n\n');
+    if (mode === 'bookmark') res.write('event: BOOKMARK\ndata: {"type":"BOOKMARK","object":{}}\n\n');
+    if (mode === 'ended') res.end();
+    else open.add(res);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const url = typeof address === 'object' && address ? `http://127.0.0.1:${address.port}` : '';
+  return {
+    url,
+    close: () => {
+      for (const res of open) res.destroy();
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
 
 /** The two programs, each with the flags that start it and the variable that sets its backstop. */
 const PROGRAMS = [
@@ -66,6 +96,7 @@ type Seen = {
   reaches: (log: string, count: number) => Promise<void>;
   count: (log: string) => number;
   first: (log: string) => string;
+  noWatchChild: () => void;
 };
 
 /**
@@ -76,9 +107,10 @@ async function following(
   program: (typeof PROGRAMS)[number],
   env: Record<string, string>,
   during: (seen: Seen) => Promise<void>,
-  bin?: string,
+  { bin, watch = 'quiet', served = true }: { bin?: string; watch?: Watch; served?: boolean } = {},
 ) {
   const dir = bin ?? scratch('wf-follow-bin-');
+  const api = await stubApi(dir, watch);
   fs.writeFileSync(path.join(dir, 'nemia'), NEMIA, { mode: 0o755 });
   const child = spawn(process.execPath, [path.join(CARRIED, program.name), ...program.flags], {
     cwd: scratch('wf-follow-cwd-'),
@@ -88,6 +120,9 @@ async function following(
       PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
       HOME: dir,
       NEMIA_DIR: dir,
+      ...(served ? { NEMIA_SERVER: api.url } : {}),
+      WF_SESSION_TOKEN: 'tok-1',
+      WF_FACTORY: 'mill',
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       ...env,
@@ -112,47 +147,100 @@ async function following(
       err: () => said,
       reaches,
       count: (log) => lines(path.join(dir, log)),
+      noWatchChild: () => assert.equal(lines(path.join(dir, 'stale.log')), 0, 'no nemia … --watch child is spawned'),
       first: (log) => fs.readFileSync(path.join(dir, log), 'utf8').split('\n')[0] ?? '',
     });
   } finally {
     if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
+    api.close();
   }
 }
 
-test.each(PROGRAMS)('$name: a line of the watch makes a second pass long before its backstop, with one watch started', async (program) => {
-  await following(program, { NEMIA_WATCH: 'line', [program.backstop]: '600' }, async ({ reaches, count, first }) => {
-    await reaches('passes.log', 2);
-    assert.equal(count('watch.log'), 1);
-    const argv: string[] = JSON.parse(first('watch.log'));
-    assert.equal(argv[argv.indexOf('--field-selector') + 1], 'status.state!=finished');
-  });
+test.each(PROGRAMS)('$name: a frame of the watch makes a second pass long before its backstop, with one watch opened', async (program) => {
+  await following(
+    program,
+    { [program.backstop]: '600' },
+    async ({ reaches, count, first, noWatchChild }) => {
+      await reaches('passes.log', 2);
+      assert.equal(count('watch.log'), 1);
+      const asked: { url: string; authorization: string } = JSON.parse(first('watch.log'));
+      const url = new URL(asked.url, 'http://x');
+      assert.equal(url.pathname, '/api/namespaces/mill/runs');
+      assert.equal(url.searchParams.get('watch'), 'true');
+      assert.equal(url.searchParams.get('fieldSelector'), 'status.state!=finished');
+      assert.equal(asked.authorization, 'Bearer tok-1');
+      noWatchChild();
+    },
+    { watch: 'line' },
+  );
 });
 
-test.each(PROGRAMS)('$name: a watch that says nothing leaves the passes to the backstop, and is not started again', async (program) => {
-  await following(program, { NEMIA_WATCH: 'quiet', [program.backstop]: '1' }, async ({ reaches, count }) => {
-    await reaches('passes.log', 3);
-    assert.equal(count('watch.log'), 1);
-  });
+test.each(PROGRAMS)('$name: a watch that says nothing leaves the passes to the backstop, and is not opened again', async (program) => {
+  await following(
+    program,
+    { [program.backstop]: '1' },
+    async ({ reaches, count }) => {
+      await reaches('passes.log', 3);
+      assert.equal(count('watch.log'), 1);
+    },
+    { watch: 'quiet' },
+  );
 });
 
-test.each(PROGRAMS)('$name: a watch the installed nemia refuses is started again, and the passes go on', async (program) => {
-  await following(program, { NEMIA_WATCH: 'refused', [program.backstop]: '1' }, async ({ reaches, err }) => {
-    await reaches('passes.log', 3);
-    await reaches('watch.log', 2);
-    assert.match(err(), /the watch of the runs ended/);
-  });
+test.each(PROGRAMS)("$name: a watch of BOOKMARKs alone wakes no pass: the passes are the backstop's", async (program) => {
+  await following(
+    program,
+    { [program.backstop]: '2' },
+    async ({ reaches, count }) => {
+      await reaches('passes.log', 2);
+      assert.equal(count('watch.log'), 1);
+      assert.equal(count('passes.log'), 2, 'a woken pass would come at once after the floor, before the backstop');
+    },
+    { watch: 'bookmark' },
+  );
+});
+
+test.each(PROGRAMS)('$name: a watch the api refuses is opened again, and the passes go on', async (program) => {
+  await following(
+    program,
+    { [program.backstop]: '1' },
+    async ({ reaches, err }) => {
+      await reaches('passes.log', 3);
+      await reaches('watch.log', 2);
+      assert.match(err(), /the watch of the runs ended/);
+    },
+    { watch: 'refused' },
+  );
 });
 
 test.each(PROGRAMS)(
-  '$name: a watch that ends after a line is started again at the next wait, and the program keeps running',
+  '$name: a watch that ends after a frame is opened again at the next wait, and the program keeps running',
   async (program) => {
-    await following(program, { NEMIA_WATCH: 'ended', [program.backstop]: '600' }, async ({ reaches, err }) => {
-      await reaches('passes.log', 2);
-      await reaches('watch.log', 2);
-      assert.match(err(), /the watch of the runs ended/);
-    });
+    await following(
+      program,
+      { [program.backstop]: '600' },
+      async ({ reaches, err }) => {
+        await reaches('passes.log', 2);
+        await reaches('watch.log', 2);
+        assert.match(err(), /the watch of the runs ended/);
+      },
+      { watch: 'ended' },
+    );
   },
 );
+
+test.each(PROGRAMS)('$name: with no NEMIA_SERVER no watch is opened, the passes go on every backstop, and it says so', async (program) => {
+  await following(
+    program,
+    { [program.backstop]: '1' },
+    async ({ reaches, count, err }) => {
+      await reaches('passes.log', 3);
+      assert.equal(count('watch.log'), 0);
+      assert.match(err(), /NEMIA_SERVER/);
+    },
+    { watch: 'line', served: false },
+  );
+});
 
 /** The runs of the factory: `r-1`, whose implement step waits on `ci`, written `status`, on the result branch of a scratch repository. */
 function waitingOn(status: 'Unknown' | null) {
@@ -184,12 +272,12 @@ test.each([
   const gh = ghIn(bin, [{ when: 'pr list', out: '[]' } satisfies Rule]);
   await following(
     PROGRAMS[1],
-    { NEMIA_WATCH: 'ended', WF_CI_WATCH_SECONDS: '600', NEMIA_RUNS: waitingOn(status), ...gh.env() },
+    { WF_CI_WATCH_SECONDS: '600', NEMIA_RUNS: waitingOn(status), ...gh.env() },
     async ({ reaches }) => {
       await reaches('passes.log', 2);
       await reaches('watch.log', 2);
       assert.equal(gh.calls().filter((call) => call.argv.join(' ').includes('pr list')).length, reads);
     },
-    bin,
+    { bin, watch: 'ended' },
   );
 });

@@ -7,10 +7,10 @@
  * keep the clock, the watch and the reads, hand each what they hold, and act on its word.
  *
  * Level-triggered: a waking frame says only that something of the factory's runs moved, never what; each pass reads `nemia get runs`
- * afresh and decides from that alone, so a missed or a repeated frame changes nothing a full pass does not set right within one backstop. A woken
- * pass reads the world only for what the store alone moved: a condition the step reached that nothing is written for yet on its try, or a
- * wait the store freed. A wait on GitHub, which no line says (the server is reachable over Tailscale only, so no webhook reaches it), is
- * read again by the full pass alone, so a busy factory's lines never multiply its reads of GitHub.
+ * afresh and decides from that alone, so a missed or a repeated frame changes nothing a full pass does not set right within one
+ * backstop. A woken pass reads the world only for what the store alone moved: a condition the step reached that nothing is written for
+ * yet on its try, or a wait the store freed. A wait on GitHub, which no line says (the server is reachable over Tailscale only, so no
+ * webhook reaches it), is read again by the full pass alone, so a busy factory's lines never multiply its reads of GitHub.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

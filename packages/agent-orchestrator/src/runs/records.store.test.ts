@@ -2,7 +2,7 @@
  * The Run door's whole list, read from the run's tables: callers that overlap each answer what a lone list answers, and a list after a
  * write answers it.
  */
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, PubSub } from 'effect';
 import { scratch } from 'test-kit/scratch';
@@ -12,6 +12,12 @@ import { aRun } from '../../test/run-walks.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreWrites } from '../pace/pace.store.ts';
 import { runKey, runOfKey, runStatusKey } from './run-keys.ts';
+import fs from 'node:fs';
+import { metered } from '../meter/tally.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { keptCount } from './kept-runs.store.ts';
+import { pauseFile, putPause } from '../pause/pause.store.ts';
+import { configGiven } from '../../test/config-given.ts';
 
 /** The runs a store holds: enough that a read of them all outlasts the other callers' way to it.*/
 const IDS = Array.from({ length: 600 }, (_, i) => `r-${String(i).padStart(3, '0')}`);
@@ -84,4 +90,93 @@ test("a write of any part of a run is announced at the run's key, which wakes th
     assert.ok(keys.includes(runKey('r-wake')), part);
     assert.ok(!keys.includes(runStatusKey('r-wake')), part);
   }
+});
+
+/** A store of three runs made through the door, whose door is rebuilt over the same keyspace for each call, as `rootedDoor` does. */
+const keptStore = () => {
+  const root = scratch('wf-records-kept-');
+  const door = doorFrom(RunDoor, runDoorKeyspace(root));
+  for (const id of ['k-a', 'k-b', 'k-c']) done(door.runs.create(aRun(id)));
+  const records = async (program: () => Promise<unknown>) => (await metered(program)).tallies?.records ?? 0;
+  return { root, door, records };
+};
+
+describe('a run kept at its row stamp is handed back with no record parsed, whichever read asks', () => {
+  test('find, read and list of an unchanged run parse nothing and hand back the very run; a write that moves the stamp is read again', async () => {
+    const { door, records } = keptStore();
+    const id = RunId.read('k-a');
+    const first = done(door.runs.find(id));
+    assert.ok(first);
+    assert.equal(await records(async () => assert.equal(done(door.runs.find(id)), first)), 0, 'find');
+    assert.equal(await records(async () => assert.equal(done(door.runs.read(id)), first)), 0, 'read');
+    assert.equal(await records(async () => done(door.runs.list())), 2, 'the list reads the two runs not yet kept');
+    assert.equal(
+      await records(async () =>
+        assert.equal(
+          done(door.runs.list()).find((r) => r.id === 'k-a'),
+          first,
+        ),
+      ),
+      0,
+      'list',
+    );
+    done(door.labels.put(id, { team: 'core' }));
+    assert.equal(
+      await records(async () => {
+        const moved = done(door.runs.find(id));
+        assert.notEqual(moved, first);
+        assert.deepEqual(moved?.labels, { team: 'core' });
+      }),
+      1,
+    );
+    assert.equal(await records(async () => done(door.runs.list())), 0, 'the others stand, and the moved one is kept again');
+  });
+
+  test('a kept run is frozen all through, so a reader that changes one in place is refused where it does', () => {
+    const { door } = keptStore();
+    const run = done(door.runs.find(RunId.read('k-b')));
+    assert.ok(run);
+    assert.throws(() => {
+      (run as { labels?: unknown }).labels = {};
+    }, TypeError);
+    for (const step of Object.values(run.steps)) assert.ok(Object.isFrozen(step));
+  });
+
+  test("the store's pause written after a run was kept shows on the next read, and is gone with its lifting", () => {
+    const { root, door } = keptStore();
+    const id = RunId.read('k-c');
+    assert.equal(done(door.runs.find(id))?.pause, undefined);
+    putPause(root, { why: 'testing' });
+    assert.equal(done(door.runs.find(id))?.pause?.why, 'testing');
+    assert.equal(
+      done(door.runs.list()).every((r) => r.pause?.why === 'testing'),
+      true,
+    );
+    fs.rmSync(pauseFile(root), { force: true });
+    assert.equal(done(door.runs.find(id))?.pause, undefined);
+  });
+
+  test('a run forgotten is let go of the memo by the next list, so the memo holds the runs there are', async () => {
+    const { root, door } = keptStore();
+    const ks = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+    const id = RunId.read('k-a');
+    done(door.runs.list());
+    assert.equal(keptCount(ks), 3);
+    done(door.runs.forget(id));
+    assert.deepEqual(
+      done(door.runs.list()).map((r) => r.id),
+      ['k-b', 'k-c'],
+    );
+    assert.equal(keptCount(ks), 2, 'the forgotten run is no longer held');
+  });
+
+  test('a program that verifies (WF_VERIFY_REST) reads every run afresh', async () => {
+    const { root, door, records } = keptStore();
+    const id = RunId.read('k-a');
+    const verified = <A, E>(program: Effect.Effect<A, E>) =>
+      Effect.runSync(Effect.provide(program, configGiven(root, { WF_VERIFY_REST: '1' })));
+    verified(door.runs.find(id));
+    assert.equal(await records(async () => verified(door.runs.find(id))), 1);
+    assert.equal(await records(async () => verified(door.runs.list())), 3);
+  });
 });

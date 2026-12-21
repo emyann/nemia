@@ -5,7 +5,7 @@
 import { Effect } from 'effect';
 import { EngineService, tried } from '../runtime-client.ts';
 import { slotSettled } from './cap.ts';
-import { slotsOf, storeRunsGiven } from './cap.verb.ts';
+import { slotsOf, storeRuns } from './cap.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { Informer, informerRead, type Kept } from '../rest/informer.verb.ts';
@@ -36,7 +36,7 @@ export const slotsRead = Effect.fn('slotsRead')(function* () {
   const informer = yield* Informer;
   if (!informer || (lastCeilings(home)?.runs ?? config.maxRuns) <= 0) return yield* slotsOf(e, undefined, config, parents);
   const read = yield* informerRead(e, informer, yield* tried(() => config.verifyRest), git, sameJudgement);
-  const all = yield* storeRunsGiven(read.given);
+  const all = yield* storeRuns();
   read.only(all.map((run) => run.id));
   const settled = new Set(all.filter((run) => slotSettled(summaryOrJudged(read.keptSummary(run)))).map((run) => run.id));
   if (read.verify) return yield* slotsOf(e, all, config, parents, settled);

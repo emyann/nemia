@@ -21,6 +21,7 @@ import { advanceRun, approveRun, cancelRun, hold, runWith, startRun, tickRun } f
 import { howOf } from '../src/summary/how.verb.ts';
 import { runsSummarized } from '../src/summary/summary.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { kindOf } from '../src/run-state/run-state.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { told } from './typed.ts';
@@ -189,4 +190,38 @@ test('the tick ends an assignee whose run is over, and its receipt says it ended
   await stage.runWith(quiet(b), tickRun());
   assert.equal(textOf(run.id, 'assignee') !== undefined, false);
   assert.equal(readFile(run.id, 'unassigned').how, 'ended');
+});
+
+test('a pass that ends an assignee of a run waiting on another judges it against the working set, and lists no store', async () => {
+  const b = stage.board();
+  const repo = aRepo();
+  const parent = await atItsGate(b, repo, 'the parent');
+  await stage.runWith(b.e, approveRun(parent.id, 'implement'));
+  await tick(b, parent.id);
+  b.settle(`${parent.id}-review`, 'succeeded', SIGNED);
+  await tick(b, parent.id);
+  const child = await stage.runPlaced(startRun({ brief: 'the waiter', repo, workflowDir: gated(), after: [parent.id] }));
+  await tick(b, child.id);
+  b.settle(`${child.id}-implement`, 'succeeded', SIGNED);
+  await tick(b, child.id);
+  await assignTyped(child.id, '--for', '1s');
+  const listed: string[] = [];
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(String(readFile(child.id, 'assignee').at)) + 7_200_000 });
+  try {
+    await stage.runWith(
+      quiet(b),
+      Effect.gen(function* () {
+        const real = yield* RunDoor;
+        const list: typeof real.runs.list = (...args) => {
+          listed.push('list');
+          return real.runs.list(...args);
+        };
+        return yield* tickRun().pipe(Effect.provideService(RunDoor, { ...real, runs: { ...real.runs, list } }));
+      }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+  assert.equal(readFile(child.id, 'unassigned').how, 'lapsed', 'the assignee ended on the pass');
+  assert.deepEqual(listed, [], 'the pass listed no store: it judged against the runs it holds');
 });

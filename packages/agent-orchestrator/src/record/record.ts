@@ -708,10 +708,10 @@ export type RunStore = {
      */
     readonly read: (id: string) => Run;
     /**
-     * Every run in the store; a record that does not read as a run is left out and said once on `said`, stderr unless given. A run `kept`
-     * answers for an id is listed as given, its record not read.
+     * Every run in the store; a record that does not read as a run is left out and said once on `said`, stderr unless given. A run whose
+     * row's stamp is the one it was kept at is handed back as kept, its record not read, unless the program verifies (`WF_VERIFY_REST`).
      */
-    readonly list: (said?: (line: string) => void, kept?: (id: string) => Run | undefined) => Run[];
+    readonly list: (said?: (line: string) => void) => Run[];
     /**
      * One run by id, found among the ids the store lists, never read by a path made of the id, with the person's files composed onto it
      * as `read` composes them. Undefined for an id the store does not list — one climbing out of the store's own directory among them —

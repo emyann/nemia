@@ -5,7 +5,9 @@
  * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
  * informer's answers and the open flags against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
-import { emptyRuns, listRuns, runRecord, runText } from '../../testing.ts';
+import { emptyRuns, listRuns, runText } from '../../testing.ts';
+import { recordIn } from '../record/record.store.ts';
+import { runKey } from '../runs/run-keys.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,6 +41,9 @@ const ENV: Env = {
 const stand = eachTest(testPlace);
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 const runPlaced = runGiven(() => stand().layer, ENV);
+
+/** A run's record parsed afresh, one record read counted: the Run door hands back a run it kept, so it is no reader to count by. */
+const parsed = (id: string) => recordIn(id, runText(ROOT, id) ?? '', runKey(id));
 
 /** A spin, so a fake's time is spent on the thread the meter measures, not handed to a timer that may fire late. */
 const busy = (ms: number) => {
@@ -351,9 +356,9 @@ whose('outside a pass the readers count nothing, and a pass inside a metered cal
   const [run] = await started(1);
   const outside = await metered(async () => 'none');
   assert.equal(outside.tallies!.records, 0);
-  runRecord(ROOT, run.id);
+  parsed(run.id);
   const outer = await metered(async () => {
-    runRecord(ROOT, run.id);
+    parsed(run.id);
     within('act', () => busy(2));
     const inner = await runWith(fake(), tickRun());
     assert.equal(inner.cost, undefined, "a pass inside another's meter carries no cost of its own");
@@ -384,7 +389,7 @@ whose(
     const alone = await Effect.runPromise(
       meteredPass(
         Effect.sync(() => {
-          runRecord(ROOT, run.id);
+          parsed(run.id);
           within('act', () => busy(2));
           return 'read';
         }),
@@ -396,7 +401,7 @@ whose(
     assert.ok(alone.tallies.kinds.act.ms >= 2 && alone.ms >= alone.tallies.kinds.act.ms, 'act charged, within the pass');
     assert.equal(metering(), false, 'the meter closed with the pass');
     const outer = await metered(async () => {
-      const inner = await Effect.runPromise(meteredPass(Effect.sync(() => runRecord(ROOT, run.id))));
+      const inner = await Effect.runPromise(meteredPass(Effect.sync(() => parsed(run.id))));
       assert.equal(inner.tallies, undefined, "a program inside another's meter carries no counts of its own");
       assert.equal(metering(), true, 'and leaves the outer meter open');
       return 'done';
@@ -432,7 +437,7 @@ whose(
     const [run] = await started(1);
     let go!: () => void;
     const waiting = new Promise<void>((resolve) => (go = resolve));
-    const own = Effect.sync(() => runRecord(ROOT, run.id));
+    const own = Effect.sync(() => parsed(run.id));
     const pass = Effect.runPromise(
       meteredPass(
         Effect.andThen(
@@ -443,10 +448,10 @@ whose(
     );
     const promised = metered(async () => {
       await waiting;
-      runRecord(ROOT, run.id);
+      parsed(run.id);
     });
-    await Effect.runPromise(Effect.sync(() => runRecord(ROOT, run.id)));
-    runRecord(ROOT, run.id);
+    await Effect.runPromise(Effect.sync(() => parsed(run.id)));
+    parsed(run.id);
     assert.equal(metering(), false, 'no pass is open to a caller beside them');
     go();
     assert.deepEqual([(await pass).tallies?.records, (await promised).tallies?.records], [1, 1], 'each pass its own read alone');

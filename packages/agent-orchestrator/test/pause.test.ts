@@ -430,7 +430,7 @@ test("a warm read of what a pause at once would stop reads the live runs' record
   });
   await stage.runWith(b.e, nowRead(memo));
   const records = (await metered(async () => await stage.runWith(b.e, nowRead(memo)))).tallies?.records;
-  assert.equal(records, 1, "the one run whose task is at work, and no finished run's record");
+  assert.equal(records, 0, "no run's record: the door kept each at its stamp, the one whose task is at work too");
   const warmed = await stage.runWith(b.e, nowRead(memo));
   assert.deepEqual(warmed, [{ run: 'r-live', step: 'implement', kind: 'session', taskId: 'live-1' }]);
   assert.deepEqual(warmed, await stage.runWith(b.e, nowRead()), "the warm answer is a cold read's own: nothing the board shows changes");

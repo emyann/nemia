@@ -13,7 +13,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
+import { StoreConfig } from '../config/config.store.ts';
+import { keepRun, keptRun, sweepKept } from './kept-runs.store.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
@@ -215,15 +217,6 @@ function spentNames(
 }
 
 /**
- * The run a memo kept, noted in `given` by identity: listed as given, labels and all, since its stamp still holds, and the very run is
- * handed back (`keptOf`).
- */
-function givenOf(given: Set<Run>, run: Run | undefined) {
-  if (run) given.add(run);
-  return run;
-}
-
-/**
  * `run` with each step's record that was written before `declared` was kept given it, where its closeout schema has not moved since
  * (`keptDeclared`), judged against the steps the run froze. A run whose frozen steps do not read is left as it is: the reader that
  * needs its steps says so. A run that owes nothing to them (`owesFrozenSteps`) is left as it is without reading them.
@@ -242,6 +235,7 @@ const keptSteps = (home: string, run: Run) => {
 /** A run's row as a read selects it: its record's text and its markers' columns. */
 type RunRead = {
   readonly name: string;
+  readonly stamp_revision: number;
   readonly doc: string;
   readonly cancelled: string | null;
   readonly pruned: string | null;
@@ -254,7 +248,7 @@ type RunRead = {
 };
 
 /** The columns a read of runs selects. */
-const RUN_COLUMNS = 'name, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels';
+const RUN_COLUMNS = 'name, stamp_revision, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels';
 
 /** A run's markers as its row holds them, with the words said to its steps. */
 const marksOfRow = (row: RunRead, said: readonly string[]) => {
@@ -290,19 +284,31 @@ const composedBare = (row: RunRead, asks: readonly AskRow[], words: readonly str
     return undefined;
   });
 
-/** The run at `row` composed with its asks, its markers and the pause: undefined where its record cannot be read. */
+/** The run at `row` composed with its asks and its markers, and kept at the row's stamp: undefined where its record cannot be read. */
 const composedOf = (
+  ks: Keyspace,
   home: string,
   row: RunRead,
   asks: readonly AskRow[],
   words: readonly string[],
   said: (line: string) => void,
-  pause: ReturnType<typeof readPause>,
 ) =>
   Effect.gen(function* () {
     const run = yield* composedBare(row, asks, words, said);
-    return run === undefined ? undefined : yield* fromThrow(() => paused(home, keptSteps(home, run), pause));
+    return run === undefined ? undefined : keepRun(ks, row.name, row.stamp_revision, yield* fromThrow(() => keptSteps(home, run)));
   });
+
+/** Whether the program verifies what memory answers (`WF_VERIFY_REST` of the program's `StoreConfig`), false where it has none. */
+const verifies = Effect.flatMap(Effect.serviceOption(StoreConfig), (config) =>
+  Option.isNone(config) ? Effect.succeed(false) : fromThrow(() => config.value.verifyRest),
+);
+
+/** The stamp of the run `id`'s row, none where there is no row. */
+const stampOf = (ks: Keyspace, id: string) =>
+  Effect.map(
+    ks.rows.all<{ readonly stamp: number }>("SELECT stamp_revision AS stamp FROM runs WHERE namespace = '' AND name = ?", [id]),
+    (rows) => rows[0]?.stamp,
+  );
 
 /** The rows of the runs `ids` (every run's where none are given): each with its asks and its words, by the run's name. */
 const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
@@ -333,23 +339,37 @@ const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
     return { runs, asks, said };
   });
 
-/** Every run of the store `home`, a run a memo kept (`kept`) taken as kept, one whose record cannot be read said and left out. */
+/**
+ * Every run of the store `home`, one kept at its row's stamp handed back with no record read, one whose record cannot be read said and
+ * left out.
+ */
 function listedRuns(home: string, held: Held) {
-  const method: Shape['runs']['list'] = (said = sayOnce, kept) =>
+  const method: Shape['runs']['list'] = (said = sayOnce) =>
     Effect.gen(function* () {
       const ks = yield* held;
       if (ks === undefined) return [];
       const pause = yield* fromThrow(() => readPause(home));
-      const given = new Set<Run>();
-      const ids = (yield* ks.rows.all<{ readonly name: string }>('SELECT name FROM runs ORDER BY name')).map((row) => row.name);
-      const due = ids.filter((id) => givenOf(given, kept?.(id)) === undefined);
-      const read = yield* rowsOfRuns(ks, due.length === ids.length ? undefined : due);
-      const out: Run[] = [...given].map((run) => paused(home, run, pause));
-      for (const row of read.runs) {
-        const run = yield* composedOf(home, row, read.asks.get(row.name) ?? [], read.said.get(row.name) ?? [], said, pause);
-        if (run !== undefined) out.push(run);
+      const verify = yield* verifies;
+      const stamps = yield* ks.rows.all<{ readonly name: string; readonly stamp: number }>(
+        'SELECT name, stamp_revision AS stamp FROM runs ORDER BY name',
+      );
+      sweepKept(
+        ks,
+        stamps.map((row) => row.name),
+      );
+      const out: Run[] = [];
+      const due: string[] = [];
+      for (const { name, stamp } of stamps) {
+        const kept = keptRun(ks, name, stamp, verify);
+        if (kept === undefined) due.push(name);
+        else out.push(paused(home, kept, pause));
       }
-      return out.sort((a, b) => a.id.localeCompare(b.id));
+      const read = yield* rowsOfRuns(ks, due.length === stamps.length ? undefined : due);
+      for (const row of read.runs) {
+        const run = yield* composedOf(ks, home, row, read.asks.get(row.name) ?? [], read.said.get(row.name) ?? [], said);
+        if (run !== undefined) out.push(paused(home, run, pause));
+      }
+      return out.sort((x, y) => x.id.localeCompare(y.id));
     });
   return method;
 }
@@ -358,33 +378,51 @@ function listedRuns(home: string, held: Held) {
 const asksHeld = (held: Held, id: string) =>
   Effect.flatMap(held, (ks) => (ks === undefined || !ownKey(id) ? Effect.succeed([] as AskRow[]) : asksOf(ks, id)));
 
+/** The row of the run `id` with its asks and its words, none where there is no row. */
+const oneOf = (ks: Keyspace, id: string) =>
+  Effect.map(rowsOfRuns(ks, [id]), (read) => {
+    const row = read.runs[0];
+    return row === undefined ? undefined : { row, asks: read.asks.get(id) ?? [], said: read.said.get(id) ?? [] };
+  });
+
+/** The run kept for `id` where its row still has the stamp it was kept at. */
+const kept = (ks: Keyspace, id: string) =>
+  Effect.gen(function* () {
+    const stamp = yield* stampOf(ks, id);
+    return keptRun(ks, id, stamp, yield* verifies);
+  });
+
 /** The Run door's reads of one run and of every run in `held`, the store's pause read in `home`. */
 function runReads(home: string, held: Held) {
-  const oneOf = (id: string) =>
-    Effect.flatMap(held, (ks) =>
-      ks === undefined || !ownKey(id)
-        ? Effect.succeed(undefined)
-        : Effect.map(rowsOfRuns(ks, [id]), (read) => {
-            const row = read.runs[0];
-            return row === undefined ? undefined : { row, asks: read.asks.get(id) ?? [], said: read.said.get(id) ?? [] };
-          }),
-    );
   const find: Shape['runs']['find'] = (id, said = sayOnce) =>
     Effect.gen(function* () {
+      const ks = yield* held;
+      if (ks === undefined || !ownKey(id)) return undefined;
       const pause = yield* fromThrow(() => readPause(home));
-      const one = yield* oneOf(id);
-      return one === undefined ? undefined : yield* composedOf(home, one.row, one.asks, one.said, said, pause);
+      const there = yield* kept(ks, id);
+      if (there !== undefined) return paused(home, there, pause);
+      const one = yield* oneOf(ks, id);
+      const run = one === undefined ? undefined : yield* composedOf(ks, home, one.row, one.asks, one.said, said);
+      return run === undefined ? undefined : paused(home, run, pause);
     });
   const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'fromCards' | 'claims'> = {
     read: (id) =>
       Effect.gen(function* () {
-        const one = yield* oneOf(id);
-        if (one === undefined)
+        const ks = yield* held;
+        const there = ks === undefined || !ownKey(id) ? undefined : yield* kept(ks, id);
+        if (there !== undefined) return yield* fromThrow(() => paused(home, there));
+        const one = ks === undefined || !ownKey(id) ? undefined : yield* oneOf(ks, id);
+        if (ks === undefined || one === undefined)
           return yield* new NotFound({ details: { kind: 'Run', name: id }, message: `no such run: ${id}  (try 'nemia get runs')` });
         const run = yield* fromThrow(() =>
-          keptSteps(
-            home,
-            composedRun(recordIn(id, one.row.doc, runKey(id), processTexts), waitingOf(id, one.asks), marksOfRow(one.row, one.said)),
+          keepRun(
+            ks,
+            id,
+            one.row.stamp_revision,
+            keptSteps(
+              home,
+              composedRun(recordIn(id, one.row.doc, runKey(id), processTexts), waitingOf(id, one.asks), marksOfRow(one.row, one.said)),
+            ),
           ),
         );
         return yield* fromThrow(() => paused(home, run));

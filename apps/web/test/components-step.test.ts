@@ -1294,16 +1294,23 @@ test("a step's memory row says what its session asks, its limit and its peak, th
     const m = /<div data-fact="memory"[^>]*>\s*<dt[^>]*>memory<\/dt>\s*<dd[^>]*>(.*?)<\/dd>/.exec(html);
     return m ? { said: textsOf(m[1]).join(''), mark: /data-step-memory="(\w+)"/.exec(m[1])?.[1] } : null;
   };
-  const within = { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI };
+  const within = { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI, inUsePeakBytes: null };
   assert.deepEqual(row(within), { said: 'asks 1Gi · limit 6Gi · peaked 812Mi', mark: 'within' });
+  assert.deepEqual(row({ ...within, inUsePeakBytes: 500 * MI }), {
+    said: 'asks 1Gi · limit 6Gi · peaked 812Mi · 500Mi in use at most',
+    mark: 'within',
+  });
   assert.deepEqual(row({ ...within, request: '2Gi', askedBytes: 2 * GI, peakBytes: 3 * GI }), {
     said: 'asks 2Gi · limit 6Gi · peaked 3Gi, above what it asks',
     mark: 'above',
   });
-  assert.deepEqual(row({ ...within, request: null, limit: '2Gi', askedBytes: 2 * GI, peakBytes: null, peakLimitBytes: null }), {
-    said: 'limit 2Gi · peak not measured',
-    mark: 'within',
-  });
+  assert.deepEqual(
+    row({ ...within, request: null, limit: '2Gi', askedBytes: 2 * GI, peakBytes: null, peakLimitBytes: null, inUsePeakBytes: null }),
+    {
+      said: 'limit 2Gi · peak not measured',
+      mark: 'within',
+    },
+  );
   assert.equal(row(null), null, 'nothing filed in memory and no peak: no row');
 });
 

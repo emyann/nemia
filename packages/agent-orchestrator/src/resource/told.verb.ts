@@ -59,7 +59,7 @@ export type StepFiled = {
   /**
    * What its session ran under in memory and peaked at (`memoryFiledOf`): its request and limit as its last attempt ran under them, else as
    * the task was filed; what admission counted it at in bytes; and the largest peak its attempts measured with that attempt's limit
-   * (`tryMemoryOf`). Each null where not said; the whole null where none of them is.
+   * (`tryMemoryOf`), and the most it held in use with file cache left out. Each null where not said; the whole null where none of them is.
    */
   memory: {
     request: string | null;
@@ -67,6 +67,7 @@ export type StepFiled = {
     askedBytes: number | null;
     peakBytes: number | null;
     peakLimitBytes: number | null;
+    inUsePeakBytes: number | null;
   } | null;
 };
 
@@ -169,16 +170,17 @@ export function memoryFiledOf(state: {
   readonly attempts: ReadonlyArray<{ readonly resources?: AttemptResources; readonly memory?: AttemptMemory }>;
 }) {
   const resources = state.attempts.at(-1)?.resources ?? state.resources;
-  const { peak } = tryMemoryOf(state.attempts);
+  const { peak, inUsePeakBytes } = tryMemoryOf(state.attempts);
   const request = resources?.requests?.memory ?? null;
   const limit = resources?.limits?.memory ?? null;
-  if (request === null && limit === null && peak === null) return null;
+  if (request === null && limit === null && peak === null && inUsePeakBytes === null) return null;
   return {
     request,
     limit,
     askedBytes: askedBytesOf(resources),
     peakBytes: peak?.peakBytes ?? null,
     peakLimitBytes: peak?.limitBytes ?? null,
+    inUsePeakBytes,
   } satisfies StepFiled['memory'];
 }
 

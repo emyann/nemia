@@ -31,8 +31,7 @@ const tryInUsePeakSpec = spec<(memories: ReadonlyArray<AttemptMemory | undefined
     },
     noneAboveIt: {
       description: 'No attempt of the try held more in use than the figure it says',
-      condition: ({ input: [memories], output }) =>
-        output === null || memories.every((m) => !measured(m) || m.inUsePeakBytes <= output),
+      condition: ({ input: [memories], output }) => output === null || memories.every((m) => !measured(m) || m.inUsePeakBytes <= output),
     },
     oneAttemptMeasuredIt: {
       description: 'The figure it says is one an attempt of the try recorded',

@@ -80,10 +80,8 @@ const memoryKeptSpec = spec<(kept: ScopeMemory | undefined, read: ScopeMemory | 
       condition: ({ input: [kept, read], output }) =>
         read === undefined ||
         output === undefined ||
-        ((kept?.inUsePeakBytes === undefined ||
-          (output.inUsePeakBytes !== undefined && output.inUsePeakBytes >= kept.inUsePeakBytes)) &&
-          (read.inUsePeakBytes === undefined ||
-            (output.inUsePeakBytes !== undefined && output.inUsePeakBytes >= read.inUsePeakBytes))),
+        ((kept?.inUsePeakBytes === undefined || (output.inUsePeakBytes !== undefined && output.inUsePeakBytes >= kept.inUsePeakBytes)) &&
+          (read.inUsePeakBytes === undefined || (output.inUsePeakBytes !== undefined && output.inUsePeakBytes >= read.inUsePeakBytes))),
     },
     inUseWasRead: {
       description: 'The most kept in use is one a read found, the one kept before or this one, never a figure made up',

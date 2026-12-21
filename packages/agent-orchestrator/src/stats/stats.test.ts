@@ -202,7 +202,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     appliesOf: (_step: StepSpec) => [] as Array<{ skill: string; globs: string[] }>,
     homeApplies: [] as Array<{ skill: string; globs: string[] }>,
     deadlineOf: (taskId: string) => deadlines.get(taskId) ?? null,
-    memoryOf: (taskId: string) => memories.get(taskId) ?? { peak: null, askedBytes: null },
+    memoryOf: (taskId: string) => memories.get(taskId) ?? { peak: null, inUsePeakBytes: null, askedBytes: null },
     endedOf: (taskId: string) => {
       const view = views.get(taskId);
       return view?.state.settled ? (view.state.attempts.at(-1)?.endedAt ?? null) : null;
@@ -958,12 +958,12 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
   const tryOf = (step: string, n: number, memory: TryFact['memory']) =>
     ({ workflow: 'build', step, try: n, ...(memory ? { memory } : {}) }) as unknown as TryFact;
   const rows = memoryRowsOf([
-    tryOf('implement', 1, { peakBytes: 700 * MI, askedBytes: 2 * GI }),
-    tryOf('implement', 2, { peakBytes: 3 * GI, askedBytes: 2 * GI }),
-    tryOf('implement', 3, { peakBytes: null, askedBytes: 2 * GI }),
+    tryOf('implement', 1, { peakBytes: 700 * MI, inUsePeakBytes: 400 * MI, askedBytes: 2 * GI }),
+    tryOf('implement', 2, { peakBytes: 3 * GI, inUsePeakBytes: 2.5 * GI, askedBytes: 2 * GI }),
+    tryOf('implement', 3, { peakBytes: null, inUsePeakBytes: null, askedBytes: 2 * GI }),
     tryOf('implement', 4, undefined),
-    tryOf('implement', 5, { peakBytes: 812 * MI, askedBytes: 2 * GI }),
-    tryOf('land', 1, { peakBytes: null, askedBytes: null }),
+    tryOf('implement', 5, { peakBytes: 812 * MI, inUsePeakBytes: null, askedBytes: 2 * GI }),
+    tryOf('land', 1, { peakBytes: null, inUsePeakBytes: null, askedBytes: null }),
   ]);
   test('implement: four tries ran a session, three measured, median 812Mi, p90 and highest 3Gi, one above its 2Gi ask', () =>
     assert.deepEqual(rows[0], {
@@ -976,6 +976,7 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
       maxBytes: 3 * GI,
       askedBytes: 2 * GI,
       aboveAsked: 1,
+      inUse: { measured: 2, medianBytes: (400 * MI + 2.5 * GI) / 2, p90Bytes: 2.5 * GI, maxBytes: 2.5 * GI, aboveAsked: 1 },
     }));
   test('land: nothing measured is null, never 0', () =>
     assert.deepEqual(rows[1], {
@@ -988,9 +989,10 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
       maxBytes: null,
       askedBytes: null,
       aboveAsked: 0,
+      inUse: { measured: 0, medianBytes: null, p90Bytes: null, maxBytes: null, aboveAsked: 0 },
     }));
   test("a try's session's memory is on its fact, and a recheck, which ran no session of its own, carries none", () => {
-    const measured = { peak: { peakBytes: 900 * MI, limitBytes: 6 * GI }, askedBytes: GI };
+    const measured = { peak: { peakBytes: 900 * MI, limitBytes: 6 * GI }, inUsePeakBytes: 600 * MI, askedBytes: GI };
     const r = readOf('peaks', [step('design', [])], {
       design: [
         { end: at(1, JOBS_DAY), check: 'unfinished', memory: measured },
@@ -999,7 +1001,7 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
     });
     assert.deepEqual(
       factsOf(r).tries.map((t) => t.memory),
-      [{ peakBytes: 900 * MI, askedBytes: GI }, undefined],
+      [{ peakBytes: 900 * MI, inUsePeakBytes: 600 * MI, askedBytes: GI }, undefined],
     );
   });
 });

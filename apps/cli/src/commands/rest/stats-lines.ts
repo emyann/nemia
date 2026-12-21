@@ -150,6 +150,33 @@ function memoryLines(memory: StatsGroup['memory']) {
     ...(unmeasured
       ? ["a peak is kept only for a session run under a memory limit (WF_MEMORY_LIMIT, or the step's memory:), on a kernel from 5.19"]
       : []),
+    ...inUseLines(memory),
+  ];
+}
+
+/**
+ * The memory each step's sessions held in use, file cache left out, beside the peaks the kernel counts it in: a row per step, — where
+ * none was measured; none where no row measured any.
+ * @param memory The group's memory rows, each with its in-use summary.
+ */
+function inUseLines(memory: NonNullable<StatsGroup['memory']>) {
+  if (!memory.some((m) => m.inUse.measured > 0)) return [];
+  return [
+    '',
+    'memory each step held in use, file cache left out (what a session needs: sampled, so a lower bound)',
+    ...table([
+      ['workflow', 'step', 'measured', 'median', 'p90', 'max', 'asks', 'above it'],
+      ...memory.map((m) => [
+        m.workflow,
+        m.step,
+        String(m.inUse.measured),
+        or(m.inUse.medianBytes, memoryBytesWord),
+        or(m.inUse.p90Bytes, memoryBytesWord),
+        or(m.inUse.maxBytes, memoryBytesWord),
+        or(m.askedBytes, memoryBytesWord),
+        m.inUse.measured ? `${m.inUse.aboveAsked} of ${m.inUse.measured}` : NONE,
+      ]),
+    ]),
   ];
 }
 

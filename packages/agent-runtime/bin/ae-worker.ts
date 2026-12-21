@@ -92,7 +92,7 @@ import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { WORKER_BEAT_MS, WORKER_STOP_GRACE_MS } from '../src/harness/detached/worker-bounds.ts';
 import { terminationMessageAt } from '../src/harness/detached/termination-message.ts';
-import { cgroupMemoryOf, cgroupNow, type CgroupMemory } from '../src/harness/cgroup.ts';
+import { cgroupMemoryOf, cgroupNow, memoryKept, type CgroupMemory } from '../src/harness/cgroup.ts';
 import { monoNow } from '../src/core/engine/now.ts';
 import { processStart } from '../src/process/alive.ts';
 import { sendWake } from '../src/harness/detached/wake.ts';
@@ -452,8 +452,11 @@ stderr.on('data', toLog);
 stdout.on('data', keep(whole?.stdout));
 stderr.on('data', keep(whole?.stderr));
 
-/** What this worker's cgroup says of its memory now, for a plan under a limit, the last read kept where this one finds nothing. */
-const memoryNow = () => (plan.memoryLimit === undefined ? {} : { memory: cgroupMemoryOf('self') ?? status.memory });
+/**
+ * What this worker's cgroup says of its memory now, for a plan under a limit, the last read kept where this one finds nothing, and the
+ * most it was read to hold in use the largest of the reads (`memoryKept`).
+ */
+const memoryNow = () => (plan.memoryLimit === undefined ? {} : { memory: memoryKept(status.memory, cgroupMemoryOf('self')) });
 
 const beat = setInterval(() => write(memoryNow()), BEAT_MS);
 beat.unref?.();

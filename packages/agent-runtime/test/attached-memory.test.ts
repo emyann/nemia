@@ -86,5 +86,31 @@ test.skipIf(refused)(
     const seen = (await Effect.runPromise(h.attached.ops.observe)).get(NAME);
     assert.equal(seen?.memory?.limitBytes, 268_435_456, `its sighting says the scope's limit: ${JSON.stringify(seen?.memory)}`);
     assert.equal(typeof seen?.memory?.oomKills, 'number');
+    const inUse = seen?.memory?.inUsePeakBytes ?? 0;
+    assert.ok(
+      inUse > 0 && inUse <= (seen?.memory?.peakBytes ?? 0),
+      `its sighting says the most it held in use: ${JSON.stringify(seen?.memory)}`,
+    );
+  },
+);
+
+test.skipIf(refused)(
+  'a held session under a memory limit has its memory read on the holder’s beat, with no message of its own',
+  WAITED,
+  async (t) => {
+    const { root, dir, request } = kept({});
+    const h = await holder(root, undefined, undefined, { memoryBeatMs: 50 });
+    t.onTestFinished(async () => {
+      fs.writeFileSync(path.join(dir, 'end'), '');
+      await h.close();
+    });
+    await Effect.runPromise(h.attached.ops.spawn({ ...request, resources: LIMITED }));
+    await until(t, () => run(root)?.state === 'idle', 'the limited session idle', { everyMs: 50 });
+    const first = run(root)?.memory?.inUsePeakBytes;
+    assert.equal(typeof first, 'number', 'a read of its scope kept the most in use');
+    const { memory: _, ...bare } = run(root) ?? assert.fail('its run file');
+    plantRun(root, bare);
+    assert.equal(run(root)?.memory, undefined, 'its run file says no memory now');
+    await until(t, () => run(root)?.memory?.inUsePeakBytes !== undefined, 'the beat wrote its run file again', { everyMs: 50 });
   },
 );

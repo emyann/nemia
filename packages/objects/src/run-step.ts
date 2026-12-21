@@ -7,6 +7,7 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
+  ACCESS_CHANGES,
   CHANGE_ACTIONS,
   CHANGE_KINDS,
   CHANGE_VERBS,
@@ -531,6 +532,35 @@ const GateBudgets = Schema.Struct({
   ),
 });
 
+/** One row of a field's diff (`FieldLine`, proposal-diff.ts). */
+const GateFieldLine = Schema.Struct({
+  kind: Schema.Literals(['context', 'added', 'removed', 'hunk']).annotate({
+    description: 'What the row is: a line kept for context, added or removed, or a run of kept lines left out.',
+  }),
+  was: Schema.NullOr(Schema.Finite).annotate({ description: "The line's number as it was; null where it was not there." }),
+  now: Schema.NullOr(Schema.Finite).annotate({ description: "The line's number as proposed; null where it is not there." }),
+  words: Schema.Array(
+    Schema.Struct({
+      text: Schema.String.annotate({ description: "A run of the line's text." }),
+      changed: Schema.Boolean.annotate({ description: 'Whether the run changed inside its line.' }),
+    }),
+  ).annotate({ description: "The line's text in runs, those that changed inside it marked." }),
+});
+
+/** One field a definition item changes at a gate (`FieldChange`, proposal-diff.ts): its path, its lines, a list of tools as a set. */
+const GateFieldChange = Schema.Struct({
+  path: Schema.String.annotate({ description: "The field's path in words, as a person reads it." }),
+  lines: Schema.Array(GateFieldLine).annotate({ description: "The field's lines diffed, with a few lines of context." }),
+  set: Schema.optionalKey(
+    Schema.Struct({
+      entered: Schema.Array(Schema.String).annotate({ description: 'The tools that entered the list.' }),
+      left: Schema.Array(Schema.String).annotate({ description: 'The tools that left the list.' }),
+      kept: Schema.Finite.annotate({ description: 'How many tools stayed.' }),
+      rows: Schema.Array(GateFieldLine).annotate({ description: 'A row for each tool that entered or left.' }),
+    }).annotate({ description: 'A list of tools read as a set: what entered and what left; absent for any other field.' }),
+  ),
+});
+
 /**
  * The changes an applying node behind a gated step will carry out (`GateChanges`, gate-changes.ts): each item by its node, kind, action
  * and name, a title a person reads, whether the approval declined or accepted it (false before the approval), and of a definition item
@@ -557,6 +587,14 @@ export const GateChanges = Schema.Array(
         kind: Schema.Literals(PROPOSABLE_KINDS).annotate({ description: 'The kind of the definition the item changes.' }),
         name: Schema.String.annotate({ description: "The definition's name." }),
         verb: Schema.Literals(CHANGE_VERBS).annotate({ description: 'What the item does to it: create, update or delete.' }),
+        access: Schema.NullOr(Schema.Literals(ACCESS_CHANGES)).annotate({
+          description:
+            'What the change does to access; null where the item was not judged: a gate that no longer awaits, or an item that cannot apply.',
+        }),
+        fields: Schema.NullOr(Schema.Array(GateFieldChange)).annotate({
+          description:
+            'Each field of the definition the item changes, diffed against the definition as it stands now; null where the item was not judged or the definition cannot be read.',
+        }),
       }),
     ).annotate({ description: 'The definitions a definition item changes; empty for a card.' }),
   }),

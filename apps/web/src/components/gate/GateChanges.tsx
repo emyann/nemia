@@ -5,8 +5,10 @@
  */
 import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
-import { Body, Checkbox, Label } from '@/components/ui/ds';
-import { WidensMark } from '@/components/look';
+import { fieldLines, type FieldChange } from 'objects';
+import { Body, Checkbox, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
+import { ObjectChip, WidensMark } from '@/components/look';
+import { emptyWords, FieldDiff } from './FieldDiff';
 
 /** The changes at a gate, each by its node, kind, action and name, with a title and whether the approval declined it. */
 export type GateChanges = NonNullable<NonNullable<StepView['gate']>['changes']>;
@@ -64,14 +66,62 @@ function ChangeWords({ c, wide }: { c: Frozen<GateChanges>[number]; wide: boolea
   );
 }
 
-/** What a definition change does: its objects, the lines it widens access by and why it cannot apply, one line each. */
+/** The lines `fields` add and remove together, as the object's chip counts them. */
+const countsOf = (fields: readonly FieldChange[]) =>
+  fields.reduce(
+    (sum, field) => {
+      const counted = fieldLines(field);
+      return { added: sum.added + counted.added, removed: sum.removed + counted.removed };
+    },
+    { added: 0, removed: 0 },
+  );
+
+/**
+ * One definition a change touches: its chip as a fold over each field's diff, where the gate was served them; its verb, kind and name
+ * on one line where it was not (an approved gate, a change that cannot apply).
+ */
+function ChangeObject({ o }: { o: Frozen<GateChanges>[number]['objects'][number] }) {
+  if (o.fields === null)
+    return (
+      <span className="block max-w-full truncate" title={`${o.verb} ${o.kind} ${o.name}`}>
+        {o.verb} {o.kind} {o.name}
+      </span>
+    );
+  return (
+    <div data-change-object={`${o.kind}/${o.name}`} className="min-w-0">
+      <Disclosure defaultExpanded={o.access === 'widens'}>
+        <DisclosureTrigger className="min-h-9">
+          <ObjectChip
+            kind={o.kind}
+            name={o.name}
+            phase="waiting"
+            verb={o.verb}
+            access={o.access ?? 'same'}
+            counts={o.verb === 'update' ? countsOf(o.fields) : undefined}
+          />
+        </DisclosureTrigger>
+        <DisclosurePanel isUnstyled>
+          <div className="border border-t-0 border-outline-variant text-on-surface">
+            {o.fields.length === 0 ? (
+              <Body size="small" colorRole="on-surface-variant" component="p" className="border-t border-outline-variant px-3 py-2">
+                {emptyWords(o.verb)}
+              </Body>
+            ) : (
+              o.fields.map((field) => <FieldDiff key={field.path} field={field} />)
+            )}
+          </div>
+        </DisclosurePanel>
+      </Disclosure>
+    </div>
+  );
+}
+
+/** What a definition change does: its objects, each with its diff, the lines it widens access by and why it cannot apply. */
 function ChangeDetail({ c }: { c: Frozen<GateChanges>[number] }) {
   return (
-    <span className="block min-w-0 space-y-0.5 pl-6 text-on-surface-variant" data-change-detail>
+    <div className="min-w-0 space-y-0.5 pl-6 text-on-surface-variant" data-change-detail>
       {c.objects.map((o) => (
-        <span key={`${o.kind}/${o.name}`} className="block max-w-full truncate" title={`${o.verb} ${o.kind} ${o.name}`}>
-          {o.verb} {o.kind} {o.name}
-        </span>
+        <ChangeObject key={`${o.kind}/${o.name}`} o={o} />
       ))}
       {(c.widenedBy ?? []).map((line) => (
         <span key={line} className="block max-w-full break-words">
@@ -79,7 +129,7 @@ function ChangeDetail({ c }: { c: Frozen<GateChanges>[number] }) {
         </span>
       ))}
       {c.message !== null && <span className="block max-w-full break-words">cannot apply as it stands: {c.message}</span>}
-    </span>
+    </div>
   );
 }
 

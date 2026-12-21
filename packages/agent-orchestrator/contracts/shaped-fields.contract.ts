@@ -5,41 +5,35 @@
  * so the pass works it out once per schema and remembers it (`fieldsMatchingOnce`), where it wrote every schema out again on every
  * standing of every step.
  */
-import { assume, type Implementation, spec } from '@emyann/tsverify';
-import { sameSchema, type knownSchemas } from '../src/shape/shape.ts';
+import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A field of an output schema, as `Object.entries` of its `properties` gives it: its name and its schema. */
-export type OutputField = readonly [name: string, schema: unknown];
-
-/** The schemas a shape knows, each written out once (`knownSchemas`). */
-export type KnownSchemas = ReturnType<typeof knownSchemas>;
-
-export const isAKnownSchema = assume(sameSchema, { pure: true });
-
-/** Whether a field of `fields` is named `name` and holds one of `known`. */
-const holdsAKnownSchema = (fields: readonly OutputField[], name: string, known: KnownSchemas) =>
-  fields.some(([field, schema]) => field === name && sameSchema(schema, known));
+/**
+ * A field of an output schema, as `Object.entries` of its `properties` gives it, with whether its schema is one the shape knows
+ * (`sameSchema`).
+ */
+export type OutputField = readonly [name: string, holdsAKnownSchema: boolean];
 
 /** Where the field `name` stands in `fields`, -1 where it is none of them. */
 const placeOf = (fields: readonly OutputField[], name: string) => fields.findIndex(([field]) => field === name);
 
-const fieldsMatchingSpec = spec<(fields: readonly OutputField[], known: KnownSchemas) => readonly string[]>({
+const fieldsMatchingSpec = spec<(fields: readonly OutputField[]) => readonly string[]>({
   /** What every caller hands it: an output schema's properties, whose names are its keys and so are each said once. */
   requires: ({ input: [fields] }) => fields.every(([name], i) => placeOf(fields, name) === i),
   ensures: {
     eachListedHoldsAKnownSchema: {
       description: 'Each field it names is a field of the output whose schema the shape knows',
-      condition: ({ input: [fields, known], output }) => output.every((name) => holdsAKnownSchema(fields, name, known)),
+      condition: ({ input: [fields], output }) => output.every((name) => fields.some(([field, holds]) => field === name && holds)),
     },
     noneLeftOut: {
       description: 'Every field of the output whose schema the shape knows is named',
-      condition: ({ input: [fields, known], output }) =>
-        fields.every(([name, schema]) => !sameSchema(schema, known) || output.includes(name)),
+      condition: ({ input: [fields], output }) => fields.every(([name, holds]) => !holds || output.includes(name)),
     },
     inTheSchemasOrder: {
-      description: "The fields are named once each, in the order the output's schema says them",
-      condition: ({ input: [fields], output }) =>
-        output.every((name, i) => i === 0 || placeOf(fields, output[i - 1] ?? '') < placeOf(fields, name)),
+      description: "The fields are named once each, and in the order the output's schema says them",
+      condition: ({ input: [fields], output }) => {
+        const held = fields.filter(([, holds]) => holds);
+        return output.length === held.length && output.every((name, i) => name === held[i]?.[0]);
+      },
     },
   },
 });

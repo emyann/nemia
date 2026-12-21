@@ -22,7 +22,7 @@ import { Effect, Layer } from 'effect';
 import { AgentDoor, SkillDoor, type AgentDoorShape, type SkillDoorShape } from 'agent-orchestrator';
 import { addFactory, agentDoorMemory, skillDoorMemory } from 'agent-orchestrator/testing';
 import { app as served, appOf, liveOf } from '../app.ts';
-import { foundInOf, listSkills, BUILTIN_SKILLS, sourceOf, yourSkillsRead } from './skills.ts';
+import { foundInOf, listSkills, BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS, sourceOf, yourSkillsRead } from './skills.ts';
 import { StoreRoot } from '../store.ts';
 import { TEAM } from '../../test/team.ts';
 import { asAgentListing } from '../../test/definitions.ts';
@@ -52,12 +52,11 @@ type SkillRow = import('./skills.ts').SkillRow;
 
 /** Nemia's builtin skills: the orchestrator package's `skills/`. Read, never written. */
 const BUILTIN = BUILTIN_SKILLS;
-const builtin = fs.existsSync(BUILTIN)
-  ? fs
-      .readdirSync(BUILTIN)
-      .filter((name) => fs.existsSync(path.join(BUILTIN, name, 'SKILL.md')))
-      .sort()
-  : [];
+/** The skills in `folder`, by name: each folder of it that holds a SKILL.md. */
+const skillsIn = (folder: string) =>
+  fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => fs.existsSync(path.join(folder, name, 'SKILL.md'))) : [];
+/** Every skill Nemia builds in, sorted: its own, then those of its builtin workflows. */
+const builtin = [...new Set([...skillsIn(BUILTIN), ...skillsIn(BUILTIN_WORKFLOW_SKILLS)])].sort();
 /** The tests' team's skills, standing in for a builtin place where a row's `found` is read. */
 const TEAM_SKILLS = path.join(TEAM, 'skills');
 /** A team skill your library has, one the repository has, and one neither has. */
@@ -299,7 +298,7 @@ test('a repository skill linked inside the repository lists under repo, read, wi
 });
 
 test('a builtin skill says where an agent of yours already finds its name: in your library, in the repository, or nowhere yet', async () => {
-  const yoursRead = await Effect.runPromise(Effect.provideService(yourSkillsRead(repo, root, TEAM_SKILLS), StoreRoot, root));
+  const yoursRead = await Effect.runPromise(Effect.provideService(yourSkillsRead(repo, root, [TEAM_SKILLS]), StoreRoot, root));
   const places = await listSkills(readSkills, repo, root, yoursRead);
   assert.equal(rowOf(places, 'builtin', inLibrary)!.found, 'user');
   assert.equal(rowOf(places, 'builtin', inRepo)!.found, 'repo');
@@ -426,6 +425,13 @@ test("one of Nemia's builtin skills is Nemia's builtin, and no folder of the rep
   const skill = path.join(BUILTIN, 'grill-me');
   assert.equal(sourceOf(skill, repo, root), 'builtin');
   assert.equal(foundInOf(skill, repo, root), null);
+});
+
+test("a skill of Nemia's builtin workflows is Nemia's builtin too, and its page is served, so an agent of theirs names no skill that is not found", async () => {
+  const skill = path.join(BUILTIN_WORKFLOW_SKILLS, 'read-the-stats');
+  assert.equal(sourceOf(skill, repo, root), 'builtin');
+  const res = await pageOf('builtin', 'read-the-stats');
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
 });
 
 test("REFUSED: where the repository has a skill is said for none of yours or Nemia's, nor the repository itself, nor a folder outside it", () => {

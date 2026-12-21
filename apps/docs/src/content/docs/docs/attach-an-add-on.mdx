@@ -35,7 +35,12 @@ nemia factory upgrade myapp --add-on security-review --dry-run
 
 The preview writes nothing. It prints:
 
-- `attaches:` with the add-on and its version (`moves:` for a new version of one the factory has, `detaches:` for one taken off);
+- `attaches:` with the add-on and its version (`moves:` for a new version of one the factory has, `detaches:` for one taken off),
+  and the trust label of the catalog it comes from;
+- what it installs that the factory did not have, worked out from the files and not from the author's words, a line for each part
+  that holds something: `runs on the machine:` (a carried file, a program, a step's command or check), `can do in Nemia:` (a role or
+  a binding), `connects to:` (an MCP server), `changes:` (each step it adds, changes or removes), `agents reading new text:` and
+  `new settings:`. For a new version, only what it asks for beyond the version you have;
 - `relies on:` for each thing the workflows it brings need: a repository, an MCP server, or a need of the machine, with whether
   `myapp` has it and the `nemia apply` that gives it one;
 - `suggests:` for each start a new workflow suggests, a schedule or the cards a label selects;
@@ -63,6 +68,10 @@ take the new step. A run already started finishes on its own files.
 - **No `--to` is needed.** The factory stays on its template's version.
 
 The factory's tree now carries nemia.lock.yaml, which names the template and each add-on with its version and digest.
+
+When an agent files it, Nemia asks you first, whatever your approvals allow: read those lines before you say yes, most of all for an
+add-on from an `unreviewed` catalog that runs something on the machine. Neither the summary nor the label holds back a bad add-on: read its files
+before you attach it.
 
 ## Move it to a new version
 

@@ -450,6 +450,7 @@ const PINNED: Record<string, string[]> = {
     'isRefusal',
     'isMarkdown',
     'BUILTIN_SKILLS',
+    'BUILTIN_WORKFLOW_SKILLS',
     'BUILTIN_WORKFLOWS',
     'volumeSkillsOf',
     'homeSkillsOff',

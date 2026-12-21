@@ -21,6 +21,7 @@ import {
   AgentDoor,
   agentSkillsFound,
   BUILTIN_SKILLS,
+  BUILTIN_WORKFLOW_SKILLS,
   givenSkills as givenRead,
   listAgents,
   oneFolder,
@@ -83,7 +84,7 @@ export type SkillPlace = { from: SkillSource; dir: string; skills: SkillRow[] };
 export const repoSkillsDir = (repo: string) => path.join(path.resolve(repo), '.claude', SKILLS_FOLDER);
 
 /** Nemia's builtin skills: the orchestrator package's `skills/`, none while the package has no such folder. */
-export { BUILTIN_SKILLS };
+export { BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS };
 
 /**
  * Your library: the store's `workflows/skills/`, where the board copies a skill.
@@ -104,22 +105,29 @@ const yourAgentsFound = (home: string) => Effect.flatMap(AgentDoor, (door) => do
 export type YourSkills = {
   readonly found: SkillsFound;
   readonly agents: Agents;
-  readonly builtin: { readonly dir: string; readonly names: readonly string[] };
+  readonly builtin: { readonly dir: string; readonly names: readonly string[]; readonly dirs: Readonly<Record<string, string>> };
 };
 
 /**
  * What `listSkills` lists, read through the Agent and Skill doors on the program's services: `YourSkills`.
  * @param repo The repository whose places are read, or undefined where the request reads none.
  * @param home The store's root folder, whose library is read.
- * @param builtin The folder of Nemia's builtin skills; BUILTIN_SKILLS by default.
+ * @param builtin The folders of Nemia's builtin skills, the place's own first: BUILTIN_SKILLS, then the skills of Nemia's
+ * builtin workflows (BUILTIN_WORKFLOW_SKILLS), by default. A name the first holds is its.
  */
-export const yourSkillsRead = (repo: string | undefined, home: string, builtin: string = BUILTIN_SKILLS) =>
+export const yourSkillsRead = (
+  repo: string | undefined,
+  home: string,
+  builtin: readonly [string, ...string[]] = [BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS],
+) =>
   Effect.gen(function* () {
     const door = yield* SkillDoor;
+    const dirs: Record<string, string> = {};
+    for (const folder of builtin) for (const name of yield* door.skills.list(folder)) dirs[name] ??= path.join(folder, name);
     return {
       found: yield* door.skills.found({ dir: yoursFolder(home), places: placesOf(repo, home) }),
       agents: yield* yourAgentsFound(home),
-      builtin: { dir: builtin, names: yield* door.skills.list(builtin) },
+      builtin: { dir: builtin[0], names: Object.keys(dirs).sort(), dirs },
     } satisfies YourSkills;
   });
 
@@ -143,7 +151,7 @@ const inTree = (dir: string, tree: string | undefined) =>
 export function sourceOf(dir: string, repo: string | undefined, home: string) {
   const parent = path.dirname(path.resolve(dir));
   if (parent === librarySkills(home)) return 'user';
-  if (parent === BUILTIN_SKILLS) return 'builtin';
+  if (parent === BUILTIN_SKILLS || parent === BUILTIN_WORKFLOW_SKILLS) return 'builtin';
   if (repo === undefined) return null;
   if (parent === repoSkillsDir(repo) || parent === path.join(path.resolve(repo), 'workflows', SKILLS_FOLDER)) return 'repo';
   return null;
@@ -253,7 +261,8 @@ export async function listSkills(
   yoursRead: YourSkills,
 ) {
   const { found } = yoursRead;
-  const { dir: builtin, names: builtinNames } = yoursRead.builtin;
+  const { dir: builtin, names: builtinNames, dirs: builtinDirs } = yoursRead.builtin;
+  const builtinAt = (name: string) => builtinDirs[name] ?? path.join(builtin, name);
   const agents = yourAgentsSkills(yoursRead.agents);
   const usedBy = (name: string) => agents.filter(([, skills]) => skills.includes(name)).map(([agent]) => agent);
   const yours: SkillPlace = { from: 'user', dir: librarySkills(home), skills: [] };
@@ -267,7 +276,7 @@ export async function listSkills(
     at instanceof WorkflowError
       ? (skillDirIn(inRepo === undefined ? [yours.dir] : [yours.dir, inRepo.dir], name) ?? path.join(yours.dir, name))
       : at;
-  const reads = await readSkills([...sorted.map(dirOf), ...builtinNames.map((name) => path.join(builtin, name))]);
+  const reads = await readSkills([...sorted.map(dirOf), ...builtinNames.map(builtinAt)]);
   const where = new Map<string, Extract<SkillSource, 'user' | 'repo'>>();
   for (const [name, at] of sorted) {
     const dir = dirOf([name, at]);
@@ -289,7 +298,7 @@ export async function listSkills(
     from: 'builtin',
     dir: builtin,
     skills: builtinNames.map((name) => {
-      const dir = path.join(builtin, name);
+      const dir = builtinAt(name);
       const shadowed = where.get(name) ?? null;
       return skillRow(name, dir, 'builtin', readAt(reads, dir), shadowed === null ? usedBy(name) : [], shadowed);
     }),

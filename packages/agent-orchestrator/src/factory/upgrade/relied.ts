@@ -21,15 +21,21 @@ export type FactoryHas = { readonly repository: boolean; readonly servers: reado
 /** A file of a workflow, by its place in a tree: the workflow, then the file. */
 const IN_WORKFLOW = /^workflows\/([^/]+)\/([^/]+\.md)$/;
 
-/** The frontmatter of a file's bytes, empty where it has none. */
-function keysOf(bytes: Buffer | undefined) {
+/**
+ * The frontmatter of a file's bytes, empty where it has none.
+ * @param bytes The file's bytes; undefined for a file that is not there.
+ */
+export function keysOf(bytes: Buffer | undefined) {
   const block = FRONTMATTER.exec(bytes?.toString('utf8') ?? '')?.[1];
   const values: unknown = block === undefined ? undefined : frontmatterValues(block);
   return (values !== null && typeof values === 'object' ? values : {}) as Readonly<Record<string, unknown>>;
 }
 
-/** The names an `mcp:` line gives, as a list or as words between commas. */
-const namesIn = (line: unknown) =>
+/**
+ * The names an `mcp:` line gives, as a list or as words between commas.
+ * @param line The line's value, as its frontmatter reads it.
+ */
+export const namesIn = (line: unknown) =>
   (Array.isArray(line) ? line.map(String) : typeof line === 'string' ? line.split(',') : []).map((name) => name.trim()).filter(Boolean);
 
 /** How a tree is read past its frontmatters: the needs a page's text declares, and the hires of the tree, by `<workflow>/<step>`. */

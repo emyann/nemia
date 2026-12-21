@@ -6,6 +6,17 @@ import { AGENTS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
+/** Every builtin skill: the package's own four, then the three of its builtin workflows (stats-review, instructions-review). */
+const BUILTIN_NAMES = [
+  'adapt-a-skill',
+  'create-an-agent',
+  'grill-me',
+  'grilling',
+  'groom-the-inbox',
+  'judge-the-instructions',
+  'read-the-stats',
+];
+
 export default {
   /**
    * An agent of yours composes its skills from a list, and Claude Code's prompt from what it does. `scribe`, which gives none, first names
@@ -82,13 +93,17 @@ export default {
       );
       await expectCount(scratch.getByRole('button'), 0, 'and nothing to press');
       const builtIn = sheet.locator('section[aria-label="Built in"]');
-      await expectCount(builtIn.locator('[data-offered-skill]'), 4, "Nemia's four builtin skills are listed in their own group");
-      for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
+      await expectCount(
+        builtIn.locator('[data-offered-skill]'),
+        BUILTIN_NAMES.length,
+        "Nemia's builtin skills, its own and its builtin workflows', are listed in their own group",
+      );
+      for (const name of BUILTIN_NAMES)
         await expectVisible(
           builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Add ${name}` }),
           `${name} is offered by name`,
         );
-      for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
+      for (const name of BUILTIN_NAMES)
         await expectVisible(
           builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Copy ${name}` }),
           `${name} can also be copied into your library`,

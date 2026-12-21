@@ -135,7 +135,7 @@ test('past its cap the memo lets go of the digest read least recently, and keeps
     return path.join(dir, STEPS_FILE);
   });
   const size = fs.statSync(files[0] ?? '').size;
-  const read = frozenStepsMemo(size * 2);
+  const read = frozenStepsMemo({ own: size * 2, whole: size * 2 });
   const [a, b, c] = hexes as [string, string, string];
   read(home, a);
   read(home, b);
@@ -165,7 +165,7 @@ test('digests that weigh under the cap, read round and round, are parsed once ea
   });
   const size = fs.statSync(files[0] ?? '').size;
   const parsing = vi.spyOn(fs, 'readFileSync');
-  const read = frozenStepsMemo(size * 3 + 1);
+  const read = frozenStepsMemo({ own: size * 3 + 1, whole: size * 3 + 1 });
   const [a, b, c, d] = hexes as [string, string, string, string];
   for (let round = 0; round < 3; round++) for (const hex of [a, b, c]) read(home, hex);
   const steps = () => parsing.mock.calls.filter(([file]) => files.includes(String(file))).length;
@@ -198,8 +198,31 @@ test('digests whose long texts are shared are kept by what they hold of their ow
   });
   const size = fs.statSync(files[0] ?? '').size;
   const parsing = vi.spyOn(fs, 'readFileSync');
-  const read = frozenStepsMemo(size * 2);
+  const read = frozenStepsMemo({ own: size * 2, whole: size * hexes.length });
   for (let round = 0; round < 3; round++) for (const hex of hexes) read(home, hex);
   assert.equal(parsing.mock.calls.filter(([file]) => files.includes(String(file))).length, hexes.length, 'each digest parsed once');
+  parsing.mockRestore();
+});
+
+test('past its cap on texts weighed whole the memo lets go, however little the entries hold of their own', () => {
+  const home = scratch('wf-steps-store-');
+  const hexes = ['7', '8', '9'].map((c) => c.repeat(64));
+  const files = hexes.map((hex, k) => {
+    const dir = frozenDir(home, hex);
+    fs.mkdirSync(dir, { recursive: true });
+    const body = `frozen-steps-whole-weight-${k} `.repeat(400);
+    const [file] = stepsFilesOf([{ name: `plan-${k}`, kind: 'step' as const, after: [], body }]);
+    fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
+    return path.join(dir, STEPS_FILE);
+  });
+  const size = fs.statSync(files[0] ?? '').size;
+  const parsing = vi.spyOn(fs, 'readFileSync');
+  const read = frozenStepsMemo({ own: size * hexes.length, whole: size * 2 });
+  const [a, b, c] = hexes as [string, string, string];
+  read(home, a);
+  read(home, b);
+  read(home, c);
+  read(home, a);
+  assert.equal(parsing.mock.calls.filter(([file]) => files.includes(String(file))).length, 4, 'the oldest was let go and is parsed again');
   parsing.mockRestore();
 });

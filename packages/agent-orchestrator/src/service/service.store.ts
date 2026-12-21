@@ -138,6 +138,15 @@ export function writeUnit(file: string, text: string) {
 }
 
 /**
+ * Makes the folder the daemon writes its heap snapshots into: Node does not make it, and a snapshot asked into a folder that is not there
+ * ends the daemon.
+ * @param dir The service's snapshots folder (`snapshotsDirOf`).
+ */
+export function makeSnapshotsDir(dir: string) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+/**
  * Removes the service's file; answers whether there was one.
  * @param file The path of the service's file.
  */

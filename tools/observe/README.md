@@ -81,10 +81,10 @@ takes the endpoint out of the daemon's environment once read, so no check or ses
 the command line reaches the daemon alone: never give it through `NODE_OPTIONS`, which every node child of the daemon would load (the
 checks' `npm test`, a harness). A profiler that is not installed is said once on stderr, and the daemon runs unprofiled.
 
-The login service (`nemia service install`) writes `node <entry>` and nothing between them, so it cannot be profiled yet. Doing so is a
-follow-up: an option of `nemia service install` that writes node's own arguments between the node and the entry, in the unit's
-`ExecStart=` and the plist's `ProgramArguments` (`unitText`, `plistText` in `packages/agent-orchestrator/src/service/service.ts`), read
-back by `unitRead` and `plistRead`, with `PYROSCOPE_SERVER_ADDRESS` given as `--env`.
+The login service (`nemia service install`) writes between the node and the entry only the heap snapshot's flags (`nodeFlags`), so it
+cannot be profiled yet. Doing so is a follow-up: an option of `nemia service install` that adds node's own arguments to those, in the
+unit's `ExecStart=` and the plist's `ProgramArguments` (`unitText`, `plistText` in `packages/agent-orchestrator/src/service/service.ts`),
+read back by `unitRead` and `plistRead`, with `PYROSCOPE_SERVER_ADDRESS` given as `--env`.
 
 A stack started before Pyroscope's port was published must be made again to publish it: `docker compose -f tools/observe/compose.yaml up
 -d` recreates the container and keeps the volume.

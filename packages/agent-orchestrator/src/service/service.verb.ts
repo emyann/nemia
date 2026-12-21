@@ -42,6 +42,9 @@ import {
   unitRead,
   unitText,
   DEFAULT_NAME,
+  HEAP_SNAPSHOT_SIGNAL,
+  snapshotLine,
+  snapshotsDirOf,
   type Machine,
   type ServiceRead,
   type ServiceSpec,
@@ -60,6 +63,7 @@ import {
   systemCall,
   userOf,
   writeUnit,
+  makeSnapshotsDir,
 } from './service.store.ts';
 import { takeOver, takeOverConfirmed, type Started, type TakeoverHost } from './takeover.verb.ts';
 import { sizedFor, sizeRefusal, type MachineSize } from './sizing.ts';
@@ -438,6 +442,7 @@ function specOf(at: Placed, args: Args, host: ServiceHost) {
     ...daemon,
     env: [['WF_ROOT', host.roots().root], ['PATH', host.path], ...sized.env, ...bound, ...envPairs(given)],
     logs: launchdLogs(host.dirs().home, at.name),
+    snapshots: snapshotsDirOf(at.system, at.name, host.dirs().home),
   };
   const bad = specRefusal(spec);
   if (bad !== null) throw flagged(bad, 'env');
@@ -516,6 +521,7 @@ export const installService = Effect.fn('installService')(function* (args: Args,
   if (pid !== undefined) yield* takeOverConfirmed(pid, host);
   yield* tried(() => {
     if (slice !== null) writeUnit(slice.file, slice.text);
+    makeSnapshotsDir(spec.snapshots);
     writeUnit(at.file, at.system === 'systemd' ? unitText(spec) : plistText(spec));
     ops(at, host).installed();
   });
@@ -528,7 +534,8 @@ export const installService = Effect.fn('installService')(function* (args: Args,
           holder: pid,
           lines: [`took the store over from pid ${pid}: ${at.unit} ticks it${taken.pid ? ` as pid ${taken.pid}` : ''}`],
         }));
-  const lines = [wrote, ...sizing, ...done.lines, ...lingerLines(at, host)];
+  const snapshots = `a heap snapshot of the daemon is written into ${spec.snapshots} on ${HEAP_SNAPSHOT_SIGNAL}: ${snapshotLine(at.system, at.name, host.user().uid)}`;
+  const lines = [wrote, snapshots, ...sizing, ...done.lines, ...lingerLines(at, host)];
   return { name: at.name, system: at.system, file: at.file, checkout: spec.checkout, ...done, lines } satisfies Installed;
 });
 

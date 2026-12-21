@@ -35,10 +35,10 @@ const decode = Schema.decodeUnknownSync(Schema.Array(FrozenStepSchema));
 export const FROZEN_STEPS_BYTES = 16 * 1024 * 1024;
 
 /**
- * A reader of frozen steps that remembers what it read by digest, up to `capBytes` of steps files' own bytes (`ownBytes`), the least recently read let go first.
- * Long texts of a file are swapped for the process's shared ones (`processTexts`). The reader answers the steps frozen under a digest, in
- * the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names their keys have now (`asNamed`);
- * a folder that is not there throws, naming the path.
+ * A reader of frozen steps that remembers what it read by digest, up to `capBytes` of steps files' own bytes (`ownBytes`), the least
+ * recently read let go first. Long texts of a file are swapped for the process's shared ones (`processTexts`). The reader answers the
+ * steps frozen under a digest, in the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names
+ * their keys have now (`asNamed`); a folder that is not there throws, naming the path.
  * @param capBytes The most bytes of their own the reader holds of steps files.
  */
 export const frozenStepsMemo = (capBytes: number) => {

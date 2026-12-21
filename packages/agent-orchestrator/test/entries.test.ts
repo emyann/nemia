@@ -1139,6 +1139,7 @@ const PINNED: Record<string, string[]> = {
     'readFactoryAt',
     'readFactoryServers',
     'readStatus',
+    'reconciledOnceAt',
     'recordRevision',
     'removeFactoryAt',
     'rewriteFactoryAt',

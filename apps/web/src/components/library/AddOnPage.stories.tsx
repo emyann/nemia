@@ -84,7 +84,7 @@ export const AddToFactory: Story = {
     await waitFor(() => expect(sheet.querySelector('[data-plan-section="addons"]')).toHaveTextContent('Attach inspect'));
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }], plan: 'sha256-fixture' }));
-    await waitFor(() => expect(document.body.querySelector('[data-add-on-sheet]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
   },
 };
 
@@ -101,6 +101,7 @@ export const RemoveFromFactory: Story = {
     await waitFor(() => expect(sheet.querySelector('[data-plan-section="addons"]')).toHaveTextContent('Detach inspect 1.2.0'));
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ detach: ['inspect'], plan: 'sha256-fixture' }));
+    await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
   },
 };
 

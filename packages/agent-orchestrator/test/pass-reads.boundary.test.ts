@@ -318,8 +318,8 @@ row(GIT, 'a pass spends no git process more for more runs waiting on runs of the
   assert.equal(after.kinds.place.spawned, before.kinds.place.spawned, 'over one listing of branches per repository');
   assert.equal(
     after.records - before.records,
-    2 * added + 1,
-    'each run added is read once to be advanced and once to record its status, which reads the run it waits on; the one they newly wait on is read once to advance them: reads grow with the runs, never with the git processes',
+    added + 2,
+    'each run added is read once to be advanced; the one they newly wait on is read once to advance them and once for the batch that records their status, which shares one read of it: reads grow with the runs, never with the git processes',
   );
 });
 
@@ -721,20 +721,27 @@ const releasedOver = async (b: ReturnType<typeof board>, rest: AtRest, id: strin
   return { released, viewed: b.viewed.get(task) ?? 0 };
 };
 
-row(KEPT, "a finished parent's task is viewed once across the reads of passes, and again once its stamp moves", async () => {
+row(KEPT, "a queued run's passes read a finished parent's task once, and again once the parent's stamp moves", async () => {
   const { b } = await theStore();
-  const { parent, task } = await waitedOnFailed(b);
-  const rest = freshAtRest(new Map());
-  const first = await releasedOver(b, rest, parent.id, task);
-  assert.ok(first.viewed > 0, "the first pass views the parent's task");
-  assert.equal(first.released, false, 'a failed parent releases none');
-  assert.deepEqual(
-    await releasedOver(b, rest, parent.id, task),
-    { released: false, viewed: 0 },
-    'the next pass views it no more, its stamp holding',
-  );
+  const repo = aRepo();
+  const parent = await settledOne(b, repo, 'succeeded');
+  const going = await runPlaced(startRun({ brief: 'still going', repo, workflowDir: oneStep }));
+  await runWith(b.e, advanceRun(runRecord(ROOT, going.id)));
+  b.tasks.get(`${going.id}-implement`)!.phase = 'running';
+  await runPlaced(startRun({ brief: 'after both', repo, workflowDir: oneStep, after: [parent.id, going.id] }));
+  const task = `${parent.id}-implement`;
+  const ws = freshWorkingSet();
+  const seen = async () => {
+    b.reads.clear();
+    await runQuiet(b.e, tickRun({ workingSet: ws }));
+    return b.reads.get(task) ?? 0;
+  };
+  assert.ok((await seen()) > 0, "the first pass reads the parent's task");
+  await seen();
+  assert.ok(!ws.runs.has(parent.id), 'the parent has left the working set, as a finished run does');
+  assert.deepEqual([await seen(), await seen()], [0, 0], 'two passes over the queued run read it no more, its stamp holding');
   plantMarker(ROOT, parent.id, 'pruned', pruned());
-  assert.ok((await releasedOver(b, rest, parent.id, task)).viewed > 0, 'its stamp moved: the next pass views it again');
+  assert.ok((await seen()) > 0, 'its stamp moved: the next pass reads it again');
 });
 
 row(KEPT, 'a parent whose run is still going is read on every pass, and never kept', async () => {

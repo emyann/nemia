@@ -4,6 +4,7 @@
  * (`runtime-client.ts`), the runs through the Run door, and a workflow folder off disk, and writes nothing.
  */
 import fs from 'node:fs';
+import { keptAmong, type Parents } from '../views/views.verb.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { hasStarted } from '../wait/wait.ts';
 import path from 'node:path';
@@ -97,13 +98,21 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
  * runs that read that task (`unreadableOf`), never the others. A run's tasks are every try's and every check's (`runTasks`).
  *
  * A request reads the journals of the runs it judges and of their parents, once, and no other: never every journal in the store
- * (`everyView`), and never a run waited on a `view` a task, its journal once more.
+ * (`everyView`), and never a run waited on a `view` a task, its journal once more. A run waited on that `parented` keeps at rest
+ * with its stamp unmoved is not listed: it is read from the daemon's memory (`keptParent`), and its tasks are in no view.
  */
-export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], given?: () => readonly Run[]) {
+export const viewsFor = Effect.fn('viewsFor')(function* (
+  e: Engine,
+  runs: readonly Run[],
+  given?: () => readonly Run[],
+  parented?: Parents,
+) {
   const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))]));
   const store = parents.size ? (given ? given() : yield* (yield* RunDoor).runs.list()) : [];
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
-  const listed = yield* asked('list', e.list(read.flatMap(runTasks)));
+  const judged = new Set(runs.map((run) => run.id));
+  const kept = yield* keptAmong(parented, parents);
+  const listed = yield* asked('list', e.list(read.filter((run) => !kept.has(run.id) || judged.has(run.id)).flatMap(runTasks)));
   const views: Views = new Map(listed.views.map((view) => [view.id, view]));
   const tasksOf = new Map(read.map((run) => [run.id, runTasks(run)] as const)) satisfies ReadonlyMap<string, readonly string[]>;
   return {

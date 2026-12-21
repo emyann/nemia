@@ -15,6 +15,7 @@ import type { RunSlot } from '../cap/cap.ts';
 import { passRead, type PassRead } from '../cap/cap.verb.ts';
 import { passRevisions } from '../revisions/pin.verb.ts';
 import { StoreConfig } from '../config/config.store.ts';
+import { passParents } from '../views/views.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
@@ -166,6 +167,7 @@ const informedBy = Effect.fnUntraced(function* (
       const own = reads.get(run.id);
       return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => listing, programs);
     },
+    passParents(ws.rest, verify),
   );
   const judged = new Map<string, Judged>();
   for (const run of runs) {
@@ -202,7 +204,10 @@ const judgedAlone = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, runs
     if (one === undefined) rest.push(run);
     else judged.set(run.id, one);
   }
-  if (rest.length > 0) for (const [id, one] of (yield* judgementsOf(e, home, rest, git, () => listing)).runs) judged.set(id, one);
+  if (rest.length > 0)
+    for (const [id, one] of (yield* judgementsOf(e, home, rest, git, () => listing, passParents(ws.rest, (yield* StoreConfig).verifyRest)))
+      .runs)
+      judged.set(id, one);
   return judged;
 });
 

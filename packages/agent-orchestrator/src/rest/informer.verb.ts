@@ -41,6 +41,7 @@ import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
 import { followedFeed } from './rest.verb.ts';
+import type { Parents } from '../views/views.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
 import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
 
@@ -364,6 +365,7 @@ type JudgedBy = {
   readonly store?: (() => readonly Run[]) | undefined;
   readonly made?: ((run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>) | undefined;
   readonly verify: boolean;
+  readonly parents?: Parents | undefined;
 };
 
 /**
@@ -384,7 +386,7 @@ const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs:
   }
   const listed: Judgements =
     afresh.length || by.made === undefined
-      ? yield* judgementsOf(e, home, afresh, by.git, by.store)
+      ? yield* judgementsOf(e, home, afresh, by.git, by.store, by.parents)
       : { runs: new Map(), views: new Map(), unreadable: new Map() };
   for (const [id, made] of own) {
     const fresh = listed.runs.get(id);
@@ -409,6 +411,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
   git: BranchReader,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
+  parents?: Parents,
 ) {
   const out = new Map<string, JudgedOrWhy>();
   const toJudge: Run[] = [];
@@ -420,7 +423,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
     }
     if (!kept || read.verify) toJudge.push(run);
   }
-  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify });
+  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify, parents });
   for (const run of toJudge) {
     const one = fresh.runs.get(run.id);
     if (one === undefined) continue;

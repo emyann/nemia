@@ -814,6 +814,26 @@ export const keptParent = Effect.fn('keptParent')(function* (id: string, parents
 });
 
 /**
+ * Which of the runs `ids` the daemon holds a read of at rest whose stamp has not moved, so a listing of their tasks is not needed to read
+ * them: none where nothing is kept across passes or the read is verified (`WF_VERIFY_REST`).
+ * @param parents What the pass reads, and what the daemon kept across passes.
+ * @param ids The runs waited on.
+ */
+export const keptAmong = Effect.fnUntraced(function* (parents: Parents | undefined, ids: Iterable<string>) {
+  const kept = new Set<string>();
+  const rest = parents?.rest;
+  if (rest === undefined || parents?.verify === true) return kept;
+  const door = (yield* RunDoor).runs;
+  for (const id of ids) {
+    const entry = rest.parents.get(id);
+    if (entry === undefined) continue;
+    const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
+    if (rid !== undefined && (yield* door.stamp(rid)) === entry.stamp) kept.add(id);
+  }
+  return kept;
+});
+
+/**
  * The runs a pass reads as runs others wait on, each read once for the pass (`parentRead`) and kept by id: what the pass's `admit`,
  * `liftHold` and the cap's needs (`needOf`) all read through. Made by the pass and dropped with it, so a parent the pass succeeds is
  * read succeeded on the next — but for the daemon's, which holds a read of a run at rest across passes in `rest` (`AtRest`).

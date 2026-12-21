@@ -16,7 +16,7 @@ import { listReading } from '../list/list.verb.ts';
 import { type BranchReader, branchStandings, mergedOf } from '../branches/branches.store.ts';
 import { askedOf, branchesAsked, resultSteps } from '../branches/index.ts';
 import { type BranchStanding, sendBackTo, type Spend, type SpendOf, spendKnown, spentWord } from '../status/status.ts';
-import { closeoutOf, deniedOf, unreadOf } from '../views/views.verb.ts';
+import { closeoutOf, deniedOf, unreadOf, type Parents } from '../views/views.verb.ts';
 import { wordOfView } from '../views/views-words.ts';
 import { holdAdvice, holdNeedsYou, holdWord, type ParentRun, type Wait, waitAdvice, waitWord } from '../wait/wait.ts';
 import { type ToDecide, toDecideWords } from '../ending/ending.ts';
@@ -569,6 +569,8 @@ export type JudgeHow = {
   git: BranchReader;
   standings?: (status: RunStatus, steps: readonly StepSpec[]) => readonly BranchStanding[];
   parent?: (id: string) => ParentRun;
+  /** The runs the pass reads as runs others wait on (`Parents`), which the daemon keeps across passes; left out, read afresh. */
+  parents?: Parents;
   /** The settings the checkout's claim reads the cap on runs in flight from (`ListReadingHow`'s `config`); left out, the program's. */
   config?: Settings;
   /** The store's runs as the caller listed them, the checkout's claims read among them (`ListReadingHow`'s `store`); left out, listed. */
@@ -607,7 +609,7 @@ export const judge = Effect.fn('judge')(function* (
   names: readonly string[],
   held: readonly StepSpec[] | null,
   views: Views,
-  { reader, git, standings = () => [], parent, config, store, writerOf }: JudgeHow,
+  { reader, git, standings = () => [], parent, parents, config, store, writerOf }: JudgeHow,
 ) {
   const steps = judgedSteps(run, held);
   const shown = [...steps, ...names.filter((name) => !steps.some((s) => s.name === name)).map(bare)];
@@ -620,6 +622,7 @@ export const judge = Effect.fn('judge')(function* (
     merged: mergedThrough(run, steps, git),
     ...(config ? { config } : {}),
     ...(parent ? { parent } : {}),
+    ...(parents ? { parents } : {}),
     ...(store ? { store } : {}),
     writerOf,
   });

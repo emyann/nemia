@@ -29,7 +29,7 @@ import {
   workflowsOf,
 } from './reads.verb.ts';
 import { type GitAsked, judge, standingsOf } from './judged.verb.ts';
-import { unjudgedWord } from '../views/views.verb.ts';
+import { unjudgedWord, type Parents } from '../views/views.verb.ts';
 
 /**
  * What stands in place of a task's brief in the views a run is judged on. Every reader of a judgement tells only whether a task was filed
@@ -111,6 +111,7 @@ const judgedOne = Effect.fnUntraced(function* (
   git: BranchReader,
   programs: ProgramsHeld,
   store?: () => readonly Run[],
+  parents?: Parents,
 ) {
   const folder = run.stepsFiles === undefined ? (yield* workflowsOf(run, home)).steps : null;
   const held = yield* stepsJudged(run, folder);
@@ -128,6 +129,7 @@ const judgedOne = Effect.fnUntraced(function* (
       standings: (status, steps) => standingsOf(run, steps, status, git, asked),
       writerOf,
       ...(store ? { store } : {}),
+      ...(parents ? { parents } : {}),
     }),
   );
   return 'judged' in one
@@ -148,12 +150,13 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
   runs: readonly Run[],
   git: BranchReader,
   store?: () => readonly Run[],
+  parents?: Parents,
 ) {
-  const listed = yield* viewsFor(e, runs, store);
+  const listed = yield* viewsFor(e, runs, store, parents);
   const out = new Map<string, JudgedOrWhy>();
   const programs: ProgramsHeld = {};
   for (const run of runs) {
-    out.set(run.id, yield* judgedOne(e, home, run, listed, git, programs, store));
+    out.set(run.id, yield* judgedOne(e, home, run, listed, git, programs, store, parents));
     yield* Effect.yieldNow;
   }
   return { runs: out, views: listed.views, unreadable: listed.unreadable } satisfies Judgements;

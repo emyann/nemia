@@ -8,7 +8,7 @@ import type { WaitingRun } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';
 import { nowMark } from '@/lib/stepMark';
 import { NOW_WORDS } from '@/lib/words';
-import { READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
 import { CutPress } from './CutButton';
@@ -270,6 +270,34 @@ export const ActionRowLongNarrow: Story = actionRow('72wy', 'Answer', 360);
 
 /** A build's long graph, its Answer under it at the right, in a wide column. */
 export const ActionRowLongWide: Story = actionRow('72wy', 'Answer', 720);
+
+/**
+ * A row whose step's check waits for memory, in a column `width` across: it reads queued, with the api's figures, at rest, never
+ * `checking` and never violet, since nothing of it is at work.
+ * @param width How wide its column is, in pixels.
+ */
+const queuedRow = (width: number) =>
+  ({
+    render: () => (
+      <div data-queued-row style={{ ...BOARD, width }}>
+        <InTable run={listed(CHECK_QUEUED)} />
+      </div>
+    ),
+    play: async ({ canvasElement }) => {
+      const row = canvasElement.querySelector<HTMLElement>(`tr[data-run="${CHECK_QUEUED.metadata.name}"]`)!;
+      const words = row.querySelector('[data-now-words]');
+      for (const fact of ['queued', 'memory', '4Gi', '248Mi', '2Gi']) await expect(words).toHaveTextContent(fact);
+      await expect(words?.textContent ?? '', 'nothing of it is at work').not.toContain('checking');
+      await expect(row.querySelector('[data-now]')?.getAttribute('data-now'), 'drawn at rest, not alive').toBe('rest');
+      await expect(row.scrollWidth <= row.clientWidth + 1, 'the row does not scroll sideways').toBe(true);
+    },
+  }) satisfies Story;
+
+/** A row whose check waits for memory, in a narrow column. */
+export const QueuedRowNarrow: Story = queuedRow(360);
+
+/** A row whose check waits for memory, in a wide column. */
+export const QueuedRowWide: Story = queuedRow(1100);
 
 /** The held run of the targets, as another run held as `holding` says, its id ending in `four`. */
 const heldAs = (four: string, holding: Partial<NonNullable<RunObject['status']['holding']>>) => {

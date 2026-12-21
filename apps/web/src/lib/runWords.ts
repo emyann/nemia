@@ -12,6 +12,7 @@ import { actorWords, type CheckUnblock, type WaitOn } from 'objects';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
+import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';
 import type { CheckCause } from '../../contracts/failed-check.contract.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
@@ -45,6 +46,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
   'failed-check': 'check',
   waiting: null,
   'waiting-for-slot': null,
+  queued: null,
   held: null,
   cancelled: null,
   skipped: null,
@@ -55,7 +57,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
 type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
-  Partial<Pick<RunView['steps'][number], 'check'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'queuedFor'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -221,12 +223,15 @@ function heldWords(holding: RunView['holding']) {
 }
 
 /**
- * The words of a step that waits on no person, by where it stands: being checked, a run (`runWaitWords`), a run slot, a
- * hold and the run it waits until (the first not released), a failure's or a rest's rail word, and none at work or still to come.
+ * The words of a step that waits on no person, by where it stands: being checked, queued for room with why (`queuedWords`), a run
+ * (`runWaitWords`), a run slot, a hold and the run it waits until (the first not released), a failure's or a rest's rail word, and none
+ * at work or still to come.
  */
-function waitWords(row: NowRow, stands: NowStands, state: StepState, on: WaitOn | null) {
+function waitWords(row: NowRow, stands: NowStands, state: StepState, step: CodedStep) {
   const held = row.holding != null;
+  const on = step.on;
   if (stands === 'atWork') return state === 'checking' ? [PERSON.checking.rail] : [];
+  if (state === 'queued' && step.queuedFor) return [PERSON.queued.rail, queuedWords(step.queuedFor)];
   if (stands === 'held') return heldWords(row.holding);
   if (stands === 'waitsOnARun') return runWaitWords(row);
   if (stands === 'waitsForASlot') return [NOW_WORDS.slot];
@@ -290,7 +295,7 @@ export function nowOf(row: NowRow) {
     step: drawn.name,
     tone: chipTone({ stands, yours }),
     budget: step.budget ? { spent: step.spent?.usd ?? 0, cap: step.budget.usd, capSaid: step.budget.said, over: step.budget.over } : null,
-    words: asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, drawn.on),
+    words: asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, step),
     cause: wait?.failed ? { word: wait.failed.word, said: `${wait.failed.check}: ${wait.failed.whole}` } : null,
   };
 }
@@ -327,7 +332,9 @@ export function agoWords(at: Date, now: Date) {
  * @param held Whether a person holds the run.
  */
 export const railStates = (
-  steps: ReadonlyArray<Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'>>,
+  steps: ReadonlyArray<
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> & Partial<Pick<RunView['steps'][number], 'queuedFor'>>
+  >,
   cancelled: boolean,
   held: boolean,
 ) => steps.map((step) => ({ name: step.name, state: stepState(step, cancelled, held), on: step.on }));
@@ -340,7 +347,9 @@ export const railStates = (
  * @param held Whether a person holds the run.
  */
 export const railSaid = (
-  steps: ReadonlyArray<Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'>>,
+  steps: ReadonlyArray<
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> & Partial<Pick<RunView['steps'][number], 'queuedFor'>>
+  >,
   cancelled: boolean,
   held: boolean,
 ) =>

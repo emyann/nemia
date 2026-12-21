@@ -5,7 +5,7 @@
  * by its kind and the facts it names. The terminal's numbering is in `numbered.test.ts`; a run's questions asked and answered at the
  * terminal are told in `test/retry.test.ts` and `test/closeouts.test.ts`.
  */
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { closeoutSchemaOf, looseAt, parseCloseout } from '../closeout/closeout.ts';
 import {
@@ -13,6 +13,7 @@ import {
   answerText,
   approvedAnswerText,
   askedQuestions,
+  closeoutRefusals,
   expandShapes,
   QUESTIONS_SCHEMA,
   questionFields,
@@ -154,6 +155,41 @@ describe('expandShapes and questionFields: the `x-shape` marker of a step’s `o
     const step = stepWith({ open: { type: 'array', items: { type: 'string' } }, asks: { 'x-shape': 'questions' } });
     assert.deepEqual(questionFields(step), ['asks']);
     assert.deepEqual(questionFields(undefined), []);
+  });
+});
+
+describe('closeoutRefusals: the fields it reads as shapes', () => {
+  test('a second standing over the same step writes out no schema', () => {
+    const step = stepWith({
+      open: { 'x-shape': 'questions' },
+      budgets: { 'x-shape': 'budgets' },
+      parts: { 'x-shape': 'parts' },
+      changes: { 'x-shape': 'changes' },
+      goal: { type: 'string' },
+    });
+    const said = parseCloseout({
+      outcome: 'done',
+      summary: 's',
+      artifacts: [],
+      needs: null,
+      open: [],
+      budgets: [],
+      parts: [],
+      changes: [],
+      goal: 'g',
+    });
+    assert.ok(!('error' in said), 'the closeout is read');
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const written = () => stringify.mock.calls.filter(([, replacer]) => typeof replacer === 'function').length;
+    try {
+      closeoutRefusals(step, said, [step]);
+      assert.ok(written() >= 4, 'the first standing writes out each shaped field’s schema');
+      stringify.mockClear();
+      closeoutRefusals(step, said, [step]);
+      assert.equal(written(), 0);
+    } finally {
+      stringify.mockRestore();
+    }
   });
 });
 

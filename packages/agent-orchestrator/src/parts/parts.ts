@@ -8,7 +8,7 @@
  */
 import type { PartsRefusal } from '../../contracts/parts.contract.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
+import { fieldsMatchingOnce, fieldsOf, itemsOf, knownSchemas } from '../shape/index.ts';
 import type { StepSpec } from '../step/step.ts';
 
 /** A part: a name the others find it by, a title and a brief for its run, and the names of the earlier parts it needs. */
@@ -47,10 +47,7 @@ const PART_KEYS = ['after', 'brief', 'name', 'title'];
  * The fields a step's `output:` declares whose schema is `PARTS_SCHEMA`, in the schema's order: none for a step without `output:`.
  * @param step The step whose `output:` is read, or undefined where there is none, which declares no field.
  */
-export const partFields = (step: StepSpec | undefined) =>
-  Object.entries(step?.output?.schema.properties ?? {})
-    .filter(([, schema]) => sameSchema(schema, PARTS_SCHEMAS))
-    .map(([name]) => name);
+export const partFields = fieldsMatchingOnce(PARTS_SCHEMAS);
 
 /** One part read, or why it is not one. */
 function onePart(value: unknown, at: string) {

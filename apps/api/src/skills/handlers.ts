@@ -17,6 +17,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import {
   BUILTIN_SKILLS,
+  BUILTIN_WORKFLOW_SKILLS,
   builtinCopies,
   definitionJudged,
   definitionRevisionNow,
@@ -304,10 +305,18 @@ async function libraryObjectsOf(s: Served, served: ReturnType<typeof servedOf<Ro
 /** The name the Skill door is asked for a skill by, a branded string the package makes of a folder's name. */
 type SkillNamed = Parameters<SkillDoorShape['skills']['there']>[0];
 
+/**
+ * The folder of Nemia's builtin skills that holds `name`: its own (`BUILTIN_SKILLS`), else the skills of its builtin workflows
+ * (`BUILTIN_WORKFLOW_SKILLS`); its own where neither does, which a read then refuses as it refuses a name Nemia builds in none of.
+ */
+const builtinFolderOf = (name: string) =>
+  [BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS].find((folder) => skillFoldersIn(folder).includes(name)) ?? BUILTIN_SKILLS;
+
 /** The digest of Nemia's builtin skill `name` now, read through the Skill door, or undefined where Nemia builds in none. */
 const builtinVersion = async (s: Served, name: string) => {
-  if (!skillFoldersIn(BUILTIN_SKILLS).includes(name)) return undefined;
-  const there = await s.inRequest(Effect.flatMap(SkillDoor, (door) => door.skills.there(name as SkillNamed, BUILTIN_SKILLS)));
+  const folder = builtinFolderOf(name);
+  if (!skillFoldersIn(folder).includes(name)) return undefined;
+  const there = await s.inRequest(Effect.flatMap(SkillDoor, (door) => door.skills.there(name as SkillNamed, folder)));
   return there.kind === 'held' ? there.version : undefined;
 };
 
@@ -321,7 +330,7 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
 /** The builtin skill `name` copied to the person's, its digest at the copy recorded in the lock so a later change of it is flagged. */
 async function copied(s: Served, name: string) {
   const version = await builtinVersion(s, name);
-  await s.inRequest(SKILLS_WRITE.handler({ from: 'user', copy: name, builtin: BUILTIN_SKILLS }));
+  await s.inRequest(SKILLS_WRITE.handler({ from: 'user', copy: name, builtin: builtinFolderOf(name) }));
   if (version !== undefined) recordBuiltinCopy(s.home, name, version);
 }
 
@@ -469,7 +478,7 @@ async function builtinChangedOf(s: Served, name: string, copying: boolean) {
 async function builtinReplaced(s: Served, name: string, read: string, dryRun: boolean) {
   await s.inRequest(definitionJudged('Skill', undefined, name, read, 'write'));
   if (dryRun) {
-    await s.inRequest(SKILLS_WRITE.handler({ from: 'user', copy: name, builtin: BUILTIN_SKILLS, dryRun }));
+    await s.inRequest(SKILLS_WRITE.handler({ from: 'user', copy: name, builtin: builtinFolderOf(name), dryRun }));
     return read;
   }
   await copied(s, name);
@@ -509,9 +518,9 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite, dry
   const builtin = there === 'builtin';
   const version = builtin ? await builtinReplaced(s, name, read, dryRun) : read;
   const change = 'spec' in payload ? draftOf(payload.spec, name, route) : { name, preload: payload.preload };
-  const wrote = await written(s, change, { version, name, dryRun, ...(builtin && dryRun && { base: BUILTIN_SKILLS }) });
+  const wrote = await written(s, change, { version, name, dryRun, ...(builtin && dryRun && { base: builtinFolderOf(name) }) });
   if (!dryRun) return libraryAt(s, name, 'user');
-  const held = path.join(builtin ? BUILTIN_SKILLS : librarySkills(s.home), name);
+  const held = path.join(builtin ? builtinFolderOf(name) : librarySkills(s.home), name);
   return libraryPreviewed(s, name, wrote, held, 'files' in change ? change.files : undefined, builtin);
 }
 

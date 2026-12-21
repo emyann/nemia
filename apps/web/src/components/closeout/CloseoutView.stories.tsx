@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CloseoutViewSpec } from '@/lib/closeoutView';
-import { CHANGE_VIEW, SPEC_VIEW, STRAY_VIEW, changeRun, specRun } from '../../../.storybook/fixtures/closeoutViews';
+import { CATALOG_VIEW, CHANGE_VIEW, SPEC_VIEW, STRAY_VIEW, changeRun, specRun } from '../../../.storybook/fixtures/closeoutViews';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutView } from './CloseoutView';
 
@@ -34,7 +34,8 @@ export const Spec: Story = {
     await expect(view).toHaveAttribute('data-closeout-view', 'own');
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'You decide' })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-sticker]')?.textContent).toBe('Files12');
+    await expect(canvasElement.querySelector('[data-stat-tile="files"]')?.textContent).toBe('Files12');
+    await expect(canvasElement.querySelector('[data-split-bar]')).toBeVisible();
     await expect(canvasElement.querySelector('[data-table]'), 'the changes are closed').toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Changes 12' }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-table] tbody tr').length).toBe(12));
@@ -49,6 +50,17 @@ export const Change: Story = {
     const links = within(canvasElement).getAllByRole('link');
     await expect(links.length).toBe(1);
     await expect(links[0]).toHaveAttribute('href', 'https://example.test/pr/1658');
+    await expect(canvasElement.querySelector('[data-diff-count]')?.textContent).toBe('+412 −96');
+    await expect(canvasElement.querySelector('[data-band="view"]')).toBeVisible();
+  },
+};
+
+/** The catalog, drawn: every part a view may name under its name, each by the board's own component for it. */
+export const Catalog: Story = {
+  args: { view: CATALOG_VIEW },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-view-section^="part:"], [data-view-section]').length).toBeGreaterThan(17);
+    await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
   },
 };
 
@@ -57,7 +69,7 @@ export const Default: Story = {
   args: { view: null },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-closeout-view]')).toHaveAttribute('data-closeout-view', 'default');
-    await expect(canvasElement.querySelectorAll('[data-view-section]').length).toBe(9);
+    await expect(canvasElement.querySelectorAll('[data-view-section]').length).toBe(11);
   },
 };
 

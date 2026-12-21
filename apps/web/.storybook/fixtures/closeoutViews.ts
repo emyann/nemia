@@ -52,6 +52,23 @@ const SPEC = {
       change('packages/templates/released.json', 'its record'),
     ],
     tests: ['A decline of an item the gate does not list is refused `Invalid`.', 'Declining every item still approves the step.'],
+    estimate: {
+      head: 'Where the $68 goes',
+      rows: [
+        { what: 'implement', amount: 52, said: '$52', none: false },
+        { what: 'review', amount: 14, said: '$14', none: false },
+        { what: 'land', amount: 2, said: '$2', none: false },
+      ],
+      foot: 'From the last five build runs.',
+    },
+    spread: [
+      { name: 'orchestrator', value: 3, figure: '3', note: 'orchestrator' },
+      { name: 'board', value: 3, figure: '3', note: 'board' },
+      { name: 'objects', value: 2, figure: '2', note: 'objects' },
+      { name: 'templates', value: 2, figure: '2', note: 'templates' },
+      { name: 'api', value: 1, figure: '1', note: 'api' },
+      { name: 'client', value: 1, figure: '1', note: 'client' },
+    ],
     handsOver: 'spec',
   },
   schema: {
@@ -63,6 +80,8 @@ const SPEC = {
     constraints: { type: 'array', items: { type: 'string' } },
     changes: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, why: { type: 'string' } } } },
     tests: { type: 'array', items: { type: 'string' } },
+    estimate: { type: 'object' },
+    spread: { type: 'array', items: { type: 'object' } },
     handsOver: { type: 'string', enum: ['spec', 'cut'] },
   },
   shapes: { handsOver: 'words', open: 'questions' },
@@ -72,21 +91,25 @@ const SPEC = {
 /** How many items the list at `path` holds, as a view computes it. */
 const count = (path: string) => ({ $computed: 'count', args: { of: { $state: path } } });
 
-/** A list of the output behind a title and its count, closed until a person opens it. */
-const closed = (title: string, field: string) => ({
-  [`more:${field}`]: { type: 'Disclosure', props: { title, count: count(`/output/${field}`) }, children: [`field:${field}`] },
-  [`field:${field}`]: { type: 'Field', props: { name: field }, children: [] },
+/** A list of the output behind a title and its count, closed until a person opens it, drawn by the part `type` from its `prop`. */
+const closed = (title: string, field: string, type: 'List' | 'Table', prop: 'items' | 'rows') => ({
+  [`more:${field}`]: { type: 'Disclosure', props: { title, count: count(`/output/${field}`) }, children: [`all:${field}`] },
+  [`all:${field}`]: { type, props: { [prop]: { $state: `/output/${field}` } }, children: [] },
 });
 
-/** A field of the output under a title. */
+/** A field of the output under a title, by its own widget. */
 const titled = (title: string, field: string) => ({
   [`section:${field}`]: { type: 'Section', props: { title }, children: [`field:${field}`] },
   [`field:${field}`]: { type: 'Field', props: { name: field }, children: [] },
 });
 
+/** A figure under its label, on plain ink, with no breakdown. */
+const stat = (label: string, value: unknown) => ({ type: 'Stat', props: { label, value, hue: null, breakdown: null }, children: [] });
+
 /**
- * The view the design step's author wrote: what was done and what is asked first, what departs from the ask, the open question and the
- * risks, the spec's sizes as figures, and the material the next step works from closed behind its counts.
+ * The view the design step's author wrote: what was done and what is asked first, what departs from the ask in a frame of its own, the
+ * open question and the risks, the spec's sizes as figures with the estimate's breakdown and where the files land, and the material the
+ * next step works from closed behind its counts.
  */
 export const SPEC_VIEW: CloseoutViewSpec = {
   root: 'root',
@@ -94,22 +117,30 @@ export const SPEC_VIEW: CloseoutViewSpec = {
     root: {
       type: 'Stack',
       props: { gap: 'large' },
-      children: ['did', 'section:decide', 'section:departs', 'section:open', 'section:risks', 'sizes', 'more'],
+      children: ['did', 'section:decide', 'departs', 'section:open', 'section:risks', 'section:sizes', 'more'],
     },
     did: { type: 'Prose', props: { text: { $state: '/output/did' } }, children: [] },
     'section:decide': { type: 'Section', props: { title: 'You decide' }, children: ['decide'] },
     decide: { type: 'Prose', props: { text: { $state: '/output/decide' } }, children: [] },
+    departs: { type: 'Frame', props: { hue: 'yours' }, children: ['section:departs'] },
     ...titled('Departs from the ask', 'departs'),
     ...titled('Open', 'open'),
     ...titled('Risks', 'risks'),
-    sizes: { type: 'Row', props: {}, children: ['size:changes', 'size:tests', 'size:constraints'] },
-    'size:changes': { type: 'Stat', props: { label: 'Files', value: count('/output/changes') }, children: [] },
-    'size:tests': { type: 'Stat', props: { label: 'Tests', value: count('/output/tests') }, children: [] },
-    'size:constraints': { type: 'Stat', props: { label: 'Constraints', value: count('/output/constraints') }, children: [] },
+    'section:sizes': { type: 'Section', props: { title: 'Size' }, children: ['sizes', 'spread'] },
+    sizes: { type: 'Row', props: {}, children: ['size:estimate', 'size:changes', 'size:tests', 'size:constraints'] },
+    'size:estimate': {
+      type: 'Stat',
+      props: { label: 'Estimate', value: '$68', hue: 'yours', breakdown: { $state: '/output/estimate' } },
+      children: [],
+    },
+    'size:changes': stat('Files', count('/output/changes')),
+    'size:tests': stat('Tests', count('/output/tests')),
+    'size:constraints': stat('Constraints', count('/output/constraints')),
+    spread: { type: 'SplitBar', props: { label: 'Files by package', parts: { $state: '/output/spread' } }, children: [] },
     more: { type: 'Stack', props: { gap: 'small' }, children: ['more:constraints', 'more:changes', 'more:tests'] },
-    ...closed('Constraints', 'constraints'),
-    ...closed('Changes', 'changes'),
-    ...closed('Tests', 'tests'),
+    ...closed('Constraints', 'constraints', 'List', 'items'),
+    ...closed('Changes', 'changes', 'Table', 'rows'),
+    ...closed('Tests', 'tests', 'List', 'items'),
   },
 };
 
@@ -119,23 +150,88 @@ const CHANGE = {
     did: 'Built the choice for each item at a gate as the spec says it, in twelve files.',
     departs: ['`--decline` also takes a comma-joined list, which the spec did not ask.'],
     checks: 'ci passed at the head.',
+    added: 412,
+    removed: 96,
+    commit: '2a8463a30c1f9d4e7b05a6c3d8e2f1a9b4c7d6e5',
   },
-  schema: { did: { type: 'string' }, departs: { type: 'array', items: { type: 'string' } }, checks: { type: 'string' } },
+  schema: {
+    did: { type: 'string' },
+    departs: { type: 'array', items: { type: 'string' } },
+    checks: { type: 'string' },
+    added: { type: 'number' },
+    removed: { type: 'number' },
+    commit: { type: 'string' },
+  },
   shapes: {},
   questions: [],
   values: [{ name: 'pr', value: 'https://example.test/pr/1658', link: 'https://example.test/pr/1658' }],
   thing: 'change',
 };
 
-/** The view the implement step's author wrote: what was built, what departs from the spec, the checks, and the pull request once. */
+/**
+ * The view the implement step's author wrote: what was built, the checks as a notice, what departs from the spec, the lines it changed
+ * beside its commit, and the pull request once.
+ */
 export const CHANGE_VIEW: CloseoutViewSpec = {
   root: 'root',
   elements: {
-    root: { type: 'Stack', props: { gap: 'large' }, children: ['did', 'section:departs', 'section:checks', 'pr'] },
+    root: { type: 'Stack', props: { gap: 'large' }, children: ['did', 'checks', 'section:departs', 'section:change', 'pr'] },
     did: { type: 'Prose', props: { text: { $state: '/output/did' } }, children: [] },
+    checks: { type: 'Notice', props: { title: 'Checks', text: { $state: '/output/checks' }, tone: 'note' }, children: [] },
     ...titled('Departs from the spec', 'departs'),
-    ...titled('Checks', 'checks'),
+    'section:change': { type: 'Section', props: { title: 'Change' }, children: ['change'] },
+    change: { type: 'Row', props: {}, children: ['lines', 'commit'] },
+    lines: { type: 'DiffCount', props: { added: { $state: '/output/added' }, removed: { $state: '/output/removed' } }, children: [] },
+    commit: { type: 'CopyId', props: { id: { $state: '/output/commit' }, of: 'commit' }, children: [] },
     pr: { type: 'Link', props: { label: 'Pull request', href: { $state: '/values/pr' } }, children: [] },
+  },
+};
+
+/** One part of the catalog under its own name, for the story that shows them all. */
+const shown = (name: string, type: string, props: Record<string, unknown>, children: Record<string, object> = {}) => ({
+  [`part:${name}`]: { type: 'Section', props: { title: name }, children: [`show:${name}`] },
+  [`show:${name}`]: { type, props, children: Object.keys(children) },
+  ...children,
+});
+
+/** A line of text a layout part holds, in the story that shows them all. */
+const line = (text: string) => ({ type: 'Prose', props: { text }, children: [] });
+
+/** Every part the catalog names, each under its name, over the design step's closeout. */
+const PARTS_SHOWN = {
+  ...shown('Stack', 'Stack', { gap: 'small' }, { 'stack:a': line('One.'), 'stack:b': line('Two, under it.') }),
+  ...shown('Row', 'Row', {}, { 'row:a': stat('Files', 12), 'row:b': stat('Tests', 2) }),
+  ...shown('Section', 'Section', { title: 'A title' }, { 'section:a': line('What the section holds.') }),
+  ...shown('Disclosure', 'Disclosure', { title: 'Constraints', count: 4 }, { 'closed:a': line('Drawn once opened.') }),
+  ...shown('Frame', 'Frame', { hue: 'alive' }, { 'frame:a': line('What the frame holds.') }),
+  ...shown('Prose', 'Prose', { text: { $state: '/output/did' } }),
+  ...shown('Stat', 'Stat', { label: 'Estimate', value: '$68', hue: 'yours', breakdown: { $state: '/output/estimate' } }),
+  ...shown('Table', 'Table', { rows: { $state: '/output/changes' } }),
+  ...shown('List', 'List', { items: { $state: '/output/constraints' } }),
+  ...shown('Rows', 'Rows', { value: { rounds: 3, cost: '$80', gate: 'review' } }),
+  ...shown('DiffCount', 'DiffCount', { added: 412, removed: 96 }),
+  ...shown('SplitBar', 'SplitBar', { label: 'Files by package', parts: { $state: '/output/spread' } }),
+  ...shown('CompareBars', 'CompareBars', {
+    label: 'Cost by step',
+    rows: [
+      { name: 'design', now: 9, before: 7, figure: '$9' },
+      { name: 'implement', now: 52, before: 44, figure: '$52' },
+      { name: 'review', now: 14, before: 15, figure: '$14' },
+    ],
+  }),
+  ...shown('Tag', 'Tag', { word: { $state: '/output/handsOver' } }),
+  ...shown('CopyId', 'CopyId', { id: '2a8463a30c1f9d4e7b05a6c3d8e2f1a9b4c7d6e5', of: 'commit' }),
+  ...shown('Notice', 'Notice', { title: 'Checks', text: 'ci passed at the head.', tone: 'note' }),
+  ...shown('Link', 'Link', { label: 'Pull request', href: 'https://example.test/pr/1658' }),
+  ...shown('Field', 'Field', { name: 'open' }),
+};
+
+/** The catalog, drawn: every part a view may name, under its name. */
+export const CATALOG_VIEW: CloseoutViewSpec = {
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: { gap: 'large' }, children: Object.keys(PARTS_SHOWN).filter((key) => key.startsWith('part:')) },
+    ...PARTS_SHOWN,
   },
 };
 

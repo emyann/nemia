@@ -10,98 +10,15 @@ import type { FieldWidget } from '@/lib/fieldWidget';
 import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import { descriptionOf } from '@/lib/outcome';
+import { Dash, List, Rows, Table } from '../../catalog/Table';
 import { Markdown } from '../../markdown/Markdown';
 import { Json } from '../../step/Outcome';
-import { Questions } from '../../gate/Questions';
+import { QuestionsRead } from '../../gate/QuestionsRead';
 import { GateBudgetRows, type GateBudgets } from '../../gate/GateBudgets';
 import { isObject } from 'effect/Predicate';
 
 /** A value as one line of text: a string as it is, anything else as its JSON. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
-
-/** What says nothing was given: a dash, muted. */
-const Dash = () => (
-  <Body size="medium" component="span" colorRole="on-surface-variant" data-dash className="font-mono">
-    —
-  </Body>
-);
-
-/** A cell's value: a string as the markdown it may be, anything else as its JSON. */
-const Cell = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? (
-    <Markdown>{value}</Markdown>
-  ) : (
-    <Body size="small" component="span" className="contents">
-      <code className="font-mono">{textOf(value)}</code>
-    </Body>
-  );
-
-/** A list of scalars, a line each, a string as its markdown. */
-function List({ items }: { items: readonly unknown[] }) {
-  if (items.length === 0) return <Dash />;
-  return (
-    <ul className="list-disc space-y-1 pl-4 marker:text-on-surface-variant">
-      {items.map((item, i) => (
-        <li key={i}>
-          <Cell value={item} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A table of objects: a column for each key any row has, in the order they first come, and a row for each object. */
-function Table({ rows }: { rows: readonly unknown[] }) {
-  const records = rows.filter(isObject);
-  if (records.length === 0) return <Dash />;
-  const keys = [...new Set(records.flatMap((r) => Object.keys(r)))];
-  return (
-    <div className="max-w-full overflow-x-auto">
-      <Body size="small" component="div" className="contents">
-        <table data-table className="w-full border-collapse text-left">
-          <thead>
-            <tr>
-              {keys.map((key) => (
-                <th key={key} scope="col" className="border-b border-outline-variant px-2 py-1 font-mono text-on-surface-variant">
-                  {key}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {records.map((record, i) => (
-              <tr key={i} className="border-b border-outline-variant last:border-b-0">
-                {keys.map((key) => (
-                  <td key={key} data-cell={key} className="min-w-24 px-2 py-1 align-top">
-                    {key in record ? <Cell value={record[key]} /> : <Dash />}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Body>
-    </div>
-  );
-}
-
-/** An object's rows: each key and its value. */
-function Rows({ value }: { value: Record<string, unknown> }) {
-  return (
-    <Body size="small" component="div" className="contents">
-      <dl className="m-0 grid grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {Object.entries(value).map(([key, one]) => (
-          <div key={key} className="contents">
-            <dt className="font-mono text-on-surface-variant">{key}</dt>
-            <dd className="m-0 min-w-0 break-words">
-              <Cell value={one} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Body>
-  );
-}
 
 /** An http(s) address, which opens in a new tab; any other text as it is. */
 function Link({ value }: { value: string }) {
@@ -235,7 +152,7 @@ const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   link: ({ value }) => (typeof value === 'string' ? <Link value={value} /> : null),
   commit: ({ value }) => (typeof value === 'string' ? <CopyId id={value} /> : null),
   questions: ({ name, questions, named }) =>
-    questions && questions.length > 0 ? <Questions field={name} headed={named} questions={questions} /> : null,
+    questions && questions.length > 0 ? <QuestionsRead field={name} headed={named} questions={questions} /> : null,
   parts: ({ value }) => <Parts value={value} />,
   changes: ({ value }) => <Changes value={value} />,
   budgets: ({ name, budgets }) => (budgets ? <GateBudgetRows step={name} budgets={budgets} /> : null),

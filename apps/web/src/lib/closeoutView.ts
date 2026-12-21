@@ -18,48 +18,82 @@ export type ViewNode = ResolvedNode;
 /** The space between a stack's children. */
 const GAPS = ['small', 'medium', 'large'] as const;
 
-/** The parts a view may name, each with the props it takes. Display only: no part takes an event. */
-const VIEW_CATALOG = defineCatalog(schema, {
-  components: {
-    Stack: {
-      props: z.object({ gap: z.enum(GAPS).nullable() }),
-      slots: ['default'],
-      description: 'Its children in a column, one under the other.',
-    },
-    Row: {
-      props: z.object({}),
-      slots: ['default'],
-      description: 'Its children side by side, wrapping.',
-    },
-    Section: {
-      props: z.object({ title: z.string() }),
-      slots: ['default'],
-      description: 'Its children under a title.',
-    },
-    Disclosure: {
-      props: z.object({ title: z.string(), count: z.number().nullable() }),
-      slots: ['default'],
-      description: 'Its children closed behind a title and a count.',
-    },
-    Prose: {
-      props: z.object({ text: z.string() }),
-      description: 'A text, read as markdown.',
-    },
-    Stat: {
-      props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]) }),
-      description: 'A figure under its label.',
-    },
-    Link: {
-      props: z.object({ label: z.string(), href: z.string() }),
-      description: 'A link out, opened in a new tab.',
-    },
-    Field: {
-      props: z.object({ name: z.string() }),
-      description: 'A field of the output, by its own widget.',
-    },
+/** A stat's ground: plain ink, or a meaning's hue. */
+const STAT_HUES = ['ink', 'yours', 'alive', 'failure', 'grey', 'sage'] as const;
+
+/** A frame's edge: none, or a meaning's hue. */
+const FRAME_HUES = ['none', 'yours', 'alive', 'failure'] as const;
+
+/** What a copied id is of, which says how it is cut. */
+const ID_KINDS = ['run', 'card', 'file', 'token', 'command', 'commit'] as const;
+
+/** What a notice says: a note at rest, or a thing that went wrong. */
+const TONES = ['note', 'failure'] as const;
+
+/** One line of a stat's breakdown: what it counts, how much, how it is said, and whether it says there is none. */
+const BREAKDOWN_ROW = z.object({ what: z.string(), amount: z.number(), said: z.string(), none: z.boolean() });
+
+/**
+ * The parts a view may name, each with the props it takes and a line saying what it is for. Display only: no part takes an event.
+ * The board's component for each is in its registry (`components/closeout/CloseoutView`), typed by these names, so a part added here
+ * with no component there does not compile.
+ */
+const VIEW_PARTS = {
+  Stack: { props: z.object({ gap: z.enum(GAPS).nullable() }), slots: ['default'], description: 'Its children in a column.' },
+  Row: { props: z.object({}), slots: ['default'], description: 'Its children side by side, wrapping.' },
+  Section: { props: z.object({ title: z.string() }), slots: ['default'], description: 'Its children under a title.' },
+  Disclosure: {
+    props: z.object({ title: z.string(), count: z.number().nullable() }),
+    slots: ['default'],
+    description: 'Its children closed behind a title and a count.',
   },
-  actions: {},
-});
+  Frame: { props: z.object({ hue: z.enum(FRAME_HUES).nullable() }), slots: ['default'], description: 'Its children in a cut frame.' },
+  Prose: { props: z.object({ text: z.string() }), description: 'A text, read as markdown.' },
+  Stat: {
+    props: z.object({
+      label: z.string(),
+      value: z.union([z.string(), z.number()]),
+      hue: z.enum(STAT_HUES).nullable(),
+      breakdown: z.object({ head: z.string(), rows: z.array(BREAKDOWN_ROW), foot: z.string() }).nullable(),
+    }),
+    description: 'A figure under its label.',
+  },
+  Table: { props: z.object({ rows: z.array(z.record(z.string(), z.unknown())) }), description: 'A table of objects.' },
+  List: { props: z.object({ items: z.array(z.unknown()) }), description: 'A list, a line each.' },
+  Rows: { props: z.object({ value: z.record(z.string(), z.unknown()) }), description: 'Each key of an object and its value.' },
+  DiffCount: { props: z.object({ added: z.number(), removed: z.number() }), description: 'Lines added and removed.' },
+  SplitBar: {
+    props: z.object({
+      label: z.string(),
+      parts: z.array(z.object({ name: z.string(), value: z.number(), figure: z.string(), note: z.string() })),
+    }),
+    description: 'One bar split by its parts.',
+  },
+  CompareBars: {
+    props: z.object({
+      label: z.string(),
+      rows: z.array(z.object({ name: z.string(), now: z.number(), before: z.number().nullable(), figure: z.string() })),
+    }),
+    description: 'A bar for each thing compared.',
+  },
+  Tag: { props: z.object({ word: z.string() }), description: 'A word as a tag.' },
+  CopyId: { props: z.object({ id: z.string(), of: z.enum(ID_KINDS).nullable() }), description: 'An id a person copies.' },
+  Notice: {
+    props: z.object({ title: z.string(), text: z.string(), tone: z.enum(TONES).nullable() }),
+    description: 'A note, or a thing that went wrong.',
+  },
+  Link: { props: z.object({ label: z.string(), href: z.string() }), description: 'A link out.' },
+  Field: { props: z.object({ name: z.string() }), description: 'A field of the output, by its own widget.' },
+};
+
+/** The name of a part a view may name. */
+export type ViewPart = keyof typeof VIEW_PARTS;
+
+/** The props the part `K` takes, once the view's paths are read. */
+export type ViewPartProps<K extends ViewPart> = z.infer<(typeof VIEW_PARTS)[K]['props']>;
+
+/** The parts a view may name, as json-render's catalog: what a view is checked against. */
+const VIEW_CATALOG = defineCatalog(schema, { components: VIEW_PARTS, actions: {} });
 
 /** What a view may compute of the closeout: `count`, how many items a list holds. */
 const VIEW_FUNCTIONS = {

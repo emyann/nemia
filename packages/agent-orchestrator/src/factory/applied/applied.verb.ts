@@ -540,6 +540,29 @@ function upgradePass(
     };
     return stamped(status, last, at, factory);
   }
+  const broken = mergeBreaks(composed.entries, ours, now);
+  if (broken.length) {
+    const more = broken.length > 1 ? ` (and ${broken.length - 1} more)` : '';
+    const own = mergeBreaks(now.entries, ours, now).includes(broken[0] ?? '');
+    const why = own
+      ? `the template at ${template.version} leaves a workflow that does not load`
+      : 'merged with your changes, it leaves a workflow that does not load';
+    const status: Status = {
+      version: last.version,
+      ...(last.template === undefined ? {} : { template: last.template }),
+      digest: digestOf(base),
+      ...heldOf(last),
+      conditions: [
+        condition(
+          'Applied',
+          false,
+          'MergeBreaks',
+          `The upgrade to ${template.version}: ${why}, so the tree is left as it is: ${broken[0]}${more} Change ${own ? 'the template' : 'the tree or your choices'} so it loads, or take the upgrade back.`,
+        ),
+      ],
+    };
+    return stamped(status, last, at, factory);
+  }
   if (!swapTree(home, name, composed.entries, digestOf(ours))) return last;
   replaceSource(home, name, now.source);
   replaceBase(home, name, now.entries);
@@ -551,6 +574,24 @@ function upgradePass(
     conditions: upgraded(factory, now.version),
   };
   return stamped(status, last, at, factory);
+}
+
+/**
+ * Why a workflow of the merged tree `merged` does not load where it loads in the tree `ours` now, a line each: what an upgrade must not
+ * break, the whole factory checked after the merge, so a workflow already broken before it does not hold the upgrade back.
+ * @param merged The files of the tree the upgrade composed.
+ * @param ours The files of the tree now.
+ * @param now The template rendered at the version wanted, whose hires and settings fill the steps.
+ */
+function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
+  const loads = (files: readonly Entry[]) =>
+    loadRefusals(
+      files.map((file) => ({ path: file.path, bytes: file.bytes, mode: file.mode ?? 0o644 })),
+      now.hires,
+      now.params,
+    );
+  const before = new Set(loads(ours));
+  return loads(merged).filter((line) => !before.has(line));
 }
 
 /**

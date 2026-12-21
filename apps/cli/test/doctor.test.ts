@@ -131,14 +131,16 @@ afterAll(() => {
 });
 const server = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
 
-/** A port nothing listens on: taken and given back. */
-const freePort = () =>
-  new Promise((resolve) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const address = s.address();
-      s.close(() => resolve(typeof address === 'object' && address !== null ? address.port : 0));
-    });
-  }) satisfies Promise<number>;
+/**
+ * A server that takes no connection: its port is held bound for the whole file, so no other test's server can take it, and each
+ * connection is destroyed as it arrives, so a request to it fails as one nothing listens for does.
+ */
+const down = net.createServer((socket) => socket.destroy());
+await new Promise<void>((resolve) => down.listen(0, '127.0.0.1', resolve));
+afterAll(() => {
+  down.close();
+});
+const downServer = `http://127.0.0.1:${(down.address() as AddressInfo).port}`;
 
 /** A laptop whose context in use is `at` with `token`, `~/.local/bin` on its PATH where `onPath`. */
 function aLaptop(prefix: string, at: string, token: string, onPath = true) {
@@ -197,7 +199,7 @@ test('`nemia doctor`: a token the server refuses, and ~/.local/bin off PATH, are
 });
 
 test('`nemia doctor`: a context whose server takes no connection is flagged, and the read still answers, non-zero', async () => {
-  const env = aLaptop('nemia-ready-down-', `http://127.0.0.1:${await freePort()}`, GOOD);
+  const env = aLaptop('nemia-ready-down-', downServer, GOOD);
   const json = await nemia(['doctor', '--json'], env);
   assert.equal(json.code, 1, json.err);
   assert.equal(clientStates(json)['server-reached'], 'missing');

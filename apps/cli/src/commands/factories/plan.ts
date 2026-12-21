@@ -5,7 +5,6 @@
  * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
-import { stringify } from 'yaml';
 import { startedLines } from './lines.ts';
 import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
@@ -43,9 +42,10 @@ function sideLines(name: string, text: string | null) {
  * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
  */
 export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
-  (moves ?? []).map(({ name, from, to, trust, when }) => {
+  (moves ?? []).map(({ name, from, to, trust, as, when }) => {
+    const named = as === undefined ? name : `${name} as ${as}`;
     const line =
-      from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`;
+      from === undefined ? `attaches: ${named} ${to}` : to === undefined ? `detaches: ${named} ${from}` : `moves: ${named} ${from} → ${to}`;
     const picked = when === undefined ? line : when === '' ? `${line} (declared)` : `${line} (declared: ${when})`;
     return trust === undefined ? picked : `${picked} (${trust})`;
   });
@@ -132,29 +132,20 @@ const reliesLines = (name: string, relies: FactoryUpgradePlan['relies']) =>
   });
 
 /**
- * What the workflows an upgrade brings suggest starts them, a line each.
- * @param suggests The triggers as the api answers them; undefined where none is suggested.
- */
-const suggestLines = (suggests: FactoryUpgradePlan['suggests']) =>
-  (suggests ?? []).map(({ spec: { when, target } }) =>
-    when.kind === 'time'
-      ? `suggests: start ${target.name} at ${when.cron}${when.tz === undefined ? '' : ` (${when.tz})`}, asked: ${when.brief}`
-      : `suggests: start ${target.name} on each card labelled ${when.labelSelector}`,
-  );
-
-/**
- * The lines that accept each suggestion, as a person types them: its Trigger, applied to the factory.
+ * What the workflows an upgrade brings suggest starts them, a line each: that it is accepted, or the line that accepts it.
  * @param name The factory's name.
- * @param suggests The triggers as the api answers them; undefined where none is suggested.
+ * @param suggests The starts as the api answers them; undefined where none is suggested.
  */
-export const acceptLines = (name: string, suggests: FactoryUpgradePlan['suggests']) =>
-  (suggests ?? []).flatMap((one) => [
-    '',
-    `to start ${one.spec.target.name} as suggested${one.spec.when.kind === 'time' ? ', on its schedule' : ', on its cards'}:`,
-    `nemia apply -n ${name} -f - <<'END'`,
-    ...linesOf(stringify({ apiVersion: 'nemia/v1', kind: 'Trigger', metadata: { name: one.name }, spec: one.spec })),
-    'END',
-  ]);
+export const suggestLines = (name: string, suggests: FactoryUpgradePlan['suggests']) =>
+  (suggests ?? []).map(({ name: start, accepted, spec: { when, target } }) => {
+    const said =
+      when.kind === 'time'
+        ? `start ${target.name} at ${when.cron}${when.tz === undefined ? '' : ` (${when.tz})`}, asked: ${when.brief}`
+        : `start ${target.name} on each card labelled ${when.labelSelector}`;
+    return accepted === true
+      ? `suggests, accepted: ${said}`
+      : `suggests: ${said}; to take it up, nemia factory upgrade ${name} --accept ${start} --dry-run`;
+  });
 
 /** The head of an upgrade's plan: the versions, or, for a switch, both templates and that the merge has no common base. */
 function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePlan) {
@@ -184,7 +175,7 @@ export function planLines(plan: FactoryUpgradePlan) {
     ...breaksLines(plan.breaks),
     ...installsLines(plan.installs),
     ...reliesLines(plan.name, plan.relies),
-    ...suggestLines(plan.suggests),
+    ...suggestLines(name, plan.suggests),
   ];
   lines.push(`merges cleanly: ${merge.merged.length}`);
   for (const merged of merge.merged) lines.push(`  ${merged.at}  from ${FROM[merged.from]}`);

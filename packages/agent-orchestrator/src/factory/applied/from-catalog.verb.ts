@@ -148,24 +148,26 @@ export const blockAddOnName = (block: BlockKind, name: string) => `${block}-${na
  * add-on, and a block an add-on lists too is kept once. Its version is `0.0.0`: the commit is what pins it.
  * @param from The block's repository, its folder there and the commit it is pinned to.
  * @param block The block's kind.
+ * @param as The name the block's folder takes in the factory, where it is not its own; the add-on's name stays `<kind>-<name>`.
  */
-export const fetchedBlock = Effect.fn('fetchedBlock')(function* (from: PackageFrom, block: BlockKind) {
+export const fetchedBlock = Effect.fn('fetchedBlock')(function* (from: PackageFrom, block: BlockKind, as?: string) {
   const tree = yield* fetchedTree(from);
   const files = path.join(tree, from.path);
   const name = path.posix.basename(from.path);
   const own = blockAddOnName(block, name);
-  const folder = path.join(`${tree}.blocks`, own);
+  const held = as ?? name;
+  const folder = path.join(`${tree}.blocks`, as === undefined ? own : path.join(`as-${as}`, own));
   if (!fs.lstatSync(path.join(folder, 'nemia.yaml'), { throwIfNoEntry: false })?.isFile()) {
     const staging = `${folder}.write-${process.pid}`;
     fs.rmSync(staging, { recursive: true, force: true });
-    fs.cpSync(files, path.join(staging, HOLDERS[block], name), { recursive: true });
+    fs.cpSync(files, path.join(staging, HOLDERS[block], held), { recursive: true });
     const manifest = withValuesAt('', [
       [['apiVersion'], 'nemia.dev/v1alpha1'],
       [['kind'], 'AddOn'],
       [['metadata', 'name'], own],
       [['metadata', 'description'], `The ${block} ${name}, taken alone from ${from.repository}.`],
       [['spec', 'version'], '0.0.0'],
-      [['spec', 'blocks', HOLDERS[block]], [name]],
+      [['spec', 'blocks', HOLDERS[block]], [held]],
     ]);
     fs.writeFileSync(path.join(staging, 'nemia.yaml'), manifest);
     fs.rmSync(folder, { recursive: true, force: true });

@@ -8,6 +8,7 @@ import { Effect } from 'effect';
 import { listedAt } from '../door/factories.store.ts';
 import type { FactoryListing } from '../factory.ts';
 import type { Factory, Schedule } from '../factory.ts';
+import { schedulesOf } from '../applied/applied.store.ts';
 import { firesOf, readScheduleTry } from './schedule.store.ts';
 import { scheduleDue, settledFire, type ScheduleTry } from './schedule.ts';
 
@@ -58,7 +59,7 @@ export function schedulesRead(listing: readonly FactoryListing[], home: string, 
     .filter((f): f is Factory & { file: string } => !('error' in f))
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((factory) =>
-      Object.entries(factory.schedules)
+      Object.entries(schedulesOf(home, factory))
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([workflow, schedule]) => {
           return {

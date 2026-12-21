@@ -2,7 +2,7 @@
  * add-on's check and a template assembled with add-ons, and the draft export maps a repository onto. */
 export { documentFile, isMap, spelled, type FactorySpec, type ReadFolder, type TemplateSetting } from './layout.ts';
 export { checkTemplate } from './check.ts';
-export { blocksListed, checkAddOn, isAddOn } from './add-on.ts';
+export { addOnSpec, BLOCK_NAME, blocksListed, checkAddOn, isAddOn } from './add-on.ts';
 export { assembled } from './assemble.ts';
 export { listItemsOf, withSharedLines } from './shared-lines.ts';
 export { draftOf, type Draft, type Source } from './draft.ts';

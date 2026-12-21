@@ -333,13 +333,15 @@ Its arguments:
 ## factory_upgrade
 
 ```text
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--block <kind>/<name>@<catalog> ...] [--rename <block>=<name> ...] [--accept <name> ...] [--decline <name> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
     upgrade a templated factory: its file wants --to, and the daemon merges
     the template's change into its tree once each conflict is resolved;
     with --to the version applied and --set, a change of its settings
     alone, filed with the --plan --dry-run printed for it; --add-on
     attaches an add-on, or moves it to the version read, and --detach
-    takes one off, held to a --plan too, with no --to needed; a factory
+    takes one off, held to a --plan too, with no --to needed; --rename
+    gives a workflow block another name, --accept and --decline take up
+    or leave out a start a workflow suggests; a factory
     made from no template takes add-ons the same way; --dry-run
     previews the merge, each conflict with its sides, and writes nothing
 ```
@@ -357,6 +359,9 @@ Its arguments:
 - addOns (--add-on at a shell): The add-ons to attach, or to move to the version read, each as a template is given.
 - detach (--detach at a shell): The add-ons to detach, by name.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`.
+- renames (--rename at a shell): The names the workflow blocks attached take in the factory; the block keeps its identity.
+- accept (--accept at a shell): The suggested starts to accept, by the names the plan's `suggests` gives.
+- decline (--decline at a shell): The suggested starts to decline, or to take back after they were accepted.
 - plan (--plan at a shell): The digest of the plan its preview printed.
 - downgrade (--downgrade at a shell): Whether to go to a version below the one applied.
 

@@ -1,0 +1,39 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { List, Rows, Table } from './Values';
+
+/** What draws plain data for a field's widget and for a closeout's view: a table of objects, a list of scalars, an object's rows. */
+const meta: Meta = { title: 'Run/Values' };
+export default meta;
+
+/** A table of objects: a column for each key any row has, a dash where a row lacks one, a string cell as its markdown. */
+export const Objects: StoryObj<{ rows: Record<string, unknown>[] }> = {
+  args: {
+    rows: [
+      { path: 'src/lib/closeoutView.ts', why: 'the catalog and the view, **resolved**', lines: 140 },
+      { path: 'src/components/catalog/index.ts', why: 'the door' },
+      { path: 'src/components/closeout/CloseoutView.tsx', why: 'the registry', lines: 190 },
+    ],
+  },
+  render: ({ rows }) => <Table rows={rows} />,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-table] tbody tr').length).toBe(3);
+    await expect(canvasElement.querySelectorAll('[data-dash]').length).toBe(1);
+  },
+};
+
+/** A list of scalars, a line each. */
+export const Scalars: StoryObj<{ items: unknown[] }> = {
+  args: { items: ['Nothing reads a name.', 'One component system, `ui/ds`.', 360] },
+  render: ({ items }) => <List items={items} />,
+};
+
+/** An object's rows: each key and its value. */
+export const Keys: StoryObj<{ value: Record<string, unknown> }> = {
+  args: { value: { rounds: 3, cost: '$80', files: ['a.ts', 'b.ts'] } },
+  render: ({ value }) => (
+    <div>
+      <Rows value={value} />
+    </div>
+  ),
+};

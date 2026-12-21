@@ -2,7 +2,7 @@
  * The add-ons this workspace ships, as a factory made from sdlc gets them: each passes `nemia template lint` alone and in sdlc, and both
  * attached by `nemia factory upgrade --add-on`, one after the other, give build and quick the security review before the review and the
  * approve-candidates step after it, each handed what it consumes and filled by its agent, with the landing after them and the factory's
- * own command in the approval's. Detached, the tree is sdlc's alone, file for file. What sdlc is by itself is `sdlc.test.ts`, and what
+ * own command in the approval's, the landing being the one a factory starts with. Detached, the tree is a plain factory's, file for file. What sdlc is by itself is `sdlc.test.ts`, and what
  * the approval does in a repository `approve.boundary.test.ts`.
  */
 import { test } from 'vitest';
@@ -17,13 +17,14 @@ import { ADD_ONS, copyOf, filesUnder, nemia, rendered, SDLC, storeEnv } from './
 const NAMES = fs.readdirSync(ADD_ONS).sort();
 
 const COPY = copyOf(SDLC);
-const ATTACHED = NAMES.map((name) => copyOf(path.join(ADD_ONS, name)));
+const OTHERS = NAMES.filter((name) => !name.endsWith('-landing'));
+const ATTACHED = OTHERS.map((name) => copyOf(path.join(ADD_ONS, name)));
 const attach = ATTACHED.map((dir) => ['--add-on', dir]);
 const SET = ['--set', 'approveCommand=node x/approve.ts'];
 const TREES = await rendered([
   { name: 'plain', template: COPY },
   { name: 'both', template: COPY, upgrades: attach.map((words, i) => (i === 0 ? [...words, ...SET] : words)) },
-  { name: 'back', template: COPY, upgrades: [attach.flat(), NAMES.flatMap((name) => ['--detach', name])] },
+  { name: 'back', template: COPY, upgrades: [attach.flat(), OTHERS.flatMap((name) => ['--detach', name])] },
 ]);
 
 /** The tree of the factory `name`, which the controller rendered, and its store. */
@@ -44,12 +45,15 @@ const loaded = (name: string, workflow: string) => {
   return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: name, workflow, agents, settings });
 };
 
-test('each add-on passes the lint alone, and in sdlc', () => {
+test('each add-on passes the lint alone, and in sdlc where a landing is not left to it', () => {
   const env = storeEnv(scratch('nemia-add-ons-lint-'));
   for (const name of NAMES)
     for (const words of [[], ['--template', SDLC]]) {
       const linted = nemia(env, 'template', 'lint', path.join(ADD_ONS, name), ...words);
-      assert.equal(linted.code, 0, `${name} ${words.join(' ')}: ${linted.err}`);
+      if (name === 'approve-candidates' && words.length) {
+        assert.notEqual(linted.code, 0, 'the approval goes before the landing, and sdlc alone has none');
+        assert.match(linted.err, /no step land/);
+      } else assert.equal(linted.code, 0, `${name} ${words.join(' ')}: ${linted.err}`);
     }
 });
 
@@ -82,7 +86,7 @@ test('attached together, build and quick are read for security before the review
   }
 });
 
-test("detached again, the tree is sdlc's alone, file for file", () => {
+test("detached again, the tree is a plain factory's, file for file", () => {
   const read = (name: string) => {
     const { tree } = factoryOf(name);
     return new Map(filesUnder(tree).map((file) => [file, fs.readFileSync(path.join(tree, file), 'utf8')]));

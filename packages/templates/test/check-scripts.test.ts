@@ -6,7 +6,9 @@
  * does not hold, then on sdlc as it ships: every script of either folder is run by a check or imported by one that is, so the lists are
  * the folders' own and a check moved or emptied cannot make the guard pass by reading nothing. A workflow's machine need
  * (`needs:` of its page) is read as a check too, its own check and each fix's command, and so is a program's `run:`
- * (`programs/<name>/program.yaml`), since the daemon runs them with the same two variables.
+ * (`programs/<name>/program.yaml`), since the daemon runs them with the same two variables. sdlc's own checks name `pull-request.ts`
+ * where github-landing is attached, so what is read is sdlc with that add-on's carried folder, programs and checks laid over it, as a run
+ * freezes them.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { scratch } from 'test-kit/scratch';
-import { SDLC } from './template.ts';
+import { ADD_ONS, SDLC } from './template.ts';
 
 /** A file named under a frozen folder: `$<variable>/<name>` or `${<variable>:?<why>}/<name>` (`:-` too), the variable one of the two. */
 const FROZEN = /\$(?:(WF_WORKFLOW_FILES|WF_CARRIED_FILES)|\{(WF_WORKFLOW_FILES|WF_CARRIED_FILES):[?-][^}]*\})\/([\w.-]+)/g;
@@ -58,7 +60,7 @@ const commandsOf = (manifest: Page) => [
  * Each step of the template `root` that has a check, and each command of a need (`needs/<need>`): its workflow, its name, and the
  * scripts its check names under a frozen folder.
  */
-function checksOf(root: string) {
+function checksOf(root: string, extended: ReadonlyArray<{ workflow: string; step: string; check: string }> = []) {
   const workflows = path.join(root, 'workflows');
   const defaults = defaultsOf(root);
   const programs = path.join(root, 'programs');
@@ -98,7 +100,15 @@ function checksOf(root: string) {
           : [],
       );
     });
-  return [...checked, ...programmed];
+  const added = extended.map(({ workflow, step, check }) => ({
+    workflow,
+    step,
+    scripts: [...withDefaults(check, defaults).matchAll(FROZEN)].map(([, bare, braced, name]) => ({
+      folder: (bare ?? braced) === 'WF_CARRIED_FILES' ? 'carried' : `workflows/${workflow}`,
+      name: name ?? '',
+    })),
+  }));
+  return [...checked, ...programmed, ...added];
 }
 
 /** The default of each setting the template `root` declares, by name, as its manifest or a workflow's page writes it. */
@@ -119,8 +129,8 @@ const withDefaults = (check: string, defaults: Record<string, string>) =>
   check.replace(/\$\{\{\s*settings\.(\w+)\s*\}\}/g, (_, name: string) => defaults[name] ?? '');
 
 /** Each script a check of the template `root` names that its folder does not hold: `<workflow>/<step>: <folder>/<name>`. */
-function strays(root: string) {
-  return checksOf(root).flatMap(({ workflow, step, scripts }) =>
+function strays(root: string, extended?: ReadonlyArray<{ workflow: string; step: string; check: string }>) {
+  return checksOf(root, extended).flatMap(({ workflow, step, scripts }) =>
     scripts
       .filter(({ folder, name }) => !fs.existsSync(path.join(root, folder, name)))
       .map(({ folder, name }) => `${workflow}/${step}: ${folder}/${name}`),
@@ -132,9 +142,9 @@ const siblingsOf = (file: string) =>
   [...fs.readFileSync(file, 'utf8').matchAll(/from '\.\/([\w.-]+\.ts)'/g)].map(([, name]) => path.join(path.dirname(file), name ?? ''));
 
 /** Every file a check of `root` reaches: each script it names, and each sibling those import, followed through. */
-function reached(root: string) {
+function reached(root: string, extended?: ReadonlyArray<{ workflow: string; step: string; check: string }>) {
   const seen = new Set<string>();
-  const next = checksOf(root).flatMap(({ scripts }) => scripts.map(({ folder, name }) => path.join(root, folder, name)));
+  const next = checksOf(root, extended).flatMap(({ scripts }) => scripts.map(({ folder, name }) => path.join(root, folder, name)));
   for (let file = next.pop(); file !== undefined; file = next.pop()) {
     if (seen.has(file) || !fs.existsSync(file)) continue;
     seen.add(file);
@@ -158,37 +168,65 @@ function scriptsOf(root: string) {
     .sort();
 }
 
-test('REFUSED: a step whose check names a script the folder its variable names does not hold', () => {
+/** The checks the add-on `name` adds to the steps of build and quick, read from its manifest: where each runs, and its command. */
+function extensionsOf(name: string) {
+  const manifest = yaml.load(fs.readFileSync(path.join(ADD_ONS, name, 'nemia.yaml'), 'utf8')) as {
+    spec: { extend?: Record<string, { checks?: Array<{ name: string; run?: string }> }> };
+  };
+  return Object.entries(manifest.spec.extend ?? {}).flatMap(([at, { checks = [] }]) =>
+    checks.flatMap((c) => (c.run === undefined ? [] : [{ workflow: at.split('/')[0] ?? '', step: `${at.split('/')[1]}/${c.name}`, check: c.run }])),
+  );
+}
+
+/** A scratch copy of sdlc with the carried folder and the programs of github-landing laid over it, as a run with the add-on freezes them. */
+function withGithubLanding() {
   const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
   fs.cpSync(SDLC, root, { recursive: true });
+  for (const folder of ['carried', 'programs']) fs.cpSync(path.join(ADD_ONS, 'github-landing', folder), path.join(root, folder), { recursive: true });
+  return root;
+}
+
+test('REFUSED: a step whose check names a script the folder its variable names does not hold', () => {
+  const root = withGithubLanding();
   const dir = path.join(root, 'workflows', 'build');
   fs.writeFileSync(
     path.join(dir, 'planted.md'),
     `---\nkind: step\ncheck: node "\${WF_CARRIED_FILES:?run it in a run}/missing.ts" receipt\n---\n`,
   );
   fs.writeFileSync(path.join(dir, 'own.md'), '---\nkind: step\ncheck: node "$WF_WORKFLOW_FILES/landing.ts" receipt\n---\n');
-  assert.deepEqual(strays(root), ['build/own: workflows/build/landing.ts', 'build/planted: carried/missing.ts']);
+  assert.deepEqual(strays(root, extensionsOf('github-landing')), ['build/own: workflows/build/landing.ts', 'build/planted: carried/missing.ts']);
 });
 
 test('REFUSED: a script of the carried folder that no check runs and no script a check runs imports', () => {
-  const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
-  fs.cpSync(SDLC, root, { recursive: true });
+  const root = withGithubLanding();
   fs.writeFileSync(path.join(root, 'carried', 'stray.ts'), 'export {};\n');
-  const reach = reached(root);
+  const reach = reached(root, extensionsOf('github-landing'));
   assert.deepEqual(
     scriptsOf(root).filter((file) => !reach.has(file)),
     [path.join(root, 'carried', 'stray.ts')],
   );
 });
 
-test("sdlc's checks run only scripts their folders hold, and every script there is run, or imported by one that is", () => {
-  const checks = checksOf(SDLC);
+test("sdlc's checks, with github-landing's, run only scripts their folders hold, and every script there is run, or imported by one that is", () => {
+  const root = withGithubLanding();
+  const extended = extensionsOf('github-landing');
+  const checks = checksOf(root, extended);
   const named = (carried: boolean) => checks.some(({ scripts }) => scripts.some(({ folder }) => (folder === 'carried') === carried));
-  assert.ok(named(true) && named(false), "sdlc's checks name scripts of both frozen folders: a guard that reads none holds nothing");
-  assert.deepEqual(strays(SDLC), []);
-  const reach = reached(SDLC);
+  assert.ok(named(true) && named(false), "the checks name scripts of both frozen folders: a guard that reads none holds nothing");
+  assert.ok(extended.length > 0, "github-landing's own checks are read");
+  assert.deepEqual(strays(root, extended), []);
+  const reach = reached(root, extended);
   assert.deepEqual(
-    scriptsOf(SDLC).filter((file) => !reach.has(file)),
+    scriptsOf(root).filter((file) => !reach.has(file)),
     [],
   );
+});
+
+test('local-landing adds no script: its program runs the carried land.ts of sdlc', () => {
+  const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
+  fs.cpSync(SDLC, root, { recursive: true });
+  fs.cpSync(path.join(ADD_ONS, 'local-landing', 'programs'), path.join(root, 'programs'), { recursive: true });
+  assert.ok(!fs.existsSync(path.join(ADD_ONS, 'local-landing', 'carried')));
+  assert.ok(checksOf(root).some(({ workflow, step }) => workflow === 'programs' && step === 'land'), 'its program is read');
+  assert.deepEqual(strays(root).filter((stray) => stray.startsWith('programs/')), []);
 });

@@ -55,8 +55,8 @@ function checked(check: string, carried: string) {
 }
 
 for (const github of [true, false]) {
-  test(`with github=${github}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
-    const { tree, store } = await renderedSdlc(github ? ['github=true'] : []);
+  test(`with ${github ? 'github-landing' : 'local-landing'}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
+    const { tree, store } = await renderedSdlc([], github ? 'github' : 'local');
     const carried = path.join(tree, 'workflows', 'carried');
     for (const workflow of LANDING) {
       const needs = needsOf(tree, workflow, store);
@@ -106,10 +106,10 @@ test("build and quick declare a browser checked in the repository by the browser
 });
 
 /**
- * The exit of `check` run as the sweep runs a workflow's, told its factory (`WF_FACTORY`), on a PATH whose `nemia` answers a get of the
+ * The exit of `check` run as the sweep runs a workflow's, told its factory (`WF_FACTORY`) and its frozen carried folder `carried`, on a PATH whose `nemia` answers a get of the
  * servers `added` and refuses any other, writing each call's words to `calls`.
  */
-function checkedWith(check: string, added: readonly string[], calls: string) {
+function checkedWith(check: string, added: readonly string[], calls: string, carried: string) {
   const bin = scratch('nemia-needs-bin-');
   fs.writeFileSync(
     path.join(bin, 'nemia'),
@@ -124,23 +124,23 @@ function checkedWith(check: string, added: readonly string[], calls: string) {
   );
   return spawnSync('/bin/sh', ['-c', check], {
     cwd: scratch('nemia-needs-cwd-'),
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: scratch('nemia-needs-home-'), WF_FACTORY: 'acme' },
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: scratch('nemia-needs-home-'), WF_FACTORY: 'acme', WF_CARRIED_FILES: carried },
     timeout: 30_000,
   }).status;
 }
 
-test('github-server is missing where github is true and the factory has not added the server, met once it has, and met with no ask where github is false', async () => {
-  const on = await renderedSdlc(['github=true']);
-  const off = await renderedSdlc(['github=false']);
+test('github-server is missing where github-landing is attached and the factory has not added the server, met once it has, and met with no ask where it is not', async () => {
+  const on = await renderedSdlc([], 'github');
+  const off = await renderedSdlc();
   for (const workflow of LANDING) {
     const check = needsOf(on.tree, workflow, on.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
     const calls = path.join(scratch('nemia-needs-calls-'), 'calls');
-    assert.notEqual(checkedWith(check, [], calls), 0, `${workflow}: a factory that has not added github is told the need`);
-    assert.equal(checkedWith(check, ['github'], calls), 0, `${workflow}: met once the factory has added it`);
+    assert.notEqual(checkedWith(check, [], calls, path.join(on.tree, 'workflows', 'carried')), 0, `${workflow}: a factory that has not added github is told the need`);
+    assert.equal(checkedWith(check, ['github'], calls, path.join(on.tree, 'workflows', 'carried')), 0, `${workflow}: met once the factory has added it`);
     assert.deepEqual(fs.readFileSync(calls, 'utf8').trim().split('\n'), Array(2).fill('get mcpservers/github -n acme -o name'));
     const none = path.join(scratch('nemia-needs-calls-'), 'calls');
     const unneeded = needsOf(off.tree, workflow, off.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
-    assert.equal(checkedWith(unneeded, [], none), 0, `${workflow}: no GitHub, nothing needed`);
+    assert.equal(checkedWith(unneeded, [], none, path.join(off.tree, 'workflows', 'carried')), 0, `${workflow}: no GitHub, nothing needed`);
     assert.equal(fs.existsSync(none), false, `${workflow}: and the api is not asked`);
   }
 });

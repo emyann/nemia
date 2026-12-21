@@ -22,7 +22,7 @@ import { loadWorkflows } from 'agent-orchestrator';
 import { checkArgv } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
 import { factoryText } from 'agent-orchestrator/testing';
-import { copyOf, rendered } from './template.ts';
+import { ADD_ONS, copyOf, GITHUB_CARRIED, onGithub, rendered } from './template.ts';
 import { type Rule, bareOrigin, ghIn, passing } from './origin.ts';
 
 /** The template these scripts ship in. */
@@ -33,7 +33,7 @@ const QUICK = path.join(SDLC, 'workflows', 'quick');
 const SCRIPT = path.join(QUICK, 'change.ts');
 
 /** The carried folder, where the scripts quick runs beside its own are kept once. */
-const CARRIED = path.join(SDLC, 'carried');
+const CARRIED = GITHUB_CARRIED;
 
 /** sdlc as a factory gets it: the factory's rendered tree, and the scratch store it is in. */
 type Rendered = { tree: string; store: string; name: string };
@@ -181,9 +181,9 @@ const SCRIPTS = Object.fromEntries([
 const OWN_COMMAND = 'own-check "$WF_RUN"';
 const TREES = await (async () => {
   const all = await rendered([
-    { name: 'sdlc', template: copyOf(SDLC), sets: ['github=true'] },
+    { name: 'sdlc', template: copyOf(SDLC), ...onGithub() },
     { name: 'checkout', template: copyOf(SDLC), sets: ['localCheck=local-check'] },
-    { name: 'github', template: copyOf(SDLC), sets: ['github=true', `implementCheck=${OWN_COMMAND}`] },
+    { name: 'github', template: copyOf(SDLC), ...onGithub([`implementCheck=${OWN_COMMAND}`]) },
     { name: 'local', template: copyOf(SDLC), sets: ['localCheck=local-check', `implementCheck=${OWN_COMMAND}`] },
   ]);
   const treeOf = (name: 'sdlc' | 'checkout' | 'github' | 'local') => {
@@ -215,16 +215,17 @@ const LOCAL_CHECK = chainOf(stepsOf(LOCAL, 'quick').find((step) => step.name ===
 /** sdlc rendered with a check of the factory's own, on GitHub and in the checkout. */
 const OWN_RENDERED = { github: TREES.github, local: TREES.local };
 
-/** Where a rendered check `check` branches on its way: what runs before, the GitHub branch, and the local one (`; else …`). */
+/** Where a rendered check `check` branches on its way: what runs before, what github-landing adds after, and the local branch (`; else …`). */
 function waysOf(check: string) {
-  const opens = /if \[ "(?:true|false)" = true \]; then /.exec(check);
-  assert.ok(opens, `the check branches on its way:\n${check}`);
-  const otherwise = check.lastIndexOf('; else { ');
-  assert.ok(otherwise > opens.index, `and has a local branch last:\n${check}`);
+  const opens = /if \[ -f "\$WF_CARRIED_FILES\/pull-request\.ts" \] && /.exec(check);
+  assert.ok(opens, `the check branches on whether github-landing is attached:\n${check}`);
+  const otherwise = check.indexOf('; else { ', opens.index);
+  const closes = check.indexOf('; fi', otherwise) + '; fi'.length;
+  assert.ok(otherwise > opens.index && closes > otherwise, `and has a local branch after it:\n${check}`);
   return {
     before: check.slice(0, opens.index),
-    github: check.slice(opens.index + opens[0].length, otherwise),
-    local: check.slice(otherwise),
+    github: check.slice(closes),
+    local: check.slice(otherwise, closes),
   };
 }
 
@@ -563,7 +564,8 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const clauses = [
     ...check.matchAll(/node\s+"\$\{WF_(?:WORKFLOW|CARRIED)_FILES:\?[^}]*\}\/([\w-]+\.ts)"\s+(size|tests|pages|push|declares-ci|wait)?/g),
   ].map(([, script, verb]) => (verb ? `${script} ${verb}` : script));
-  assert.deepEqual(clauses, ['change.ts size', 'probe.ts', 'parts.ts', 'pull-request.ts push', 'pull-request.ts declares-ci']);
+  assert.deepEqual(clauses, ['change.ts size', 'probe.ts', 'parts.ts', 'pull-request.ts push']);
+  assert.ok(check.length > 0 && CHECK.includes('pull-request.ts" declares-ci'), 'and the local branch asks whether CI is declared first');
   assert.equal(local, '; else { node "$WF_CARRIED_FILES/local-check.ts" --runner npm; }; fi');
   const localCheck = local.slice('; else { '.length, -'; }; fi'.length);
   assert.ok(localCheck.includes('local-check.ts'), 'the GitHub way runs the same local check, where no CI is declared');
@@ -580,16 +582,15 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const runsHere = new RegExp(
     `runs\\s+${ahead.map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``).join(',\\s+')},\\s+${OWN_SAID},?\\s+and\\s+the\\s+local\\s+check,\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
-  const ticked = clauses.map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``);
+  const ticked = [...clauses.slice(0, 3), 'pull-request.ts declares-ci', 'pull-request.ts push'].map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``);
   const runs = new RegExp(
     `runs\\s+${ticked.slice(0, ahead.length).join(',\\s+')},\\s+${OWN_SAID},\\s+${ticked.slice(ahead.length, -1).join(',\\s+')}\\s+and\\s+${ticked.at(-1)},\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
-  for (const file of ['implement.md']) {
-    assert.match(said(file), runs, `${file} says what the check runs`);
-    assert.doesNotMatch(said(file).replace(/`probe\.ts`,\s+`parts\.ts`,/g, '`probe.ts`, `parts.ts`, `change.ts tests`,'), runs);
-    assert.match(said(file), runsHere, `${file} says what the check runs in the checkout`);
-    assert.doesNotMatch(said(file).replace(/`parts\.ts`,/g, '`parts.ts`, `change.ts tests`,'), runsHere);
-  }
+  const noted = (addOn: string) => fs.readFileSync(path.join(ADD_ONS, addOn, 'quick-implement.md'), 'utf8');
+  assert.match(noted('github-landing'), runs, 'github-landing says what the check runs');
+  assert.doesNotMatch(noted('github-landing').replace(/`probe\.ts`,\s+`parts\.ts`,/g, '`probe.ts`, `parts.ts`, `change.ts tests`,'), runs);
+  assert.match(noted('local-landing'), runsHere, 'local-landing says what the check runs in the checkout');
+  assert.doesNotMatch(noted('local-landing').replace(/`parts\.ts`,/g, '`parts.ts`, `change.ts tests`,'), runsHere);
   for (const made of /const GENERATED = \[([^\]]*)\];/
     .exec(TEXT)![1]
     .split(',')

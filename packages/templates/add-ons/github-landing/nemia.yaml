@@ -1,0 +1,81 @@
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata:
+  name: github-landing
+  description: Lands each change of build and quick on GitHub. The implement step pushes its branch and opens a pull request through the github MCP server, CI judges it, and a landing program merges it, with no session.
+spec:
+  version: 1.0.0
+  needs: { template: { name: sdlc, version: ">=18 <19" } }
+  settings:
+    ciCheck:
+      type: string
+      description: "The CI status context branch protection requires of the base branch, which the ci-watch program watches for the implement step and the land step, and the landing merges on; where landingWaitsOnCi is true, the base-ci condition then reads it at the merge commit on the base branch."
+      default: ci
+      group: Checks
+    landingWaitsOnCi:
+      type: boolean
+      description: "Whether the land step's base-ci condition, is written from the CI context ciCheck names at the merge commit on the base branch (by the ci-watch program), and fails the step where the merge turned the base red; it holds no checkout. It needs CI to run on pushes to the base branch: set it false, with --set landingWaitsOnCi=false, where CI does not."
+      default: true
+      group: Landing
+    landingRefresh:
+      type: string
+      description: "A command of the factory's own that derives files of its own from the tree (a version, a digest), which the ci-watch program also runs where an implement step's pull request conflicts with its base (a conflict only in landingDerives costs the try nothing), and which the landing program runs where the run's branch lacks the base (it merges the base into a branch that lacks it and pushes the merge whether or not this is set, so CI judges the tree that lands, and runs this on top of that merge): the landing merges the base into the branch in the run's worktree, runs it there from the worktree's root with the merge in progress, and pushes the result for CI to judge, the condition ci then judging that head, and the landing program merging it once CI is green there. It resolves and git adds each file it derives, changes nothing else, and exits non-zero naming the fix where it cannot. A merge that differs from git's plain merge outside landingDerives is refused. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) derives nothing: the base is still merged into a branch that lacks it and pushed, and a conflict outside landingDerives goes back to the implementer to merge the base, twice at most, then to a person."
+      default: ""
+      group: Landing
+    landingDerives:
+      type: string
+      description: "The paths landingRefresh derives, apart by spaces (the ci-watch program also reads them where an implement step's pull request conflicts with its base), each a git glob from the repository's root (a * matches no /): the only paths where the landed commit may differ from git's plain merge of the reviewed head and the base, and the only files where the review lets a conflict with the base go, since the landing derives them again. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) names none."
+      default: ""
+      group: Landing
+    landingInstall:
+      type: string
+      description: "A command of the factory's own that installs the repository's dependencies as the merged tree names them, which the landing program and the ci-watch program run where it refreshes a branch that lacks the base: from the worktree's root, with the merge of the base in progress, after the merge and before landingRefresh, on every refresh, the two sharing one time bound. Without it the refresh runs on what the worktree had installed, the branch's dependencies, or none at all in a scratch worktree where no worktree has the branch checked out. It changes no tracked file, and exits non-zero naming the fix where it cannot: a failed install is refused and the merge taken back, nothing pushed. Read only where landingRefresh is set. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) installs nothing."
+      default: ""
+      group: Landing
+    landingParallel:
+      type: boolean
+      description: "Where the base has no merge queue, whether the landing lands a run whose branch changes no path landingDerives names as soon as its pull request is mergeable and green, without waiting for the landing's one slot and without bringing it up to the base first: runs land side by side, and GitHub's own test of the pull request merged with its base, at the time CI ran, is what judged it. A run that changes a derived path still lands one at a time and is brought up to the base. The risk it takes: two pull requests that each pass alone and break together land both, and base-ci, main's own ci at the merge, fails the second land step after the merge. A pull request GitHub says conflicts is still brought up to the base, which refuses the conflict to a person. Set it where branch protection does not require a branch to be up to date before merging, since GitHub refuses the merge otherwise. false (the default) lands every run one at a time, each brought up to the base."
+      default: false
+      group: Landing
+    pullRequestLabels:
+      type: string
+      description: "The labels the implement step gives the run's pull request as it opens it, and its check again each round, from the run's own labels: rules apart by spaces, each <key>=<value>:<label>, so kind=bug:bug kind=chore:maintenance labels a run whose kind is bug with bug and one whose kind is chore with maintenance. The labels the rules give the run are added and any other a rule could give is removed; a label no rule gives is left alone, and each label a rule gives must exist in the repository. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) labels nothing."
+      default: ""
+      group: Labels
+    roundCheck:
+      type: string
+      description: "The command the implement step's check runs on each round's tree before CI judges, from the workspace's root: the quick refusal before CI judges."
+      default: npm run --if-present check
+      group: Checks
+  insert:
+    - { workflow: [build, quick], node: land, after: review }
+  extend:
+    build/implement:
+      mcp: [github]
+      instructions: { path: build-implement.md }
+      checks:
+        - name: push
+          run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
+          after: [own]
+        - name: round
+          run: '{ ${{ settings.roundCheck }}; }'
+          after: [push]
+        - name: ci
+          condition: ci
+          after: [local, push]
+    build/review:
+      mcp: [github]
+      instructions: { path: build-review.md }
+    quick/implement:
+      mcp: [github]
+      instructions: { path: quick-implement.md }
+      checks:
+        - name: push
+          run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
+          after: [own]
+        - name: ci
+          condition: ci
+          after: [local, push]
+    quick/review:
+      mcp: [github]
+      instructions: { path: quick-review.md }

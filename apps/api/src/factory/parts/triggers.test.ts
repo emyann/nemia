@@ -25,7 +25,7 @@ const stepIn = (workflow: string, step: string, keys: string) => {
 };
 stepIn('sort', 'pick', 'kind: condition\nplace: git\nroutes: { make: to-make, later: back }\nroute: { script: pick.ts }\n');
 stepIn('sort', 'to-make', 'kind: workflow\nplace: git\nworkflow: make\nbrief: card\n');
-stepIn('sort', 'back', 'kind: card\nplace: git\ncard: patch\nrelabel: ready-\n');
+stepIn('sort', 'back', 'kind: card\nplace: git\nrelabel: ready-\n');
 stepIn('tidy', 'sweep', 'kind: condition\nplace: git\nroutes: { a: end, b: end }\nroute: { script: sweep.ts }\n');
 stepIn('make', 'code', 'kind: step\nplace: git\n');
 for (const [workflow, script] of [

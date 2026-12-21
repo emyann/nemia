@@ -1,5 +1,5 @@
 /**
- * What a card node (`card: create | patch | delete`, `forEach: <step>.<field>`) does to one card of the list a step signed off with
+ * What an applying node (`forEach: <step>.<field>`) does to one card item, by its `action`, of the changes a step signed off with
  * (agent-orchestrator, src/card-node/card-act.ts, `cardActOf`): file it, write it, remove it, or skip it and why. Pure: the node reads
  * the card as the store holds it now — there or not, the run's own or not, started (a run holds its claim unreleased,
  * contracts/card-claim.contract.ts) or not, the revision it stands at — hands it with the item to this, and acts on its word.
@@ -12,12 +12,12 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What a card node does to the cards of its list: file new ones, write them, or remove them (its `card:`). */
+/** What a card item of the changes asks: file a new card, write one, or remove one (its `action`, objects' `ChangeAction`). */
 export type CardVerb = 'create' | 'patch' | 'delete';
 
 /** One card of the list as the node reads it when it acts. */
 export type CardAsk = {
-  /** The node's `card:`. */
+  /** The item's `action`. */
   readonly verb: CardVerb;
   /** A card stands at the item's name: the name the run, the node and the item give it on `create`, the name the item says otherwise. */
   readonly there: boolean;

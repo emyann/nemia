@@ -160,7 +160,6 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   route: null,
   workflow: null,
   forEach: null,
-  card: null,
   relabel: null,
   waitsFor: null,
   ...fields,

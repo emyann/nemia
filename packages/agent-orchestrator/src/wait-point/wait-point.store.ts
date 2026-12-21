@@ -12,7 +12,13 @@ import type { TakenBack } from '../record/record.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
 /** What completes a gate: when a person approved, the words they gave, the caps they set, and who they are, as the approval's file says. */
-export type GateResult = { at: string; message?: string; budgets?: Record<string, number>; actor?: Actor };
+export type GateResult = {
+  at: string;
+  message?: string;
+  budgets?: Record<string, number>;
+  declined?: { node: string; name: string }[];
+  actor?: Actor;
+};
 
 /** What completes a hold: the moment of the hold lifted (one put again since stays), and who lifted it where known. */
 type HoldResult = { at: string; actor?: Actor };

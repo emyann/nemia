@@ -17,7 +17,8 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { advanceRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
+import { decisionOn } from './screens.ts';
+import { advanceRun, approveRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { FileDoor } from '../src/start/files.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -35,21 +36,24 @@ const stage = staged({ runWith, main, engineOf, env: ENV });
 
 const SCHEMA = JSON.stringify({
   type: 'object',
-  properties: { cards: { 'x-shape': 'cards', description: 'The cards to act on.' } },
-  required: ['cards'],
+  properties: { changes: { 'x-shape': 'changes', description: 'The changes to carry out.' } },
+  required: ['changes'],
   additionalProperties: false,
 });
 
-/** The workflow `act` of a repository: plan, then the card node `act` of the verb `verb` on plan's `cards`. */
-const aRepo = (verb: string) => {
+/** The workflow `act` of a repository: plan (gated where `gate`), then the card node `act` on plan's `changes`. */
+const aRepo = (gate = false) => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   const dir = path.join(repo, 'workflows', 'act');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n');
+  fs.writeFileSync(
+    path.join(dir, 'plan.md'),
+    `---\nkind: step\nplace: git\n${gate ? 'gate: true\n' : ''}produces: plan\noutput: plan.schema.json\n---\nplan it\n`,
+  );
   fs.writeFileSync(path.join(dir, 'plan.schema.json'), SCHEMA);
-  fs.writeFileSync(path.join(dir, 'act.md'), `---\nkind: card\nplace: git\ncard: ${verb}\nforEach: plan.cards\n---\nact on them\n`);
+  fs.writeFileSync(path.join(dir, 'act.md'), `---\nkind: card\nplace: git\nforEach: plan.changes\n---\nact on them\n`);
   return repo;
 };
 
@@ -61,6 +65,8 @@ const filed = (name: string, body = 'Old body.\n', files: Record<string, string>
   fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), text);
   return name;
 };
+
+type Action = 'create' | 'patch' | 'delete';
 
 const item = (
   name: string,
@@ -113,8 +119,8 @@ const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord
  * A run of the workflow `act` started from the card `own` (from no card where null), its plan signed off with the cards `cards()`
  * builds, before the node's pass.
  */
-const planned = async (verb: string, own: string | null, cards: (repo: string) => Promise<unknown[]>) => {
-  const repo = aRepo(verb);
+const planned = async (verb: Action, own: string | null, cards: (repo: string) => Promise<unknown[]>, gate = false) => {
+  const repo = aRepo(gate);
   const run =
     own === null
       ? await stage.runPlaced(startRun({ brief: 'act on them', repo, workflowDir: path.join(repo, 'workflows', 'act') }))
@@ -125,7 +131,7 @@ const planned = async (verb: string, own: string | null, cards: (repo: string) =
     summary: 'planned',
     artifacts: [],
     needs: null,
-    cards: await cards(repo),
+    changes: (await cards(repo)).map((i) => ({ kind: 'Card', action: verb, ...(i as object) })),
   });
   return { id: run.id, repo };
 };
@@ -286,7 +292,7 @@ describe("a card filed or written from a list carries the files of the run's car
     assert.equal(filesOf(`${id}-act-b`), undefined);
   });
   s.test("a patch naming a file replaces the card's files with it, and a patch naming none keeps the card's own", async () => {
-    const repo = aRepo('patch');
+    const repo = aRepo();
     const swapped = filed('swapped-k2', 'Old body.\n', { 'old.png': old });
     const keeping = filed('keeping-l3', 'Old body.\n', { 'old.png': old });
     const own = filed('shots-m4', 'Look.\n', { 'shot.png': shot });
@@ -297,9 +303,9 @@ describe("a card filed or written from a list carries the files of the run's car
       summary: 'planned',
       artifacts: [],
       needs: null,
-      cards: [
-        item(swapped, { resourceVersion: await versionOf(swapped), files: ['shot.png'] }),
-        item(keeping, { resourceVersion: await versionOf(keeping), body: 'New body.\n' }),
+      changes: [
+        { kind: 'Card', action: 'patch', ...item(swapped, { resourceVersion: await versionOf(swapped), files: ['shot.png'] }) },
+        { kind: 'Card', action: 'patch', ...item(keeping, { resourceVersion: await versionOf(keeping), body: 'New body.\n' }) },
       ],
     });
     await pass(run.id);
@@ -332,4 +338,81 @@ describe('REFUSED: an item naming a file the run’s card does not carry, or any
       assert.ok(!cardNames(ROOT).includes(`${id}-act-c`), 'no card is filed');
     });
   }
+});
+
+/** The ids of the three changes a gated plan proposes, and the run waiting at its gate. */
+const gatedPlan = async () => {
+  const { id } = await planned(
+    'create',
+    null,
+    async () => [item('a', { body: 'Do a.\n' }), item('b', { body: 'Do b.\n' }), item('c', { body: 'Do c.\n' })],
+    true,
+  );
+  return id;
+};
+
+const approve = (id: string, declined: { node: string; name: string }[]) =>
+  stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], undefined, declined));
+
+describe('a person declines changes at the gate before the node: it applies the yeses and records each no', () => {
+  const s = story(test);
+  s.test('one declined: the others are filed, the no is recorded declined and no card is filed for it', async () => {
+    const id = await gatedPlan();
+    await approve(id, [{ node: 'act', name: 'b' }]);
+    await pass(id);
+    assert.deepEqual(sentOf(id), [
+      { card: `${id}-act-a`, act: 'create' },
+      { card: `${id}-act-b`, act: 'declined' },
+      { card: `${id}-act-c`, act: 'create' },
+    ]);
+    assert.ok(cardNames(ROOT).includes(`${id}-act-a`) && cardNames(ROOT).includes(`${id}-act-c`));
+    assert.ok(!cardNames(ROOT).includes(`${id}-act-b`));
+  });
+  s.test('nemia decide at the gate lists each change behind it, and after the approval marks the declined one', async () => {
+    const id = await gatedPlan();
+    const listed = async () => (await decisionOn(stage, id)).decision;
+    const before = await listed();
+    assert.ok('changes' in before);
+    assert.deepEqual(
+      before.changes?.[0]?.changes.map((c) => [c.node, c.name, c.declined]),
+      [
+        ['act', 'a', false],
+        ['act', 'b', false],
+        ['act', 'c', false],
+      ],
+    );
+    assert.equal(before.changes?.[0]?.step, 'plan');
+  });
+  s.test('none declined: every change is applied', async () => {
+    const id = await gatedPlan();
+    await approve(id, []);
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map((c) => c.act),
+      ['create', 'create', 'create'],
+    );
+  });
+  s.test('all declined: the step is approved all the same, nothing is filed and each is recorded declined', async () => {
+    const id = await gatedPlan();
+    const names = ['a', 'b', 'c'];
+    await approve(
+      id,
+      names.map((name) => ({ node: 'act', name })),
+    );
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map((c) => c.act),
+      ['declined', 'declined', 'declined'],
+    );
+    assert.ok(!names.some((n) => cardNames(ROOT).includes(`${id}-act-${n}`)));
+  });
+  s.test('a decline naming no change listed behind the gate is refused before any approval is written', async () => {
+    const id = await gatedPlan();
+    await assert.rejects(approve(id, [{ node: 'act', name: 'nope' }]), (err: Error & { exitCode?: number; _tag?: string }) => {
+      assert.equal(err._tag, 'Invalid');
+      assert.equal(err.exitCode, 2);
+      return true;
+    });
+    assert.equal(runRecord(ROOT, id).approvals?.length ?? 0, 0);
+  });
 });

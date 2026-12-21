@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { validate } from '../workflow/validate.ts';
 import { parseWorkflow, renderStep } from '../workflow/step-file.ts';
 import { PARTS_SCHEMA } from '../parts/parts.ts';
-import { CARDS_SCHEMA } from '../card-node/index.ts';
+import { CHANGES_SCHEMA } from '../changes/index.ts';
 import { DEFAULT_ROUNDS, WorkflowError, type StepSpec } from '../step/step.ts';
 
 const step = (name: string, after: string[] = []) => ({ name, kind: 'step' as const, after, body: `do ${name}` });
@@ -61,21 +61,21 @@ const PARTS_OUT = {
   },
 };
 
-/** `design` declares `cards` (the cards shape) and `parts` (the parts shape). */
-const CARDS_OUT = {
+/** `design` declares `changes` (the changes shape) and `parts` (the parts shape). */
+const CHANGES_OUT = {
   file: 'design.schema.json',
   schema: {
     type: 'object' as const,
-    properties: { cards: CARDS_SCHEMA, parts: PARTS_SCHEMA },
-    required: ['cards', 'parts'],
+    properties: { changes: CHANGES_SCHEMA, parts: PARTS_SCHEMA },
+    required: ['changes', 'parts'],
     additionalProperties: false as const,
   },
 };
 
 /** design → a card node of `card` over `forEach`, a step of `design`'s. */
-const edits = (card: 'create' | 'patch' | 'delete', forEach: string) => [
-  { ...step('design'), produces: 'design', output: CARDS_OUT },
-  { ...step('edit'), kind: 'card' as const, card, forEach },
+const edits = (forEach: string) => [
+  { ...step('design'), produces: 'design', output: CHANGES_OUT },
+  { ...step('edit'), kind: 'card' as const, forEach },
 ];
 
 /** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
@@ -119,13 +119,13 @@ describe('load refuses a workflow whose routes do not close', () => {
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
     [
-      'a workflow node over a field declared with the cards shape',
+      'a workflow node over a field declared with the changes shape',
       [
-        { ...step('design'), produces: 'design', output: CARDS_OUT },
-        { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach: 'design.cards' },
+        { ...step('design'), produces: 'design', output: CHANGES_OUT },
+        { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach: 'design.changes' },
       ],
     ],
-    ['a card node over a field declared with the parts shape', edits('patch', 'design.parts')],
+    ['a card node over a field declared with the parts shape', edits('design.parts')],
     [
       'a table key outside the field’s enum',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, mobile: 'web' } } })),
@@ -189,7 +189,7 @@ describe('load takes a workflow whose routes close', () => {
     ['a judge with no agent nor fence of its own, which a factory hires into', judged({ agent: undefined, permissionMode: undefined })],
     ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, kind: 'workflow' as const, workflow: 'build' }))],
     ['a forEach: over a field declared with the parts shape', cut('design.parts')],
-    ['a card node over a field declared with the cards shape', edits('create', 'design.cards')],
+    ['a card node over a field declared with the changes shape', edits('design.changes')],
     ['a workflow without a condition', [step('implement'), step('review', ['implement'])]],
   ];
   const page = (steps: StepSpec[]) => ({ takes: [], handsBack: steps.some((s) => s.produces === 'scope') ? ['scope'] : [] });
@@ -227,18 +227,14 @@ describe('a node file reads routes: and route: in their shapes, and refuses any 
     const s = parseWorkflow('triage', file('routes: { web: [build-web, handoff], docs: end }\nroute: judge', 'condition'));
     assert.deepEqual(s.routes, { web: ['build-web', 'handoff'], docs: [] });
   });
-  test('workflow:, brief:, card: and relabel: on their own kinds, with a list or none', () => {
+  test('workflow:, brief: and relabel: on their own kinds, a card node with a list or none', () => {
     const briefed = bare('workflow', 'workflow: build\nbrief: card');
-    assert.deepEqual([briefed.workflow, briefed.brief, briefed.card], ['build', 'card', undefined]);
-    const back = bare('card', 'card: patch\nrelabel: [team.example/stage=backlog, ready-]');
-    assert.deepEqual(
-      [back.card, back.workflow, back.relabel, back.forEach],
-      ['patch', undefined, ['team.example/stage=backlog', 'ready-'], undefined],
-    );
-    assert.throws(() => bare('card', "card: patch\nrelabel: ''"), WorkflowError);
-    const listed = bare('card', 'after: plan\ncard: patch\nforEach: plan.cards');
-    assert.deepEqual([listed.card, listed.forEach], ['patch', 'plan.cards']);
-    for (const verb of ['create', 'delete']) assert.equal(bare('card', `after: plan\ncard: ${verb}\nforEach: plan.cards`).card, verb);
+    assert.deepEqual([briefed.workflow, briefed.brief], ['build', 'card']);
+    const back = bare('card', 'relabel: [team.example/stage=backlog, ready-]');
+    assert.deepEqual([back.workflow, back.relabel, back.forEach], [undefined, ['team.example/stage=backlog', 'ready-'], undefined]);
+    assert.throws(() => bare('card', "relabel: ''"), WorkflowError);
+    const listed = bare('card', 'after: plan\nforEach: plan.changes');
+    assert.deepEqual([listed.kind, listed.forEach], ['card', 'plan.changes']);
   });
   const refused: Array<[string, string, string]> = [
     ['a word that is no eval', 'condition', `${SAYS}\nroute: table`],
@@ -255,21 +251,19 @@ describe('a node file reads routes: and route: in their shapes, and refuses any 
     ['a condition with route: and no routes:', 'condition', 'route: judge'],
     ['a route that is no word', 'condition', 'routes: { Web: a, docs: end }\nroute: judge'],
     ['a workflow: that is no name', 'workflow', 'workflow: ../build'],
-    ['a card: that is no word of its list', 'card', 'card: copied'],
-    ['the retired card: backlog, which card: patch says now', 'card', 'card: backlog\nrelabel: [ready-]'],
-    ['card: create with no forEach:', 'card', 'card: create'],
-    ['card: delete with no forEach:', 'card', 'card: delete'],
-    ['relabel: on card: create', 'card', 'card: create\nforEach: plan.cards\nrelabel: [ready-]'],
-    ['relabel: on card: delete', 'card', 'card: delete\nforEach: plan.cards\nrelabel: [ready-]'],
-    ['relabel: beside the forEach: of a patch over a list', 'card', 'card: patch\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['the retired card: patch, which a card node no longer says', 'card', 'card: patch\nrelabel: [ready-]'],
+    ['the retired card: create over a list of changes', 'card', 'card: create\nforEach: plan.changes'],
+    ['the retired card: backlog', 'card', 'card: backlog\nrelabel: [ready-]'],
+    ['relabel: beside the forEach: of a card node over a list', 'card', 'forEach: plan.changes\nrelabel: [ready-]'],
+    ['relabel: on a step that is no card node', 'step', 'relabel: [ready-]'],
     ['the retired card: given, which brief: card says now', 'workflow', 'workflow: build\ncard: given'],
     ['a brief: that is no word of its list', 'workflow', 'workflow: build\nbrief: copied'],
     ['a forEach: beside a brief:', 'workflow', 'workflow: build\nforEach: design.parts\nbrief: card'],
     ['a forEach: that names no field', 'workflow', 'workflow: build\nforEach: design'],
-    ['relabel: with an item that is no edit', 'card', 'card: patch\nrelabel: [ready]'],
-    ['relabel: editing one key twice', 'card', 'card: patch\nrelabel: [a=b, a-]'],
-    ['relabel: setting a key Nemia sets itself', 'card', 'card: patch\nrelabel: [workflow=build]'],
-    ['unlabel:, the key relabel: took the place of', 'card', 'card: patch\nunlabel: [ready]'],
+    ['relabel: with an item that is no edit', 'card', 'relabel: [ready]'],
+    ['relabel: editing one key twice', 'card', 'relabel: [a=b, a-]'],
+    ['relabel: setting a key Nemia sets itself', 'card', 'relabel: [workflow=build]'],
+    ['unlabel:, the key relabel: took the place of', 'card', 'relabel: [ready-]\nunlabel: [ready]'],
     ['a workflow node that lacks workflow:', 'workflow', 'after: plan'],
     ['a node that says no kind', '', 'after: plan'],
     ['a kind that is no kind of node', 'branch', 'after: plan'],
@@ -287,7 +281,7 @@ describe('a node file refuses a key its kind does not take, naming the key and t
   const rows: Array<[string, string, string, string]> = [
     ['an agent on a workflow node', 'workflow', 'workflow: build\nagent: implementer', 'agent'],
     ['a check on a wait node', 'wait', 'waitsFor: [ci]\ncheck: npm test', 'check'],
-    ['routes on a card node', 'card', 'card: patch\nrelabel: [ready-]\nroutes: { a: b, c: end }', 'routes'],
+    ['routes on a card node', 'card', 'relabel: [ready-]\nroutes: { a: b, c: end }', 'routes'],
     ['a workflow on a step', 'step', 'workflow: build', 'workflow'],
     ['a run on a step', 'step', 'run: ls', 'run'],
     ['a forEach on a condition', 'condition', 'forEach: a.b\nroutes: { a: b, c: end }\nroute: judge', 'forEach'],
@@ -316,8 +310,8 @@ describe('a node file with the routing keys renders to a file that reads back as
     ['condition', 'routes: { web: a, docs: end }\nroute: judge'],
     ['workflow', 'after: triage\nworkflow: build'],
     ['workflow', 'after: triage\nworkflow: build\nbrief: card'],
-    ['card', 'after: triage\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]'],
-    ['card', 'after: plan\ncard: create\nforEach: plan.cards'],
+    ['card', 'after: triage\nrelabel: [team.example/stage=backlog, ready-]'],
+    ['card', 'after: plan\nforEach: plan.changes'],
   ] as const) {
     test(`${kind}: ${keys.split('\n').join('; ')}`, () => {
       const read = parseWorkflow('triage', file(keys, kind));

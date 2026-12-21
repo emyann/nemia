@@ -110,7 +110,6 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   rounds: null,
   brief: null,
   forEach: null,
-  card: null,
   relabel: null,
   waitsFor: null,
   routes: null,

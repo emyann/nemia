@@ -205,6 +205,7 @@ const Approval = Schema.Struct({
   at: Schema.String,
   message: Schema.optional(Schema.String),
   budgets: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
+  declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   actor: Schema.optional(Actor),
 });
 

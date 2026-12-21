@@ -11,6 +11,7 @@ import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
 import type { Frozen } from '../../lib/frozen';
 import { budgetsGiven, GateBudgetFields, GateBudgetRows, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
+import { declinedOf, GateChangeRows, type GateChanges, type Unchecked } from './GateChanges';
 import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import { Actor } from '../actor/Actor';
 import { Pending, CutPress } from '@/components/look';
@@ -44,6 +45,9 @@ type StepApproval = NonNullable<StepGate['approval']>;
  * as `budgets`, and none where nothing changed, so the proposal is what the package writes (`approvalBody`, `budgetsGiven`); it waits
  * while a field holds no amount above zero.
  *
+ * `changes` are the changes the applying nodes behind the gate will carry out, where its closeout lists any (`GateChanges`): drawn above
+ * Approve, each a yes; Approve sends the ones unchecked as `declined` (`declinedOf`), and declining every one still approves.
+ *
  * The words of either answer go as they were typed, as `--message` takes them: none with an approval where nothing was written, and a
  * send-back with none is the package's to refuse.
  */
@@ -55,6 +59,7 @@ export function Gate({
   framed = true,
   questions = [],
   budgets,
+  changes,
 }: {
   runId: string;
   step: string;
@@ -66,14 +71,18 @@ export function Gate({
   questions?: readonly Frozen<Question>[];
   /** The step's gate's budgets (`step.gate.budgets`): drawn with a field each while they are its proposal. */
   budgets?: Frozen<GateBudgets> | null;
+  /** The step's gate's changes (`step.gate.changes`): drawn with a checkbox each, a yes until unchecked. */
+  changes?: Frozen<GateChanges> | null;
 }) {
   const [draft, setDraft] = useState<Draft>({});
+  const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
   const field = useId();
   const answered = useContext(Answered);
   const forget = () => {
     setDraft({});
     setAmounts({});
+    setUnchecked(new Set());
     answered?.();
   };
   const approval = useApprove(runId, step, { onApproved: forget });
@@ -101,7 +110,18 @@ export function Gate({
         <div className="min-w-0 space-y-4">
           {questions.length > 0 && <GateQuestions step={step} questions={questions} draft={draft} onDraft={setDraft} />}
           <GateBudgetFields step={step} budgets={budgets} amounts={amounts} onAmounts={setAmounts} />
-          <ApproveForm step={step} approveLine={approveLine} approval={approval} busy={busy} budgeting={budgeting} {...answering} />
+          {changes && changes.length > 0 && (
+            <GateChangeRows step={step} changes={changes} unchecked={unchecked} onUnchecked={setUnchecked} />
+          )}
+          <ApproveForm
+            step={step}
+            approveLine={approveLine}
+            approval={approval}
+            busy={busy}
+            budgeting={budgeting}
+            declined={declinedOf(changes, unchecked)}
+            {...answering}
+          />
           {back.length > 0 && <SendBackForm step={step} field={field} sendBack={sendBack} busy={busy} {...answering} />}
         </div>
       </section>
@@ -158,10 +178,13 @@ function ApproveForm({
   approval,
   busy,
   budgeting,
+  declined,
   questions,
   draft,
   left,
 }: Answering & {
+  /** The changes the person unchecked, each by its node and name. */
+  declined: readonly { node: string; name: string }[];
   step: string;
   approveLine: string;
   approval: ReturnType<typeof useApprove>;
@@ -177,7 +200,7 @@ function ApproveForm({
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        approval.mutate(approvalBody(questions, draft, words, budgeting.given));
+        approval.mutate(approvalBody(questions, draft, words, budgeting.given, declined));
       }}
     >
       <TextField
@@ -322,11 +345,19 @@ function Choice<T extends string>({
  * @param draft what the person chose and wrote for each question
  * @param words the words written beside the approval, empty where none
  * @param given the budgets the person changed, none where they changed none
+ * @param declined the changes the person unchecked at the gate, none where they unchecked none
  */
-export const approvalBody = (questions: readonly Frozen<Question>[], draft: Draft, words: string, given: readonly GivenBudget[] = []) => ({
+export const approvalBody = (
+  questions: readonly Frozen<Question>[],
+  draft: Draft,
+  words: string,
+  given: readonly GivenBudget[] = [],
+  declined: readonly { node: string; name: string }[] = [],
+) => ({
   ...(questions.length ? { answers: answersFrom(questions, draft) } : {}),
   ...(words.trim() ? { message: words } : {}),
   ...(given.length ? { budgets: given.map(({ step, usd }) => ({ step, usd })) } : {}),
+  ...(declined.length ? { declined: [...declined] } : {}),
 });
 
 /**
@@ -429,9 +460,12 @@ export function Approved({
   step,
   approval,
   budgets,
+  changes,
 }: {
   step: string;
   approval: StepApproval;
+  /** The step's gate's changes: drawn under the approval, each declined one said so. */
+  changes?: Frozen<GateChanges> | null;
   /** The step's gate's budgets: drawn under the approval once they are the caps it set (`from: 'approved'`). */
   budgets?: Frozen<GateBudgets> | null;
 }) {
@@ -459,6 +493,7 @@ export function Approved({
           </p>
         )}
         {budgets?.from === 'approved' && <GateBudgetRows step={step} budgets={budgets} />}
+        {changes && changes.length > 0 && <GateChangeRows step={step} changes={changes} />}
       </section>
     </Body>
   );

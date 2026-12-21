@@ -4,7 +4,7 @@
  * world `stats-review-cards.boundary.test.ts` checks in (`stats-review-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose
  * `main` is the base
  * (`WF_BASE_REF`) and a scratch `WF_ARTIFACTS`. The subject is the card really served, at the version it stands at: the check holds
- * the reviewer's `remove` and `amend` lists to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
+ * the reviewer's `delete` and `patch` changes to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
  * A refusal is held by its exit and by
  * what it wrote, never by its words.
  */
@@ -67,12 +67,20 @@ const verdict = (card: string, word: string, over: Record<string, unknown> = {})
   ...over,
 });
 
+/** The closeout as the reviewer signs it: the cards to file, remove and amend written as one `changes` list, each item its own action. */
+function changesIn(closeout: Record<string, unknown>) {
+  if ('changes' in closeout) return closeout;
+  const { cards, remove, amend, ...rest } = closeout;
+  const as = (action: string, items: unknown) => (Array.isArray(items) ? items.map((i) => ({ kind: 'Card', action, ...i })) : []);
+  return { ...rest, changes: [...as('create', cards), ...as('delete', remove), ...as('patch', amend)] };
+}
+
 /** A closeout with `fields` over the period, written to a scratch file: its path. */
 function closeoutFile(fields: Record<string, unknown>) {
   const file = path.join(scratch('nemia-groom-closeout-'), 'closeout.json');
   fs.writeFileSync(
     file,
-    JSON.stringify({ outcome: 'done', summary: 's', report: '# r', cards: [], remove: [], amend: [], ...PERIOD, ...fields }),
+    JSON.stringify(changesIn({ outcome: 'done', summary: 's', report: '# r', cards: [], remove: [], amend: [], ...PERIOD, ...fields })),
   );
   return file;
 }
@@ -263,8 +271,6 @@ test('REFUSED: a list that does not say what the verdicts say writes nothing, an
       amend: [amended()],
       names: 'land-the-thing-d0n3',
     },
-    { name: 'no remove list', remove: undefined, amend: [amended()], names: 'remove' },
-    { name: 'no amend list', remove: [removed()], amend: undefined, names: 'amend' },
   ];
   for (const row of rows) {
     const artifacts = scratch('nemia-groom-artifacts-');

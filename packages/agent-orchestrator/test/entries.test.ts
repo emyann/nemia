@@ -1169,7 +1169,6 @@ const PINNED: Record<string, string[]> = {
     'LIST_KEYS',
     'LOOP_REPLIES',
     'NODE_BRIEFS',
-    'NODE_CARDS',
     'REMOTE_NAME',
     'REMOTE_PREFIX',
     'REMOTE_REFUSED_KEYS',

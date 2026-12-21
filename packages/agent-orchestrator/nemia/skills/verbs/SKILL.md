@@ -790,7 +790,7 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                deleted, and the step waits on you again
                                each tool's words: tools.md#retry
                                on the port: retry
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
                                let a step waiting at its gate hand on: what waits on it is filed on
                                the next tick, and every step after the gate is handed your words
                                under ## Approved. To send it back instead, with what to change:
@@ -813,6 +813,10 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                Your approval makes the budgets the step proposed the caps of the
                                steps after the gate, and auto never approves unasked a cap above
                                a step's own budget
+                               --decline <node>/<name>: say no to one change listed at the gate (nemia
+                               decide lists them), by the node that applies it and its name; once for
+                               each. Every change not declined stands as a yes; declining all of them
+                               still approves the step.
                                --off: take back the approval of a step that stands approved while
                                nothing it approved has been filed — an ending waiting on the base
                                branch, held, or not yet ticked. The step waits at its gate again.

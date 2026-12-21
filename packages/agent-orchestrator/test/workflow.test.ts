@@ -395,8 +395,8 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.deepEqual([routed.workflow, routed.brief], ['build', 'card'], 'a node on a route: src/route/route.test.ts reads them too');
   const sliced = fm('slice', 'after: triage\nworkflow: build\nforEach: plan.parts', 'workflow');
   assert.equal(sliced.forEach, 'plan.parts', 'a node over a list: test/for-each.test.ts starts it');
-  const filedBack = fm('backlog', 'after: triage\ncard: patch\nrelabel: [ready-]', 'card');
-  assert.deepEqual([filedBack.card, filedBack.relabel], ['patch', ['ready-']], 'a card node: src/send/send.verb.test.ts reads them too');
+  const filedBack = fm('backlog', 'after: triage\nrelabel: [ready-]', 'card');
+  assert.deepEqual([filedBack.kind, filedBack.relabel], ['card', ['ready-']], 'a card node: src/send/send.verb.test.ts reads them too');
   const waiting = fm('ready', 'after: verify\nwaitsFor: [ready]', 'wait');
   assert.deepEqual(waiting.waitsFor, ['ready'], 'a wait node: test/wait-node.test.ts walks it');
   const checked = fm('verify', 'checks:\n  - name: lint\n    run: npm run lint\n  - name: tests\n    run: npm test');
@@ -419,7 +419,6 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     workflow: routed.workflow,
     brief: routed.brief,
     forEach: sliced.forEach,
-    card: filedBack.card,
     relabel: filedBack.relabel,
     waitsFor: waiting.waitsFor,
     slot: watching.slot,

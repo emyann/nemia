@@ -2,7 +2,7 @@
  * A workflow node starts its run (`sendCards`): each node due (`Assessment.send`) starts a run of the workflow it names, directly, with no
  * card filed, handed the run as context and briefed by its title (`brief: title`) or the run's own card (`brief: card`), and its record
  * keeps `sent` once; a `forEach:` node starts one run for each part of a list a step signed off with, in order, each after the runs of the
- * parts it needs, and keeps `sent` once every part has its run; a card node (`card:`) acts on cards (`cardNode`): it sends the run's
+ * parts it needs, and keeps `sent` once every part has its run; a card node acts on cards (`cardNode`): it sends the run's
  * own card back to the inbox, or adds, edits or removes the cards of a list, and keeps `sent` naming what it did.
  * A verb.
  */
@@ -464,11 +464,11 @@ export const sendCards = Effect.fn('sendCards')(function* (f: Sending, send: rea
       f.reads.steps.find((s) => s.name === name),
       `the workflow node ${name}`,
     );
-    if ((node.workflow === undefined && node.card === undefined) || f.run.steps[name]?.sent) continue;
+    if ((node.workflow === undefined && node.kind !== 'card') || f.run.steps[name]?.sent) continue;
     const at = { ...(f.run.steps[name] ?? { taskId: null }) };
     delete at.refused;
     const written =
-      node.card !== undefined
+      node.kind === 'card'
         ? yield* cardNode(f, door, node, at)
         : node.forEach !== undefined
           ? yield* startParts(f, node, at, wordOf)

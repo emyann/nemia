@@ -6,7 +6,7 @@
  * `steps.map(nodeOf)`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { GraphNode, NodeCard, NodeKind } from 'objects';
+import type { GraphNode, NodeKind } from 'objects';
 
 /**
  * A node as the graph reads it: the keys its edges and its node are worked out from. `routes` is a condition's, each route to the nodes
@@ -22,7 +22,6 @@ export type GraphStep = {
   readonly rounds?: number;
   readonly routes?: Readonly<Record<string, readonly string[]>>;
   readonly workflow?: string;
-  readonly card?: NodeCard;
   readonly run?: string;
   readonly waitsFor?: readonly string[];
   readonly forEach?: string;
@@ -40,10 +39,6 @@ const nodeOfSpec = spec<(step: GraphStep) => GraphNode>({
     kindOfItsFile: {
       description: 'A node is of the kind its file says, whatever keys it holds',
       condition: ({ input: [step], output }) => output.kind === step.kind,
-    },
-    namesItsCard: {
-      description: 'A node names what its card node does (create, patch or delete), and names none where its file names none',
-      condition: ({ input: [step], output }) => output.card === step.card,
     },
     namesItsWorkflow: {
       description: 'A node names the workflow it starts a run of, and names none where its file names none',

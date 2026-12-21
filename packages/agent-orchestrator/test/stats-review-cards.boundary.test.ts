@@ -44,13 +44,23 @@ const PERIOD = {
   skillWindow: { from: '2026-08-30', to: '2026-09-28' },
 };
 
-/** A closeout whose `cards` are `items`, each with a correction unless `corrections` says otherwise, in a scratch file: its path. */
+/** A closeout whose `changes` are `items`, each a `create` with a correction unless `corrections` says
+ * otherwise, in a scratch file: its path. */
 function closeoutFile(items: Array<{ name: string }>, fields: Record<string, unknown> = {}) {
   const file = path.join(scratch('nemia-stats review-closeout-'), 'closeout.json');
   const corrections = items.map((item) => correction(item));
   fs.writeFileSync(
     file,
-    JSON.stringify({ outcome: 'done', summary: 's', artifacts: [], report: '# r', ...PERIOD, cards: items, corrections, ...fields }),
+    JSON.stringify({
+      outcome: 'done',
+      summary: 's',
+      artifacts: [],
+      report: '# r',
+      ...PERIOD,
+      changes: items.map((item) => ({ kind: 'Card', action: 'create', ...item })),
+      corrections,
+      ...fields,
+    }),
   );
   return file;
 }

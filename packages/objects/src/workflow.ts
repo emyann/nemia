@@ -15,7 +15,7 @@ import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import { WriteMeta, definitionStatus } from './definition.ts';
 import { StepOutputServed, WorkflowSetting } from './workflow-output.ts';
-import { FIX_KINDS, NEED_SCOPES, NODE_CARDS, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
+import { FIX_KINDS, NEED_SCOPES, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
@@ -71,7 +71,6 @@ export const NODE_KEYS = [
   'workflow',
   'brief',
   'forEach',
-  'card',
   'relabel',
   'waitsFor',
 ] as const;
@@ -157,7 +156,6 @@ export const NODE_KEY_FORM = {
   workflow: 'text',
   brief: 'choice',
   forEach: 'text',
-  card: 'choice',
   relabel: 'list',
   waitsFor: 'list',
 } as const satisfies { readonly [K in NodeKey]: NodeKeyForm };
@@ -240,7 +238,7 @@ export const NODE_KIND_KEYS = {
     'tally',
   ],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
-  card: ['after', 'place', 'card', 'relabel', 'forEach'],
+  card: ['after', 'place', 'relabel', 'forEach'],
   command: [
     'after',
     'consumes',
@@ -468,18 +466,13 @@ const stepKeyFields = {
   forEach: Schema.optionalKey(
     Text.annotate({
       description:
-        'The list a node acts on one item at a time, as `<step>.<field>`: a workflow node starts a run for each part of a field declared with the parts shape; a card node acts on each card of a field declared with the cards shape.',
-    }),
-  ),
-  card: Schema.optionalKey(
-    Schema.NullOr(Schema.Literals(NODE_CARDS)).annotate({
-      description:
-        "What this card node does: create files each card of its list, patch edits them (with no list, it edits the run's own card's labels and sends it back to the inbox, unqueued), delete removes those not started.",
+        'The list a node acts on one item at a time, as `<step>.<field>`: a workflow node starts a run for each part of a field declared with the parts shape; a card node acts on each item of a field declared with the changes shape.',
     }),
   ),
   relabel: Schema.optionalKey(
     Schema.NullOr(Strings).annotate({
-      description: "The label edits a patch node makes: key=value sets a key, key- removes it; on the run's own card they send it back.",
+      description:
+        "The label edits a card node with no list makes: key=value sets a key, key- removes it; on the run's own card they send it back.",
     }),
   ),
   waitsFor: Schema.optionalKey(

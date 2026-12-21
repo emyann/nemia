@@ -1,8 +1,8 @@
 /**
  * `node groom.ts <closeout.json>` — the stats review's verdicts on the inbox's cards, checked against the lists the reviewer signed off
  * with and turned
- * into a report a person reads at his gate. The run's card nodes act on the lists once they approve (`remove-cards`, `card: delete`
- * over `remove`; `amend-cards`, `card: patch` over `amend`); this check writes no card and no plan.
+ * into a report a person reads at his gate. The run's applying node carries out the changes once they approve (`delete` items
+ * remove, `patch` items amend); this check writes no card and no plan.
  *
  * Takes the path of the reviewer's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
  * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that merged a done
@@ -32,6 +32,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GroomVerdict, Listed, Listing, ListingOf, ListingVerdict } from '../../contracts/groom-lists.contract.ts';
+import { withLists } from './changes-lists.ts';
 
 /** What a card's body says, what is true now, and why. */
 export type Fact = { was: string; now: string; why: string };
@@ -390,7 +391,9 @@ function folderRun(closeout: Record<string, unknown>) {
 
 /** Checks the closeout whole, then holds the lists to the verdicts and writes the report. */
 function main() {
-  const closeout = readCloseout(process.argv[2]);
+  const closeout = withLists(readCloseout(process.argv[2]), (message) => {
+    throw new Refusal(message);
+  });
   const base = process.env.WF_BASE_REF;
   if (!base) return folderRun(closeout);
   const to = lastDay(closeout);

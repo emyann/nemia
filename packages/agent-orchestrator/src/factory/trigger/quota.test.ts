@@ -13,7 +13,7 @@ const JUDGE: ReachStep = { route: { kind: 'judge' } };
 const SESSION: ReachStep = {};
 /** A workflow node that starts a run of `workflow`. */
 const node = (workflow: string) => ({ workflow }) satisfies ReachStep;
-const CARD_NODE: ReachStep = { card: 'patch' };
+const CARD_NODE: ReachStep = { kind: 'card' };
 
 /** The quota of a trigger to `target` over the workflows `offered`, and the workflow that settles it. */
 const quotaOf = (target: string, offered: Readonly<Record<string, readonly ReachStep[]>>) => {

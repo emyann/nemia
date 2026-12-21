@@ -111,6 +111,16 @@ const questionLines = (d: Decidable) =>
     ...questions.flatMap((q, i) => [...(questions[i - 1]?.field === q.field ? [] : [`${q.field}:`]), ...questionBlock(q)]),
   ]);
 
+/**
+ * What each step waiting at its gate will carry out once approved: each change by its action, node and name and its title, and the line
+ * that declines one (`nemia approve <runId> <step> --decline <node>/<name>`). None for a decision with none listed.
+ */
+const changeLines = (d: Decidable, runId: string) =>
+  (d.changes ?? []).flatMap(({ step, changes }) => [
+    `${step} will carry out, unless you decline (nemia approve ${runId} ${step} --decline <node>/<name>):`,
+    ...changes.map((c) => `  ${c.action}  ${c.node}/${c.name}  ${c.title}${c.declined ? '  (declined)' : ''}`),
+  ]);
+
 /** A command as offered: its number, its label, the line, and the sentence it ends with. */
 const offered = (c: DecideCommand, at: number) => `${at + 1}. ${c.label}: ${c.command}${c.said !== null ? `  — ${c.said}` : ''}`;
 
@@ -145,6 +155,7 @@ export function decisionLines(runId: string, decision: RunDecision) {
     standingLines(d),
     collisionLines(d),
     questionLines(d),
+    changeLines(d, runId),
     d.commands.map(offered),
   ].filter((lines) => lines.length);
   return body(sections.flatMap((lines, at) => (at === 0 ? lines : ['', ...lines])));

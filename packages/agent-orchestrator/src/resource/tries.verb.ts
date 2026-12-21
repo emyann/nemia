@@ -29,6 +29,7 @@ import {
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
+import { gateChanges, type GateChange } from '../gate-changes/gate-changes.ts';
 import type { SpendOf } from '../status/status.ts';
 import { filedOwed } from '../pinned/pinned.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -54,7 +55,7 @@ export type StepApproval = { try: number; at: string; message: string | null };
  * Run says the two one way, as the command does. `budgets`: the caps its step proposes for the steps after it, or those its approval set
  * (`gateBudgets`); absent where there are none.
  */
-export type StepGate = { awaiting: boolean; approval: StepApproval | null; budgets?: GateBudgets };
+export type StepGate = { awaiting: boolean; approval: StepApproval | null; budgets?: GateBudgets; changes?: GateChange[] };
 
 /**
  * A person's acceptance of a loop out of rounds, on the try its looping step is on (`acceptanceOf`), off their file (`nemia approve`): the
@@ -495,11 +496,13 @@ export function gateOf(
   if (!hasGate(step, run) && accepted === undefined) return null;
   const given = approvalOf(run, step.name) ?? accepted;
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf);
+  const changes = gateChanges(run, step, steps, closeoutOf);
   return {
     awaiting: reason === 'AwaitingApproval',
     approval: given
       ? { try: given.try, at: given.at, message: given.message ?? null, ...(given.actor ? { actor: given.actor } : {}) }
       : null,
     ...(budgets ? { budgets } : {}),
+    ...(changes ? { changes } : {}),
   };
 }

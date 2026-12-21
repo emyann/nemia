@@ -11,8 +11,8 @@ import type { HarnessPrompt } from '../agents/agents.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
 import type { CausePlaced, CausesAnswered } from '../../contracts/file-causes.contract.ts';
 import type {
+  ChangeAction,
   FieldShape,
-  NodeCard,
   NodeKind,
   PlaceKind,
   NODE_KEY_FORM,
@@ -360,19 +360,21 @@ export type StepSpec = {
    * `forEach: spec.parts`: a `workflow:` node that starts one run of its workflow for each part of the list a node signed off with, as
    * `<handoff>.<field>`, the field declared with the parts shape; the node consumes the handoff. Each run is briefed by its part
    * and waits on the runs of the parts it needs.
-   * On a card node (`card:`) it names the list of cards the node acts on, a field declared with the cards shape (`cleanup.cards`).
+   * On a card node it names the list of changes the node carries out, a field declared with the changes shape (`cleanup.changes`): each
+   * item by its own `action` (`create` files a card, `patch` writes it, `delete` removes it), those a person declined at the gate before
+   * it left, said. A card node with no `forEach:` sends the run's own card back to the inbox: it edits the card's labels as `relabel:`
+   * lists and releases the card's claim, so the card reads not started; a run started with no card cannot reach it. It runs no agent,
+   * check, gate or workspace.
    */
   forEach?: string;
   /**
-   * `card: create | patch | delete`: a card node (`NODE_CARDS`), which runs no agent, check, gate or workspace. With `forEach:` it acts on
-   * each card of the list a step signed off with: `create` files it, `patch` writes it (and edits its labels as `relabel:` lists), `delete`
-   * removes it. `card: patch` with no `forEach:` sends the run's own card back to the inbox: it edits the card's labels as `relabel:`
-   * lists and releases the card's claim, so the card reads not started; a run started with no card cannot reach it.
+   * What a run frozen under the retired `card: create | patch | delete` asked of every item of its list (`cardAsNamed`, former.ts): the
+   * action an item with no `action` of its own takes. Never written by a step file; only a frozen run holds it.
    */
-  card?: NodeCard;
+  formerAction?: ChangeAction;
   /**
-   * `relabel: [stage=backlog, ready-]`: the label edits a `card: patch` node makes, kubectl's (`key=value` sets, `key-` removes), each
-   * checked at load: on the run's own card they send it back with, so no trigger queues it again.
+   * `relabel: [stage=backlog, ready-]`: the label edits a card node with no `forEach:` makes, kubectl's (`key=value` sets, `key-`
+   * removes), each checked at load: on the run's own card they send it back with, so no trigger queues it again.
    */
   relabel?: string[];
   /**
@@ -468,15 +470,7 @@ export const LOOP_REPLIES = 'replies';
  */
 export const JUDGE_ROUTE = 'route';
 
-/**
- * What a card node does (`card:`): `create`, `patch` or `delete`, objects' `NODE_CARDS` written out again, since this file is the pure
- * entry's and loads no value of `objects`, whose schemas load the effect barrel (`test/refusal.test.ts`). The type below fails to compile
- * where the two lists differ.
- */
-export const NODE_CARDS = ['create', 'patch', 'delete'] as const satisfies readonly NodeCard[];
-/** The words of `NODE_CARDS` are exactly objects' `NodeCard`: a word added to one and not the other is no `true`. */
-export const NODE_CARDS_ARE_OBJECTS: [NodeCard] extends [(typeof NODE_CARDS)[number]] ? true : never = true;
-export type { NodeCard };
+export type { ChangeAction };
 
 /** What a `workflow:` node briefs the run it starts with (`brief:`): the producer's title, or the run's own card. */
 export const NODE_BRIEFS = ['title', 'card'] as const;
@@ -578,7 +572,6 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'workflow',
   'brief',
   'forEach',
-  'card',
   'relabel',
   'waitsFor',
 ];
@@ -639,7 +632,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   ],
   condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'tally'],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
-  card: ['after', 'place', 'card', 'relabel', 'forEach'],
+  card: ['after', 'place', 'relabel', 'forEach'],
   command: [
     'after',
     'consumes',
@@ -776,10 +769,9 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:
-    'the list a node acts on one item at a time, as `<step>.<field>`: a `workflow:` node starts a run for each part of a field declared with the parts shape, a `card:` node acts on each card of a field declared with the cards shape',
-  card: "what this card node does: `create` the cards of its `forEach:` list, `patch` them (with no list, edit the run's own card's labels and send it back to the inbox, unqueued), or `delete` those not started",
+    "the list a node acts on one item at a time, as `<step>.<field>`: a `workflow:` node starts a run for each part of a field declared with the parts shape, a card node carries out each item of a field declared with the changes shape, by the item's own action",
   relabel:
-    "the label edits a `card: patch` node makes: `key=value` sets a key, `key-` removes it; on the run's own card they send it back, so no trigger queues it again",
+    "the label edits a card node with no list makes: `key=value` sets a key, `key-` removes it; on the run's own card they send it back, so no trigger queues it again",
   waitsFor:
     'the conditions this step waits on, and nothing else: it runs no session and no command, and passes once each is written True for its try by a program or a person (`nemia condition`), as a Pod waits on its `readinessGates`',
 };
@@ -823,6 +815,9 @@ export const outputFields = (step: StepSpec) => Object.keys(step.output?.schema.
  * work, and "not a key a step has" would be a worse answer than the truth.
  */
 export const REFUSED: Record<string, string> = {
+  card:
+    'a card node says no verb: each item of the list it carries out names its own `action` (create, patch or delete) in the changes shape. Delete the line:' +
+    " `kind: card` with `forEach: <step>.<field>` carries out a list of changes, and with no `forEach:` it sends the run's own card back, its `relabel:` the label edits",
   input:
     "a step's brief is handed what it `consumes:` by the name of the thing, not the step that made it. Delete the line, give the" +
     ' producing step `produces: <name>` beside its `output:`, and write `consumes: <name>` here: the order follows from it',

@@ -606,7 +606,6 @@ const unset: WorkflowStepSpec = {
   workflow: null,
   brief: null,
   forEach: null,
-  card: null,
   relabel: null,
   waitsFor: null,
 };

@@ -234,7 +234,9 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
         <StepFacts run={run} step={step} />
         {run.place === 'folder' && step.taskId !== null && <FolderFiles step={step} />}
         {step.check && <Checks check={step.check} checks={step.checks} read={checkRead(run, step)} />}
-        {step.gate?.approval && <Approved step={step.name} approval={step.gate.approval} budgets={step.gate.budgets} />}
+        {step.gate?.approval && (
+          <Approved step={step.name} approval={step.gate.approval} budgets={step.gate.budgets} changes={step.gate.changes} />
+        )}
         <Fold name="spec" title="Its spec" open={open}>
           {detail.spec ? (
             <Facts rows={specRows(detail.spec, step.filed)} />

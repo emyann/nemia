@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { describedOne } from './meta.ts';
-import { NODE_CARDS, NODE_KINDS } from './words.ts';
+import { NODE_KINDS } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
@@ -56,9 +56,6 @@ export const GraphNode = Schema.Struct({
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition that start no node, so the run ends there.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),
-  card: Schema.optionalKey(
-    Schema.Literals(NODE_CARDS).annotate({ description: 'What a card node does: create, patch or delete; absent on any other node.' }),
-  ),
   forEach: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The list a node acts on one item at a time, as <step>.<field>; absent on a node that acts once.',

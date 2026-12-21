@@ -154,6 +154,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   const touched = read.touched.map(({ branch, radius }) => ({ branch, radius }));
   const filed = Object.keys(run.steps).filter((name) => run.steps[name]?.taskId);
   const questions = questionsWaiting(decided, judged.waitingOnYou);
+  const changes = judged.waitingOnYou.flatMap((step) => (decided.changes[step] ? [{ step, changes: decided.changes[step] }] : []));
   const loaded = skillsDecided(yield* StoreRoot, at, decided);
   const decision: Decidable = {
     standings: read.standings,
@@ -172,6 +173,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     awaiting: d.kind === 'awaiting' ? { branches: d.branches, direct: d.direct } : null,
     collisions,
     ...(questions.length ? { questions } : {}),
+    ...(changes.length ? { changes } : {}),
   };
   return { run, decision, decided, touched: read.touched, results: read.results } satisfies DecisionRead;
 });

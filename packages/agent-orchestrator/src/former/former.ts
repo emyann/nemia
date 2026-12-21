@@ -5,9 +5,11 @@
  * step asks for under either key (`modeOf`), an agent's own key renamed and its
  * words (`FORMER_OWN_KEYS`, `harnessPromptNamed`), and a step frozen on a run record under an old name (`asNamed`).
  */
+import type { FieldShape } from 'objects';
 import {
   LIST_KEYS,
   refuse,
+  type ChangeAction,
   type Gathered,
   splitFrontmatter,
   type HarnessPassed,
@@ -718,13 +720,14 @@ export const harnessPromptLine = (file: string, word: string) =>
  * may still hold its harness prompt as `systemPrompt` (`FORMER_OWN_KEYS`), in a former word, and whose place may still be `workspace:
  * 'folder'` (`placeSpelled`).
  */
-export type FrozenStep = Omit<StepSpec, 'agent' | 'card' | 'kind' | 'routes'> & {
+export type FrozenStep = Omit<StepSpec, 'agent' | 'kind' | 'routes' | 'output'> & {
   kind?: StepSpec['kind'];
+  output?: Omit<NonNullable<StepSpec['output']>, 'shapes'> & { shapes?: Readonly<Record<string, FieldShape | 'cards'>> };
   routes?: readonly string[] | Readonly<Record<string, string[]>>;
   when?: readonly string[];
   ends?: readonly string[];
   workspace?: string;
-  card?: StepSpec['card'] | 'backlog' | 'given' | 'routed';
+  card?: ChangeAction | 'backlog' | 'given' | 'routed';
   agent?: Omit<StepAgent, 'keys'> & { keys: string[]; systemPrompt?: string };
 };
 
@@ -735,7 +738,7 @@ export type FrozenStep = Omit<StepSpec, 'agent' | 'card' | 'kind' | 'routes'> & 
  */
 function isNamed(step: FrozenStep): step is StepSpec {
   if (step.agent && Object.hasOwn(step.agent, 'systemPrompt')) return false;
-  if (step.card === 'backlog' || step.card === 'given' || step.card === 'routed') return false;
+  if (step.card !== undefined || Object.values(step.output?.shapes ?? {}).some((shape) => (shape as string) === 'cards')) return false;
   if (Object.hasOwn(step, 'workspace') || isFormerWorkspace((step.agent?.given as Record<string, unknown> | undefined)?.workspace))
     return false;
   return [...Object.keys(step), ...(step.agent?.keys ?? []), ...Object.keys(step.agent?.given ?? {})].every((key) => keyNamed(key) === key);
@@ -770,15 +773,33 @@ function renamedFields(fields: object) {
 
 /**
  * A step frozen with `card: given` or `card: routed`, retired, read as a node that starts its run with `brief: card`, or with the default
- * brief: the card word is left off, the node's `brief:` says what `given` said. One frozen with `card: backlog`, retired, is read as
- * `card: patch` with no list, which sends the run's own card back as it did.
+ * brief: the card word is left off, the node's `brief:` says what `given` said. One frozen with `card: backlog`, retired, is read as a card
+ * node with no list, which sends the run's own card back as it did. One frozen with `card: create | patch | delete` over a list, retired
+ * since each item names its own action, keeps its verb as `formerAction`, the action of an item its closeout wrote with none; with no list
+ * it is a node that sends the run's own card back. Removed once no run holds a step frozen with a `card:`.
  */
 function cardAsNamed(step: FrozenStep) {
   const { card, ...rest } = step;
-  if (card === 'backlog') return { ...rest, card: 'patch' as const };
+  if (card === undefined) return step;
   if (card === 'given') return { ...rest, brief: 'card' as const };
-  if (card === 'routed') return rest;
-  return step;
+  if (card === 'create' || card === 'patch' || card === 'delete')
+    return rest.forEach === undefined ? { ...rest, kind: rest.kind ?? ('card' as const) } : { ...rest, formerAction: card };
+  if (card === 'backlog') return { ...rest, kind: rest.kind ?? ('card' as const) };
+  return rest;
+}
+
+/**
+ * A step frozen with a field of the retired shape `cards` read with the shape that replaced it, `changes`: each item of such a list
+ * reads with the verb of its node (`cardAsNamed`). Removed with it.
+ */
+function shapesAsNamed<S extends FrozenStep>(step: S) {
+  const { output } = step;
+  const shapes = output?.shapes as Record<string, string> | undefined;
+  if (!output || !shapes) return step;
+  return {
+    ...step,
+    output: { ...output, shapes: Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, v === 'cards' ? 'changes' : v])) },
+  };
 }
 
 /**
@@ -794,7 +815,7 @@ function cardAsNamed(step: FrozenStep) {
  */
 export function asNamed(step: FrozenStep) {
   if (isNamed(step)) return step satisfies StepSpec;
-  const fields = cardAsNamed(renamedFields(step) as FrozenStep) as StepSpec;
+  const fields = shapesAsNamed(cardAsNamed(renamedFields(step) as FrozenStep)) as StepSpec;
   if (!step.agent) return fields satisfies StepSpec;
   const { keys, given } = step.agent;
   const agent = {
@@ -811,6 +832,7 @@ export function asNamed(step: FrozenStep) {
  */
 export type FormerNode = Omit<StepSpec, 'kind' | 'routes'> & {
   kind?: StepSpec['kind'];
+  card?: ChangeAction | 'backlog' | 'given' | 'routed';
   routes?: readonly string[] | Readonly<Record<string, string[]>>;
   when?: readonly string[];
   ends?: readonly string[];
@@ -893,7 +915,7 @@ function agentAsNamed(agent: StepAgent) {
 const kindOfKeys = (step: FormerNode) => {
   if (step.routes !== undefined) return 'condition' satisfies StepSpec['kind'];
   if (step.workflow !== undefined) return 'workflow' satisfies StepSpec['kind'];
-  if (step.card !== undefined) return 'card' satisfies StepSpec['kind'];
+  if (step.card !== undefined || step.formerAction !== undefined) return 'card' satisfies StepSpec['kind'];
   if (step.run !== undefined) return 'command' satisfies StepSpec['kind'];
   return step.waitsFor !== undefined ? ('wait' satisfies StepSpec['kind']) : ('step' satisfies StepSpec['kind']);
 };

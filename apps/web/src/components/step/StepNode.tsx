@@ -245,15 +245,8 @@ function BuildingNode({
   );
 }
 
-/** What a card node does, in the canvas's plain words: it adds, edits or removes cards, or sends the run's own card back. */
-const cardNodeDoes = (node: Frozen<GraphNode>) =>
-  node.card === 'create'
-    ? 'adds cards'
-    : node.card === 'delete'
-      ? 'removes cards'
-      : node.forEach === undefined
-        ? 'sends its card back'
-        : 'edits cards';
+/** What a card node does, in the canvas's plain words: it applies changes, or sends the run's own card back. */
+const cardNodeDoes = (node: Frozen<GraphNode>) => (node.forEach === undefined ? 'sends its card back' : 'applies changes');
 
 /**
  * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, what a card node

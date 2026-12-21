@@ -1,19 +1,10 @@
 /**
  * The routing keys of a step file, read and written: `routes:` as the map of each route to the nodes it starts (`routesOf`),
- * `workflow:` as a workflow's name, `card:` and `relabel:` as what a card node does to cards, and `route:` as a condition's eval
+ * `workflow:` as a workflow's name, `relabel:` as the label edits a card node sends its card back with, and `route:` as a condition's eval
  * (`RouteEval`) from its map — `{ from, table }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be
  * read (`routingOf`), and written back as the parser reads it (`routeWritten`).
  */
-import {
-  NODE_BRIEFS,
-  NODE_CARDS,
-  refuse,
-  type NodeBrief,
-  type NodeCard,
-  type RouteEval,
-  type NodeKey,
-  type StepSpec,
-} from '../step/step.ts';
+import { NODE_BRIEFS, refuse, type NodeBrief, type RouteEval, type NodeKey, type StepSpec } from '../step/step.ts';
 import type { FrontmatterValue } from '../frontmatter/frontmatter.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
 
@@ -28,68 +19,21 @@ const ROUTE_WORD = /^[a-z][a-z0-9-]*$/;
 export function routingOf(step: string, meta: Partial<Record<NodeKey, string>>) {
   const { routes, route } = conditionKeysOf(step, meta);
   const workflow = workflowOf(step, meta.workflow);
-  const card = cardOf(step, meta.card);
   const brief = briefOf(step, meta.brief);
   const forEach = forEachOf(step, meta.forEach, brief);
-  const relabel = relabelOf(step, meta.relabel, card, forEach);
-  if (forEach === undefined && (card === 'create' || card === 'delete'))
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'card',
-      message: `${step}: \`card: ${card}\` acts on the cards of a list, and this node has none. Add \`forEach: <step>.<field>\`, a field declared with the cards shape.`,
-    });
+  const relabel = relabelOf(step, meta.relabel, meta.kind === 'card', forEach);
   return {
     ...(routes !== undefined && { routes }),
     ...(route !== undefined && { route }),
     ...(workflow !== undefined && { workflow }),
     ...(brief !== undefined && { brief }),
     ...(forEach !== undefined && { forEach }),
-    ...(card !== undefined && { card }),
     ...(relabel !== undefined && { relabel }),
   };
 }
 
-/** Whether `word` is one of `NODE_CARDS`. */
-const isNodeCard = (word: string): word is NodeCard => (NODE_CARDS as readonly string[]).includes(word);
-
 /** Whether `word` is one of `NODE_BRIEFS`. */
 const isNodeBrief = (word: string): word is NodeBrief => (NODE_BRIEFS as readonly string[]).includes(word);
-
-/**
- * `card:`, what a card node does: `create`, `patch` or `delete`, on a node with no `workflow:`. A `workflow:` node starts a run and files
- * no card, so the retired `card: given` and `card: routed` are refused with what to write now, and `card: backlog` with `card: patch`.
- * @param step The step's name, which a refusal names.
- * @param written The text of its `card:` line, or undefined where it has none.
- */
-function cardOf(step: string, written: string | undefined) {
-  const card = written?.trim();
-  if (card === undefined) return undefined;
-  if (card === 'given')
-    refuse({
-      reason: 'FieldValueNotSupported',
-      field: 'card',
-      message: `${step}: \`card: given\` is retired: a \`workflow:\` node starts its run and files no card. Write \`brief: card\` to brief the run with the run's own card.`,
-    });
-  if (card === 'routed')
-    refuse({
-      reason: 'FieldValueNotSupported',
-      field: 'card',
-      message: `${step}: \`card: routed\` is retired: a \`workflow:\` node starts its run and files no card. Delete the line.`,
-    });
-  if (card === 'backlog')
-    refuse({
-      reason: 'FieldValueNotSupported',
-      field: 'card',
-      message: `${step}: \`card: backlog\` is retired: write \`card: patch\` with the same \`relabel:\` to send the run's own card back, or \`card: patch\` with \`forEach: <step>.<field>\` to edit a list of cards.`,
-    });
-  if (!isNodeCard(card))
-    refuse({
-      reason: 'FieldValueNotSupported',
-      field: 'card',
-      message: `${step}: \`card: ${card}\` is no card node. Write one of ${NODE_CARDS.join(', ')}: \`card: patch\`.`,
-    });
-  return card;
-}
 
 /**
  * `brief:`, what a `workflow:` node briefs the run it starts with: `title` or `card`.
@@ -109,27 +53,27 @@ function briefOf(step: string, written: string | undefined) {
 }
 
 /**
- * `relabel:`, the label edits a patch node makes, kubectl's (`key=value` sets a key, `key-` removes it), on a
- * `card: patch` node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
+ * `relabel:`, the label edits a card node with no list makes, kubectl's (`key=value` sets a key, `key-` removes it), on a
+ * card node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
  * setting left empty renders it, edits none.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `relabel:` line, or undefined where it has none.
- * @param card The node's `card:`, read.
- * @param forEach The node's `forEach:`, read: a patch over a list takes each card's own `labels`, so no `relabel:` beside it.
+ * @param card Whether the node is a card node.
+ * @param forEach The node's `forEach:`, read: a list of changes takes each item's own `labels`, so no `relabel:` beside it.
  */
-function relabelOf(step: string, written: string | undefined, card: NodeCard | undefined, forEach: string | undefined) {
+function relabelOf(step: string, written: string | undefined, card: boolean, forEach: string | undefined) {
   if (written === undefined) return undefined;
-  if (card !== 'patch')
+  if (!card)
     refuse({
       reason: 'FieldValueInvalid',
       field: 'relabel',
-      message: `${step}: \`relabel:\` lists the label edits a patch node makes, and this step is no \`card: patch\` node. Add \`card: patch\`, or delete the line.`,
+      message: `${step}: \`relabel:\` lists the label edits a card node makes, and this step is no card node. Write \`kind: card\`, or delete the line.`,
     });
   if (forEach !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
       field: 'relabel',
-      message: `${step}: \`relabel:\` edits the labels of the run's own card, and this node patches a list. Delete the line and give each card of the list its \`labels\`.`,
+      message: `${step}: \`relabel:\` edits the labels of the run's own card, and this node carries out a list of changes. Delete the line and give each change its \`labels\`.`,
     });
   const edits = written
     .split(',')
@@ -154,7 +98,7 @@ function conditionKeysOf(step: string, meta: Partial<Record<NodeKey, string>>) {
 
 /**
  * `forEach:`, the list a node acts on one item at a time, as `<step>.<field>`: on a node with a `workflow:` (which starts a run for each
- * part, and takes no `brief:`, since each part briefs its run) or a `card:` alone.
+ * part, and takes no `brief:`, since each part briefs its run) or a card node alone.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `forEach:` line, or undefined where it has none.
  * @param brief The node's `brief:`, read.

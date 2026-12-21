@@ -3,7 +3,7 @@
  */
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { partFields } from '../parts/parts.ts';
-import { cardFields } from '../card-node/index.ts';
+import { changeFields } from '../changes/index.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
 import { END } from './route-keys.ts';
 
@@ -87,7 +87,7 @@ function conditionRefusal(c: StepSpec, byName: ReadonlyMap<string, StepSpec>) {
 
 /**
  * Why a node's `forEach:` names no list it can act on: a step not before it, or a field not declared with the shape its node reads: the
- * parts shape for a workflow node, the cards shape for a card node.
+ * parts shape for a workflow node, the changes shape for a card node.
  */
 function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
   if (s.forEach === undefined) return undefined;
@@ -95,8 +95,8 @@ function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
   const made = producerOf(steps, thing);
   if (made === undefined) return undefined;
   const producer = made.name;
-  const shape = s.card === undefined ? 'parts' : 'cards';
-  if (!(shape === 'parts' ? partFields(made) : cardFields(made)).includes(field)) {
+  const shape = s.kind === 'card' ? 'changes' : 'parts';
+  if (!(shape === 'parts' ? partFields(made) : changeFields(made)).includes(field)) {
     return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${thing}'s producer, ${producer}, does not declare in its \`output:\` as ${shape}. Declare it there as \`${field}: { "x-shape": "${shape}" }\`, or name a field it declares so.`;
   }
   return undefined;

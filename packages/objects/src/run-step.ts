@@ -7,6 +7,8 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
+  CHANGE_ACTIONS,
+  CHANGE_KINDS,
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
   CHECK_RESULTS,
@@ -528,6 +530,21 @@ const GateBudgets = Schema.Struct({
 });
 
 /**
+ * The changes an applying node behind a gated step will carry out (`GateChanges`, gate-changes.ts): each item by its node, kind, action
+ * and name, a title a person reads, and whether the approval declined it (false before the approval).
+ */
+export const GateChanges = Schema.Array(
+  Schema.Struct({
+    node: Schema.String.annotate({ description: 'The applying node that carries the item out.' }),
+    kind: Schema.Literals(CHANGE_KINDS).annotate({ description: 'What the item acts on.' }),
+    action: Schema.Literals(CHANGE_ACTIONS).annotate({ description: 'What the item does to it: create, patch or delete.' }),
+    name: Schema.String.annotate({ description: "The item's name in its list." }),
+    title: Schema.String.annotate({ description: 'The first line of what the item says, for a person to read.' }),
+    declined: Schema.Boolean.annotate({ description: 'Whether the approval declined the item.' }),
+  }),
+);
+
+/**
  * A step's gate, awaiting approval or approved (`StepGate`, tries.verb.ts) — and a looping step's, once a person approved its try out of
  * rounds as it stands (`nemia approve` of a loop), its approval that acceptance.
  */
@@ -544,6 +561,12 @@ export const StepGate = Schema.Struct({
   budgets: Schema.optionalKey(
     GateBudgets.annotate({
       description: 'The budgets the gated step proposes for the steps after it, or the caps its approval set; absent where it names none.',
+    }),
+  ),
+  changes: Schema.optionalKey(
+    GateChanges.annotate({
+      description:
+        'The changes the applying nodes behind the gate will carry out, each a yes unless declined; absent where none is listed.',
     }),
   ),
 });

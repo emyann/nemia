@@ -171,6 +171,26 @@ export function budgetsOf(typed: readonly string[], runId: string, step: string)
   });
 }
 
+/**
+ * The changes `--decline <node>/<name>` gives, each the node that applies it and its name; refused, exit 2, showing the line to type.
+ * Which items they may name is the approval's.
+ * @param typed Each `--decline` as typed, `<node>/<name>`.
+ * @param runId The run's id, said in the refusal's line to type.
+ * @param step The step at its gate, said in the refusal's line to type.
+ */
+export function declinesOf(typed: readonly string[], runId: string, step: string) {
+  return typed.map((value) => {
+    const at = value.indexOf('/');
+    const node = at > 0 ? value.slice(0, at).trim() : '';
+    const name = at > 0 ? value.slice(at + 1).trim() : '';
+    if (!node || !name)
+      throw new Refused(
+        `--decline ${value} is not a node and a change: give the node that applies it and the change's name, as nemia decide ${runId} lists them — nemia approve ${runId} ${step} --decline <node>/<name>.`,
+      );
+    return { node, name };
+  });
+}
+
 /** What the next tick files once a step is approved, in words. */
 const thenWords = ({ step, next }: RunApproved) =>
   next === 'step'
@@ -187,7 +207,7 @@ const thenWords = ({ step, next }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, caps, takenBack, stray } = approved;
+  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -210,13 +230,14 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
     ...(caps ?? []).map(
       (c) => `   cap  ${c.step} ${dollars(c.usd)}${c.above && c.workflow !== null ? ` (above the workflow's ${dollars(c.workflow)})` : ''}`,
     ),
+    ...(declined ?? []).map((d) => `   declined  ${d.node}/${d.name}`),
     `   ${file}`,
   ];
 };
 
 /**
- * `nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--message "<words>"]`, or `nemia approve
- * <runId> <step> --off`, an approval taken back.
+ * `nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]...
+ * [--message "<words>"]`, or `nemia approve <runId> <step> --off`, an approval taken back.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function approve(args: Args) {
@@ -226,11 +247,13 @@ export async function approve(args: Args) {
   const step = await stepOf(command, args, namespace, `nemia approve ${runId} <step>`);
   const typedAnswers = listArg(args, 'answer');
   const typedBudgets = listArg(args, 'budget');
+  const typedDeclines = listArg(args, 'decline');
   const message = textArg(args, 'message');
   const payload = {
     ...(switchArg(args, 'off') ? { off: true } : {}),
     ...(message !== undefined ? { message } : {}),
     ...(typedBudgets.length ? { budgets: budgetsOf(typedBudgets, runId, step) } : {}),
+    ...(typedDeclines.length ? { declined: declinesOf(typedDeclines, runId, step) } : {}),
     ...(await answersOf(command, runId, step, typedAnswers)),
   };
   const approved = await asked(command, (c) => c.runs.approve({ params: { namespace, name: runId, step }, payload }));

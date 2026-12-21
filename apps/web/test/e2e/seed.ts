@@ -3525,3 +3525,184 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
   );
   return { files: [home, path.join(root, 'runs', id)], tasks: [task] } satisfies { files: string[]; tasks: string[] };
 }
+
+/** The shape of the changes a step signs off with, whole, as its `output:` declares it: the gate reads the field by it. */
+const CHANGED = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['Card'], description: 'What the change acts on. Always Card.' },
+      action: {
+        type: 'string',
+        enum: ['create', 'patch', 'delete'],
+        description: 'What the change does to the card: create files a new one, patch edits one, delete removes one.',
+      },
+      name: {
+        type: 'string',
+        description:
+          'To file a card: a lowercase word (letters, digits, dashes) naming it among the others, once each. To edit or remove one: the name of the card, as nemia get cards lists it.',
+      },
+      resourceVersion: {
+        type: ['string', 'null'],
+        description: 'To edit or remove a card: the resourceVersion you read it at. null to file a card.',
+      },
+      body: {
+        type: ['string', 'null'],
+        description:
+          "The card's whole body: what its run is asked to do. null to edit a card's labels and keep its body, or to remove one.",
+      },
+      labels: {
+        type: 'array',
+        items: { type: 'string' },
+        description: "The card's label edits: key=value sets a key, key- removes it. Empty for none.",
+      },
+      files: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "Files for the card to carry: the names of files the card this run was started from carries, as nemia get cards lists them, and no other file. Empty for none; on an edit, empty keeps the card's files and a name replaces them.",
+      },
+    },
+    required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files'],
+    additionalProperties: false,
+  },
+} as const;
+
+/**
+ * A run whose gated step proposes changes for a card node behind it, written by its page for its visit and taken back before it ends
+ * (`writeChanging`): `plan → file-cards`, gated at plan, which signed off proposing three cards to file, the node a card node over
+ * `plan.changes`, not yet run. The page unchecks one, approves, and then reads the node as if it had run: the two filed, the one declined.
+ */
+export const CHANGING = {
+  id: 'gate-changes-e2e',
+  title: 'Changes at a gate',
+  gated: 'plan',
+  node: 'file-cards',
+  /** The cards proposed, in order, each with the first line of its body; `declined` is the one the page unchecks. */
+  cards: [
+    { name: 'tidy-the-inbox', title: 'Tidy the inbox' },
+    { name: 'move-the-reads', title: 'Move the reads' },
+    { name: 'cut-the-long-names', title: 'Cut the long names' },
+  ],
+  declined: 'move-the-reads',
+} as const;
+
+/**
+ * The record of CHANGING's run `id`, its node having done nothing, or, where `done`, as it records the pass that filed what was not
+ * declined and recorded the declined one.
+ */
+export function changingRecord(root: string, id: string, done: boolean, now = Date.now()) {
+  const { gated, node } = CHANGING;
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const schema = { type: 'object', properties: { changes: CHANGED }, required: ['changes'], additionalProperties: false };
+  return JSON.stringify(
+    {
+      id,
+      repo: '/code/hkb-v2',
+      workspace: '/code/hkb-v2',
+      baseRef: '19c9365',
+      branch: 'main',
+      isolate: true,
+      brief: `${CHANGING.title}\n\nA run written by the gate's changes page of npm run e2e, and taken back when it leaves.`,
+      workflowDir: path.join(root, `workflow-${id}`, 'build'),
+      stepsFiles: keptStepsAt(root, [
+        { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output: { file: 'changes.schema.json', schema } },
+        { name: node, kind: 'card', place: 'git', after: [gated], body: 'File them.', forEach: `${gated}.changes` },
+      ]),
+      gates: [gated],
+      createdAt: ago(10),
+      steps: {
+        [gated]: { taskId: `${id}-${gated}` },
+        [node]: {
+          taskId: null,
+          ...(done
+            ? {
+                sent: {
+                  cards: CHANGING.cards.map((c) => ({
+                    card: `${id}-${node}-${c.name}`,
+                    act: c.name === CHANGING.declined ? 'declined' : 'create',
+                  })),
+                  at: ago(1),
+                },
+              }
+            : {}),
+        },
+      },
+      factory: 'nemia',
+    },
+    null,
+    2,
+  );
+}
+
+/**
+ * Writes CHANGING into the store at `root` — its record, its folder and plan's task, ended once with the closeout it gave, flat as a
+ * harness writes it — and answers every path written, to take back. Its record is the store's keyspace's, taken back by `dropStoredRun`.
+ */
+export function writeChanging(root: string, id = CHANGING.id, now = Date.now()) {
+  const { gated } = CHANGING;
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const home = path.join(root, `workflow-${id}`);
+  const dir = path.join(home, 'build');
+  const task = `${id}-${gated}`;
+  taskJournalWritten(
+    root,
+    task,
+    lines([
+      { kind: 'filed', at: ago(9), brief: `Do ${gated}.`, cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
+      { kind: 'starting', at: ago(8.9), attempt: 1 },
+      { kind: 'spawned', at: ago(8.9), attempt: 1 },
+      {
+        kind: 'ended',
+        at: ago(7),
+        attempt: 1,
+        sessionId: `ae/${id}-${gated}/1`,
+        observed: 'done',
+        reason: 'harness',
+        closeout: {
+          outcome: 'done',
+          summary: 'The plan, and the cards it proposes.',
+          needs: null,
+          artifacts: [],
+          changes: CHANGING.cards.map((c) => ({
+            kind: 'Card',
+            action: 'create',
+            name: c.name,
+            resourceVersion: null,
+            body: `${c.title}\n\nDo it.`,
+            labels: [],
+            files: [],
+          })),
+        },
+        usage: {
+          responses: 6,
+          toolCalls: 9,
+          inputTokens: 400_000,
+          cacheReadTokens: 330_000,
+          cacheWriteTokens: 69_995,
+          uncachedTokens: 5,
+          peakContextTokens: 90_000,
+          firstContextTokens: 20_010,
+          firstCacheWriteTokens: 20_000,
+          outputTokens: 8_000,
+          costUsd: 3.1,
+          apiMs: 120_000,
+          toolMs: 4_000,
+        },
+      },
+      { kind: 'settled', at: ago(7), outcome: 'succeeded' },
+    ]),
+  );
+  write(path.join(dir, `${gated}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: changes.schema.json\n---\nDo ${gated}.\n`);
+  write(
+    path.join(dir, `${CHANGING.node}.md`),
+    `---\nkind: card\nplace: git\nafter: ${gated}\nforEach: ${gated}.changes\n---\nFile them.\n`,
+  );
+  write(
+    path.join(dir, 'changes.schema.json'),
+    `${JSON.stringify({ type: 'object', properties: { changes: { 'x-shape': 'changes', description: 'The changes to carry out.' } }, required: ['changes'], additionalProperties: false }, null, 2)}\n`,
+  );
+  storeRecord(id, changingRecord(root, id, false, now));
+  return { files: [home, path.join(root, 'runs', id)], tasks: [task] } satisfies { files: string[]; tasks: string[] };
+}

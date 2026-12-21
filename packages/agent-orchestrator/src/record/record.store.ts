@@ -580,10 +580,13 @@ const Dollars = Schema.Finite.check(Schema.isGreaterThan(0));
 const BUDGET_WORDS = 'its budget is not an amount of dollars above zero';
 
 const Caps = Schema.Record(Schema.String, Dollars);
+/** The changes an approval declines, each by its applying node and its name in that node's list (`nemia approve --decline`). */
+const Declines = Schema.Array(Schema.Struct({ node: Schema.NonEmptyString, name: Schema.NonEmptyString }));
 const ApprovalFileSchema = Kept({
   at: When,
   message: Schema.optionalKey(Said),
   budgets: Schema.optionalKey(Caps),
+  declined: Schema.optionalKey(Declines),
 });
 const AcceptanceFileSchema = Kept({ at: When, message: Said });
 const RoundAskFileSchema = Kept({ budget: Schema.optionalKey(Dollars), at: Schema.optionalKey(Schema.Unknown) });
@@ -641,6 +644,7 @@ const messageWords = (held: unknown) => (isText(fieldOf(held, 'message')) ? 'its
 const APPROVAL_WORDS: Record<string, string> = {
   at: 'it says no time it was given',
   budgets: 'its budgets are not dollars above zero',
+  declined: 'its declined changes are not each a node and a name',
 };
 const NO_APPROVAL = 'it is not an approval nemia approve wrote';
 
@@ -655,13 +659,14 @@ export function approvalIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable;
   const read = readAs(ApprovalFileSchema, held.read);
   if ('refused' in read) return read.refused === 'message' ? messageWords(held.read) : (APPROVAL_WORDS[read.refused] ?? NO_APPROVAL);
-  const { at, message, budgets } = read.read;
+  const { at, message, budgets, declined } = read.read;
   return {
     step,
     try: n,
     at,
     ...(message === undefined ? {} : { message }),
     ...(budgets === undefined ? {} : { budgets: { ...budgets } }),
+    ...(declined === undefined ? {} : { declined: declined.map((d) => ({ node: d.node, name: d.name })) }),
     ...actorIn(fieldOf(held.read, 'actor')),
   };
 }

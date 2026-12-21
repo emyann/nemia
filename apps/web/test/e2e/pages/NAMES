@@ -4,6 +4,7 @@ run
 run-reads
 answer
 gate
+gate-changes
 session
 say
 loop

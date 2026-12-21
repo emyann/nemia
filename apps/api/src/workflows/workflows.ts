@@ -498,7 +498,6 @@ const routingOf = (step: StepSpec) => ({
   workflow: step.workflow ?? null,
   brief: step.brief ?? null,
   forEach: step.forEach ?? null,
-  card: step.card ?? null,
   relabel: step.relabel ?? null,
   waitsFor: step.waitsFor ?? null,
 });

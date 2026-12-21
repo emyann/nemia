@@ -91,7 +91,7 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   settled: ReadonlySet<string> = new Set(),
 ) {
   const home = yield* StoreRoot;
-  const runs = given ?? (yield* storeRunsGiven());
+  const runs = given ?? (yield* storeRuns());
   const cap = lastCeilings(home)?.runs ?? config.maxRuns;
   if (cap <= 0) return { cap: 0, inFlight: null, held: new Map() } satisfies Slots;
   const read = yield* asked('list', e.list(runs.flatMap(runTasks)));
@@ -118,13 +118,8 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   return { cap, inFlight: admissionOrder(needs.filter((n) => n.inFlight)).map((n) => n.id), held: heldRuns(needs, cap) } satisfies Slots;
 });
 
-/**
- * Every run in the store, a run `given` names answered by the record it holds rather than read again: `slotsRead`'s listing.
- * @param given The record a run's id is answered by, undefined for a run read from the store; left out,
- * every run is read.
- */
-export const storeRunsGiven = (given?: (id: string) => Run | undefined) =>
-  Effect.flatMap(RunDoor, (door) => door.runs.list(undefined, given));
+/** Every run in the store, a run the door kept at its row's stamp not read again: `slotsRead`'s listing. */
+export const storeRuns = () => Effect.flatMap(RunDoor, (door) => door.runs.list());
 
 /**
  * The runs the cap on runs in flight holds now, each with the count it is held at (`slotsOf`'s `held`). None, and nothing read, with no cap

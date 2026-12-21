@@ -132,19 +132,6 @@ describe("a run's labels are a person's record beside the run's: composed on eve
     );
     assert.equal('labels' in files.runs.read('r-unlabelled'), false);
   });
-  test('a run the memo keeps is listed as the very run given, its labels not read again', () => {
-    put('r-kept');
-    plantMarker(ROOT, 'r-kept', 'labels', JSON.stringify({ team: 'core' }));
-    const kept = { ...files.runs.read('r-kept'), brief: 'kept' };
-    const listed = files.runs.list(
-      () => {},
-      (id) => (id === 'r-kept' ? kept : undefined),
-    );
-    assert.equal(
-      listed.find((r) => r.id === 'r-kept'),
-      kept,
-    );
-  });
   test('`rewrite` writes no `labels` key into the record, and a `labels` key the record carries is not read as labels', () => {
     put('r-labelled');
     files.labels.put('r-labelled', { team: 'core' });

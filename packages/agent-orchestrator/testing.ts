@@ -697,10 +697,8 @@ export const agentDirOf = (root: string, id: string, step: string) =>
  * Every run as the Run door lists it at the store `root`, at once.
  * @param root The store's root folder.
  * @param said Where a record that does not read is said.
- * @param kept The run a memo keeps for an id, listed as given and its record not read.
  */
-export const listRuns = (root: string, said?: (line: string) => void, kept?: (id: string) => Run | undefined) =>
-  runsNow(root).runs.list(said, kept);
+export const listRuns = (root: string, said?: (line: string) => void) => runsNow(root).runs.list(said);
 
 /**
  * A run's record planted at the store `root` as it is, unchecked, and its claim not made: a test's run, made as no verb would make it.

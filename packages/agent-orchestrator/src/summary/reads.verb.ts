@@ -99,9 +99,9 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
  * A request reads the journals of the runs it judges and of their parents, once, and no other: never every journal in the store
  * (`everyView`), and never a run waited on a `view` a task, its journal once more.
  */
-export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], given?: () => readonly Run[]) {
+export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], held?: () => readonly Run[]) {
   const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))]));
-  const store = parents.size ? (given ? given() : yield* (yield* RunDoor).runs.list()) : [];
+  const store = parents.size ? (held ? held() : yield* (yield* RunDoor).runs.list()) : [];
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
   const listed = yield* asked('list', e.list(read.flatMap(runTasks)));
   const views: Views = new Map(listed.views.map((view) => [view.id, view]));

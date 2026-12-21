@@ -126,10 +126,14 @@ const summariesOf = Effect.fnUntraced(function* (runs: readonly Run[], judged: J
 /**
  * Runs judged now, as the list judges them and never from the informer: for a write that must know whether one still moves (a try
  * started from an agent's page).
+ * @param e The engine the tasks are read through.
+ * @param home The store's root folder.
+ * @param some The runs to judge.
+ * @param store The runs they wait on are found among, where the caller holds them; the store's list where none.
  */
-export const judgedNow = Effect.fn('judgedNow')(function* (e: Engine, home: string, some: readonly Run[]) {
+export const judgedNow = Effect.fn('judgedNow')(function* (e: Engine, home: string, some: readonly Run[], store?: () => readonly Run[]) {
   const git = standingReader(yield* standingSnapshot());
-  const summaries = yield* summariesOf(some, yield* judgementsOf(e, home, some, git), home);
+  const summaries = yield* summariesOf(some, yield* judgementsOf(e, home, some, git, store), home);
   return some.flatMap((run) => {
     const summary = summaries.get(run.id);
     return summary ? [summary] : [];
@@ -151,12 +155,13 @@ export type SummaryHow = {
 
 /**
  * The store listed through the informer `memo`, as the list and the inbox read it: where branches stand, the informer's read, and every
- * run, a run whose files stamp as they did given as the run the informer kept. Every listed run stays in the informer, and no other.
+ * run (the Run door hands back a run whose row stamps as it did, its record not read). Every listed run stays in the informer, and
+ * no other.
  */
 const listedThrough = Effect.fnUntraced(function* (e: Engine, memo: InformerMemo, verify: boolean) {
   const git = standingReader(yield* standingSnapshot());
   const read = yield* informerRead(e, memo, verify, git, sameJudgement);
-  const all = yield* (yield* RunDoor).runs.list(undefined, read.given);
+  const all = yield* (yield* RunDoor).runs.list();
   read.only(all.map((run) => run.id));
   return { git, read, all };
 });
@@ -167,9 +172,8 @@ const listedThrough = Effect.fnUntraced(function* (e: Engine, memo: InformerMemo
  * verified as `how.verify` says, each run's start off the views of its judgement (`runStartedAt`). Dies where a verified answer differs
  * from the informer's (`answered`).
  *
- * The store is listed through the informer (`given`): a run whose files stamp as they did is listed as the run it kept, its record not
- * read, so a warm read costs the stamp walk and the records of the runs still moving alone. A verified read is given nothing and reads
- * every record afresh.
+ * The store is listed through the Run door, which hands back a run whose row stamps as it did, its record not read, so a warm read costs
+ * the stamp walk and the records of the runs still moving alone. A verified read reads every record afresh.
  */
 export const runsSummarized = Effect.fn('runsSummarized')(function* (e: Engine, { home, memo, verify, selectors }: SummaryHow) {
   const { git, read, all } = yield* listedThrough(e, memo, verify);

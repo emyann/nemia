@@ -290,17 +290,16 @@ const RUNS: Record<string, Walk[]> = {
   'runs.read': READ,
   'runs.list': [
     {
-      name: 'every run made is listed by id, and one the memo keeps is listed as given',
+      name: 'every run made is listed by id',
       walk: ({ door }) => {
         made(door, 'w-list-a');
         made(door, 'w-list-b');
-        const kept = { ...aRun('w-list-b'), brief: 'kept' };
-        const listed = act(door.runs.list(undefined, (id) => (id === 'w-list-b' ? kept : undefined))) as Run[];
+        const listed = act(door.runs.list()) as Run[];
         return listed.filter((r) => r.id.startsWith('w-list-')).map((r) => [r.id, r.brief]);
       },
       says: [
         ['w-list-a', 'add a flag'],
-        ['w-list-b', 'kept'],
+        ['w-list-b', 'add a flag'],
       ],
     },
   ],

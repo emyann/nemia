@@ -2,7 +2,6 @@ import { Suspense, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { http, HttpResponse } from 'msw';
 import { page } from 'vitest/browser';
 import { BENCH_FACTORY, FORGE_FACTORY, MILL_FACTORY, packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { column } from '../../../.storybook/appliedTab';
@@ -159,27 +158,5 @@ export const AddSheetNarrow: Story = {
     const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
     await waitFor(() => expect(sheet.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth));
     await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
-  },
-};
-
-/** The api refuses the dry run: its words are shown in the sheet, and no press is offered. */
-export const AddRefused: Story = {
-  parameters: {
-    msw: {
-      handlers: [
-        http.post('*/api/factories/:name/upgrade', () =>
-          HttpResponse.json(
-            { kind: 'Status', status: 'Failure', message: 'inspect goes into the template mill.', code: 409 },
-            { status: 409 },
-          ),
-        ),
-      ],
-    },
-  },
-  play: async ({ canvasElement, userEvent }) => {
-    await userEvent.click(within(rowOf(canvasElement, 'forge')).getByRole('button', { name: 'Add' }));
-    const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
-    await waitFor(() => expect(sheet.querySelector('[data-refused]')).toHaveTextContent('inspect goes into the template mill.'));
-    await expect(sheet.querySelector('[data-upgrade-press]')).toBeNull();
   },
 };

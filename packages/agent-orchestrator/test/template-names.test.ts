@@ -23,10 +23,8 @@ const KEPT_NAMES: Readonly<Record<string, string>> = {
   backlog: "the card's own kind in a route: a card filed back to the inbox",
   build: "the release's own source: `from: 'build'` against 'archive'",
   door: "the core's own word for the layer in front of a store (a door)",
-  github: 'a host and a builtin server the core ships: the servers it offers, the host a template follows',
   labelValues: "the core's own setting, `spec.labelValues`, which a template's parameter is named after",
   requiredLabels: "the core's own setting, `spec.requiredLabels`, which a template's parameter is named after",
-  land: "the core's own verb: `nemia land` and the git place's `land`",
   next: 'plain English: the next step of a list',
   storeRoot: "the core's own word for the store's folder, which a template's parameter is named after",
 };
@@ -68,7 +66,7 @@ test('the core says no template name but those the baseline holds, each with its
 
 test('the names are read from the templates as they stand, and the kept words are still the templates', () => {
   assert.ok(WORDS.templates.includes('sdlc'), 'a shipped template is read');
-  for (const name of ['implement', 'review', 'quick', 'ciCheck', 'front-door'])
+  for (const name of ['implement', 'review', 'quick', 'localCheck', 'front-door'])
     assert.ok(WORDS.names.includes(name), `${name} is a name of a template`);
   for (const field of ['findings', 'goal']) assert.ok(WORDS.fields.includes(field), `${field} is a field of a template`);
   for (const kept of Object.keys(KEPT_NAMES))

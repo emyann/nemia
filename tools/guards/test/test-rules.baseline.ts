@@ -143,7 +143,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/objects/test/commands-reads.test.ts': 1,
   'packages/objects/test/commands-refusals.test.ts': 2,
   'packages/templates/test/roles.test.ts': 1,
-  'packages/templates/test/sdlc.test.ts': 2,
+  'packages/templates/test/sdlc.test.ts': 1,
   'tools/design-system/test/kit.test.ts': 2,
   'tools/guards/test/diagrams.test.ts': 1,
   'tools/guards/test/suite.test.ts': 1,

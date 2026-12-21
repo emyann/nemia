@@ -26,7 +26,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { splitFrontmatter } from 'agent-orchestrator/workflow';
 import { bash, deniedPartsOfCall, reaches, runsUnder, shown, type Call } from 'test-kit/fence';
-import { copyOf, rendered, SDLC } from './template.ts';
+import { copyOf, onGithub, rendered, SDLC } from './template.ts';
 
 /**
  * The store a factory names, set so the rendered rules show it: absolute, and so written with two slashes, as Claude Code reads an
@@ -124,7 +124,7 @@ const cut =
 /** sdlc as it ships, on either way it lands, and a copy with lines cut from both fence files and from two agents' own lists. */
 const TREES = await rendered([
   { name: 'shipped', template: copyOf(SDLC), sets: [`storeRoot=${STORE}`] },
-  { name: 'github', template: copyOf(SDLC), sets: [`storeRoot=${STORE}`, 'github=true'] },
+  { name: 'github', template: copyOf(SDLC), ...onGithub([`storeRoot=${STORE}`]) },
   {
     name: 'cut',
     template: copyOf(SDLC, {

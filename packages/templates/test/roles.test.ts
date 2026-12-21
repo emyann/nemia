@@ -88,7 +88,7 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
   const held = {} as { grants: Bound };
 
   beforeAll(async () => {
-    held.grants = await bound((await renderedSdlc()).store);
+    held.grants = await bound((await renderedSdlc([], 'github')).store);
   }, 120_000);
 
   for (const [who, caller, requests] of CALLS)

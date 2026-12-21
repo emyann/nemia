@@ -167,6 +167,16 @@ test('a factory whose template declares a boolean that follows a host is told ho
   assert.equal(followOf('acme', '4.9.0', { lands: { type: 'boolean', description: 'whether it lands', default: false } }), undefined);
 });
 
+test('a template that starts an add-on on a host is followed by attaching it, and detaching the one it starts elsewhere', () => {
+  const follow = followOf('acme', '4.9.0', {}, [
+    { name: 'there', settings: [], whenOrigin: 'example.org' },
+    { name: 'here', settings: [], unlessOrigin: 'example.org' },
+  ]);
+  assert.deepEqual([follow?.host, follow?.parameter], ['example.org', 'there']);
+  assert.match(follow?.line ?? '', /^nemia factory upgrade acme --to 4\.9\.0 --detach here --add-on there --dry-run$/);
+  assert.equal(followOf('acme', '4.9.0', {}, [{ name: 'here', settings: [], unlessOrigin: 'example.org' }]), undefined);
+});
+
 test("a cloned volume's origin is on its spec, and a volume given no URL has none", () => {
   const into = path.join(home, 'clones', 'h', 'o', 'r');
   const mill: FactoryListing = {

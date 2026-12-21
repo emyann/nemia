@@ -160,7 +160,7 @@
     },
     {
       "term": "Condition reason",
-      "meaning": "why a factory's condition holds or not, one word: `Rendered`, `Upgraded`, `TemplateInvalid`, `VersionDrift`, `ParamsChanged`, `ContentChanged`, `VersionUnknown` or `UpgradePending` for `Applied`; `NoUpgrade`, `Merged` or `Conflicts` for `ConflictsPending`. A status file holding another word reads as none, and the next pass writes it again; the sentence is its `message`.",
+      "meaning": "why a factory's condition holds or not, one word: `Rendered`, `Upgraded`, `TemplateInvalid`, `VersionDrift`, `ParamsChanged`, `ContentChanged`, `MergeBreaks` (an upgrade merged with your changes would leave a workflow that does not load), `VersionUnknown` or `UpgradePending` for `Applied`; `NoUpgrade`, `Merged` or `Conflicts` for `ConflictsPending`. A status file holding another word reads as none, and the next pass writes it again; the sentence is its `message`.",
       "type": "FactoryConditionReason",
       "see": {
         "label": "Factories",

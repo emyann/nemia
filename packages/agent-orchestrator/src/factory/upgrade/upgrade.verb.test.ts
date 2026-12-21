@@ -354,10 +354,13 @@ test("a step's own closeout schema carried by an upgrade: its line merged into a
   fs.appendFileSync(path.join(treeDir(ROOT, 'schemed'), IMPLEMENT), '\nKeep the commits small.\n');
   released(dir, '0.2.0', 5);
   setKey(dir, 'workflows/dev/implement.md', 'output', 'implement.schema.json');
+  edit(dir, 'agents/implementer/agent.yaml', (spec) => {
+    spec.overridable = [...(spec.overridable ?? []), 'output'];
+  });
   fs.writeFileSync(path.join(dir, SCHEMA), STEP_OUTPUT_SCHEMA);
   await main(['factory', 'upgrade', 'schemed', '--to', '0.2.0'], noEngine());
   const status = await reconciled(templated('schemed'));
-  assert.equal(status.version, '0.2.0');
+  assert.equal(status.version, '0.2.0', status.conditions[0]?.message);
   assert.equal(status.upgrade, undefined, 'no conflict');
   const step = textIn(treeDir(ROOT, 'schemed'), IMPLEMENT);
   assert.match(step, /^output: implement\.schema\.json$/m, "the template's line");

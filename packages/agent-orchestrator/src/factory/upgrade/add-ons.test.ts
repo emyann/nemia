@@ -316,6 +316,26 @@ describe('an add-on attached, moved and detached: the packages assembled again a
   });
 });
 
+test("an upgrade that would break a workflow once merged with the person's edits leaves the tree as it is, and says which", async () => {
+  const template = await made('breaking');
+  const own = path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/notes.md');
+  fs.writeFileSync(own, '---\nkind: step\nafter: review\nplace: git\nbudget: 2\n---\nWrite notes of the review.\n');
+  assert.equal((await pass('breaking')).conditions[0]?.reason, 'Rendered');
+  const hires = (parse(fs.readFileSync(path.join(template, 'nemia.yaml'), 'utf8')) as { spec: { hires: Record<string, string> } }).spec
+    .hires;
+  released(template, { version: '0.2.0', hires: Object.fromEntries(Object.entries(hires).filter(([at]) => at !== 'dev/review')) });
+  fs.rmSync(path.join(template, 'workflows/dev/review.md'));
+  setKey(template, 'workflows/dev/ship.md', 'after', 'implement');
+  const before = fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8');
+  await factory('upgrade', 'breaking', '--to', '0.2.0');
+  const applied = (await pass('breaking')).conditions[0];
+  assert.equal(applied?.reason, 'MergeBreaks', applied?.message);
+  assert.match(applied?.message ?? '', /review/);
+  assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8'), before, 'the tree is left as it is');
+  fs.rmSync(own);
+  assert.equal((await pass('breaking')).conditions[0]?.reason, 'Upgraded', 'once the tree loads merged, the upgrade goes in');
+});
+
 test('REFUSED, nothing written: no plan, no add-on, other files under its version, a place the template lacks, and a detach of none', async () => {
   const template = await made('refusing');
   const dir = audit();

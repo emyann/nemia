@@ -11,7 +11,7 @@ import { originHostOf, originParams } from '../volume/origin-params.ts';
 import { openedTree, packageSkillNames } from '../../template/template.store.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
-import { declaredSettings } from '../../template/index.ts';
+import { declaredSettings, startingAddOnsIn } from '../../template/index.ts';
 import type { StartingOrigin } from '../../template/index.ts';
 
 /**
@@ -26,6 +26,18 @@ export const declaredAt = Effect.fn('declaredAt')(function* (template: TemplateA
   const read = yield* tried(() => openedTree(place, tree, packageSkillNames()));
   if (read.problems.length) return {};
   return declaredSettings(read.folder, read.text);
+});
+
+/**
+ * The add-ons the template at `template` starts a factory with (`spec.addOns`), in order, read as `declaredAt` reads; none where it
+ * does not open without a problem.
+ * @param template The template: its source, a path or a builtin's name, and, taken from a catalog, its pin.
+ */
+export const startingAt = Effect.fn('startingAt')(function* (template: TemplateAt) {
+  const place = yield* templateRead(template);
+  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
+  const read = yield* tried(() => openedTree(place, tree, packageSkillNames()));
+  return read.problems.length ? [] : startingAddOnsIn(read.folder).map(({ entry }) => entry);
 });
 
 /**

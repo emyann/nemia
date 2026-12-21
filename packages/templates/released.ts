@@ -8,7 +8,9 @@
  * tip). For each template of the workspace it reads the version the base records, the version where the branch forked (the merge base)
  * and the branch's own, merges `nemia.yaml` over the three with their version line set to the base's, and digests the merged content at
  * the base's version: where that is the digest the base records, nothing of the template changed and the base's record stands; where it
- * is not, the template takes the least version above the base's of the kind the branch bumped by (`landedVersion`, which
+ * is not, or where the branch bumped its major (a template whose starting add-ons need its next major does not lint at its last, so its
+ * content is not digested at the base's version then), the template takes the least version above the base's of the kind the branch
+ * bumped by (`landedVersion`, which
  * `contracts/version.contract.ts` proves), and its record is that version with the digest of the content under it. So two runs that
  * changed one template side by side never both claim one version. It writes the version into `nemia.yaml` and the record into
  * `released.json`, and `git add`s each, changing nothing else; it refuses, exit 1 with what to do on stderr and the merge as it was,
@@ -237,7 +239,9 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
     throw new Refusal(
       `${file} conflicts with the base outside its version line: merge the base into the branch, resolve ${file} there and bump its spec.version, then land again`,
     );
-  const changed = digestOf(path.join(root, ws), template, modes, { 'nemia.yaml': manifest }) !== recorded.digest;
+  const changed =
+    bumpOf(seam.forked, seam.branch) === 'major' ||
+    digestOf(path.join(root, ws), template, modes, { 'nemia.yaml': manifest }) !== recorded.digest;
   const landed = landedVersion({ ...seam, changed });
   if (landed.kind === 'refused')
     throw new Refusal(

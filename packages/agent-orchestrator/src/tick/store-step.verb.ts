@@ -15,6 +15,7 @@ import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { over, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import type { QueueStarted } from '../inbox/index.ts';
+import { Informer } from '../rest/informer.verb.ts';
 import type { RunStatusWord } from 'objects';
 import { RUN_PHASE_IN_PLAY, type RunPhase } from '../phase/phase.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
@@ -41,7 +42,7 @@ import { addsMissingNow } from '../library/library.verb.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { passParents } from '../views/views.verb.ts';
-import { inboxNow, releasedThrough, startQueued, type RunReleased } from '../inbox/inbox.verb.ts';
+import { inboxNow, passCards, releasedThrough, startQueued, type PassCards, type RunReleased } from '../inbox/inbox.verb.ts';
 import { nextFire, startDue } from '../factory/schedule/schedule.verb.ts';
 import type { ScheduleStarted } from '../factory/schedule/schedule.ts';
 import { noteSeen, within, withinEffect } from '../meter/tally.store.ts';
@@ -129,11 +130,21 @@ const phaseOfStatus = (status: RunStatusWord | undefined) =>
  * What the inbox owes the feed (`inboxNow`): its cards' clashes and their stalled waits, each run's wait read through `released` and its
  * phase as the working set judged it; none of either where the inbox does not read.
  */
-const inboxOfStep = (ws: WorkingSet, released: RunReleased) =>
-  inboxNow(openRuns(ws), released, (id) => phaseOfStatus(ws.advanced.get(id)?.status), ws.cardRuns).pipe(
+const inboxOfStep = (entries: PassRead, ws: WorkingSet, released: RunReleased) =>
+  (Exit.isSuccess(entries)
+    ? inboxNow(entries.value, openRuns(ws), released, (id) => phaseOfStatus(ws.advanced.get(id)?.status), ws.cardRuns)
+    : Effect.failCause(entries.cause)
+  ).pipe(
     Effect.map(({ clashes, stalled }) => ({ clashes, waits: stalled }) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
     Effect.orElseSucceed(() => ({}) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
   );
+
+/** What the pass's one read of the inbox's entries came to (`passCards`). */
+type PassRead = Exit.Exit<PassCards, Effect.Error<ReturnType<typeof passCards>>>;
+
+/** The queue's next card started over the entries the pass read; the pass's failed read is the start's failure. */
+const queueStarted = (entries: PassRead, ...given: Parameters<typeof startQueued> extends [unknown, ...infer R] ? R : never) =>
+  Exit.isSuccess(entries) ? startQueued(entries.value, ...given) : Effect.failCause(entries.cause);
 
 /**
  * End each assignee that no longer stands: every run of the working set that someone has in hand is judged as the list judges it
@@ -368,11 +379,12 @@ export const storeStep = Effect.fn('storeStep')(function* (
   if (waiting.length > 0) yield* observed(e, ws, waiting, judging, verify);
   const released = releasedThrough(e, passParents());
   const assigneeBack = yield* withinEffect('act', assigneesEnded(e, home, ws));
-  const inbox = yield* inboxOfStep(ws, released);
+  const entries = yield* Effect.exit(passCards((yield* Informer)?.cards ?? ws.cards, yield* setting('verifyRest')));
+  const inbox = yield* inboxOfStep(entries, ws, released);
   yield* withinEffect('act', (yield* ProposalsAct)(stateReader(ws, home)));
   const queue =
     slotFree({ inFlight: counted, cap: ran.runs }) && !(yield* tried(() => readPause(home)))
-      ? yield* withinEffect('act', startQueued(repo, runs, released, ws.cardRuns))
+      ? yield* withinEffect('act', queueStarted(entries, repo, runs, released, ws.cardRuns))
       : undefined;
   const scheduled =
     !(queue && 'run' in queue) && slotFree({ inFlight: counted, cap: ran.runs }) && !(yield* tried(() => readPause(home)))

@@ -62,7 +62,6 @@ import {
   frontmatterOrNull,
   readFrontmatter,
   renderFrontmatter,
-  withKey,
   type FrontmatterEntry,
   type FrontmatterPair,
 } from '../frontmatter/frontmatter.ts';
@@ -157,7 +156,7 @@ function refuse(cause: Omit<FileCause, 'message'>, why: string): never {
  */
 export function parseInboxCard(file: string, text: string) {
   const { block, body } = splitFrontmatter(file, text);
-  const keys = block === null ? {} : inboxKeys(file, block);
+  const keys = block === null ? {} : inboxKeys(file, readFrontmatter(file, block).entries);
   const { workflow, queued, gate, model, factory, from, after } = keys;
   const name = file.slice(0, -'.md'.length);
   if (queued !== undefined && !isInstant(queued)) {
@@ -318,16 +317,14 @@ export function unfactoredCardRefusal(file: string, names: readonly string[], fi
 }
 
 /** An inbox card's frontmatter as key → value: each of its keys at most once, to something; any other key refused by name. */
-function inboxKeys(file: string, block: string) {
-  const all = readFrontmatter(file, block).entries;
+function inboxKeys(file: string, all: readonly FrontmatterEntry[]) {
   const entries = all.filter((entry) => entry.key === 'labels');
   const fileEntries = all.filter((entry) => entry.key === 'files');
-  const labelless = entries.length ? withKey(file, block, 'labels', undefined) : block;
-  const flatBlock = fileEntries.length ? withKey(file, labelless, 'files', undefined) : labelless;
+  const flat = all.filter((entry) => entry.key !== 'labels' && entry.key !== 'files');
   const labels = labelsOf(file, entries);
   const files = filesOf(file, fileEntries);
   return {
-    ...flatKeys(file, flatBlock),
+    ...flatKeys(file, flat),
     ...(labels !== undefined ? { labels } : {}),
     ...(files !== undefined ? { files } : {}),
   };
@@ -397,10 +394,10 @@ function labelsOf(file: string, entries: readonly FrontmatterEntry[]) {
 }
 
 /** A card's frontmatter but its `labels:`, as key → one line of text. */
-function flatKeys(file: string, block: string) {
+function flatKeys(file: string, entries: readonly FrontmatterEntry[]) {
   return frontmatterKeys(
     file,
-    block,
+    entries,
     FLAT_KEYS,
     (key) =>
       `${file}: \`${key}\` is not a key an inbox card has. An inbox card's keys are: ${INBOX_KEYS.join(', ')}, each optional — what runs it, an old card's retired repository, when it was queued to start on its own, the step its run waits at for a person, the model a step runs on in its run, the factory that processes it, the runs it is handed as context, the cards it waits on, a person's labels on it, and the files it carries; how its steps run is its workflow's to say. Correct the spelling or delete the line — a key nothing reads is a constraint nobody enforces.`,
@@ -1177,7 +1174,7 @@ export function ideaCard(
   const entries = (block === null ? null : frontmatterOrNull(block))?.entries ?? [];
   const isCardKey = (key: string) => (INBOX_KEYS as readonly string[]).includes(key);
   if (split && block !== null && entries.length && entries.every(({ key }) => isCardKey(key))) {
-    const read = inboxKeys(from, block);
+    const read = inboxKeys(from, entries);
     if (read.queued !== undefined) {
       refuse(
         { reason: 'FieldValueNotSupported', field: 'queued' },

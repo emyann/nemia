@@ -18,6 +18,7 @@ import {
   daysOfRange,
   daysPast,
   healthOf,
+  HOUR,
   hoursDue,
   isRange,
   SERIES_LABEL_KEYS,
@@ -140,6 +141,52 @@ const linesIn = (text: string) => {
 /** The bytes the tail read takes: many lines longer than a histogram's. */
 const TAIL = 16_384;
 
+/** The time of a line, undefined where it does not read. */
+const firstTime = (text: string) => {
+  const value = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
+  return typeof value === 'object' && value !== null && 't' in value && typeof value.t === 'string' ? value.t : undefined;
+};
+
+/**
+ * The lines of a tier's day read backwards from the end of its file, `TAIL` bytes at a time, until the first whole line read is before
+ * `since` or the file's start is reached; a partial first line is left out. With no `since`, the one chunk of the end. Relies on a day
+ * file being appended in time order. Counts each chunk it reads; none for no file.
+ * @param home The store's root folder.
+ * @param tier The tier read.
+ * @param day The UTC day, `YYYY-MM-DD`.
+ * @param since The ISO time the lines wanted are at or after, or undefined to read one chunk.
+ */
+const tailOf = (home: string, tier: Tier, day: string, since: string | undefined) => {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(dayFile(home, tier, day), 'r');
+    let start = fs.fstatSync(fd).size;
+    const chunks: Buffer[] = [];
+    for (;;) {
+      const length = Math.min(start, TAIL);
+      const buf = Buffer.alloc(length);
+      fs.readSync(fd, buf, 0, length, start - length);
+      countRead(length);
+      start -= length;
+      const newline = buf.indexOf(10);
+      const later = chunks.slice();
+      chunks.unshift(buf);
+      if (start === 0) return linesIn(Buffer.concat(chunks).toString('utf8')).lines;
+      if (newline < 0) continue;
+      const rest = buf.subarray(newline + 1);
+      const end = rest.indexOf(10);
+      const line = end >= 0 ? rest.subarray(0, end) : Buffer.concat([rest, ...later]);
+      const first = since === undefined ? undefined : firstTime(line.toString('utf8'));
+      if (since === undefined || (first !== undefined && first < since))
+        return linesIn(Buffer.concat([rest, ...later]).toString('utf8')).lines;
+    }
+  } catch {
+    return [];
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+};
+
 /**
  * The last line of `tier`'s latest day, read off the file's tail alone; undefined where none reads.
  * @param home The store's root folder.
@@ -147,27 +194,7 @@ const TAIL = 16_384;
  */
 export const lastLine = (home: string, tier: Tier) => {
   const day = days(home, tier).at(-1);
-  if (!day) return undefined;
-  let fd: number | undefined;
-  try {
-    fd = fs.openSync(dayFile(home, tier, day), 'r');
-    const size = fs.fstatSync(fd).size;
-    const length = Math.min(size, TAIL);
-    const buf = Buffer.alloc(length);
-    fs.readSync(fd, buf, 0, length, size - length);
-    countRead(length);
-    return linesIn(
-      buf
-        .toString('utf8')
-        .split('\n')
-        .slice(size > length ? 1 : 0)
-        .join('\n'),
-    ).lines.at(-1);
-  } catch {
-    return undefined;
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
+  return day ? tailOf(home, tier, day, undefined).at(-1) : undefined;
 };
 
 /**
@@ -215,8 +242,9 @@ export const dropDay = (home: string, tier: Tier, day: string) => fs.rmSync(dayF
 
 /**
  * The series kept on a pass at `now`, from the passes the ring holds after it (`ring`, oldest first): the minutes due rolled and appended,
- * then the hours due rolled from the minute files, then each tier's days past its retention deleted (`WF_METRICS_MINUTE_DAYS`,
- * `WF_METRICS_HOUR_DAYS`). Throws what a read or a write threw, a retention refused among them: the tick's to say, never to stop on.
+ * then the hours due rolled from the minute files (the day of the last hour line off its tail, back to the first hour due), then each
+ * tier's days past its retention deleted (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`). Throws what a read or a write threw, a
+ * retention refused among them: the tick's to say, never to stop on.
  * @param home The store's root folder.
  * @param ring The passes the ring holds, oldest first.
  * @param config The store's settings: each tier's retention, in days.
@@ -228,9 +256,10 @@ export const keepSeries = (home: string, ring: readonly RecentPass[], config: Se
   const due = hoursDue(lastMinute, lastLine(home, 'hour')?.t, now);
   if (due) {
     const from = due.after === undefined ? '' : dayOf(due.after);
+    const first = due.after === undefined ? undefined : new Date(Date.parse(due.after) + HOUR).toISOString();
     const minutes = days(home, 'minute')
       .filter((d) => d >= from && d <= dayOf(due.before))
-      .flatMap((d) => readDay(home, 'minute', d));
+      .flatMap((d) => (first !== undefined && d === from ? tailOf(home, 'minute', d, first) : readDay(home, 'minute', d)));
     appendLines(home, 'hour', rollHours(minutes, due));
   }
   for (const day of daysPast(days(home, 'minute'), now, config.metricsMinuteDays)) dropDay(home, 'minute', day);

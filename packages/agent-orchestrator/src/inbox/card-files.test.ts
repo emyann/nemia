@@ -36,3 +36,20 @@ for (const [row, block] of [
     assert.throws(() => parseInboxCard('look.md', `---\n${block}\n---\nLook.\n`), WorkflowError);
   });
 }
+
+test('a card with two bad keys at once is refused by the first of: labels, files, then an unknown key', () => {
+  const refusedAt = (text: string) => {
+    try {
+      parseInboxCard('look.md', text);
+    } catch (error) {
+      return (error as WorkflowError).causes[0].field;
+    }
+    return undefined;
+  };
+  const badLabels = 'labels: nope';
+  const badFiles = 'files: shot.png';
+  const unknown = 'bogus: x';
+  assert.equal(refusedAt(`---\n${unknown}\n${badFiles}\n${badLabels}\n---\nLook.\n`), 'labels');
+  assert.equal(refusedAt(`---\n${unknown}\n${badFiles}\n---\nLook.\n`), 'files');
+  assert.equal(refusedAt(`---\n${unknown}\n---\nLook.\n`), 'bogus');
+});

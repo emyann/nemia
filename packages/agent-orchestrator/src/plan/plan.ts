@@ -20,7 +20,7 @@
  * Pure: handed the folder's files, never reading one (`readPlan` in plan.store.ts reads them).
  */
 import { isReadme, LIST_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
-import { flatValue, frontmatterOrNull, readFrontmatter } from '../frontmatter/frontmatter.ts';
+import { flatValue, frontmatterOrNull, readFrontmatter, type FrontmatterEntry } from '../frontmatter/frontmatter.ts';
 
 /** One entry of a plan folder: its name there — a folder inside it with a trailing `/` — and, for a `.md` file, its text. */
 export type PlanFile = { file: string; text: string };
@@ -155,7 +155,7 @@ export function cardToStart(file: string, text: string, after: readonly string[]
   if (split.block === null) return null;
   const read = frontmatterOrNull(split.block);
   if (!read?.entries.length || !read.entries.every(({ key }) => KEY_WORD.test(key))) return null;
-  const keys = frontmatterKeys(file, split.block, CARD_KEYS, (key) => startUnknown(file, key));
+  const keys = frontmatterKeys(file, read.entries, CARD_KEYS, (key) => startUnknown(file, key));
   const body = bodyOf(file, split.body);
   const waits = afterOf(file, keys.after);
   if (waits.length && !after.length) {
@@ -180,7 +180,7 @@ const startUnknown = (file: string, key: string) =>
 
 /** A card's frontmatter as key → value: every line a key a card has, set once, to something. */
 function readCardKeys(file: string, block: string) {
-  return frontmatterKeys(file, block, CARD_KEYS, (key) =>
+  return frontmatterKeys(file, readFrontmatter(file, block).entries, CARD_KEYS, (key) =>
     key === 'repo'
       ? `${file}: \`repo\` is not a key a plan's card has: a plan works on one repository, the one nemia start <folder> --repo <r> is given, and a card started by hand works on nemia start's --repo. \`repo:\` is an inbox card's — delete the line, or file the idea in the inbox: nemia inbox add <file> --repo <r>.`
       : `${file}: \`${key}\` is not a key a card has. A card's keys are: ${CARD_KEYS.join(', ')} — what runs it, and what succeeds first; how its steps run is its workflow's to say. Correct the spelling or delete the line — a key nothing reads is a constraint nobody enforces.`,
@@ -189,17 +189,22 @@ function readCardKeys(file: string, block: string) {
 
 /**
  * A card's frontmatter as key → value, for the keys `keys` a card of its kind has — a plan's (`CARD_KEYS`) or the inbox's (`INBOX_KEYS` in
- * inbox.ts) — each set once, to something. The block is read as YAML (`readFrontmatter`), and a list on `after:` or `from:`
+ * inbox.ts) — each set once, to something. The entries are the block read as YAML (`readFrontmatter`), and a list on `after:` or `from:`
  * (`LIST_KEYS`) as the comma string. Refused by name: a block YAML does not read, the former line form among them, a key set twice or
  * to nothing, a list on any other key (`flatValue`), and any key not in `keys`, in the words `unknown` gives for it.
  * @param file The card's file name, as a refusal names it.
- * @param block The card's frontmatter block, between its `---` lines.
+ * @param entries The card's frontmatter entries, as `readFrontmatter` gave them.
  * @param keys The keys a card of its kind has.
  * @param unknown The words of the refusal of a key not in `keys`, given that key.
  */
-export function frontmatterKeys<K extends string>(file: string, block: string, keys: readonly K[], unknown: (key: string) => string) {
+export function frontmatterKeys<K extends string>(
+  file: string,
+  entries: readonly FrontmatterEntry[],
+  keys: readonly K[],
+  unknown: (key: string) => string,
+) {
   const read: Partial<Record<K, string>> = {};
-  for (const entry of readFrontmatter(file, block).entries) {
+  for (const entry of entries) {
     const { key } = entry;
     if (!(keys as readonly string[]).includes(key)) refuse(unknown(key), key);
     if (Object.hasOwn(read, key)) {

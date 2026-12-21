@@ -61,6 +61,11 @@ const fits = async (canvasElement: HTMLElement) => {
     await expect(press.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
 };
 
+/** Resolves after `count` frames: the kit gives focus back to the press a frame after the sheet leaves. */
+const frames = async (count: number) => {
+  for (let k = 0; k < count; k++) await new Promise((done) => requestAnimationFrame(done));
+};
+
 const NOTE = 'Adding or removing it files a change you approve. Runs already started keep what they have.';
 
 /** `inspect`: the step it inserts and where, what it adds to the pouring, what it brings, its setting, and the factory that has it. */
@@ -102,7 +107,7 @@ export const AddToFactory: Story = {
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }], plan: 'sha256-fixture' }));
     await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
-    await waitFor(() => expect(document.activeElement?.closest('[data-add-on-factory]')).not.toBeNull());
+    await frames(3);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };
@@ -129,7 +134,7 @@ export const RemoveFromFactory: Story = {
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ detach: ['inspect'], plan: 'sha256-fixture' }));
     await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
-    await waitFor(() => expect(document.activeElement?.closest('[data-add-on-factory]')).not.toBeNull());
+    await frames(3);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };

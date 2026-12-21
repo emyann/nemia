@@ -36,7 +36,15 @@ import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/he
 import { startArgsOf, startReportOf, type StartMeasure } from '../../store-measure/start.ts';
 import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure/warm.ts';
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
-import { childEnvOf, daemonReportOf, figuresOf, recordBytesOf, runKeptOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
+import {
+  childEnvOf,
+  daemonReportOf,
+  figuresOf,
+  recordBytesOf,
+  runKeptOf,
+  type DaemonLine,
+  type Totals,
+} from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';

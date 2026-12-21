@@ -15,8 +15,25 @@ export type StartingValue = string | number | boolean;
 /** One setting a starting add-on is given: the add-on's setting by its key, and its value. */
 export type StartingSetting = { readonly key: string; readonly value: StartingValue };
 
-/** One entry of a template's `spec.addOns`: the shipped add-on's name, and the settings the factory starts with for it. */
-export type StartingAddOn = { readonly name: string; readonly settings: readonly StartingSetting[] };
+/**
+ * One entry of a template's `spec.addOns`: the shipped add-on's name, the settings the factory starts with for it, and the origin
+ * condition it is attached under, where it has one, on the rule a setting's `whenOrigin` follows (`origin-params.contract.ts`): with
+ * `whenOrigin: <host>` only where the factory's first writable volume was cloned from that host, with `unlessOrigin: <host>` everywhere
+ * else (a folder of the machine, another host, no writable volume). Each a bare lower-case host, and never both: the template's check
+ * refuses either, so no entry reaching these functions has both.
+ */
+export type StartingAddOn = {
+  readonly name: string;
+  readonly settings: readonly StartingSetting[];
+  readonly whenOrigin?: string;
+  readonly unlessOrigin?: string;
+};
+
+/**
+ * The origin a factory is made on, as the condition reads it: the host its first writable volume was cloned from, lower-cased; absent
+ * where it has no writable volume, or that volume was given by its path (`originSetsAt`'s reading of the volumes).
+ */
+export type StartingOrigin = { readonly originHost?: string };
 
 /** A setting an add-on's manifest declares: its key and its type. */
 export type DeclaredSetting = { readonly key: string; readonly type: TemplateParameterType };
@@ -97,5 +114,62 @@ const startingRefusalSpec = spec<
   },
 });
 
-/** `startingRefusal`'s type, which `src/template/starting.ts` takes. */
+/** `startingRefusal`'s type, which `src/template/starting.ts` takes. `earlier` is the names before it that hold on the same origin. */
 export type StartingRefusalOf = Implementation<typeof startingRefusalSpec>;
+
+/** Whether `listed` carries at most one origin condition, as the template's check holds every entry. */
+const oneCondition = (listed: StartingAddOn) => listed.whenOrigin === undefined || listed.unlessOrigin === undefined;
+
+const startingHoldsSpec = spec<(listed: StartingAddOn, origin: StartingOrigin) => boolean>({
+  requires: ({ input: [listed] }) => oneCondition(listed),
+  ensures: {
+    unconditionedHolds: {
+      description: 'An entry with no origin condition is attached on every origin',
+      condition: ({ input: [listed], output }) => listed.whenOrigin !== undefined || listed.unlessOrigin !== undefined || output,
+    },
+    whenOriginExactly: {
+      description: 'An entry with whenOrigin is attached exactly where the first writable volume was cloned from that host',
+      condition: ({ input: [listed, origin], output }) =>
+        listed.whenOrigin === undefined || output === (origin.originHost === listed.whenOrigin),
+    },
+    unlessOriginExactly: {
+      description: 'An entry with unlessOrigin is attached exactly where the first writable volume was not cloned from that host',
+      condition: ({ input: [listed, origin], output }) =>
+        listed.unlessOrigin === undefined || output === (origin.originHost !== listed.unlessOrigin),
+    },
+  },
+});
+
+/** `startingHolds`'s type, which `src/template/starting.ts` takes: whether an entry is attached to a factory made on `origin`. */
+export type StartingHolds = Implementation<typeof startingHoldsSpec>;
+
+/** The host an entry's condition names, where it names one. */
+const hostOf = (listed: StartingAddOn) => listed.whenOrigin ?? listed.unlessOrigin;
+
+/**
+ * The origins a template's starting add-ons are judged on, so that two entries are judged together only where both can be attached:
+ * the origin with no host, and one for each host a condition names. Every other origin selects as the one with no host does, since no
+ * condition names its host; which order the origins come in, and whether one is said twice, is the code's (`open`).
+ */
+const startingOriginsSpec = spec<(listed: readonly StartingAddOn[]) => readonly StartingOrigin[]>({
+  open: ['output'],
+  ensures: {
+    hostlessJudged: {
+      description: 'The origin with no host (a folder of the machine, or no writable volume) is always judged',
+      condition: ({ output }) => output.some((origin) => origin.originHost === undefined),
+    },
+    namedHostJudged: {
+      description: 'Each host an entry names in its condition is judged',
+      condition: ({ input: [listed], output }) =>
+        listed.every((one) => hostOf(one) === undefined || output.some((origin) => origin.originHost === hostOf(one))),
+    },
+    onlyNamedHosts: {
+      description: 'No host is judged that no entry names',
+      condition: ({ input: [listed], output }) =>
+        output.every((origin) => origin.originHost === undefined || listed.some((one) => hostOf(one) === origin.originHost)),
+    },
+  },
+});
+
+/** `startingOrigins`'s type, which `src/template/starting.ts` takes. */
+export type StartingOrigins = Implementation<typeof startingOriginsSpec>;

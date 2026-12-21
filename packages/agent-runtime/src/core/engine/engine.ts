@@ -842,8 +842,8 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  *    pass reports is what `view` reads after it.
  *    A task left unsettled with its last attempt open is kept in the memo's `inFlight`, for the look (`look`).
  * 6. It drops from the memo every task the store no longer lists, and from `inFlight` each that settled.
- * 7. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory beside those it read since, and asks it to
- *    mark the settled tasks it skipped that are not yet marked (`markSkipped`).
+ * 7. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory beside those it read since, and asks
+ *    it to mark the settled tasks it skipped that are not yet marked (`markSkipped`).
  * 8. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
  *
  * Its span says how many tasks the store listed (`tasks`) and how many the memo kept (`kept`): a kept task makes no span of its own.

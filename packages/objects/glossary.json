@@ -154,7 +154,21 @@
       "retired": [
         {
           "spelling": "accepted",
-          "card": "resource objects, P7: the Run's double spellings go before v1 — one approve, one retry, one refresh, and `base` for what a step waits on"
+          "card": "resource objects, P7: the Run's double spellings go before v1 — one approve, one retry, one refresh, and `base` for what a step waits on",
+          "kept": [
+            {
+              "path": "packages/objects/src/commands-runs-answer.ts",
+              "why": "`--accept` answers a change that widens access at a gate, beside `--decline`: not the Run's old spelling of an approval"
+            },
+            {
+              "path": "packages/objects/src/run-actions.ts",
+              "why": "the approval's `accepted` lists the widening changes the person said yes to, beside `declined`"
+            },
+            {
+              "path": "packages/objects/src/run-step.ts",
+              "why": "a change at a gate says whether it was `accepted`, beside `declined`"
+            }
+          ]
         }
       ]
     },

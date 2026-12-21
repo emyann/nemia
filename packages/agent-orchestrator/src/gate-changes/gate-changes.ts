@@ -6,7 +6,7 @@
  * its own answers from the same approvals (`answersFor`). What a definition item widens is judged by the machinery beforehand
  * (`judged.verb.ts`) and handed in as a lookup. Pure.
  */
-import type { ChangeAction, ChangeKind } from 'objects';
+import type { ChangeAction, ChangeKind, ProposableKind } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
@@ -30,7 +30,7 @@ export type GateChange = {
   accepted: boolean;
   widenedBy: string[] | null;
   message: string | null;
-  objects: { kind: string; name: string; verb: string }[];
+  objects: { kind: ProposableKind; name: string; verb: string }[];
 };
 
 /** What the machinery judged of a definition item, by its node and name: the lines it widens access by, and why it cannot apply. */
@@ -39,7 +39,10 @@ export type Judged = (node: string, name: string) => { widenedBy: string[]; mess
 /** No definition item judged. */
 export const NOT_JUDGED: Judged = () => undefined;
 
-/** Whether a listed change widens access: a definition item judged to. */
+/**
+ * Whether a listed change widens access: a definition item judged to.
+ * @param c The change as listed, by what it widens access by.
+ */
 export const widensOf = (c: Pick<GateChange, 'widenedBy'>) => (c.widenedBy?.length ?? 0) > 0;
 
 /** The first line of `body`, cut to a screenful, or `name` where the body says none. */

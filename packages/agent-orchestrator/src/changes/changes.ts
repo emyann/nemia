@@ -8,7 +8,6 @@
  * Pure.
  */
 import { APPLY_AT, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_TITLE_MOST, proposalTitleRefusal } from 'objects';
-import { Option, Schema } from 'effect';
 import type { ApplyAt, ChangeAction, ProposedObject } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
@@ -199,9 +198,13 @@ function objectFieldsRefusal(o: Record<string, unknown>, at: string) {
 
 /** A spec given as JSON text read as an object, or why it is not one. */
 function specRead(text: string, at: string) {
-  const read = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(read)) return `${at}'s \`spec\` is not JSON text: write the spec as one JSON object in a string`;
-  const object = fieldsOf(read.value);
+  let read: unknown;
+  try {
+    read = JSON.parse(text);
+  } catch {
+    return `${at}'s \`spec\` is not JSON text: write the spec as one JSON object in a string`;
+  }
+  const object = fieldsOf(read);
   return object ?? `${at}'s \`spec\` is not a JSON object: write the spec as one JSON object in a string`;
 }
 

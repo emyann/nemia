@@ -29,7 +29,7 @@ export const declinedOf = (changes: Frozen<GateChanges> | null | undefined, unch
   (changes ?? []).filter((c) => unchecked.has(keyOf(c))).map(({ node, name }) => ({ node, name }));
 
 /** Whether a change widens access: a definition item the machinery judged so. Such a row starts unanswered and takes a Yes or a No. */
-export const widens = (c: { widenedBy: readonly string[] | null }) => (c.widenedBy?.length ?? 0) > 0;
+const widens = (c: { widenedBy: readonly string[] | null }) => (c.widenedBy?.length ?? 0) > 0;
 
 /**
  * What an approval sends of the changes the person accepted: each widening change said yes to, by its node and name, in the gate's order.
@@ -165,9 +165,7 @@ export function GateChangeRows({
       className="space-y-2 border border-outline-variant p-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
-        {open
-          ? 'Changes to make once you approve. Uncheck any you decline. Answer each that widens access.'
-          : 'The changes the approval left'}
+        {open ? 'Uncheck what you decline. Answer what widens access.' : 'The changes the approval left'}
       </Label>
       <ul className="space-y-1">
         {changes.map((c) => {

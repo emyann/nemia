@@ -28,6 +28,9 @@ export type GateProposalStep =
 /** The step is the machine's move `event`. */
 const moves = (s: GateProposalStep, event: 'approve' | 'decline') => s.kind === 'move' && s.event === event;
 
+/** The phase a proposal is filed in, and the only one the gate moves it from. */
+const WAITING = 'waiting' satisfies ProposalPhase;
+
 const gateProposalStepSpec = spec<(choice: ChangeChoice, phase: ProposalPhase | null) => GateProposalStep>({
   ensures: {
     aYesFilesWhatIsNotFiled: {
@@ -37,7 +40,7 @@ const gateProposalStepSpec = spec<(choice: ChangeChoice, phase: ProposalPhase | 
     aYesIsTheProposalsOneApproval: {
       description:
         'The gate approves a proposal exactly when the person said yes and it waits: the approval the machine takes only from waiting',
-      condition: ({ input: [choice, phase], output }) => moves(output, 'approve') === (choice === 'apply' && phase === 'waiting'),
+      condition: ({ input: [choice, phase], output }) => moves(output, 'approve') === (choice === 'apply' && phase === WAITING),
     },
     aNoFilesNothing: {
       description: 'A no, or no answer, never files a proposal',
@@ -49,17 +52,17 @@ const gateProposalStepSpec = spec<(choice: ChangeChoice, phase: ProposalPhase | 
     },
     aNoDeclinesAWaitingProposal: {
       description: 'The gate declines a proposal exactly when the person said no and it waits',
-      condition: ({ input: [choice, phase], output }) => moves(output, 'decline') === (choice === 'decline' && phase === 'waiting'),
+      condition: ({ input: [choice, phase], output }) => moves(output, 'decline') === (choice === 'decline' && phase === WAITING),
     },
     noAnswerLeavesWhatWaits: {
       description: 'A widening item no one answered is left, filed or not, while nothing moved it past waiting',
       condition: ({ input: [choice, phase], output }) =>
-        !(choice === 'unanswered' && (phase === null || phase === 'waiting')) || output.kind === 'left',
+        !(choice === 'unanswered' && (phase === null || phase === WAITING)) || output.kind === 'left',
     },
     aProposalPastWaitingIsSettled: {
       description: 'A proposal the machine has taken past waiting is recorded at its phase, and the gate moves it no more',
       condition: ({ input: [, phase], output }) =>
-        phase === null || phase === 'waiting' || (output.kind === 'settled' && output.phase === phase),
+        phase === null || phase === WAITING || (output.kind === 'settled' && output.phase === phase),
     },
   },
 });

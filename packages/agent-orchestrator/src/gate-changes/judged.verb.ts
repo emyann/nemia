@@ -15,7 +15,12 @@ import { StoreRoot } from '../config/root.store.ts';
 import { NOT_JUDGED, proposalItemsAwaiting, type Judged } from './gate-changes.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 
-/** The name a gate files a definition item's proposal under: the run, the applying node and the item. */
+/**
+ * The name a gate files a definition item's proposal under: the run, the applying node and the item.
+ * @param run The run's id.
+ * @param node The applying node.
+ * @param item The item's name.
+ */
 export const gateProposalName = (run: string, node: string, item: string) => `${run}-${node}-${item}`;
 
 /**

@@ -9,7 +9,8 @@
 import { Effect } from 'effect';
 import { API_VERSION, PROPOSAL_OFFERS } from 'objects';
 import { Conflict, Forbidden } from '../refusal/refusal.ts';
-import { approvalJudged, approvedApplied } from '../approval/approve.verb.ts';
+import { approvedApplied } from '../approval/approve.verb.ts';
+import { approvalJudged } from '../approval/decided.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposedByOf, proposalMade } from './propose.verb.ts';
 import type { ProposalPlace } from './current.verb.ts';

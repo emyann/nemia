@@ -15,7 +15,8 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { plantFactory, rewriteRun, runRecord } from '../testing.ts';
 import { staged, story } from './story.ts';
-import { advanceRun, approveRun, runWith, startRun } from '../src/runner.ts';
+import { advanceRun, approveRun, runWith, startRun, tickRun } from '../src/runner.ts';
+import { withProposalsPass } from '../src/apply/pass.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { ProposalDoor } from '../src/proposal/proposal.store.ts';
@@ -69,6 +70,12 @@ const aRepo = () => {
 };
 
 const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+/** One pass of the tick over the store with the proposals pass the daemon gives it: it applies what the node approved. */
+const applying = () => {
+  const b = stage.board();
+  Object.assign(b.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
+  return stage.runWith(b.e, withProposalsPass(tickRun()));
+};
 const approve = (
   id: string,
   accepted: { node: string; name: string }[] = [],
@@ -115,6 +122,7 @@ describe('a yes at a gate applies a definition change through the proposal machi
     const id = await planned('plain', [await agentItem('plain', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
     await approve(id);
     await pass(id);
+    await applying();
     const proposal = await proposalOf('plain', `${id}-act-wording`);
     assert.equal(proposal?.status.phase, 'applied');
     assert.equal(proposal?.status.approvedBy?.by, 'person');
@@ -193,6 +201,7 @@ describe('an item that widens access starts unanswered', () => {
     const id = await planned('taken', [await widening('taken')]);
     await approve(id, [{ node: 'act', name: 'wider' }]);
     await pass(id);
+    await applying();
     assert.equal((await proposalOf('taken', `${id}-act-wider`))?.status.phase, 'applied');
     assert.match(fs.readFileSync(file, 'utf8'), /git diff/);
   });

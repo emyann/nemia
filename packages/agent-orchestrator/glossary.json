@@ -20,6 +20,10 @@
           "card": "decision 7: two verbs answer a waiting step, approve and retry",
           "kept": [
             {
+              "path": "packages/agent-orchestrator/src/gate/gate.verb.ts",
+              "why": "names `--accept`, which answers a change that widens access at a gate beside `--decline`: not the former verb"
+            },
+            {
               "path": "packages/agent-orchestrator/src/admission/admission.ts",
               "why": "names the former verb in its doc of what `RENAMED` takes"
             },

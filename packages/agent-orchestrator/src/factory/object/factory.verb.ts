@@ -32,7 +32,6 @@ import {
 import { declaredAt } from '../applied/declared.verb.ts';
 import type { TemplateSetting } from '../../template/index.ts';
 import { commandLine } from '../../command/command.ts';
-import { COMMANDS } from '../../command/commands.verb.ts';
 import { generationOf } from '../door/index.ts';
 import type { FactoryListing } from '../factory.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
@@ -283,11 +282,11 @@ export const factoryObject = Effect.fn('factoryObject')(function* (home: string,
   return yield* defaultFactoryObject(home, at);
 });
 
-/** The entry of the command table named `name`. */
+/** The words of the command named `name`, which `objects` holds. */
 const named = (name: string) => {
-  const command = COMMANDS.find((c) => c.name === name);
-  if (command === undefined) throw new Error(`No command '${name}' in the table (COMMANDS): name one it holds.`);
-  return command;
+  const command = COMMAND_WORDS.find((c) => c.name === name);
+  if (command === undefined) throw new Error(`No command '${name}' in objects' COMMAND_WORDS: name one it holds.`);
+  return { name: command.name, spec: command.spec };
 };
 
 /**

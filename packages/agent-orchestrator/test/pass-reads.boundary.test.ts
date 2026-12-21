@@ -35,6 +35,7 @@ import { placeOver, placeSplit, unreadBy } from './place-over.ts';
 import { gitPlace } from '../place/git/place.ts';
 import {
   advanceRun,
+  cancelRun,
   hold,
   retryRun,
   runWith as runEngine,
@@ -49,7 +50,9 @@ import { passRevisions } from '../src/revisions/pin.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { reportedEngine } from '../src/views/views.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
-import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
+import { freshAtRest, passParents, type AtRest } from '../src/views/views.verb.ts';
+import { releasedThrough } from '../src/inbox/inbox.verb.ts';
+import { freshWorkingSet, openRuns, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
 import { readStanding, standingFile } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { onYouWords, shownNote, shownStatus, standingLine } from '../src/list/list.ts';
@@ -114,6 +117,8 @@ const board = () => {
   const reads = new Map<string, number>();
   const writes = new Map<string, number>();
   const lists = { calls: 0 };
+  const viewed = new Map<string, number>();
+  const listed = new Map<string, number>();
   const counted = (into: Map<string, number>, id: string) => into.set(id, (into.get(id) ?? 0) + 1);
   const viewOf = (id: string) => {
     const t = tasks.get(id);
@@ -142,11 +147,15 @@ const board = () => {
     }),
     view: async (id: string) => {
       counted(reads, id);
+      counted(viewed, id);
       return viewOf(id);
     },
     list: async (ids: readonly string[]) => {
       lists.calls++;
-      for (const id of ids) counted(reads, id);
+      for (const id of ids) {
+        counted(reads, id);
+        counted(listed, id);
+      }
       return { views: ids.filter((id) => tasks.has(id)).map(viewOf), unreadable: [] };
     },
     file: async (spec: { id: string; brief: string }) => {
@@ -166,7 +175,7 @@ const board = () => {
     feed: async () => ({ entries: [], cursor: 0 }),
   };
   const settle = (id: string, phase: TaskPhase, closeout?: unknown) => Object.assign(tasks.get(id)!, { phase, closeout });
-  return { e: promised(e), reads, writes, lists, settle };
+  return { e: promised(e), reads, viewed, listed, writes, lists, settle, tasks };
 };
 
 /** A run of `implement → ship` on `repo`, implement committed and signed, its ending filed. */
@@ -309,8 +318,8 @@ row(GIT, 'a pass spends no git process more for more runs waiting on runs of the
   assert.equal(after.kinds.place.spawned, before.kinds.place.spawned, 'over one listing of branches per repository');
   assert.equal(
     after.records - before.records,
-    2 * added + 1,
-    'each run added is read once to be advanced and once to record its status, which reads the run it waits on; the one they newly wait on is read once to advance them: reads grow with the runs, never with the git processes',
+    added + 2,
+    'each run added is read once to be advanced; the one they newly wait on is read once to advance them and once for the batch that records their status, which shares one read of it: reads grow with the runs, never with the git processes',
   );
 });
 
@@ -691,3 +700,106 @@ test("a pass where no branch moved asks no distance from a run's base: a kept me
     process.env.PATH = was;
   }
 });
+
+const KEPT: Rows = [];
+const QUIET: Env = { ...ENV, WF_VERIFY_REST: '0' };
+const runQuiet = runOver(runEngine, gitPlaceLayer, QUIET);
+const pruned = () => JSON.stringify({ at: new Date().toISOString(), worktrees: [] });
+
+/** A failed run, and a run started `--after` it that stays queued: the parent is a finished run another waits on. */
+const waitedOnFailed = async (b: ReturnType<typeof board>) => {
+  const repo = aRepo();
+  const parent = await settledOne(b, repo, 'failed');
+  const child = await runPlaced(startRun({ brief: 'after the failed one', repo, workflowDir: oneStep, after: [parent.id] }));
+  return { parent, child, task: `${parent.id}-implement` };
+};
+
+/** The landing read of `id` over a pass's parents that share `rest`, and the views of its task the board answered while it read. */
+const releasedOver = async (b: ReturnType<typeof board>, rest: AtRest, id: string, task: string, verify = false, run = runQuiet) => {
+  b.viewed.clear();
+  const released = await run(b.e, releasedThrough(b.e, passParents(rest, verify))(id));
+  return { released, viewed: b.viewed.get(task) ?? 0 };
+};
+
+row(KEPT, "passes over a queued run keep the finished parent's read, and read it again once the parent's stamp moves", async () => {
+  const { b } = await theStore();
+  const repo = aRepo();
+  const parent = await settledOne(b, repo, 'succeeded');
+  const going = await runPlaced(startRun({ brief: 'still going', repo, workflowDir: oneStep }));
+  await runWith(b.e, advanceRun(runRecord(ROOT, going.id)));
+  b.tasks.get(`${going.id}-implement`)!.phase = 'running';
+  await runPlaced(startRun({ brief: 'after both', repo, workflowDir: oneStep, after: [parent.id, going.id] }));
+  const ws = freshWorkingSet();
+  const kept = async () => {
+    await runQuiet(b.e, tickRun({ workingSet: ws }));
+    return ws.rest.parents.get(parent.id)?.value;
+  };
+  const first = await kept();
+  assert.ok(first !== undefined, 'the passes keep the parent a queued run waits on');
+  assert.equal(await kept(), first, 'the next pass answers from what it kept, its stamp holding');
+  assert.equal(await kept(), first, 'and the one after');
+  plantMarker(ROOT, parent.id, 'pruned', pruned());
+  const moved = await kept();
+  assert.ok(moved !== undefined && moved !== first, 'its stamp moved: the next pass read it again');
+});
+
+row(KEPT, 'a parent whose run is still going is read on every pass, and never kept', async () => {
+  const { b } = await theStore();
+  const repo = aRepo();
+  const run = await runPlaced(startRun({ brief: 'going', repo, workflowDir: oneStep }));
+  await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+  b.tasks.get(`${run.id}-implement`)!.phase = 'running';
+  const rest = freshAtRest(new Map());
+  for (let pass = 0; pass < 2; pass++) await releasedOver(b, rest, run.id, `${run.id}-implement`);
+  assert.equal(rest.parents.size, 0, 'a run not ended is read again');
+});
+
+row(KEPT, 'a pass keeps the parents it reads in the working set, and a parent nothing asks for any more is swept', async () => {
+  const { b } = await theStore();
+  const { parent, child } = await waitedOnFailed(b);
+  const ws = sweptWorkingSet();
+  await runQuiet(b.e, tickRun({ workingSet: ws }));
+  assert.ok(ws.rest.parents.has(parent.id), 'the pass kept the parent a run waits on');
+  await runQuiet(b.e, cancelRun(child.id));
+  await runQuiet(b.e, tickRun({ workingSet: ws }));
+  await runQuiet(b.e, tickRun({ workingSet: ws }));
+  assert.ok(!ws.rest.parents.has(parent.id), 'nothing asked for it since: it is swept');
+});
+
+row(
+  KEPT,
+  "a finished run's need of the cap is listed once across slots reads over one working set, and again once its stamp moves",
+  async () => {
+    const { b } = await theStore();
+    const { parent, task } = await waitedOnFailed(b);
+    const ws = sweptWorkingSet();
+    await runQuiet(b.e, tickRun({ workingSet: ws }));
+    const slots = async () => {
+      b.listed.clear();
+      const read = passRead(ROOT, b.e, openRuns(ws), settingsOf(QUIET), NOTHING_READ, aPassRevisions(), ws.rest);
+      await Effect.runPromise(read.slots);
+      return b.listed.get(task) ?? 0;
+    };
+    assert.ok((await slots()) > 0, 'the first read lists its task');
+    assert.equal(await slots(), 0, 'the second does not, its stamp holding');
+    plantMarker(ROOT, parent.id, 'pruned', pruned());
+    await runQuiet(b.e, tickRun({ workingSet: ws }));
+    assert.ok((await slots()) > 0, 'its stamp moved and the pass read it: the next read lists it again');
+  },
+);
+
+row(KEPT, 'WF_VERIFY_REST: a parent kept and moved by the engine alone, with no write to its row, dies naming it', async () => {
+  const { b } = await theStore();
+  const { parent, task } = await waitedOnFailed(b);
+  const rest = freshAtRest(new Map());
+  await releasedOver(b, rest, parent.id, task, true, runWith);
+  assert.ok(rest.parents.has(parent.id), 'the parent is kept');
+  b.settle(task, 'succeeded', SIGNED);
+  const refused = await releasedOver(b, rest, parent.id, task, true, runWith).then(
+    () => undefined,
+    (error: unknown) => String(error),
+  );
+  assert.ok(refused?.includes(parent.id), 'the read died, and names the parent');
+});
+
+describe('what a daemon keeps across passes of the runs at rest', told(KEPT));

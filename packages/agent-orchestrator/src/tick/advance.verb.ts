@@ -447,7 +447,7 @@ const liftHold = Effect.fnUntraced(function* (e: Engine, run: Run, parents: Pare
   const held = holdOf(run);
   if (!held || run.cancelledAt || !held.until.length) return nothing;
   let landed = true;
-  for (const id of held.until) if (!(landed = (yield* keptParent(id, parents.read).pipe(over(e))).standing.kind === 'released')) break;
+  for (const id of held.until) if (!(landed = (yield* keptParent(id, parents).pipe(over(e))).standing.kind === 'released')) break;
   if (!landed || !(yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at }))) return nothing;
   const { until, at } = held;
   dropHold(run);
@@ -514,7 +514,7 @@ const admit = Effect.fnUntraced(function* (
   assessed: Assessment,
   parents: Parents,
 ) {
-  const parent = yield* parentsRead(run, parents.read).pipe(over(e));
+  const parent = yield* parentsRead(run, parents).pipe(over(e));
   const starting = !hasStarted(run);
   const need = slotNeed(run, r.phaseOf, assessed, (id) => parent(id).standing.kind === 'released', r.steps);
   const admitted = runAdmitted(run, slot, r.steps);

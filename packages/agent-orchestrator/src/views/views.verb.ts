@@ -27,12 +27,12 @@ import {
 } from '../check/index.ts';
 import { checkLine, stepChecks, type StepSpec } from '../step/step.ts';
 import { attemptIn, scriptCloseouts } from '../script/script.store.ts';
-import { checkTasksOf, honoursAsks, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { checkTasksOf, honoursAsks, runTasks, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { holdsTheRun } from '../phase/phase.ts';
 import { taskSpend, type SpendOf } from '../status/status.ts';
 import { type Consumed } from '../usage/usage.ts';
 import { waitedOn, waitStanding, type ParentRun } from '../wait/wait.ts';
-import { assess } from '../tick/assess.ts';
+import { assess, type Assessment } from '../tick/assess.ts';
 import { parseCloseout, type Closeout } from '../closeout/index.ts';
 import { taskUsage } from '../timeline/index.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
@@ -46,6 +46,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ranOnWords, sessionRanOn } from '../release/index.ts';
 import { RunId } from '../record/record.model.ts';
+import { keptAtRest, runEndingOf } from '../run-ending/run-ending.ts';
 
 /**
  * How many answers a task held open has been given (`answer`): the turns after its first. Zero for any other task, and for one nobody read.
@@ -672,19 +673,33 @@ export const closeoutReader = (views: ReadonlyMap<string, TaskView>, run: Run, s
  * Fails with a refusal a read of the store or the engine failed with; dies of anything else.
  * @param id The waited-on run's id, as given.
  */
-export const parentRead = Effect.fn('parentOf')(function* (id: string) {
+export const parentRead = Effect.fnUntraced(function* (id: string) {
+  return (yield* parentReadAtRest(id)).parent;
+});
+
+/**
+ * A run another waits on as `parentRead` reads it, and whether that read may be kept across passes while the run's stamp holds
+ * (`keptAtRest`): the run has ended, no task of it the read viewed is pending or running, and nothing of it is due to be filed.
+ * @param id The waited-on run's id, as given.
+ */
+const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
   const known = yield* parentRecord(id);
   const { record } = known;
   const released = record !== undefined && releasedOf(record) !== undefined;
   if (!record || record.cancelledAt) {
+    const status = record ? 'cancelled' : null;
+    const ending = status === null ? null : runEndingOf(status);
     return {
-      ...known,
-      standing: waitStanding({ known: Boolean(record), status: record ? 'cancelled' : null, released }),
-    } satisfies ParentRun;
+      parent: { ...known, standing: waitStanding({ known: Boolean(record), status, released }) } satisfies ParentRun,
+      atRest: keptAtRest({ known: Boolean(record), unread: false, ending, inFlight: false, due: false }),
+    };
   }
   const frozen = yield* stepsOrWhy(record);
   if ('unloaded' in frozen) {
-    return { ...known, standing: waitStanding({ known: true, status: null, released }), unread: frozen.unloaded } satisfies ParentRun;
+    return {
+      parent: { ...known, standing: waitStanding({ known: true, status: null, released }), unread: frozen.unloaded } satisfies ParentRun,
+      atRest: false,
+    };
   }
   const { steps } = frozen;
   const { views, phaseOf } = yield* taskPhasesRead(record);
@@ -708,27 +723,129 @@ export const parentRead = Effect.fn('parentOf')(function* (id: string) {
   const due = new Set([...assessed.due.retry, ...assessed.due.round].map((d) => d.step));
   const asking = honoursAsks(record) && [...assessed.stepWords].some(([name, w]) => holdsTheRun(w.status) && !due.has(name));
   const standing = waitStanding({ known: true, status: assessed.status, released });
-  return { ...known, standing, ...(asking ? { asks: true } : {}) } satisfies ParentRun;
+  const inFlight = runTasks(record).some((taskId) => {
+    const phase = phaseOf(taskId);
+    return phase === 'pending' || phase === 'running';
+  });
+  return {
+    parent: { ...known, standing, ...(asking ? { asks: true } : {}) } satisfies ParentRun,
+    atRest: keptAtRest({ known: true, unread: false, ending: runEndingOf(assessed.status), inFlight, due: somethingDue(assessed) }),
+  };
 });
 
-/** A run another waits on as `read` holds it, else read (`parentRead`) and kept in `read` for whoever asks next. */
-export const keptParent = Effect.fn('keptParent')(function* (id: string, read: Map<string, ParentRun>) {
-  const was = read.get(id);
+/**
+ * Whether an assessment has something the pass would file or hold for the pause: a step ready, a node to send, a check, a try or a round
+ * (due or not yet), or a step waiting on the pause.
+ * @param a What `assess` said of the run.
+ */
+export const somethingDue = (a: Assessment) =>
+  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? []].some((list) => list.length > 0);
+
+/**
+ * What a daemon keeps across passes of the runs it read at rest (`keptAtRest`), each by run id and the stamp it was read at: a run
+ * another waits on, as `parentRead` read it (`parents`), and a run the cap judged to ask nothing (`needs`). `stamps` is the
+ * working set's own, the stamp each record it holds was read at, which keys a need. `asked` is whether the step since the last sweep
+ * asked for the entry (`atRestSwept`). A cache of what the store holds: it is read again whenever the stamp moves.
+ */
+export type AtRest = {
+  parents: Map<string, { stamp: string; value: ParentRun; asked: boolean }>;
+  needs: Map<string, { stamp: string; asked: boolean }>;
+  stamps: ReadonlyMap<string, string>;
+};
+
+/**
+ * An `AtRest` that holds nothing, over the stamps a working set keeps.
+ * @param stamps The stamp each record of the working set was read at, by run id.
+ */
+export const freshAtRest = (stamps: ReadonlyMap<string, string>) => ({ parents: new Map(), needs: new Map(), stamps }) satisfies AtRest;
+
+/**
+ * Drops each entry nobody asked for since the last sweep, and marks the rest as not asked: what is kept is bounded by what a step reads.
+ * @param rest What is kept across passes.
+ */
+export const atRestSwept = (rest: AtRest) => {
+  for (const kept of [rest.parents, rest.needs]) {
+    for (const [id, entry] of kept) {
+      if (entry.asked) entry.asked = false;
+      else kept.delete(id);
+    }
+  }
+};
+
+/**
+ * A run another waits on as `parents` holds it, else as the daemon kept it at rest while the run's stamp has not moved, else read
+ * (`parentRead`) and kept in `parents` for whoever asks next, and across passes where it is at rest. The stamp is read before the read
+ * it keys, so a write between the two misses on the next pass. With `WF_VERIFY_REST`, a kept answer is also read afresh and the pass
+ * dies naming the run where they differ.
+ * @param id The waited-on run's id, as given.
+ * @param parents The pass's reads, and what the daemon kept across passes.
+ */
+export const keptParent = Effect.fn('keptParent')(function* (id: string, parents: Parents) {
+  const was = parents.read.get(id);
   if (was) return was;
-  const now = yield* parentRead(id);
-  read.set(id, now);
-  return now;
+  const { rest } = parents;
+  if (rest === undefined) {
+    const now = yield* parentRead(id);
+    parents.read.set(id, now);
+    return now;
+  }
+  const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
+  const stamp = rid === undefined ? undefined : yield* (yield* RunDoor).runs.stamp(rid);
+  const kept = rest.parents.get(id);
+  if (kept !== undefined && stamp !== undefined && kept.stamp === stamp) {
+    kept.asked = true;
+    if (!parents.verify) {
+      parents.read.set(id, kept.value);
+      return kept.value;
+    }
+  }
+  const { parent, atRest } = yield* parentReadAtRest(id);
+  if (kept !== undefined && stamp !== undefined && kept.stamp === stamp) {
+    const same = JSON.stringify([kept.value.standing, kept.value.asks]) === JSON.stringify([parent.standing, parent.asks]);
+    if (!same)
+      throw new Error(
+        `The pass kept ${id} as a run read at rest, and read afresh it stands differently (WF_VERIFY_REST): a task of it moved with no write to its row, or \`keptAtRest\` trusts what it should not.`,
+      );
+  }
+  if (atRest && stamp !== undefined) rest.parents.set(id, { stamp, value: parent, asked: true });
+  else rest.parents.delete(id);
+  parents.read.set(id, parent);
+  return parent;
+});
+
+/**
+ * Which of the runs `ids` the daemon holds a read of at rest whose stamp has not moved, so a listing of their tasks is not needed to read
+ * them: none where nothing is kept across passes or the read is verified (`WF_VERIFY_REST`).
+ * @param parents What the pass reads, and what the daemon kept across passes.
+ * @param ids The runs waited on.
+ */
+export const keptAmong = Effect.fnUntraced(function* (parents: Parents | undefined, ids: Iterable<string>) {
+  const kept = new Set<string>();
+  const rest = parents?.rest;
+  if (rest === undefined || parents?.verify === true) return kept;
+  const door = (yield* RunDoor).runs;
+  for (const id of ids) {
+    const entry = rest.parents.get(id);
+    if (entry === undefined) continue;
+    const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
+    if (rid !== undefined && (yield* door.stamp(rid)) === entry.stamp) kept.add(id);
+  }
+  return kept;
 });
 
 /**
  * The runs a pass reads as runs others wait on, each read once for the pass (`parentRead`) and kept by id: what the pass's `admit`,
- * `liftHold` and the cap's needs (`needOf`) all read through. Made by the pass and dropped with it,
- * so a parent the pass succeeds is read succeeded on the next.
+ * `liftHold` and the cap's needs (`needOf`) all read through. Made by the pass and dropped with it, so a parent the pass succeeds is
+ * read succeeded on the next — but for the daemon's, which holds a read of a run at rest across passes in `rest` (`AtRest`).
  */
-export type Parents = { read: Map<string, ParentRun> };
+export type Parents = { read: Map<string, ParentRun>; rest?: AtRest; verify?: boolean };
 
-/** The runs a pass reads as runs others wait on (`Parents`), none read yet. */
-export const passParents = () => ({ read: new Map() }) satisfies Parents;
+/**
+ * The runs a pass reads as runs others wait on (`Parents`), none read yet.
+ * @param rest What the daemon keeps across passes of the runs at rest; left out, nothing is kept past the pass.
+ * @param verify Whether \`WF_VERIFY_REST\` is set, so an answer kept at rest is also read afresh and compared.
+ */
+export const passParents = (rest?: AtRest, verify = false) => ({ read: new Map(), ...(rest ? { rest, verify } : {}) }) satisfies Parents;
 
 /**
  * The runs this run waits on, each read once (`parentRead`), one at a time — and none, without a look, for a run the gate does not apply
@@ -736,11 +853,11 @@ export const passParents = () => ({ read: new Map() }) satisfies Parents;
  * and every run read is kept there. Fails with a refusal a read failed with; dies of anything else.
  * Untraced: a list runs it once per run, and a span each would bury the list's trace under hundreds.
  * @param run The run whose waits are read.
- * @param read The runs already read, by id; every run read here is kept in it.
+ * @param parents The runs already read, by id; every run read here is kept in it.
  */
-export const parentsRead = Effect.fnUntraced(function* (run: Run, read = new Map<string, ParentRun>()) {
+export const parentsRead = Effect.fnUntraced(function* (run: Run, parents: Parents = passParents()) {
   const mine = new Map<string, ParentRun>();
-  for (const id of new Set(waitedOn(run))) mine.set(id, yield* keptParent(id, read));
+  for (const id of new Set(waitedOn(run))) mine.set(id, yield* keptParent(id, parents));
   return (id: string) => mine.get(id) ?? { standing: waitStanding({ known: false, status: null, released: false }) };
 });
 

@@ -50,6 +50,7 @@ import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restin
 import { type RunSummary, summaryOf } from '../summary/run-summary.verb.ts';
 import { runStartedAt } from '../timeline/index.ts';
 import { followedFeed } from './rest.verb.ts';
+import type { Parents } from '../views/views.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
 import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
 
@@ -474,6 +475,7 @@ type JudgedBy = {
   readonly store?: (() => readonly Run[]) | undefined;
   readonly made?: ((run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>) | undefined;
   readonly verify: boolean;
+  readonly parents?: Parents | undefined;
 };
 
 /**
@@ -494,7 +496,7 @@ const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs:
   }
   const listed: Judgements =
     afresh.length || by.made === undefined
-      ? yield* judgementsOf(e, home, afresh, by.git, by.store)
+      ? yield* judgementsOf(e, home, afresh, by.git, by.store, by.parents)
       : { runs: new Map(), views: new Map(), unreadable: new Map() };
   for (const [id, made] of own) {
     const fresh = listed.runs.get(id);
@@ -535,6 +537,7 @@ const informed = Effect.fnUntraced(function* <A>(
   keepWhole: boolean,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
+  parents?: Parents,
 ) {
   const out = new Map<string, A | Unjudged>();
   const toJudge: Run[] = [];
@@ -546,7 +549,7 @@ const informed = Effect.fnUntraced(function* <A>(
     }
     if (kept === undefined || read.verify) toJudge.push(run);
   }
-  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify });
+  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify, parents });
   for (const run of toJudge) {
     const one = fresh.runs.get(run.id);
     if (one === undefined) continue;
@@ -575,6 +578,7 @@ const informed = Effect.fnUntraced(function* <A>(
  * @param git Where branches stand.
  * @param store The store's runs, where a read of them is wanted once.
  * @param made What the pass made of a run, where it advanced it without acting.
+ * @param parents The runs the pass reads as runs others wait on, which the daemon keeps across passes where they are at rest.
  */
 export const informedJudgements = Effect.fn('informedJudgements')(function* (
   e: Engine,
@@ -584,6 +588,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
   git: BranchReader,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
+  parents?: Parents,
 ) {
   const judged = yield* informed(
     e,
@@ -599,6 +604,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
     true,
     store,
     made,
+    parents,
   );
   return judged satisfies Judgements;
 });

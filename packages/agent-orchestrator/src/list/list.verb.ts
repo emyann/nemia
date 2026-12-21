@@ -35,6 +35,7 @@ import {
   ranOnOf,
   parentsRead,
   passParents,
+  type Parents,
   saidCount,
   unjudgedWord,
   viewedOnce,
@@ -59,6 +60,7 @@ import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, typ
  * @param slot The cap on runs in flight holding this run (`runSlots`), said where `waiting` would be; left out, none.
  * @param git The call's branch reader (`standingReader`): what was read of where the result branches stand, never git asked as it goes.
  * @param parent The runs it waits on and is held until, as `parentsRead` read them; left out, read here.
+ * @param parents The runs the pass reads as runs others wait on, kept by the daemon across passes where at rest; left out, none.
  * @param merged Whether a result branch is on its base, as the decision reads it; left out, as `git` reads it (`mergedOf`).
  */
 export type ListReadingHow = {
@@ -69,6 +71,7 @@ export type ListReadingHow = {
   slot?: RunSlot;
   git: BranchReader;
   parent?: (id: string) => ParentRun;
+  parents?: Parents;
   merged?: (branch: string) => Merged;
   /**
    * The store's real releases folder (`realReleasesDir`), which a step at work is said to run on under (`ranOnOf`); left out, none
@@ -123,7 +126,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
   const assessed = assess(read);
   const decided = decision(read, how.merged ?? mergedOf(run, git), assessed);
   const assessOf = (on: Run) => assess({ ...read, run: on }) satisfies Assessment;
-  const parent = how.parent ?? (yield* parentsRead(run).pipe(over(e)));
+  const parent = how.parent ?? (yield* parentsRead(run, how.parents).pipe(over(e)));
   const scripted = base.signedOff;
   const now = yield* Clock.currentTimeMillis;
   const listed = listing({

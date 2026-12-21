@@ -1,7 +1,9 @@
 /**
  * A templated factory's upgrade whose conflicts a person resolves (`nemia factory resolve`) finishes once each proposal it wrote is
  * approved, with no edit of the factory's tree by hand: a workflow the template removes goes (and the removal widens nothing), and a
- * conflict on one file of a workflow whose page moves in the same release, declaring a setting a step now reads, is written whole.
+ * conflict on one file of a workflow whose page moves in the same release, declaring a setting a step now reads, is written whole; and an
+ * agent's conflict is judged against the files the upgrade merges, so a result schema the release moves to a shape the tree's no longer
+ * reads takes the template's, while a choice that names a schema the merge does not hold is refused.
  */
 import { proposalHeld } from '../../../test/proposal-walks.ts';
 import { test, vi } from 'vitest';
@@ -20,7 +22,7 @@ import { setKey } from '../../../test/step-key.ts';
 import { runWith as runEngine } from '../../runner.ts';
 import { readFactoryAt } from '../../../testing.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
-import { resolutionsFile, treeDir } from '../applied/applied.store.ts';
+import { appliedDir, resolutionsFile, treeDir } from '../applied/applied.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { approveProgram } from '../../approval/approve.verb.ts';
 import { OWNER } from '../../caller/caller.ts';
@@ -130,4 +132,114 @@ test('one file of a workflow conflicts while its page moves in the release to de
   assert.match(page, /group: Memory/);
   assert.match(textIn(tree, 'workflows/dev/ship.md'), /settings\.lightMemory/);
   assert.match(textIn(tree, review), /memoryRequest: 8Gi/);
+});
+
+/** The reviewer's result schema `at` under `dir` with a field that asks for the shape `shape`, written where the file is read-only too. */
+const shapedSchema = (dir: string, at: string, shape: string) => {
+  const file = path.join(dir, at);
+  const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
+  schema.properties.asked = { 'x-shape': shape };
+  schema.required = [...schema.required, 'asked'];
+  const mode = fs.statSync(file).mode;
+  fs.chmodSync(file, 0o644);
+  fs.writeFileSync(file, `${JSON.stringify(schema, null, 2)}\n`);
+  fs.chmodSync(file, mode);
+};
+
+/** `file` under `dir` with `from` written as `to`. */
+const replaced = (dir: string, file: string, from: string, to: string) => {
+  const at = path.join(dir, file);
+  const text = fs.readFileSync(at, 'utf8');
+  assert.ok(text.includes(from), `${file} holds ${from}`);
+  fs.writeFileSync(at, text.replace(from, to));
+};
+
+const REVIEWER = 'workflows/agents/reviewer.md';
+const SHIPPER = 'workflows/agents/shipper.md';
+const REVIEWER_SCHEMA = 'workflows/agents/reviewer.schema.json';
+const REVIEWER_LINE = 'Review the change in this workspace. Write nothing into it.';
+
+/** The conflict of `name`'s upgrade on an agent's file at an address that starts `from`, once the controller has merged it. */
+async function agentConflict(name: string, from = `${REVIEWER}:`) {
+  await main(['factory', 'upgrade', name, '--to', '0.2.0']);
+  const waiting = await reconciled(templated(name));
+  const conflicts = waiting.upgrade?.conflicts.map((c) => c.at) ?? [];
+  const at = conflicts.find((c) => c.startsWith(from));
+  assert.ok(at !== undefined, JSON.stringify(conflicts));
+  return at;
+}
+
+/**
+ * The factory `name` at 0.1.0 whose reviewer's result schema asks for a shape this code no longer knows, as a release before it read
+ * it, in its tree and in what was applied; the template moved to 0.2.0 asking for a shape there is, and the reviewer's instructions
+ * edited in the tree and in the template on the same line: the reviewer's conflict and the tree.
+ */
+async function shapeRenamed(name: string) {
+  const dir = await applied(name);
+  const tree = treeDir(ROOT, name);
+  for (const held of [tree, appliedDir(ROOT, name)]) shapedSchema(held, REVIEWER_SCHEMA, 'retired-shape');
+  replaced(tree, REVIEWER, REVIEWER_LINE, `${REVIEWER_LINE} Ours.`);
+  released(dir);
+  shapedSchema(dir, 'agents/reviewer/output.schema.json', 'questions');
+  replaced(dir, 'agents/reviewer/instructions.md', REVIEWER_LINE, `${REVIEWER_LINE} Theirs.`);
+  return { at: await agentConflict(name), tree };
+}
+
+/** Approve each proposal the resolutions of `name` wrote, each then applied, and read the factory once merged. */
+async function approvedAndMerged(name: string) {
+  const proposals: string[] = Object.values(JSON.parse(fs.readFileSync(resolutionsFile(ROOT, name), 'utf8')).proposals ?? {});
+  assert.ok(proposals.length > 0, 'the resolution is proposed');
+  for (const proposal of proposals) await runWith(engineOf(stood().layer), approveProgram(OWNER, name, proposal, { home: ROOT }));
+  for (const proposal of proposals) {
+    const held = await proposalHeld(ROOT, name, proposal);
+    assert.equal(held.status.phase, 'applied', held.status.message);
+  }
+  return reconciled(templated(name));
+}
+
+test('an agent whose result schema the release moves to a shape the tree no longer reads resolves with --theirs, against the merged schema', async () => {
+  vi.spyOn(console, 'log');
+  const { at, tree } = await shapeRenamed('renamed');
+  await main(['factory', 'resolve', 'renamed', at, '--theirs']);
+  const merged = await approvedAndMerged('renamed');
+  assert.equal(merged.version, '0.2.0', JSON.stringify([merged.conditions, merged.upgrade]));
+  assert.match(textIn(tree, REVIEWER_SCHEMA), /"x-shape": "questions"/);
+  assert.match(textIn(tree, REVIEWER), /Theirs\./);
+});
+
+test("the same conflict resolved with words of the person's own is judged against the merged schema too", async () => {
+  vi.spyOn(console, 'log');
+  const { at, tree } = await shapeRenamed('worded');
+  const chosen = path.join(scratch('wf-resolve-text-'), 'line.md');
+  fs.writeFileSync(chosen, `${REVIEWER_LINE} Both.\n`);
+  await main(['factory', 'resolve', 'worded', at, '--file', chosen]);
+  const merged = await approvedAndMerged('worded');
+  assert.equal(merged.version, '0.2.0', JSON.stringify([merged.conditions, merged.upgrade]));
+  assert.match(textIn(tree, REVIEWER_SCHEMA), /"x-shape": "questions"/);
+  assert.match(textIn(tree, REVIEWER), /Both\./);
+});
+
+test('a choice that names a result schema the merged files do not hold is refused, and nothing is proposed', async () => {
+  vi.spyOn(console, 'log');
+  const dir = await applied('unnamed');
+  const tree = treeDir(ROOT, 'unnamed');
+  replaced(tree, SHIPPER, 'output: shipper.schema.json', 'output: mine.schema.json');
+  fs.copyFileSync(path.join(tree, 'workflows/agents/shipper.schema.json'), path.join(tree, 'workflows/agents/mine.schema.json'));
+  released(dir);
+  replaced(dir, 'agents/shipper/agent.yaml', '  output:\n    path: agents/shipper/output.schema.json\n', '');
+  fs.rmSync(path.join(dir, 'agents/shipper/output.schema.json'));
+  const at = await agentConflict('unnamed', `${SHIPPER}#`);
+  const chosen = path.join(scratch('wf-resolve-text-'), 'output.txt');
+  fs.writeFileSync(chosen, 'output: nowhere.schema.json\n');
+  await assert.rejects(main(['factory', 'resolve', 'unnamed', at, '--file', chosen]), (err: unknown) => {
+    assert.equal((err as { _tag?: string })._tag, 'Invalid');
+    assert.deepEqual((err as { details?: unknown }).details, {
+      kind: 'Factory',
+      name: 'unnamed',
+      causes: [{ reason: 'FieldValueInvalid', field: 'Agent/shipper' }],
+    });
+    return true;
+  });
+  const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'unnamed'), 'utf8'));
+  assert.equal(kept.proposals, undefined, 'nothing is proposed');
 });

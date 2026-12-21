@@ -3,10 +3,8 @@
  * upgrade writes one only where it accepts it, in the render (`acceptedOf`), in the same filing as the workflow: a start spends quota
  * with no one asking, so a suggestion alone starts nothing. Pure.
  */
-import { Effect } from 'effect';
 import type { AcceptAsked } from '../../../contracts/accepted-triggers.contract.ts';
 import { pageSuggestions } from '../../folder/folder.ts';
-import { Invalid } from '../../refusal/refusal.ts';
 import type { Suggestion } from '../../suggestion/suggestion.ts';
 import { acceptedOf, offeredBy } from '../applied/accepted.ts';
 import type { TreeFile } from './merge.ts';
@@ -42,27 +40,17 @@ export function suggestedBy(base: readonly TreeFile[], now: readonly TreeFile[],
   }) satisfies Suggested[] as Suggested[];
 }
 
-/** What an upgrade asks of the starts: the names the factory held accepted, those accepted and declined now, and the words of a refusal. */
-type StartsAsked = AcceptAsked & { factory: string; verb: string; notDone: string };
-
 /**
- * The names of the suggested starts the factory accepts once the upgrade is filed, judged against the starts the workflows of `entries`
- * suggest: refused (`Invalid`) where a name accepted or declined is suggested by no workflow, naming those that are.
+ * What the starts asked come to: the names the factory keeps once the upgrade is filed, the names asked that no workflow suggests, and the
+ * names that are suggested.
  * @param entries The files of the render, which holds the workflows.
- * @param asked The names held, accepted and declined, and the factory and the words of a refusal.
+ * @param asked The names held, accepted and declined.
  */
-export const startsAccepted = Effect.fn('startsAccepted')(function* (entries: readonly TreeFile[], asked: StartsAsked) {
+export function startsJudged(entries: readonly TreeFile[], asked: AcceptAsked) {
   const offered = offeredBy(entries);
   const { accepts, unknown } = acceptedOf(offered, asked);
-  if (unknown.length)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${asked.verb}: no workflow of ${asked.factory} suggests ${[...new Set(unknown)].join(', ')}: ${offered.length ? `the suggested starts are ${offered.map((o) => o.name).join(', ')}` : 'none suggests a start'}; name one of them with --accept or --decline. ${asked.notDone}`,
-        details: { kind: 'Factory', name: asked.factory, causes: [{ reason: 'FieldValueInvalid', field: 'accept' }] },
-      }),
-    );
-  return accepts;
-});
+  return { accepts, unknown: [...new Set(unknown)], suggested: offered.map((o) => o.name) };
+}
 
 /**
  * The names a render is asked to write: those held or accepted now, less those declined. A name no workflow suggests is dropped by the

@@ -24,6 +24,30 @@
               "why": "names `--accept`, which answers a change that widens access at a gate beside `--decline`: not the former verb"
             },
             {
+              "path": "packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.ts",
+              "why": "`--accept` and `--decline` take up or leave out a start a workflow suggests, beside each other: not the former verb"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/factory/upgrade/blank.verb.ts",
+              "why": "`--accept` and `--decline` of the first add-ons of a factory, said in its refusal"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/factory/upgrade/suggested.ts",
+              "why": "the starts a factory accepts of those a workflow suggests, in a doc"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/factory/applied/accepted.ts",
+              "why": "the starts a factory accepts of those a workflow suggests, written into its wiring"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/factory/applied/applied.verb.ts",
+              "why": "the starts a factory accepted, which its render writes into the wiring"
+            },
+            {
+              "path": "packages/agent-orchestrator/contracts/accepted-triggers.contract.ts",
+              "why": "the starts a factory accepted of those a workflow suggests: not the former verb"
+            },
+            {
               "path": "packages/agent-orchestrator/src/admission/admission.ts",
               "why": "names the former verb in its doc of what `RENAMED` takes"
             },

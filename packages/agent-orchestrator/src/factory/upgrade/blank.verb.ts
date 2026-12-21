@@ -12,7 +12,8 @@ import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { addOnMoves } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { acceptedOf, offeredBy } from '../applied/accepted.ts';
-import { startsAccepted, startsWanted } from './suggested.ts';
+import { startsJudged, startsWanted } from './suggested.ts';
+import type { AcceptAsked } from '../../../contracts/accepted-triggers.contract.ts';
 import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import { renderedAt } from '../applied/applied.verb.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
@@ -35,6 +36,27 @@ type FirstAsked = {
   verb: string;
   notDone: string;
 };
+
+/**
+ * The names of the suggested starts the factory accepts once the upgrade is filed, judged against the starts the workflows of `entries`
+ * suggest: refused (`Invalid`) where a name accepted or declined is suggested by no workflow, naming those that are.
+ * @param entries The files of the render, which holds the workflows.
+ * @param asked The names held, accepted and declined, and the factory and the words of a refusal.
+ */
+export const startsAccepted = Effect.fn('startsAccepted')(function* (
+  entries: readonly Entry[],
+  asked: AcceptAsked & { factory: string; verb: string; notDone: string },
+) {
+  const { accepts, unknown, suggested } = startsJudged(entries, asked);
+  if (unknown.length)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${asked.verb}: no workflow of ${asked.factory} suggests ${unknown.join(', ')}: ${suggested.length ? `the suggested starts are ${suggested.join(', ')}` : 'none suggests a start'}; name one of them with --accept or --decline. ${asked.notDone}`,
+        details: { kind: 'Factory', name: asked.factory, causes: [{ reason: 'FieldValueInvalid', field: 'accept' }] },
+      }),
+    );
+  return accepts;
+});
 
 /** The rules and the instruction `factory` keeps; refused where either is there and does not read, since its tree would lose it. */
 const wordsOf = Effect.fn('wordsOf')(function* (factory: Factory, { verb, notDone }: FirstAsked) {

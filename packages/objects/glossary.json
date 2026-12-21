@@ -165,6 +165,14 @@
               "why": "the approval's `accepted` lists the widening changes the person said yes to, beside `declined`"
             },
             {
+              "path": "packages/objects/src/commands-factories-templated.ts",
+              "why": "`--accept` takes up a start a workflow suggests, beside `--decline`: not the retired spelling of an approval"
+            },
+            {
+              "path": "packages/objects/src/factory.ts",
+              "why": "a suggested start is accepted by an upgrade, beside declined: not the retired spelling of an approval"
+            },
+            {
               "path": "packages/objects/src/run-step.ts",
               "why": "a change at a gate says whether it was `accepted`, beside `declined`"
             }

@@ -222,6 +222,17 @@ describe('an add-on attached, moved and detached: the packages assembled again a
         spec: { version: '1.0.0', blocks: { agents: ['writer'] } },
       }),
     );
+    const clashing = path.join(shelf, 'kit/add-ons/agent-writer');
+    fs.mkdirSync(clashing, { recursive: true });
+    fs.writeFileSync(
+      path.join(clashing, 'nemia.yaml'),
+      stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'agent-writer', description: 'An add-on named as the block taken alone is.' },
+        spec: { version: '1.0.0', blocks: { agents: ['writer'] } },
+      }),
+    );
     const commit = stand().world.commit(shelf, 'the writer and notes');
     await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
     const at = `0.0.0 at ${commit.slice(0, 7)}`;
@@ -230,6 +241,14 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     ]);
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
+    await assert.rejects(factory('upgrade', 'blocks', '--add-on', 'agent-writer@shelf', '--dry-run'), (err: { details?: unknown }) => {
+      assert.deepEqual(
+        err.details,
+        { kind: 'Factory', name: 'blocks', causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
+        'an add-on named as the block taken alone would replace it unasked, so it is refused',
+      );
+      return true;
+    });
     const both = await filed('blocks', '--add-on', 'notes@shelf');
     assert.deepEqual(
       [both.addOns, both.merge.conflicts],

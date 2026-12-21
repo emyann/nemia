@@ -1,8 +1,9 @@
 /**
  * A step's closeout read whole, over the page in the kit's modal side sheet: an outline of the closeout's own fields that hold something
  * (`outlineOf`), each with its count, then its replies and its values, and one part drawn at a time. The outline is a column of the kit's
- * tabs beside the part where the reader has room, and the kit's select above it where it has not (the reader's own container, since a
- * portaled sheet matches no page variant). A field left empty is not drawn and a note names it; so is a field the closeout did not give.
+ * tabs beside the part from the `sm` breakpoint, where the sheet is at least 48rem wide, and the kit's select above it below that. The
+ * sheet takes the width of the part it shows: each part has a most of its own on Tailwind's scale (`WIDE`). A field left empty is not
+ * drawn and a note names it; so is a field the closeout did not give.
  */
 import { useState } from 'react';
 import { digestFieldOf, outlineOf, partTitle, type ReaderOutline, type ReaderPart } from '@/lib/closeoutDigest';
@@ -69,7 +70,7 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
       isOpen={isOpen}
       onClose={onClose}
       title={<ReaderTitle step={step} gave={gave} />}
-      className="sm:w-[min(48rem,calc(100vw-56px))]"
+      className="sm:w-fit sm:max-w-[calc(100vw-56px)] sm:min-w-[min(48rem,calc(100vw-56px))]"
     >
       <ReaderBody step={step} gave={gave} />
     </SideSheet>
@@ -91,7 +92,7 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
   const key = shown ? keyOf(shown) : null;
   const choose = (next: unknown) => pick(String(next));
   return (
-    <div data-closeout-reader={step.name} className="@container/reader flex min-w-0 flex-col gap-4">
+    <div data-closeout-reader={step.name} className="flex min-w-0 flex-col gap-4">
       {shown === undefined || key === null ? (
         <Body size="medium" colorRole="on-surface-variant">
           Nothing was given.
@@ -101,16 +102,16 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
           orientation="vertical"
           selectedKey={key}
           onSelectionChange={choose}
-          className="flex flex-col gap-4 @xl/reader:flex-row @xl/reader:items-start"
+          className="flex flex-col gap-4 sm:flex-row sm:items-start"
         >
-          <TabList aria-label="Parts" className="hidden w-52 shrink-0 flex-col @xl/reader:flex after:hidden">
+          <TabList aria-label="Parts" className="hidden w-52 shrink-0 flex-col after:hidden sm:flex">
             {parts.map((part) => (
               <Tab key={keyOf(part)} id={keyOf(part)}>
                 {labelOf(part)}
               </Tab>
             ))}
           </TabList>
-          <Select aria-label="Part" value={key} onChange={choose} className="@xl/reader:hidden" data-reader-select>
+          <Select aria-label="Part" value={key} onChange={choose} className="sm:hidden" data-reader-select>
             {parts.map((part) => (
               <SelectItem key={keyOf(part)} id={keyOf(part)} label={labelOf(part)} />
             ))}
@@ -124,6 +125,12 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
     </div>
   );
 }
+
+/**
+ * The widgets drawn as wide as what they hold, up to Tailwind's `6xl`: rows and columns, which a reading column would cut. Any other
+ * part keeps a reading column (`lg`), and the sheet takes the width of the part it shows, never past the window.
+ */
+const WIDE: ReadonlySet<string> = new Set(['table', 'record', 'json']);
 
 /** The one part drawn: a field by its widget, the replies, or the values. */
 function Part({
@@ -159,7 +166,10 @@ function Part({
   const field = gave.fields.find((f) => f.name === part.field);
   if (field === undefined) return null;
   return (
-    <div className="space-y-3">
+    <div
+      className={`space-y-3 ${WIDE.has(field.widget) ? 'sm:w-max sm:max-w-6xl' : 'sm:max-w-lg'}`}
+      data-reader-wide={WIDE.has(field.widget) ? '' : undefined}
+    >
       <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
         {partTitle(field.name)}
       </Label>

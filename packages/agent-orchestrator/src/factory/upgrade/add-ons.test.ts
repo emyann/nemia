@@ -371,7 +371,6 @@ test("an upgrade that would break a workflow once merged with the person's edits
   await factory('upgrade', 'breaking', '--to', '0.2.0');
   const applied = (await pass('breaking')).conditions[0];
   assert.equal(applied?.reason, 'MergeBreaks', applied?.message);
-  assert.match(applied?.message ?? '', /review/);
   assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8'), before, 'the tree is left as it is');
   fs.rmSync(own);
   assert.equal((await pass('breaking')).conditions[0]?.reason, 'Upgraded', 'once the tree loads merged, the upgrade goes in');

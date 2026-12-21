@@ -27,6 +27,19 @@ export function fromNodeModules(file: string) {
   }
 }
 
+/**
+ * `file` written as `text` in one step, by a file beside it renamed over it: the api, another process, reads the old text or the new and
+ * never the empty or half file `fs.writeFileSync` leaves while it writes, which the loader refuses with a 422. What a page writes to a
+ * file the board may be reading at the time, such as one it puts back after a save.
+ * @param file The file.
+ * @param text What it holds after.
+ */
+export function writeWhole(file: string, text: string) {
+  const beside = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.new`);
+  fs.writeFileSync(beside, text);
+  fs.renameSync(beside, file);
+}
+
 /** The seeded store, a temporary WF_ROOT, while the e2e runs. */
 export let store: string | undefined;
 export function setStore(to: string | undefined) {

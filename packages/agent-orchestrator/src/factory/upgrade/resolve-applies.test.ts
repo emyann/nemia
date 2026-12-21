@@ -233,7 +233,11 @@ test('a choice that names a result schema the merged files do not hold is refuse
   fs.writeFileSync(chosen, 'output: nowhere.schema.json\n');
   await assert.rejects(main(['factory', 'resolve', 'unnamed', at, '--file', chosen]), (err: unknown) => {
     assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    assert.match(String((err as Error).message), /nowhere\.schema\.json/);
+    assert.deepEqual((err as { details?: unknown }).details, {
+      kind: 'Factory',
+      name: 'unnamed',
+      causes: [{ reason: 'FieldValueInvalid', field: 'Agent/shipper' }],
+    });
     return true;
   });
   const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'unnamed'), 'utf8'));

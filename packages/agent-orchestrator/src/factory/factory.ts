@@ -234,10 +234,13 @@ export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => 
  * The template a factory was made from (`nemia factory add --template`): its folder and its version then, and the
  * add-ons that extend it, in the order they are assembled, where it has any.
  */
-export type FactoryTemplate = { source: string; version: string; addOns?: readonly FactoryAddOn[] };
+export type FactoryTemplate = { source: string; version: string; addOns?: readonly FactoryAddOn[]; from?: PackageFrom };
 
 /** Where a package taken from a catalog is read: its repository, its folder there, and the commit it is pinned to. */
 export type PackageFrom = { repository: string; path: string; commit: string };
+
+/** A template as it is read: its source as the factory records it and, from a catalog, its pin (`from`), read rather than the source. */
+export type TemplateAt = { source: string; from?: PackageFrom | undefined };
 
 /**
  * An add-on that extends a factory's template: its name, where it is read, as a template is, and its pinned version and digest; one taken

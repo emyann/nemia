@@ -575,11 +575,13 @@ They write, and are yours to run unasked, on your judgement: say what you did.
 Each asks the person at a prompt every time it runs: say what it does before you run it.
 
 ```text
-  nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
+  nemia factory add <name> [--template <name|folder|archive|name@catalog>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust] [--dry-run | --plan <digest>]
                                file a factory: a lowercase slug, with none or several volumes, each a folder or
                                a git URL, cloned; each writable one trusted for its steps unless --no-trust;
                                with --template, made from a template that passes its check, its settings
-                               given with --set; the daemon renders its tree
+                               given with --set; the daemon renders its tree; a template a catalog
+                               lists is made only by the --plan its --dry-run printed
+                               reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_add
                                on the port: factory_add
   nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] (--dry-run | --plan <digest>)
@@ -589,7 +591,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_adopt
                                on the port: factory_adopt
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
                                upgrade a templated factory: its file wants --to, and the daemon merges
                                the template's change into its tree once each conflict is resolved;
                                with --to the version applied and --set, a change of its settings

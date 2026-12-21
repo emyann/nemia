@@ -6,6 +6,8 @@
  * their headers served masked, beside Nemia's builtin ones.
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { Schema } from 'effect';
+import { UnreadAnswer } from './read.ts';
 import { SIGN_IN_HELD } from './signInHeld.ts';
 import { askOnMount } from './mounted.ts';
 import {
@@ -13,13 +15,16 @@ import {
   DEFAULT_NAMESPACE,
   type Factory as FactoryObject,
   type FactoryCommands,
+  FactoryUpgraded,
+  FactoryUpgradePlan,
+  type FactoryUpgradeWrite,
   type FactoryCondition,
   type FactoryWordsWrite,
   type McpServer,
   type McpServerWrite,
   type McpTransport,
 } from 'objects';
-import { factories, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
+import { call, factories, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
 
 export type {
   FactoryCondition,
@@ -276,6 +281,40 @@ export const factoryViewQuery = (name: string) =>
  * @param dryRun Whether to preview alone.
  */
 export const setAccess = (name: string, mode: AccessMode, dryRun: boolean) => factories.setAccess(name, mode, dryRun);
+
+/**
+ * Kept here, not in the `factories` group of objects.ts, which is at its line cap. The upgrade `ask` of the factory `name`, filed, or
+ * with `dry` only previewed: the api's answer, a plan or the filing.
+ */
+const asked = (name: string, ask: FactoryUpgradeWrite, dry: boolean) =>
+  call(
+    (c) => c.factories.upgrade({ params: { factory: name }, query: dry ? { dryRun: 'All' } : {}, payload: ask }),
+    write(Schema.Union([FactoryUpgraded, FactoryUpgradePlan]), 'The upgrade may be filed: read the factory again.'),
+  );
+
+/**
+ * Preview the upgrade `ask` of the factory `name`: the plan the api answered, with its digest. Rejects with a `WriteRefusal` in the
+ * package's words.
+ * @param name The factory's name.
+ * @param ask What the upgrade asks: a version, add-ons to attach, move or detach.
+ */
+export const previewUpgrade = async (name: string, ask: FactoryUpgradeWrite) => {
+  const answer = await asked(name, ask, true);
+  if (!('kind' in answer)) throw new UnreadAnswer('an upgrade preview', 'A filing, not a plan.');
+  return answer;
+};
+
+/**
+ * File the upgrade `ask` of the factory `name`, holding to the plan its `plan` digest names. Rejects with a `WriteRefusal` in the
+ * package's words.
+ * @param name The factory's name.
+ * @param ask What the upgrade asks, with the digest of the plan previewed.
+ */
+export const fileUpgrade = async (name: string, ask: FactoryUpgradeWrite) => {
+  const answer = await asked(name, ask, false);
+  if ('kind' in answer) throw new UnreadAnswer('an upgrade filing', 'A plan, not a filing.');
+  return answer;
+};
 
 /**
  * File an empty factory named `name`, with no volume: what the filing answered. Rejects with a `WriteRefusal` in the package's words: a

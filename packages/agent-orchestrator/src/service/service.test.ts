@@ -15,6 +15,8 @@ import {
   sessionsSliceOf,
   slicePathOf,
   sliceText,
+  snapshotLine,
+  snapshotsDirOf,
   specRefusal,
   statusLines,
   systemdState,
@@ -39,6 +41,7 @@ const SPEC: ServiceSpec = {
     ['PORT', '8787'],
   ],
   logs: '/srv/ann/Library/Logs/nemia.log',
+  snapshots: '/srv/ann/.local/state/nemia/heap',
 };
 
 /** A lease held by `pid`, ticking unless said, written by the api. */
@@ -62,7 +65,7 @@ test('the unit is written whole: the daemon under the installer’s node, its st
       '[Service]',
       'Type=simple',
       'WorkingDirectory=/srv/ann/nemia/apps/api',
-      'ExecStart="/srv/ann/.nvm/versions/node/v24.20.0/bin/node" "/srv/ann/nemia/apps/api/src/main.ts"',
+      'ExecStart="/srv/ann/.nvm/versions/node/v24.20.0/bin/node" "--heapsnapshot-signal=SIGUSR2" "--diagnostic-dir=/srv/ann/.local/state/nemia/heap" "/srv/ann/nemia/apps/api/src/main.ts"',
       'Environment="WF_ROOT=/srv/ann/.agent-workflows"',
       'Environment="PATH=/srv/ann/.nvm/versions/node/v24.20.0/bin:/usr/bin"',
       'Environment="PORT=8787"',
@@ -112,7 +115,7 @@ test('the plist is written whole: started at load, again on an unsuccessful exit
       '<plist version="1.0">',
       '<dict>',
       '  <key>Label</key><string>nemia</string>',
-      '  <key>ProgramArguments</key><array><string>/srv/ann/.nvm/versions/node/v24.20.0/bin/node</string><string>/srv/ann/nemia/apps/api/src/main.ts</string></array>',
+      '  <key>ProgramArguments</key><array><string>/srv/ann/.nvm/versions/node/v24.20.0/bin/node</string><string>--heapsnapshot-signal=SIGUSR2</string><string>--diagnostic-dir=/srv/ann/.local/state/nemia/heap</string><string>/srv/ann/nemia/apps/api/src/main.ts</string></array>',
       '  <key>WorkingDirectory</key><string>/srv/ann/nemia/apps/api</string>',
       '  <key>EnvironmentVariables</key>',
       '  <dict>',
@@ -143,10 +146,32 @@ test('a value systemd would expand or end is escaped, and reads back as given: $
     env: [...SPEC.env, ['TOKEN', 'a$b $$c %d "e" \\f g']] as const,
   };
   const text = unitText(odd);
-  assert.ok(text.includes('ExecStart="/opt/my node$$HOME/100%%/bin/node" "/srv/a \\"b\\" \\\\c/main.ts"'), text);
+  assert.ok(text.includes('ExecStart="/opt/my node$$HOME/100%%/bin/node" "--heapsnapshot-signal=SIGUSR2"'), text);
+  assert.ok(text.includes('"/srv/a \\"b\\" \\\\c/main.ts"\n'), text);
   assert.ok(text.includes('Environment="TOKEN=a$b $$c %%d \\"e\\" \\\\f g"'), text);
   assert.ok(text.includes('WorkingDirectory=/srv/50%% off/api'), text);
   assert.deepEqual(unitRead(text), { node: odd.node, entry: odd.entry, cwd: odd.cwd, env: odd.env.map(([k, v]) => [k, v]) });
+});
+
+test('the daemon takes a heap snapshot on SIGUSR2 alone, written into the snapshots folder, and its node and entry read back around the flags', () => {
+  const flags = ['--heapsnapshot-signal=SIGUSR2', `--diagnostic-dir=${SPEC.snapshots}`];
+  const exec = /^ExecStart=(.*)$/m.exec(unitText(SPEC))?.[1] ?? '';
+  assert.deepEqual(
+    [...exec.matchAll(/"([^"]*)"/g)].map((m) => m[1]),
+    [SPEC.node, ...flags, SPEC.entry],
+    'flags on the node, not NODE_OPTIONS, so no node the daemon spawns inherits them',
+  );
+  assert.ok(!unitText(SPEC).includes('NODE_OPTIONS'));
+  assert.ok(plistText(SPEC).includes(flags.map((f) => `<string>${f}</string>`).join('')));
+  for (const read of [unitRead(unitText(SPEC)), plistRead(plistText(SPEC))]) {
+    assert.equal(read.node, SPEC.node);
+    assert.equal(read.entry, SPEC.entry);
+  }
+  assert.equal(unitRead('[Service]\nExecStart="/usr/bin/node" "/srv/main.ts"\n').entry, '/srv/main.ts', 'a unit written before the flags');
+  assert.equal(snapshotsDirOf('systemd', 'nemia-trial', '/srv/ann'), '/srv/ann/.local/state/nemia-trial/heap');
+  assert.equal(snapshotsDirOf('launchd', 'nemia', '/Users/ann'), '/Users/ann/Library/Logs/nemia/heap');
+  assert.equal(snapshotLine('systemd', 'nemia', 501), 'systemctl --user kill --kill-whom=main --signal=SIGUSR2 nemia.service');
+  assert.equal(snapshotLine('launchd', 'nemia', 501), 'launchctl kill SIGUSR2 gui/501/nemia');
 });
 
 test('a plist’s values are XML-escaped and read back as given', () => {

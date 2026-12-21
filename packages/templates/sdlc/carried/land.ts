@@ -5,14 +5,17 @@
  * outside any session, and writes the conditions the land steps of `build` and `quick` wait on. A land step is a wait node: it runs no
  * session, and passes once `turn`, `ci`, `landed` and `base-ci` are each written True for its try (`landed` alone with no remote).
  *
- * - **`turn`**, the landing's one slot (`land-write.ts`, `turnWrite`): only one run at a time holds it True with `landed` undecided, the
- *   oldest run first (`status.startedAt`, then name); every other waits, Unknown, naming the run it is behind. Where the pull request's
- *   head lacks the base, whether or not the factory names a refresh (`--refresh`, the command that derives the files `--derives` names),
- *   the base is merged into the head first (`refresh.ts`, the factory's `--install` and command run where it names them) and pushed, so
- *   `ci` judges the very tree that lands. Where the base has a merge queue, only a run whose branch changes a path `--derives` names takes
- *   the slot, since GitHub builds the merge group itself and nothing can derive a file inside it; every other run is given the turn at
- *   once, True with the reason `Parallel`, takes no slot and is not brought up to the base. Where the factory lands side by side
- *   (`--parallel true`, its `landingParallel`) on a base with no queue, the same holds for a run whose branch changes no derived path and
+ * - **`turn`**, the landing's one slot (`land-write.ts`, `turnWrite`): first, where the tip of the run's result branch is past
+ *   the head of its pull request (a commit made since the last push, as the approve-candidates add-on's), the tip is pushed,
+ *   never forced, whoever holds the slot, and the turn waits, Unknown, until GitHub shows it; then only one run at a time holds
+ *   it True with `landed` undecided, the oldest run first (`status.startedAt`, then name); every other waits, Unknown, naming
+ *   the run it is behind. Where the pull request's head lacks the base, whether or not the factory names a refresh
+ *   (`--refresh`, the command that derives the files `--derives` names), the base is merged into the head first (`refresh.ts`,
+ *   the factory's `--install` and command run where it names them) and pushed, so `ci` judges the very tree that lands. Where
+ *   the base has a merge queue, only a run whose branch changes a path `--derives` names takes the slot, since GitHub builds
+ *   the merge group itself and nothing can derive a file inside it; every other run is given the turn at once, True with the
+ *   reason `Parallel`, takes no slot and is not brought up to the base. Where the factory lands side by side (`--parallel
+ *   true`, its `landingParallel`) on a base with no queue, the same holds for a run whose branch changes no derived path and
  *   whose pull request GitHub does not say conflicts: it takes no slot and is not brought up to the base.
  * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `mergeQueue`), the
  *   run's own green pull request is added to it (`enqueuePullRequest`, at its head, once for the try), and `landed` waits, Unknown, with
@@ -61,6 +64,7 @@ import {
   gh,
   leftOut,
   origin,
+  pastHeadOf,
   ownWhy,
   parsed,
   pushedPast,
@@ -143,6 +147,7 @@ type Reason =
   | 'EnqueueDeclined'
   | 'MergeDeclined'
   | 'AwaitingPush'
+  | 'PushRejected'
   | 'AwaitingCi'
   | 'AwaitingMergeable'
   | 'LeftOut'
@@ -306,7 +311,9 @@ function readGithub(served: ServedRun, given: Given, holder: string | undefined)
   const pr: Pr | undefined = 'pr' in found ? found.pr : undefined;
   const ownNot = pr && found.pull !== 'merged' ? ownWhy(pr, onto, named) : undefined;
   const ours = pr !== undefined && found.pull !== 'merged' && ownNot === undefined;
+  const ahead = pr !== undefined && !ours && (found.pull === 'open' || found.pull === 'conflicting') && pastHeadOf(pr, onto, named);
   return {
+    ahead,
     id,
     onto,
     named,
@@ -416,8 +423,17 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     lacksBase: lacks,
     queue,
     derives,
+    ahead: r.ahead,
+    pushing: r.ahead && pushedPast(r.pr!, r.named),
   });
   if (act === 'nothing') return undefined;
+  if (act === 'push') return pushedTip(r);
+  if (act === 'wait' && r.ahead)
+    return {
+      status: 'Unknown' as const,
+      reason: 'AwaitingPush' as const,
+      message: `GitHub still shows #${r.pr?.number} at ${short(r.pr?.headRefOid ?? '')}, and \`${r.pr?.headRefName}\` is pushed past it: waiting for GitHub to show the push`,
+    };
   if (act === 'pass' || act === 'parallel' || act === 'wait') return turnSaid(act, r, queue, merging);
   if (act === 'refuse')
     return personal(
@@ -434,6 +450,28 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     (head) =>
       `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}; ${short(head)} is pushed, and ci judges it`,
   );
+}
+
+/**
+ * The tip of the run's result branch pushed to its pull request's branch, never forced, a commit made since the head GitHub shows:
+ * Unknown with the tip pushed, for GitHub to show and `ci` to judge, or False where git rejects the push.
+ * @param r What the pass read of the run's pull request.
+ */
+function pushedTip(r: ReturnType<typeof readGithub>) {
+  const pr = r.pr!;
+  const mine = r.named.find((it) => it.branch === pr.headRefName)!;
+  const push = run('git', ['push', 'origin', `${mine.tip}:refs/heads/${mine.branch}`]);
+  if (push.status !== 0)
+    return personal(
+      `\`git push origin ${short(mine.tip)}:refs/heads/${mine.branch}\` was declined, so the commits made since #${pr.number}'s head are not pushed: ${push.err}\n` +
+        `A person merges \`origin/${mine.branch}\` into the branch, then the step is retried.\n${retryLine(r.id)}`,
+      'PushRejected',
+    );
+  return {
+    status: 'Unknown' as const,
+    reason: 'AwaitingPush' as const,
+    message: `\`${mine.branch}\` is at ${short(mine.tip)}, past #${pr.number}'s head ${short(pr.headRefOid)}: pushed, waiting for GitHub to show it and ci to judge it`,
+  };
 }
 
 /**

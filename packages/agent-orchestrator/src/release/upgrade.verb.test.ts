@@ -214,6 +214,7 @@ function unitOn(checkout: string) {
       cwd: path.join(checkout, 'apps', 'api'),
       env: [['WF_ROOT', ROOT]],
       logs: '/dev/null',
+      snapshots: '/dev/null',
     }),
   );
 }

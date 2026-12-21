@@ -28,6 +28,7 @@ export {
   FactoryAdopted,
   FactoryUpgradePlan,
   FactoryAdoptPlan,
+  FactoryAddPlan,
   FactoryUpgradeWrite,
   FactoryUpgraded,
   FactoryResolveWrite,

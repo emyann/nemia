@@ -106,7 +106,8 @@ export type UpgradePicks = Implementation<typeof upgradePicksSpec>;
  */
 const upgradeCasesSpec = spec<(declared: readonly UpgradeAddOn[]) => readonly (readonly UpgradeSetting[])[]>({
   open: ['output'],
-  requires: ({ input: [declared] }) => declared.every((one) => keysOnce(one.whenSetting)),
+  requires: ({ input: [declared] }) =>
+    declared.every((one) => keysOnce(one.whenSetting) && one.whenSetting.every((setting) => setting.value === setting.value)),
   ensures: {
     emptyJudged: {
       description: 'The case where the factory held none of the settings named is always judged',

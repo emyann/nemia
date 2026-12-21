@@ -68,7 +68,7 @@ export function upgradeLine(refusal: UpgradeRefusal, listed: UpgradeAddOn, built
 
 /** A scalar a manifest's setting holds, or none. */
 const valueOf = (value: unknown) =>
-  typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
+  typeof value === 'string' || (typeof value === 'number' && !Number.isNaN(value)) || typeof value === 'boolean' ? value : undefined;
 
 /**
  * The entries of `spec.upgrade.addOns` of the template `folder` holds, in order, each with its place in the list, and the keys of its

@@ -40,7 +40,7 @@ import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
 import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
 import { upgradeDeclaredIn } from '../../template/upgrade-add-ons.ts';
-import { crossesMajor, upgradePicks } from './picked.ts';
+import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
@@ -158,41 +158,39 @@ const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
 });
 
 /**
- * What the declaration of the template version an upgrade crosses into adds to it: the add-ons it picks on the settings the factory held
- * (`upgradePicks`) and the words each was picked by, and the settings it declares removed. None for an upgrade that is a switch or does not
- * cross into a higher major, which reads no declaration.
+ * What the declaration of the template version an upgrade crosses into adds to it, before it is known to be no switch: the add-ons it
+ * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
+ * `--detach` may name before the factory has it), and the settings it declares removed. None where the upgrade does not cross into a
+ * higher major, which reads no declaration.
  */
 const declaredFor = Effect.fn('declaredFor')(function* (
   at: TemplateAt,
-  asked: {
-    factory: Templated;
-    from: string | undefined;
-    to: string;
-    status: Status | undefined;
-    detach: readonly string[];
-    switched: Switched | undefined;
-  },
+  asked: { factory: Templated; from: string | undefined; to: string; status: Status | undefined; detach: readonly string[] },
 ) {
-  const { factory, status, switched } = asked;
-  if (switched !== undefined || !crossesMajor(asked.from, asked.to)) return { picks: [], removed: [] } satisfies Declared;
+  const { factory, status } = asked;
+  if (!crossesMajor(asked.from, asked.to)) return NO_DECLARATION;
   const { listed, removed } = yield* declaredAt(at);
   const entries = listed.map(({ entry }) => entry);
   const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
     typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? [{ key, value }] : [],
   );
   const had = (factory.template.addOns ?? []).map((one) => one.name);
+  const holding = entries.filter((one) => upgradeHolds(one, held));
   const picks = upgradePicks(entries, held, had, asked.detach).map((name) => {
-    const by = entries.find(
-      (one) => one.name === name && one.whenSetting.every((want) => held.some((one) => one.key === want.key && one.value === want.value)),
-    );
-    const when = by?.whenSetting.map((one) => `${one.key}=${String(one.value)}`).join(', ');
+    const when = holding
+      .find((one) => one.name === name)
+      ?.whenSetting.map((one) => `${one.key}=${String(one.value)}`)
+      .join(', ');
     return { name, when: when || 'always' };
   });
-  return { picks, removed } satisfies Declared;
+  return { picks, holding: holding.map((one) => one.name), removed } satisfies Declared;
 });
 
-/** What a declaration adds to an upgrade: the add-ons it picks with the words they were picked by, and the settings it removes. */
-type Declared = { picks: readonly { name: string; when: string }[]; removed: readonly string[] };
+/** What a declaration adds to an upgrade: the add-ons it picks and the words each was picked by, those that hold, and what it removes. */
+type Declared = { picks: readonly { name: string; when: string }[]; holding: readonly string[]; removed: readonly string[] };
+
+/** The declaration of an upgrade that reads none. */
+const NO_DECLARATION = { picks: [], holding: [], removed: [] } satisfies Declared;
 
 /** The words under `key`, or none. */
 const textOf = (args: Args, key: string) => {
@@ -318,6 +316,60 @@ const upgradeTemplate = Effect.fn('upgradeTemplate')(function* (
   return taken;
 });
 
+/** What an upgrade is asked of, as `renderedWith` reads it. */
+type RenderAsked = {
+  factory: Templated;
+  from: string | undefined;
+  to: string;
+  status: Status | undefined;
+  at: TemplateAt;
+  args: Args;
+  asks: { attach: readonly string[]; detach: readonly string[] };
+  verb: string;
+  notDone: string;
+};
+
+/**
+ * The factory's add-ons once the upgrade is done and the template rendered with them: those asked, then those the version's declaration
+ * picks (`declaredFor`) where the upgrade is no switch, the render read again with them. A `--detach` of an add-on the declaration would
+ * pick is taken as the word that it is not. Refused where an add-on a declaration picks does not assemble, naming the declaration.
+ */
+const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
+  const { factory, from, to, status, at, args, asks, verb, notDone } = asked;
+  const { source } = at;
+  const candidate = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach });
+  const had = factory.template.addOns ?? [];
+  const skipped = asks.detach.filter((name) => !had.some((one) => one.name === name) && candidate.holding.includes(name));
+  const wanted = {
+    factory: factory.name,
+    attach: asks.attach,
+    detach: asks.detach.filter((name) => !skipped.includes(name)),
+    verb,
+    notDone,
+  };
+  const addOns = yield* addOnsWanted(had, wanted);
+  const plain = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), addOns);
+  const switchedAtFirst = switchOf(status, plain) !== undefined;
+  if (switchedAtFirst && skipped.length) yield* addOnsWanted(had, { ...wanted, detach: asks.detach });
+  const declared = switchedAtFirst ? NO_DECLARATION : candidate;
+  const attached = declared.picks.length
+    ? yield* addOnsWanted(addOns, { factory: factory.name, attach: declared.picks.map((one) => one.name), detach: [], verb, notDone })
+    : addOns;
+  const render = declared.picks.length
+    ? yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
+        Effect.mapError((error) =>
+          error instanceof Invalid
+            ? new Invalid({
+                message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
+                details: error.details,
+              })
+            : error,
+        ),
+      )
+    : plain;
+  return { attached, render, declared };
+});
+
 /**
  * The upgrade of the factory `args` name to `--to`, as `verb` asks it, refused in order before anything is written: the factory, one made
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
@@ -351,24 +403,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const at = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, verb, notDone);
   const { source } = at;
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
-  const addOns = yield* addOnsWanted(factory.template.addOns ?? [], { factory: factory.name, ...asks, verb, notDone });
-  const plain = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), addOns);
-  const declared = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach, switched: switchOf(status, plain) });
-  const attached = declared.picks.length
-    ? yield* addOnsWanted(addOns, { factory: factory.name, attach: declared.picks.map((one) => one.name), detach: [], verb, notDone })
-    : addOns;
-  const render = declared.picks.length
-    ? yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
-        Effect.mapError((error) =>
-          error instanceof Invalid
-            ? new Invalid({
-                message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
-                details: error.details,
-              })
-            : error,
-        ),
-      )
-    : plain;
+  const { attached, render, declared } = yield* renderedWith({ factory, from, to, status, at, args, asks, verb, notDone });
   if (given !== undefined && typeof status?.version === 'string' && status.template === undefined && status.upgrade === undefined)
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);

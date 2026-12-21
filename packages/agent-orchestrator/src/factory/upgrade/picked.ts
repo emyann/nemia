@@ -19,11 +19,13 @@ export const upgradeHolds: UpgradeHolds = (entry, held) =>
  * @param had The names of the add-ons the factory has.
  * @param detached The names the person detaches in the same upgrade.
  */
-export const upgradePicks: UpgradePicks = (declared, held, had, detached) =>
-  declared
+export const upgradePicks: UpgradePicks = (declared, held, had, detached) => {
+  const wanted = declared
     .filter((one) => upgradeHolds(one, held) && !had.includes(one.name) && !detached.includes(one.name))
-    .map((one) => one.name)
-    .filter((name, i, all) => all.indexOf(name) === i);
+    .map((one) => one.name);
+  const again = wanted.map((name) => name);
+  return wanted.filter((name, i) => again.findIndex((other) => other === name) === i);
+};
 
 /** The version of a template as an upgrade reads it: three numbers. */
 const NUMBERS = /^(\d+)\.\d+\.\d+$/;

@@ -1,11 +1,17 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { CATALOG_TRUSTS } from 'objects';
+import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogShape } from 'objects';
 import { CutSelect } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Instant } from '@/components/time/Instant';
 import { Body, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { TrustTag } from './TrustTag';
+
+/** A catalog's shape as the head of a sentence. */
+const shapeHeading = (shape: CatalogShape) => {
+  const word = CATALOG_SHAPE_WORDS[shape];
+  return word.charAt(0).toUpperCase() + word.slice(1);
+};
 
 /** The trust choices the select offers. */
 const CHOICES = CATALOG_TRUSTS.map((trust) => ({ id: trust, label: trust }));
@@ -43,8 +49,8 @@ export function CatalogPage({ name }: { name: string }) {
           {catalog.spec.source}
         </Body>
         <Body size="small" component="p" className="text-on-surface-variant">
-          {catalog.status.shape === 'marketplace' ? 'Plugin marketplace' : 'Skill repository'} at {catalog.status.ref}@
-          {catalog.status.commit.slice(0, 7)}, read <Instant at={catalog.status.readAt} about="Read" />
+          {shapeHeading(catalog.status.shape)} at {catalog.status.ref}@{catalog.status.commit.slice(0, 7)}, read{' '}
+          <Instant at={catalog.status.readAt} about="Read" />
         </Body>
       </header>
       <div className="flex max-w-xs flex-col gap-2">

@@ -76,14 +76,16 @@ export const skillAddOfferOf: SkillAddOfferOf = (skill, listed) => {
 };
 
 /**
- * What the Add box does with one item of a catalog: a plugin is installed on its catalog's page; a skill the list holds is listed; one your
- * library has from there is offered under Your library; one whose name your library holds from elsewhere is held; any other is offered.
- * @param item The catalog's item: its name, whether a plugin or a skill, and whether your library has it from there.
+ * What the Add box does with one item of a catalog: a plugin is installed on its catalog's page; a package goes to a factory; a skill the
+ * list holds is listed; one your library has from there is offered under Your library; one whose name your library holds from elsewhere is
+ * held; any other is offered.
+ * @param item The catalog's item: its name, its kind, and whether your library has it from there.
  * @param listed The names of the rows the factory's list holds.
  * @param library The names of the skills your library holds.
  */
 export const catalogSkillOfferOf: CatalogSkillOfferOf = (item, listed, library) => {
   if (item.kind === 'plugin') return { kind: 'plugin' };
+  if (item.kind !== 'skill') return { kind: 'package' };
   if (listed.includes(item.name)) return { kind: 'listed' };
   if (item.installed) return { kind: 'installed' };
   if (library.includes(item.name)) return { kind: 'held' };

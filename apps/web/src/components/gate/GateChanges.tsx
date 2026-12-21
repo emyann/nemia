@@ -174,7 +174,8 @@ function ChangeAnswer({
 
 /**
  * The rows of a gate's changes: a checkbox each while the step awaits its approval (`onUnchecked` given), the action and the change's title
- * beside it, wrapping where narrow; read only once approved, a declined one said so.
+ * beside it, wrapping where narrow; read only once approved, a declined one said so, and read only with nothing answered where a
+ * closeout's view shows them while the gate waits (`proposed`).
  */
 export function GateChangeRows({
   step,
@@ -183,6 +184,7 @@ export function GateChangeRows({
   onUnchecked,
   accepted = NONE,
   onAccepted,
+  proposed = false,
 }: {
   step: string;
   changes: Frozen<GateChanges>;
@@ -190,6 +192,7 @@ export function GateChangeRows({
   onUnchecked?: (next: Unchecked) => void;
   accepted?: Unchecked;
   onAccepted?: (next: Unchecked) => void;
+  proposed?: boolean;
 }) {
   const answer = (key: string, yes: boolean | null) => {
     const no = new Set(unchecked);
@@ -211,7 +214,7 @@ export function GateChangeRows({
   return (
     <section
       aria-label={`The changes behind ${step}'s gate`}
-      data-gate-changes={open ? 'proposed' : 'approved'}
+      data-gate-changes={open || proposed ? 'proposed' : 'approved'}
       className="space-y-2 border border-outline-variant p-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
@@ -219,13 +222,15 @@ export function GateChangeRows({
           ? changes.some(widens)
             ? 'Uncheck what you decline. Answer what widens access.'
             : 'Changes to make once you approve. Uncheck any you decline.'
-          : 'The changes the approval left'}
+          : proposed
+            ? 'The changes the step proposes'
+            : 'The changes the approval left'}
       </Label>
       <ul className="space-y-1">
         {changes.map((c) => {
           const key = keyOf(c);
           const wide = widens(c);
-          const yes = open ? (wide ? accepted.has(key) : !unchecked.has(key)) : wide ? c.accepted : !c.declined;
+          const yes = open ? (wide ? accepted.has(key) : !unchecked.has(key)) : proposed || (wide ? c.accepted : !c.declined);
           const answered = accepted.has(key) || unchecked.has(key) || c.accepted || c.declined;
           return (
             <li key={key} data-change={key} data-yes={yes ? '' : undefined} className="min-w-0">

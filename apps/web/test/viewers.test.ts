@@ -1,11 +1,11 @@
 /**
- * What a step's file and field are drawn by (src/lib/viewers.ts, src/lib/fieldWidget.ts), past what their contracts prove: a file's
+ * What a step's file and field are drawn by (src/lib/viewers.ts, objects' field-widget.ts), past what their contracts prove: a file's
  * extension read off its name, and a field's schema read into what `widgetOf` decides on.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { extensionOf, viewerOf } from '../src/lib/viewers.ts';
-import { fieldReadOf, widgetOf } from '../src/lib/fieldWidget.ts';
+import { fieldReadOf, widgetOf } from 'objects';
 
 test("extensionOf: the last dot of the name's last segment, lower case; none for no dot or a leading one", () => {
   assert.deepEqual(['report.MD', 'out/a.b/data.json', 'shots/x.png', 'Makefile', '.env', 'dir.d/README'].map(extensionOf), [

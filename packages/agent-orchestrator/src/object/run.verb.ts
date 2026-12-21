@@ -30,7 +30,7 @@ import { budgetWord } from '../money/money.ts';
 import { runInputGraph } from '../summary/graph.ts';
 import { bare, tryOf } from '../summary/reads.verb.ts';
 import { atHarness, needsOf, spentOf, stepSaid } from '../summary/judged.verb.ts';
-import { judgedFields } from '../summary/summary.verb.ts';
+import { judgedFields } from '../summary/run-summary.verb.ts';
 import type { UnjudgedStep } from '../summary/judgement.verb.ts';
 import { resultBranches } from '../branches/branches.store.ts';
 import { runLabels } from '../telemetry/telemetry.ts';

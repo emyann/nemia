@@ -90,6 +90,7 @@ export type HeapMeasure = {
   unnamed: Findings['unnamed'];
   closures: Findings['closures'];
   texts: Findings['texts'];
+  fields?: Findings['fields'];
   consStrings: number;
   resident: Resident | null;
   snapshot: { mb: number; nodes: number; edges: number; ms: number; kept: string | null };
@@ -457,6 +458,7 @@ export async function main(args: readonly string[]) {
       unnamed: findings.unnamed,
       closures: findings.closures,
       texts: findings.texts,
+      fields: findings.fields,
       consStrings: findings.consStrings,
       refusals: fence.refusals,
     };

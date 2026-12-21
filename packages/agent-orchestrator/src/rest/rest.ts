@@ -121,8 +121,8 @@ export function evictedBy(taskIds: Iterable<string>, ids: ReadonlySet<string>) {
  * stamp, its tasks' feed and its branch tips hold, across passes for a run at rest and within the pass that judged it for one still
  * moving. Pure.
  */
-export const informedOf: Informed = ({ stampHeld, quiet, tipsHeld, atRest, samePass }) =>
-  stampHeld && quiet && tipsHeld && (atRest || samePass) ? 'serve' : 'judge';
+export const informedOf: Informed = ({ stampHeld, quiet, tipsHeld, atRest, samePass, wants, holds }) =>
+  stampHeld && quiet && tipsHeld && (atRest || samePass) && (holds === 'judgement' || (wants === 'summary' && atRest)) ? 'serve' : 'judge';
 
 /**
  * How an input of a run's judgement is watched: `stamp`, a record of the run in the keyspace, stamped by its revision (`stamps`, the Run

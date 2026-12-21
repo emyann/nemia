@@ -23,9 +23,10 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * What a task's own cgroup said of its memory as an attempt ended, as the runtime's `MemoryUse` carries it: `oom` absent on a record a
- * runtime wrote before it carried the count.
+ * runtime wrote before it carried the count, and `inUsePeakBytes`, the most it was read to hold in use, absent where no read told it
+ * (contracts/try-in-use.contract.ts).
  */
-export type AttemptMemory = { limitBytes: number; peakBytes?: number; oomKills: number; oom?: number };
+export type AttemptMemory = { limitBytes: number; peakBytes?: number; oomKills: number; oom?: number; inUsePeakBytes?: number };
 
 /**
  * A session or a check the kernel's OOM killer ended a process of: how many it killed, the limit and the peak in bytes (the peak null

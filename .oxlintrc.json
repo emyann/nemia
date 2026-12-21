@@ -580,6 +580,14 @@
       }
     },
     {
+      // Kept: the frozen steps are parsed with the process's table of shared texts as the reviver, which Schema.fromJsonString cannot
+      // take, so each long text of a steps file is held once; the value is decoded through its schema after.
+      "files": ["packages/agent-orchestrator/src/frozen/steps.store.ts"],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
       // Kept: a pure file that may load no Effect, which agent-orchestrator/run or /workflow loads (test/refusal.test.ts pins them to
       // effect/Data) or a contract proves: it parses to unknown and narrows what it reads, with no cast.
       "files": [

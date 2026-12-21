@@ -110,6 +110,20 @@ describe('stepState: each reason the api carries, read as the state a person act
     assert.notEqual(state, stateAt('Checking'), 'no check of it is filed');
     assert.equal(isLive(state), false, 'no session or check of it is at work');
   });
+  test('a session or a check filed and waiting for room (`queuedFor`) is queued, at rest, never at work; a wait on a thing keeps its own', () => {
+    const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 2 ** 28, keptBytes: null } as const;
+    const check = { task: 'check', wait: memory } as const;
+    for (const named of ['Checking', 'Running', 'Pending'] as const) {
+      const state = stepState({ ...codesOf(named), queuedFor: check }, false, false);
+      assert.equal(state, 'queued', named);
+      assert.equal(isLive(state), false, `${named}: nothing of it is at work`);
+    }
+    assert.equal(PERSON.queued.rail, 'queued');
+    assert.equal(meaningOf(stateDrawn.queued.hue), 'rest');
+    assert.equal(stepState({ ...codesOf('Checking'), queuedFor: null }, false, false), 'checking', 'a check admitted is checking');
+    assert.equal(stepState({ ...codesOf('Waiting on limit'), queuedFor: check }, false, false), 'waiting-for-slot');
+    assert.equal(stepState({ ...codesOf('CheckFailed'), queuedFor: check }, false, false), 'failed-check', 'a settled step is itself');
+  });
   test("a session the store's pause parked between two tool calls (`Paused`, phase `running`) is paused, at rest, and asks nobody", () => {
     const state = stepState(plain('running', 'Paused'), false, false);
     assert.equal(state, 'paused');

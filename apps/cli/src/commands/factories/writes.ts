@@ -4,15 +4,24 @@
  * its endpoint and
  * prints what the answer says it wrote.
  */
-import type { Args } from 'objects';
+import { DRY_RUN_ALL, type Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { listArg, said, switchArg } from '../requests.ts';
 import { textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
+import { addPlanLines } from './plan.ts';
 import { setsOf, templateOf } from './templated.ts';
+
+/** Where a factory's template was read, as the line says it: a catalog's by its repository and commit, a builtin by its folder. */
+const madeFrom = (template: { source: string; from?: { repository: string; commit: string } | undefined }, place: string | undefined) =>
+  template.from !== undefined
+    ? `${template.source} (${template.from.repository}@${template.from.commit.slice(0, 7)})`
+    : place === template.source
+      ? template.source
+      : `the builtin template ${template.source} (${place ?? template.source})`;
 
 /**
  * `nemia factory add`: the factory filed with its volumes, none or several, made from its template where `--template` names one, then the
- * trust asked for each writable one unless `--no-trust`.
+ * trust asked for each writable one unless `--no-trust`; under `--dry-run`, the preview of it, nothing filed.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function factoryAdd(args: Args) {
@@ -24,8 +33,15 @@ export async function factoryAdd(args: Args) {
     ...(await templateOf(args, 'factory add')),
     ...setsOf(args),
     ...(switchArg(args, 'noTrust') ? { noTrust: true } : {}),
+    ...(typeof args.plan === 'string' ? { plan: args.plan } : {}),
   };
-  const filed = await asked('factory add', (c) => c.factories.create({ payload }));
+  const filed = await asked('factory add', (c) =>
+    c.factories.create({ query: args.dryRun === DRY_RUN_ALL ? { dryRun: DRY_RUN_ALL } : {}, payload }),
+  );
+  if ('kind' in filed) {
+    said(addPlanLines(filed));
+    return 0;
+  }
   const { template, place, tree } = filed;
   said([
     `${filed.name}  ${worksOnLine(filed.volumes)}`,
@@ -33,7 +49,7 @@ export async function factoryAdd(args: Args) {
     ...(template === undefined
       ? []
       : [
-          `made from ${place === template.source ? template.source : `the builtin template ${template.source} (${place ?? template.source})`} at ${template.version}; the daemon renders its tree into ${tree ?? ''} on its next pass (nemia up)`,
+          `made from ${madeFrom(template, place)} at ${template.version}; the daemon renders its tree into ${tree ?? ''} on its next pass (nemia up)`,
         ]),
     ...trustedLines(filed.name, filed.trusts),
   ]);

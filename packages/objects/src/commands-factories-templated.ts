@@ -134,7 +134,7 @@ const FROM_TEMPLATE: Flag = {
   kind: 'text',
   key: 'template',
   takes:
-    "--template takes the name of a builtin template, a template's folder, the one that holds its nemia.yaml, or an archive nemia template pack wrote",
+    "--template takes the name of a builtin template, a template's folder, the one that holds its nemia.yaml, an archive nemia template pack wrote, or a template a catalog lists, <name>@<catalog>",
   twice: 'take --template once: a factory is made from one template.',
 };
 
@@ -193,10 +193,10 @@ const UPGRADE_SPEC: Spec = {
   ],
   unknown: (arg) =>
     arg.startsWith('-')
-      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive>, --add-on <name|folder|archive> and --detach <name> once per add-on, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
+      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive|name@catalog>, --add-on <name|folder|archive> and --detach <name> once per add-on, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
       : `nemia factory upgrade upgrades one factory, and ${arg} is a second: nemia factory upgrade <name> --to <x.y.z>.`,
   missing:
-    'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--dry-run].',
+    'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--dry-run].',
 };
 
 /**
@@ -207,7 +207,7 @@ export const FACTORY_UPGRADE_WORDS = {
   name: 'factory upgrade',
   served: [{ endpoint: 'factories.upgrade' }],
   usage:
-    '<name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
+    '<name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]',
   help: [
     'upgrade a templated factory: its file wants --to, and the daemon merges',
     "the template's change into its tree once each conflict is resolved;",

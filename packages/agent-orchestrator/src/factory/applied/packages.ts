@@ -1,18 +1,18 @@
 /**
  * The packages a factory is assembled from, pure: whether two lists of add-ons are the same (`sameAddOns`), how one list moved to another
- * (`addOnMoves`), and the lock file its tree carries (`lockText`), which says exactly what was assembled. A factory with no add-on
- * carries none, so its tree is the template's render alone.
+ * (`addOnMoves`), and the lock file its tree carries (`lockText`), which says exactly what was assembled. A factory with no add-on and a
+ * template that is no catalog's carries none, so its tree is the template's render alone.
  */
 import type { CatalogTrust } from 'objects';
 import { frontmatterValues, withValuesAt } from '../../frontmatter/frontmatter.ts';
 import { isMap } from '../../template/index.ts';
-import type { FactoryAddOn } from '../factory.ts';
+import type { FactoryAddOn, PackageFrom } from '../factory.ts';
 
 /** The lock file's place in a factory's tree and base. */
 export const LOCK_FILE = 'nemia.lock.yaml';
 
-/** A template as the lock file names it: its name, where it was read, its version and the digest of its own files. */
-export type LockedTemplate = { name: string; source: string; version: string; digest: string };
+/** A template as the lock file names it: its name, source, version and the digest of its own files, and its pin where a catalog's. */
+export type LockedTemplate = { name: string; source: string; version: string; digest: string; from?: PackageFrom };
 
 /**
  * Whether `a` and `b` are the same add-ons, in the same order, each at one version, content and place.

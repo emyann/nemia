@@ -251,6 +251,7 @@ erDiagram
   AppliedTemplate {
     TemplateSource source FK
     string version
+    object from "optional"
     list addOns "optional"
   }
   Hire {

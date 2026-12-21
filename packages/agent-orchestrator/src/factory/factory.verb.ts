@@ -9,13 +9,13 @@
  * Their handlers answer data, which the api encodes.
  */
 import { Effect, Schema } from 'effect';
-import { FACTORY_ADD_WORDS, HireWrite } from 'objects';
+import { DRY_RUN_ALL, FACTORY_ADD_WORDS, HireWrite } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
 import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
 import { unhiredFireRefusal, workedOn, type Factory, type FactoryTemplate, type Volume } from './factory.ts';
-import { filedFromTemplate } from './applied/applied.verb.ts';
+import { filedFromTemplate, type AddPlanned } from './applied/applied.verb.ts';
 import { clonesOf, FactoryDoor, refuseName, volumesGiven, wiringPart } from './door/factories.store.ts';
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
@@ -63,13 +63,20 @@ type Filed = {
  * given it later does not move where it is read. With `--template` it is made from that template (`filedFromTemplate`), its settings
  * given with `--set`, which a factory filed by hand has none of (`Invalid`).
  */
-export const FACTORY_ADD: Served<Filed> = {
+export const FACTORY_ADD: Served<Filed | AddPlanned> = {
   ...FACTORY_ADD_WORDS,
   handler: (args) =>
     Effect.gen(function* () {
       const name = textOf(args, 'name');
       const template = args.template;
       if (typeof template === 'string') return yield* filedFromTemplate(args, template);
+      if (args.dryRun === DRY_RUN_ALL || args.plan !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `nemia factory add takes --dry-run and --plan for a template: nemia factory add ${name} --template <name|folder|archive|name@catalog> --dry-run. Nothing was filed.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
+          }),
+        );
       if (Array.isArray(args.sets) && args.sets.length > 0)
         return yield* Effect.fail(
           new Invalid({

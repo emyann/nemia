@@ -13,7 +13,7 @@ import { Effect, Layer } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Journal, type JournalError, type JournalOps } from './journal.ts';
-import { BODY_GRACE_MS, BODY_MIN_BYTES, BodyError, refOf, split, type BodyRefused } from './bodies.ts';
+import { BODY_GRACE_MS, BODY_MIN_BYTES, BodyError, heldBytes, refOf, split, type BodyRefused } from './bodies.ts';
 import type { Event } from '../domain.ts';
 import { ioCounts } from './tally.ts';
 import { scratch } from 'test-kit/scratch';
@@ -432,6 +432,48 @@ test('a body that fails to be put fails the append, and no line is written: the 
   const fresh = Journal.files(dir);
   assert.deepEqual(await run(fresh, read('t1')), []);
   assert.deepEqual((await run(fresh, feed())).entries, []);
+});
+
+describe('heldBytes: a byte a character while every code unit is at most 0xFF, else two', () => {
+  const rows: readonly (readonly [string, string, number])[] = [
+    ['empty', '', 0],
+    ['ascii', 'a'.repeat(100), 100],
+    ['latin-1, two bytes in UTF-8', 'é'.repeat(49) + 'ÿ', 50],
+    ['one em dash', 'a'.repeat(99) + '—', 200],
+    ['one single angle quote', 'a'.repeat(99) + '›', 200],
+    ['an emoji, a surrogate pair', '😀', 4],
+  ];
+  for (const [name, text, bytes] of rows) test(name, () => assert.equal(heldBytes(text), bytes));
+});
+
+test('the texts read back are kept within a bound by the bytes V8 holds them in', async () => {
+  const dir = root();
+  const ops = Journal.filesOps(dir);
+  const got = { reads: 0 };
+  const counted = {
+    ...ops,
+    bodies: { ...ops.bodies, get: (ref: Parameters<typeof ops.bodies.get>[0]) => (got.reads++, ops.bodies.get(ref)) },
+  };
+  const layer = Journal.layer(counted, { bodyCacheBytes: 10_000 });
+  const texts = ['a', 'b', 'c'].map((seed) => seed.repeat(2999) + '—');
+  await run(
+    layer,
+    Effect.forEach(
+      texts.map((text, at) => [`w${at + 1}`, text] as const),
+      ([id, text]) => append(id, filed(text, { closeoutSchema: undefined }), [text]),
+      { discard: true },
+    ),
+  );
+  const reads = async (id: string) => {
+    const before = got.reads;
+    await run(layer, read(id));
+    return got.reads - before;
+  };
+
+  assert.equal(await reads('w1'), 1);
+  assert.equal(await reads('w2'), 1);
+  assert.equal(await reads('w2'), 0, 'the last read is kept');
+  assert.equal(await reads('w1'), 1, 'two texts of 6,000 bytes held do not fit in 10,000, though each is about 3,000 in UTF-8');
 });
 
 test('the texts read back are kept within a bound, least-recently-used', async () => {

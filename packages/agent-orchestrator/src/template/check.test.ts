@@ -553,6 +553,15 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(declared({ type: 'string', whenOrigin: 'example.org' }), 'nemia.yaml', at, 'boolean');
     assertRefused(declared({ type: 'boolean', whenOrigin: 'https://Example.org/' }), 'nemia.yaml', at, 'host');
   });
+  test("a starting add-on's condition is a bare lower-case host, and an entry gives one of the two keys", () => {
+    const listed = (entry: Record<string, unknown>) => refusalsOf((d) => (d['nemia.yaml'].spec.addOns = [{ name: 'proof', ...entry }]));
+    assert.deepEqual(listed({ whenOrigin: 'github.com' }), []);
+    assert.deepEqual(listed({ unlessOrigin: 'github.com', settings: { strict: true, rounds: 3, command: 'x' } }), []);
+    assertRefused(listed({ whenOrigin: 'https://github.com' }), 'nemia.yaml', ['spec', 'addOns', 0, 'whenOrigin'], 'host');
+    assertRefused(listed({ unlessOrigin: 'GitHub.com' }), 'nemia.yaml', ['spec', 'addOns', 0, 'unlessOrigin'], 'host');
+    assertRefused(listed({ whenOrigin: 'github.com', unlessOrigin: 'gitlab.com' }), 'nemia.yaml', ['spec', 'addOns', 0], 'both');
+    assert.ok(listed({ settings: { strict: ['no'] } }).some((r) => r.file === 'nemia.yaml' && r.at.includes('strict')));
+  });
   test('a setting the template asks (ask: true) passes, refused with whenOrigin at its ask and by the layout where ask is no boolean', () => {
     const declared = (parameter: Record<string, unknown>) =>
       refusalsOf((d) => (d['nemia.yaml'].spec.settings.follow = { description: 'Asked of the person.', ...parameter }));

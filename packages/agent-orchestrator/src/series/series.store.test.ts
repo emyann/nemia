@@ -340,3 +340,38 @@ test("the last line is read off the latest day's tail alone, however long the da
   const bytes = Object.values(tallies!.kinds).reduce((sum, k) => sum + k.bytes, 0);
   assert.equal(bytes, 16_384, 'the tail, not the day');
 });
+
+const minuteLines = (day: string, from: number, to: number) =>
+  Array.from({ length: (to - from + 1) * 180 }, (_, k) => {
+    const m = from * 60 + Math.floor(k / 3);
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    return line(`${day}T${hh}:${mm}:00.000Z`, k, { step: `s${k % 3}` });
+  });
+
+const bytesOf = (tallies: { kinds: Record<string, { bytes: number }> } | undefined) =>
+  Object.values(tallies!.kinds).reduce((sum, k) => sum + k.bytes, 0);
+
+test('the hour roll reads the hours due off the tail of the minute file, not the whole day', async () => {
+  fresh();
+  const all = minuteLines('2026-10-05', 0, 16);
+  appendLines(ROOT, 'minute', all);
+  appendLines(ROOT, 'hour', [line('2026-10-05T15:00:00.000Z', 1)]);
+  const size = fs.statSync(dayFile(ROOT, 'minute', '2026-10-05')).size;
+  const { tallies } = await metered(async () => keepSeries(ROOT, [], settingsOf(ENV), at('17:00:30')));
+  assert.ok(bytesOf(tallies) < size / 4, 'the tail, not the day');
+  const rolled = readDay(ROOT, 'hour', '2026-10-05').filter((x) => x.t > '2026-10-05T15:00:00.000Z');
+  assert.deepEqual(
+    rolled.map((x) => [x.t, x.n]),
+    [0, 1, 2].map(() => ['2026-10-05T16:00:00.000Z', 60]),
+  );
+});
+
+test("the hour roll crosses midnight: the tail of the last hour line's day, and the next day whole", () => {
+  fresh();
+  appendLines(ROOT, 'minute', [...minuteLines('2026-10-05', 21, 23), ...minuteLines('2026-10-06', 0, 0)]);
+  appendLines(ROOT, 'hour', [line('2026-10-05T22:00:00.000Z', 1)]);
+  keepSeries(ROOT, [], settingsOf(ENV), Date.parse('2026-10-06T01:00:30Z'));
+  const hours = [...readDay(ROOT, 'hour', '2026-10-05'), ...readDay(ROOT, 'hour', '2026-10-06')].map((x) => x.t);
+  assert.deepEqual([...new Set(hours)], ['2026-10-05T22:00:00.000Z', '2026-10-05T23:00:00.000Z', '2026-10-06T00:00:00.000Z']);
+});

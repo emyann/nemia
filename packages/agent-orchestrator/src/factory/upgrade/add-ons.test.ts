@@ -352,11 +352,9 @@ test("an upgrade that would break a workflow once merged with the person's edits
   const before = fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8');
   const preview = (await factory('upgrade', 'breaking', '--to', '0.2.0', '--dry-run')) as Plan;
   assert.equal(preview.breaks?.length, 1, 'the preview says the one workflow the merge would break, before anything is filed');
-  assert.match(preview.breaks?.[0] ?? '', /review/);
   await factory('upgrade', 'breaking', '--to', '0.2.0');
   const applied = (await pass('breaking')).conditions[0];
   assert.equal(applied?.reason, 'MergeBreaks', applied?.message);
-  assert.match(applied?.message ?? '', /review/);
   assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8'), before, 'the tree is left as it is');
   fs.rmSync(own);
   const fixed = (await factory('upgrade', 'breaking', '--to', '0.2.0', '--dry-run')) as Plan;

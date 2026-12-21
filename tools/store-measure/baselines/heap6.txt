@@ -1,0 +1,274 @@
+# heap6: a run at rest keeps its summary alone (run-core: A kept judgement holds a few KB per finished run)
+
+Measured by `node --expose-gc --max-old-space-size=8192 tools/store-measure/heap.ts --compare tools/store-measure/baselines/heap5.json --reader-mb 3500`
+on a copy of the store, never the live daemon. Run counts: heap5 355 runs (346 finished, 9 open); now 356 (350 finished, 6 open), and the
+holder's 348 entries.
+
+## Before the change: which field of `informer.runs` holds the bytes
+
+Main's code (heap5's informer), read from a snapshot of a copy with the field walk this change adds (`snapshot.ts`, `fieldsOf`): each
+node an entry dominates is counted once, under the first property of the shortest chain from the entry that reaches it, so the rows add
+up to the entries' retained size (here 348 entries; the first row's KB/entry is over them all).
+
+| field of informer.runs | retained MB | KB / entry |
+|---|---|---|
+| value.views | 45.282 | 130.1 |
+| value.steps | 9.633 | 27.7 |
+| value.judged.read | 1.137 | 3.3 |
+| value.judged.answers | 0.666 | 1.9 |
+| value.judged.assessed | 0.289 | 0.8 |
+| value.judged.codes | 0.246 | 0.7 |
+| value.judged.beside | 0.195 | 0.6 |
+| value.judged.words | 0.192 | 0.6 |
+| value.judged.decision | 0.177 | 0.5 |
+| value.judged.notes | 0.117 | 0.3 |
+| run | 0.091 | 0.3 |
+| value.judged | 0.086 | 0.2 |
+| value.judged.roundDue | 0.081 | 0.2 |
+| value.judged.asked | 0.064 | 0.2 |
+| value.judged.cost | 0.038 | 0.1 |
+| value.names | 0.033 | 0.1 |
+| value.judged.spendOf | 0.033 | 0.1 |
+| run.deniedCounted | 0.032 | 0.1 |
+| (entry itself) | 0.028 | 0.1 |
+| value | 0.025 | 0.1 |
+| value.asked | 0.025 | 0.1 |
+| tips | 0.019 | 0.1 |
+| run.gatesTimed | 0.016 | 0.0 |
+| value.judged.waitingOnYou | 0.011 | 0.0 |
+| value.judged.waitingOnYouWords | 0.011 | 0.0 |
+| value.judged.waits | 0.011 | 0.0 |
+| value.judged.holds | 0.011 | 0.0 |
+| stamp | 0.008 | 0.0 |
+| value.judged.waiting | 0.001 | 0.0 |
+
+`entry.run` (the Run record kept for `given`) is 0.3 KB an entry: the stop rule, which asked to stop if it held the bulk, did not apply.
+The bulk is `value.views` (130 KB an entry, 61% of the holder's 74.5 MB) and `value.steps` (28 KB), and the judged graph is 5 KB.
+No reader of many runs reads views or steps (they read the summary and the phase), so a run at rest keeps its `RunSummary` alone.
+
+heap5's rise from 166.7 to 207.6 KB a run is not proven to be attribution. The steps arrays the memo `remembered` used to hold are 27.7 KB a
+run here, less than the rise (40.9 KB a run), so the release of a shared steps array explains at most part of it.
+
+## After
+
+| heap | before | now |
+|---|---|---|
+| runs (finished, open) | 355 (346, 9) | 356 (350, 6) |
+| built, MB | 103.7 | 103.9 |
+| after one pass, MB | 268.4 | 209.0 |
+| after N passes, MB | 298.6 (N 6) | 239.7 (N 6) |
+| snapshot, MB | 306.3 | 234.8 |
+
+| read: heap peak, growth (MB); blind ms; maxRSS MB | before | now |
+|---|---|---|
+| pass | 595.6, +491.9; 1723.9; 956.6 ↑ (p50 2444.6 ms) | 568.8, +464.9; 1850.7; 957.2 ↑ (p50 2523.6 ms) |
+| runList | 553.9, +73.1; 0.0; 956.6 (p50 315.2 ms) | 498.7, +64.4; 0.0; 957.2 (p50 333.0 ms) |
+| runFrame | 560.0, +6.2; 0.0; 956.6 (p50 20.2 ms) | 503.2, +4.6; 0.0; 957.2 (p50 18.1 ms) |
+| runObjectFinished | 560.0, +0.0; 0.0; 956.6 ↑ (p50 105.4 ms) | 503.2, +30.1; 73.3; 957.2 (p50 125.8 ms) |
+| runObjectOpen | 559.5, +5.0; 0.0; 956.6 ↑ (p50 99.7 ms) | 496.5, +55.7; 0.0; 957.2 (p50 93.6 ms) |
+| stepRead | — | — |
+| recordLines | 560.5, +1.0; 0.0; 956.6 (p50 3.0 ms) | 497.4, +1.1; 0.0; 957.2 (p50 3.3 ms) |
+| stepRecentRuns | — | — |
+| stats | 683.0, +148.0; 0.0; 957.0 ↑ (p50 739.6 ms) | 610.8, +172.5; 0.0; 957.2 ↑ (p50 737.8 ms) |
+
+| resident | MB | mappings |
+|---|---|---|
+| v8 | 726.3 → 720.5 | 2890 |
+| malloc | 53.6 → 54.0 | 1 |
+| anonymous | 52.1 → 55.2 | 33 |
+| files | 60.1 → 62.6 | 46 |
+| other | 0.2 → 0.2 | 10 |
+| total | 892.1 → 892.5 | |
+
+| holder | retained MB | reachable MB | entries | KB / run |
+|---|---|---|---|---|
+| informer | 3.793 → 9.029 | 227.642 → 164.072 | — | 10.7 → 25.4 |
+| informer.runs | 73.684 → 4.326 | 227.642 → 164.072 | 348 | 207.6 → 12.2 |
+| readMemo.records.step.runs | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| readMemo.records.factories.runs | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| readMemo.records.pause.runs | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| readMemo.said | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| engine | 0 → 0 | 227.642 → 164.072 | — | 0.0 → 0.0 |
+
+| field of informer.runs | retained MB | KB / entry |
+|---|---|---|
+| value.views | — → 1.134 | — → 3.3 |
+| summary.steps | — → 0.613 | — → 1.8 |
+| summary.graph | — → 0.44 | — → 1.3 |
+| value.steps | — → 0.287 | — → 0.8 |
+| run.steps | — → 0.187 | — → 0.5 |
+| value.judged.read | — → 0.162 | — → 0.5 |
+| summary | — → 0.111 | — → 0.3 |
+| summary.tokens | — → 0.101 | — → 0.3 |
+| run | — → 0.082 | — → 0.2 |
+| summary.labels | — → 0.035 | — → 0.1 |
+| summary.cost | — → 0.035 | — → 0.1 |
+| run.pinned | — → 0.032 | — → 0.1 |
+| (entry itself) | — → 0.031 | — → 0.1 |
+| summary.atWork | — → 0.03 | — → 0.1 |
+| run.deniedCounted | — → 0.029 | — → 0.1 |
+| run.approvals | — → 0.026 | — → 0.1 |
+| tips | — → 0.019 | — → 0.1 |
+| value.judged.answers | — → 0.019 | — → 0.1 |
+| run.gatesTimed | — → 0.015 | — → 0.0 |
+| summary.context | — → 0.015 | — → 0.0 |
+| run.settlesCounted | — → 0.014 | — → 0.0 |
+| summary.after | — → 0.013 | — → 0.0 |
+| summary.startedAt | — → 0.013 | — → 0.0 |
+| summary.holdUntil | — → 0.011 | — → 0.0 |
+| summary.waitingOnYou | — → 0.01 | — → 0.0 |
+| summary.waitingOnYouWords | — → 0.01 | — → 0.0 |
+| value.judged.assessed | — → 0.008 | — → 0.0 |
+| stamp | — → 0.007 | — → 0.0 |
+| value.judged.codes | — → 0.007 | — → 0.0 |
+| value.judged.beside | — → 0.005 | — → 0.0 |
+| run.settings | — → 0.005 | — → 0.0 |
+| value.judged.words | — → 0.004 | — → 0.0 |
+| value.judged.notes | — → 0.004 | — → 0.0 |
+| run.agentFiles | — → 0.004 | — → 0.0 |
+| value.judged.decision | — → 0.003 | — → 0.0 |
+| summary.pruned | — → 0.002 | — → 0.0 |
+| value.judged | — → 0.002 | — → 0.0 |
+| value.judged.roundDue | — → 0.002 | — → 0.0 |
+| value.judged.asked | — → 0.002 | — → 0.0 |
+| value | — → 0.001 | — → 0.0 |
+
+| unnamed object | retained MB | holder | chain |
+|---|---|---|---|
+| Object | 33.712 | journal in engine.ts | engine › admit › context › journal |
+| system / Context | 33.712 | journal in engine.ts | engine › admit › context › journal › build › context |
+| Object | 33.712 | value in Function.js | engine › admit › context › journal › build › context › value › ~effect/Effect/args |
+| Object | 33.711 | value in Function.js | … › admit › context › journal › build › context › value › ~effect/Effect/args › base › table › 6 |
+| Object | 33.699 | bodies in journal.ts | … › build › context › value › ~effect/Effect/args › base › table › 6 › read › context › bodies |
+| Object | 33.675 | cache in bodies.ts | … › ~effect/Effect/args › base › table › 6 › read › context › bodies › needed › context › cache |
+| Map | 33.667 | held in bodies.ts | … › 6 › read › context › bodies › needed › context › cache › get › context › held |
+| Object | 19.846 | (none) | 1 › 19 › 32 › memo |
+| Array | 15.088 | unrooted in door.store.ts | … › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args › pass › runs |
+| system / Context | 9.021 | (none) | 6 › principal_realm › base_object_list › 1053 › native_to_javascript › 2 › 6 › 43 › value › context |
+| Object | 6.03 | import_wasm in index | … › setUncaughtExceptionCaptureCallback › context › stripTypeScriptModuleTypes › context › loadTypeScriptParser › context › value › context › import_wasm › default |
+| ModuleLoader | 4.828 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader |
+| Map | 4.44 | (none) | 1 › 19 › 53 › reads |
+| ResolveCache | 4.222 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader › #resolveCache |
+| Object | 2.938 | held in ? | … › principal_realm › base_object_list › 1333 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @1277537) -> value (Object @1370507) pair in WeakMap (table @1370505) |
+| system / Context | 2.162 | (none) | 6 › principal_realm › base_object_list › 139 › native_to_javascript › 2 › 4 › context |
+| system / Context | 2.099 | (none) | 6 › principal_realm › base_object_list › 147 › native_to_javascript › 2 › 4 › context |
+| system / Context | 1.889 | (none) | 6 › principal_realm › base_object_list › 1297 › native_to_javascript › 2 › 4 › context |
+| Object | 1.888 | feedMemo in ? | 6 › principal_realm › base_object_list › 1297 › native_to_javascript › 2 › 4 › context › feedMemo › fold |
+| Map | 1.555 | held in ? | … › base_object_list › 1333 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @1277537) -> value (Object @1370507) pair in WeakMap (table @1370505) › advanced |
+| Generator | 1.287 | (none) | 6 › principal_realm › base_object_list › 671 › native_to_javascript › 2 › 4 |
+| Map | 1.047 | feedMemo in ? | … › principal_realm › base_object_list › 1297 › native_to_javascript › 2 › 4 › context › feedMemo › fold › said |
+| Map | 0.968 | held in ? | … › base_object_list › 1333 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @1277537) -> value (Object @1370507) pair in WeakMap (table @1370505) › cardRuns |
+| Map | 0.841 | feedMemo in ? | … › principal_realm › base_object_list › 1297 › native_to_javascript › 2 › 4 › context › feedMemo › fold › shots |
+| system / Context | 0.829 | defaultResolve in loader | 1 › 10 › 44 › getBuiltinModule › context › $Module › register › context › defaultResolve › context |
+
+| closure variable | retained MB | values |
+|---|---|---|
+| value in Function.js | 33.749 → 33.712 | 49 |
+| journal in engine.ts | 33.749 → 33.712 | 1 |
+| bodies in journal.ts | 33.736 → 33.699 | 1 |
+| cache in bodies.ts | 33.713 → 33.675 | 1 |
+| held in bodies.ts | 33.705 → 33.667 | 1 |
+| table in shared-text.ts | 2.735 → 9.021 | 1 |
+| loader in initialize_import_meta | 4.819 → 4.828 | 1 |
+| cache in ? | 2.097 → 2.097 | 2 |
+| bodyOwners in ? | 2.097 → 2.097 | 1 |
+| feedMemo in ? | 1.883 → 1.888 | 1 |
+| remembered in steps.store.ts | 0.761 → 0.762 | 1 |
+| realpathCache in resolve | 0.707 → 0.711 | 1 |
+| router in HttpRouter.js | 0.463 → 0.463 | 2 |
+| f in Function.js | 0.263 → 0.263 | 39 |
+| f in SchemaAST.js | 0.263 → 0.263 | 24 |
+| cache in Function.js | 0.262 → 0.262 | 40 |
+| deriveBody in toCodec.js | 0.262 → 0.262 | 2 |
+| BuiltinModule in realm | 0.219 → 0.218 | 1 |
+| tools in port.ts | 0.208 → 0.208 | 2 |
+| git in list.verb.ts | 0.112 → 0.112 | 3 |
+| standing in standing.verb.ts | 0.112 → 0.112 | 3 |
+| c_ in sdk.mjs | 0.111 → 0.111 | 1 |
+| invalidSegmentRegEx in resolve | 0.088 → 0.088 | 1 |
+| codes in errors | 0.077 → 0.077 | 1 |
+| est in sdk.mjs | 0.066 → 0.066 | 1 |
+| tree in undici | 0.061 → 0.061 | 1 |
+| RepresentationUnion in ? | 0.055 → 0.055 | 1 |
+| prepareCache in SqliteClient.js | 0.052 → 0.052 | 2 |
+| OPENED in keyspace.store.ts | 0.052 → 0.052 | 1 |
+| constants in undici | — → 0.051 | 1 |
+| self in effect.js | 0.048 → 0.048 | 543 |
+| require_constants2 in undici | 0.048 → 0.048 | 1 |
+| webidl in util | 0.048 → 0.048 | 1 |
+| cb in undici | 0.048 → 0.048 | 64 |
+| traced in served.ts | 0.048 → 0.048 | 1 |
+| require_errors in undici | 0.047 → 0.047 | 1 |
+| LINKED in ? | 0.045 → 0.045 | 1 |
+| webidl in undici | 0.043 → 0.043 | 1 |
+| ROUTES in ? | 0.042 → 0.042 | 2 |
+| f in effect.js | 0.039 → 0.039 | 2180 |
+| encodings in single-byte | 0.037 → 0.037 | 1 |
+| realpathCache in helpers | 0.036 → 0.036 | 1 |
+| discovered in ? | 0.035 → 0.035 | 1 |
+| toCodecStringTreeAST in ? | 0.034 → 0.034 | 1 |
+| tst in sdk.mjs | 0.033 → 0.033 | 1 |
+| validator in schemas.js | 0.033 → 0.033 | 29 |
+| compiler in Statement.js | 0.033 → 0.033 | 2 |
+| self in layer.js | 0.033 → 0.033 | 1 |
+| handlerToHttpEffect in ? | 0.029 → 0.029 | 1 |
+| listing in ? | 0.029 → 0.029 | 1 |
+| moduleToParentPackageJSONCache in package_json_reader | 0.027 → 0.027 | 1 |
+| compileJsonSchema in ? | 0.025 → 0.025 | 1 |
+| Socket in node:dgram | 0.025 → 0.025 | 1 |
+| codegen_1 in ajvProvider-DyjnscPj.mjs | 0.024 → 0.024 | 1 |
+| kSupportedAlgorithms in util | 0.024 → 0.024 | 1 |
+| ajv in script.store.ts | 0.023 → 0.023 | 1 |
+| linesIn in ? | — → 0.023 | 1 |
+| z in ? | 0.022 → 0.022 | 1 |
+| matchers in matcher.js | 0.022 → 0.022 | 1 |
+| labelsOf in ? | 0.021 → 0.021 | 5 |
+
+| holder | field | strings | MB | distinct | copies | copied MB | most copied |
+|---|---|---|---|---|---|---|---|
+| held in bodies.ts | value | 749 | 31.771 → 31.774 | 749 | 0 | 0 → 0 | Of what you are told, yo (0) |
+| table in shared-text.ts | table | 423 | 2.706 → 9.439 | 423 | 0 | 0 → 0 | ## 1. Instructions — you (0) |
+| informer | text | 325 | 2.491 → 2.497 | 325 | 0 | 0 → 0 | --- workflow: intake fac (0) |
+| unrooted in door.store.ts | body | 290 | 0.436 → 2.38 | 290 | 0 | 0 → 0 | ## 1. Instructions — you (0) |
+| informer | constructor | 1 | 2.246 → 2.233 | 1 | 0 | 0 → 0 | 00400000-00732000 r--p 0 (0) |
+| (none) | (none) | 96 | 1.166 → 1.711 | 96 | 0 | 0 → 0 | /** * The testing entry (0) |
+| informer | body | 59 | — → 1.288 | 59 | 0 | — → 0 | ## 1. Instructions — you (0) |
+| engine | tallied | 24 | 0.777 → 0.862 | 24 | 0 | 0 → 0 | /** * The control loop. (0) |
+| informer.runs | brief | 105 | 0.902 → 0.86 | 105 | 0 | 0 → 0 | board: A card's page is  (0) |
+| informer.runs | body | 43 | 12.301 → 0.827 | 43 | 0 | 0.106 → 0 | ## 1. Instructions — you (0) |
+| unrooted in door.store.ts | approach | 44 | — → 0.26 | 44 | 0 | — → 0 | **One rule for keys.** L (0) |
+| engine | file | 5 | 0.071 → 0.218 | 5 | 0 | 0 → 0 | /** * The runtime clien (0) |
+| held in ? | body | 35 | 0.292 → 0.212 | 35 | 0 | 0 → 0 | ## What I chose for faul (0) |
+| skills in app.ts | description | 4 | 0.185 → 0.185 | 4 | 0 | 0 → 0 | --- name: verbs descript (0) |
+| engine | admit | 1 | — → 0.147 | 1 | 0 | — → 0 | /** * The engine as an  (0) |
+| (none) | orch | 4 | — → 0.141 | 4 | 0 | — → 0 | /** * What a tool of th (0) |
+| serving in engine.ts | output | 1 | 0.129 → 0.129 | 1 | 0 | 0 → 0 | /** * A runner for any  (0) |
+| informer | factoryRules | 5 | — → 0.098 | 5 | 0 | — → 0 | - **Sign off with what y (0) |
+| (none) | <symbol node:module_source> | 2 | 0.096 → 0.096 | 2 | 0 | 0 → 0 | 'use strict'; Object.de (0) |
+| held in ? | tip | 1 | 0.096 → 0.096 | 1 | 0 | 0 → 0 | ca7011f3950bc7a8425c2f27 (0) |
+| informer | instructions | 8 | — → 0.076 | 8 | 0 | — → 0 | You are Agora, a code re (0) |
+| skills in app.ts | name | 6 | 0.075 → 0.075 | 6 | 0 | 0 → 0 | --- name: bring-what-wai (0) |
+| unrooted in door.store.ts | skills | 3 | 0.073 → 0.073 | 3 | 0 | 0 → 0 | --- kind: step consumes: (0) |
+| attached in engine.ts | holding | 1 | 0.069 → 0.069 | 1 | 0 | 0 → 0 | /** * Claude Code attac (0) |
+| informer | nudge | 6 | — → 0.061 | 6 | 0 | — → 0 | ## Try 15 The last try  (0) |
+| serving in engine.ts | observeFor | 1 | 0.055 → 0.055 | 1 | 0 | 0 → 0 | /** * Claude Code as th (0) |
+| tools in port.ts | description | 10 | 0.055 → 0.055 | 5 | 5 | 0.027 → 0.027 | let a step waiting at it (1) |
+| engine | mcpSignInState | 2 | 0.052 → 0.052 | 2 | 0 | 0 → 0 | /** * A remote MCP serv (0) |
+| unrooted in door.store.ts | brief | 8 | — → 0.048 | 8 | 0 | — → 0 | Make the daemon's contro (0) |
+| informer.runs | factoryRules | 4 | 0.353 → 0.047 | 4 | 0 | 0 → 0 | - **Nemia is generic.**  (0) |
+| unrooted in door.store.ts | report | 3 | — → 0.043 | 3 | 0 | — → 0 | # Stats review: nemia, 2 (0) |
+| fallen in engine.ts | spawn | 1 | 0.043 → 0.043 | 1 | 0 | 0 → 0 | /** * The engine's side (0) |
+| unrooted in door.store.ts | model | 2 | 0.042 → 0.042 | 2 | 0 | 0 → 0 | --- role: Code reviewer  (0) |
+| informer | approach | 8 | — → 0.042 | 8 | 0 | — → 0 | Frozen content becomes t (0) |
+| harnesses in engine.ts | command | 1 | 0.039 → 0.039 | 1 | 0 | 0 → 0 | /** * Codex, through `c (0) |
+| serving in engine.ts | ~effect/Effect/args | 2 | 0.038 → 0.038 | 2 | 0 | 0 → 0 | /** * Claude Code's quo (0) |
+| informer.runs | nudge | 3 | 2.059 → 0.033 | 3 | 0 | 0 → 0 | ## Try 4 The last try s (0) |
+| unrooted in door.store.ts | factoryRules | 1 | 0.033 → 0.033 | 1 | 0 | 0 → 0 | - **Sign off with what y (0) |
+| harnesses in engine.ts | readOutput | 1 | 0.021 → 0.021 | 1 | 0 | 0 → 0 | /** * What a Codex sess (0) |
+| held in ? | approach | 4 | 0.058 → 0.021 | 4 | 0 | 0 → 0 | Two new files beside `re (0) |
+
+The holder `informer.runs` retains 74.5 → 4.3 MB: 12.2 KB a run (bar: 60). The whole judgements the informer keeps beside (`whole`, at most
+`WHOLE_KEPT` = 16, not a cost that grows with the store) are in `informer`, whose own size is 3.8 → 9.0 MB (25.4 KB a run at this store,
+and constant as it grows); with both, the informer holds 13.4 MB (38 KB a run) against heap5's 77.5 MB. The heap after N passes is 298.6 →
+239.7 MB. What rebuilding a whole judgement on demand costs: `runObjectFinished` p50 105 → 126 ms (it judges the evicted run again),
+the pass p50 2445 → 2524 ms and the list p50 315 → 333 ms are within the run-to-run spread.

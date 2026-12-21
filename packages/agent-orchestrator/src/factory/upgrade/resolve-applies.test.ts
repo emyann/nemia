@@ -207,7 +207,7 @@ test('an agent whose result schema the release moves to a shape the tree no long
   assert.match(textIn(tree, REVIEWER), /Theirs\./);
 });
 
-test('the same conflict resolved with words of the person\'s own is judged against the merged schema too', async () => {
+test("the same conflict resolved with words of the person's own is judged against the merged schema too", async () => {
   vi.spyOn(console, 'log');
   const { at, tree } = await shapeRenamed('worded');
   const chosen = path.join(scratch('wf-resolve-text-'), 'line.md');

@@ -16,7 +16,6 @@ import {
   FORMER_REASONS,
   HarnessArgsSchema,
   StoredEventSchema,
-  StoredEventsSchema,
   StoredFeedEntrySchema,
   type FormerReason,
   type StoredEvent,
@@ -229,15 +228,33 @@ const isFeedEntry = Schema.is(StoredFeedEntrySchema);
  * A store's entries as events, the very objects it gave: a decoded struct comes back with its keys in the schema's order, and
  * the order of `config.claude` is the order of the flags on Claude Code's command line, so the schema is asked whether they
  * are events (`Schema.is`) and decodes only to say why not. One entry no runtime wrote fails the read, naming it: the task cannot
- * be folded without it.
+ * be folded without it. An entry the schema passed once is not asked again: a store that holds a task's entries between reads gives
+ * the same objects back, so a held journal costs the schema only what was appended to it.
+ * @param taskId The task whose journal `raw` is.
+ * @param raw The entries the store gave.
+ * @param located Where the store keeps the journal, for the words of a refusal.
+ * @param checked The entries the schema passed already, by identity.
  */
-const decodeEvents = (taskId: string, raw: readonly unknown[], located: StoreOps['located']) => {
-  if (Schema.is(StoredEventsSchema)(raw)) return Effect.succeed(raw);
+const decodeEvents = (taskId: string, raw: readonly unknown[], located: StoreOps['located'], checked: WeakSet<object>) => {
+  if (eventsIn(raw, checked)) return Effect.succeed(raw);
   const index = raw.findIndex((entry) => !isEvent(entry));
   const where = `${taskId}'s journal${located ? ` (${located.journal(taskId)})` : ''}, entry ${index + 1}`;
   const message = entryWords(where, raw[index], StoredEventSchema, false);
   return Effect.fail(new JournalError({ taskId, message }));
 };
+
+/** Whether `entry` is an event, an object already in `checked` taken as one and an object found one added to it. */
+const passed = (entry: unknown, checked: WeakSet<object>) => {
+  if (typeof entry !== 'object' || entry === null) return isEvent(entry);
+  if (checked.has(entry)) return true;
+  if (!isEvent(entry)) return false;
+  checked.add(entry);
+  return true;
+};
+
+/** Whether every entry of `raw` is an event (`passed`). */
+const eventsIn = (raw: readonly unknown[], checked: WeakSet<object>): raw is readonly StoredEvent[] =>
+  raw.every((entry) => passed(entry, checked));
 
 /** Reads a stored entry back (`resolver` in `bodies.ts`), a failure said in the words of where the entry is. */
 type Resolve = ReturnType<typeof resolver>;
@@ -637,6 +654,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
   static layer = (ops: StoreOps, options: { bodyCacheBytes?: number } = {}) => {
     const bodied = ops.bodies ? ops : undefined;
     const bodies = resolver(bodied?.bodies, options.bodyCacheBytes);
+    const checked = new WeakSet();
     return Layer.succeed(Journal)(
       Journal.of({
         list: ops.list.pipe(Effect.map((ids) => ids.map(TaskId.read))),
@@ -654,7 +672,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
         }),
         read: (taskId) =>
           ops.read(taskId).pipe(
-            Effect.flatMap((raw) => decodeEvents(taskId, raw, ops.located)),
+            Effect.flatMap((raw) => decodeEvents(taskId, raw, ops.located, checked)),
             Effect.flatMap((stored) => resolveEvents(taskId, stored, ops.located, bodies)),
             Effect.map((events) => events.map(upgrade)),
           ),

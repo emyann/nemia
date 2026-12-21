@@ -113,7 +113,7 @@ export const statsRecorded = Effect.fn('statsRecorded')(function* () {
     const over = statuses.get(id)?.record.status.state === 'finished';
     const facts = yield* factsRead(e, run.success, sayOnStderr, over);
     if (facts === null) continue;
-    const rows = rowsOf(run.success, facts, null, over || facts.keeps || facts.unreadable);
+    const rows = rowsOf(run.success, facts, null, over || facts.keeps);
     yield* door.settle(run.success, { write: false, asks: [], rounds: [], rows });
     written.push(id);
   }

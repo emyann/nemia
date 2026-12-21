@@ -184,7 +184,7 @@ export function agentFilesOf(step: StepSpec, skills: SkillsFound) {
 }
 
 /** The most skill folders the process remembers a version of. */
-export const RENDERED_VERSIONS_ENTRIES = 4096;
+const RENDERED_VERSIONS_ENTRIES = 4096;
 
 const versionsRemembered = new Map<string, string>();
 

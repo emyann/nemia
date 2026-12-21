@@ -18,8 +18,7 @@ export const changesChosen: ChangesChosen = (names, declined) => names.map((n) =
  * @param declines The declines an approval carries.
  */
 export const declineRefused: DeclineRefused = (items, declines) => {
-  for (const d of declines) if (!items.some((i) => i.node === d.node && i.name === d.name)) return d;
-  return null;
+  return declines.find((d) => !items.some((i) => i.node === d.node && i.name === d.name)) ?? null;
 };
 
 export type { ChangeDecline };

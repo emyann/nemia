@@ -202,6 +202,20 @@ test('a node frozen with the retired `card: given` reads as a node briefed by th
   assert.ok(Result.isFailure(decode({ ...node, card: 'other' })), 'a card word that was never one is refused');
 });
 
+test('a node frozen with `card: create | patch | delete` over a list reads as an applying node whose items with no action take that verb', () => {
+  const node = { name: 'file-cards', kind: 'card' as const, after: ['next'], body: '' };
+  const over = decode({ ...node, forEach: 'intent.cards', card: 'create' });
+  assert.ok(Result.isSuccess(over), 'a record frozen with the retired verb still decodes');
+  assert.deepEqual(
+    asNamed(over.success),
+    { ...node, forEach: 'intent.cards', formerAction: 'create' },
+    'and keeps the verb as the former action',
+  );
+  const alone = decode({ ...node, card: 'patch' });
+  assert.ok(Result.isSuccess(alone), 'one with no list decodes too');
+  assert.deepEqual(asNamed(alone.success), node, 'and is the node that sends the card back, which names no verb');
+});
+
 test('every former name of a key (`FORMER_KEYS`) is checked as the key it is now, on a step and in its agent, and read under the new', () => {
   for (const [former, now] of Object.entries(FORMER_KEYS)) {
     const step = {

@@ -724,7 +724,7 @@ const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, appro
     affected: [],
     constraints: [],
     decisions: [],
-    cards: [],
+    changes: [],
     open: [],
     workedOut: [],
     handsOver,

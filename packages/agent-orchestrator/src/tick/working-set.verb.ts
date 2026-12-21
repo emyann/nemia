@@ -8,7 +8,7 @@
  */
 import { Effect, PubSub } from 'effect';
 import type { Run } from '../record/record.ts';
-import { cardReadsMemo, type CardReads } from '../inbox/card-reads.ts';
+import { cardReadsMemo, type CardReads } from '../inbox/index.ts';
 import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
 import type { Engine, TaskView } from '../runtime-client.ts';
 import type { Advanced } from './advance.verb.ts';

@@ -1,8 +1,8 @@
 /**
  * What an engine's pass reads of a store of settled tasks, on the files store and through the meter (`Engine.io()`): once
  * a pass has folded a settled task, the passes after it read only the feed's new bytes and the journals the feed names, each whole,
- * until the engine is made again (`core/engine/memo.ts`): the files store keeps a settled task's journal only once it is read on two
- * passes running (`journalReader` in `core/engine/journal.ts`), so one read again on one pass alone is read from its file.
+ * until the engine is made again (`core/engine/memo.ts`): the files store keeps no settled task's journal
+ * (`journalReader` in `core/engine/journal.ts`), so one read again is read from its file.
  *
  * The harness is a `AsyncRunner` that lists nothing and refuses every spawn, so each task settles on its first pass and
  * the only bytes a pass reads are the journal's: a detached harness would read its run files through the same meter.
@@ -99,7 +99,7 @@ describe("a quiet board costs nothing per pass, and one append costs the feed's 
       assert.equal(
         after.bytesRead - before.bytesRead,
         grown + sizeOf(journalFile),
-        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal is read whole once, as no pass before read it`,
+        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal is read whole once, as nothing keeps a settled task's journal`,
       );
       assert.equal(after.reads - before.reads, 2, "the feed's new bytes, then the one journal it names, once");
     },
@@ -118,29 +118,6 @@ describe("a quiet board costs nothing per pass, and one append costs the feed's 
     const again = Effect.runSync(engine.io());
     await Effect.runPromise(engine.tick());
     assert.equal(Effect.runSync(engine.io()).bytesRead - again.bytesRead, 0, 'folded, it is skipped again');
-  });
-  s.test('a settled task viewed on two passes running is held: its view on the third reads nothing', async () => {
-    const file = path.join(root, 'tasks', `${ids[3]}.jsonl`);
-    const second = Effect.runSync(engine.io());
-    await Effect.runPromise(engine.view(ids[3]));
-    assert.equal(
-      Effect.runSync(engine.io()).bytesRead - second.bytesRead,
-      sizeOf(file),
-      'viewed on the pass before, it is read whole once more',
-    );
-    await Effect.runPromise(engine.tick());
-    const third = Effect.runSync(engine.io());
-    await Effect.runPromise(engine.view(ids[3]));
-    const after = Effect.runSync(engine.io());
-    assert.deepEqual([after.reads - third.reads, after.bytesRead - third.bytesRead], [0, 0], 'held, its view reads nothing');
-  });
-  s.test('a held task no pass views is let go: two passes on, its view reads its whole journal', async () => {
-    const file = path.join(root, 'tasks', `${ids[3]}.jsonl`);
-    await Effect.runPromise(engine.tick());
-    await Effect.runPromise(engine.tick());
-    const before = Effect.runSync(engine.io());
-    await Effect.runPromise(engine.view(ids[3]));
-    assert.equal(Effect.runSync(engine.io()).bytesRead - before.bytesRead, sizeOf(file), 'let go, it is read whole');
   });
 });
 

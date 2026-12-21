@@ -134,10 +134,9 @@ export type PlainJournalOps = {
    */
   readonly subscribe?: (onChange: () => void) => () => void;
   /**
-   * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass, told as the pass ends. A store may
-   * keep their journals in memory, and those of the tasks read on two passes running (the tasks the layers above view on every pass,
-   * settled or not) until a pass ends that read them no more, and keeps no other. Given whole after each pass, so a call missed is
-   * corrected by the next.
+   * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass. A store may keep their journals in
+   * memory, and those it read within its last few calls, and keeps no other. Given whole after each pass, so a call missed is corrected by
+   * the next.
    */
   readonly warm?: (taskIds: readonly string[]) => void;
   /**
@@ -229,8 +228,8 @@ const isFeedEntry = Schema.is(StoredFeedEntrySchema);
  * A store's entries as events, the very objects it gave: a decoded struct comes back with its keys in the schema's order, and
  * the order of `config.claude` is the order of the flags on Claude Code's command line, so the schema is asked whether they
  * are events (`Schema.is`) and decodes only to say why not. One entry no runtime wrote fails the read, naming it: the task cannot
- * be folded without it. An entry the schema passed once is not asked again: a store that keeps a journal in memory (`journalReader`)
- * gives the same objects back on every read, so a held journal costs the schema only what was appended to it.
+ * be folded without it. An entry the schema passed once is not asked again: a store that holds a task's entries between reads gives
+ * the same objects back, so a held journal costs the schema only what was appended to it.
  * @param taskId The task whose journal `raw` is.
  * @param raw The entries the store gave.
  * @param located Where the store keeps the journal, for the words of a refusal.
@@ -479,13 +478,9 @@ const span = (file: string, from: number, to: number) => {
 type Kept = { dev: number; ino: number; offset: number; mtimeMs: number; entries: readonly unknown[] };
 
 /**
- * A reader of journal files that reads each held file only for what was appended since it last read it: it keeps, per held file, the
- * file's identity (`dev`, `ino`), the byte offset of the end of its last complete line, its `mtimeMs` there and the entries up to it.
- * A file is held while it is named warm, or while it is read again in the pass after the one that read it (each `warm` ends a pass):
- * the settled tasks of the runs in flight, which the layers above view on every pass, are read whole on the second pass that reads
- * them and held from then on, and a file read on one pass alone (a listing of the whole store, one view) is read whole and not kept.
- * A file neither named warm nor read during the pass that just ended is dropped at the `warm` that ends it, and before the first
- * `warm` none is held.
+ * A reader of journal files that reads each warm file only for what was appended since it last read it: it keeps, per warm file, the
+ * file's identity (`dev`, `ino`), the byte offset of the end of its last complete line, its `mtimeMs` there and the entries up to it,
+ * until the file is no longer named warm. A file not warm is read whole and nothing of it is kept, and before the first `warm` none is.
  * One `stat` per read decides:
  *
  * - the same file, of the size and time kept: the kept entries, nothing read;
@@ -502,10 +497,7 @@ type Kept = { dev: number; ino: number; offset: number; mtimeMs: number; entries
 export const journalReader = () => {
   const kept = new Map<string, Kept>();
   let warm: ReadonlySet<string> = new Set();
-  let before: ReadonlySet<string> = new Set();
-  let now = new Set<string>();
   const read = (file: string) => {
-    now.add(file);
     const stat = fs.statSync(file, { throwIfNoEntry: false });
     if (!stat) {
       kept.delete(file);
@@ -519,22 +511,16 @@ export const journalReader = () => {
     const end = buf.lastIndexOf(0x0a) + 1;
     const lines = buf.subarray(0, end).toString('utf8').split('\n').filter(Boolean).map(parsed);
     const entries = from > 0 && was ? [...was.entries, ...lines] : lines;
-    if (warm.has(file) || before.has(file))
-      kept.set(file, { dev: stat.dev, ino: stat.ino, offset: from + end, mtimeMs: stat.mtimeMs, entries });
+    if (warm.has(file)) kept.set(file, { dev: stat.dev, ino: stat.ino, offset: from + end, mtimeMs: stat.mtimeMs, entries });
     const partial = buf.subarray(end).toString('utf8');
     return partial ? [...entries, parsed(partial)] : [...entries];
   };
   return {
     read,
-    /**
-     * Ends a pass: names the files whose entries are kept from now on, beside those read during the pass it ends, and drops every other.
-     * @param files The warm files.
-     */
+    /** Names the files whose entries are kept from now on, and drops the entries of every other. */
     warm: (files: readonly string[]) => {
       warm = new Set(files);
-      before = now;
-      now = new Set();
-      for (const file of kept.keys()) if (!warm.has(file) && !before.has(file)) kept.delete(file);
+      for (const file of kept.keys()) if (!warm.has(file)) kept.delete(file);
     },
     /** How many files' entries are kept. */
     held: () => kept.size,
@@ -718,9 +704,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
   /**
    * The same implementation as a plain value, for a caller that needs its optional `subscribe`. A line is read as its JSON,
    * or as its text where it is none — a write cut short — for the decoder to refuse by place. A task's journal is read through
-   * one `journalReader`, which keeps only the journals the engine's pass names warm (`warm`) and those read on two passes running,
-   * until a pass ends that read them no more: a read of one costs a `stat` and the bytes appended since this value last read it, and a
-   * read of any other costs the whole file.
+   * one `journalReader`, which keeps only the journals the engine's pass names warm (`warm`): a read of one costs a `stat` and the bytes
+   * appended since this value last read it, and a read of any other costs the whole file.
    *
    * `lockWaitMs` is how long a write waits for the feed's lock before it refuses naming its holder, by default the shipped
    * `FEED_LOCK_WAIT_MS`: a parameter so that a test of what a held lock does can shorten it rather than wait the shipped one out.

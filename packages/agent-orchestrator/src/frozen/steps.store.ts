@@ -1,7 +1,8 @@
 /**
  * A run's parsed steps, kept in the frozen store as one file (`steps.json`, mode 0444) under the digest of their content, and read back
  * by that digest. The content under a digest never changes, so what is read is remembered by it and never goes stale; runs of one
- * workflow share one decoded array. The memo holds at most `FROZEN_STEPS_BYTES`, the least recently read let go and read again if asked.
+ * workflow share one decoded array. The memo holds at most `FROZEN_STEPS_BYTES`: a cap on what its entries hold of their own, the long
+ * texts the process shares left to their table, and a higher one on their texts whole; the least recently read is let go and read again.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,8 +10,8 @@ import { Schema } from 'effect';
 import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
 import { frozenDir } from '../record/places.store.ts';
-import { processTexts } from '../shared-text/shared-text.ts';
-import { heldBytes } from './bounded.ts';
+import { processTexts, SHARED_TEXT_MIN } from '../shared-text/shared-text.ts';
+import { heldBytes, ownBytes } from './bounded.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { WorkflowFile } from './files.store.ts';
 
@@ -26,19 +27,31 @@ export const stepsFilesOf = (steps: readonly unknown[]) =>
 
 const decode = Schema.decodeUnknownSync(Schema.Array(FrozenStepSchema));
 
-/** The most bytes of steps files the process's memo of frozen steps holds, each weighed as V8 holds its text. */
-export const FROZEN_STEPS_BYTES = 4 * 1024 * 1024;
+/**
+ * The caps of a memo of frozen steps: `own`, the most bytes its entries hold of their own, each weighed as V8 holds its text less the long
+ * texts it took from the shared table (`ownBytes`); `whole`, the most bytes of their texts weighed whole (`heldBytes`), which bounds what
+ * the memo pins once the table has let a shared text go.
+ */
+export type FrozenStepsCaps = { readonly own: number; readonly whole: number };
 
 /**
- * A reader of frozen steps that remembers what it read by digest, up to `capBytes` of steps files, the least recently read let go first.
- * Long texts of a file are swapped for the process's shared ones (`processTexts`). The reader answers the steps frozen under a digest, in
- * the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names their keys have now (`asNamed`);
- * a folder that is not there throws, naming the path.
- * @param capBytes The most bytes of steps files the reader holds.
+ * The process's caps, sized over what a live store holds: its 214 frozen `steps.json` files, each parsed and its strings of
+ * `SHARED_TEXT_MIN` characters or more summed, weigh 31 MB whole, 6.2 MB of their own and 7.5 MB of distinct shared texts, so neither
+ * cap lets an entry go on such a store, while each still bounds what the memo pins.
  */
-export const frozenStepsMemo = (capBytes: number) => {
-  const remembered = new Map<string, { steps: StepSpec[]; bytes: number }>();
+export const FROZEN_STEPS_BYTES = { own: 16 * 1024 * 1024, whole: 64 * 1024 * 1024 } satisfies FrozenStepsCaps;
+
+/**
+ * A reader of frozen steps that remembers what it read by digest, up to `caps` (`FrozenStepsCaps`), the least recently read let go first
+ * while either is passed. Long texts of a file are swapped for the process's shared ones (`processTexts`). The reader answers the
+ * steps frozen under a digest, in the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names
+ * their keys have now (`asNamed`); a folder that is not there throws, naming the path.
+ * @param caps The most bytes of their own, and of their texts whole, the reader holds of steps files.
+ */
+export const frozenStepsMemo = (caps: FrozenStepsCaps) => {
+  const remembered = new Map<string, { steps: StepSpec[]; bytes: number; whole: number }>();
   let total = 0;
+  let wholeTotal = 0;
   return (home: string, hex: string) => {
     const key = path.join(home, hex);
     const known = remembered.get(key);
@@ -48,15 +61,24 @@ export const frozenStepsMemo = (capBytes: number) => {
       return known.steps;
     }
     const text = fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8');
-    const frozen = decode(JSON.parse(text, processTexts));
+    let shared = 0;
+    const frozen = decode(
+      JSON.parse(text, (name, value: unknown) => {
+        if (typeof value === 'string' && value.length >= SHARED_TEXT_MIN) shared += value.length;
+        return processTexts(name, value);
+      }),
+    );
     const steps = orderSteps(nodesAsNamed(frozen.map((step) => asNamed(step))));
-    const bytes = heldBytes(text);
-    remembered.set(key, { steps, bytes });
+    const bytes = ownBytes(text, shared);
+    const whole = heldBytes(text);
+    remembered.set(key, { steps, bytes, whole });
     total += bytes;
+    wholeTotal += whole;
     for (const [old, entry] of remembered) {
-      if (total <= capBytes || old === key) break;
+      if ((total <= caps.own && wholeTotal <= caps.whole) || old === key) break;
       remembered.delete(old);
       total -= entry.bytes;
+      wholeTotal -= entry.whole;
     }
     return steps;
   };

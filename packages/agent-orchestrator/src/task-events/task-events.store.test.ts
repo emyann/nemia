@@ -1,7 +1,7 @@
 /**
  * The runtime's tasks as rows (`taskEventRows`), over a scratch store's keyspace: the order of a task's rows, what an append refuses and
- * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, and a warm task, or one read on two passes running,
- * read past what a process holds.
+ * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, a warm task read past what a process holds, and a
+ * task whose last seq did not move read from what the process holds.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -117,21 +117,37 @@ test('a warm task reads the rows another writer appended since, and a task forgo
   );
 });
 
-test('a task read on two passes running is held, read past what it holds, until a pass ends that read it no more', () => {
+/** Writes `doc` over the task's row `seq` in place, as no append does: a read that answers it read the row again. */
+const rewritten = (s: ReturnType<typeof rows>, task: string, seq: number, doc: unknown) =>
+  done(
+    Effect.flatMap(s.open, (k) =>
+      k.within((tx) => tx.rows.run('UPDATE task_events SET doc = ? WHERE task = ? AND seq = ?', [JSON.stringify(doc), task, seq])),
+    ),
+  );
+
+test('a task whose last seq did not move is answered from what the process holds, from one moving pass to the next', () => {
   const s = rows();
-  for (const entry of [filed, event(1)]) done(s.rows.append('a', entry));
-  const first = done(s.rows.read('a'));
-  s.rows.warm([]);
-  const second = done(s.rows.read('a'));
-  assert.notEqual(second[0], first[0], 'read on one pass alone, it was not held');
-  s.rows.warm([]);
-  const third = done(s.rows.read('a'));
-  assert.equal(third[0], second[0], 'read on two passes running, it is held');
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1)]);
+  rewritten(s, 'a', 1, { kind: 'filed', rewritten: true });
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1)], 'its seq did not move: no row is read again');
   done(s.another.append('a', event(2)));
-  const grown = done(s.rows.read('a'));
-  assert.deepEqual(grown, [filed, event(1), event(2)], 'held, it reads the rows appended since');
-  assert.equal(grown[0], second[0], 'past what it holds');
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'its seq moved: the new row alone is read');
+  const held = [filed, event(1), event(2)];
+  s.rows.warm([]);
+  assert.deepEqual(done(s.rows.read('a')), held, "a pass's first tick, then its reads");
   s.rows.warm([]);
   s.rows.warm([]);
-  assert.notEqual(done(s.rows.read('a'))[0], second[0], 'a pass that did not read it let it go');
+  s.rows.warm([]);
+  assert.deepEqual(done(s.rows.read('a')), held, 'two hand-off ticks and the next pass first: read again, it is still held');
+  for (let call = 0; call < 4; call++) s.rows.warm([]);
+  assert.deepEqual(
+    done(s.rows.read('a')),
+    [{ kind: 'filed', rewritten: true }, event(1), event(2)],
+    'neither warm nor read through four calls, it is dropped and read afresh',
+  );
+  for (let call = 0; call < 5; call++) s.rows.warm(['a']);
+  rewritten(s, 'a', 2, { kind: 'starting', rewritten: true });
+  assert.deepEqual(done(s.rows.read('a')), [{ kind: 'filed', rewritten: true }, event(1), event(2)], 'warm, it is kept unread');
 });

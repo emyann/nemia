@@ -336,7 +336,7 @@ const { entries, cursor } = await Effect.runPromise(
 Bring your own store — a `StoreOps`, each method an Effect, `list` an Effect value, and `subscribe(onChange)`, optional, to wake
 `watch`. Each event is handed to `append` as JSON holds it (no key holds `undefined`), and `read` and `feed` must give back what JSON
 can hold: an entry with a key holding `undefined` is refused, as one no runtime wrote is. `warm(taskIds)`, optional, is told after each pass which
-tasks are still open: a store may keep their journals in memory, and those of the tasks read on two passes running until a pass ends that read them no more, and should keep no other, as the files store does. `marked` and `mark(marks)`, optional, are the store's settled marks: after a pass skips a settled task the store has no mark of,
+tasks are still open: a store may keep their journals in memory and should keep no other, as the files store does. `marked` and `mark(marks)`, optional, are the store's settled marks: after a pass skips a settled task the store has no mark of,
 it is asked to keep one (the task's id and its attempt count), and a fresh engine's first pass reads `marked` and skips those tasks without opening their
 journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
 task's mark in `forget`; a store that omits both has every task folded on a first pass.

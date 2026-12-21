@@ -536,7 +536,7 @@
     },
     {
       "term": "Warm task",
-      "meaning": "a task the engine's last pass left unsettled, whose journal it reads again on every pass. The pass names them to its store (`warm`), which may keep their journals in memory, and those of the tasks read on two passes running until a pass ends that read them no more, and keeps no other.",
+      "meaning": "a task the engine's last pass left unsettled, whose journal it reads again on every pass. The pass names them to its store (`warm`), which may keep their journals in memory and keeps no other.",
       "type": "PlainJournalOps"
     }
   ]

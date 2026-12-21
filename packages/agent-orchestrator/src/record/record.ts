@@ -378,7 +378,7 @@ export type StepRecord = {
   route?: RouteRecord;
   /**
    * The run a workflow node started (`run`), the run it started for each part of its `forEach:` list (`runs`, in the list's order), the
-   * run's own card a `card: patch` node sent back (`card`), or what a card node did to each card of its `forEach:` list (`cards`, in the
+   * run's own card a send-back card node sent back (`card`), or what a card node did to each card of its `forEach:` list (`cards`, in the
    * list's order), and when: once, never taken back. Absent on any other step, and on a node not yet sent.
    */
   sent?:

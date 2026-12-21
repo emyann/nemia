@@ -1,6 +1,6 @@
 /**
  * The card node a run started from no card is refused for (`cardNodeRefusal`): the one that sends the run's own card back
- * (`card: patch` with no `forEach:`) and no other, since a card node that works on the cards of a list has no need of the run's own.
+ * (a card node with no `forEach:`) and no other, since a card node that works on the cards of a list has no need of the run's own.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

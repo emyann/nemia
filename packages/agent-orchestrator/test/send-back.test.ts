@@ -1,5 +1,5 @@
 /**
- * A `card: patch` node with no list sends the run's own card back to the inbox: the card keeps its name and its text, its labels
+ * A card node with no list sends the run's own card back to the inbox: the card keeps its name and its text, its labels
  * edited as the node's
  * `relabel:` lists, and reads `filed` again with the run in its history (`sentBackBy`), no copy filed; the run ends succeeded with
  * `sent` naming the card; a start from the card takes its claim over. A pass that released the claim and died before writing `sent`

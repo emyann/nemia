@@ -936,7 +936,7 @@ const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>,
   placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE), placedVolumes(factory));
 
 /**
- * Why a run started from no card is refused a workflow with a send-back node (`card: patch` with no `forEach:`): the node sends the
+ * Why a run started from no card is refused a workflow with a send-back node (a card node with no `forEach:`): the node sends the
  * run's own card
  * back, and there is none.
  * @param steps The workflow's steps.

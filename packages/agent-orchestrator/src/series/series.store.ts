@@ -240,7 +240,8 @@ export const dropDay = (home: string, tier: Tier, day: string) => fs.rmSync(dayF
 /**
  * The series kept on a pass at `now`, from the passes the ring holds after it (`ring`, oldest first): the minutes due rolled and appended,
  * then the hours due rolled from the minute files (the day of the last hour line off its tail, back to the first hour due), then each
- * tier's days past its retention deleted (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`). Throws what a read or a write threw, a retention refused among them: the tick's to say, never to stop on.
+ * tier's days past its retention deleted (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`). Throws what a read or a write threw, a
+ * retention refused among them: the tick's to say, never to stop on.
  * @param home The store's root folder.
  * @param ring The passes the ring holds, oldest first.
  * @param config The store's settings: each tier's retention, in days.

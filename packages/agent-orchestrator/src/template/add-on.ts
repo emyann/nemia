@@ -42,7 +42,7 @@ export type Extend = {
 type BlocksListed = { workflows?: readonly string[]; agents?: readonly string[]; skills?: readonly string[] };
 
 /** A block's name, as its folder is called. */
-const BLOCK_NAME = /^[a-z0-9][a-z0-9-]*$/;
+export const BLOCK_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * The folder of each block the manifest `manifest` lists under `spec.blocks` (`agents/writer`), in its order, a name no folder may have

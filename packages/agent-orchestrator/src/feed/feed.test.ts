@@ -1199,3 +1199,67 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
     );
   });
 });
+
+const byText = (a: string | string[], b: string | string[]) => String(a).localeCompare(String(b));
+
+describe('the fold keeps what a pass reads beside its two maps, so no pass scans every run it has ever named', () => {
+  const at = '2026-11-19T10:00:00.000Z';
+  const clash = (card: string, reason: 'TriggersClash' | 'ClashSettled' | 'CardWaitStalled' | 'CardWaitFreed') =>
+    upgraded({
+      at,
+      factory: 'mill',
+      word: reason,
+      involved: { kind: 'Factory', name: 'mill' },
+      labels: { factory: 'mill', card },
+      reason,
+    });
+  const lines: FeedLine[] = [
+    upgraded({ at, run: 'r-1', step: 'plan', word: 'done' }),
+    upgraded({ at, run: 'r-1', word: 'hold put', note: 'since a' }),
+    upgraded({ at, run: 'r-1', word: 'assigned', note: 'since b' }),
+    upgraded({ at, run: 'r-2', step: 'plan', word: 'failed' }),
+    upgraded({ at, run: 'r-2', word: 'hold put', note: 'since c' }),
+    upgraded({ at, run: 'r-2', word: 'assigned', note: 'since d' }),
+    upgraded({ at, run: 'r-2', word: 'removed' }),
+    upgraded({ at, run: 'r-3', step: 'ship', word: 'done' }),
+    upgraded({ at, run: 'r-3', word: 'hold put', note: 'since e' }),
+    upgraded({ at, store: 'store', word: 'store paused', note: 'since f' }),
+    upgraded({ at, store: 'store', word: 'store paused', note: 'since g' }),
+    clash('one', 'TriggersClash'),
+    clash('two', 'TriggersClash'),
+    clash('two', 'ClashSettled'),
+    clash('one', 'CardWaitStalled'),
+    clash('two', 'CardWaitStalled'),
+    clash('two', 'CardWaitFreed'),
+  ];
+  const fold = foldFeed(freshFold(), lines);
+
+  test('standing is the clashes and waits whose last word is not their settling', () => {
+    const scanned = [...fold.said].filter(
+      ([key, s]) => /^(Clash|Wait)\//.test(key) && (s.reason === 'TriggersClash' || s.reason === 'CardWaitStalled'),
+    );
+    assert.deepEqual([...fold.standing].sort(byText), scanned.map(([key]) => key).sort(byText));
+    assert.equal(fold.standing.size, 2);
+  });
+
+  test('puts holds the note of each put of a hold, an assignee and the store, and none of a removed run', () => {
+    const scanned = [...fold.shots.keys()]
+      .map((key) => /^((?:HoldPut|AssigneePut|StorePaused) \S+#0#)(.*)$/s.exec(key))
+      .flatMap((m) => (m ? [[m[1] ?? '', m[2] ?? '']] : []))
+      .sort(byText);
+    const held = [...fold.puts].flatMap(([prefix, notes]) => [...notes].map((note) => [prefix, note])).sort(byText);
+    assert.deepEqual(held, scanned);
+    assert.equal(held.length, 5);
+  });
+
+  test('ofRun holds each run its step words and one-shots, and a removed run nothing', () => {
+    assert.equal(fold.ofRun.has('r-2'), false);
+    assert.deepEqual(
+      [...(fold.ofRun.get('r-1') ?? [])].sort(byText),
+      [...fold.said.keys(), ...fold.shots.keys()]
+        .filter((key) => key.startsWith('Step/r-1/') || key.includes(' Run/r-1#') || key.includes(' Step/r-1/'))
+        .sort(byText),
+    );
+    assert.equal(fold.said.has('Run/r-2'), false);
+  });
+});

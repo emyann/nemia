@@ -38,6 +38,8 @@ export {
   type ChangeKind,
   CARD_ACTS,
   type CardAct,
+  PROPOSAL_ACTS,
+  type ProposalAct,
   MCP_STATES,
   MCP_TRANSPORTS,
   OUTCOMES,

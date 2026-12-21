@@ -7,7 +7,8 @@
  *
  * Pure.
  */
-import type { ChangeAction, ChangeKind } from 'objects';
+import { APPLY_AT, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_TITLE_MOST, proposalTitleRefusal } from 'objects';
+import type { ApplyAt, ChangeAction, ProposedObject } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
 import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
@@ -21,7 +22,7 @@ import type { StepSpec } from '../step/step.ts';
  * carry (none on a `patch` keeps its own).
  */
 export type ChangeItem = {
-  kind: ChangeKind;
+  kind: 'Card';
   action: ChangeAction;
   name: string;
   resourceVersion: string | null;
@@ -30,10 +31,25 @@ export type ChangeItem = {
   files: string[];
 };
 
-/** The shape a field of changes is, as its schema; strict, as every schema handed to a harness is. */
-export const CHANGES_SCHEMA = {
-  type: 'array',
-  items: {
+/**
+ * One definition item of the list: the proposal a yes at the gate files and approves (`ProposalCreate`'s body, `proposalBodyOf`), by its
+ * name in the list, a title, a body, when it applies and the objects it changes, each with its spec read as an object.
+ */
+export type ProposalItem = {
+  kind: 'Proposal';
+  action: 'create';
+  name: string;
+  title: string;
+  body: string | null;
+  applyAt: ApplyAt;
+  objects: ProposedObject[];
+};
+
+/** One item of the list, a card's or a definition's. */
+export type ChangeEntry = ChangeItem | ProposalItem;
+
+/** The card item's schema, one of the two an item of `CHANGES_SCHEMA` may be. */
+const CARD_ITEM_SCHEMA = {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['Card'], description: 'What the change acts on. Always Card.' },
@@ -70,7 +86,44 @@ export const CHANGES_SCHEMA = {
     },
     required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files'],
     additionalProperties: false,
+};
+
+
+/** The definition item's schema: a proposal a yes at the gate files and approves, its objects' specs as JSON text since a strict schema types no open object. */
+const PROPOSAL_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['Proposal'], description: 'What the change acts on. Proposal: a change to definitions.' },
+    action: { type: 'string', enum: ['create'], description: 'Always create: a yes at the gate files the proposal and approves it.' },
+    name: { type: 'string', description: 'A lowercase word (letters, digits, dashes) naming the item among the others, once each.' },
+    title: { type: 'string', description: 'One line that says what the proposal changes.' },
+    body: { type: ['string', 'null'], description: 'What it is and why, as Markdown; null where the title says it.' },
+    applyAt: { type: 'string', enum: [...APPLY_AT], description: 'When it applies: at approval, or at the end of the run.' },
+    objects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: [...PROPOSABLE_KINDS], description: 'The kind of the object.' },
+          name: { type: 'string', description: "The object's name." },
+          resourceVersion: { type: ['string', 'null'], description: 'The resourceVersion you read it at; null to create one.' },
+          verb: { type: ['string', 'null'], enum: [...CHANGE_VERBS, null], description: 'create, update or delete; null reads create without a resourceVersion and update with one.' },
+          spec: { type: ['string', 'null'], description: "The object's spec as JSON text, as nemia explain says it; null to delete." },
+        },
+        required: ['kind', 'name', 'resourceVersion', 'verb', 'spec'],
+        additionalProperties: false,
+      },
+      description: 'The objects the proposal changes, each once.',
+    },
   },
+  required: ['kind', 'action', 'name', 'title', 'body', 'applyAt', 'objects'],
+  additionalProperties: false,
+};
+
+/** The shape a field of changes is, as its schema; strict, as every schema handed to a harness is. An item is a card's or a definition's. */
+export const CHANGES_SCHEMA = {
+  type: 'array',
+  items: { anyOf: [CARD_ITEM_SCHEMA, PROPOSAL_ITEM_SCHEMA] },
 };
 
 /** `CHANGES_SCHEMA`, written out once (`knownSchemas`). */
@@ -120,10 +173,85 @@ function fieldsRefusal(c: Record<string, unknown>, at: string) {
   return null;
 }
 
+/** The keys a definition item has, sorted. */
+const PROPOSAL_ITEM_KEYS = ['action', 'applyAt', 'body', 'kind', 'name', 'objects', 'title'];
+
+/** The keys an object of a definition item has, sorted. */
+const PROPOSAL_OBJECT_KEYS = ['kind', 'name', 'resourceVersion', 'spec', 'verb'];
+
+/** One object of a definition item read as the object a proposal carries, or why it is not one. */
+function proposalObjectOf(value: unknown, at: string): ProposedObject | string {
+  const o = fieldsOf(value);
+  if (!o) return `${at} is not an object`;
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
+  const keys = [...Object.keys(o)];
+  keys.sort();
+  if (keys.join() !== PROPOSAL_OBJECT_KEYS.join()) return `${at} has the keys ${keys.join(', ') || 'none'}, and an object has ${PROPOSAL_OBJECT_KEYS.join(', ')}`;
+  const { kind, name, resourceVersion, spec, verb } = o;
+  if (typeof kind !== 'string' || !(PROPOSABLE_KINDS as readonly string[]).includes(kind))
+    return `${at}'s \`kind\` is none of ${PROPOSABLE_KINDS.join(', ')}`;
+  if (typeof name !== 'string' || !name.trim()) return `${at}'s \`name\` is not text`;
+  if (resourceVersion !== null && typeof resourceVersion !== 'string') return `${at}'s \`resourceVersion\` is neither text nor null`;
+  if (verb !== null && !(CHANGE_VERBS as readonly unknown[]).includes(verb)) return `${at}'s \`verb\` is none of ${CHANGE_VERBS.join(', ')}, nor null`;
+  if (spec !== null && typeof spec !== 'string') return `${at}'s \`spec\` is neither JSON text nor null`;
+  let parsedSpec: unknown;
+  if (typeof spec === 'string') {
+    try {
+      parsedSpec = JSON.parse(spec);
+    } catch {
+      return `${at}'s \`spec\` is not JSON text: write the spec as one JSON object in a string`;
+    }
+    if (typeof parsedSpec !== 'object' || parsedSpec === null || Array.isArray(parsedSpec))
+      return `${at}'s \`spec\` is not a JSON object: write the spec as one JSON object in a string`;
+  }
+  return {
+    kind: kind as ProposedObject['kind'],
+    metadata: { name, ...(resourceVersion === null ? {} : { resourceVersion }) },
+    ...(spec === null ? {} : { spec: parsedSpec }),
+    ...(verb === null ? {} : { verb: verb as ProposedObject['verb'] }),
+  } as ProposedObject;
+}
+
+/** One definition item read, or why it is not one. */
+function proposalItemOf(c: Record<string, unknown>, at: string): ProposalItem | string {
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
+  const keys = [...Object.keys(c)];
+  keys.sort();
+  if (keys.join() !== PROPOSAL_ITEM_KEYS.join())
+    return `${at} has the keys ${keys.join(', ') || 'none'}, and a definition change has ${PROPOSAL_ITEM_KEYS.join(', ')}`;
+  if (c.action !== 'create') return `${at}'s \`action\` is not create: a definition change files its proposal, and a yes approves it`;
+  const { name, title, body, applyAt } = c;
+  if (typeof name !== 'string' || !name.trim()) return `${at}'s \`name\` is not text`;
+  if (typeof title !== 'string') return `${at}'s \`title\` is not text`;
+  if (body !== null && typeof body !== 'string') return `${at}'s \`body\` is neither text nor null`;
+  if (applyAt !== 'approval' && applyAt !== 'run-end') return `${at}'s \`applyAt\` is neither approval nor run-end`;
+  const listed = itemsOf(c.objects);
+  if (!listed) return `${at}'s \`objects\` is not a list`;
+  const objects: ProposedObject[] = [];
+  for (const [i, o] of listed.entries()) {
+    const one = proposalObjectOf(o, `${at}'s object ${i + 1}`);
+    if (typeof one === 'string') return one;
+    objects.push(one);
+  }
+  return { kind: 'Proposal', action: 'create', name, title, body: body === null ? null : String(body), applyAt, objects };
+}
+
+/**
+ * The body of the proposal a definition item files: what `ProposalCreate` takes.
+ * @param item The definition item of the list.
+ */
+export const proposalBodyOf = (item: ProposalItem) => ({
+  objects: item.objects,
+  title: item.title,
+  applyAt: item.applyAt,
+  ...(item.body === null ? {} : { body: item.body }),
+});
+
 /** One item of the list read, or why it is not one. */
 function oneItem(value: unknown, at: string, former: ChangeAction | undefined) {
   const c = fieldsOf(value);
   if (!c) return `${at} is not an object`;
+  if (c.kind === 'Proposal') return proposalItemOf(c, at);
   // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
   const keys = [...Object.keys(c)];
   keys.sort();
@@ -157,7 +285,7 @@ function oneItem(value: unknown, at: string, former: ChangeAction | undefined) {
 export function changesOf(value: unknown, former?: ChangeAction) {
   const items = itemsOf(value);
   if (!items) return { error: 'the changes are not a list' };
-  const changes: ChangeItem[] = [];
+  const changes: ChangeEntry[] = [];
   for (const [i, item] of items.entries()) {
     const c = oneItem(item, `change ${i + 1}`, former);
     if (typeof c === 'string') return { error: c };
@@ -166,11 +294,21 @@ export function changesOf(value: unknown, former?: ChangeAction) {
   return changes;
 }
 
+/** Why a definition item is no change a gate can file as a proposal, or null: a name that is no word, a title the machinery refuses, no objects. */
+function proposalRefusal(item: ProposalItem, at: string) {
+  if (!NAME.test(item.name)) return `${at}'s \`name\` is not a lowercase word (letters, digits, dashes) to file a proposal under`;
+  const title = proposalTitleRefusal(item.title, PROPOSAL_TITLE_MOST);
+  if (title !== undefined) return `${at}'s \`title\`: ${title}`;
+  if (item.objects.length === 0) return `${at}'s \`objects\` is empty: a proposal changes one object at least`;
+  return null;
+}
+
 /**
  * Why `item` is no change its action can carry out, or null: a label edit `nemia label` would refuse, and what the action needs of it — a
  * name that is a word, a body and no version to file; a version to edit or remove.
  */
-function itemRefusal(item: ChangeItem, at: string) {
+function itemRefusal(item: ChangeEntry, at: string) {
+  if (item.kind === 'Proposal') return proposalRefusal(item, at);
   const parsed = parseLabelEdits(item.labels);
   if ('refused' in parsed) return `${at}'s \`labels\` ${parsed.refused}`;
   if (item.action === 'create') {

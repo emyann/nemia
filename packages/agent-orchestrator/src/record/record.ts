@@ -13,7 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, StepStatusWord } from 'objects';
+import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, ProposalAct, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -155,8 +155,8 @@ export type PrunedFiles = { at: string; bytes: number };
  * words every step after the gate is handed under `## Approved` (`approvedSection`). `message` is absent on an approval given without any.
  * `budgets`: the caps it sets for the steps after the gate, by step, in dollars — the budgets the gated step proposed, with the amounts the
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
- * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`declinesFor`); absent where it
- * declines none. `actor`: who
+ * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
+ * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where none. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {
@@ -166,6 +166,7 @@ export type Approval = {
   message?: string;
   budgets?: Record<string, number>;
   declined?: { node: string; name: string }[];
+  accepted?: { node: string; name: string }[];
   actor?: Actor;
 };
 
@@ -385,7 +386,11 @@ export type StepRecord = {
     | { run: string; at: string }
     | { runs: readonly { part: string; run: string; at: string }[] }
     | { card: string; at: string }
-    | { cards: readonly { card: string; act: CardAct }[]; at: string };
+    | {
+        cards: readonly { card: string; act: CardAct }[];
+        proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
+        at: string;
+      };
   /** Why a workflow node's run could not be started now, and when it was told: tried again on each pass. Absent where none was refused. */
   refused?: { message: string; at: string };
   workspace?: string;

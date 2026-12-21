@@ -560,6 +560,11 @@
       "type": "CardAct"
     },
     {
+      "term": "Proposal act",
+      "meaning": "what a card node did to one definition item (a `Proposal`) of its list, as the node's record says it (`StepRecord.sent.proposals`): the proposal it filed was approved, left waiting, declined, stale, refused by the machinery, or the item was left unanswered (`PROPOSAL_ACTS`, `packages/objects/src/words.ts`).",
+      "type": "ProposalAct"
+    },
+    {
       "term": "Change action",
       "meaning": "what one item of a step's changes asks of the card it names: `create` it, `patch` it or `delete` it, the item's `action` (`CHANGE_ACTIONS`, `packages/objects/src/words.ts`).",
       "type": "ChangeAction",
@@ -567,7 +572,7 @@
     },
     {
       "term": "Change kind",
-      "meaning": "what one item of a step's changes acts on, as Kubernetes' resource model names a kind: a `Card` today (`CHANGE_KINDS`, `packages/objects/src/words.ts`).",
+      "meaning": "what one item of a step's changes acts on, as Kubernetes' resource model names a kind: a `Card`, or a `Proposal` of definitions (`CHANGE_KINDS`, `packages/objects/src/words.ts`).",
       "type": "ChangeKind"
     },
     {

@@ -11,7 +11,10 @@ import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { CardAct } from 'objects';
+import type { CardAct, ProposalAct } from 'objects';
+import { hasGate } from '../status/status.ts';
+import { NOT_JUDGED } from '../gate-changes/gate-changes.ts';
+import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -246,12 +249,23 @@ const sentOf = (
     | { run: string; at: string }
     | { runs: readonly { part: string; run: string; at: string }[] }
     | { card: string; at: string }
-    | { cards: readonly { card: string; act: CardAct }[]; at: string }
+    | {
+        cards: readonly { card: string; act: CardAct }[];
+        proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
+        at: string;
+      }
     | undefined,
 ) => {
   if (sent === undefined) return {};
   if ('runs' in sent) return { sent: { runs: sent.runs.map((r) => ({ part: r.part, run: r.run, at: r.at })) } };
-  if ('cards' in sent) return { sent: { cards: sent.cards.map((c) => ({ card: c.card, act: c.act })), at: sent.at } };
+  if ('cards' in sent)
+    return {
+      sent: {
+        cards: sent.cards.map((c) => ({ card: c.card, act: c.act })),
+        ...(sent.proposals === undefined ? {} : { proposals: sent.proposals.map((p) => ({ item: p.item, proposal: p.proposal, act: p.act, message: p.message ?? null })) }),
+        at: sent.at,
+      },
+    };
   return { sent: 'run' in sent ? { run: sent.run, at: sent.at } : { card: sent.card, at: sent.at } };
 };
 
@@ -273,6 +287,8 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     : atHarness(current)
       ? yield* Effect.promise(() => lastLineOf(e, views, taskId, memoSaid))
       : commandWordsIn(judgedStep ?? bare(name), taskId, views, at.printed);
+  const gatedHere = judgedStep !== undefined && hasGate(judgedStep, run);
+  const judgedItems = gatedHere ? yield* proposalsJudged(run, steps, raiseReads(run, views, steps).closeoutOf) : NOT_JUDGED;
   const status: RunStepStatus = {
     name,
     ...stepSaid(judged, name),
@@ -296,6 +312,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       steps,
       raiseReads(run, views, steps).closeoutOf,
       judged.spendOf,
+      judgedItems,
     ),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),

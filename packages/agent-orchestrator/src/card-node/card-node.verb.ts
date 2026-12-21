@@ -2,11 +2,11 @@
  * A card node's pass (`cardNode`): one with no `forEach:` sends the run's own card back to the inbox (`sendBack`); any other applies the
  * changes a step signed off with (`actOnList`), each by its own `action` as `cardActOf` decides: `create` files a card, `patch` writes
  * one, `delete` removes one, and a card it must leave is skipped with a line, never failed. An item the person declined at the gate
- * before the node (`declinesFor`, `changesChosen`) is acted on not at all and recorded `declined`. Its record keeps `sent` once, naming
+ * before the node (`answersFor`, `changesChosen`) is acted on not at all and recorded `declined`; a definition item (`Proposal`) is carried out by `proposalAct`, its yes the proposal's approval, and recorded in `sent.proposals`. Its record keeps `sent` once, naming
  * what was done to each card, and the pass says one line for each.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, type CardAct, type CardWrite, type ChangeAction } from 'objects';
+import { DEFAULT_NAMESPACE, type CardAct, type CardWrite, type ChangeAction, type ProposalAct } from 'objects';
 import type { StepSpec } from '../workflow.ts';
 import { FRONTMATTER, producerOf } from '../step/step.ts';
 import type { Run, StepRecord } from '../record/record.ts';
@@ -23,7 +23,8 @@ import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf } from './index.ts';
 import { changesChosen, changesOf, type ChangeItem } from '../changes/index.ts';
-import { declinesFor } from '../gate-changes/gate-changes.ts';
+import { answersFor, approverOf } from '../gate-changes/gate-changes.ts';
+import { itemWidens, proposalAct, type ProposalDone } from './proposal-act.verb.ts';
 
 /** What a card of a list stands as now (`standing`). */
 type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: string; started: boolean; own: boolean };
@@ -121,6 +122,16 @@ const parsed = (name: string, text: string) => {
   } catch {
     return undefined;
   }
+};
+
+/** What the pass says of a definition item, by its act. */
+const PROPOSAL_SAID: Record<ProposalAct, string> = {
+  approved: 'its proposal was approved by your yes',
+  waiting: 'its proposal is filed and waits for a person on the proposals page',
+  declined: 'you declined it at the gate',
+  stale: 'an object changed since the step read it, so nothing was filed or applied',
+  refused: 'the proposal machinery refused it',
+  unanswered: 'it widens access and no one answered it',
 };
 
 /** The line the pass says of one card: what was done to it, or why it was left. */
@@ -350,14 +361,22 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
   if (!closeout || 'error' in closeout) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
   const items = changesOf(closeout.output?.[field], node.formerAction);
   if (!Array.isArray(items)) return refuse(`${node.name}: ${producer}'s \`${field}\` cannot be acted on as changes: ${items.error}`);
+  const widens: boolean[] = [];
+  for (const item of items) widens.push(item.kind === 'Proposal' ? yield* itemWidens(run, f.reads.steps, node, producer, item) : false);
   const chosen = changesChosen(
-    items.map((i) => i.name),
-    declinesFor(run, node.name, f.reads.steps),
+    items.map((i, at) => ({ name: i.name, widens: widens[at] === true })),
+    answersFor(run, node.name, f.reads.steps),
   );
-  const own = items.some((i, at) => i.files.length > 0 && chosen[at] === 'apply') ? yield* ownCardOf(door, run) : undefined;
+  const own = items.some((i, at) => i.kind === 'Card' && i.files.length > 0 && chosen[at] === 'apply') ? yield* ownCardOf(door, run) : undefined;
   const done: { card: string; act: CardAct }[] = [];
+  const proposals: ProposalDone[] = [];
   for (const [at, item] of items.entries()) {
-    if (chosen[at] === 'decline') {
+    const choice = chosen[at] ?? 'unanswered';
+    if (item.kind === 'Proposal') {
+      proposals.push(yield* proposalAct(run, f.reads.steps, node, producer, item, choice, approverOf(run, node.name, f.reads.steps)));
+      continue;
+    }
+    if (choice === 'decline') {
       done.push({ card: item.action === 'create' ? `${run.id}-${node.name}-${item.name}` : item.name, act: 'declined' });
       continue;
     }
@@ -367,7 +386,8 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
     done.push({ card: name, act: acted.act });
   }
   for (const d of done) f.notes.push(lineOf(node, d.card, d.act));
-  run.steps[node.name] = { ...at, sent: { cards: done, at: now } };
+  for (const p of proposals) f.notes.push(`${node.name}: ${p.item}: ${PROPOSAL_SAID[p.act]}${p.message === undefined ? '' : ` — ${p.message}`}.`);
+  run.steps[node.name] = { ...at, sent: { cards: done, ...(proposals.length ? { proposals } : {}), at: now } };
   return true;
 });
 

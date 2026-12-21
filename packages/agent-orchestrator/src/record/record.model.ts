@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, SKILL_HELD_IN } from 'objects';
+import { Actor, CARD_ACTS, CHECK_UNBLOCKS, ConditionReason, PROPOSAL_ACTS, SKILL_HELD_IN } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -118,6 +118,16 @@ export const Step = Schema.Struct({
       Schema.Struct({ card: Schema.String, at: Schema.String }),
       Schema.Struct({
         cards: Schema.Array(Schema.Struct({ card: Schema.String, act: Schema.Literals(CARD_ACTS) })),
+        proposals: Schema.optional(
+          Schema.Array(
+            Schema.Struct({
+              item: Schema.String,
+              proposal: Schema.NullOr(Schema.String),
+              act: Schema.Literals(PROPOSAL_ACTS),
+              message: Schema.optional(Schema.String),
+            }),
+          ),
+        ),
         at: Schema.String,
       }),
     ]),
@@ -206,6 +216,7 @@ const Approval = Schema.Struct({
   message: Schema.optional(Schema.String),
   budgets: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
+  accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   actor: Schema.optional(Actor),
 });
 

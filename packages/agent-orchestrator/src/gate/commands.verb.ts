@@ -37,6 +37,7 @@ export const ApproveInput = Schema.Struct({
   answer: Schema.optionalKey(Schema.Array(Schema.String)),
   budget: Schema.optionalKey(Schema.Array(Schema.String)),
   decline: Schema.optionalKey(Schema.Array(Schema.String)),
+  accept: Schema.optionalKey(Schema.Array(Schema.String)),
   actor: Schema.optionalKey(Actor),
 });
 export type ApproveInput = typeof ApproveInput.Type;
@@ -63,21 +64,28 @@ function givenBudgets(input: ApproveInput) {
 }
 
 /**
- * The changes an approval declines, each `<node>/<name>` as typed (`--decline`) or a node and a name as sent (`declined`), or why one
- * is not: in words that show the line to type. Which items they may name is the approval's (`approveRun`).
+ * The changes an approval answers, each `<node>/<name>` as typed (`--accept`, `--decline`) or a node and a name as sent (`accepted`,
+ * `declined`), or why one is not: in words that show the line to type. Which items they may name is the approval's (`approveRun`).
  */
-function givenDeclines(input: ApproveInput) {
+function givenChanges(input: ApproveInput) {
   const { runId, step } = input;
-  const declined: { node: string; name: string }[] = [];
-  for (const typed of input.decline ?? []) {
-    const at = typed.indexOf('/');
-    const node = at > 0 ? typed.slice(0, at).trim() : '';
-    const name = at > 0 ? typed.slice(at + 1).trim() : '';
-    if (!node || !name)
-      return `--decline ${typed} is not a node and a change: give the node that applies it and the change's name, as nemia decide ${runId} lists them — nemia approve ${runId} ${step ?? '<step>'} --decline <node>/<name>.`;
-    declined.push({ node, name });
-  }
-  return [...declined, ...(input.declined ?? []).map((d) => ({ node: d.node, name: d.name }))];
+  const read = (flag: 'accept' | 'decline', typed: readonly string[] | undefined, sent: readonly { node: string; name: string }[] | undefined) => {
+    const named: { node: string; name: string }[] = [];
+    for (const one of typed ?? []) {
+      const at = one.indexOf('/');
+      const node = at > 0 ? one.slice(0, at).trim() : '';
+      const name = at > 0 ? one.slice(at + 1).trim() : '';
+      if (!node || !name)
+        return `--${flag} ${one} is not a node and a change: give the node that applies it and the change's name, as nemia decide ${runId} lists them — nemia approve ${runId} ${step ?? '<step>'} --${flag} <node>/<name>.`;
+      named.push({ node, name });
+    }
+    return [...named, ...(sent ?? []).map((d) => ({ node: d.node, name: d.name }))];
+  };
+  const accepted = read('accept', input.accept, input.accepted);
+  if (typeof accepted === 'string') return accepted;
+  const declined = read('decline', input.decline, input.declined);
+  if (typeof declined === 'string') return declined;
+  return { accepted, declined };
 }
 
 /** What the next tick files once a step is approved: the step itself, what waits on it, or nothing, so its run can be decided. */
@@ -117,7 +125,7 @@ const commandRefused = (runId: string, said: Said) =>
 /** The refusal of `--budget` on ending a loop out of rounds, which sets no cap, or null. */
 function budgetsLoopRefusal(input: ApproveInput) {
   const { runId, step } = input;
-  return budgetsTyped(input).length || input.decline?.length || input.declined?.length
+  return budgetsTyped(input).length || input.decline?.length || input.declined?.length || input.accept?.length || input.accepted?.length
     ? ({
         cause: 'FieldValueInvalid',
         field: 'payload.budgets',
@@ -147,7 +155,7 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
 const offGiven = (input: ApproveInput) => {
   if (input.message !== undefined) return 'payload.message';
   if (input.answers?.length) return 'payload.answers';
-  if (input.declined?.length) return 'payload.declined';
+  if (input.declined?.length || input.accepted?.length) return 'payload.declined';
   return input.budgets?.length ? 'payload.budgets' : null;
 };
 
@@ -256,7 +264,7 @@ export const APPROVE: Served<
   input: ApproveInput,
   handler: Effect.fnUntraced(function* (input: ApproveInput) {
     const home = yield* StoreRoot;
-    const { answers: _answers, budgets: _budgets, declined: _declined, actor, ...flags } = input;
+    const { answers: _answers, budgets: _budgets, declined: _declined, accepted: _accepted, actor, ...flags } = input;
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBack(input);
@@ -266,9 +274,9 @@ export const APPROVE: Served<
     const given = givenBudgets(input);
     if (typeof given === 'string')
       return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.budgets', message: given }));
-    const declined = givenDeclines(input);
-    if (typeof declined === 'string')
-      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: declined }));
+    const changes = givenChanges(input);
+    if (typeof changes === 'string')
+      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: changes }));
     const typed = input.answer ?? [];
     const message =
       input.answers !== undefined
@@ -276,7 +284,7 @@ export const APPROVE: Served<
         : typed.length
           ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
           : words;
-    const { approval, file, caps, above } = yield* approveRun(runId, gated, message, given, actor, declined);
+    const { approval, file, caps, above } = yield* approveRun(runId, gated, message, given, actor, changes);
     const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
     const ceilings = yield* stepsOf(after);
     const next: Next = !after.steps[gated]?.taskId
@@ -300,6 +308,7 @@ export const APPROVE: Served<
       loop: false,
       caps: capped,
       ...(approval.declined?.length ? { declined: approval.declined } : {}),
+      ...(approval.accepted?.length ? { accepted: approval.accepted } : {}),
     };
   }),
 };

@@ -1,0 +1,196 @@
+/**
+ * A definition change at a gate: a step behind a gate signs off a `Proposal` item of its `changes`, and a yes at the gate is the
+ * approval of its proposal through the proposal machinery, applied at once, with no second approval asked. An item that widens access
+ * starts unanswered: a bare approve is refused before anything is written (the board, `nemia approve` and the MCP port all reach
+ * `approveRun`), and only a person accepts it. A no files nothing; an object written since the step read it is recorded stale and nothing
+ * is filed. The laws of the choice and of the move are proved (`contracts/change-choice.contract.ts`,
+ * `contracts/gate-proposal.contract.ts`); this holds the wiring they cannot see: the Proposal door, the apply and the actor.
+ * The store is the file's own, at `ROOT`, given as `ENV`.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
+import { plantFactory, rewriteRun, runRecord } from '../testing.ts';
+import { staged, story } from './story.ts';
+import { advanceRun, approveRun, runWith, startRun } from '../src/runner.ts';
+import { engineOf } from '../src/runtime-client.ts';
+import { main } from '../src/cli/main.ts';
+import { ProposalDoor } from '../src/proposal/proposal.store.ts';
+import { currentOf } from '../src/propose/current.verb.ts';
+import type { Env } from '../src/config/config.store.ts';
+
+const ROOT = scratch('wf-gate-proposal-');
+fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
+const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_DEFAULT_FACTORY_STARTS: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
+process.env.NEMIA_DAEMON_START = 'off';
+const stage = staged({ runWith, main, engineOf, env: ENV });
+const PLACE = { home: ROOT };
+
+const SCHEMA = JSON.stringify({
+  type: 'object',
+  properties: { changes: { 'x-shape': 'changes', description: 'The changes to carry out.' } },
+  required: ['changes'],
+  additionalProperties: false,
+});
+
+/** The factory `name`, its tree rendered by hand: an agent `implementer` beside no workflow. */
+const factory = (name: string) => {
+  const repo = scratch(`wf-gate-proposal-repo-${name}-`);
+  plantFactory(ROOT, name, JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }));
+  const tree = path.join(ROOT, 'factories', name, 'tree');
+  fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {} }));
+  const file = path.join(tree, 'workflows', 'agents', 'implementer.md');
+  fs.writeFileSync(file, '---\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n');
+  return file;
+};
+
+/** The workflow `act` of a repository: plan, gated, then the card node `act` on plan's `changes`. */
+const aRepo = () => {
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stage.place().world.repository(repo, { 'a.txt': 'one\n' });
+  const dir = path.join(repo, 'workflows', 'act');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\ngate: true\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'plan.schema.json'), SCHEMA);
+  fs.writeFileSync(path.join(dir, 'act.md'), '---\nkind: card\nplace: git\nforEach: plan.changes\n---\nact on them\n');
+  return repo;
+};
+
+const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+const approve = (id: string, accepted: { node: string; name: string }[] = [], declined: { node: string; name: string }[] = [], actor?: never) =>
+  stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], actor, { accepted, declined }));
+const proposalOf = (factoryName: string, name: string) =>
+  stage.runWith(
+    stage.board().e,
+    Effect.flatMap(ProposalDoor, (d) => d.proposals.read(factoryName, name)),
+  );
+
+/** The Agent `implementer` of `factoryName` as it is now, and an item of a gated plan that updates it by `over` of its spec. */
+const agentItem = async (factoryName: string, name: string, over: (spec: { keys: Record<string, unknown> }) => object) => {
+  const now = await stage.runWith(stage.board().e, currentOf(PLACE, factoryName, 'Agent', 'implementer'));
+  const spec = now.spec as { keys: Record<string, unknown> };
+  return {
+    kind: 'Proposal',
+    action: 'create',
+    name,
+    title: `Change ${name}`,
+    body: null,
+    applyAt: 'approval',
+    objects: [{ kind: 'Agent', name: 'implementer', resourceVersion: now.version, verb: 'update', spec: JSON.stringify(over(spec)) }],
+  };
+};
+
+/** A run of `act` in `factoryName`, its gated plan signed off with `changes`, waiting at its gate. */
+const planned = async (factoryName: string, changes: unknown[]) => {
+  const repo = aRepo();
+  const run = await stage.runPlaced(startRun({ brief: 'act on them', repo, workflowDir: path.join(repo, 'workflows', 'act') }));
+  assert.deepEqual((await pass(run.id)).filed, ['plan']);
+  rewriteRun(ROOT, { ...runRecord(ROOT, run.id), factory: factoryName });
+  stage.board().settle(`${run.id}-plan`, 'succeeded', { outcome: 'done', summary: 'planned', artifacts: [], needs: null, changes });
+  return run.id;
+};
+
+const sentOf = (id: string) => runRecord(ROOT, id).steps.act?.sent;
+
+describe('a yes at a gate applies a definition change through the proposal machinery', () => {
+  const s = story(test);
+  s.test('a bare approve files the item as a proposal, approves it as the person who approved the gate, and applies it', async () => {
+    const file = factory('plain');
+    const id = await planned('plain', [await agentItem('plain', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+    await approve(id);
+    await pass(id);
+    const proposal = await proposalOf('plain', `${id}-act-wording`);
+    assert.equal(proposal?.status.phase, 'applied');
+    assert.equal(proposal?.status.approvedBy?.by, 'person');
+    assert.match(fs.readFileSync(file, 'utf8'), /Design it well/);
+    assert.deepEqual(
+      sent(id).map((p) => p.act),
+      ['approved'],
+    );
+  });
+  s.test('a no files nothing and is recorded declined', async () => {
+    const file = factory('declined');
+    const id = await planned('declined', [await agentItem('declined', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+    await approve(id, [], [{ node: 'act', name: 'wording' }]);
+    await pass(id);
+    assert.equal(await proposalOf('declined', `${id}-act-wording`), undefined);
+    assert.deepEqual(
+      sent(id).map((p) => p.act),
+      ['declined'],
+    );
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /Design it well/);
+  });
+  s.test('an object written between sign-off and the yes is recorded stale and nothing is filed', async () => {
+    const file = factory('moved');
+    const id = await planned('moved', [await agentItem('moved', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+    fs.writeFileSync(file, '---\nrole: Architect\nallowedTools: Read\n---\nWritten by hand.\n');
+    await approve(id);
+    await pass(id);
+    assert.equal(await proposalOf('moved', `${id}-act-wording`), undefined);
+    assert.deepEqual(
+      sent(id).map((p) => p.act),
+      ['stale'],
+    );
+  });
+});
+
+describe('an item that widens access starts unanswered', () => {
+  const s = story(test);
+  const widening = (factoryName: string) =>
+    agentItem(factoryName, 'wider', (spec) => ({ ...spec, keys: { ...spec.keys, allowedTools: 'Read, Bash(git diff *)' } }));
+  s.test('the gate lists what it widens, and a bare approve is refused with nothing written', async () => {
+    factory('wide');
+    const id = await planned('wide', [await widening('wide')]);
+    await assert.rejects(approve(id), (err: Error & { exitCode?: number; _tag?: string }) => {
+      assert.equal(err._tag, 'Invalid');
+      assert.equal(err.exitCode, 2);
+      return true;
+    });
+    assert.equal(runRecord(ROOT, id).approvals?.length ?? 0, 0);
+  });
+  s.test('an approval an agent gives may not accept it: Forbidden, nothing written', async () => {
+    factory('agentic');
+    const id = await planned('agentic', [await widening('agentic')]);
+    await assert.rejects(
+      stage.runWith(
+        stage.board().e,
+        approveRun(id, 'plan', undefined, [], { kind: 'agent', agent: 'reviewer' }, { accepted: [{ node: 'act', name: 'wider' }], declined: [] }),
+      ),
+      (err: Error & { _tag?: string }) => {
+        assert.equal(err._tag, 'Forbidden');
+        return true;
+      },
+    );
+    assert.equal(runRecord(ROOT, id).approvals?.length ?? 0, 0);
+  });
+  s.test('accepted by name, it applies', async () => {
+    const file = factory('taken');
+    const id = await planned('taken', [await widening('taken')]);
+    await approve(id, [{ node: 'act', name: 'wider' }]);
+    await pass(id);
+    assert.equal((await proposalOf('taken', `${id}-act-wider`))?.status.phase, 'applied');
+    assert.match(fs.readFileSync(file, 'utf8'), /git diff/);
+  });
+  s.test('declined by name, no proposal exists', async () => {
+    factory('refused');
+    const id = await planned('refused', [await widening('refused')]);
+    await approve(id, [], [{ node: 'act', name: 'wider' }]);
+    await pass(id);
+    assert.equal(await proposalOf('refused', `${id}-act-wider`), undefined);
+    assert.deepEqual(
+      sent(id).map((p) => p.act),
+      ['declined'],
+    );
+  });
+});
+
+/** What the node recorded for each definition item of the run `id`. */
+function sent(id: string) {
+  const at = sentOf(id);
+  return at !== undefined && 'cards' in at ? (at.proposals ?? []) : [];
+}

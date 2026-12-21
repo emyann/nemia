@@ -357,6 +357,7 @@ export const proposedByOf = (caller: ProposalCaller) =>
  * @param place Where the definitions are read and judged.
  * @param saved Whether the proposal is a save (`saveProgram`): its Workflow is always checked when filed, as it is applied against the tree
  * as it is.
+ * @param named The name the proposal is made under, where one is fixed (a gate's `<run>-<node>-<item>`); a name of the proposer's own where none.
  */
 export const proposalMade = Effect.fn('proposalMade')(function* (
   caller: ProposalCaller,
@@ -364,6 +365,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   body: unknown,
   place: ProposalPlace,
   saved = false,
+  named?: string,
 ) {
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
@@ -389,7 +391,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const proposal: ProposalMade = {
     apiVersion: API_VERSION,
     kind: 'Proposal',
-    metadata: { name: proposalNameOf(proposer), namespace: factory, creationTimestamp: new Date().toISOString(), resourceVersion: '' },
+    metadata: { name: named ?? proposalNameOf(proposer), namespace: factory, creationTimestamp: new Date().toISOString(), resourceVersion: '' },
     spec,
     status: {
       proposedBy: proposedByOf(caller),

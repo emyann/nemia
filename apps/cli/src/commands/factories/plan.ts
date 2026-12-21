@@ -46,7 +46,7 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
   (moves ?? []).map(({ name, from, to, trust, when }) => {
     const line =
       from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`;
-    const picked = when === undefined ? line : `${line} (declared: ${when})`;
+    const picked = when === undefined ? line : when === '' ? `${line} (declared)` : `${line} (declared: ${when})`;
     return trust === undefined ? picked : `${picked} (${trust})`;
   });
 

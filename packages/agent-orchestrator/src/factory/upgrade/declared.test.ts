@@ -125,6 +125,12 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     const plan = (await upgrade('same', '--to', '1.1.0', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined);
   });
+  test('an entry with no condition is attached on every factory, its move carrying an empty when', async () => {
+    const dir = await made('always', ['remote=false']);
+    millAfter(dir, { addOns: [{ name: 'proof' }], removedSettings: ['remote'] });
+    const plan = (await upgrade('always', '--to', '1.0.0', '--dry-run')) as Plan;
+    assert.deepEqual(plan.addOns, [{ name: 'proof', to: '1.0.0', when: '' }]);
+  });
   test('an add-on the factory has already is not attached again', async () => {
     const dir = await made('has', ['remote=true'], false);
     await filed('has', '--add-on', 'proof');
@@ -139,7 +145,7 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     const plan = (await upgrade('detached', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
     assert.equal(plan.addOns, undefined);
   });
-  test('a downgrade or a switch reads no declaration', async () => {
+  test('a switch onto a template of another name reads no declaration', async () => {
     const dir = await made('switch', ['remote=true']);
     millAfter(dir, REMOTE_PICKS);
     const other = path.join(scratch('wf-declared-other-'), 'other');

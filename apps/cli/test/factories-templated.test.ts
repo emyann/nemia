@@ -227,8 +227,12 @@ test('an upgrade that attaches a declared add-on says the settings that picked i
     to: '1.0.0',
     merge: { base: 'common', merged: [], conflicts: [] },
     next: { line: 'nemia factory upgrade team --to 1.0.0', digest: 'd', dropped: ['old'], removed: ['remote'] },
-    addOns: [{ name: 'proof', to: '1.0.0', when: 'remote=true' }],
+    addOns: [
+      { name: 'proof', to: '1.0.0', when: 'remote=true' },
+      { name: 'rival', to: '1.0.0', when: '' },
+    ],
   });
+  assert.ok(lines.includes('attaches: rival 1.0.0 (declared)'), lines.join('\n'));
   assert.ok(lines.includes('attaches: proof 1.0.0 (declared: remote=true)'), lines.join('\n'));
   assert.ok(lines.includes('removed: remote'), lines.join('\n'));
   assert.ok(lines.includes('dropped: old'), lines.join('\n'));

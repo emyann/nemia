@@ -154,11 +154,12 @@ const switchOf = (status: Status | undefined, render: RenderedAt) =>
 const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
   const place = yield* templateRead(at);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  return yield* tried(() => upgradeDeclaredIn(checkedTree(tree, packageSkillNames()).folder));
+  return { name: tree.name, ...(yield* tried(() => upgradeDeclaredIn(checkedTree(tree, packageSkillNames()).folder))) };
 });
 
 /**
- * What the declaration of the template version an upgrade crosses into adds to it, before it is known to be no switch: the add-ons it
+ * What the declaration of the template version an upgrade crosses into adds to it: none for a switch, which the target's name against the
+ * status's decides before any render; else the add-ons it
  * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
  * `--detach` may name before the factory has it), and the settings it declares removed. None where the upgrade does not cross into a
  * higher major, which reads no declaration.
@@ -169,7 +170,8 @@ const declaredFor = Effect.fn('declaredFor')(function* (
 ) {
   const { factory, status } = asked;
   if (!crossesMajor(asked.from, asked.to)) return NO_DECLARATION;
-  const { listed, removed } = yield* declaredAt(at);
+  const { name: templateName, listed, removed } = yield* declaredAt(at);
+  if (status?.template !== undefined && mergeBaseOf(status.template, templateName) === 'none') return NO_DECLARATION;
   const entries = listed.map(({ entry }) => entry);
   const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
     typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? [{ key, value }] : [],
@@ -181,7 +183,7 @@ const declaredFor = Effect.fn('declaredFor')(function* (
       .find((one) => one.name === name)
       ?.whenSetting.map((one) => `${one.key}=${String(one.value)}`)
       .join(', ');
-    return { name, when: when || 'always' };
+    return { name, when: when ?? '' };
   });
   return { picks, holding: holding.map((one) => one.name), removed } satisfies Declared;
 });
@@ -337,36 +339,29 @@ type RenderAsked = {
 const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
   const { factory, from, to, status, at, args, asks, verb, notDone } = asked;
   const { source } = at;
-  const candidate = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach });
+  const declared = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach });
   const had = factory.template.addOns ?? [];
-  const skipped = asks.detach.filter((name) => !had.some((one) => one.name === name) && candidate.holding.includes(name));
-  const wanted = {
+  const skipped = asks.detach.filter((name) => !had.some((one) => one.name === name) && declared.holding.includes(name));
+  const addOns = yield* addOnsWanted(had, {
     factory: factory.name,
     attach: asks.attach,
     detach: asks.detach.filter((name) => !skipped.includes(name)),
     verb,
     notDone,
-  };
-  const addOns = yield* addOnsWanted(had, wanted);
-  const plain = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), addOns);
-  const switchedAtFirst = switchOf(status, plain) !== undefined;
-  if (switchedAtFirst && skipped.length) yield* addOnsWanted(had, { ...wanted, detach: asks.detach });
-  const declared = switchedAtFirst ? NO_DECLARATION : candidate;
+  });
   const attached = declared.picks.length
     ? yield* addOnsWanted(addOns, { factory: factory.name, attach: declared.picks.map((one) => one.name), detach: [], verb, notDone })
     : addOns;
-  const render = declared.picks.length
-    ? yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
-        Effect.mapError((error) =>
-          error instanceof Invalid
-            ? new Invalid({
-                message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
-                details: error.details,
-              })
-            : error,
-        ),
-      )
-    : plain;
+  const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
+    Effect.mapError((error) =>
+      error instanceof Invalid && declared.picks.length
+        ? new Invalid({
+            message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
+            details: error.details,
+          })
+        : error,
+    ),
+  );
   return { attached, render, declared };
 });
 

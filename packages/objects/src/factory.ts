@@ -112,7 +112,7 @@ const AddOnMove = Schema.Struct({
   when: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The settings the factory held that the template version's declaration picked it by, as key=value words; absent where it was asked for.",
+        "The settings the factory held that the template version's declaration picked it by, as key=value words; empty where the entry has no condition; absent where it was asked for.",
     }),
   ),
 });

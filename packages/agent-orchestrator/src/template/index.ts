@@ -7,5 +7,5 @@ export { assembled } from './assemble.ts';
 export { listItemsOf, withSharedLines } from './shared-lines.ts';
 export { draftOf, type Draft, type Source } from './draft.ts';
 export { declaredSettings } from './declared.ts';
-export { startingHolds, type StartingOrigin } from './starting.ts';
+export { startingAddOnsIn, startingHolds, type StartingAddOn, type StartingOrigin } from './starting.ts';
 export { upgradeDeclaredIn } from './upgrade-add-ons.ts';

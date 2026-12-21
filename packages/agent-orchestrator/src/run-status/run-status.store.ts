@@ -65,9 +65,10 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (obs
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const held = new Map(
-    (yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs')).map(
-      (r) => [r.name, r.fingerprint],
-    ),
+    (yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>(
+      'SELECT name, fingerprint FROM runs WHERE name IN (SELECT value FROM json_each(?))',
+      [JSON.stringify([...observed.keys()])],
+    )).map((r) => [r.name, r.fingerprint]),
   );
   const docs: [string, StatusDoc][] = [];
   for (const [id, asked] of observed) {

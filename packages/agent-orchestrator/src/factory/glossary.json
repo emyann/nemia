@@ -237,8 +237,7 @@
     },
     {
       "term": "Removed setting",
-      "meaning": "a setting a template version lists under `spec.upgrade.removedSettings`, which an upgrade onto it says removed, apart from the held settings it drops because the version declares none of them.",
-      "type": "TemplateUpgrade"
+      "meaning": "a setting a template version lists under `spec.upgrade.removedSettings`, which an upgrade onto it says removed, apart from the held settings it drops because the version declares none of them."
     },
     {
       "term": "Block",

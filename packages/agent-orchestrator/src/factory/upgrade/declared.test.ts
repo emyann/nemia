@@ -161,10 +161,9 @@ describe('REFUSED: an add-on the declaration picks that does not assemble, namin
     await filed('clash', '--add-on', 'rival');
     await reconciled(readFactoryAt(ROOT, 'clash') as never);
     millAfter(dir, REMOTE_PICKS);
-    const error = await upgrade('clash', '--to', '1.0.0', '--dry-run').catch((refused: Error) => refused);
-    assert.ok(error instanceof Error, 'the upgrade is refused');
-    assert.ok(refusedAbout('Invalid', { kind: 'Factory', name: 'clash' })(error));
-    assert.match(error.message, /--detach/);
+    await assert.rejects(upgrade('clash', '--to', '1.0.0', '--dry-run'), refusedAbout('Invalid', { kind: 'Factory', name: 'clash' }));
+    const plan = (await upgrade('clash', '--to', '1.0.0', '--detach', 'proof', '--dry-run')) as Plan;
+    assert.equal(plan.addOns, undefined, 'the fix the refusal names goes without the add-on the declaration picks');
     assert.deepEqual(
       record('clash').template.addOns?.map((one) => one.name),
       ['rival'],

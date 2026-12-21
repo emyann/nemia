@@ -39,11 +39,11 @@ export const upgradeCases: UpgradeCases = (declared) => [
  * What refuses `listed`, or null where nothing does.
  * @param listed The entry.
  * @param earlier The names listed before it that hold on the same case.
- * @param shipped Whether a builtin add-on has its name.
+ * @param builtin Whether a builtin add-on has its name.
  * @param known The setting keys a condition may read: those the template version declares and those it declares removed.
  */
-export const upgradeRefusal: UpgradeRefusalOf = (listed, earlier, shipped, known) => {
-  if (!shipped) return { reason: 'NotShipped' };
+export const upgradeRefusal: UpgradeRefusalOf = (listed, earlier, builtin, known) => {
+  if (!builtin) return { reason: 'NotShipped' };
   if (earlier.includes(listed.name)) return { reason: 'ListedTwice' };
   const unknown = listed.whenSetting.find((one) => !known.includes(one.key));
   return unknown === undefined ? null : { reason: 'SettingUnknown', setting: unknown.key };

@@ -131,27 +131,27 @@ export type UpgradeCases = Implementation<typeof upgradeCasesSpec>;
 
 /**
  * What refuses `listed` where the template is written, or null: `earlier` the names of the entries before it that hold on the same case;
- * `shipped` whether a builtin add-on has its name; `known` the setting keys a condition may read, those the template version declares
+ * `builtin` whether a builtin add-on has its name; `known` the setting keys a condition may read, those the template version declares
  * and those it declares removed (`spec.upgrade.removedSettings`), since a key it names nowhere is one no factory could be told by.
  * Where a condition reads several unknown keys, which it names is the code's (`open`).
  */
 const upgradeRefusalSpec = spec<
-  (listed: UpgradeAddOn, earlier: readonly string[], shipped: boolean, known: readonly string[]) => UpgradeRefusal | null
+  (listed: UpgradeAddOn, earlier: readonly string[], builtin: boolean, known: readonly string[]) => UpgradeRefusal | null
 >({
   open: ['output.setting'],
   ensures: {
     notShipped: {
       description: 'A name no builtin add-on has is refused as not builtin',
-      condition: ({ input: [, , shipped], output }) => shipped || output?.reason === 'NotShipped',
+      condition: ({ input: [, , builtin], output }) => builtin || output?.reason === 'NotShipped',
     },
     shippedIsNotNotShipped: {
       description: 'A name a builtin add-on has is never refused as not builtin',
-      condition: ({ input: [, , shipped], output }) => !shipped || output?.reason !== 'NotShipped',
+      condition: ({ input: [, , builtin], output }) => !builtin || output?.reason !== 'NotShipped',
     },
     listedTwice: {
       description: 'A builtin add-on picked again on a case where an earlier entry already picks it is refused as listed twice',
-      condition: ({ input: [listed, earlier, shipped], output }) =>
-        !shipped || !earlier.includes(listed.name) || output?.reason === 'ListedTwice',
+      condition: ({ input: [listed, earlier, builtin], output }) =>
+        !builtin || !earlier.includes(listed.name) || output?.reason === 'ListedTwice',
     },
     twiceOnlyWhenTwice: {
       description: 'An entry is refused as listed twice only where an earlier entry on the same case picks the same add-on',
@@ -164,8 +164,8 @@ const upgradeRefusalSpec = spec<
     },
     passesExactly: {
       description: 'An entry passes exactly when it is builtin, picked once per case, and reads only settings the version knows',
-      condition: ({ input: [listed, earlier, shipped, known], output }) =>
-        (output === null) === (shipped && !earlier.includes(listed.name) && listed.whenSetting.every((one) => known.includes(one.key))),
+      condition: ({ input: [listed, earlier, builtin, known], output }) =>
+        (output === null) === (builtin && !earlier.includes(listed.name) && listed.whenSetting.every((one) => known.includes(one.key))),
     },
   },
 });

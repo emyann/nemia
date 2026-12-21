@@ -12,7 +12,7 @@
  * (`stateWordsOf`). A step at work, asking through its harness (`asks-in-session`), checking, or settled keeps its state too: what is in
  * flight runs on. A verdict is still its own word, but a held run's verdict waits on the hold, not on you.
  */
-import type { AnswerVia, StepPhase, StepReason, WaitOn } from 'objects';
+import type { AnswerVia, RunStepStatus, StepPhase, StepReason, WaitOn } from 'objects';
 
 /**
  * A step's codes: its phase, its reason, what a `Waiting` waits on (`on`) and where an `AwaitingAnswer` is asked (`via`), each null on
@@ -23,6 +23,8 @@ export interface StepCodes {
   readonly reason: StepReason;
   readonly on: WaitOn | null;
   readonly via: AnswerVia | null;
+  /** Why its session or its check, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits. */
+  readonly queuedFor?: RunStepStatus['queuedFor'];
 }
 import type { Stands } from '../../contracts/run-result.contract.ts';
 import { container, dashed, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
@@ -45,6 +47,7 @@ export type StepState =
   | 'failed-check'
   | 'waiting'
   | 'waiting-for-slot'
+  | 'queued'
   | 'held'
   | 'cancelled'
   | 'skipped'
@@ -107,6 +110,7 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   unreadable: row(null, 'failed', null, 'ended'),
   waiting: row(null, 'toCome', null, 'unstarted'),
   'waiting-for-slot': row(null, 'toCome', null, 'ended'),
+  queued: row(null, 'queued', null, 'unstarted'),
   held: row(null, 'toCome', null, 'ended'),
   cancelled: row(null, 'toCome', null, 'ended'),
   skipped: row(null, 'skipped', null, 'ended'),
@@ -148,16 +152,22 @@ export const waitsOnPerson = (state: StepState, runCancelled: boolean) => WAITS_
  */
 export const waitsAtGate = (state: StepState, runCancelled: boolean) => AT_A_GATE.has(state) && !runCancelled;
 
+/** The states whose task, filed, may wait for room to start: a session filed or at work, its check, a step filed on nothing. */
+const ROOM_WAITS: ReadonlySet<StepState> = new Set(['working', 'checking', 'waiting']);
+
 /**
  * A step's state from its codes, whether the run was called off, and whether a person holds the run: `held` for a state a hold stops
- * (`HELD_BY_A_HOLD`) on a run not called off. `runHeld` has no default, so the compiler names every caller that has to say it: a caller
- * that forgot the hold would draw a held run's gate as asking a person.
+ * (`HELD_BY_A_HOLD`) on a run not called off, and `queued` where its session or its check, filed, waits for memory, a slot or the
+ * server's pause to start (`queuedFor`), so that a task the engine has not admitted never reads as at work. `runHeld` has no
+ * default, so the compiler names every caller that has to say it: a caller that forgot the hold would draw a held run's gate as asking
+ * a person.
  * @param codes The step's codes: its phase, reason, and what it waits on and via what.
  * @param runCancelled Whether the run was called off.
  * @param runHeld Whether a person holds the run.
  */
 export function stepState(codes: StepCodes, runCancelled: boolean, runHeld: boolean) {
-  const state = codeState(codes, runCancelled);
+  const coded = codeState(codes, runCancelled);
+  const state = codes.queuedFor && codes.on === null && ROOM_WAITS.has(coded) ? 'queued' : coded;
   return runHeld && !runCancelled && HELD_BY_A_HOLD.has(state) ? 'held' : state;
 }
 
@@ -245,7 +255,9 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
  * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey
  * dashed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
- * the store's pause parked between two calls.
+ * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say
+ * `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to
+ * come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */
 export const stateDrawn: Record<StepState, Drawn> = {
   working: { hue: 'alive', form: 'container' },
@@ -265,6 +277,7 @@ export const stateDrawn: Record<StepState, Drawn> = {
   'failed-check': { hue: 'yours', form: 'ringed' },
   waiting: { hue: 'sage', form: 'hairline' },
   'waiting-for-slot': { hue: 'sage', form: 'hairline' },
+  queued: { hue: 'grey', form: 'ringed' },
   held: { hue: 'grey', form: 'filled' },
   cancelled: { hue: 'grey', form: 'container', mark: 'line-through' },
   skipped: { hue: 'grey', form: 'dashed', mark: 'italic' },

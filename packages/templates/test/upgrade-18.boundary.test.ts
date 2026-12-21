@@ -11,10 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { FACTORY_UPGRADE } from 'agent-orchestrator';
 import { factoryText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { BASE_RULE, listed, pass, resultOf, served, world } from './land.ts';
-import { copyOf, rendered, SDLC, TEMPLATES } from './template.ts';
+import { copyOf, handled, rendered, SDLC, storeEnv, TEMPLATES } from './template.ts';
 
 /** The repository's root, which holds the history. */
 const ROOT = path.join(TEMPLATES, '..', '..');
@@ -53,9 +54,10 @@ const TREES = await rendered([
   {
     name: 'on',
     template: copyOf(OLD),
-    sets: ['github=true', 'ciCheck=gate', 'landingRefresh=node x.ts cut', 'landingDerives=a.json'],
+    sets: ['github=true', 'ciCheck=gate', 'landingRefresh=node x.ts cut', 'landingDerives=a.json', 'landingInstall=npm ci'],
     upgrades: [TO_18],
   },
+  { name: 'dry', template: copyOf(OLD), sets: ['github=true'] },
   { name: 'off', template: copyOf(OLD), sets: ['github=false', 'localCheck=true'], upgrades: [TO_18] },
   { name: 'unset', template: copyOf(OLD), sets: ['localCheck=true'], upgrades: [TO_18] },
 ]);
@@ -83,6 +85,7 @@ test('a factory that held github=true is upgraded onto github-landing, its landi
   assert.equal(on.settings.ciCheck, 'gate');
   assert.equal(on.settings.landingRefresh, 'node x.ts cut');
   assert.equal(on.settings.landingDerives, 'a.json');
+  assert.equal(on.settings.landingInstall, 'npm ci');
   assert.equal(Object.hasOwn(on.settings, 'github'), false);
   assert.ok(on.program.includes('--github true --check "gate" --refresh "node x.ts cut" --derives "a.json"'), on.program);
 });
@@ -145,4 +148,13 @@ test('each upgraded checkout factory lands a run in a scratch repository with no
     );
     assert.equal(r.calls.length, 0, `${name}: no gh`);
   }
+});
+
+test('the plan of the upgrade says github removed, and neither drops it silently nor keeps it', async () => {
+  const at = TREES.dry ?? assert.fail('dry');
+  const plan = (await handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_18, '--dry-run'])) as {
+    next: { removed?: readonly string[]; dropped: readonly string[] };
+  };
+  assert.deepEqual(plan.next.removed, ['github']);
+  assert.equal(plan.next.dropped.includes('github'), false);
 });

@@ -15,7 +15,7 @@ spec:
       group: Checks
     labelValues:
       type: string
-      description: "The values filing takes for each label key the factory names, as key=value words apart by spaces, so work=feature work=fix takes work=feature and work=fix and refuses any other work=, while a key it names not is free. A card filed, applied or labelled, a run labelled and a start's own labels that give such a key another value are refused at that moment, nothing written. List here the values pullRequestLabels reads, so a card is refused when it is filed rather than when its run reaches the pull request. Empty (the default) refuses nothing."
+      description: "The values filing takes for each label key the factory names, as key=value words apart by spaces, so work=feature work=fix takes work=feature and work=fix and refuses any other work=, while a key it names not is free. A card filed, applied or labelled, a run labelled and a start's own labels that give such a key another value are refused at that moment, nothing written. List here the values github-landing's pullRequestLabels reads, so a card is refused when it is filed rather than when its run reaches the pull request. Empty (the default) refuses nothing."
       default: ""
       group: Labels
     requiredLabels:

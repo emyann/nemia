@@ -232,6 +232,11 @@ pullRequestLabels) and local-landing (the checkout). The upgrade attaches github
 local-landing to one that held `github=false` or never set it, carries each landing setting over, and says `github` is removed.
 approve-candidates and security-review move to 2.0.0 and need sdlc 18.
 
+Two things differ from 17 that you may notice. On a GitHub factory the implement checks now run own, local, push, round, ci: an add-on can only
+add checks after a template's, so push follows local instead of preceding it. Where the repository declares CI, `local` runs nothing, so
+nothing changes; where it declares none, localCheck runs before the push. And approve-candidates goes before `land`, so a landing must
+be attached before it: list github-landing or local-landing ahead of it, as the upgrade does, or the attach is refused naming the missing step.
+
 ```bash
 nemia factory upgrade myapp --to 18.0.0 --dry-run
 ```

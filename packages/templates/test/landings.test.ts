@@ -87,20 +87,36 @@ test('github-landing in its place gives the land step its four conditions, the g
     assert.ok(fs.existsSync(path.join(tree, 'workflows', 'carried', name)), name);
 });
 
-test('REFUSED: local-landing beside github-landing, both inserting land, and the refusal names the step', async () => {
-  await assert.rejects(preview('github', '--add-on', 'local-landing'));
-  await assert.rejects(preview('local', '--add-on', 'github-landing'));
+/** Asserts the refusal `promise` is the one the check gives a plan that is wrong: `Invalid`, exit 2. */
+const invalid = (promise: Promise<unknown>) =>
+  assert.rejects(
+    promise,
+    (e: unknown) => (e as { _tag?: string; exitCode?: number })._tag === 'Invalid' && (e as { exitCode?: number }).exitCode === 2,
+  );
+
+test('REFUSED: local-landing beside github-landing, both inserting land, and swapping one for the other is not', async () => {
+  await invalid(preview('github', '--add-on', 'local-landing'));
+  await invalid(preview('local', '--add-on', 'github-landing'));
+  assert.ok(
+    await preview('github', '--detach', 'github-landing', '--add-on', 'local-landing'),
+    'the swap, with the one detached, is a plan',
+  );
+  assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing'), 'and the other way');
 });
 
-test('the approval of candidates goes before the landing it is listed after, and is refused where none comes before it', async () => {
+test('the approval of candidates goes before the landing it is listed after, and is refused where it is listed first or none comes before it', async () => {
   for (const name of ['github-first'])
     for (const workflow of ['build', 'quick']) {
       const steps = loaded(name, workflow);
       const after = (step: string) => steps.find((one) => one.name === step)?.after;
       assert.deepEqual([after('approve-candidates'), after('land')], [['review'], ['approve-candidates']], `${name}: ${workflow}`);
     }
-  await assert.rejects(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates'));
-  await assert.rejects(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates', '--add-on', 'github-landing'));
+  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates'));
+  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates', '--add-on', 'github-landing'));
+  assert.ok(
+    await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'approve-candidates'),
+    'listed after the landing, it is a plan',
+  );
 });
 
 test('sdlc 18 holds no github setting, none of the settings only GitHub reads, no landing program and none of its scripts', () => {

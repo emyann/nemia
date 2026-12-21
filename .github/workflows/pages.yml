@@ -22,6 +22,9 @@ on:
       - packages/*/README.md
       - packages/*/docs/**
       - packages/templates/sdlc/agents/*/agent.yaml
+      - packages/templates/*/nemia.yaml
+      - packages/templates/add-ons/*/nemia.yaml
+      - packages/templates/*/workflows/*/WORKFLOW.md
       - packages/**/glossary.json
       - package-lock.json
       - .github/workflows/pages.yml

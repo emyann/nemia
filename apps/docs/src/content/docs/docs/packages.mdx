@@ -5,8 +5,7 @@ description: A factory is assembled from one template or none, and the add-ons t
 
 A factory gets its workflows, agents, and skills from packages. A **template** is a whole team in one folder. An **add-on** is a
 smaller package that extends a factory: it adds a step to a workflow, or a few lines to a step that is already there. Both are
-built from **blocks**: workflows, agents, and skills. Nemia ships one template, [sdlc](/docs/sdlc/), and two add-ons for it,
-approve-candidates and security-review.
+built from **blocks**: workflows, agents, and skills. What Nemia ships is listed on [Nemia's catalog](/docs/catalog/).
 
 **It owns** what a factory starts from: the files the template and its add-ons bring, assembled into one tree, and the versions they
 were assembled at.
@@ -179,9 +178,9 @@ nemia factory upgrade myapp --detach security-review --dry-run
 
 The board's **Library** shows the packages and blocks of your store, in four tabs:
 
-- **Templates** lists each template Nemia ships that brings a workflow, with the way to make a factory from it. Its page shows its
+- **Templates** lists each template Nemia ships that brings a workflow, marked official, with a link to [Nemia's catalog](/docs/catalog/), with the way to make a factory from it. Its page shows its
   workflows and agents, the factories made from it, and the add-ons for it.
-- **Add-ons** lists each add-on Nemia ships, as a grid or a list. Its page shows the steps it inserts and where, what it adds to
+- **Add-ons** lists each add-on Nemia ships, marked official, as a grid or a list. Its page shows the steps it inserts and where, what it adds to
   each step of the template, the blocks it brings, its settings, the template it works with, and the factories that have it.
 - **Blocks** lists the store's library: the workflows, agents, skills, and MCP servers in your library, then those Nemia comes with.
 - **Catalogs** lists the repositories Nemia reads for skills and plugins, as [Catalogs](/docs/agents/#catalogs) explains.
@@ -197,5 +196,5 @@ This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a pac
 `packages/agent-orchestrator/src/template/add-on.ts`, `packages/agent-orchestrator/src/template/assemble.ts`,
 `packages/agent-orchestrator/src/factory/applied/packages.ts`, `packages/agent-orchestrator/src/factory/upgrade/relied.ts`,
 `packages/agent-orchestrator/src/factory/upgrade/blank.verb.ts`, `packages/templates/CLAUDE.md`,
-`packages/templates/add-ons/security-review/nemia.yaml`, and `apps/web/src/components/nav/nav.ts` and
+`packages/templates/add-ons/security-review/nemia.yaml`, and `apps/docs/src/catalog.ts`, `apps/web/src/components/nav/nav.ts` and
 `apps/web/src/components/library/`.

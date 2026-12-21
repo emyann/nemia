@@ -18,6 +18,7 @@ export const SIDEBAR = [
     items: [
       { label: 'Factories', link: '/docs/factories/' },
       { label: 'Templates and add-ons', link: '/docs/packages/' },
+      { label: "Nemia's catalog", link: '/docs/catalog/' },
       { label: 'Workflows', link: '/docs/workflows/' },
       { label: 'Agents', link: '/docs/agents/' },
       { label: 'How a run lives', link: '/docs/how-a-run-lives/' },

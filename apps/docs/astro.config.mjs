@@ -4,6 +4,7 @@ import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import { COUNTER } from './src/analytics.ts';
+import { remarkCatalog } from './src/catalog.ts';
 import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
@@ -68,6 +69,7 @@ export default defineConfig({
     processor: unified({
       remarkPlugins: [
         [remarkGlossary, { root }],
+        [remarkCatalog, { root }],
         [remarkGenerated, { root }],
         [remarkMermaid, { root }],
       ],

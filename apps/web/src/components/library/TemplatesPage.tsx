@@ -6,7 +6,7 @@ import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { templatesQuery } from '@/lib/api/templates';
 import { addOnsFor, countWords, madeFrom, offeredTemplates } from '@/lib/packages';
-import { OriginTag, PackageProblems } from './PackageParts';
+import { CatalogLine, OfficialTag, PackageProblems } from './PackageParts';
 
 /** One fact of a template's card: its glyph, its heading and what it says. */
 function Fact({ glyph, title, children }: { glyph: GlyphName; title: string; children: string }) {
@@ -47,7 +47,7 @@ function TemplateCard({ template, addOns, factories }: { template: Template; add
                 {template.spec.version}
               </Body>
             )}
-            <OriginTag />
+            <OfficialTag />
           </div>
           {template.spec.description !== undefined && (
             <Body size="large" component="p" className="max-w-3xl">
@@ -85,6 +85,7 @@ export function TemplatesPage() {
   const factories = useQuery(factoriesQuery).data;
   return (
     <article className="flex flex-col gap-6" data-templates-page>
+      <CatalogLine />
       {offeredTemplates(data).map((template) => (
         <TemplateCard
           key={template.metadata.name}

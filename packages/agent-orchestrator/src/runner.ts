@@ -651,7 +651,8 @@ export { proposalLinesLayer } from './approval/lines.verb.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';
 export type { PauseRuns } from './pause/pause.ts';
-export { judgedNow, runsSummarized, type RunSummary, type SummaryHow } from './summary/summary.verb.ts';
+export { judgedNow, runsSummarized, type SummaryHow } from './summary/summary.verb.ts';
+export type { RunSummary } from './summary/run-summary.verb.ts';
 /**
  * The types of a step's tries, what it was told and what its sessions used, as the run object's sub-resources answer them, and what the
  * api reads besides: a step's file routes (`refusedPath`, `typeOf`), its log's tail (`tailOf`), its try's turn (`turnOfTry`) and

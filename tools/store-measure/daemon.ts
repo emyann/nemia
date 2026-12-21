@@ -706,7 +706,8 @@ const OWNER_CONCURRENT = 50;
 
 /**
  * The environment the child runs in: this process's, less what would reach the person's account or telemetry or a session's own
- * variables, with the home folders of the copy in its place.
+ * variables, with the home folders and the temp folder of the copy in its place (the daemon renders agents into a temp folder,
+ * and the fence allows writes only inside the copy).
  * @param root The folder holding the copy.
  * @param sessionVariables The variables a session is given, which a child that is none is not.
  */
@@ -724,9 +725,11 @@ export function childEnvOf(root: string, sessionVariables: readonly string[]) {
     WF_ROOT: path.join(root, 'wf'),
     AE_ROOT: path.join(root, 'ae'),
     AE_CLAUDE_EXECUTABLE: stubbed(root),
+    TMPDIR: path.join(root, 'tmp'),
   });
   env.PATH = `${path.join(root, 'bin')}${path.delimiter}${env.PATH ?? ''}`;
   fs.mkdirSync(path.join(root, 'home', '.config'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'tmp'), { recursive: true });
   return env;
 }
 

@@ -48,10 +48,11 @@ const keptNow = <P>(memo: Parameters<typeof keptRuns<P>>[0], project: (run: Run)
 describe('`runs.find`: one run by id, among the ids the store lists, never by a path made of the id', () => {
   test('a listed run is found as `runs.read` reads it, and at the cost of its one record whatever the store holds', async () => {
     put('r-one');
-    assert.deepEqual(files.runs.find('r-one'), files.runs.read('r-one'));
     const alone = (await metered(async () => files.runs.find('r-one'))).tallies?.records;
+    assert.deepEqual(files.runs.find('r-one'), files.runs.read('r-one'));
+    put('r-two');
     for (let n = 0; n < 200; n++) put(`fin-${String(n).padStart(3, '0')}`);
-    const among = (await metered(async () => files.runs.find('r-one'))).tallies?.records;
+    const among = (await metered(async () => files.runs.find('r-two'))).tallies?.records;
     assert.equal(alone, 1, 'one record read');
     assert.equal(among, alone, 'and one still, with two hundred other records in the store');
   });

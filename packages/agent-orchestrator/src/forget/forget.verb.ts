@@ -36,6 +36,7 @@ import { sayFilled, unansweredWords, type Held } from '../place/place.ts';
 import { resolved, sayLeft } from './prune/prune.verb.ts';
 import { untrustRunHome } from '../trust/home.verb.ts';
 import { taskPhasesRead } from '../views/views.verb.ts';
+import { thawed } from '../runs/kept-runs.store.ts';
 import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
 import { readersOf } from '../tick/told.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
@@ -179,7 +180,7 @@ const frozenSteps = (run: Run) =>
  * every check, try, round and step a pass filed and never wrote down, adopted onto the record in memory.
  */
 const readForgetting = Effect.fn('readForgetting')(function* (e: Engine, id: string) {
-  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const run = thawed(yield* (yield* RunDoor).runs.read(RunId.read(id)));
   const { steps, unfrozen } = yield* frozenSteps(run);
   if (!steps) {
     const { views } = yield* taskPhasesRead(run).pipe(over(e));

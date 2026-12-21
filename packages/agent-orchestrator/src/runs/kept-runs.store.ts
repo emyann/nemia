@@ -31,6 +31,14 @@ const frozen = <T>(value: T): T => {
 };
 
 /**
+ * `run` as one the caller may change in place: a run the door kept is frozen, so a pass that writes into its run (filing a step, moving a
+ * base) works on a copy of its own. A run whose top is not frozen but whose steps are (`paused` copies the top of a run and shares the
+ * rest) is copied too; any other is handed back as it is.
+ * @param run The run as a read handed it.
+ */
+export const thawed = <R extends Run>(run: R) => (Object.isFrozen(run) || Object.isFrozen(run.steps) ? structuredClone(run) : run);
+
+/**
  * The run kept for `id` where its row still has the stamp it was kept at, else undefined.
  * @param ks The keyspace the run is read from.
  * @param id The run's name.

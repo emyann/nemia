@@ -103,6 +103,7 @@ import { TOKEN_FILES } from './src/token/token.store.ts';
 import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
+import { thawed } from './src/runs/kept-runs.store.ts';
 import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
 export { taskStoreOps } from './src/runtime-client.ts';
 
@@ -643,11 +644,12 @@ const keyspaceRead = (root: string) => {
 };
 
 /**
- * A run as the Run door reads it at the store `root`, at once: what a test reads a run's record by.
+ * A run as the Run door reads it at the store `root`, at once, a copy the test may change (the door's own is frozen): what a test reads
+ * a run's record by.
  * @param root The store's root folder.
  * @param id The run's id.
  */
-export const runRecord = (root: string, id: string) => runsNow(root).runs.read(id);
+export const runRecord = (root: string, id: string) => thawed(runsNow(root).runs.read(id));
 
 /**
  * `steps` kept in the frozen store of `root` as `nemia start` keeps a run's, and the hex of their digest: what a planted record names as
@@ -698,7 +700,10 @@ export const agentDirOf = (root: string, id: string, step: string) =>
  * @param root The store's root folder.
  * @param said Where a record that does not read is said.
  */
-export const listRuns = (root: string, said?: (line: string) => void) => runsNow(root).runs.list(said);
+export const listRuns = (root: string, said?: (line: string) => void) =>
+  runsNow(root)
+    .runs.list(said)
+    .map((run) => thawed(run));
 
 /**
  * A run's record planted at the store `root` as it is, unchecked, and its claim not made: a test's run, made as no verb would make it.

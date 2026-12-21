@@ -4,6 +4,7 @@
  * Here rather than in `filed/filed.ts` so the round's pure code may read it: `filed.ts` reads the retry's words, which the round reads too,
  * and a folder of the format may not need a folder that needs it (`test/layout.test.ts`).
  */
+import type { OwesFrozenSteps } from '../../contracts/owes-frozen-steps.contract.ts';
 import type { FiledFields } from '../../contracts/filed-fields.contract.ts';
 import { closeoutHashOf, type Closeout } from '../closeout/index.ts';
 import { outputFields } from '../step/step.ts';
@@ -93,6 +94,14 @@ export const keptDeclared = <R extends Pick<Run, 'steps'>>(run: R, steps: readon
   });
   return { ...run, steps: Object.fromEntries(kept) };
 };
+
+/**
+ * Whether a run's step records need its frozen steps to be read: one filed before `declared` was kept (a closeout digest and no fields)
+ * takes its fields from them (`keptDeclared`), any other takes nothing. Pure.
+ * @param records The run's step records.
+ */
+export const owesFrozenSteps: OwesFrozenSteps = (records) =>
+  records.some((record) => record.closeoutHash !== undefined && record.declared === undefined);
 
 /**
  * The fields of its `output:` a step's closeout `said` owes on the try it is on, as that try was filed (`filedFields`): those its record

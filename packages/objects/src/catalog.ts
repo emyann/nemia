@@ -41,6 +41,12 @@ export const CatalogItem = Schema.Struct({
     description:
       "Whether the skill is installed in the person's library from this repository, or the plugin from this catalog; false for a package or a block, which a factory takes rather than the library.",
   }),
+  factories: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'The factories that use the item, by name: one that took it, or whose tree holds a block that came with a package taken from this repository; present on every item of a repository of packages.',
+    }),
+  ),
 }).annotate({ description: 'One item of a catalog.' });
 export type CatalogItem = typeof CatalogItem.Type;
 

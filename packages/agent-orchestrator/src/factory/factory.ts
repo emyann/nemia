@@ -234,19 +234,28 @@ export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => 
  * The template a factory was made from (`nemia factory add --template`): its folder and its version then, and the
  * add-ons that extend it, in the order they are assembled, where it has any.
  */
-export type FactoryTemplate = { source: string; version: string; addOns?: readonly FactoryAddOn[]; from?: PackageFrom };
+export type FactoryTemplate = {
+  source: string;
+  version: string;
+  addOns?: readonly FactoryAddOn[];
+  from?: PackageFrom;
+  accepts?: readonly string[];
+};
 
 /** Where a package taken from a catalog is read: its repository, its folder there, and the commit it is pinned to. */
 export type PackageFrom = { repository: string; path: string; commit: string };
 
-/** A template as it is read: its source as the factory records it and, from a catalog, its pin (`from`), read rather than the source. */
-export type TemplateAt = { source: string; from?: PackageFrom | undefined };
+/**
+ * A template as it is read: its source as the factory records it and, from a catalog, its pin (`from`), read rather than the source,
+ * and the suggested starts accepted (`accepts`), which its render writes into the wiring.
+ */
+export type TemplateAt = { source: string; from?: PackageFrom | undefined; accepts?: readonly string[] | undefined };
 
 /**
  * An add-on that extends a factory's template: its name, where it is read, as a template is, and its pinned version and digest; one taken
  * from a catalog (`<name>@<catalog>` its source as typed) is read from its repository at its commit (`from`).
  */
-export type FactoryAddOn = { name: string; source: string; version: string; digest: string; from?: PackageFrom };
+export type FactoryAddOn = { name: string; source: string; version: string; digest: string; as?: string; from?: PackageFrom };
 
 /**
  * Where a factory's instruction is read: a file in its first folder (`folder`, `path` its path there), or the store's file for it.
@@ -1015,7 +1024,7 @@ export const unofferedScheduleRefusal = (factory: string, workflow: string) =>
  * @param scheduled The workflows it schedules, by folder name.
  */
 export const unscheduledRefusal = (factory: string, workflow: string, scheduled: readonly string[]) =>
-  `${factory} does not schedule ${workflow}. ${scheduled.length ? `It schedules: ${[...scheduled].sort().join(', ')}.` : 'It schedules none.'} Nothing was unscheduled.`;
+  `${factory} does not schedule ${workflow}. ${scheduled.length ? `It schedules: ${[...scheduled].sort().join(', ')}.` : 'It schedules none.'} A start taken up with a workflow is taken back by nemia factory upgrade ${factory} --decline <name>. Nothing was unscheduled.`;
 
 /**
  * Why `factory` cannot trigger on `workflow`: it does not offer it.
@@ -1032,7 +1041,7 @@ export const unofferedTriggerRefusal = (factory: string, workflow: string) =>
  * @param triggers The names of its own triggers.
  */
 export const untriggeredRefusal = (factory: string, name: string, triggers: readonly string[]) =>
-  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by setting its parameter empty and nemia factory upgrade ${factory}. Nothing was untriggered.`;
+  `${factory} has no trigger ${name} of its own. ${triggers.length ? `Its own: ${[...triggers].sort().join(', ')}.` : 'It has none of its own.'} A trigger its template defines is taken back by setting its parameter empty and nemia factory upgrade ${factory}, one it accepted by nemia factory upgrade ${factory} --decline <name>. Nothing was untriggered.`;
 
 /**
  * Why `factory` cannot be relieved of `workflow` while a trigger of it targets the workflow: the trigger taken back, then the detach.

@@ -62,7 +62,10 @@ const catalogUsersSpec = spec<(item: UsedItem, factories: readonly FactoryUses[]
     },
     eachOnceInOrder: {
       description: 'Each factory is named once, in the order of the names',
-      condition: ({ output }) => output.every((name, i) => i === 0 || (output[i - 1] ?? '') < name),
+      condition: ({ output }) => {
+        const sorted = output.slice().sort();
+        return output.every((name, i) => name === sorted.at(i) && !output.slice(0, i).includes(name));
+      },
     },
   },
 });

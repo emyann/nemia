@@ -11,6 +11,7 @@ import { API_VERSION, type Schedule, type ScheduleList } from 'objects';
 import type { FactoryListing } from '../factory.ts';
 import { keptRuns } from '../../runs/runs.store.ts';
 import { NotFound, type Invalid } from '../../refusal/refusal.ts';
+import { schedulesOf as heldSchedules } from '../applied/applied.store.ts';
 import { scheduleRun, schedulesListed, type ScheduleRuns } from '../schedule/listed.store.ts';
 import type { ScheduleListed } from '../schedule/schedule.ts';
 import { factoryFiled } from './factory.verb.ts';
@@ -63,7 +64,7 @@ export const schedulesOf = Effect.fn('schedulesOf')(function* (
   if (listing === undefined || 'error' in listing) return [];
   const verify = yield* setting('verifyRest');
   const listed = yield* Effect.flatMap(keptRuns(memo, scheduleRun, verify), (runs) => schedulesListed(home, runs));
-  return listed.filter((s) => s.factory === namespace).map((s) => scheduleOf(s, listing, at));
+  return listed.filter((s) => s.factory === namespace).map((s) => scheduleOf(s, { ...listing, schedules: heldSchedules(home, listing) }, at));
 });
 
 /** A page of the schedules of the factory `namespace` (`ScheduleList`), read now at the store `home`, the runs through `memo`. */

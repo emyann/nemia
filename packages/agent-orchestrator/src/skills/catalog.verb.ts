@@ -23,6 +23,9 @@ import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
 import { installedPlugins, installedSkills } from '../library/library.store.ts';
+import type { FactoryUses } from '../../contracts/catalog-users.contract.ts';
+import { factoryUsesOf } from './catalog-users.store.ts';
+import { catalogUsersOf } from './catalog/users.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import { catalogOf, sameRepository } from './catalog/catalog.ts';
 import { CatalogDoor, type CatalogRecord } from './catalog.store.ts';
@@ -222,8 +225,12 @@ const pinnedFrom = (home: string, url: string) =>
       .map((pin) => pin.skillPath),
   );
 
+/** What each factory takes from the repository of \`record\`, read for a catalog of packages alone. */
+const usesOf = (home: string, record: CatalogRecord) =>
+  record.read.shape === 'packages' ? factoryUsesOf(home, record.read.url) : Effect.succeed<FactoryUses[]>([]);
+
 /** The object a record serves: its items marked installed where the lock pins their SKILL.md from its repository. */
-const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
+const objectOf = (record: CatalogRecord, at: AtRevisions, home: string, uses: readonly FactoryUses[]) => {
   const pinned = pinnedFrom(home, record.read.url);
   const plugins = installedPlugins(home);
   return {
@@ -235,6 +242,9 @@ const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
       ...record.read,
       items: record.read.items.map((item) => ({
         ...item,
+        ...(record.read.shape === 'packages'
+          ? { factories: catalogUsersOf({ kind: item.kind, name: item.name, path: item.path }, uses) }
+          : {}),
         installed:
           item.kind === 'plugin'
             ? plugins[`${item.name}@${record.name}`] !== undefined
@@ -265,7 +275,7 @@ export const heldCatalog = (name: string) =>
 const served = (record: CatalogRecord) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
-    return objectOf(record, yield* atRevisions('Catalog', home), home);
+    return objectOf(record, yield* atRevisions('Catalog', home), home, yield* usesOf(home, record));
   });
 
 /** The repository `source` names as a catalog, or `Invalid` where it is no source, or names a folder. */
@@ -416,7 +426,7 @@ export const catalogsList = Effect.gen(function* () {
   const home = yield* StoreRoot;
   const at = yield* atRevisions('Catalog', home);
   const records = yield* (yield* CatalogDoor).catalogs.list();
-  return records.map((record) => objectOf(record, at, home));
+  return yield* Effect.forEach(records, (record) => Effect.map(usesOf(home, record), (uses) => objectOf(record, at, home, uses)));
 });
 
 /**

@@ -218,7 +218,7 @@ const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, d
  */
 const upgraded = (
   factory: string,
-  { to, template, addOns = [], detach, sets, plan, downgrade }: FactoryUpgradeWrite,
+  { to, template, addOns = [], detach, renames, accept, decline, sets, plan, downgrade }: FactoryUpgradeWrite,
   dryRun: DryRun | undefined,
 ) =>
   answeredWrite(async (s: Served) => {
@@ -227,7 +227,20 @@ const upgraded = (
     const answer = await s.inRequest(
       withTemplate(template, keep, (source) =>
         withTemplatesTaken(addOns, keep, (sources) =>
-          FACTORY_UPGRADE.handler({ factory, to, template: source, addOns: sources, detach, sets, plan, downgrade, dryRun }),
+          FACTORY_UPGRADE.handler({
+            factory,
+            to,
+            template: source,
+            addOns: sources,
+            detach,
+            renames: renames?.map(({ block, name }) => `${block}=${name}`),
+            accept,
+            decline,
+            sets,
+            plan,
+            downgrade,
+            dryRun,
+          }),
         ),
       ),
     );

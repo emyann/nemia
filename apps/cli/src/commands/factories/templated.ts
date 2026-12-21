@@ -18,7 +18,7 @@ import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
 import { textOf } from './lines.ts';
-import { acceptLines, addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
+import { addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, suggestLines, UNKNOWN } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -121,8 +121,20 @@ async function addOnsOf(args: Args) {
   const addOns = await Promise.all(
     [...listArg(args, 'addOns'), ...listArg(args, 'blocks')].map((given) => templateSent(given, 'factory upgrade')),
   );
-  const detach = listArg(args, 'detach');
-  return { ...(addOns.length ? { addOns } : {}), ...(detach.length ? { detach } : {}) };
+  const [detach, accept, decline] = [listArg(args, 'detach'), listArg(args, 'accept'), listArg(args, 'decline')];
+  const renames = listArg(args, 'renames').map((word) => {
+    const at = word.indexOf('=');
+    if (at < 1 || at === word.length - 1)
+      throw new Refused(`--rename takes a workflow block and the name it takes: --rename workflow/<name>@<catalog>=<new name>, not ${word}.`);
+    return { block: word.slice(0, at), name: word.slice(at + 1) };
+  });
+  return {
+    ...(addOns.length ? { addOns } : {}),
+    ...(detach.length ? { detach } : {}),
+    ...(renames.length ? { renames } : {}),
+    ...(accept.length ? { accept } : {}),
+    ...(decline.length ? { decline } : {}),
+  };
 }
 
 /** What an upgrade filed says: the version or the add-ons it moves, its record, the settings dropped, and what merges it. */
@@ -142,7 +154,7 @@ function filedLines(filed: FactoryUpgraded) {
       : first
         ? 'it runs with them from now on'
         : 'the daemon merges it on its next pass (nemia up)',
-    ...acceptLines(name, suggests),
+    ...suggestLines(name, suggests),
   ] satisfies string[];
 }
 

@@ -34,7 +34,8 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
+import { LOCK_FILE, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
+import { acceptedOf, offeredBy } from './accepted.ts';
 import { catalogPackage, catalogTrust } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
@@ -142,7 +143,7 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
   if ('problems' in read) return read satisfies RenderedAt | Unrendered;
   const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
-  if (!addOns.length && template.from === undefined) return rendered satisfies RenderedAt | Unrendered;
+  if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
   if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
   const { source, from } = template;
@@ -151,8 +152,41 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
     addOns,
   );
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
-  return { ...rendered, entries } satisfies RenderedAt | Unrendered;
+  return acceptedInto({ ...rendered, entries }, template.accepts) satisfies RenderedAt | Unrendered;
 });
+
+/**
+ * `render` with the suggested starts `accepts` names written into its `factory.json`: a card start as a trigger and a time as a
+ * schedule (`acceptedOf`), a trigger the template defines by that name kept as it is. The render itself where none is accepted.
+ * @param render What the template rendered.
+ * @param accepts The names of the suggested starts the factory accepted; undefined for none.
+ */
+function acceptedInto<R extends { entries: Entry[] }>(render: R, accepts: readonly string[] | undefined) {
+  if (accepts === undefined || accepts.length === 0) return render;
+  const { triggers, schedules } = acceptedOf(offeredBy(render.entries), { held: accepts, accept: [], decline: [] });
+  if (triggers.length === 0 && schedules.length === 0) return render;
+  const entries = render.entries.map((entry) => {
+    if (entry.path !== 'factory.json') return entry;
+    const wiring = JSON.parse(entry.bytes.toString('utf8')) as Record<string, unknown>;
+    const own = (wiring.triggers ?? {}) as Record<string, unknown>;
+    const took = Object.fromEntries(
+      triggers.flatMap((t) =>
+        Object.hasOwn(own, t.name)
+          ? []
+          : [[t.name, { selector: t.labelSelector, target: { kind: 'Workflow', name: t.workflow }, since: '' }] as const],
+      ),
+    );
+    const next = {
+      ...wiring,
+      ...(triggers.length ? { triggers: { ...own, ...took } } : {}),
+      ...(schedules.length
+        ? { schedules: Object.fromEntries(schedules.map(({ workflow, ...s }) => [workflow, s])) }
+        : {}),
+    };
+    return { ...entry, bytes: Buffer.from(`${JSON.stringify(next, null, 2)}\n`) };
+  });
+  return { ...render, entries };
+}
 
 /**
  * The digest of what `base` held when the status `last` was written, judged by the packages as they are now: the template at `source`
@@ -165,11 +199,12 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
  */
 export const recordedDigest = Effect.fn('recordedDigest')(function* (
   template: TemplateAt,
-  last: Pick<Status, 'params' | 'addOns'>,
+  last: Pick<Status, 'params' | 'addOns' | 'accepts'>,
   base: readonly Entry[],
   now: RenderedAt,
 ) {
-  const read = yield* renderedOrNot(renderedAt(template, setsOf(last.params), undefined, last.addOns));
+  const at = { source: template.source, from: template.from, accepts: last.accepts } satisfies TemplateAt;
+  const read = yield* renderedOrNot(renderedAt(at, setsOf(last.params), undefined, last.addOns));
   if (!('problems' in read)) return templateDigestOf(read.entries);
   const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
   return locked === now.digest ? templateDigestOf(base) : undefined;
@@ -642,17 +677,24 @@ function withAccess(status: Status, access: Condition, last: Status | undefined,
 }
 
 /** The settings and the add-ons `last` recorded, as a status that keeps its base says them again. */
-const heldOf = ({ params, addOns }: Status) => ({ params, ...(addOns === undefined ? {} : { addOns }) });
+const heldOf = ({ params, addOns, accepts }: Status) => ({
+  params,
+  ...(addOns === undefined ? {} : { addOns }),
+  ...(accepts === undefined ? {} : { accepts }),
+});
 
 /** The settings and the add-ons `factory` asks, as the status of a base that holds them says. */
-const askedOf = ({ settings = {}, template: { addOns } }: Factory & { template: FactoryTemplate }) => ({
+const askedOf = ({ settings = {}, template: { addOns, accepts } }: Factory & { template: FactoryTemplate }) => ({
   params: settings,
   ...(addOns === undefined ? {} : { addOns }),
+  ...(accepts === undefined ? {} : { accepts }),
 });
 
 /** Whether `factory` asks the settings and the add-ons `last` recorded. */
 const sameAsked = (factory: Factory & { template: FactoryTemplate }, last: Status) =>
-  sameParams(last.params, factory.settings ?? {}) && sameAddOns(last.addOns, factory.template.addOns);
+  sameParams(last.params, factory.settings ?? {}) &&
+  sameAddOns(last.addOns, factory.template.addOns) &&
+  sameAccepts(last.accepts, factory.template.accepts);
 
 /** The `Applied` condition of a pass that merges nothing: the render's problem, else a version no status names, else `appliedOf`'s. */
 function observedOf(

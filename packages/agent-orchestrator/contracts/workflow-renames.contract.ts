@@ -30,6 +30,7 @@ const attachedAs = (attached: readonly Attached[], given: string) => attached.fi
 const fine = (attached: readonly Attached[], r: Rename) => attachedAs(attached, r.block)?.block === 'workflow';
 
 const renamesSpec = spec<(attached: readonly Attached[], renames: readonly Rename[]) => RenameRefused | null>({
+  open: ['output.reason'],
   ensures: {
     notAttachedRefused: {
       description: 'A rename of a block this filing does not attach is refused, naming it',

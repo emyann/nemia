@@ -28,15 +28,24 @@ export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryA
       other.source === one.source &&
       other.version === one.version &&
       other.digest === one.digest &&
+      other.as === one.as &&
       other.from?.commit === one.from?.commit
     );
   });
 
 /**
+ * Whether two lists of the names of accepted starts are the same, whatever their order.
+ * @param a One list; undefined for none.
+ * @param b The other list; undefined for none.
+ */
+export const sameAccepts = (a: readonly string[] = [], b: readonly string[] = []) =>
+  a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
+
+/**
  * An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name; one taken from a catalog with
  * the trust label the person gave that catalog.
  */
-export type AddOnMove = { name: string; from?: string; to?: string; trust?: CatalogTrust };
+export type AddOnMove = { name: string; from?: string; to?: string; as?: string; trust?: CatalogTrust };
 
 /**
  * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name, one from a catalog said at its
@@ -51,10 +60,11 @@ export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly Fact
   const moves: AddOnMove[] = [];
   for (const one of now) {
     const before = held.get(one.name);
-    if (before === undefined) moves.push({ name: one.name, to: at(one) });
-    else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: at(before), to: at(one) });
+    const named = one.as === undefined ? {} : { as: one.as };
+    if (before === undefined) moves.push({ name: one.name, to: at(one), ...named });
+    else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: at(before), to: at(one), ...named });
   }
-  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: at(one) });
+  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: at(one), ...(one.as === undefined ? {} : { as: one.as }) });
   return moves;
 }
 
@@ -70,7 +80,14 @@ export const lockText = (template: LockedTemplate, addOns: readonly FactoryAddOn
     [['template'], template],
     [
       ['addOns'],
-      addOns.map(({ name, source, version, digest, from }) => ({ name, source, version, digest, ...(from !== undefined && { from }) })),
+      addOns.map(({ name, source, version, digest, as, from }) => ({
+        name,
+        source,
+        version,
+        digest,
+        ...(as !== undefined && { as }),
+        ...(from !== undefined && { from }),
+      })),
     ],
   ]);
 

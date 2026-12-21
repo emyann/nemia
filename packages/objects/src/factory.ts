@@ -76,6 +76,11 @@ const FactoryAddOn = Schema.Struct({
   }),
   version: Schema.String.annotate({ description: 'The version it is pinned to.' }),
   digest: Schema.String.annotate({ description: 'The digest of its files at that version.' }),
+  as: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "The name a workflow block taken alone has in the factory, where it is not the block's own; absent otherwise.",
+    }),
+  ),
   from: Schema.optionalKey(
     Schema.Struct({
       repository: Schema.String.annotate({ description: 'The repository the add-on was taken from.' }),
@@ -103,6 +108,9 @@ const AddOnMove = Schema.Struct({
   name: Schema.String.annotate({ description: "The add-on's name." }),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The version the factory has; absent where it is attached.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
+  as: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The name its workflow takes in the factory, where it is not the block\'s own; absent otherwise.' }),
+  ),
   trust: Schema.optionalKey(
     Schema.Literals(CATALOG_TRUSTS).annotate({
       description:
@@ -122,12 +130,17 @@ const FirstAddOns = Schema.optionalKey(
 const SuggestedTriggers = Schema.optionalKey(
   Schema.Array(
     Schema.Struct({
-      name: Schema.String.annotate({ description: 'The name of the Trigger to write; a time trigger is named by its workflow.' }),
+      name: Schema.String.annotate({
+        description: 'The name to accept it by, as `accept` and `decline` give it; a time start is named by its workflow, the cards by `<workflow>-cards`.',
+      }),
       spec: TriggerSpec,
+      accepted: Schema.optionalKey(
+        Schema.Literal(true).annotate({ description: 'True where the factory accepts it with this upgrade; absent otherwise.' }),
+      ),
     }),
   ).annotate({
     description:
-      'The triggers the workflows it brings suggest, each written as a Trigger by whoever accepts it; none is written here, and absent where none is suggested.',
+      'The starts the workflows it brings suggest. One is written only where the upgrade accepts it by name, in the same filing as the workflow; absent where none is suggested.',
   }),
 );
 
@@ -181,6 +194,11 @@ export const FactoryTemplate = Schema.Struct({
   from: Schema.optionalKey(PackageFrom),
   addOns: Schema.optionalKey(
     Schema.Array(FactoryAddOn).annotate({ description: 'The add-ons that extend it, in the order they are assembled; absent for none.' }),
+  ),
+  accepts: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'The suggested starts the factory accepted, by the names an upgrade plan gives them; absent for none.',
+    }),
   ),
 });
 export type FactoryTemplate = typeof FactoryTemplate.Type;
@@ -842,6 +860,20 @@ export const FactoryUpgradeWrite = Schema.Struct({
   detach: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The add-ons to detach, by name.' })),
   sets: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({ description: "The template's settings as `--set` words, `<key>=<value>`." }),
+  ),
+  renames: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        block: Schema.String.annotate({ description: 'The workflow block to rename, as the filing gives it: `workflow/<name>@<catalog>`.' }),
+        name: Schema.String.annotate({ description: 'The name its workflow takes in the factory.' }),
+      }),
+    ).annotate({ description: 'The names the workflow blocks attached take in the factory; the block keeps its identity.' }),
+  ),
+  accept: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({ description: "The suggested starts to accept, by the names the plan's `suggests` gives." }),
+  ),
+  decline: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({ description: 'The suggested starts to decline, or to take back after they were accepted.' }),
   ),
   plan: Schema.optionalKey(Schema.String.annotate({ description: 'The digest of the plan its preview printed.' })),
   downgrade: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to go to a version below the one applied.' })),

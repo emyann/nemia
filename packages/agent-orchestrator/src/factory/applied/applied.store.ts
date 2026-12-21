@@ -22,6 +22,7 @@ import {
   FACTORY_CONDITION_TYPES,
   REVISIONS_POLICIES,
   type Factory,
+  type Schedule,
 } from '../factory.ts';
 import { firstRefusal } from '../../record/record.store.ts';
 import { choicesApply, ownerKey, ownerOfKey, type Conflict, type MergeAt } from '../upgrade/index.ts';
@@ -88,6 +89,9 @@ const TreeWiringSchema = Schema.StructWithRest(
       }),
     ),
     firstWorkflow: Schema.optionalKey(Schema.String),
+    schedules: Schema.optionalKey(
+      Schema.Record(Schema.String, Schema.Struct({ cron: Schema.String, brief: Schema.String, tz: Schema.optionalKey(Schema.String) })),
+    ),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );
@@ -238,6 +242,7 @@ const StatusSchema = Schema.StructWithRest(
     template: Schema.optionalKey(Schema.String),
     digest: Schema.NullOr(Schema.String),
     params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+    accepts: Schema.optionalKey(Schema.Array(Schema.String)),
     addOns: Schema.optionalKey(
       Schema.Array(
         Schema.Struct({
@@ -245,6 +250,7 @@ const StatusSchema = Schema.StructWithRest(
           source: Schema.String,
           version: Schema.String,
           digest: Schema.String,
+          as: Schema.optionalKey(Schema.String),
           from: Schema.optionalKey(Schema.Struct({ repository: Schema.String, path: Schema.String, commit: Schema.String })),
         }),
       ),
@@ -569,6 +575,23 @@ export function cardTriggersOf(home: string, factory: Pick<Factory, 'name' | 'te
   for (const [name, t] of Object.entries(factory.triggers ?? {}))
     byName.set(name, { factory: factory.name, name, selector: t.selector, target: t.target, since: t.since, from: 'factory' });
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The schedules of `factory`: the time starts it accepted, from its tree's wiring where it reads, each from when the tree last took them
+ * in, then its own over them by workflow.
+ * @param home The store's root.
+ * @param factory The factory as read.
+ */
+export function schedulesOf(home: string, factory: Pick<Factory, 'name' | 'template' | 'schedules'>) {
+  const out: Record<string, Schedule> = {};
+  const tree = factory.template === undefined ? undefined : readTreeWiring(home, factory.name);
+  if (tree !== undefined && 'wiring' in tree && Object.keys(tree.wiring.schedules ?? {}).length) {
+    const since = fs.statSync(wiringFile(home, factory.name)).mtime.toISOString();
+    for (const [workflow, s] of Object.entries(tree.wiring.schedules ?? {}))
+      out[workflow] = { cron: s.cron, brief: s.brief, ...(s.tz === undefined ? {} : { tz: s.tz }), since };
+  }
+  return { ...out, ...factory.schedules } satisfies Record<string, Schedule>;
 }
 
 /**

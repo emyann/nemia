@@ -1,0 +1,180 @@
+| heap | before | now |
+|---|---|---|
+| runs (finished, open) | 578 (573, 5) | 348 (334, 14) |
+| built, MB | 131.3 | 104.1 |
+| after one pass, MB | 402.9 | 316.0 |
+| after N passes, MB | 419.3 (N 4) | 369.1 (N 6) |
+| snapshot, MB | 438.4 | 321.8 |
+
+| read: heap peak, growth (MB); blind ms; maxRSS MB | before | now |
+|---|---|---|
+| pass | 989.0, +857.7; 1655.7; 1343.7 ↑ (p50 1150.6 ms) | 759.0, +654.8; 3777.0; 1009.1 ↑ (p50 2201.8 ms) |
+| runList | 558.4, +42.5; 26.5; 1343.7 (p50 271.8 ms) | 564.4, +61.8; 0.0; 1009.1 ↑ (p50 317.2 ms) |
+| runFrame | 575.6, +17.2; 0.0; 1343.7 (p50 43.1 ms) | 573.3, +9.1; 0.0; 1009.1 ↑ (p50 25.3 ms) |
+| runObjectFinished | 585.3, +45.4; 0.0; 1343.7 (p50 102.3 ms) | 575.8, +55.8; 0.0; 1009.1 ↑ (p50 96.9 ms) |
+| runObjectOpen | 585.3, +0.0; 0.0; 1343.7 (p50 100.0 ms) | 578.5, +55.3; 0.0; 1009.1 (p50 99.9 ms) |
+| stepRead | 585.1, +14.0; 0.0; 1343.7 (p50 24.9 ms) | — |
+| recordLines | 587.6, +2.5; 0.0; 1343.7 (p50 8.3 ms) | 579.5, +1.0; 0.0; 1009.1 (p50 3.4 ms) |
+| stepRecentRuns | 792.0, +223.5; 0.0; 1343.7 (p50 71.9 ms) | — |
+| stats | 964.8, +172.8; 100.3; 1343.7 ↑ (p50 675.3 ms) | 720.9, +141.4; 0.0; 1009.1 ↑ (p50 717.9 ms) |
+
+| resident | MB | mappings |
+|---|---|---|
+| v8 | 771.8 | 3101 |
+| malloc | 64.4 | 1 |
+| anonymous | 56.2 | 33 |
+| files | 62.2 | 45 |
+| other | 0.2 | 10 |
+| total | 954.8 | |
+
+| holder | retained MB | reachable MB | entries | KB / run |
+|---|---|---|---|---|
+| informer | 2.954 → 3.781 | 349.019 → 293.785 | — | 5.1 → 10.9 |
+| informer.runs | 28.963 → 58.005 | 349.019 → 293.785 | 340 | 50.1 → 166.7 |
+| readMemo.records.step.runs | 0.394 → 0 | 2.994 → 0 | 0 | 0.7 → 0.0 |
+| readMemo.records.factories.runs | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| readMemo.records.pause.runs | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| readMemo.said | 0 → 0 | 0 → 0 | 0 | 0.0 → 0.0 |
+| engine | 0 → 0 | 349.019 → 293.785 | — | 0.0 → 0.0 |
+
+| unnamed object | retained MB | holder | chain |
+|---|---|---|---|
+| Object | 64.365 | journal in engine.ts | engine › admit › context › journal |
+| system / Context | 64.365 | journal in engine.ts | engine › admit › context › journal › build › context |
+| Object | 64.365 | value in Function.js | engine › admit › context › journal › build › context › value › ~effect/Effect/args |
+| Object | 64.364 | value in Function.js | … › admit › context › journal › build › context › value › ~effect/Effect/args › base › table › 6 |
+| Object | 64.352 | bodies in journal.ts | … › build › context › value › ~effect/Effect/args › base › table › 6 › read › context › bodies |
+| Object | 64.33 | cache in bodies.ts | … › ~effect/Effect/args › base › table › 6 › read › context › bodies › needed › context › cache |
+| Map | 64.314 | held in bodies.ts | … › 6 › read › context › bodies › needed › context › cache › get › context › held |
+| system / Context | 28.341 | (none) | 6 › principal_realm › base_object_list › 1077 › native_to_javascript › 2 › 4 › context |
+| Object | 19.695 | (none) | 1 › 19 › 43 › memo |
+| Object | 6.095 | import_wasm in index | … › setUncaughtExceptionCaptureCallback › context › stripTypeScriptModuleTypes › context › loadTypeScriptParser › context › value › context › import_wasm › default |
+| ModuleLoader | 4.808 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader |
+| Map | 4.511 | (none) | 1 › 19 › 54 › reads |
+| Object | 4.252 | held in ? | … › principal_realm › base_object_list › 1320 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @3395133) -> value (Object @3764897) pair in WeakMap (table @2970735) |
+| ResolveCache | 4.203 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader › #resolveCache |
+| Map | 2.315 | held in ? | … › base_object_list › 1320 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @3395133) -> value (Object @3764897) pair in WeakMap (table @2970735) › advanced |
+| Array | 2.257 | unrooted in door.store.ts | … › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args › pass › runs |
+| system / Context | 2.154 | (none) | 6 › principal_realm › base_object_list › 139 › native_to_javascript › 2 › 4 › context |
+| system / Context | 2.099 | (none) | 6 › principal_realm › base_object_list › 147 › native_to_javascript › 2 › 4 › context |
+| system / Context | 2.062 | (none) | 6 › principal_realm › base_object_list › 1053 › native_to_javascript › 2 › 4 › context |
+| system / Context | 1.989 | sharedRecordTexts in ? | 6 › principal_realm › base_object_list › 1053 › native_to_javascript › 2 › 4 › context › sharedRecordTexts › context |
+| system / Context | 1.877 | (none) | 6 › principal_realm › base_object_list › 1284 › native_to_javascript › 2 › 4 › context |
+| Object | 1.876 | feedMemo in ? | 6 › principal_realm › base_object_list › 1284 › native_to_javascript › 2 › 4 › context › feedMemo › fold |
+| Generator | 1.287 | (none) | 6 › principal_realm › base_object_list › 671 › native_to_javascript › 2 › 4 |
+| Map | 1.043 | feedMemo in ? | … › principal_realm › base_object_list › 1284 › native_to_javascript › 2 › 4 › context › feedMemo › fold › said |
+| Map | 0.948 | held in ? | … › base_object_list › 1320 › native_to_javascript › 2 › 4 › context › held › table › 3 / part of key (Object @3395133) -> value (Object @3764897) pair in WeakMap (table @2970735) › cardRuns |
+
+| closure variable | retained MB | values |
+|---|---|---|
+| value in Function.js | 63.969 → 64.365 | 49 |
+| journal in engine.ts | 63.969 → 64.365 | 1 |
+| bodies in journal.ts | 63.967 → 64.352 | 1 |
+| cache in bodies.ts | 63.965 → 64.33 | 1 |
+| held in bodies.ts | 63.965 → 64.314 | 1 |
+| remembered in ? | — → 28.34 | 1 |
+| loader in initialize_import_meta | 4.368 → 4.808 | 1 |
+| cache in ? | 1.049 → 2.097 | 2 |
+| bodyOwners in ? | 1.049 → 2.097 | 1 |
+| sharedRecordTexts in ? | 0.061 → 1.993 | 1 |
+| table in shared-text.ts | 0.057 → 1.989 | 1 |
+| feedMemo in ? | 1.217 → 1.876 | 1 |
+| realpathCache in resolve | 0.642 → 0.695 | 1 |
+| router in HttpRouter.js | 0.417 → 0.463 | 2 |
+| f in SchemaAST.js | 0.131 → 0.263 | 24 |
+| f in Function.js | 0.132 → 0.263 | 39 |
+| cache in Function.js | 0.262 → 0.262 | 40 |
+| deriveBody in toCodec.js | 0.131 → 0.262 | 2 |
+| BuiltinModule in realm | 0.219 → 0.218 | 1 |
+| tools in port.ts | 0.193 → 0.207 | 2 |
+| git in list.verb.ts | 0.104 → 0.112 | 3 |
+| c_ in sdk.mjs | — → 0.111 | 1 |
+| standing in standing.verb.ts | 0.103 → 0.111 | 3 |
+| invalidSegmentRegEx in resolve | 0.088 → 0.088 | 1 |
+| codes in errors | 0.077 → 0.077 | 1 |
+| est in sdk.mjs | — → 0.066 | 1 |
+| tree in undici | 0.061 → 0.061 | 1 |
+| RepresentationUnion in ? | 0.055 → 0.055 | 1 |
+| prepareCache in SqliteClient.js | — → 0.053 | 2 |
+| OPENED in keyspace.store.ts | — → 0.052 | 1 |
+| self in effect.js | 0.038 → 0.048 | 543 |
+| webidl in util | 0.048 → 0.048 | 1 |
+| cb in undici | 0.048 → 0.048 | 64 |
+| require_constants2 in undici | 0.048 → 0.048 | 1 |
+| traced in served.ts | 0.038 → 0.048 | 1 |
+| require_errors in undici | 0.047 → 0.047 | 1 |
+| LINKED in ? | 0.042 → 0.045 | 1 |
+| webidl in undici | 0.042 → 0.043 | 1 |
+| ROUTES in ? | 0.037 → 0.042 | 2 |
+| f in effect.js | 0.033 → 0.039 | 2180 |
+| encodings in single-byte | 0.037 → 0.037 | 1 |
+| realpathCache in helpers | 0.036 → 0.036 | 1 |
+| discovered in ? | 0.031 → 0.035 | 1 |
+| toCodecStringTreeAST in ? | 0.034 → 0.034 | 1 |
+| validator in schemas.js | 0.033 → 0.033 | 29 |
+| afterCommitBuffers in ? | 0.066 → 0.033 | 1 |
+| tst in sdk.mjs | — → 0.033 | 1 |
+| compiler in Statement.js | 0.069 → 0.033 | 2 |
+| self in layer.js | 0.027 → 0.033 | 1 |
+| handlerToHttpEffect in ? | 0.029 → 0.029 | 1 |
+| listing in ? | — → 0.029 | 1 |
+| moduleToParentPackageJSONCache in package_json_reader | 0.027 → 0.027 | 1 |
+| Socket in node:dgram | 0.025 → 0.025 | 1 |
+| compileJsonSchema in ? | 0.025 → 0.025 | 1 |
+| codegen_1 in ajvProvider-DyjnscPj.mjs | 0.024 → 0.024 | 1 |
+| kSupportedAlgorithms in util | 0.024 → 0.024 | 1 |
+| linesIn in ? | — → 0.023 | 1 |
+| triedOn in ? | — → 0.023 | 1 |
+| ajv in script.store.ts | — → 0.023 | 1 |
+| onceLines in ? | 0.023 → 0.023 | 1 |
+
+| holder | field | strings | MB | distinct | copies | copied MB | most copied |
+|---|---|---|---|---|---|---|---|
+| held in bodies.ts | value | 1406 | 60.502 → 60.664 | 1406 | 0 | 0 → 0 | ## Try 7 After the last (0) |
+| informer.runs | body | 1061 | 14.99 → 23.395 | 744 | 317 | 0 → 11.233 | **Open the pull request  (28) |
+| remembered in ? | body | 581 | — → 16.985 | 257 | 324 | — → 8.54 | Does this factory judge  (38) |
+| informer.runs | factoryRules | 273 | 0.155 → 5.077 | 21 | 252 | 0 → 4.724 | - **Sign off with what y (55) |
+| remembered in ? | factoryRules | 289 | — → 3.526 | 15 | 274 | — → 3.326 | - **Nemia is generic.**  (68) |
+| informer | text | 323 | 1.973 → 2.486 | 323 | 0 | 0 → 0 | --- workflow: intake fac (0) |
+| informer | constructor | 1 | — → 2.391 | 1 | 0 | — → 0 | 00400000-00732000 r--p 0 (0) |
+| informer.runs | nudge | 183 | 2.507 → 2.049 | 183 | 0 | 0.027 → 0 | ## Try 2 The last try s (0) |
+| table in shared-text.ts | table | 213 | — → 1.464 | 213 | 0 | — → 0 | # board: a design and UX (0) |
+| informer.runs | instructions | 176 | 0.094 → 1.463 | 23 | 153 | 0 → 1.226 | You are Agora, a code re (54) |
+| remembered in ? | instructions | 147 | — → 0.938 | 11 | 136 | — → 0.867 | You are Agora, a code re (51) |
+| informer.runs | brief | 111 | 1.749 → 0.897 | 111 | 0 | 0 → 0 | board: A card's page is  (0) |
+| unrooted in door.store.ts | body | 36 | 0.365 → 0.452 | 36 | 0 | 0.137 → 0 | ## 1. Instructions — you (0) |
+| remembered in ? | allowedTools | 95 | — → 0.421 | 8 | 87 | — → 0.385 | WebSearch, WebFetch(doma (29) |
+| informer.runs | message | 56 | 0.634 → 0.41 | 50 | 6 | 0 → 0.074 | --- description: "Build  (6) |
+| informer.runs | allowedTools | 82 | 0.036 → 0.364 | 6 | 76 | 0 → 0.338 | WebSearch, WebFetch(doma (70) |
+| (none) | (none) | 20 | — → 0.363 | 20 | 0 | — → 0 | /** * The testing entry (0) |
+| held in ? | body | 49 | — → 0.293 | 49 | 0 | — → 0 | ## What I chose for faul (0) |
+| informer.runs | approach | 48 | 0.56 → 0.281 | 48 | 0 | 0.01 → 0 | **One rule for keys.** L (0) |
+| skills in app.ts | description | 4 | 0.176 → 0.185 | 4 | 0 | 0 → 0 | --- name: verbs descript (0) |
+| (none) | <symbol node:module_source> | 2 | 0.096 → 0.096 | 2 | 0 | 0 → 0 | 'use strict'; Object.de (0) |
+| held in ? | tip | 1 | — → 0.095 | 1 | 0 | — → 0 | ca7011f3950bc7a8425c2f27 (0) |
+| skills in app.ts | name | 6 | 0.062 → 0.075 | 6 | 0 | 0 → 0 | --- name: bring-what-wai (0) |
+| unrooted in door.store.ts | skills | 3 | 0.096 → 0.073 | 3 | 0 | 0 → 0 | --- kind: step consumes: (0) |
+| informer.runs | report | 5 | 0.056 → 0.073 | 4 | 1 | 0.014 → 0.014 | ## Period 2026-11-21 to (1) |
+| held in ? | approach | 11 | — → 0.058 | 11 | 0 | — → 0 | Frozen content becomes t (0) |
+| tools in port.ts | description | 10 | 0.044 → 0.055 | 5 | 5 | 0.022 → 0.027 | let a step waiting at it (1) |
+| unrooted in door.store.ts | model | 2 | 0.036 → 0.042 | 2 | 0 | 0 → 0 | --- role: Code reviewer  (0) |
+| unrooted in door.store.ts | factoryRules | 1 | 0.054 → 0.033 | 1 | 0 | 0.027 → 0 | - **Sign off with what y (0) |
+| unrooted in door.store.ts | approach | 4 | — → 0.019 | 4 | 0 | — → 0 | Pure pieces, each proved (0) |
+| informer.runs | WF_CONDITION_MESSAGE | 3 | 0.024 → 0.014 | 3 | 0 | 0 → 0 | `/home/nemia/.agent-work (0) |
+| AZt in sdk.mjs | AZt | 1 | — → 0.01 | 1 | 0 | — → 0 | [Pp][Oo][Ee][Tt][Rr][Yy] (0) |
+| informer.runs | change | 2 | — → 0.009 | 2 | 0 | — → 0 | New file. `AutomationTab (0) |
+| held in ? | message | 2 | — → 0.009 | 2 | 0 | — → 0 | The person's answers to  (0) |
+| informer.runs | terminationMessage | 2 | — → 0.008 | 1 | 1 | — → 0.004 | {"approved":["apps/web/t (1) |
+
+The reader of the snapshot was held to --reader-mb 3500 (the factory's machine, 15 GiB, shared) and read the whole snapshot (348 runs, 2.9 million nodes of 322 MB): nothing is missing from the holders. A larger store needs more, about ten times the snapshot's size.
+
+The live daemon's resident memory by kind (node tools/store-measure/smaps.ts 742299; pid from daemon.json, read 2026-12-21T08:35:11.751Z), read-only:
+
+| resident | MB | mappings |
+|---|---|---|
+| v8 | 1833.0 | 9864 |
+| malloc | 146.7 | 1 |
+| anonymous | 104.6 | 37 |
+| files | 29.6 | 45 |
+| other | 0.2 | 10 |
+| total | 2114.1 | |

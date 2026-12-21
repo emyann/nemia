@@ -100,7 +100,9 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
   const listed = startingAddOnsIn(alone.folder);
   if (alone.problems.length || isAddOn(alone.folder) || listed.length === 0) return [] satisfies string[];
   const builtin = yield* shippedFor(listed, lists);
-  const judged = startingOrigins(listed.map(({ entry }) => entry));
+  const judged = startingOrigins(listed.map(({ entry }) => entry)).filter(
+    (origin, at, all) => all.findIndex((other) => other.originHost === origin.originHost) === at,
+  );
   const found: Found[] = [];
   for (const origin of judged) {
     const held = listed.filter(({ entry }) => startingHolds(entry, origin));

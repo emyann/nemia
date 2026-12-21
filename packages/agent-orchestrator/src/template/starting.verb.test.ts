@@ -72,6 +72,17 @@ describe('the add-ons a template lists as its start are judged with the template
       onHost.join('\n'),
     );
   });
+  test('a clash on a host two entries name is said once, not once for each entry that names it', () => {
+    const lines = refusals([
+      { name: 'proof', whenOrigin: 'github.com' },
+      { name: 'rival', whenOrigin: 'github.com' },
+    ]);
+    assert.ok(
+      lines.some((line) => line.includes('rival/nemia.yaml')),
+      lines.join('\n'),
+    );
+    assert.ok(!lines.some((line) => line.includes('github.com or github.com')), lines.join('\n'));
+  });
   test('REFUSED: a setting the add-on does not declare, and one of another type, each at its entry', () => {
     const undeclared = refusals([{ name: 'proof', settings: { nothing: 'x' } }]);
     assert.ok(

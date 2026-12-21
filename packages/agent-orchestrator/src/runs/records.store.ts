@@ -48,7 +48,7 @@ import {
   When,
   type AskEntry,
 } from '../record/record.store.ts';
-import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
+import { processTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import { claimOnStart } from '../inbox/index.ts';
@@ -63,7 +63,7 @@ import { claimPut, claimRowOf } from './claims.store.ts';
 import { runListsOf } from './run-lists.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
-import { keptDeclared } from '../pinned/pinned.ts';
+import { keptDeclared, owesFrozenSteps } from '../pinned/pinned.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -224,20 +224,14 @@ function givenOf(given: Set<Run>, run: Run | undefined) {
 }
 
 /**
- * The Run door's table of long texts its records share (`sharedTexts`): one for the process, holding no run. Content-keyed and bounded, it
- * answers equal strings whichever door asks, so a table per door would only keep a second copy of each text.
- */
-const sharedRecordTexts = sharedTexts(SHARED_TEXT_CHARS);
-
-/**
  * `run` with each step's record that was written before `declared` was kept given it, where its closeout schema has not moved since
  * (`keptDeclared`), judged against the steps the run froze. A run whose frozen steps do not read is left as it is: the reader that
- * needs its steps says so.
+ * needs its steps says so. A run that owes nothing to them (`owesFrozenSteps`) is left as it is without reading them.
  * @param home The store's root folder, whose `frozen/` holds the steps.
  * @param run The run as its record reads.
  */
 const keptSteps = (home: string, run: Run) => {
-  if (run.stepsFiles === undefined) return run;
+  if (run.stepsFiles === undefined || !owesFrozenSteps(Object.values(run.steps))) return run;
   try {
     return keptDeclared(run, frozenStepsAt(home, run.stepsFiles));
   } catch {
@@ -287,7 +281,7 @@ const composedBare = (row: RunRead, asks: readonly AskRow[], words: readonly str
   Effect.gen(function* () {
     const run = yield* Effect.result(
       fromThrow(() =>
-        composedRun(recordIn(row.name, row.doc, runKey(row.name), sharedRecordTexts), waitingOf(row.name, asks), marksOfRow(row, words)),
+        composedRun(recordIn(row.name, row.doc, runKey(row.name), processTexts), waitingOf(row.name, asks), marksOfRow(row, words)),
       ),
     );
     if (run._tag === 'Success') return run.success;
@@ -390,7 +384,7 @@ function runReads(home: string, held: Held) {
         const run = yield* fromThrow(() =>
           keptSteps(
             home,
-            composedRun(recordIn(id, one.row.doc, runKey(id), sharedRecordTexts), waitingOf(id, one.asks), marksOfRow(one.row, one.said)),
+            composedRun(recordIn(id, one.row.doc, runKey(id), processTexts), waitingOf(id, one.asks), marksOfRow(one.row, one.said)),
           ),
         );
         return yield* fromThrow(() => paused(home, run));

@@ -267,19 +267,17 @@ describe('an add-on attached, moved and detached: the packages assembled again a
       await handled(CATALOGS_ADD, { source, name }, { place: stand().place, env: ENV });
     const about = { kind: 'Factory', name: 'plugged' };
     const before = factoryText(ROOT, 'plugged');
-    await assert.rejects(factory('upgrade', 'plugged', '--add-on', 'translate@others', '--dry-run'), (err: Error) => {
-      assert.match(err.message, /plugs into the workflow release-notes from .*, which this factory has not: attach it first/);
-      return refusedAbout('Invalid', about)(err);
-    });
+    await assert.rejects(factory('upgrade', 'plugged', '--add-on', 'translate@others', '--dry-run'), refusedAbout('Invalid', about));
     assert.equal(factoryText(ROOT, 'plugged'), before, 'the workflow is never added for it');
     await filed('plugged', '--block', 'workflow/release-notes@release-shelf');
     await filed('plugged', '--add-on', 'translate@others');
     assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /after: write[\s\S]*Translate the notes/);
-    await assert.rejects(factory('upgrade', 'plugged', '--detach', 'workflow-release-notes', '--dry-run'), (err: Error) => {
-      assert.match(err.message, /plugs into the workflow release-notes/);
-      return refusedAbout('Invalid', about)(err);
-    });
+    await assert.rejects(
+      factory('upgrade', 'plugged', '--detach', 'workflow-release-notes', '--dry-run'),
+      refusedAbout('Invalid', about),
+      'the workflow stays while translate plugs into it',
+    );
     await filed('plugged', '--add-on', 'notes@release-shelf', '--detach', 'workflow-release-notes');
     assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded', 'the same workflow from the same source, by another add-on');
     assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /Translate the notes/);

@@ -781,7 +781,8 @@ function cardAsNamed(step: FrozenStep) {
   if (card === undefined) return step;
   if (card === 'given') return { ...rest, brief: 'card' as const };
   if (card === 'create' || card === 'patch' || card === 'delete')
-    return rest.forEach === undefined ? rest : { ...rest, formerAction: card };
+    return rest.forEach === undefined ? { ...rest, kind: rest.kind ?? ('card' as const) } : { ...rest, formerAction: card };
+  if (card === 'backlog') return { ...rest, kind: rest.kind ?? ('card' as const) };
   return rest;
 }
 

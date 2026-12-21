@@ -2349,7 +2349,7 @@ refuses (a label value its factory does not take) writes `refused` and is tried 
 door, so a write landing between the read and the removal within one pass is lost.
 
 **A gate lists the changes behind it.** The gate of a step whose list is signed off lists the items of every card node behind it
-(`gateChanges`, `src/changes/gate-changes.ts`, found as the budgets are, by what is downstream of the gate), each starting as a yes. The person's
+(`gateChanges`, `src/gate-changes/gate-changes.ts`, found as the budgets are, by what is downstream of the gate), each starting as a yes. The person's
 choices travel in the approval, beside its budgets: `declined: [{ node, name }]` (`nemia approve --decline <node>/<name>`, the board's unchecked
 rows), refused `Invalid` where one names no item the gate lists. They belong to that try's approval, so a retry or `--off` starts them fresh, and declining
 every item still approves the step. The node carries out only the yeses (`changesChosen`, `contracts/change-choice.contract.ts`) and records each

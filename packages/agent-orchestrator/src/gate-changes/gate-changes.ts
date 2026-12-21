@@ -11,7 +11,7 @@ import { hasGate } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
-import { changesOf } from './changes.ts';
+import { changesOf } from '../changes/index.ts';
 
 /** One change listed at a gate: its node, what it acts on and does, its name, a line a person reads, and whether it was declined. */
 export type GateChange = { node: string; kind: ChangeKind; action: ChangeAction; name: string; title: string; declined: boolean };

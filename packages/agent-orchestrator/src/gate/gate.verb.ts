@@ -15,7 +15,8 @@ import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
-import { declineRefused, gateChanges } from '../changes/index.ts';
+import { declineRefused } from '../changes/index.ts';
+import { gateChanges } from '../gate-changes/gate-changes.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 
 /**

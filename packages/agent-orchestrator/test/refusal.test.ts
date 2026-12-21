@@ -238,7 +238,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * of the feed.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 245, effect: 15 },
+  'agent-orchestrator/run': { all: 246, effect: 15 },
   'agent-orchestrator/workflow': { all: 179, effect: 15 },
 };
 

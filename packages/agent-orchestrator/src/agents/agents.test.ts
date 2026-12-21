@@ -283,7 +283,6 @@ const WIRING = [
   'workflow',
   'brief',
   'forEach',
-  'card',
   'relabel',
 ];
 

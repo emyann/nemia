@@ -500,7 +500,7 @@ Its arguments:
 ## approve
 
 ```text
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
     under ## Approved. To send it back instead, with what to change:
@@ -523,6 +523,10 @@ Its arguments:
     Your approval makes the budgets the step proposed the caps of the
     steps after the gate, and auto never approves unasked a cap above
     a step's own budget
+    --decline <node>/<name>: say no to one change listed at the gate (nemia
+    decide lists them), by the node that applies it and its name; once for
+    each. Every change not declined stands as a yes; declining all of them
+    still approves the step.
     --off: take back the approval of a step that stands approved while
     nothing it approved has been filed — an ending waiting on the base
     branch, held, or not yet ticked. The step waits at its gate again.
@@ -543,6 +547,7 @@ Its arguments:
 - message (--message at a shell): The words given with the approval, which the steps after it are told.
 - answers: One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - budgets: The caps the approval sets on the steps after it, each a step and its dollars.
+- declined: The changes the person declines at the gate, each by its applying node and its name in that list; every change not named stands as a yes, and each one named is listed behind the gate.
 
 ## route
 

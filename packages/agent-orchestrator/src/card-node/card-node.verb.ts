@@ -22,7 +22,8 @@ import { filesKept, replaceCard } from '../card-write/card-write.verb.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf } from './index.ts';
-import { changesChosen, changesOf, declinesFor, type ChangeItem } from '../changes/index.ts';
+import { changesChosen, changesOf, type ChangeItem } from '../changes/index.ts';
+import { declinesFor } from '../gate-changes/gate-changes.ts';
 
 /** What a card of a list stands as now (`standing`). */
 type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: string; started: boolean; own: boolean };

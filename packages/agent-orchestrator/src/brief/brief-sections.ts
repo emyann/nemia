@@ -27,7 +27,7 @@ import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from
 import { saidBy, type Said } from '../say/say.ts';
 import { loopSpan, upstreamOf } from '../workflow/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
-import { gateChanges, type GateChange } from '../changes/index.ts';
+import { gateChanges, type GateChange } from '../gate-changes/gate-changes.ts';
 import { heldLater } from '../round/round.ts';
 import { neverApproved } from '../forget/prune/prune.ts';
 import { answersOr } from '../question/index.ts';

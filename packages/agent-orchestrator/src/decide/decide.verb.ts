@@ -6,7 +6,7 @@
  */
 import { StoreConfig } from '../config/config.store.ts';
 import { gatesBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
-import { gatesChanges, type GateChange } from '../changes/index.ts';
+import { gatesChanges, type GateChange } from '../gate-changes/gate-changes.ts';
 import { Effect } from 'effect';
 import { actorWords, type Actor } from 'objects';
 import { asked as engineAsked, nameFor, over, type Engine, type TaskView, type Usage } from '../runtime-client.ts';

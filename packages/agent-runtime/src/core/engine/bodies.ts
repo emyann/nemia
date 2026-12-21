@@ -232,7 +232,7 @@ const unresolved = (entry: StoredEvent) =>
  * Exported only for the tests that import it.
  * @param text The text to count.
  */
-export const heldBytes = (text: string) => (/[\u{100}-\u{ffff}]/u.test(text) ? 2 * text.length : text.length);
+export const heldBytes = (text: string) => (/[\u{100}-\u{10ffff}]/u.test(text) ? 2 * text.length : text.length);
 
 /**
  * What the resolver's cache of texts read back may hold, in bytes of memory as V8 holds them (`heldBytes`), least-recently-used:

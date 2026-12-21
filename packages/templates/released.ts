@@ -237,7 +237,11 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
     throw new Refusal(
       `${file} conflicts with the base outside its version line: merge the base into the branch, resolve ${file} there and bump its spec.version, then land again`,
     );
-  const changed = digestOf(path.join(root, ws), template, modes, { 'nemia.yaml': manifest }) !== recorded.digest;
+  // A major bump says the template changed: its content is not digested at the base's version then, since a template whose starting
+  // add-ons need its next major does not lint at its last one.
+  const changed =
+    bumpOf(seam.forked, seam.branch) === 'major' ||
+    digestOf(path.join(root, ws), template, modes, { 'nemia.yaml': manifest }) !== recorded.digest;
   const landed = landedVersion({ ...seam, changed });
   if (landed.kind === 'refused')
     throw new Refusal(

@@ -23,10 +23,10 @@ const takeable = (shape: CatalogShape, kind: CatalogItemKind) =>
 
 /** The item's address in the catalog `catalog`, as an upgrade attaches it. */
 const addressOf = (item: AddedItem, catalog: string) =>
-  item.kind === 'add-on' ? `${item.name}@${catalog}` : `${item.kind}/${item.name}@${catalog}`;
+  item.kind === 'add-on' ? item.name + '@' + catalog : item.kind + '/' + item.name + '@' + catalog;
 
-/** The name the person gave, without the spaces around it. */
-const givenName = (choice: AddChoice) => choice.name.trim();
+/** The name the person gave: the sheet hands it over without the spaces around it. */
+const givenName = (choice: AddChoice) => choice.name;
 
 /** Whether the sheet renames the workflow: a workflow given a name, not empty, other than its own. */
 const renamed = (item: AddedItem, choice: AddChoice) =>
@@ -47,8 +47,7 @@ const catalogAddSpec = spec<
         output === null ||
         (output.addOns !== undefined &&
           output.addOns.length === 1 &&
-          'name' in output.addOns[0] &&
-          output.addOns[0].name === addressOf(item, catalog)),
+          output.addOns.every((one) => 'name' in one && one.name === addressOf(item, catalog))),
     },
     renamesOnlyARenamedWorkflow: {
       description: 'A workflow given another name is renamed to it, by its address; nothing else is renamed',
@@ -57,8 +56,7 @@ const catalogAddSpec = spec<
         (renamed(item, choice)
           ? output.renames !== undefined &&
             output.renames.length === 1 &&
-            output.renames[0].block === addressOf(item, catalog) &&
-            output.renames[0].name === givenName(choice)
+            output.renames.every((one) => one.block === addressOf(item, catalog) && one.name === givenName(choice))
           : output.renames === undefined),
     },
     acceptsWhatIsTicked: {
@@ -69,7 +67,7 @@ const catalogAddSpec = spec<
           ? output.accept === undefined
           : output.accept !== undefined &&
             output.accept.length === choice.accepted.length &&
-            output.accept.every((one, i) => one === choice.accepted[i])),
+            output.accept.every((one, i) => one === choice.accepted.at(i))),
     },
     asksNothingElse: {
       description: 'Add asks no version, template, detach, decline, setting, digest or downgrade: the filing adds the digest',

@@ -3,7 +3,7 @@ import type { AgentList, AgentSource, McpServer, SkillList, WorkflowList } from 
 import { library, libraryAdds } from './objects.ts';
 
 /** The kinds the store's library holds, in the order its page draws them. */
-export const LIBRARY_KINDS = ['Skill', 'Agent', 'McpServer', 'Workflow'] as const;
+const LIBRARY_KINDS = ['Skill', 'Agent', 'McpServer', 'Workflow'] as const;
 
 /** One kind of `LIBRARY_KINDS`. */
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];

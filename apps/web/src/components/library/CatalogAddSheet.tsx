@@ -125,10 +125,10 @@ function PlanSections({
             {plan.suggests.map((start) => (
               <li key={start.name} className="min-w-0">
                 <Checkbox isSelected={accepted.includes(start.name)} onChange={(checked) => tick(start.name, checked)}>
-                  <span className="min-w-0 text-body-small break-words">
+                  <Body size="small" component="span" className="min-w-0 break-words">
                     <span className="font-mono">{start.name}</span>
                     <span className="text-on-surface-variant"> {startWords(start.spec)}</span>
-                  </span>
+                  </Body>
                 </Checkbox>
               </li>
             ))}
@@ -205,9 +205,6 @@ export function CatalogAddSheet({
   return (
     <SideSheet variant="modal" title={`Add ${item.name}`} isOpen onClose={onClose} className={AT_THE_RIGHT}>
       <div className="flex min-w-0 flex-col gap-4" data-catalog-add-sheet>
-        <Body size="small" component="p" className="text-on-surface-variant" data-add-on-note>
-          Adding it files a change you approve. Runs already started keep what they have.
-        </Body>
         <CutSelect
           label="Factory"
           choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}

@@ -18,7 +18,7 @@ import { TrustTag } from './TrustTag';
 export const BLOCK_KINDS = ['workflow', 'agent', 'skill', 'mcp'] as const;
 
 /** One of `BLOCK_KINDS`. */
-export type BlockKind = (typeof BLOCK_KINDS)[number];
+type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** What each kind is called, and the glyph that draws it. */
 const KIND_WORDS: Record<BlockKind, { one: string; many: string; glyph: GlyphName }> = {

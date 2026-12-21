@@ -14,7 +14,7 @@ import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';
-import { sameRepository } from '../../skills/catalog/catalog.ts';
+import { sameRepository } from '../../skills/catalog/index.ts';
 import { snapshotted } from '../../skills/snapshot.store.ts';
 import type { PackageFrom } from '../factory.ts';
 import { catalogNamed } from '../../template/door/templates.ts';

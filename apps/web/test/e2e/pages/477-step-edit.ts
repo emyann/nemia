@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredFactory, store, storeFactory } from '../world.ts';
+import { dropStoredFactory, store, storeFactory, writeWhole } from '../world.ts';
 
 /** The factory the page writes, on the checkout, so that the repository's `dev` is read in it. */
 const FACTORY = 'editor-e2e';
@@ -49,13 +49,13 @@ export default {
       await save.click();
       await expectVisible(page.locator('[data-check-word]', { hasText: 'Saved' }), 'Save writes it');
       if (!fs.readFileSync(file, 'utf8').includes(ADDED)) throw new Refused(`the file on disk holds what was typed — ${file} does not`);
-      fs.writeFileSync(file, was);
+      writeWhole(file, was);
       await page.goto(new URL(`/factories/${FACTORY}/workflows/repo/${good.name}/review/edit`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       await expectVisible(page.locator('[data-edit-way]', { hasText: 'repository' }), "the repository's step says why it is read only");
       if (!(await page.getByRole('button', { name: 'Save' }).isDisabled())) throw new Refused('a file of the repository offers no Save');
     } finally {
-      fs.writeFileSync(file, was);
+      writeWhole(file, was);
       dropStoredFactory(FACTORY);
     }
     await page.goto(new URL(`/workflows/user/${yours.name}/plan`, page.url()).href, { waitUntil: 'load' });

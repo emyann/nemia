@@ -21,7 +21,7 @@ import { checked, doorOf, rootedDoor, type DoorOf } from '../../door/door.store.
 import { AlreadyExists, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { ARCHIVE_LIMIT, contentDigest, packArchive, pathRefusals, unpackArchive, type TreeFile } from '../../archive/archive.ts';
 import { TemplateSource, TemplateTreeWrite } from './templates.model.ts';
-import { templateNameRefusal, type Problem } from './templates.ts';
+import { catalogNamed, templateNameRefusal, type Problem } from './templates.ts';
 import { frontmatterValues } from '../../frontmatter/frontmatter.ts';
 import { blocksListed } from '../index.ts';
 
@@ -314,6 +314,13 @@ export function builtinTemplatesIn(folder: string) {
 
 /** The builtin `what` named `source` in `folder`, or `source` as it is where it is a path; refused `NotFound` where none has that name. */
 const builtinAt = Effect.fn('builtinAt')(function* (what: 'template' | 'add-on', folder: string, source: string) {
+  if (catalogNamed(source) !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${source} names a ${what} a catalog lists, and a ${what} is taken from a catalog only as an add-on yet: name a builtin ${what}, or its folder by its path.`,
+        details: { kind: 'Template', name: source, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
+      }),
+    );
   if (templateNameRefusal(source) !== null) return source;
   const builtins = builtinTemplatesIn(folder);
   if (builtins.includes(source)) return path.join(folder, source);

@@ -144,7 +144,8 @@ const ADD_ON: Flag = {
   kind: 'text',
   key: 'addOns',
   many: true,
-  takes: "--add-on takes the name of a builtin add-on, an add-on's folder, the one that holds its nemia.yaml, or an archive of one",
+  takes:
+    "--add-on takes the name of a builtin add-on, <name>@<catalog> for one a catalog lists, an add-on's folder, the one that holds its nemia.yaml, or an archive of one",
 };
 
 /** `--detach`, once per add-on to take off. */

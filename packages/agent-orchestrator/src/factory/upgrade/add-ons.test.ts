@@ -27,6 +27,8 @@ import { FactoryName } from '../factory.model.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { appliedDir, treeDir } from '../applied/applied.store.ts';
 import { appliedKey } from '../door/index.ts';
+import { CATALOGS_ADD, catalogRemove } from '../../skills/catalog.verb.ts';
+import { handled } from '../../../test/typed.ts';
 
 const ROOT = scratch('wf-add-ons-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -153,6 +155,40 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     await factory('upgrade', 'moved', '--to', '0.2.0');
     assert.deepEqual([(await pass('moved')).version, templated('moved').template.addOns?.length], ['0.2.0', 1]);
     assert.match(inTree('moved', 'workflows/dev/review.md') ?? '', /rounds: 5[\s\S]*Name what the audit must read/);
+  });
+  test('one a catalog lists is attached as <name>@<catalog>, pinned to its commit, and read again once the catalog is gone', async () => {
+    await made('listed');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    fs.cpSync(audit(), path.join(shelf, 'kit/add-ons/audit'), { recursive: true });
+    const commit = stand().world.commit(shelf, 'the audit add-on');
+    await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
+    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: '1.0.0' }]);
+    const [pin] = templated('listed').template.addOns ?? [];
+    assert.deepEqual([pin?.source, pin?.from], ['audit@shelf', { repository: shelf, path: 'kit/add-ons/audit', commit }]);
+    await handled({ handler: () => catalogRemove('shelf') }, undefined, { place: stand().place, env: ENV });
+    fs.appendFileSync(path.join(shelf, 'kit/add-ons/audit/steps/audit.md'), 'A line the commit does not hold.\n');
+    assert.equal((await pass('listed')).conditions[0]?.reason, 'Upgraded');
+    assert.doesNotMatch(inTree('listed', STEP) ?? '', /A line the commit does not hold/);
+    assert.match(inTree('listed', STEP) ?? '', /Audit the change/);
+    const lock = parse(inTree('listed', 'nemia.lock.yaml') ?? '') as { addOns: unknown[] };
+    assert.deepEqual(lock.addOns, [pin]);
+  });
+  test('a name no catalog lists is refused, naming what the catalog lists', async () => {
+    await made('unlisted');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    fs.cpSync(audit(), path.join(shelf, 'add-ons/audit'), { recursive: true });
+    stand().world.commit(shelf, 'the audit add-on');
+    await handled(CATALOGS_ADD, { source: shelf, name: 'other-shelf' }, { place: stand().place, env: ENV });
+    await assert.rejects(
+      factory('upgrade', 'unlisted', '--add-on', 'lint@other-shelf', '--dry-run'),
+      refusedAbout('NotFound', { kind: 'Catalog', name: 'other-shelf' }),
+    );
+    await assert.rejects(
+      factory('upgrade', 'unlisted', '--add-on', 'lint@nowhere', '--dry-run'),
+      refusedAbout('NotFound', { kind: 'Catalog', name: 'nowhere' }),
+    );
   });
   test('detached, a file of its own you changed is asked about, and the rest is the template alone again', async () => {
     const template = await made('detached');

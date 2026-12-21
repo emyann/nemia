@@ -68,7 +68,15 @@ const AppliedTemplate = Schema.Struct({
   source: TemplateSource.OnRead,
   version: Schema.String,
   addOns: Schema.optional(
-    Schema.Array(Schema.Struct({ name: Schema.String, source: TemplateSource.OnRead, version: Schema.String, digest: Schema.String })),
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        source: TemplateSource.OnRead,
+        version: Schema.String,
+        digest: Schema.String,
+        from: Schema.optionalKey(Schema.Struct({ repository: Schema.String, path: Schema.String, commit: Schema.String })),
+      }),
+    ),
   ),
 }).annotate({ identifier: 'AppliedTemplate' });
 /** @public */

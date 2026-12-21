@@ -55,7 +55,7 @@ export const Week: Story = {
       within(canvasElement.querySelector('[data-stats-panel]') as HTMLElement).getByRole('heading', { name: 'intake' }),
     ).toBeVisible();
     await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
-    await expect(canvasElement.querySelectorAll('[data-rule-bar]')).toHaveLength(11);
+    await expect(canvasElement.querySelectorAll('[data-rule-bar]')).toHaveLength(13);
   },
 };
 

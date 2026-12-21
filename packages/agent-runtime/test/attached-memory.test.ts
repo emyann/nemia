@@ -8,6 +8,7 @@ import { describe, test } from 'vitest';
 import { Effect } from 'effect';
 import { RunnerError } from '../src/harness/error.ts';
 import { filesOf } from '../src/harness/claude/attached-file.ts';
+import { rewrite, type Live } from '../src/harness/claude/attached-session.ts';
 import { scopeRefusal } from '../src/harness/cgroup.ts';
 import { story, outlived } from 'test-kit/checkpoints';
 import { until, WAITED } from '../src/waits/index.ts';
@@ -114,3 +115,26 @@ test.skipIf(refused)(
     await until(t, () => run(root)?.memory?.inUsePeakBytes !== undefined, 'the beat wrote its run file again', { everyMs: 50 });
   },
 );
+
+test.skipIf(refused)('a rewrite keeps the most a session held in use when its scope is read at less', WAITED, async (t) => {
+  const { root, dir, request } = kept({});
+  const h = await holder(root, undefined, undefined, { memoryBeatMs: 3_600_000 });
+  t.onTestFinished(async () => {
+    fs.writeFileSync(path.join(dir, 'end'), '');
+    await h.close();
+  });
+  await Effect.runPromise(h.attached.ops.spawn({ ...request, resources: LIMITED }));
+  const idle = await until(t, () => run(root)?.state === 'idle' && run(root), 'the limited session idle', { everyMs: 50 });
+  const memory = idle && idle.memory;
+  assert.ok(memory, 'its run file says what the scope held');
+  const HIGH = 1_000_000_000_000;
+  const live = {
+    run: { ...idle, memory: { ...memory, oom: memory.oom ?? 0, inUsePeakBytes: HIGH } },
+    limited: true,
+    letGo: false,
+    waiting: 0,
+    calls: new Map(),
+  } as unknown as Live;
+  rewrite(root, live, 'noted');
+  assert.equal(run(root)?.memory?.inUsePeakBytes, HIGH, 'the scope reads far below it, and the run file keeps the higher figure');
+});

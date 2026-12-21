@@ -102,6 +102,7 @@ const stats = (all: StatsGroup = group(), more: Partial<StatsRead> = {}) =>
     groups: [],
     unreadable: [],
     health: NO_HEALTH,
+    sessions: [],
     ...more,
   }) satisfies StatsRead;
 
@@ -414,6 +415,20 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
     assert.ok(!statsLines(stats()).some((l) => l.startsWith('memory each step')), 'no memory rows, no table');
     const peaksOnly = statsLines(stats(group({ memory: [{ ...row, step: 'implement', askedBytes: 2 * GI, aboveAsked: 1 }] })));
     assert.ok(!peaksOnly.some((l) => l.startsWith('memory each step held in use')), 'no row measured any in use: no in-use table');
+  });
+  test("a long-lived session's memory is said under the steps', — where none was measured, and no table with none", () => {
+    const MI = 1024 ** 2;
+    const figure = { measured: 2, medianBytes: 300 * MI, p90Bytes: 400 * MI, maxBytes: 500 * MI, aboveAsked: 1 };
+    const none = { measured: 0, medianBytes: null, p90Bytes: null, maxBytes: null, aboveAsked: 0 };
+    const sessions = [
+      { task: 'nemia', attempts: 2, askedBytes: 400 * MI, peak: { ...figure, maxBytes: 900 * MI }, inUse: figure },
+      { task: 'triage', attempts: 1, askedBytes: null, peak: none, inUse: none },
+    ];
+    const words = statsLines(stats(group(), { sessions }));
+    hasLine(words, /^memory each long-lived session held/);
+    hasLine(words, /^nemia\s+2\s+300Mi\s+500Mi\s+900Mi\s+400Mi\s+1 of 2$/);
+    hasLine(words, /^triage\s+1\s+—\s+—\s+—\s+—\s+—$/);
+    assert.ok(!statsLines(stats()).some((l) => l.startsWith('memory each long-lived session')), 'no sessions, no table');
   });
   test("the system's health is said under `system` where the series kept some, and nothing where none", () => {
     const health: StatsHealth = {

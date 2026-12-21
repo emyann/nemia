@@ -16,7 +16,8 @@ import { STATS_VIEWS, type StatsView } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { checkTasksOf, tryOf, type Run } from '../record/record.ts';
 import { medianOf, p90Of } from '../costs/index.ts';
-import type { TryMemory } from '../out-of-memory/index.ts';
+import { tryMemoryOf, type AttemptResources, type TryMemory } from '../out-of-memory/index.ts';
+import type { AttemptMemory } from '../../contracts/out-of-memory.contract.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts';
 import { isWaitNode, waitFiled } from '../wait-node/index.ts';
@@ -256,6 +257,43 @@ export function memoryOf(of: readonly TryMemoryFact[]) {
     inUse: memorySummaryOf(of, (m) => m.inUsePeakBytes),
   };
 }
+
+/**
+ * The memory of the long-lived sessions the engine holds (`SessionMemoryRow`), which belong to no workflow step: Nemia's own, a
+ * program's, a subscription's. A row per task that ran under a memory limit, in id order: how many attempts it made, what admission
+ * counted the latest at, and the kernel's peak and the most held in use over its attempts, each summarised as a step's tries are
+ * (`memorySummaryOf`). A read: what a person sets a default request or the room kept for a turn from; Nemia sets none from it.
+ * @param tasks The tasks the engine lists, each with its attempts' memory records and what they ran under.
+ */
+export function sessionMemoryRowsOf(
+  tasks: ReadonlyArray<{
+    id: string;
+    state: { restartPolicy?: string; attempts: ReadonlyArray<{ memory?: AttemptMemory; resources?: AttemptResources }> };
+  }>,
+) {
+  return tasks
+    .filter((t) => t.state.restartPolicy === 'Always' && t.state.attempts.some((a) => a.memory !== undefined))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((t) => {
+      const of = t.state.attempts.map((a) => {
+        const { peak, inUsePeakBytes, askedBytes } = tryMemoryOf([a]);
+        return { peakBytes: peak === null ? null : peak.peakBytes, inUsePeakBytes, askedBytes } satisfies TryMemoryFact;
+      });
+      return {
+        task: t.id,
+        attempts: of.length,
+        askedBytes: of.reduce<number | null>((latest, m) => m.askedBytes ?? latest, null),
+        peak: memorySummaryOf(of, (m) => m.peakBytes),
+        inUse: memorySummaryOf(of, (m) => m.inUsePeakBytes),
+      } satisfies SessionMemoryRow;
+    });
+}
+
+/**
+ * One long-lived session's memory over its attempts (`sessionMemoryRowsOf`): its task's id, and the peak and the most held in use, each
+ * a `MemorySummary` over the attempts.
+ */
+export type SessionMemoryRow = { task: string; attempts: number; askedBytes: number | null; peak: MemorySummary; inUse: MemorySummary };
 
 /**
  * One figure of each try's memory summarised (`MemorySummary`), the same way for each, so that no figure drifts from another.
@@ -871,6 +909,7 @@ const byKey = (a: string | null, b: string | null) => (a === b ? 0 : a === null 
  * @param healthOver The system's health over the days answered, from the first, null where there is none, to the last; none kept where not
  *   given.
  * @param taken Whether the run of that id is kept, of the query's selectors; every run where not given.
+ * @param sessions The long-lived sessions' memory rows (`sessionMemoryRowsOf`), none where not given.
  */
 export function statsOf(
   facts: Facts,
@@ -879,6 +918,7 @@ export function statsOf(
   unreadable: readonly string[] = [],
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
+  sessions: readonly SessionMemoryRow[] = [],
 ) {
   const { kept, filters, from, to } = keptOf(facts, query, now, taken);
   const by = query.by;
@@ -895,6 +935,7 @@ export function statsOf(
     groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, query.tally) })) : [],
     unreadable: [...unreadable],
     health: healthOver(from, to),
+    sessions: [...sessions],
   };
 }
 

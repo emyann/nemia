@@ -442,7 +442,7 @@
     },
     {
       "term": "In-use peak",
-      "meaning": "the most memory a try's session held in use, file cache left out (the runtime's `inUsePeakBytes`: `memory.current` less `inactive_file`, the largest of its runner's reads), the largest over the try's attempts, or none where none was measured: never 0 (`tryInUsePeakOf`, proved by `packages/agent-orchestrator/contracts/try-in-use.contract.ts`). A lower bound, since it is sampled. Shown beside the memory peak on the run's step page (`StepFiled.memory`) and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person sets a request from what a session needed: Nemia sets none from it.",
+      "meaning": "the most memory a try's session held in use, file cache left out (the runtime's `inUsePeakBytes`: `memory.current` less `inactive_file`, the largest of its runner's reads), the largest over the try's attempts, or none where none was measured: never 0 (`tryInUsePeakOf`, proved by `packages/agent-orchestrator/contracts/try-in-use.contract.ts`). A lower bound, since it is sampled. Shown beside the memory peak on the run's step page (`StepFiled.memory`) and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), and, for a long-lived session that belongs to no step (Nemia's own, a program's, a subscription's), a row per task over its attempts (`sessionMemoryRowsOf`), so a person sets a request, a default or the room kept for a turn from what a session needed: Nemia sets none from it.",
       "type": "TryInUsePeakOf"
     },
     {

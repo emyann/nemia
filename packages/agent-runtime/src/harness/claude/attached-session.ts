@@ -362,9 +362,13 @@ const memoryBeat = (root: string, live: Live, everyMs: number | undefined) => {
 /**
  * The session's run file rewritten with `patch`, its earliest call in flight as `calling`, how many wait at their hook as `heldBack`,
  * and since when one is held there, after which call, as `hold`; nothing once the session is let go, its file its holder's last word
- * (`parked`).
+ * (`parked`). A limited session's memory is read here and folded into the one kept (`memoryKept`), so the most it held in use never falls.
+ * @param root The engine's store root, where the session's run file is.
+ * @param live The session at work in this process.
+ * @param event The event the rewrite is, which the run file's state moves by.
+ * @param patch What the rewrite sets besides, none where not given.
  */
-const rewrite = (root: string, live: Live, event: AttachedEvent, patch: Partial<Omit<AttachedRun, 'state' | 'name'>> = {}) => {
+export const rewrite = (root: string, live: Live, event: AttachedEvent, patch: Partial<Omit<AttachedRun, 'state' | 'name'>> = {}) => {
   if (live.letGo) return;
   const first = firstCall(live.calls);
   const { calling: _, heldBack: __, hold: ___, state: ____, ...rest } = live.run;

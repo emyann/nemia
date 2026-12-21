@@ -89,6 +89,11 @@ test('--decline node/name reads into declined; a value that is not a node and a 
   for (const bad of ['foo', '/foo', 'file-cards/', ' / ']) refused(() => changesNamed('decline', [bad], 'r-1', 'next'));
 });
 
+test('--accept node/name reads into accepted, as --decline does into declined', () => {
+  assert.deepEqual(changesNamed('accept', ['apply-changes/fence'], 'r-1', 'review'), [{ node: 'apply-changes', name: 'fence' }]);
+  refused(() => changesNamed('accept', ['fence'], 'r-1', 'review'));
+});
+
 test('nemia approve prints each change declined, after the line of the try', () => {
   const lines = approveLines(
     { step: 'next', try: 1, at: 't', message: null, file: 'f', next: 'step' as const, declined: [{ node: 'file-cards', name: 'foo' }] },

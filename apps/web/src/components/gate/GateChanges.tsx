@@ -165,7 +165,11 @@ export function GateChangeRows({
       className="space-y-2 border border-outline-variant p-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
-        {open ? 'Uncheck what you decline. Answer what widens access.' : 'The changes the approval left'}
+        {open
+          ? changes.some(widens)
+            ? 'Uncheck what you decline. Answer what widens access.'
+            : 'Changes to make once you approve. Uncheck any you decline.'
+          : 'The changes the approval left'}
       </Label>
       <ul className="space-y-1">
         {changes.map((c) => {

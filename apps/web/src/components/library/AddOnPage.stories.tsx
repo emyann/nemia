@@ -15,7 +15,17 @@ const meta: Meta<ComponentProps<typeof AddOnPage> & { width: number }> = {
   component: AddOnPage,
   args: { name: 'inspect', width: 1100 },
   parameters: { msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', to: '1.2.0' }] }))] } },
-  render: ({ width, ...args }) => <Suspense>{column(width, <AddOnPage {...args} />)}</Suspense>,
+  render: ({ width, ...args }) => (
+    <Suspense>
+      {width === 0 ? (
+        <div className="@container/page">
+          <AddOnPage {...args} />
+        </div>
+      ) : (
+        column(width, <AddOnPage {...args} />)
+      )}
+    </Suspense>
+  ),
   decorators: [
     (Story) => (
       <QueryClientProvider client={packagesSeeded(undefined, [MILL_FACTORY, FORGE_FACTORY, BENCH_FACTORY])}>
@@ -42,6 +52,13 @@ const phone = async () => {
   return async () => {
     await page.viewport(innerWidth, innerHeight);
   };
+};
+
+/** Nothing of the page runs past the phone's window: no sideways scroll, and each press inside it. */
+const fits = async (canvasElement: HTMLElement) => {
+  await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  for (const press of canvasElement.querySelectorAll('[data-add-on-factory] button'))
+    await expect(press.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
 };
 
 const NOTE = 'Adding or removing it files a change you approve. Runs already started keep what they have.';
@@ -91,7 +108,15 @@ export const AddToFactory: Story = {
 };
 
 /** The same, in a narrow column. */
-export const AddToFactoryNarrow: Story = { ...AddToFactory, args: { name: 'inspect', width: 360 }, beforeEach: phone };
+export const AddToFactoryNarrow: Story = {
+  ...AddToFactory,
+  args: { name: 'inspect', width: 0 },
+  beforeEach: phone,
+  play: async (context) => {
+    await fits(context.canvasElement);
+    await AddToFactory.play?.(context);
+  },
+};
 
 /** Remove on the factory that has it: what it detaches, and the filing asks to detach alone. */
 export const RemoveFromFactory: Story = {
@@ -110,7 +135,15 @@ export const RemoveFromFactory: Story = {
 };
 
 /** The same, in a narrow column. */
-export const RemoveFromFactoryNarrow: Story = { ...RemoveFromFactory, args: { name: 'inspect', width: 360 }, beforeEach: phone };
+export const RemoveFromFactoryNarrow: Story = {
+  ...RemoveFromFactory,
+  args: { name: 'inspect', width: 0 },
+  beforeEach: phone,
+  play: async (context) => {
+    await fits(context.canvasElement);
+    await RemoveFromFactory.play?.(context);
+  },
+};
 
 /** Add on a factory made by hand: the dry run answers that it goes onto the blank template, and the sheet says so. */
 export const AddToHandMade: Story = {
@@ -156,9 +189,10 @@ export const AddSheet: Story = {
 /** The same in a phone's window: the sheet fills the width the kit's scrim leaves, and nothing runs past it. */
 export const AddSheetNarrow: Story = {
   ...AddSheet,
-  args: { name: 'inspect', width: 360 },
+  args: { name: 'inspect', width: 0 },
   beforeEach: phone,
   play: async (context) => {
+    await fits(context.canvasElement);
     await AddSheet.play?.(context);
     const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
     await waitFor(() => expect(sheet.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth));

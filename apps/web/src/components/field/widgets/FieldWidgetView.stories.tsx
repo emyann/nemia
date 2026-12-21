@@ -43,13 +43,13 @@ const CARDS = [
   card('a-card-whose-name-is-long-enough-to-need-cutting-short', null, ['sdlc/stage=backlog', 'ready-'], '41'),
 ];
 
-/** Changes for an applying node to carry out, wide: each one's action, name, the first line of its body and its label edits. */
-export const Changes: StoryObj<typeof meta> = {
+/** Changes for an applying node to carry out, each a card to file, wide: each one's action, name, the first line of its body and its label edits. */
+export const Cards: StoryObj<typeof meta> = {
   args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
 };
 
 /** The same changes in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
-export const ChangesNarrow: StoryObj<typeof meta> = {
+export const CardsNarrow: StoryObj<typeof meta> = {
   args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
   render: (args) => (
     <div style={{ width: 360 }}>

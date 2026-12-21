@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
+import { Body } from '@/components/ui/ds';
 import { declinedOf, GateChangeRows, type Unchecked } from './GateChanges';
 
 /** The changes the card node behind the gate would carry out, `declined` marking those an approval declined. */
@@ -27,9 +28,9 @@ function Chosen({ approved, width }: { approved: boolean; width: number }) {
     <div style={{ width, maxWidth: '100%' }}>
       <GateChangeRows step="next" changes={changes} unchecked={unchecked} onUnchecked={approved ? undefined : setUnchecked} />
       {!approved && (
-        <p data-sent className="font-mono text-body-small">
+        <Body size="small" component="p" data-sent className="font-mono">
           {JSON.stringify(declinedOf(changes, unchecked))}
-        </p>
+        </Body>
       )}
     </div>
   );

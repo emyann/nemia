@@ -20,7 +20,7 @@ import {
   TryShort,
   RunTimeline,
 } from './run.model.ts';
-import type { judgedFields } from '../summary/summary.verb.ts';
+import type { judgedFields } from '../summary/run-summary.verb.ts';
 import type { ObjectGraph } from '../summary/graph.ts';
 import type { LoadedSkill } from 'objects';
 import type { Timeline, TimelineTotal, TimelineTry } from '../timeline/index.ts';

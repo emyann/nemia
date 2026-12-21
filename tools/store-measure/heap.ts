@@ -1,6 +1,6 @@
 /**
  * What the daemon's heap holds and which memo holds it, measured on a copy of the store: `node --expose-gc tools/store-measure/heap.ts
- * [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]`.
+ * [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>] [--reader-mb N]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`) and builds the api's
  * serving layer as the daemon does (`liveOf`: one app, with its engine, its tick memo, `ReadMemo` and the informer), and runs its passes
@@ -17,7 +17,8 @@
  * that points at them, with how many copies of one text there are.
  *
  * It prints, and with `--json` writes, the report; with `--compare`, each value beside the earlier report's. The snapshot needs about twice
- * the heap's size: run it alone, with `--max-old-space-size` raised (`node --expose-gc --max-old-space-size=8192`). The report keeps
+ * the heap's size: run it alone, with `--max-old-space-size` raised (`node --expose-gc --max-old-space-size=8192`); the child that reads
+ * it is held to `--reader-mb` (8192 by default). The report keeps
  * the first 24 characters of a text at most. It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be
  * called with.
  */
@@ -96,9 +97,9 @@ export type HeapMeasure = {
 };
 
 const USAGE =
-  'usage: node --expose-gc tools/store-measure/heap.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]';
+  'usage: node --expose-gc tools/store-measure/heap.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>] [--reader-mb N]';
 
-const FLAGS = ['--from', '--engine', '--passes', '--json', '--compare', '--snapshot'];
+const FLAGS = ['--from', '--engine', '--passes', '--json', '--compare', '--snapshot', '--reader-mb'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -126,7 +127,18 @@ export function heapArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const raw = given['--passes'] ?? '6';
   if (!/^\d+$/.test(raw) || Number(raw) < 2) return `--passes ${raw} is not a whole number from 2: --passes 6. ${USAGE}`;
   const at = (flag: string) => (given[flag] === undefined ? undefined : path.resolve(given[flag]));
-  return { from, engine, passes: Number(raw), json: at('--json'), compare: at('--compare'), snapshot: at('--snapshot') };
+  const reader = given['--reader-mb'] ?? '8192';
+  if (!/^\d+$/.test(reader) || Number(reader) < 512)
+    return `--reader-mb ${reader} is not a whole number of MB from 512: --reader-mb 3500. ${USAGE}`;
+  return {
+    from,
+    engine,
+    passes: Number(raw),
+    json: at('--json'),
+    compare: at('--compare'),
+    snapshot: at('--snapshot'),
+    readerMb: Number(reader),
+  };
 }
 
 /** The newest run of `listing`, by its creation, finished or not; null where there is none. */
@@ -271,15 +283,15 @@ function registered(s: Served) {
 const SNAPSHOT_CHILD = path.join(import.meta.dirname, 'snapshot.ts');
 
 /** The findings of the snapshot at `file`, read in a child that has the room to hold it. */
-function readSnapshot(file: string, into: string) {
+function readSnapshot(file: string, into: string, readerMb: number) {
   const out = path.join(into, 'findings.json');
-  const ran = spawnSync(process.execPath, ['--max-old-space-size=8192', SNAPSHOT_CHILD, file, '--json', out], {
+  const ran = spawnSync(process.execPath, [`--max-old-space-size=${readerMb}`, SNAPSHOT_CHILD, file, '--json', out], {
     encoding: 'utf8',
     maxBuffer: 1 << 24,
   });
   if (ran.status !== 0)
     throw new Error(
-      `reading the snapshot failed (${ran.status ?? ran.signal}): ${ran.stderr.slice(-600)}\nread it again alone: node --max-old-space-size=8192 ${SNAPSHOT_CHILD} ${file}`,
+      `reading the snapshot failed (${ran.status ?? ran.signal}): ${ran.stderr.slice(-600)}\nread it again alone: node --max-old-space-size=${readerMb} ${SNAPSHOT_CHILD} ${file}`,
     );
   return JSON.parse(fs.readFileSync(out, 'utf8')) as Findings;
 }
@@ -331,8 +343,8 @@ async function measured(asked: HeapAskedArgs, root: string, fence: Fence) {
 }
 
 /** The snapshot `done` wrote, read: its findings with each Map's entries, and the snapshot's own figures. */
-function snapshotOf(done: Awaited<ReturnType<typeof measured>>, root: string) {
-  const findings = readSnapshot(done.file, root);
+function snapshotOf(done: Awaited<ReturnType<typeof measured>>, root: string, readerMb: number) {
+  const findings = readSnapshot(done.file, root, readerMb);
   for (const h of findings.holders) if (done.entries[h.name] !== undefined) h.entries = done.entries[h.name];
   const snapshot = {
     mb: fs.statSync(done.file).size / 1e6,
@@ -430,7 +442,7 @@ export async function main(args: readonly string[]) {
     } finally {
       fence.uninstall();
     }
-    const { findings, snapshot } = snapshotOf(numbers, root);
+    const { findings, snapshot } = snapshotOf(numbers, root, asked.readerMb);
     const { file: _file, entries: _entries, snapshotMs: _ms, kept: _kept, ...rest } = numbers;
     const report: HeapMeasure = {
       machine: machineNow(),

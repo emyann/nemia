@@ -389,7 +389,14 @@ test('the heap measure refuses what it cannot be called with, exit 2, and a snap
     json: path.resolve('out.json'),
     compare: undefined,
     snapshot: undefined,
+    readerMb: 8192,
   });
+  assert.equal(
+    heapArgsOf([...stores, '--reader-mb', '3500'], {}) instanceof Object &&
+      'readerMb' in (heapArgsOf([...stores, '--reader-mb', '3500'], {}) as object),
+    true,
+  );
+  assert.equal(typeof heapArgsOf([...stores, '--reader-mb', '10'], {}), 'string', 'a reader too small to read a snapshot');
   assert.deepEqual(heapArgsOf([], { WF_ROOT: from, AE_ROOT: from, HOME: '/nowhere' }), {
     from,
     engine: from,
@@ -397,6 +404,7 @@ test('the heap measure refuses what it cannot be called with, exit 2, and a snap
     json: undefined,
     compare: undefined,
     snapshot: undefined,
+    readerMb: 8192,
   });
   assert.equal(report(['--bogus'], {}, true, HEAP).status, 2, 'an unknown flag');
   assert.equal(report(['--from', from], {}, false, HEAP).status, 2, 'a heap measured with no collection to measure it after');

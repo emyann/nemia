@@ -2,10 +2,10 @@ import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { MARKETPLACE, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
+import { MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogsPage } from './CatalogsPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 
@@ -16,7 +16,7 @@ const meta: Meta<typeof CatalogsPage> = {
   args: {},
   render: () => (
     <Suspense>
-      <div style={{ width: 720 }}>
+      <div className="@container/page" style={{ width: 1100 }}>
         <CatalogsPage />
       </div>
     </Suspense>
@@ -27,7 +27,7 @@ export default meta;
 type Story = StoryObj<typeof CatalogsPage>;
 
 /** Seeds the page's read with `catalogs`. */
-const seededWith = (catalogs: (typeof MARKETPLACE | typeof SKILL_REPOSITORY)[]) => [
+const seededWith = (catalogs: (typeof MARKETPLACE | typeof SKILL_REPOSITORY | typeof PACKAGES)[]) => [
   (Story: () => React.ReactNode) => (
     <QueryClientProvider client={seeded([[catalogsQuery.queryKey, catalogs]])}>
       <Story />
@@ -44,15 +44,66 @@ export const Empty: Story = {
   },
 };
 
-/** A marketplace and a skill repository: each with its trust label in ink, its shape, its item count and its source. */
-export const Two: Story = {
-  decorators: seededWith([MARKETPLACE, SKILL_REPOSITORY]),
+/** Three catalogs side by side: each card with its trust label, repository, and counts of what it holds, in reading order. */
+export const Wide: Story = {
+  decorators: seededWith([MARKETPLACE, SKILL_REPOSITORY, PACKAGES]),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-catalog]')).toHaveLength(2);
+    await expect(canvasElement.querySelectorAll('[data-catalog]')).toHaveLength(3);
     await expect(canvasElement.querySelector('[data-catalog="acme-market"] [data-trust]')?.getAttribute('data-trust')).toBe('trusted');
     await expect(canvasElement.querySelector('[data-catalog="my-skills"] [data-trust]')?.getAttribute('data-trust')).toBe('unreviewed');
+    await expect(canvasElement.querySelector('[data-catalog="nemia-packages"] [data-catalog-counts]')?.textContent).toBe(
+      '1 template · 2 add-ons · 3 workflows · 1 agent · 4 skills',
+    );
+    await expect(within(canvasElement).getByRole('link', { name: 'acme-market' }).getAttribute('href')).toBe('/catalogs/acme-market');
   },
 };
+
+/** The same at 360 px: the cards stack in one column, the repository breaks, the trust choice fills the row. */
+export const Narrow: Story = {
+  ...Wide,
+  render: () => (
+    <Suspense>
+      <div className="@container/page" style={{ width: 360 }}>
+        <CatalogsPage />
+      </div>
+    </Suspense>
+  ),
+};
+
+/** A source typed, Trusted chosen and Add pressed: the api is sent both, the new card arrives and the source is cleared. */
+export const AddedArrives: Story = {
+  tags: ['network'],
+  decorators: seededWith([MARKETPLACE]),
+  parameters: {
+    msw: [
+      http.get('/api/catalogs', () =>
+        HttpResponse.json({
+          apiVersion: 'nemia/v1',
+          kind: 'CatalogList',
+          metadata: { resourceVersion: '43' },
+          items: [MARKETPLACE, PACKAGES],
+        }),
+      ),
+      http.post('/api/catalogs', async ({ request }) => {
+        const body = (await request.json()) as { source: string; trust: string };
+        sent.push(body);
+        return HttpResponse.json(PACKAGES, { status: 201 });
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement);
+    await userEvent.type(form.getByRole('textbox', { name: 'Source' }), 'nemia/packages');
+    await userEvent.click(form.getByRole('radio', { name: 'trusted' }));
+    await userEvent.click(form.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-catalog="nemia-packages"]')).not.toBeNull());
+    await expect(sent).toEqual([{ source: 'nemia/packages', trust: 'trusted' }]);
+    await expect(form.getByRole('textbox', { name: 'Source' })).toHaveValue('');
+  },
+};
+
+/** The bodies the api was sent, for the story above. */
+const sent: { source: string; trust: string }[] = [];
 
 /** A source typed and Add pressed for a repository the api refuses: its words are said under the form, and the list is kept. */
 export const AddRefused: Story = {

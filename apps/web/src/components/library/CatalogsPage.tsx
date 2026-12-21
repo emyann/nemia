@@ -1,18 +1,29 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutPress, CutSelect, CutTextField, TextLink } from '@/components/look';
+import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type Catalog, type CatalogTrust } from 'objects';
+import { CutFrame, CutPress, CutTextField, Glyph, Moving, MovingGroup, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Segment, SegmentedButton, Title } from '@/components/ui/ds';
+import { catalogCounts } from '@/lib/catalogCounts';
 import { addCatalog, CATALOGS_KEY, catalogsQuery } from '@/lib/api/catalogs';
 import { Instant } from '@/components/time/Instant';
 import { TrustTag } from './TrustTag';
 
-/** The trust choices the add form offers. */
-const CHOICES = CATALOG_TRUSTS.map((trust) => ({ id: trust, label: trust }));
+/** The words of each kind of item on a card, singular and plural. */
+const KIND_WORDS = {
+  plugin: ['plugin', 'plugins'],
+  template: ['template', 'templates'],
+  'add-on': ['add-on', 'add-ons'],
+  workflow: ['workflow', 'workflows'],
+  agent: ['agent', 'agents'],
+  skill: ['skill', 'skills'],
+} as const;
 
-/** The trust label a word names, unreviewed where it names none. */
-const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word) ?? 'unreviewed';
+/** What a catalog holds, in words: `2 add-ons · 1 agent`, or `No items`. */
+const countsLine = (catalog: Catalog) => {
+  const rows = catalogCounts(catalog.status.items.map((item) => item.kind));
+  return rows.length === 0 ? 'No items' : rows.map(({ kind, count }) => `${count} ${KIND_WORDS[kind][count === 1 ? 0 : 1]}`).join(' · ');
+};
 
 /** The form that adds a catalog from its source, with the label to give it (unreviewed first). A refusal is said in the api's words. */
 function AddCatalog() {
@@ -30,7 +41,19 @@ function AddCatalog() {
         Add a catalog
       </Title>
       <CutTextField label="Source" value={source} onChange={setSource} placeholder="owner/repo or a URL" />
-      <CutSelect label="Trust" choices={CHOICES} value={trust} onChange={(word) => setTrust(trustOf(word))} className="max-w-xs" />
+      <SegmentedButton
+        aria-label="Trust"
+        data-add-catalog-trust
+        disallowEmptySelection
+        selectedKeys={[trust]}
+        onSelectionChange={(keys) => setTrust(CATALOG_TRUSTS.find((one) => keys.has(one)) ?? trust)}
+      >
+        {CATALOG_TRUSTS.map((one) => (
+          <Segment key={one} id={one} classNames={{ icon: 'hidden' }} className="flex-1 capitalize">
+            {one}
+          </Segment>
+        ))}
+      </SegmentedButton>
       <div>
         <CutPress
           data-add-catalog-press
@@ -46,9 +69,45 @@ function AddCatalog() {
   );
 }
 
+/** One catalog as a card: its name (a link), trust label, repository, shape, what it holds and when it was read. */
+function CatalogCard({ catalog }: { catalog: Catalog }) {
+  return (
+    <CutFrame className="h-full">
+      <article data-catalog={catalog.metadata.name} className="flex h-full flex-col gap-3 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center border border-outline-variant bg-background">
+            <Glyph name="library" size={24} />
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <Body size="large" component="span" className="font-mono break-all">
+              <TextLink to="/catalogs/$catalog" params={{ catalog: catalog.metadata.name }}>
+                {catalog.metadata.name}
+              </TextLink>
+            </Body>
+            <TrustTag trust={catalog.spec.trust} />
+          </div>
+        </div>
+        <Body size="small" component="p" className="font-mono break-all text-on-surface-variant" data-catalog-repository>
+          {catalog.status.url}
+        </Body>
+        <Body size="small" component="p" className="text-on-surface-variant">
+          {CATALOG_SHAPE_WORDS[catalog.status.shape]}
+        </Body>
+        <Body size="medium" component="p" data-catalog-counts>
+          {countsLine(catalog)}
+        </Body>
+        <Body size="small" component="p" className="mt-auto border-t border-outline-variant pt-3 text-on-surface-variant">
+          Read <Instant at={catalog.status.readAt} about="Read" />
+        </Body>
+      </article>
+    </CutFrame>
+  );
+}
+
 /**
- * The catalogs the store reads for items, each with its trust label, its kind of repository and how many items it lists, a link to its
- * page, and the form that adds one. Updating or removing a catalog is for the command line.
+ * The catalogs the store reads for items, each a card (name, repository, trust label, what it holds) linking to its page, and the form
+ * that adds one. A card that arrives fades in and the cards after it close the gap; the first draw is still. Updating or removing a
+ * catalog is for the command line. Narrow, the cards stack in one column and the trust choice fills the row.
  */
 export function CatalogsPage() {
   const { data } = useSuspenseQuery(catalogsQuery);
@@ -59,24 +118,14 @@ export function CatalogsPage() {
           No catalogs.
         </Body>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {data.map((catalog) => (
-            <li key={catalog.metadata.name} data-catalog={catalog.metadata.name} className="flex flex-col gap-0.5">
-              <Body size="medium" component="div" className="flex flex-wrap items-center gap-2">
-                <TextLink to="/catalogs/$catalog" params={{ catalog: catalog.metadata.name }} className="font-mono">
-                  {catalog.metadata.name}
-                </TextLink>
-                <TrustTag trust={catalog.spec.trust} />
-                <Body size="small" component="span" className="text-on-surface-variant">
-                  {CATALOG_SHAPE_WORDS[catalog.status.shape]}, {catalog.status.items.length}{' '}
-                  {catalog.status.items.length === 1 ? 'item' : 'items'}, read <Instant at={catalog.status.readAt} about="Read" />
-                </Body>
-              </Body>
-              <Body size="small" component="p" className="font-mono break-all text-on-surface-variant">
-                {catalog.spec.source}
-              </Body>
-            </li>
-          ))}
+        <ul className="grid gap-5 @3xl/page:grid-cols-2 @5xl/page:grid-cols-3">
+          <MovingGroup>
+            {data.map((catalog) => (
+              <Moving as="li" moved="card" key={catalog.metadata.name} className="min-w-0">
+                <CatalogCard catalog={catalog} />
+              </Moving>
+            ))}
+          </MovingGroup>
         </ul>
       )}
       <AddCatalog />

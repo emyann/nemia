@@ -44,7 +44,7 @@ import { resentCardName } from './resend.ts';
 import type { CardLook } from './waits.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import type { Run } from '../record/record.ts';
-import { CardDoor } from '../cards/cards.store.ts';
+import { CardDoor, type CardEntry } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { CardName } from './inbox.model.ts';
@@ -432,10 +432,24 @@ const entriesRead = Effect.fnUntraced(function* (memo: CardReads | undefined, ve
   return cardsRead(memo, verify, yield* (yield* CardDoor).cards.entries());
 });
 
-/** The entries as a pass reads them: through the informer where there is one. */
+/**
+ * The entries as a start by hand or a request with no pass reads them: through the informer where there is one. A pass reads them once
+ * with `passCards`.
+ */
 const entriesNow = Effect.fnUntraced(function* () {
   return yield* entriesRead((yield* Informer)?.cards, yield* setting('verifyRest'));
 });
+
+/** The inbox's entries as a pass reads them: each card with its filing and, where a memo keeps it, its parse. */
+export type PassCards = readonly (CardEntry & ReadFile)[];
+
+/**
+ * The inbox folder's entries a tick pass reads once and hands to both `inboxNow` and `startQueued`, each with its parse as `memo` keeps it
+ * (`cardsRead`): the informer's where the process has one, else the working set's, so a pass over unchanged cards parses none.
+ * @param memo The card parses kept across passes.
+ * @param verify Whether a kept parse is parsed afresh too (`WF_VERIFY_REST`).
+ */
+export const passCards = (memo: CardReads, verify: boolean) => entriesRead(memo, verify);
 
 /**
  * `runs`, the runs a pass holds, and the run each card of `files` was started from that it does not hold — a card's run that finished
@@ -622,6 +636,7 @@ type StalledWait = { factory: string; card: string; waits: string[] };
  * its factory, its name and the triggers that clash; and each card whose wait only a person can release (`StalledWait`). It reads no run
  * record of its own: a card's runs are the pass's `runs`, so a pass costs what is in flight; no clash where no factory has a card
  * trigger, and no wait where no card names one.
+ * @param files The inbox folder's entries the pass read once (`passCards`).
  * @param held The runs the pass holds, which with the runs of the cards that left it say which cards were started and what each passed
  * its work on to.
  * @param released Whether a run has succeeded or been released, read once for the pass; none read, every run as not released, where not
@@ -630,13 +645,13 @@ type StalledWait = { factory: string; card: string; waits: string[] };
  * @param kept The runs of cards that finished and left the working set, by card, kept across passes.
  */
 export const inboxNow = Effect.fn('inboxNow')(function* (
+  files: PassCards,
   held: readonly Run[],
   released: RunReleased = NONE_RELEASED,
   phaseOf?: (run: string) => RunPhase | undefined,
   kept?: Map<string, Run>,
 ) {
   const door = yield* CardDoor;
-  const files = yield* entriesNow();
   const runs: readonly WaitedRuns[] = yield* withCardRuns(files, held, kept);
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());
@@ -668,20 +683,20 @@ export const inboxNow = Effect.fn('inboxNow')(function* (
  * repository, and the next card has its turn. Any other failure — git failing on the repository, say — is no verdict on the card: the next
  * pass tries it again, where it keeps its place, and a failure the same as the last pass's is said as `again`, and not written again. A
  * failure is said on one line, its lines joined by ` / `; a try that cannot be written is said all the same, and the next pass tries the
- * card again. The inbox, the tries and, with a card queued, the factories are read once. A try written for a card that is no longer
- * queued as it was is removed on the way, or on a later pass when it cannot be.
+ * card again. The inbox (`files`, read once by the pass), the tries and, with a card queued, the factories are read once. A try written
+ * for a card that is no longer queued as it was is removed on the way, or on a later pass when it cannot be.
  *
  * A card that waits on a card of its `after:` not released is not started (`queueOrder`), each run read through `released` — none released,
  * so none such started, where it is not given — and once the last lands, the next pass starts it from the base as it is then.
  */
 export const startQueued = Effect.fn('startQueued')(function* (
+  files: PassCards,
   repo: string,
   given?: readonly Run[],
   released: RunReleased = NONE_RELEASED,
   kept?: Map<string, Run>,
 ) {
   const door = yield* CardDoor;
-  const files = yield* entriesNow();
   const runs = given === undefined ? yield* (yield* RunDoor).runs.list() : yield* withCardRuns(files, given, kept);
   const tries = yield* door.tries.list();
   const factories = yield* readableFactories();

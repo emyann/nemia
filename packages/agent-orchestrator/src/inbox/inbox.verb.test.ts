@@ -15,12 +15,13 @@ import { CardDoor, cardDoorOver, type CardDoorShape } from '../cards/cards.store
 import { runDoorMemory } from '../runs/memory.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { inboxNow, releasedThrough, startQueued, waitingOf } from './inbox.verb.ts';
+import { inboxNow, passCards, releasedThrough, startQueued, waitingOf } from './inbox.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
 import type { ParentRun } from '../wait/wait.ts';
 import type { MissedStart } from './index.ts';
 import { CardName } from './inbox.model.ts';
+import { cardReadsMemo } from './card-reads.ts';
 import { Informer, informerMemo } from '../rest/informer.verb.ts';
 import { cardDoorMemory } from '../cards/memory.store.ts';
 import { aCard } from '../../test/card-walks.ts';
@@ -62,7 +63,7 @@ test('a stale try that cannot be removed is ignored, and logged first', async ()
   const logged: { level: string; message: unknown; cause: string }[] = [];
   const keeper = Logger.make(({ logLevel, message, cause }) => void logged.push({ level: logLevel, message, cause: Cause.pretty(cause) }));
   const started = await Effect.runPromise(
-    startQueued('/repo').pipe(
+    Effect.flatMap(passCards(cardReadsMemo(), false), (files) => startQueued(files, '/repo')).pipe(
       Effect.provide(Layer.mergeAll(stand().layer, stuckTries(), runDoorMemory(), Logger.layer([keeper]), configGiven(STORE, process.env))),
     ),
   );
@@ -84,7 +85,7 @@ test('a queued card that waits on a card whose run is not released is not starte
           CardName.read('b-3z4w'),
           aCard('Second', { workflow: 'dev', queued: '2026-09-16T09:00:00.000Z', after: 'a-1x2y' }),
         );
-        return yield* startQueued('/repo', [first], () => Effect.succeed(released));
+        return yield* startQueued(yield* passCards(cardReadsMemo(), false), '/repo', [first], () => Effect.succeed(released));
       }).pipe(Effect.provide(Layer.mergeAll(stand().layer, cardDoorMemory(), runDoorMemory(), configGiven(STORE, process.env)))),
     );
   assert.equal(await pass(false), undefined, 'the card waits: nothing is taken');
@@ -105,7 +106,12 @@ test("through the pass's landing read (`releasedThrough` over `Parents.read`), a
         const read = new Map<string, ParentRun>([
           ['a-run-k2q9', { standing: released ? { kind: 'released', by: 'succeeded' } : { kind: 'waiting', on: 'running' } }],
         ]);
-        return yield* startQueued('/repo', [first], releasedThrough(engineOf(engine().layer), { read }));
+        return yield* startQueued(
+          yield* passCards(cardReadsMemo(), false),
+          '/repo',
+          [first],
+          releasedThrough(engineOf(engine().layer), { read }),
+        );
       }).pipe(Effect.provide(Layer.mergeAll(stand().layer, cardDoorMemory(), runDoorMemory(), configGiven(STORE, process.env)))),
     );
   assert.equal(await pass(false), undefined, 'its run is not released its waiters: nothing is taken');
@@ -119,10 +125,11 @@ test("the pass's reads fill the informer's kept parses: a card is parsed once ac
       const door = yield* CardDoor;
       yield* door.cards.add(CardName.read('a-1x2y'), aCard('First', { workflow: 'dev' }));
       yield* door.cards.add(CardName.read('b-3z4w'), aCard('Second', { workflow: 'dev' }));
-      yield* inboxNow([]);
+      const files = yield* passCards(memo.cards, false);
+      yield* inboxNow(files, []);
       assert.equal(memo.cards.parsed, 2, 'the pass reads each card once');
-      yield* startQueued('/repo', []);
-      yield* inboxNow([]);
+      yield* startQueued(files, '/repo', []);
+      yield* inboxNow(yield* passCards(memo.cards, false), []);
       assert.equal(memo.cards.parsed, 2, 'no later read of the pass parses a card again');
     }).pipe(
       Effect.provideService(Informer, memo),
@@ -256,7 +263,7 @@ test('a card its run sent back is taken by the queue again: queued by hand, it i
         const runs = (yield* RunDoor).runs;
         yield* runs.create(first);
         if (sentBack) yield* runs.release(RunId.read(first.id));
-        return yield* startQueued('/repo', [first]);
+        return yield* startQueued(yield* passCards(cardReadsMemo(), false), '/repo', [first]);
       }).pipe(Effect.provide(Layer.mergeAll(stand().layer, cardDoorMemory(), runDoorMemory(), configGiven(STORE, process.env)))),
     );
   assert.equal(await pass(false), undefined, 'its run holds the claim: the card is started, and the queue leaves it');

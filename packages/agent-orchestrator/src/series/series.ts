@@ -69,7 +69,8 @@ const TIERS = ['minute', 'hour'] as const;
 export type Tier = (typeof TIERS)[number];
 
 const MINUTE = 60_000;
-const HOUR = 3_600_000;
+/** An hour, in ms. */
+export const HOUR = 3_600_000;
 const DAY = 86_400_000;
 
 /** The start of the span of `size` ms that `ms` falls in, as ISO. */

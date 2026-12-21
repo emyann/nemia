@@ -2,7 +2,8 @@
  * The add-ons this workspace ships, as a factory made from sdlc gets them: each passes `nemia template lint` alone and in sdlc, and both
  * attached by `nemia factory upgrade --add-on`, one after the other, give build and quick the security review before the review and the
  * approve-candidates step after it, each handed what it consumes and filled by its agent, with the landing after them and the factory's
- * own command in the approval's, the landing being the one a factory starts with. Detached, the tree is a plain factory's, file for file. What sdlc is by itself is `sdlc.test.ts`, and what
+ * own command in the approval's, the landing being the one a factory starts with. Detached, the tree is a plain factory's, file for
+ * file. What sdlc is by itself is `sdlc.test.ts`, and what
  * the approval does in a repository `approve.boundary.test.ts`.
  */
 import { test } from 'vitest';

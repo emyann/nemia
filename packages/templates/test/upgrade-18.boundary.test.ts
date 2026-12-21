@@ -22,7 +22,10 @@ const ROOT = path.join(TEMPLATES, '..', '..');
 /** `git <args>` in the repository's root: its output. */
 const git = (...args: string[]) => {
   const ran = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (ran.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${ran.stderr.trim()}; this test reads sdlc 17 from git's history, so it needs a clone with all of it (fetch-depth: 0)`);
+  if (ran.status !== 0)
+    throw new Error(
+      `git ${args.join(' ')} failed: ${ran.stderr.trim()}; this test reads sdlc 17 from git's history, so it needs a clone with all of it (fetch-depth: 0)`,
+    );
   return ran.stdout;
 };
 
@@ -97,10 +100,19 @@ test('the upgraded GitHub factory lands a run on a fake remote by its own land p
   const on = held('on');
   const w = world('held');
   const tip = w.runs['r-1']?.tip ?? '';
-  const run = served('r-1', { repo: w.repo, workspace: w.runs['r-1']?.run ?? null, startedAt: '2026-11-27T10:00:00Z', github: true, land: { turn: { status: 'True' }, ci: { status: 'True' } } });
+  const run = served('r-1', {
+    repo: w.repo,
+    workspace: w.runs['r-1']?.run ?? null,
+    startedAt: '2026-11-27T10:00:00Z',
+    github: true,
+    land: { turn: { status: 'True' }, ci: { status: 'True' } },
+  });
   const views = [
     { when: 'title,body', out: JSON.stringify({ title: 'Add the thing', body: 'With its reasons.' }) },
-    { when: 'statusCheckRollup', out: JSON.stringify({ statusCheckRollup: [{ name: 'gate', status: 'COMPLETED', conclusion: 'SUCCESS' }] }) },
+    {
+      when: 'statusCheckRollup',
+      out: JSON.stringify({ statusCheckRollup: [{ name: 'gate', status: 'COMPLETED', conclusion: 'SUCCESS' }] }),
+    },
     BASE_RULE,
     { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) },
   ];
@@ -111,7 +123,11 @@ test('the upgraded GitHub factory lands a run on a fake remote by its own land p
     [['landed', 'True']],
     JSON.stringify(r.written),
   );
-  assert.equal(r.calls.filter((call) => call.argv[0] === 'pr' && call.argv[1] === 'merge').length, 1, 'the pull request is merged on GitHub');
+  assert.equal(
+    r.calls.filter((call) => call.argv[0] === 'pr' && call.argv[1] === 'merge').length,
+    1,
+    'the pull request is merged on GitHub',
+  );
   assert.equal(resultOf('r-1'), 'wf/r-1/run');
 });
 

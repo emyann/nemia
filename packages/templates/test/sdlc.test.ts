@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import { factoryText } from 'agent-orchestrator/testing';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { FACTORY_ADD, inputGraphOf, loadWorkflows } from 'agent-orchestrator';
+import { inputGraphOf, loadWorkflows } from 'agent-orchestrator';
 import {
   pageSettings,
   parseAgent,
@@ -31,9 +31,9 @@ import {
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
-import { ADD_ONS, copyOf, filesUnder, handled, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
+import { ADD_ONS, copyOf, filesUnder, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
-/** The template, copied once, and applied on one store: on GitHub with every setting set, on GitHub with none, and in the checkout with none. */
+/** The template, copied once, and applied on one store: on GitHub with every setting set and with none, and in the checkout with none. */
 const COPY = copyOf(SDLC);
 const TREES = await rendered([
   {
@@ -187,7 +187,10 @@ test('applied with every setting set, each is written where the template says, a
   const build = checkOf(tree, 'build', 'implement');
   assert.ok(build.includes('{ echo round; }'), build);
   for (const workflow of ['build', 'quick'])
-    assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels "work=fix:fix"'), `${workflow}/implement labels by the rules set`);
+    assert.ok(
+      checkOf(tree, workflow, 'implement').includes('push --labels "work=fix:fix"'),
+      `${workflow}/implement labels by the rules set`,
+    );
   for (const [workflow, step] of WAYS) {
     const check = checkOf(tree, workflow, step);
     assert.ok(check.includes(LOCAL_OPENS), `${workflow}/${step} asks whether CI is declared:\n${check}`);
@@ -852,7 +855,7 @@ function unguarded(check: string) {
   ];
 }
 
-/** What of `check` runs in the tree `name`: in the checkout (`plain`), what is before the local check's branch on the add-on's file, which is never taken there. */
+/** What of `check` runs in the tree `name`: in the checkout (`plain`), what is before the local check's branch on the add-on's file. */
 const takenIn = (name: string, check: string) => (name === 'set' ? check : (check.split(LOCAL_OPENS.slice(0, 'if [ -f '.length))[0] ?? ''));
 
 test("REFUSED: a check that reads a script from the working folder where its frozen folder's variable is unset", () => {
@@ -1004,8 +1007,7 @@ const baseParagraph = (workflow: string) => {
 test("build's and quick's review weigh a moved base alike, by the reads that say whether it can change the verdict", () => {
   const build = baseParagraph('build');
   assert.equal(baseParagraph('quick'), build, "quick's paragraph on the base is build's");
-  for (const read of ['git diff -U0', 'git merge-tree --write-tree'])
-    assert.ok(build.includes(read), `the paragraph names ${read}`);
+  for (const read of ['git diff -U0', 'git merge-tree --write-tree']) assert.ok(build.includes(read), `the paragraph names ${read}`);
   for (const workflow of ['build', 'quick'])
     assert.ok(
       fs.readFileSync(path.join(ADD_ONS, 'github-landing', `${workflow}-review.md`), 'utf8').includes('mergeable'),

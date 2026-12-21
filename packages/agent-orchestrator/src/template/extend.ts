@@ -1,6 +1,7 @@
 /**
- * What an add-on adds to one step of the template (`extended`): its instructions, its closeout, its checks, its skills, its MCP servers, what it reads
- * and what it is denied. Each is an addition: a name the step has already is refused, and nothing of the step is changed or taken out.
+ * What an add-on adds to one step of the template (`extended`): its instructions, its closeout, its checks, its skills, its MCP
+ * servers, what it reads and what it is denied. Each is an addition: a name the step has already is refused, and nothing of the step is
+ * changed or taken out.
  * Pure, on the files' texts.
  */
 import { frontmatterValues, type FrontmatterValue } from '../frontmatter/frontmatter.ts';

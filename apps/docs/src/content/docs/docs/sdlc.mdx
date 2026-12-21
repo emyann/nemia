@@ -74,7 +74,7 @@ default. sdlc groups its settings under Checks, Landing, Labels, Review, and Mac
 
 | Setting        | What it sets                                                                                                           | Its default                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| localCheck     | the command that checks each round, and the merged code at landing, where no CI judges it                                   | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
+| localCheck     | the command that checks each round, and the merged code at landing, where no CI judges it                              | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
 | ciCheck        | with github-landing: the name of the CI status check a pull request waits on                                           | ci                                                                                       |
 | roundCheck     | with github-landing: the command implement's check runs after each round, before CI                                    | npm run --if-present check                                                               |
 | implementCheck | in both modes: your own command, which implement's check runs after sdlc's scripts, before the push or the local check | true (checks nothing)                                                                    |

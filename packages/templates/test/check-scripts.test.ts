@@ -174,15 +174,18 @@ function extensionsOf(name: string) {
     spec: { extend?: Record<string, { checks?: Array<{ name: string; run?: string }> }> };
   };
   return Object.entries(manifest.spec.extend ?? {}).flatMap(([at, { checks = [] }]) =>
-    checks.flatMap((c) => (c.run === undefined ? [] : [{ workflow: at.split('/')[0] ?? '', step: `${at.split('/')[1]}/${c.name}`, check: c.run }])),
+    checks.flatMap((c) =>
+      c.run === undefined ? [] : [{ workflow: at.split('/')[0] ?? '', step: `${at.split('/')[1]}/${c.name}`, check: c.run }],
+    ),
   );
 }
 
-/** A scratch copy of sdlc with the carried folder and the programs of github-landing laid over it, as a run with the add-on freezes them. */
+/** A scratch copy of sdlc with github-landing's carried folder and programs laid over it, as a run with the add-on freezes them. */
 function withGithubLanding() {
   const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
   fs.cpSync(SDLC, root, { recursive: true });
-  for (const folder of ['carried', 'programs']) fs.cpSync(path.join(ADD_ONS, 'github-landing', folder), path.join(root, folder), { recursive: true });
+  for (const folder of ['carried', 'programs'])
+    fs.cpSync(path.join(ADD_ONS, 'github-landing', folder), path.join(root, folder), { recursive: true });
   return root;
 }
 
@@ -194,7 +197,10 @@ test('REFUSED: a step whose check names a script the folder its variable names d
     `---\nkind: step\ncheck: node "\${WF_CARRIED_FILES:?run it in a run}/missing.ts" receipt\n---\n`,
   );
   fs.writeFileSync(path.join(dir, 'own.md'), '---\nkind: step\ncheck: node "$WF_WORKFLOW_FILES/landing.ts" receipt\n---\n');
-  assert.deepEqual(strays(root, extensionsOf('github-landing')), ['build/own: workflows/build/landing.ts', 'build/planted: carried/missing.ts']);
+  assert.deepEqual(strays(root, extensionsOf('github-landing')), [
+    'build/own: workflows/build/landing.ts',
+    'build/planted: carried/missing.ts',
+  ]);
 });
 
 test('REFUSED: a script of the carried folder that no check runs and no script a check runs imports', () => {
@@ -212,7 +218,7 @@ test("sdlc's checks, with github-landing's, run only scripts their folders hold,
   const extended = extensionsOf('github-landing');
   const checks = checksOf(root, extended);
   const named = (carried: boolean) => checks.some(({ scripts }) => scripts.some(({ folder }) => (folder === 'carried') === carried));
-  assert.ok(named(true) && named(false), "the checks name scripts of both frozen folders: a guard that reads none holds nothing");
+  assert.ok(named(true) && named(false), 'the checks name scripts of both frozen folders: a guard that reads none holds nothing');
   assert.ok(extended.length > 0, "github-landing's own checks are read");
   assert.deepEqual(strays(root, extended), []);
   const reach = reached(root, extended);
@@ -227,6 +233,12 @@ test('local-landing adds no script: its program runs the carried land.ts of sdlc
   fs.cpSync(SDLC, root, { recursive: true });
   fs.cpSync(path.join(ADD_ONS, 'local-landing', 'programs'), path.join(root, 'programs'), { recursive: true });
   assert.ok(!fs.existsSync(path.join(ADD_ONS, 'local-landing', 'carried')));
-  assert.ok(checksOf(root).some(({ workflow, step }) => workflow === 'programs' && step === 'land'), 'its program is read');
-  assert.deepEqual(strays(root).filter((stray) => stray.startsWith('programs/')), []);
+  assert.ok(
+    checksOf(root).some(({ workflow, step }) => workflow === 'programs' && step === 'land'),
+    'its program is read',
+  );
+  assert.deepEqual(
+    strays(root).filter((stray) => stray.startsWith('programs/')),
+    [],
+  );
 });

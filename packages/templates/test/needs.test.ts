@@ -106,8 +106,8 @@ test("build and quick declare a browser checked in the repository by the browser
 });
 
 /**
- * The exit of `check` run as the sweep runs a workflow's, told its factory (`WF_FACTORY`) and its frozen carried folder `carried`, on a PATH whose `nemia` answers a get of the
- * servers `added` and refuses any other, writing each call's words to `calls`.
+ * The exit of `check` run as the sweep runs a workflow's, told its factory (`WF_FACTORY`) and its frozen carried folder `carried`, on a
+ * PATH whose `nemia` answers a get of the servers `added` and refuses any other, writing each call's words to `calls`.
  */
 function checkedWith(check: string, added: readonly string[], calls: string, carried: string) {
   const bin = scratch('nemia-needs-bin-');
@@ -135,8 +135,16 @@ test('github-server is missing where github-landing is attached and the factory 
   for (const workflow of LANDING) {
     const check = needsOf(on.tree, workflow, on.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
     const calls = path.join(scratch('nemia-needs-calls-'), 'calls');
-    assert.notEqual(checkedWith(check, [], calls, path.join(on.tree, 'workflows', 'carried')), 0, `${workflow}: a factory that has not added github is told the need`);
-    assert.equal(checkedWith(check, ['github'], calls, path.join(on.tree, 'workflows', 'carried')), 0, `${workflow}: met once the factory has added it`);
+    assert.notEqual(
+      checkedWith(check, [], calls, path.join(on.tree, 'workflows', 'carried')),
+      0,
+      `${workflow}: a factory that has not added github is told the need`,
+    );
+    assert.equal(
+      checkedWith(check, ['github'], calls, path.join(on.tree, 'workflows', 'carried')),
+      0,
+      `${workflow}: met once the factory has added it`,
+    );
     assert.deepEqual(fs.readFileSync(calls, 'utf8').trim().split('\n'), Array(2).fill('get mcpservers/github -n acme -o name'));
     const none = path.join(scratch('nemia-needs-calls-'), 'calls');
     const unneeded = needsOf(off.tree, workflow, off.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';

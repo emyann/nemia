@@ -19,9 +19,6 @@ import { scratch } from 'test-kit/scratch';
 import { GITHUB_CARRIED, renderedSdlc } from './template.ts';
 import { bareOrigin, ghIn, passing } from './origin.ts';
 
-/** The template these scripts ship in. */
-const SDLC = path.join(import.meta.dirname, '..', 'sdlc');
-
 /** The carried folder, where the scripts the checks run are kept once. */
 const CARRIED = GITHUB_CARRIED;
 

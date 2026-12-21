@@ -335,8 +335,9 @@ type RenderAsked = {
 
 /**
  * The factory's add-ons once the upgrade is done and the template rendered with them: those asked, and those the version's declaration
- * picks (`declaredFor`) ahead of every other, as starting add-ons are, since they take over what the template itself held, where the upgrade is no switch, the render read again with them. A `--detach` of an add-on the declaration would
- * pick is taken as the word that it is not. Refused where an add-on a declaration picks does not assemble, naming the declaration.
+ * picks (`declaredFor`) ahead of every other, as starting add-ons are, since they take over what the template itself held, where the
+ * upgrade is no switch, the render read again with them. A `--detach` of an add-on the declaration would pick is taken as the word
+ * that it is not. Refused where an add-on a declaration picks does not assemble, naming the declaration.
  */
 const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
   const { factory, from, to, status, at, args, asks, verb, notDone } = asked;

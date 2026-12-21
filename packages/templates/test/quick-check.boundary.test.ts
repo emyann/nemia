@@ -215,7 +215,7 @@ const LOCAL_CHECK = chainOf(stepsOf(LOCAL, 'quick').find((step) => step.name ===
 /** sdlc rendered with a check of the factory's own, on GitHub and in the checkout. */
 const OWN_RENDERED = { github: TREES.github, local: TREES.local };
 
-/** Where a rendered check `check` branches on its way: what runs before, what github-landing adds after, and the local branch (`; else …`). */
+/** Where a rendered check `check` branches: what runs before, what github-landing adds after, and the local branch (`; else …`). */
 function waysOf(check: string) {
   const opens = /if \[ -f "\$WF_CARRIED_FILES\/pull-request\.ts" \] && /.exec(check);
   assert.ok(opens, `the check branches on whether github-landing is attached:\n${check}`);
@@ -582,7 +582,9 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const runsHere = new RegExp(
     `runs\\s+${ahead.map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``).join(',\\s+')},\\s+${OWN_SAID},?\\s+and\\s+the\\s+local\\s+check,\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
-  const ticked = [...clauses.slice(0, 3), 'pull-request.ts declares-ci', 'pull-request.ts push'].map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``);
+  const ticked = [...clauses.slice(0, 3), 'pull-request.ts declares-ci', 'pull-request.ts push'].map(
+    (clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``,
+  );
   const runs = new RegExp(
     `runs\\s+${ticked.slice(0, ahead.length).join(',\\s+')},\\s+${OWN_SAID},\\s+${ticked.slice(ahead.length, -1).join(',\\s+')}\\s+and\\s+${ticked.at(-1)},\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );

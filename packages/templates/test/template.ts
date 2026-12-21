@@ -165,7 +165,8 @@ export async function rendered(factories: readonly Applied[]) {
 
 /** The carried folder as a run of sdlc with github-landing freezes it: the template's scripts and the add-on's, side by side. */
 export const GITHUB_CARRIED = scratch('wf-github-carried-');
-for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'github-landing', 'carried')]) fs.cpSync(from, GITHUB_CARRIED, { recursive: true });
+for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'github-landing', 'carried')])
+  fs.cpSync(from, GITHUB_CARRIED, { recursive: true });
 
 /** The settings github-landing declares, which a factory can give only once the add-on is attached. */
 const GITHUB_LANDING_SETTINGS = [
@@ -199,7 +200,9 @@ export function onGithub(sets: readonly string[] = []) {
  * @param landing Which landing the factory has: local-landing, the start of a folder, or github-landing in its place.
  */
 export async function renderedSdlc(sets: readonly string[] = [], landing: 'local' | 'github' = 'local') {
-  const { sdlc } = await rendered([{ name: 'sdlc', template: copyOf(SDLC), ...(landing === 'github' ? onGithub(sets) : { sets: [...sets] }) }]);
+  const { sdlc } = await rendered([
+    { name: 'sdlc', template: copyOf(SDLC), ...(landing === 'github' ? onGithub(sets) : { sets: [...sets] }) },
+  ]);
   if (sdlc?.tree === undefined) throw new Error(`nemia up did not apply sdlc: ${JSON.stringify(sdlc?.conditions)}`);
   return { tree: sdlc.tree, store: sdlc.store } satisfies { tree: string; store: string };
 }

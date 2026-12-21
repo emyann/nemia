@@ -118,7 +118,16 @@ describe('an upgrade into a major attaches the add-ons the version declares, pic
       fs.renameSync(path.join(extra, 'steps/proof.md'), path.join(extra, 'steps/extra.md'));
       fs.renameSync(path.join(extra, 'agents/proof-agent'), path.join(extra, 'agents/extra-agent'));
       for (const file of ['nemia.yaml', 'agents/extra-agent/agent.yaml'])
-        fs.writeFileSync(path.join(extra, file), fs.readFileSync(path.join(extra, file), 'utf8').replaceAll('proof-agent', 'extra-agent').replace(/name: proof/, 'name: extra').replace('dev/proof', 'dev/extra').replace('node: proof', 'node: extra').replace(/  settings:\n.*\n/, ''));
+        fs.writeFileSync(
+          path.join(extra, file),
+          fs
+            .readFileSync(path.join(extra, file), 'utf8')
+            .replaceAll('proof-agent', 'extra-agent')
+            .replace(/name: proof/, 'name: extra')
+            .replace('dev/proof', 'dev/extra')
+            .replace('node: proof', 'node: extra')
+            .replace(/  settings:\n.*\n/, ''),
+        );
     }
     await filed('first', '--add-on', 'extra');
     await reconciled(readFactoryAt(ROOT, 'first') as never);

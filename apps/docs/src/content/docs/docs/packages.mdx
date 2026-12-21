@@ -90,15 +90,15 @@ review's instructions (`packages/templates/add-ons/security-review/review.md`).
 
 The manifest's spec has these keys, each optional except the version:
 
-| Key      | What it says                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| version  | the add-on's own version, three numbers                                                                                           |
-| needs    | the versions it works with: Nemia's (`nemia`), and the template it goes into, by name and a range of versions (`template`)        |
-| insert   | each step it inserts: the workflows it goes into, its name, and the step it goes `after` or `before`                              |
+| Key      | What it says                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| version  | the add-on's own version, three numbers                                                                                                        |
+| needs    | the versions it works with: Nemia's (`nemia`), and the template it goes into, by name and a range of versions (`template`)                     |
+| insert   | each step it inserts: the workflows it goes into, its name, and the step it goes `after` or `before`                                           |
 | extend   | what it adds to a step the template has, keyed by workflow and step: closeout fields, instructions, checks, skills, MCP servers, reads, denies |
-| hires    | the agent that does each step it inserts                                                                                          |
-| settings | the settings it declares, beside the template's                                                                                   |
-| blocks   | the workflows, agents, and skills it shares with other add-ons, by name                                                           |
+| hires    | the agent that does each step it inserts                                                                                                       |
+| settings | the settings it declares, beside the template's                                                                                                |
+| blocks   | the workflows, agents, and skills it shares with other add-ons, by name                                                                        |
 
 ### What an add-on may add, and what it may not change
 

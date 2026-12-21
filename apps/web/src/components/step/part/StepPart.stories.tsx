@@ -135,6 +135,8 @@ export const WaitingToStart: StoryObj<{ run: RunDetail }> = {
   play: async ({ canvasElement }) => {
     const card = await cardAtM(canvasElement, 'work', 'none');
     await expect(card.querySelector('[data-step-card]')?.textContent, 'nothing of it is at work').not.toContain('working');
+    await expect(card.querySelector('[data-meaning="alive"]'), 'its tag is at rest, never violet').toBeNull();
+    await expect(card.querySelector('[data-step-tag]')?.getAttribute('data-color')).toBe('neutral');
     for (const fact of ['queued', 'waits for memory', '2Gi', '1.5Gi', '2.5Gi']) await expect(card.textContent).toContain(fact);
   },
 };

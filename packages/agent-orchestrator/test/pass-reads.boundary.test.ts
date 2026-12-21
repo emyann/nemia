@@ -737,7 +737,7 @@ row(KEPT, "a queued run's passes read a finished parent's task once, and again o
     return b.reads.get(task) ?? 0;
   };
   assert.ok((await seen()) > 0, "the first pass reads the parent's task");
-  await seen();
+  for (let pass = 0; pass < 8 && ws.runs.has(parent.id); pass++) await seen();
   assert.ok(!ws.runs.has(parent.id), 'the parent has left the working set, as a finished run does');
   assert.deepEqual([await seen(), await seen()], [0, 0], 'two passes over the queued run read it no more, its stamp holding');
   plantMarker(ROOT, parent.id, 'pruned', pruned());

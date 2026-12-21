@@ -5,6 +5,7 @@
  * step asks for under either key (`modeOf`), an agent's own key renamed and its
  * words (`FORMER_OWN_KEYS`, `harnessPromptNamed`), and a step frozen on a run record under an old name (`asNamed`).
  */
+import type { FieldShape } from 'objects';
 import {
   LIST_KEYS,
   refuse,
@@ -719,8 +720,9 @@ export const harnessPromptLine = (file: string, word: string) =>
  * may still hold its harness prompt as `systemPrompt` (`FORMER_OWN_KEYS`), in a former word, and whose place may still be `workspace:
  * 'folder'` (`placeSpelled`).
  */
-export type FrozenStep = Omit<StepSpec, 'agent' | 'kind' | 'routes'> & {
+export type FrozenStep = Omit<StepSpec, 'agent' | 'kind' | 'routes' | 'output'> & {
   kind?: StepSpec['kind'];
+  output?: Omit<NonNullable<StepSpec['output']>, 'shapes'> & { shapes?: Readonly<Record<string, FieldShape | 'cards'>> };
   routes?: readonly string[] | Readonly<Record<string, string[]>>;
   when?: readonly string[];
   ends?: readonly string[];
@@ -736,7 +738,7 @@ export type FrozenStep = Omit<StepSpec, 'agent' | 'kind' | 'routes'> & {
  */
 function isNamed(step: FrozenStep): step is StepSpec {
   if (step.agent && Object.hasOwn(step.agent, 'systemPrompt')) return false;
-  if (step.card !== undefined) return false;
+  if (step.card !== undefined || Object.values(step.output?.shapes ?? {}).some((shape) => (shape as string) === 'cards')) return false;
   if (Object.hasOwn(step, 'workspace') || isFormerWorkspace((step.agent?.given as Record<string, unknown> | undefined)?.workspace))
     return false;
   return [...Object.keys(step), ...(step.agent?.keys ?? []), ...Object.keys(step.agent?.given ?? {})].every((key) => keyNamed(key) === key);
@@ -787,6 +789,20 @@ function cardAsNamed(step: FrozenStep) {
 }
 
 /**
+ * A step frozen with a field of the retired shape `cards` read with the shape that replaced it, `changes`: each item of such a list
+ * reads with the verb of its node (`cardAsNamed`). Removed with it.
+ */
+function shapesAsNamed<S extends FrozenStep>(step: S) {
+  const { output } = step;
+  const shapes = output?.shapes as Record<string, string> | undefined;
+  if (!output || !shapes) return step;
+  return {
+    ...step,
+    output: { ...output, shapes: Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, v === 'cards' ? 'changes' : v])) },
+  };
+}
+
+/**
  * A step read back off a record under the names its keys have now (`FORMER_KEYS`). A run frozen under a key's former name holds the step's
  * field under it, and the former name among its agent's `keys` and `given`: read so, the tick would hand the engine no `allowedTools` and
  * the step would run unfenced, with nothing said; and its agent's harness prompt as `systemPrompt`, in a former word (`FORMER_OWN_KEYS`):
@@ -799,7 +815,7 @@ function cardAsNamed(step: FrozenStep) {
  */
 export function asNamed(step: FrozenStep) {
   if (isNamed(step)) return step satisfies StepSpec;
-  const fields = cardAsNamed(renamedFields(step) as FrozenStep) as StepSpec;
+  const fields = shapesAsNamed(cardAsNamed(renamedFields(step) as FrozenStep)) as StepSpec;
   if (!step.agent) return fields satisfies StepSpec;
   const { keys, given } = step.agent;
   const agent = {

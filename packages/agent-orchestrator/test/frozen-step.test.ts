@@ -216,6 +216,23 @@ test('a node frozen with `card: create | patch | delete` over a list reads as an
   assert.deepEqual(asNamed(alone.success), node, 'and is the node that sends the card back, which names no verb');
 });
 
+test('a step frozen with a field of the retired shape `cards` still decodes, and reads as `changes`', () => {
+  const step = {
+    name: 'intent',
+    kind: 'step' as const,
+    after: [],
+    body: '',
+    output: {
+      file: 'intent.schema.json',
+      schema: { type: 'object', properties: { cards: { type: 'array' } }, required: ['cards'], additionalProperties: false },
+      shapes: { cards: 'cards' },
+    },
+  };
+  const held = decode(step);
+  assert.ok(Result.isSuccess(held), 'a record frozen with the shape `cards` decodes');
+  assert.deepEqual(asNamed(held.success).output?.shapes, { cards: 'changes' }, 'and the shape is the one that replaced it');
+});
+
 test('every former name of a key (`FORMER_KEYS`) is checked as the key it is now, on a step and in its agent, and read under the new', () => {
   for (const [former, now] of Object.entries(FORMER_KEYS)) {
     const step = {

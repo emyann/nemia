@@ -533,7 +533,7 @@ const GateBudgets = Schema.Struct({
  * The changes an applying node behind a gated step will carry out (`GateChanges`, gate-changes.ts): each item by its node, kind, action
  * and name, a title a person reads, and whether the approval declined it (false before the approval).
  */
-const GateChanges = Schema.Array(
+export const GateChanges = Schema.Array(
   Schema.Struct({
     node: Schema.String.annotate({ description: 'The applying node that carries the item out.' }),
     kind: Schema.Literals(CHANGE_KINDS).annotate({ description: 'What the item acts on.' }),

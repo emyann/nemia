@@ -308,3 +308,26 @@ test('the questions a step waiting on you asks are said after the collisions and
   assert.ok(from > lines.findIndex((line) => line.startsWith('  wf/r-1/plan  ahead')), lines.join('\n'));
   assert.ok(from < lines.findIndex((line) => line.startsWith('  1. approve:')), lines.join('\n'));
 });
+
+test('the changes behind the gate of a step waiting on you are said before the commands, with the line that declines one', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
+  const lines = decisionLines('r-1', {
+    ...d,
+    changes: [
+      {
+        step: 'next',
+        changes: [
+          { node: 'file-cards', kind: 'Card', action: 'create', name: 'tidy', title: 'Tidy the inbox', declined: false },
+          { node: 'file-cards', kind: 'Card', action: 'patch', name: 'move', title: 'Move the reads', declined: true },
+        ],
+      },
+    ],
+  });
+  const from = lines.findIndex((line) => line.startsWith('  next will carry out'));
+  assert.ok(lines[from]?.includes('--decline <node>/<name>'), lines.join('\n'));
+  assert.deepEqual(lines.slice(from + 1, from + 3), [
+    '    create  file-cards/tidy  Tidy the inbox',
+    '    patch  file-cards/move  Move the reads  (declined)',
+  ]);
+  assert.ok(from < lines.findIndex((line) => line.startsWith('  1. approve:')), lines.join('\n'));
+});

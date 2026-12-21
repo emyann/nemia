@@ -17,6 +17,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
+import { decisionOn } from './screens.ts';
 import { advanceRun, approveRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { FileDoor } from '../src/start/files.store.ts';
@@ -366,6 +367,21 @@ describe('a person declines changes at the gate before the node: it applies the 
     ]);
     assert.ok(cardNames(ROOT).includes(`${id}-act-a`) && cardNames(ROOT).includes(`${id}-act-c`));
     assert.ok(!cardNames(ROOT).includes(`${id}-act-b`));
+  });
+  s.test('nemia decide at the gate lists each change behind it, and after the approval marks the declined one', async () => {
+    const id = await gatedPlan();
+    const listed = async () => (await decisionOn(stage, id)).decision;
+    const before = await listed();
+    assert.ok('changes' in before);
+    assert.deepEqual(
+      before.changes?.[0]?.changes.map((c) => [c.node, c.name, c.declined]),
+      [
+        ['act', 'a', false],
+        ['act', 'b', false],
+        ['act', 'c', false],
+      ],
+    );
+    assert.equal(before.changes?.[0]?.step, 'plan');
   });
   s.test('none declined: every change is applied', async () => {
     const id = await gatedPlan();

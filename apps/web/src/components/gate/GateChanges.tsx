@@ -79,9 +79,9 @@ export function GateChangeRows({
                   {words}
                 </Checkbox>
               ) : (
-                <Body size="medium" component="div" className={yes ? '' : 'text-on-surface-variant line-through'}>
-                  {words}
-                  {!yes && <span className="ml-2 no-underline">declined</span>}
+                <Body size="medium" component="div" className={yes ? '' : 'text-on-surface-variant'}>
+                  <span className={yes ? '' : 'line-through'}>{words}</span>
+                  {!yes && <span className="ml-2">declined</span>}
                 </Body>
               )}
             </li>

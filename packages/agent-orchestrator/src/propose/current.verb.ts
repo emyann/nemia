@@ -222,14 +222,20 @@ const workflowNow = (place: ProposalPlace, factory: string, name: string) =>
     return there.kind === 'folder' ? { version: there.version, spec: yield* tried(() => workflowSpecAt(dir)) } : NONE;
   });
 
-/** The Agent `name` of the factory's tree, now: its spec with the result schema its `output:` names, read beside it, where it reads. */
+/**
+ * The Agent `name` of the factory's tree, now: its spec with the result schema its `output:` names, read beside it, where it reads; its
+ * version alone, with no spec, where its files are there but no longer read (`Invalid`) — a result schema whose shape a release of
+ * Nemia renamed — so a proposal that writes it whole, an upgrade's resolution among them, is judged by what it writes, never refused for
+ * what the tree held.
+ */
 const agentNow = (place: ProposalPlace, factory: string, name: string) =>
   Effect.gen(function* () {
     const dir = yield* treeDir(place.home, factory, 'agents');
     const door = (yield* AgentDoor).agents;
     const there = yield* door.there(AgentName.read(name), { dir });
     if (there.kind !== 'held') return NONE;
-    const a = yield* door.read(AgentName.read(name), { dir });
+    const a = yield* door.read(AgentName.read(name), { dir }).pipe(Effect.catchTag('Invalid', () => Effect.succeed(undefined)));
+    if (a === undefined) return { version: there.version } satisfies Current;
     const file = a.keys.output;
     const text = file === undefined ? undefined : a.read(file);
     const schema = file === undefined || text === undefined ? null : { file, text };

@@ -8,14 +8,13 @@
  * what the object was.
  */
 import { useState } from 'react';
-import type { FieldChange, Proposal, ProposalChange } from 'objects';
-import { fieldLines } from 'objects';
+import type { Proposal, ProposalChange } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, DiffCount, DiffLines, Reading, ReadingLines, WidensMark } from '@/components/look';
-import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
-import { markedRows } from '@/lib/diffRows';
+import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark } from '@/components/look';
+import { Body, Button, Label } from '@/components/ui/ds';
 import { staleAtDiffs } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';
+import { emptyWords, FieldDiff } from './FieldDiff';
 
 /**
  * The id of the diff of `change`, or of its field number `field` where one is given: where the page's contents list jumps to.
@@ -24,47 +23,6 @@ import type { ProposalFields } from '@/lib/useProposalFields';
  */
 export const diffId = (change: ProposalChange, field?: number) =>
   `diff-${change.resource}-${change.name}${field === undefined ? '' : `-${field}`}`;
-
-/** The words over a set: how many tools entered, how many left, how many stayed. */
-const setWords = (set: NonNullable<FieldChange['set']>) => `${set.entered.length} in, ${set.left.length} out, ${set.kept} kept`;
-
-/** One field's diff: its path with its counts as a fold, open at first; a list of tools as a set, its lines a press away. */
-function FieldDiff({ change, field, at }: { change: ProposalChange; field: FieldChange; at: number }) {
-  const [lines, setLines] = useState(false);
-  const set = field.set;
-  const counts = fieldLines(field);
-  return (
-    <section id={diffId(change, at)} data-diff-field={field.path} className="scroll-mt-4 border-t border-outline-variant">
-      <Disclosure defaultExpanded>
-        <DisclosureTrigger className="min-h-9 px-3" trailing={<DiffCount added={counts.added} removed={counts.removed} />}>
-          <Body size="small" component="span" className="font-mono break-all">
-            {field.path}
-          </Body>
-        </DisclosureTrigger>
-        <DisclosurePanel isUnstyled>
-          {set && (
-            <Body
-              size="small"
-              colorRole="on-surface-variant"
-              component="div"
-              className="flex items-center justify-between gap-2 border-t border-outline-variant px-3 py-1"
-            >
-              <span data-diff-set>{setWords(set)}</span>
-              <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
-                {lines ? 'Hide lines' : 'Show lines'}
-              </Button>
-            </Body>
-          )}
-          {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={markedRows(field.lines)} />}
-        </DisclosurePanel>
-      </Disclosure>
-    </section>
-  );
-}
-
-/** What the object's diff says where it has no field to draw. */
-const emptyWords = (verb: ProposalChange['verb']) =>
-  verb === 'create' ? 'It is new: every field is added.' : verb === 'delete' ? 'It is removed: every field goes.' : 'No field differs.';
 
 /**
  * One change of `proposal` as `entry` reads it (`useProposalFields`), in a frame of its own: its kind, name, field count and lines,
@@ -133,7 +91,7 @@ export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: P
             {emptyWords(change.verb)}
           </Body>
         )}
-        {open && entry.read === 'ready' && fields.map((field, at) => <FieldDiff key={field.path} change={change} field={field} at={at} />)}
+        {open && entry.read === 'ready' && fields.map((field, at) => <FieldDiff key={field.path} id={diffId(change, at)} field={field} />)}
       </CutFrame>
     </div>
   );

@@ -91,6 +91,38 @@ export const Replies: Story = {
   },
 };
 
+/** One row of a wide table: a file, what changed in it, the lines it moved and how it was checked. */
+const row = (path: string, what: string, lines: string, checked: string) => ({ path, what, lines, checked });
+
+/**
+ * A table too wide for a reading column: the sheet takes the table's width, up to the window, and a text part beside it keeps the
+ * reading column.
+ */
+export const Wide: Story = {
+  args: {
+    run: closeoutRun({
+      output: {
+        summary: 'Four files changed.',
+        files: [
+          row('apps/web/src/components/closeout/CloseoutReader.tsx', 'The sheet takes the width of the part it shows', '+18 −6', 'stories'),
+          row('apps/web/src/components/closeout/CloseoutReader.stories.tsx', 'A story of a wide table', '+31 −0', 'stories'),
+          row('apps/web/src/components/field/widgets/FieldWidgetView.tsx', 'Nothing drawn differently', '+0 −0', 'check'),
+          row('apps/web/test/candidates/run-closeoutreader--wide.png', 'The picture of the wide table', 'new', 'by eye'),
+        ],
+      },
+      schema: { summary: { type: 'string' }, files: { type: 'array', items: { type: 'object' } } },
+    }),
+  },
+  play: async () => {
+    const sheet = await opened();
+    const reading = sheet.getBoundingClientRect().width;
+    await userEvent.click(within(sheet).getByRole('tab', { name: /Files/ }));
+    await waitFor(() => expect(sheet.querySelector('[data-reader-wide]')).not.toBeNull());
+    await waitFor(() => expect(sheet.getBoundingClientRect().width).toBeGreaterThan(reading));
+    await expect(sheet.getBoundingClientRect().width).toBeLessThanOrEqual(innerWidth);
+  },
+};
+
 /** An intent's open questions, drawn read-only in the part of their own field: each option, the recommended one marked. */
 export const Questions: Story = {
   args: {

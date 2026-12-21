@@ -329,7 +329,7 @@ test('a definition item that widens access says what it widens and how to answer
             accepted: false,
             widenedBy: ['allow Bash(git diff *)'],
             message: null,
-            objects: [{ kind: 'Agent', name: 'implementer', verb: 'update' }],
+            objects: [{ kind: 'Agent', name: 'implementer', verb: 'update', access: null, fields: null }],
           },
         ],
       },

@@ -46,16 +46,28 @@ export type Problem = { file: string; line?: number; col?: number; message: stri
 export const sourceGiven = (given: string) =>
   templateNameRefusal(given) === null || catalogNamed(given) !== undefined ? given : path.resolve(given);
 
-/** A package named by its catalog, `<name>@<catalog>`: each a name of lowercase words joined by dashes, the catalog's with dots too. */
-const FROM_CATALOG = /^([a-z0-9][a-z0-9-]*)@([a-z0-9][a-z0-9._-]*)$/;
+/**
+ * A package named by its catalog, `<name>@<catalog>`, or a block, `<kind>/<name>@<catalog>`: each a name of lowercase words joined by
+ * dashes, the catalog's with dots too.
+ */
+const FROM_CATALOG = /^(?:(workflow|agent|skill)\/)?([a-z0-9][a-z0-9-]*)@([a-z0-9][a-z0-9._-]*)$/;
+
+/** The kinds of block a catalog lists beside its add-ons, as `--block` names them. */
+export type BlockKind = 'workflow' | 'agent' | 'skill';
 
 /**
- * The package's name and its catalog's where `given` names one by its catalog, `<name>@<catalog>`; undefined for any other source.
+ * The package's name and its catalog's where `given` names one by its catalog, `<name>@<catalog>`, with the block's kind where it names
+ * a block, `<kind>/<name>@<catalog>`; undefined for any other source.
  * @param given The source as typed.
  */
 export const catalogNamed = (given: string) => {
-  const [, name, catalog] = FROM_CATALOG.exec(given) ?? [];
-  return name === undefined || catalog === undefined ? undefined : { name, catalog };
+  const [, block, name, catalog] = FROM_CATALOG.exec(given) ?? [];
+  if (name === undefined || catalog === undefined) return undefined;
+  return { name, catalog, ...(block === undefined ? {} : { block: block as BlockKind }) } satisfies {
+    name: string;
+    catalog: string;
+    block?: BlockKind;
+  };
 };
 
 /**

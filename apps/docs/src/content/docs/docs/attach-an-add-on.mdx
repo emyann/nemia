@@ -147,6 +147,16 @@ beside its version and digest, in its file and in nemia.lock.yaml. The daemon ke
 reads the same files on every pass, with no network, even once the catalog is read again or removed. To move to what the repository
 holds now, read the catalog again (`nemia catalogs update alice`) and give the same `--add-on`.
 
+A workflow, an agent or a skill the catalog lists beside its add-ons is a block, and is taken alone with `--block`:
+
+```bash
+nemia factory upgrade myapp --block agent/writer@alice --dry-run
+```
+
+It is attached as an add-on of that one block, named by its kind and its name (`agent-writer`), and pinned the same way. A block an add-on
+lists too is kept once, and stays while either still has it: `--detach notes` leaves the writer you took alone, and
+`--detach agent-writer` leaves it while notes still lists it.
+
 ## Sources
 
 This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a package that extends a template_),

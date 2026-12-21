@@ -75,6 +75,9 @@ async function made(name: string) {
 
 const STEP = 'workflows/dev/audit.md';
 
+/** Where the agent `writer` is rendered in a factory's tree. */
+const WRITER = 'workflows/agents/writer.md';
+
 /** An add-on `audit`, in a folder of its own: a step before the team's ship, and a section at the end of its review. */
 function audit() {
   const dir = path.join(scratch('wf-add-ons-own-'), 'audit');
@@ -163,7 +166,7 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     fs.cpSync(audit(), path.join(shelf, 'kit/add-ons/audit'), { recursive: true });
     const commit = stand().world.commit(shelf, 'the audit add-on');
     await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
-    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: '1.0.0' }]);
+    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: `1.0.0 at ${commit.slice(0, 7)}` }]);
     const [pin] = templated('listed').template.addOns ?? [];
     assert.deepEqual([pin?.source, pin?.from], ['audit@shelf', { repository: shelf, path: 'kit/add-ons/audit', commit }]);
     await handled({ handler: () => catalogRemove('shelf') }, undefined, { place: stand().place, env: ENV });
@@ -173,6 +176,50 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     assert.match(inTree('listed', STEP) ?? '', /Audit the change/);
     const lock = parse(inTree('listed', 'nemia.lock.yaml') ?? '') as { addOns: unknown[] };
     assert.deepEqual(lock.addOns, [pin]);
+  });
+  test('a block taken alone is kept once beside an add-on that lists it, and stays when that add-on is detached', async () => {
+    await made('blocks');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    const writer = {
+      'agents/writer/agent.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'Agent',
+        metadata: { name: 'writer' },
+        spec: { role: 'Writer', description: 'Writes plainly.' },
+      }),
+      'agents/writer/instructions.md': 'You write plainly.\n',
+    };
+    for (const [file, text] of Object.entries(writer)) {
+      fs.mkdirSync(path.dirname(path.join(shelf, 'kit', file)), { recursive: true });
+      fs.writeFileSync(path.join(shelf, 'kit', file), text);
+    }
+    const notes = path.join(shelf, 'kit/add-ons/notes');
+    fs.mkdirSync(notes, { recursive: true });
+    fs.writeFileSync(
+      path.join(notes, 'nemia.yaml'),
+      stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'notes', description: 'Brings the writer.' },
+        spec: { version: '1.0.0', blocks: { agents: ['writer'] } },
+      }),
+    );
+    const commit = stand().world.commit(shelf, 'the writer and notes');
+    await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
+    const at = `0.0.0 at ${commit.slice(0, 7)}`;
+    assert.deepEqual((await filed('blocks', '--block', 'agent/writer@shelf')).addOns, [{ name: 'agent-writer', to: at }]);
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
+    const both = await filed('blocks', '--add-on', 'notes@shelf');
+    assert.deepEqual([both.addOns, both.merge.conflicts], [[{ name: 'notes', to: `1.0.0 at ${commit.slice(0, 7)}` }], []]);
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    await filed('blocks', '--detach', 'notes');
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/, 'the block taken alone stays');
+    await filed('blocks', '--detach', 'agent-writer');
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.equal(inTree('blocks', WRITER), undefined);
   });
   test('a name no catalog lists is refused, naming what the catalog lists', async () => {
     await made('unlisted');

@@ -10,14 +10,19 @@ import { assembledTree, checkedTree, openedTree, packageSkillNames, problemLine 
 import { isAddOn } from '../../template/index.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { addOnPlace, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
-import { sourceGiven } from '../../template/door/templates.ts';
+import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom } from '../factory.ts';
-import { catalogPackage, fetchedPackage } from './from-catalog.verb.ts';
+import { catalogPackage, fetchedBlock, fetchedPackage } from './from-catalog.verb.ts';
 
-/** The add-on at `source`, or in its repository at its commit where it was taken from a catalog (`from`), checked by itself. */
+/**
+ * The add-on at `source`, or in its repository at its commit where it was taken from a catalog (`from`), a block taken alone as the
+ * add-on of that one block (`fetchedBlock`), checked by itself.
+ */
 const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFrom | undefined) {
-  const place = from === undefined ? yield* addOnPlace(source) : yield* fetchedPackage(from);
+  const block = catalogNamed(source)?.block;
+  const place =
+    from === undefined ? yield* addOnPlace(source) : block === undefined ? yield* fetchedPackage(from) : yield* fetchedBlock(from, block);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   return { tree, checked: yield* tried(() => checkedTree(tree, packageSkillNames())) };
 });
@@ -80,7 +85,8 @@ type AddOnsAsked = { factory: string; attach: readonly string[]; detach: readonl
 /**
  * The add-ons of a factory holding `held` once `asked` is done: each attached pinned as it is now, in the place of the one of its name or
  * last, each detached gone. Refused: one that does not pass (`Invalid`), one whose files changed under the version the factory has
- * (`Conflict`), and a detach of one the factory does not have (`NotFound`, naming those it has).
+ * (`Conflict`), but one taken from a catalog, which its commit pins, and a detach of one the factory does not have (`NotFound`, naming
+ * those it has).
  * @param held The add-ons the factory has, in order.
  * @param asked What is asked of them, with the factory's name and the words its refusals carry.
  */
@@ -100,7 +106,7 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
   for (const given of asked.attach) {
     const one = yield* pinned(given, verb, notDone);
     const before = held.find((other) => other.name === one.name);
-    if (before?.version === one.version && before.digest !== one.digest)
+    if (one.from === undefined && before?.version === one.version && before.digest !== one.digest)
       return yield* Effect.fail(
         new Conflict({
           message: `${verb}: ${factory} has the add-on ${one.name} at ${one.version}, and ${one.source} holds other files under that version: give the add-on a new version. ${notDone}`,

@@ -40,7 +40,7 @@ import { conflictsNow } from '../factory/applied/applied.verb.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { passParents } from '../views/views.verb.ts';
+import { atRestSwept, passParents } from '../views/views.verb.ts';
 import { inboxNow, releasedThrough, startQueued, type RunReleased } from '../inbox/inbox.verb.ts';
 import { nextFire, startDue } from '../factory/schedule/schedule.verb.ts';
 import type { ScheduleStarted } from '../factory/schedule/schedule.ts';
@@ -362,11 +362,11 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));
   ws.stood = undefined;
-  const read = passRead(home, e, runs, config, standing, yield* passRevisions());
+  const read = passRead(home, e, runs, config, standing, yield* passRevisions(), ws.rest);
   const { counted, waiting } = yield* waitingJudged(e, ws, judging, read, ran.runs);
   kept(ws, judging);
   if (waiting.length > 0) yield* observed(e, ws, waiting, judging, verify);
-  const released = releasedThrough(e, passParents());
+  const released = releasedThrough(e, passParents(ws.rest, config.verifyRest));
   const assigneeBack = yield* withinEffect('act', assigneesEnded(e, home, ws));
   const inbox = yield* inboxOfStep(ws, released);
   yield* withinEffect('act', (yield* ProposalsAct)(stateReader(ws, home)));
@@ -383,6 +383,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   yield* Effect.annotateCurrentSpan({ runs: runs.length });
   const feedError = yield* feedErrorOf(home, ws, pause, { conflicts, missing, readiness, nemia, ungranted, ...inbox });
   yield* leaving(ws, feedError === undefined);
+  atRestSwept(ws.rest);
   return {
     ...(queue ? { queue } : {}),
     ...(scheduled ? { scheduled } : {}),

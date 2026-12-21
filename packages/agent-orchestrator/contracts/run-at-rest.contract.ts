@@ -8,7 +8,7 @@
  * row, moves its stamp, and the next pass reads it afresh.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunStatusWord } from 'objects';
+import type { RunEnding } from './run-ending.contract.ts';
 
 /** What a pass read of a run that decides whether the read is kept across passes. */
 export type RunRead = {
@@ -16,16 +16,19 @@ export type RunRead = {
   readonly known: boolean;
   /** Its steps did not read (an unfrozen folder, or the steps it froze), so its status was not read: the folder may come back. */
   readonly unread: boolean;
-  /** The run in one word, as the pass worked it out (`assess`), or off its record alone for a cancelled run; null where it was not read. */
-  readonly status: RunStatusWord | null;
+  /**
+   * How the run stands to its end (`runEndingOf`), off its status as the pass worked it out (`assess`) or off its record alone for a
+   * cancelled run; null where it was not read.
+   */
+  readonly ending: RunEnding | null;
   /** A task of it the read viewed is pending or running: its journal still moves, and its stamp does not with it. */
   readonly inFlight: boolean;
   /** Something of it the pass would file: a step ready, a node to send, a check, a try or a round due, or a step waiting on the pause. */
   readonly due: boolean;
 };
 
-/** Whether `status` is a run that has ended, broken or over (`runEnded`). */
-const ended = (status: RunStatusWord | null) => status === 'succeeded' || status === 'failed' || status === 'cancelled';
+/** Whether `ending` is a run that has ended, broken or over. */
+const ended = (ending: RunEnding | null) => ending === 'broken' || ending === 'over';
 
 const keptAtRestSpec = spec<(read: RunRead) => boolean>({
   ensures: {
@@ -38,8 +41,8 @@ const keptAtRestSpec = spec<(read: RunRead) => boolean>({
       condition: ({ input: [r], output }) => !r.unread || !output,
     },
     goingIsReadAgain: {
-      description: 'A run that has not ended — running, at a gate, waiting on a person — or whose status was not read is read again',
-      condition: ({ input: [r], output }) => ended(r.status) || !output,
+      description: 'A run that has not ended — running, at a gate, waiting on a person — or whose ending was not read is read again',
+      condition: ({ input: [r], output }) => ended(r.ending) || !output,
     },
     inFlightIsReadAgain: {
       description: 'A run with a task in flight is read again, since its journal moves while its stamp does not',
@@ -51,7 +54,7 @@ const keptAtRestSpec = spec<(read: RunRead) => boolean>({
     },
     endedAtRestIsKept: {
       description: 'A run the store has that has ended, its steps read, no task in flight and nothing due, is kept while its stamp holds',
-      condition: ({ input: [r], output }) => !(r.known && !r.unread && ended(r.status) && !r.inFlight && !r.due) || output,
+      condition: ({ input: [r], output }) => !(r.known && !r.unread && ended(r.ending) && !r.inFlight && !r.due) || output,
     },
   },
 });

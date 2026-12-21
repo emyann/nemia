@@ -416,7 +416,7 @@ export type RunReleased = (run: string) => Effect.Effect<boolean>;
  */
 export const releasedThrough = (e: Engine, parents: Parents) =>
   ((id: string) =>
-    keptParent(id, parents.read).pipe(
+    keptParent(id, parents).pipe(
       Effect.map((p) => p.standing.kind === 'released'),
       over(e),
       Effect.orElseSucceed(() => false),

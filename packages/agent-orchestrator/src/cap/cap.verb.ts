@@ -16,7 +16,8 @@ import { unloadedFolder } from '../steps/steps.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
 import type { Settings } from '../config/config.store.ts';
-import { parentsRead, passParents, type Parents } from '../views/views.verb.ts';
+import { parentsRead, passParents, somethingDue, type AtRest, type Parents } from '../views/views.verb.ts';
+import { keptAtRest, runEndingOf } from '../run-ending/run-ending.ts';
 import { type PassStanding } from '../standing/standing.verb.ts';
 import type { PassRevisions } from '../revisions/pin.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
@@ -42,7 +43,7 @@ const seenIn = (e: Engine, listed: ReadonlyMap<string, TaskView>) => ({
 
 /**
  * What a run asks of the cap (`slotNeed`), judged off `listed` and `seen`, as a pass judges it; the run's parents read through `seen`, and
- * answered from `parents` where it holds them.
+ * answered from `parents` where it holds them. And whether the judgement may be kept while the run's stamp holds (`keptAtRest`).
  */
 const needOf = Effect.fnUntraced(function* (
   seen: Engine,
@@ -54,8 +55,17 @@ const needOf = Effect.fnUntraced(function* (
   const { read } = yield* readRun(seen, run, { steps, views: new Map(listed) });
   const { phaseOf } = read;
   const a = assess(read);
-  const parent = yield* parentsRead(run, parents.read).pipe(over(seen));
-  return slotNeed(run, phaseOf, a, (id) => parent(id).standing.kind === 'released', steps);
+  const parent = yield* parentsRead(run, parents).pipe(over(seen));
+  const need = slotNeed(run, phaseOf, a, (id) => parent(id).standing.kind === 'released', steps);
+  const inFlight = runTasks(run).some((taskId) => {
+    const phase = phaseOf(taskId);
+    return phase === 'pending' || phase === 'running';
+  });
+  const atRest =
+    !need.inFlight &&
+    !need.wants &&
+    keptAtRest({ known: true, unread: false, ending: runEndingOf(a.status), inFlight, due: somethingDue(a) });
+  return { need, atRest };
 });
 
 /**
@@ -67,6 +77,42 @@ const leftOutRightly = (id: string, need: { inFlight: boolean; wants: boolean })
     throw new Error(
       `The ceilings left ${id} out as ended and at rest, and judged afresh it ${need.inFlight ? 'is in flight' : 'wants a run slot'} (WF_VERIFY_REST): the informer's judgement of it is stale, or \`slotSettled\` trusts a word it should not.`,
     );
+};
+
+/**
+ * What a run asks of the cap (`needOf`), counted in flight (`UNJUDGED`) where its steps do not read as an unfrozen folder or the steps it
+ * froze, or a task of it does not read; undefined for a record whose workflow does not read for any other reason, which files nothing.
+ */
+const needJudged = Effect.fnUntraced(function* (
+  seen: Engine,
+  listed: ReadonlyMap<string, TaskView>,
+  unreadable: ReadonlySet<string>,
+  run: Run,
+  parents: Parents,
+) {
+  const read = yield* Effect.result(stepsOf(run));
+  if (Result.isFailure(read)) return unloadedFolder(read.failure) !== undefined ? { need: UNJUDGED, atRest: false } : undefined;
+  const steps: StepSpec[] = read.success;
+  if (runTasks(run).some((taskId) => unreadable.has(taskId))) return { need: UNJUDGED, atRest: false };
+  const judged = yield* Effect.exit(needOf(seen, listed, run, steps, parents));
+  if (Exit.isSuccess(judged)) return judged.value;
+  if (unreadableJournal(Cause.squash(judged.cause)) === undefined) return yield* Effect.failCause(judged.cause);
+  return { need: UNJUDGED, atRest: false };
+});
+
+/** The entry the daemon kept of what a run asked of the cap, where the stamp its record was read at has not moved since. */
+const keptNeed = ({ rest }: Parents, run: Run) => {
+  const entry = rest?.needs.get(run.id);
+  const stamp = rest?.stamps.get(run.id);
+  return entry !== undefined && stamp !== undefined && entry.stamp === stamp ? entry : undefined;
+};
+
+/** Keeps what a run asked of the cap across passes where it was at rest, at the stamp its record was read at; forgets it where not. */
+const needKept = ({ rest }: Parents, run: Run, atRest: boolean) => {
+  const stamp = rest?.stamps.get(run.id);
+  if (rest === undefined) return;
+  if (atRest && stamp !== undefined) rest.needs.set(run.id, { stamp, asked: true });
+  else rest.needs.delete(run.id);
 };
 
 /**
@@ -94,25 +140,25 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
   const runs = given ?? (yield* storeRunsGiven());
   const cap = lastCeilings(home)?.runs ?? config.maxRuns;
   if (cap <= 0) return { cap: 0, inFlight: null, held: new Map() } satisfies Slots;
-  const read = yield* asked('list', e.list(runs.flatMap(runTasks)));
+  const verify = parents.rest !== undefined && parents.verify === true;
+  const judging = runs.filter((run) => verify || keptNeed(parents, run) === undefined);
+  const read = yield* asked('list', e.list(judging.flatMap(runTasks)));
   const listed = new Map(read.views.map((view) => [view.id, view]));
   const unreadable = new Set(read.unreadable.map((u) => u.taskId));
   const seen = seenIn(e, listed);
   const needs: Array<Pick<Run, 'id' | 'createdAt'> & { inFlight: boolean; wants: boolean }> = [];
   for (const run of runs) {
-    const read = yield* Effect.result(stepsOf(run));
-    if (Result.isFailure(read)) {
-      if (unloadedFolder(read.failure) !== undefined) needs.push({ id: run.id, createdAt: run.createdAt, ...UNJUDGED });
+    const kept = keptNeed(parents, run);
+    if (kept !== undefined) kept.asked = true;
+    if (kept !== undefined && !verify) {
+      needs.push({ id: run.id, createdAt: run.createdAt, inFlight: false, wants: false });
       continue;
     }
-    const steps: StepSpec[] = read.success;
-    let need: { inFlight: boolean; wants: boolean } = UNJUDGED;
-    if (!runTasks(run).some((taskId) => unreadable.has(taskId))) {
-      const judged = yield* Effect.exit(needOf(seen, listed, run, steps, parents));
-      if (Exit.isSuccess(judged)) need = judged.value;
-      else if (unreadableJournal(Cause.squash(judged.cause)) === undefined) return yield* Effect.failCause(judged.cause);
-    }
-    if (settled.has(run.id)) leftOutRightly(run.id, need);
+    const judged = yield* needJudged(seen, listed, unreadable, run, parents);
+    if (judged === undefined) continue;
+    const { need, atRest } = judged;
+    if (settled.has(run.id) || kept !== undefined) leftOutRightly(run.id, need);
+    needKept(parents, run, atRest);
     needs.push({ id: run.id, createdAt: run.createdAt, ...need });
   }
   return { cap, inFlight: admissionOrder(needs.filter((n) => n.inFlight)).map((n) => n.id), held: heldRuns(needs, cap) } satisfies Slots;
@@ -164,6 +210,7 @@ export type PassRead = {
  * @param config The daemon's settings, whose `WF_MAX_RUNS` is the cap before a pass wrote one.
  * @param standing Where the pass read its repositories stand, which the runs others wait on are read off.
  * @param revisions What resolving each run's kinds reads, made for the pass.
+ * @param rest What the daemon keeps across passes of the runs at rest; left out, nothing is kept past the pass.
  */
 export const passRead = (
   home: string,
@@ -172,8 +219,9 @@ export const passRead = (
   config: Settings,
   standing: PassStanding,
   revisions: PassRevisions,
+  rest?: AtRest,
 ) => {
-  const parents = passParents();
+  const parents = passParents(rest, rest !== undefined && config.verifyRest);
   type Held = Deferred.Deferred<Map<string, RunSlot>, Refusal>;
   let held: Held | undefined;
   const slots = Effect.suspend(() => {

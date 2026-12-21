@@ -6,6 +6,7 @@
  */
 import type { RunStatusWord } from 'objects';
 import type { RunEnding, RunEndingOf } from '../../contracts/run-ending.contract.ts';
+import type { KeptAtRest } from '../../contracts/run-at-rest.contract.ts';
 
 /** How each status of a run stands to its end. */
 const RUN_ENDING: Readonly<Record<RunStatusWord, RunEnding>> = {
@@ -35,3 +36,11 @@ export const runEnded = (status: RunStatusWord) => runEndingOf(status) !== 'goin
  * @param status The run in one word, as a pass worked it out from its steps.
  */
 export const runOver = (status: RunStatusWord) => runEndingOf(status) === 'over';
+
+/**
+ * Whether what a pass read of a run may be kept across passes while the run's stamp holds (`contracts/run-at-rest.contract.ts`): the
+ * store has the run, its steps read, it has ended, no task of it is in flight and nothing of it is due to be filed.
+ * @param read What the pass read of the run.
+ */
+export const keptAtRest: KeptAtRest = (read) =>
+  read.known && !read.unread && (read.ending === 'broken' || read.ending === 'over') && !read.inFlight && !read.due;

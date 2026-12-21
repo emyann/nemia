@@ -46,7 +46,7 @@ const someSucceeded = Effect.fnUntraced(function* (runs: readonly Run[]) {
   const e = yield* EngineService;
   const parents = passParents();
   for (const run of runs) {
-    const standing = yield* keptParent(run.id, parents.read).pipe(
+    const standing = yield* keptParent(run.id, parents).pipe(
       over(e),
       Effect.orElseSucceed(() => undefined),
     );

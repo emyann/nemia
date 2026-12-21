@@ -11,6 +11,7 @@ import type { Run } from '../record/record.ts';
 import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
 import type { Engine, TaskView } from '../runtime-client.ts';
 import type { Advanced } from './advance.verb.ts';
+import { freshAtRest, type AtRest } from '../views/views.verb.ts';
 import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
 
 /**
@@ -31,6 +32,8 @@ export type WorkingSet = {
   readonly runs: Map<string, Run>;
   /** The stamp each run's record was read at, by id: what closes its open flag only while it holds. */
   readonly stamps: Map<string, string>;
+  /** What the passes read of runs at rest, kept while each run's stamp holds (`AtRest`). */
+  readonly rest: AtRest;
   /** What the last reconcile judged of each open run, by id. */
   readonly advanced: Map<string, Advanced>;
   /** Each run its last reconcile could not judge, with why. */
@@ -63,10 +66,12 @@ export type WorkingSet = {
  * A working set that holds nothing, with the hubs the sweeps wake on where the daemon makes them.
  * @param hubs The hub of runs that reached finished, and the one a sweep tells a run was settled on; none where nothing sweeps.
  */
-export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settled?: PubSub.PubSub<string> } = {}) =>
-  ({
+export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settled?: PubSub.PubSub<string> } = {}) => {
+  const stamps = new Map<string, string>();
+  return {
     runs: new Map(),
-    stamps: new Map(),
+    stamps,
+    rest: freshAtRest(stamps),
     advanced: new Map(),
     unjudged: new Map(),
     reconciled: new Map(),
@@ -80,7 +85,8 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     stood: undefined,
     finished: hubs.finished,
     settled: hubs.settled,
-  }) satisfies WorkingSet as WorkingSet;
+  } satisfies WorkingSet as WorkingSet;
+};
 
 /**
  * A working set whose sweeps are still to come: it has the hub a run reaching finished is said on, which nothing answers here, so a
@@ -125,6 +131,8 @@ export const openRuns = (set: WorkingSet) => [...set.runs.values()].sort((a, b) 
 export const dropped = (set: WorkingSet, id: string, gone: boolean) => {
   set.runs.delete(id);
   set.stamps.delete(id);
+  set.rest.needs.delete(id);
+  set.rest.parents.delete(id);
   set.advanced.delete(id);
   set.unjudged.delete(id);
   set.reconciled.delete(id);

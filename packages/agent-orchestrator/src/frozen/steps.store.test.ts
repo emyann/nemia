@@ -8,6 +8,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { frozenDir } from '../record/places.store.ts';
 import { heldBytes } from './bounded.ts';
+import { processTexts } from '../shared-text/shared-text.ts';
 import { frozenStepsAt, frozenStepsMemo, STEPS_FILE, stepsFilesOf } from './steps.store.ts';
 
 const HEX = 'f'.repeat(64);
@@ -22,6 +23,36 @@ test('the steps under a digest are read once, handed back as the same array, and
   assert.equal(first.length, 1);
   fs.rmSync(path.join(dir, STEPS_FILE), { force: true });
   assert.equal(frozenStepsAt(home, HEX), first, 'the same array, with no second read');
+});
+
+test('the long agent texts of a frozen step go through the process table, one string for equal texts under different digests', () => {
+  const home = scratch('wf-steps-store-');
+  const body = 'frozen-steps-wiring-body '.repeat(80);
+  const factoryRules = 'frozen-steps-wiring-rules '.repeat(80);
+  const steps = [
+    {
+      name: 'plan',
+      kind: 'step' as const,
+      after: [],
+      body: 'Plan it.',
+      agent: { name: 'planner', keys: [], body, factoryRules, given: { harness: 'claude' } },
+    },
+  ];
+  const other = 'e'.repeat(64);
+  for (const hex of [HEX, other]) {
+    const dir = frozenDir(home, hex);
+    fs.mkdirSync(dir, { recursive: true });
+    const [file] = stepsFilesOf(steps);
+    fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
+  }
+  assert.equal(processTexts.holds(body), false);
+  frozenStepsAt(home, HEX);
+  assert.equal(processTexts.holds(body), true);
+  assert.equal(processTexts.holds(factoryRules), true);
+  assert.deepEqual(
+    frozenStepsAt(home, other).map((s) => s.agent?.body),
+    [body],
+  );
 });
 
 test('a steps file whose keys hold the wrong types is refused, as a record that held them was', () => {

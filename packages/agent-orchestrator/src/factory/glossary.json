@@ -231,6 +231,15 @@
       "type": "StartingAddOn"
     },
     {
+      "term": "Upgrade add-on",
+      "meaning": "an add-on a template version lists under `spec.upgrade.addOns`, that an upgrade onto it from an older major attaches to a factory that held the `whenSetting` values, so the settings that moved into the add-on keep their values. Read only where the upgrade crosses into the version's major and is no switch: `packages/agent-orchestrator/src/factory/upgrade/picked.ts`.",
+      "type": "UpgradeAddOn"
+    },
+    {
+      "term": "Removed setting",
+      "meaning": "a setting a template version lists under `spec.upgrade.removedSettings`, which an upgrade onto it says removed, apart from the held settings it drops because the version declares none of them."
+    },
+    {
       "term": "Block",
       "meaning": "one building piece a factory uses: a workflow, an agent, a skill or an MCP server. A template is mostly blocks, an add-on may bring whole ones, and an add-on lists under `spec.blocks` those it shares with other add-ons, kept once beside the add-ons' folder (`blocksListed`, `packages/agent-orchestrator/src/template/add-on.ts`): a factory has one copy of each, and detaching one add-on keeps a block another lists.",
       "see": {

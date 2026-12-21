@@ -146,7 +146,7 @@ const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRAD
     ...(from === undefined ? {} : { from }),
     to,
     merge: { base: merge.base, merged: merge.merged, conflicts: merge.conflicts },
-    next: { line: next.line, digest: next.digest, dropped: next.dropped },
+    next: { line: next.line, digest: next.digest, dropped: next.dropped, ...(next.removed === undefined ? {} : { removed: next.removed }) },
     ...(switched === undefined ? {} : { switched }),
     ...(addOns === undefined ? {} : { addOns }),
     ...(first === undefined ? {} : { first }),

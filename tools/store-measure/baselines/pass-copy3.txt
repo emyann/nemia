@@ -1,0 +1,58 @@
+# The tick pass on a fresh copy of the live store, after the seven cuts (a62e541cb)
+
+`warm.ts --from ~/.agent-workflows --engine ~/.agent-workflows/engine --idle 5 --probes 1 --lists 1`, taken 2026-12-21 at a62e541cb, at `--max-old-space-size=3500`
+(heap limit 3871 MB). 366 runs held (364 finished, 2 open); pass-copy1 held 356 (350 finished, 6 open). Copies only: the live daemon was not touched.
+
+**The bar is not met, and the daemon part did not run to its end.** Two runs on the copy gave the same figures (below, the first; the second
+within 3%). Both exit 1, so no `--json` was written (`warm.ts` writes it only where the measure did not refuse itself): there is no
+`pass-copy3.json` for the copy, and `--compare baselines/pass-copy1.json` could not run either, pass-copy1 having been committed as a .txt alone.
+The comparison is by hand, against pass-copy1.txt.
+
+| figure | pass-copy1 (b2134a313) | pass-copy3 (a62e541cb) |
+|---|---|---|
+| runs held (finished, open) | 356 (350, 6) | 366 (364, 2) |
+| pass p50, ms | 2506 | 1166 |
+| pass allocated p50, MB | 1500.7 | 672.0 (max 677.3) |
+| per run held, KB | about 4300 | 1836 |
+| resident peak, MB | 1436 | 1745 |
+| bar: at most 200 MB a pass at about 350 finished runs | missed | **missed**, 672 MB |
+
+The pass allocates 55% less than before, and about 3.4 times the bar.
+
+## The daemon part
+
+`daemon ended: crashed`. The copy's engine (`runs/program/`) holds the records of the live daemon's program workers (`ci-watch` and `land` of each
+factory), each naming a live pid. The copy's daemon, on its first pass, tries to stop them (`SIGTERM`); the fence refuses each signal ("a signal
+to a process this one did not start"), keeps the refusals, and the measure refuses itself at the end. Nothing was signalled: those workers were still
+alive after both runs. Leaving `runs/program` out of the engine copy (`AE_LEFT_OUT`) was tried and did not stop it (72 refusals the same), so
+the pids come from elsewhere in the copy too; that change was reverted. The cause is in the measure, not in the pass; a follow-up card
+(area=run-core, work=fix) is for: the copy's daemon must not hold the live store's pids. The resident and idle figures of the daemon part
+(1745 MB peak, 111% of a core idle) stand as read from a crashed child, not as bars.
+
+## The nine sites of pass-copy1 (MB a pass: over 5 passes, divided by 5)
+
+| pass-copy1 site | before | now | |
+|---|---|---|---|
+| record.store.ts:505 | 149 | none in the top ten | gone (records, `925f5f53e`) |
+| steps.store.ts:41 | 77 | steps.store.ts:42, 73.5 | **kept**: the frozen steps' memo (`frozenStepsMemo`) is opened again by each pass for a run that did not change; none of the seven parts cut it |
+| read.store.ts:850 textForVersion | 71 | none | gone (schemas/facts) |
+| read.store.ts:832 skillVersion | 70 | none | gone |
+| journal.ts:233 decodeEvents | 66 | 51.3 | **kept**, lower: it still decodes the journals of runs that are open and of the parents not held; the parents' memo (`a62e541cb`) cut part of it |
+| frontmatter.ts:139 readFrontmatter | 61 | frontmatterValues :215 9.8, parsed :54 8.7 | gone from the top ten as it was; the cards' parse (`8208fa997`) left these two |
+| task-events.store.ts:68 | 60 | 44.6 | **kept**, lower: `entriesAfter` reads a task's rows past what the process holds, for each task each pass; no part cut it |
+| shape.ts:56 sameSchema | 55 | none | gone (schemas) |
+| series.store.ts:125 linesIn | 47 | none in the top ten | gone (series, `78b4df267`) |
+
+The top ten by the nearest frame of ours now: (no frame of ours) 131, steps.store.ts:42 73.5, decodeEvents 51.3, task-events.store.ts:68 44.6,
+parseCloseout closeout.ts:132 21.5, sortedText run-status.ts:111 17.0, run-status.ts:116 13.1, heads standing.verb.ts:334 11.7,
+frontmatterValues 9.8, parsed 8.7. The three kept sites hold 170 MB of the 672; with the 131 of no frame of ours (the measure's own reads,
+`fence.ts:563`, and native frames), they leave the bar missed by what the other sites hold. The cards for the three are follow-ups, not this change's.
+
+## The growth check, at the seed's 2,000 finished runs
+
+`seed.ts --finished 2000 --open 10` (the approved size; the brief's 10,000 was not run), then `warm.ts` on it: 2,010 runs held (2,000 finished, 10 open),
+exit 0, the daemon part completed (`answered`). Pass allocated p50 18.4 MB (max 18.9), 9.1 KB per run held, pass p50 51.5 ms, resident peak 513 MB.
+Its report is `pass-copy3-seed2000.json`. The seed's runs are small (4 KB closeouts), so it measures the pass's growth with runs, not the live store's
+weight: 2,000 finished runs cost 18 MB a pass, under the bar, and the pass per run held is far below the copy's 1,836 KB. What the copy allocates comes of
+the size of its real runs (journals, frozen steps, closeouts), which the seed does not have; the growth with the count of runs is not shown to
+fall by this, and not measured at 10,000.

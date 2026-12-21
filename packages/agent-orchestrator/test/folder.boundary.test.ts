@@ -55,6 +55,8 @@ import {
   gitPlaceLayer,
 } from '../src/runner.ts';
 import * as verbs from '../src/runner.ts';
+import { passCards } from '../src/inbox/inbox.verb.ts';
+import { cardReadsMemo } from '../src/inbox/index.ts';
 import { stepTaskId, type StepRecord } from '../src/run.ts';
 import { builtinGitPlace, engine, START, type StartInput } from '../src/runner.ts';
 import { factsOf, handled } from './typed.ts';
@@ -146,6 +148,8 @@ const decisionAt = (e: Engine, id: string) => decisionOf(e, id, { place: builtin
 const forgetOffered = (id: string) => [
   { label: 'forget it', command: `nemia delete runs/${id}`, said: 'forgets the run with its folders and files', step: null },
 ];
+/** The queue's next card started, over the entries a pass reads once. */
+const startedOnce = () => Effect.flatMap(passCards(cardReadsMemo(), false), (files) => startQueued(files, NOT_A_REPO));
 /** An inbox verb run at this test's store root, as `nemia` gives it one: its answer, or its refusal thrown. */
 const atRoot = <A, E>(program: Effect.Effect<A, E, StoreRoot | StoreConfig>) => Effect.runSync(storeGiven(ROOT, ENV)(program));
 const addToInbox = (opts: Parameters<typeof verbs.addToInbox>[0]) => atRoot(verbs.addToInbox(opts));
@@ -483,7 +487,7 @@ test("a queued old card of a folder team, started by a tick: its retired repo: i
       return name;
     };
     const named = card('a-note-queued', `repo: ${NOT_A_REPO}\n`);
-    const started = (await runPlaced(startQueued(NOT_A_REPO)))!;
+    const started = (await runPlaced(startedOnce()))!;
     assert.ok('run' in started, JSON.stringify(started));
     const run = runRecord(ROOT, started.run);
     assert.deepEqual([run.place?.kind, run.from?.inbox, 'repo' in run], ['folder', named, false], 'the run looked at no repository');
@@ -494,7 +498,7 @@ test("a queued old card of a folder team, started by a tick: its retired repo: i
     );
 
     const plain = card('a-note-queued-plain', '');
-    const next = (await runPlaced(startQueued(NOT_A_REPO)))!;
+    const next = (await runPlaced(startedOnce()))!;
     assert.ok('run' in next, JSON.stringify(next));
     assert.equal(next.ignoredRepo, undefined, 'a card of the same folder team that names no repository has nothing to say');
     assert.equal(queueLine(next), `started ${plain} as ${next.run}`, 'so the line is not one every start carries');

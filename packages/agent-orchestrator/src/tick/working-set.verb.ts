@@ -8,6 +8,7 @@
  */
 import { Effect, PubSub } from 'effect';
 import type { Run } from '../record/record.ts';
+import { cardReadsMemo, type CardReads } from '../inbox/index.ts';
 import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
 import type { Engine, TaskView } from '../runtime-client.ts';
 import type { Advanced } from './advance.verb.ts';
@@ -47,6 +48,8 @@ export type WorkingSet = {
   readonly finishing: Set<string>;
   /** The cards whose run finished and left, by card name, each as its run's record read once by id. */
   readonly cardRuns: Map<string, Run>;
+  /** The inbox cards' parses kept across passes where the process gives no informer (an informer's own memo is used where there is one). */
+  readonly cards: CardReads;
   /** Where the engine's feed was last read to; undefined until it is first read. */
   cursor: number | undefined;
   /** What the place read last of each result branch. */
@@ -75,6 +78,7 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     gone: new Set(),
     finishing: new Set(),
     cardRuns: new Map(),
+    cards: cardReadsMemo(),
     cursor: undefined,
     standing: freshStandingMemo(),
     stood: undefined,

@@ -13,6 +13,7 @@ import type { StepView } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { Body, Label, Select, SelectItem, SideSheet, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 import { CutTag } from '@/components/look';
+import type { View } from '@/lib/viewParts';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
 import { Replies } from '../step/Outcome';
 import { Values } from '../run/Artifacts';
@@ -127,10 +128,11 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
 }
 
 /**
- * The widgets drawn as wide as what they hold, up to Tailwind's `6xl`: rows and columns, which a reading column would cut. Any other
+ * The widgets drawn as wide as what they hold, up to Tailwind's `6xl`: rows, columns and a change's diff, which a reading column
+ * would cut. Any other
  * part keeps a reading column (`lg`), and the sheet takes the width of the part it shows, never past the window.
  */
-const WIDE: ReadonlySet<string> = new Set(['table', 'record', 'json']);
+const WIDE: ReadonlySet<string> = new Set(['table', 'record', 'json', 'changes']);
 
 /** The one part drawn: a field by its widget, the replies, or the values. */
 function Part({
@@ -179,9 +181,12 @@ function Part({
         widget={field.widget}
         value={field.value}
         given={field.given}
-        schema={closeout?.schema[field.name] ?? null}
+        view={closeout?.view as View | undefined}
+        step={step.name}
         questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
         budgets={step.gate?.budgets ?? null}
+        changes={step.gate?.changes ?? null}
+        awaiting={step.gate?.awaiting ?? false}
       />
     </div>
   );

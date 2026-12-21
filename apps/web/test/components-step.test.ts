@@ -13,6 +13,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { defaultViewOf } from 'objects';
+import type { View } from '../src/lib/viewParts.ts';
 import { coded, type Word } from './run.fixture.ts';
 import './tsx.ts';
 import {
@@ -98,6 +100,18 @@ function gaveBy(run: RunDetail, name: string = run.steps[0].name) {
   return gave;
 }
 
+/** The view the api serves with `closeout`: the default view of its fields (objects' `defaultViewOf`). */
+const servedView = (closeout: NonNullable<RunDetail['steps'][number]['closeout']>) =>
+  defaultViewOf(
+    Object.keys(closeout.schema).map((name) => ({
+      name,
+      schema: closeout.schema[name],
+      shape: closeout.shapes?.[name] ?? null,
+      value: closeout.output[name],
+    })),
+    closeout.questions.map((q) => q.field),
+  ) as View;
+
 /** Each declared field of the step `name` of `run` drawn by its widget, in the schema's order, as the reader draws one part of them. */
 const fieldsOf = (run: RunDetail, name: string = run.steps[0].name) => {
   const closeout = run.steps.find((s) => s.name === name)?.closeout;
@@ -106,7 +120,7 @@ const fieldsOf = (run: RunDetail, name: string = run.steps[0].name) => {
       'div',
       null,
       ...gaveBy(run, name).fields.map((f) =>
-        createElement(FieldWidgetView, { key: f.name, ...f, schema: closeout?.schema[f.name] ?? null }),
+        createElement(FieldWidgetView, { key: f.name, ...f, view: closeout ? servedView(closeout) : undefined }),
       ),
     ),
   ) satisfies Promise<string>;

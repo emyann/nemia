@@ -7,7 +7,7 @@
  * and its length where its value is a list.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { FieldWidget } from './field-widget.contract.ts';
+import type { FieldWidget } from 'objects';
 
 /**
  * A declared field of a closeout, as the digest and the outline read it: its name, the widget that draws it, whether the closeout gave

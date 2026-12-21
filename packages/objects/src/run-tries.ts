@@ -9,7 +9,7 @@ import { describedOne } from './meta.ts';
 import { BODY_PAGE, SHORT_FIELD } from './reads.ts';
 import { STEP_CODES } from './run.ts';
 import { StepArtifact, StepAttempts, StepCheck } from './run-step.ts';
-import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, WAIT_ON } from './words.ts';
+import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, VIEW_PARTS, WAIT_ON } from './words.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -42,6 +42,23 @@ const Asked = Schema.Struct({
 
 /** A JSON object whose keys a step's workflow decides (a closeout's `output`, the schema it was read by). */
 const Fields = Schema.Record(Schema.String, Schema.Unknown);
+
+/**
+ * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
+ * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props filled and the keys of the nodes it holds. A field of
+ * the output is the node `field:<name>`.
+ */
+export const CloseoutView = Schema.Struct({
+  root: Schema.String.annotate({ description: 'The key of the node the view starts from.' }),
+  elements: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      type: Schema.Literals(VIEW_PARTS).annotate({ description: 'The part that draws the node.' }),
+      props: Fields.annotate({ description: 'What the part is handed, as its part takes it.' }),
+      children: Strings.annotate({ description: 'The keys of the nodes it holds, in order.' }),
+    }),
+  ).annotate({ description: 'The nodes, by key; a field of the output is the node `field:<name>`.' }),
+});
 
 /**
  * What a try signed off with, as the page reads it (`StepCloseout`, tries.verb.ts): its outcome, summary, body and needs, the files and
@@ -99,6 +116,13 @@ export const StepCloseout = Schema.Struct({
   }),
   questions: List(Asked).annotate({ description: 'Its questions, by the output field they were asked under, each with its options.' }),
   raw: describedOne(Schema.Unknown, 'The closeout as it came, on a read that names every field (?fields=*); null otherwise.'),
+  /** What a surface draws of the closeout (`CloseoutView`), on a read that names every field; absent from any other. */
+  view: Schema.optionalKey(
+    CloseoutView.annotate({
+      description:
+        'What a surface draws of the closeout: each given field as a part of the catalog with its props, on a read that names every field (?fields=*); absent otherwise.',
+    }),
+  ),
   /**
    * The names of the fields of `output` a narrowed read left out (`closeoutNarrowed`, asked with `?fields=`), each to be asked for by
    * name; absent from a whole read.
@@ -167,7 +191,7 @@ export const closeoutNarrowed = (
   const from = Math.max(0, body.from);
   const to = from + Math.min(Math.max(1, body.limit), BODY_PAGE.most);
   const whole = closeout.body;
-  const { bodyNext: _bodyNext, ...rest } = closeout;
+  const { bodyNext: _bodyNext, view, ...rest } = closeout;
   return {
     ...rest,
     body: whole === null ? null : whole.slice(from, to),
@@ -176,6 +200,7 @@ export const closeoutNarrowed = (
     schema: kept(closeout.schema),
     ...(closeout.shapes === undefined ? {} : { shapes: kept(closeout.shapes) }),
     raw: fields?.includes('*') === true ? rawPaged(closeout.raw, from, to) : null,
+    ...(fields?.includes('*') === true && view !== undefined ? { view } : {}),
     outputLeftOut: Object.keys(closeout.output).filter((name) => !keeps(name)),
   };
 };

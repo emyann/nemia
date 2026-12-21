@@ -20,6 +20,10 @@
           "card": "decision 7: two verbs answer a waiting step, approve and retry",
           "kept": [
             {
+              "path": "packages/agent-orchestrator/src/gate/gate.verb.ts",
+              "why": "names `--accept`, which answers a change that widens access at a gate beside `--decline`: not the former verb"
+            },
+            {
               "path": "packages/agent-orchestrator/src/admission/admission.ts",
               "why": "names the former verb in its doc of what `RENAMED` takes"
             },
@@ -1499,13 +1503,13 @@
     },
     {
       "term": "Change",
-      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"changes\"`): the kind of thing it acts on, its action (`create`, `patch` or `delete`), a name, the `resourceVersion` the step read, a body, label edits and the names of files of the run's own card it is to carry, which a card node's `forEach:` carries out unless a person declined it at the gate (`ChangeItem`, `packages/agent-orchestrator/src/changes/changes.ts`).",
+      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"changes\"`): the kind of thing it acts on, its action (`create`, `patch` or `delete`), a name, the `resourceVersion` the step read, a body, label edits and the names of files of the run's own card it is to carry, which a card node's `forEach:` carries out unless a person declined it at the gate (a card's `ChangeItem`; a definition change is a `ProposalItem`, in kind `Proposal`, `packages/agent-orchestrator/src/changes/changes.ts`).",
       "type": "ChangeItem",
       "retired": [{ "spelling": "CardItem", "card": "gates: A gate takes a yes or no on each card a step proposes" }]
     },
     {
       "term": "Card node",
-      "meaning": "a node of a workflow (`kind: card`) that acts on cards and runs no agent, check, gate or workspace: with a `forEach: <step>.<field>` list of changes it carries out each item by its own action, filing each card under a name the run, the node and the item give it, writing each card at the version the step read, or removing each card not started, skipping with a line a card gone, started, written since or the run's own, and recording each item a person declined at the gate as `declined`; with no list it edits the run's own card's labels as its `relabel:` lists and releases the card's claim, so the card reads not started, and the run stays in the card's history; the label edits are kubectl's: `key=value` sets a key, `key-` removes it (`ChangeAction`, `packages/objects/src/words.ts`; `cardActOf`, `packages/agent-orchestrator/src/card-node/card-act.ts`).",
+      "meaning": "a node of a workflow (`kind: card`) that acts on cards and runs no agent, check, gate or workspace: with a `forEach: <step>.<field>` list of changes it carries out each item by its own action, filing each card under a name the run, the node and the item give it, writing each card at the version the step read, or removing each card not started, skipping with a line a card gone, started, written since or the run's own, and recording each item a person declined at the gate as `declined`; a definition item (a `Proposal`) it carries out through the proposal machinery, a yes at the gate being the proposal's approval, and records in `sent.proposals`; with no list it edits the run's own card's labels as its `relabel:` lists and releases the card's claim, so the card reads not started, and the run stays in the card's history; the label edits are kubectl's: `key=value` sets a key, `key-` removes it (`ChangeAction`, `packages/objects/src/words.ts`; `cardActOf`, `packages/agent-orchestrator/src/card-node/card-act.ts`).",
       "type": "ChangeAction",
       "retired": [
         {
@@ -1684,7 +1688,7 @@
     },
     {
       "term": "system:instructions-review",
-      "meaning": "the ClusterRole Nemia serves that grants what `view` does and the filing of a proposal, and the RoleBinding of that name it gives every factory, to the Agent `themis` in that factory alone, so the builtin review reads what its steps are told and proposes corrections, which a person approves (`builtinRoleBindings`, `packages/agent-orchestrator/src/role/builtin.ts`)."
+      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `themis` in that factory alone, so the builtin review reads what its steps are told and lists corrections, which a person answers at its gate (`builtinRoleBindings`, `packages/agent-orchestrator/src/role/builtin.ts`)."
     },
     {
       "term": "lead",

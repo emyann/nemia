@@ -1,7 +1,7 @@
 /**
  * The changes a gate lists (`gate-changes.ts`), read off a workflow of intake's shape: a list signed off before a gated condition, the
  * card node that applies it on the routes after the gate. The wiring that the gate finds the node behind a condition's routes, and the
- * gates that list nothing; which declines are taken is `contracts/change-choice.contract.ts`'s.
+ * gates that list nothing; which answers are taken is `contracts/change-choice.contract.ts`'s.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import type { Closeout } from '../closeout/closeout.ts';
 import type { Run } from '../record/record.ts';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
 import { run } from '../../test/assessed.ts';
-import { gateChanges, gatesChanges, declinesFor } from './gate-changes.ts';
+import { answersFor, gateChanges, gatesChanges } from './gate-changes.ts';
 
 const SCHEMA = () =>
   JSON.stringify({
@@ -64,8 +64,8 @@ describe('a gate lists the items of the applying nodes behind it, each a yes unl
         ['b', true],
       ],
     );
-    assert.deepEqual(declinesFor(at(approvals), 'file-cards', STEPS), ['b']);
-    assert.deepEqual(declinesFor(at(), 'file-cards', STEPS), []);
+    assert.deepEqual(answersFor(at(approvals), 'file-cards', STEPS), { accepted: [], declined: ['b'] });
+    assert.deepEqual(answersFor(at(), 'file-cards', STEPS), { accepted: [], declined: [] });
   });
   test('a gate with no applying node behind it, a step with no gate and a list not signed off list none', () => {
     assert.equal(gateChanges(at(), intent, STEPS, closeoutOf([change('a')])), undefined);

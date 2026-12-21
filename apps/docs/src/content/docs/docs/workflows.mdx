@@ -15,8 +15,8 @@ condition in the workflow.
 **Its entry point** is the folder itself. A repository keeps its workflows checked in, one folder each inside a `workflows` folder at
 its root, the same way it keeps its CI. Your own workflows live under `~/.agent-workflows/workflows/` (`WF_ROOT`). Nemia ships
 two workflows of its own. **stats-review** reads how a factory's work went and proposes corrections as cards. **instructions-review** reads what
-every step is told, finds what contradicts or is no longer true, and files each correction as a [proposal](/docs/proposals/) for you to
-approve: run it after an upgrade, or after you edit an agent, a step or the rules. Every new factory lists both
+every step is told, finds what contradicts or is no longer true, and lists each correction at its gate: a yes applies it as a [proposal](/docs/proposals/),
+approved by your answer, and a correction that widens access needs your own yes: run it after an upgrade, or after you edit an agent, a step or the rules. Every new factory lists both
 from the start; take one off the factory's `workflows` list (`nemia edit factories/<factory>`) and a start of it is refused, as for any workflow a
 factory doesn't list. A start looks for a name in the factory's own workflows first, then its repository's, then yours, and last among Nemia's, so
 a workflow of your own named `stats-review` wins. Every other workflow belongs to the factory, written by the people who run it.

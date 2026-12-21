@@ -3,6 +3,7 @@ export {
   ApprovedByOf,
   DeclinedBy,
   PROPOSAL_TITLE_MOST,
+  proposalTitleRefusal,
   Proposal,
   ProposalChange,
   ProposalCreate,

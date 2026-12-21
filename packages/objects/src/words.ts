@@ -278,7 +278,7 @@ export const CHANGE_ACTIONS = ['create', 'patch', 'delete'] as const;
 export type ChangeAction = (typeof CHANGE_ACTIONS)[number];
 
 /** What one item of a step's changes acts on (`kind`), as Kubernetes' resource model names it: a card today. */
-export const CHANGE_KINDS = ['Card'] as const;
+export const CHANGE_KINDS = ['Card', 'Proposal'] as const;
 
 /** One of `CHANGE_KINDS`. */
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
@@ -290,6 +290,16 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
  * step read it) or `declined` (the person said no to it at the gate before the node).
  */
 export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written', 'declined'] as const;
+
+/**
+ * What a card node did to one definition item (a `Proposal`) of its list, as its record says it: the proposal it filed and the person's
+ * yes approved (`approved`), one filed and left waiting for a person (`waiting`), one the person declined (`declined`), one an object
+ * moved under (`stale`), one the machinery refused (`refused`), or an item no one answered (`unanswered`).
+ */
+export const PROPOSAL_ACTS = ['approved', 'waiting', 'declined', 'stale', 'refused', 'unanswered'] as const;
+
+/** One of `PROPOSAL_ACTS`. */
+export type ProposalAct = (typeof PROPOSAL_ACTS)[number];
 
 /** One of `CARD_ACTS`. */
 export type CardAct = (typeof CARD_ACTS)[number];

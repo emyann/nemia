@@ -38,6 +38,7 @@ import {
   PLACE_KINDS,
   RAISE_BY,
   CARD_ACTS,
+  PROPOSAL_ACTS,
   RETRY_MODES,
   REVISION_KINDS,
   RUN_OUTCOMES,
@@ -337,6 +338,20 @@ export const RunStepStatus = Schema.Struct({
             }),
           }),
         ).annotate({ description: 'What the card node did to each card of its list, in the list order.' }),
+        proposals: Schema.optionalKey(
+          List(
+            Schema.Struct({
+              item: Schema.String.annotate({ description: "The definition item's name in its list." }),
+              proposal: Schema.NullOr(Schema.String).annotate({ description: 'The proposal filed for it; null where none was.' }),
+              act: Schema.Literals(PROPOSAL_ACTS).annotate({
+                description: 'What the card node did to the item: approved, waiting, declined, stale, refused or unanswered.',
+              }),
+              message: NullString.annotate({ description: "The machinery's words where it refused the item; null otherwise." }),
+            }),
+          ).annotate({
+            description: 'What the card node did to each definition item of its list, in the list order; absent where it has none.',
+          }),
+        ),
         at: Schema.String.annotate({ description: 'When the card node finished its list, ISO.' }),
       }),
     ]).annotate({

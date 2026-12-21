@@ -1,20 +1,49 @@
 /**
  * The changes a gate lists (`GateChange`): the items of each applying node behind a gated step whose list its producer has signed off,
- * each a yes unless the step's approval declined it (`declined`, the approval of the try the step is on). Read by the Run object's gate
- * (`gateOf`, tries.verb.ts) and by `nemia decide`, and by `nemia approve` to refuse a decline that names none; the applying node reads
- * its own declines from the same approvals (`declinesFor`). Pure.
+ * each a yes unless the step's approval declined it (`declined`, the approval of the try the step is on) or it is a definition item
+ * that widens access, which stands unanswered until accepted (`accepted`). Read by the Run object's gate (`gateOf`, tries.verb.ts)
+ * and by `nemia decide`, and by `nemia approve` to refuse answers that name none or leave a widening item open; the applying node reads
+ * its own answers from the same approvals (`answersFor`). What a definition item widens is judged by the machinery beforehand
+ * (`judged.verb.ts`) and handed in as a lookup. Pure.
  */
-import type { ChangeAction, ChangeKind } from 'objects';
+import type { ChangeAction, ChangeKind, ChangeVerb, ProposableKind } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
-import { changesOf } from '../changes/index.ts';
+import { changesOf, type ChangeEntry, type ProposalItem } from '../changes/index.ts';
 
-/** One change listed at a gate: its node, what it acts on and does, its name, a line a person reads, and whether it was declined. */
-export type GateChange = { node: string; kind: ChangeKind; action: ChangeAction; name: string; title: string; declined: boolean };
+/**
+ * One change listed at a gate: its node, what it acts on and does, its name, a line a person reads, whether it was declined or accepted,
+ * and of a definition item the lines it widens access by (null where it was not judged), why it cannot apply (null where it can) and the
+ * definitions it changes.
+ */
+export type GateChange = {
+  node: string;
+  kind: ChangeKind;
+  action: ChangeAction;
+  name: string;
+  title: string;
+  declined: boolean;
+  accepted: boolean;
+  widenedBy: string[] | null;
+  message: string | null;
+  objects: { kind: ProposableKind; name: string; verb: ChangeVerb }[];
+};
+
+/** What the machinery judged of a definition item, by its node and name: the lines it widens access by, and why it cannot apply. */
+export type Judged = (node: string, name: string) => { widenedBy: string[]; message: string | null } | undefined;
+
+/** No definition item judged. */
+export const NOT_JUDGED: Judged = () => undefined;
+
+/**
+ * Whether a listed change widens access: a definition item judged to.
+ * @param c The change as listed, by what it widens access by.
+ */
+export const widensOf = (c: Pick<GateChange, 'widenedBy'>) => (c.widenedBy?.length ?? 0) > 0;
 
 /** The first line of `body`, cut to a screenful, or `name` where the body says none. */
 const titleOf = (body: string | null, name: string) => {
@@ -29,37 +58,86 @@ const applyingBehind = (steps: readonly StepSpec[], gate: string) => {
   return steps.filter((s) => s.kind === 'card' && s.forEach !== undefined && later.has(s.name));
 };
 
+/** The items of the list an applying node reads and the step that signed it off: none where it has no closeout or no list reads. */
+const listOf = (node: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: string) => Closeout | { error: string } | undefined) => {
+  const [thing = '', field = ''] = (node.forEach ?? '').split('.');
+  const producer = producerOf(steps, thing)?.name ?? thing;
+  const said = closeoutOf(producer);
+  const items = !said || 'error' in said ? [] : changesOf(said.output?.[field], node.formerAction);
+  return { producer, items: Array.isArray(items) ? items : [] };
+};
+
+/** One item as the gate lists it: its answers so far, and what the machinery judged of a definition item (`seen`). */
+const changeOf = (node: string, item: ChangeEntry, answered: { declined: boolean; accepted: boolean }, seen: ReturnType<Judged>) =>
+  ({
+    node,
+    kind: item.kind,
+    action: item.action,
+    name: item.name,
+    title: item.kind === 'Proposal' ? item.title : titleOf(item.body, item.name),
+    ...answered,
+    widenedBy: item.kind === 'Proposal' && seen !== undefined ? seen.widenedBy : null,
+    message: item.kind === 'Proposal' ? (seen?.message ?? null) : null,
+    objects: item.kind === 'Proposal' ? item.objects.map(objectLine) : [],
+  }) satisfies GateChange;
+
+const objectLine = (o: ProposalItem['objects'][number]) => ({
+  kind: o.kind,
+  name: o.metadata.name,
+  verb: o.verb ?? (o.metadata.resourceVersion === undefined ? 'create' : 'update'),
+});
+
+/**
+ * The definition items behind the gates of `run` that still await approval, each with its applying node and the step that signed its
+ * list off: what the machinery is asked to judge before anyone answers (`judged.verb.ts`). Pure.
+ * @param run The run.
+ * @param steps The workflow's steps.
+ * @param closeoutOf A step's closeout, an error where it did not read, or undefined where it has none.
+ */
+export function proposalItemsAwaiting(
+  run: Run,
+  steps: readonly StepSpec[],
+  closeoutOf: (step: string) => Closeout | { error: string } | undefined,
+) {
+  const found: { node: string; producer: string; item: ProposalItem }[] = [];
+  for (const gated of steps) {
+    if (!hasGate(gated, run) || approvalOf(run, gated.name) !== undefined) continue;
+    for (const node of applyingBehind(steps, gated.name)) {
+      const read = listOf(node, steps, closeoutOf);
+      for (const item of read.items)
+        if (item.kind === 'Proposal' && !found.some((f) => f.node === node.name && f.item.name === item.name))
+          found.push({ node: node.name, producer: read.producer, item });
+    }
+  }
+  return found;
+}
+
 /**
  * The changes at `step`'s gate, or undefined for a step with no gate or no applying node behind it whose list is signed off and reads.
  * @param run The run the gate is on.
  * @param step The step whose gate is read.
  * @param steps The workflow's steps.
  * @param closeoutOf A step's closeout, an error where it did not read, or undefined where it has none.
+ * @param judged What the machinery judged of each definition item, by node and name; none judged by default.
  */
 export function gateChanges(
   run: Run,
   step: StepSpec,
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | { error: string } | undefined,
+  judged: Judged = NOT_JUDGED,
 ) {
   if (!hasGate(step, run)) return undefined;
   const declined = approvalOf(run, step.name)?.declined ?? [];
+  const accepted = approvalOf(run, step.name)?.accepted ?? [];
   const listed: GateChange[] = [];
   for (const node of applyingBehind(steps, step.name)) {
-    const [thing = '', field = ''] = (node.forEach ?? '').split('.');
-    const said = closeoutOf(producerOf(steps, thing)?.name ?? thing);
-    if (!said || 'error' in said) continue;
-    const items = changesOf(said.output?.[field], node.formerAction);
-    if (!Array.isArray(items)) continue;
-    for (const item of items)
-      listed.push({
-        node: node.name,
-        kind: item.kind,
-        action: item.action,
-        name: item.name,
-        title: titleOf(item.body, item.name),
-        declined: declined.some((d) => d.node === node.name && d.name === item.name),
-      });
+    for (const item of listOf(node, steps, closeoutOf).items) {
+      const named = (d: { node: string; name: string }) => d.node === node.name && d.name === item.name;
+      listed.push(
+        changeOf(node.name, item, { declined: declined.some(named), accepted: accepted.some(named) }, judged(node.name, item.name)),
+      );
+    }
   }
   return listed.length ? listed : undefined;
 }
@@ -69,23 +147,44 @@ export function gateChanges(
  * @param run The run whose gates are read.
  * @param steps The workflow's steps.
  * @param said A step's closeout, by its name, or undefined where it has none.
+ * @param judged What the machinery judged of each definition item, by node and name; none judged by default.
  */
-export const gatesChanges = (run: Run, steps: readonly StepSpec[], said: (step: string) => Closeout | { error: string } | undefined) =>
+export const gatesChanges = (
+  run: Run,
+  steps: readonly StepSpec[],
+  said: (step: string) => Closeout | { error: string } | undefined,
+  judged: Judged = NOT_JUDGED,
+) =>
   Object.fromEntries(
     steps.flatMap((s) => {
-      const at = gateChanges(run, s, steps, said);
+      const at = gateChanges(run, s, steps, said, judged);
       return at ? [[s.name, at] as const] : [];
     }),
   );
 
 /**
- * The names the approvals of the gates before `node` declined for it: the union over every gated step it waits behind, of the declines
- * that name it. An approval standing for another try, or none, declines nothing.
+ * The names the approvals of the gates before `node` accepted and declined for it: the union over every gated step it waits behind, of
+ * the answers that name it. An approval standing for another try, or none, answers nothing.
  * @param run The run.
  * @param node The applying node.
  * @param steps The workflow's steps.
  */
-export const declinesFor = (run: Run, node: string, steps: readonly StepSpec[]) =>
+export const answersFor = (run: Run, node: string, steps: readonly StepSpec[]) => {
+  const approvals = steps.filter((s) => hasGate(s, run) && downstreamOf(steps, s.name).has(node)).map((s) => approvalOf(run, s.name));
+  const named = (pick: (a: NonNullable<(typeof approvals)[number]>) => { node: string; name: string }[] | undefined) =>
+    approvals.flatMap((a) => (a === undefined ? [] : (pick(a) ?? []).filter((d) => d.node === node).map((d) => d.name)));
+  return { accepted: named((a) => a.accepted), declined: named((a) => a.declined) };
+};
+
+/**
+ * Who approved the gate before `node`: the actor its approval records, the first gate's where several stand, none where the approval
+ * records none (an approval given in-process, which is the owner's).
+ * @param run The run.
+ * @param node The applying node.
+ * @param steps The workflow's steps.
+ */
+export const approverOf = (run: Run, node: string, steps: readonly StepSpec[]) =>
   steps
     .filter((s) => hasGate(s, run) && downstreamOf(steps, s.name).has(node))
-    .flatMap((s) => (approvalOf(run, s.name)?.declined ?? []).filter((d) => d.node === node).map((d) => d.name));
+    .map((s) => approvalOf(run, s.name)?.actor)
+    .find((a) => a !== undefined);

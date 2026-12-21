@@ -78,29 +78,19 @@ const DISCOVERY_RULES = [
   { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
 ] as const satisfies readonly RoleRule[];
 
-/**
- * The name of the built-in ClusterRole that lets the instructions reviewer read a factory and propose in it, and of the RoleBinding that
- * gives it to the Agent `themis` in every factory (`system:instructions-review`).
- */
+/** The name of the built-in RoleBinding that lets the instructions reviewer (the Agent `themis`) read a factory
+ * (`system:instructions-review`). */
 const INSTRUCTIONS_REVIEW_NAME = 'system:instructions-review';
 
 /** The built-in roles served beside `view`, `edit` and `admin`: their names, held for Nemia. */
-export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME, INSTRUCTIONS_REVIEW_NAME];
+export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME];
 
 /**
- * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery` and `system:instructions-review` (what `view` grants, and
- * the filing of a proposal, which only a person's approval applies), with origin `builtin`.
+ * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, with origin `builtin`.
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  [
-    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
-    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
-    {
-      name: INSTRUCTIONS_REVIEW_NAME,
-      rules: [...rulesOf('view'), { resources: ['proposals'], resourceNames: [], verbs: ['create'] } satisfies RoleRule],
-    },
-  ].map(
+  [...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })), { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] }].map(
     ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,
@@ -129,7 +119,7 @@ export const BUILTIN_BINDING_NAMES: readonly string[] = [STATS_REVIEW_NAME, INST
 /**
  * The built-in RoleBindings of the factory `factory`, one for the agent of each builtin workflow, so it works on its own factory in any
  * factory, as Kubernetes binds its system components, and on no other: `system:stats-review`, the ClusterRole `view` to the stats reviewer,
- * and `system:instructions-review`, the ClusterRole of that name to the instructions reviewer.
+ * and `system:instructions-review`, `view` to the instructions reviewer, whose corrections a person answers at a gate.
  * @param factory The factory the bindings are in.
  * @param at The time they are said to have been made.
  */
@@ -137,7 +127,7 @@ export const builtinRoleBindings = (factory: string, at: string) =>
   (
     [
       [STATS_REVIEW_NAME, 'view', STATS_REVIEWER],
-      [INSTRUCTIONS_REVIEW_NAME, INSTRUCTIONS_REVIEW_NAME, INSTRUCTIONS_REVIEWER],
+      [INSTRUCTIONS_REVIEW_NAME, 'view', INSTRUCTIONS_REVIEWER],
     ] as const
   ).map(
     ([name, role, agent]) =>

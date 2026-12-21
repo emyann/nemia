@@ -11,7 +11,7 @@ import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
 import type { Frozen } from '../../lib/frozen';
 import { budgetsGiven, GateBudgetFields, GateBudgetRows, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
-import { declinedOf, GateChangeRows, type GateChanges, type Unchecked } from './GateChanges';
+import { acceptedOf, declinedOf, GateChangeRows, unansweredOf, type GateChanges, type Unchecked } from './GateChanges';
 import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import { Actor } from '../actor/Actor';
 import { Pending, CutPress } from '@/components/look';
@@ -76,6 +76,7 @@ export function Gate({
 }) {
   const [draft, setDraft] = useState<Draft>({});
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
+  const [accepted, setAccepted] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
   const field = useId();
   const answered = useContext(Answered);
@@ -83,21 +84,19 @@ export function Gate({
     setDraft({});
     setAmounts({});
     setUnchecked(new Set());
+    setAccepted(new Set());
     answered?.();
   };
   const approval = useApprove(runId, step, { onApproved: forget });
   const sendBack = useAsk(runId, step, () => setDraft({}));
   const busy = approval.isPending || sendBack.isPending;
   const answering = { questions, draft, left: unanswered(questions, draft) };
-  const budgeting = budgetsGiven(budgets, amounts);
-
   const taken = approval.isSuccess
     ? takenOf({ approved: approval.data.try }, step)
     : sendBack.isSuccess
       ? takenOf({ asked: sendBack.data, step }, step)
       : null;
   if (taken) return <GateTaken step={step} taken={taken} />;
-
   return (
     <Body size="medium" component="div" className="contents">
       <section
@@ -106,20 +105,28 @@ export function Gate({
         className={cn('space-y-4', framed && 'border border-yours bg-surface-container-low p-3')}
       >
         {framed && <GateSentence step={step} />}
-
         <div className="min-w-0 space-y-4">
           {questions.length > 0 && <GateQuestions step={step} questions={questions} draft={draft} onDraft={setDraft} />}
           <GateBudgetFields step={step} budgets={budgets} amounts={amounts} onAmounts={setAmounts} />
           {changes && changes.length > 0 && (
-            <GateChangeRows step={step} changes={changes} unchecked={unchecked} onUnchecked={setUnchecked} />
+            <GateChangeRows
+              step={step}
+              changes={changes}
+              unchecked={unchecked}
+              onUnchecked={setUnchecked}
+              accepted={accepted}
+              onAccepted={setAccepted}
+            />
           )}
           <ApproveForm
             step={step}
             approveLine={approveLine}
             approval={approval}
             busy={busy}
-            budgeting={budgeting}
+            budgeting={budgetsGiven(budgets, amounts)}
             declined={declinedOf(changes, unchecked)}
+            accepted={acceptedOf(changes, accepted)}
+            unanswered={unansweredOf(changes, unchecked, accepted)}
             {...answering}
           />
           {back.length > 0 && <SendBackForm step={step} field={field} sendBack={sendBack} busy={busy} {...answering} />}
@@ -167,9 +174,14 @@ type Answering = { questions: readonly Frozen<Question>[]; draft: Draft; left: r
 const notAnswered = (left: readonly string[]) => (left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined);
 
 /** Why Approve waits, on hover: the questions not answered, then the budgets whose field holds no amount above zero. */
-const approveWaits = (left: readonly string[], unread: readonly string[]) =>
-  [notAnswered(left), unread.length > 0 ? `No amount above $0 for: ${unread.join(' · ')}` : undefined].filter(Boolean).join(' — ') ||
-  undefined;
+const approveWaits = (left: readonly string[], unread: readonly string[], unanswered: readonly string[] = []) =>
+  [
+    notAnswered(left),
+    unread.length > 0 ? `No amount above $0 for: ${unread.join(' · ')}` : undefined,
+    unanswered.length > 0 ? `Say yes or no to what widens access: ${unanswered.join(' · ')}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' — ') || undefined;
 
 /** Approve, with a box for the words — the note beside the answers where the step asks questions, and held until each has one. */
 function ApproveForm({
@@ -179,10 +191,16 @@ function ApproveForm({
   busy,
   budgeting,
   declined,
+  accepted,
+  unanswered,
   questions,
   draft,
   left,
 }: Answering & {
+  /** The changes that widen access the person said yes to, each by its node and name. */
+  accepted: readonly { node: string; name: string }[];
+  /** The changes that widen access no one has answered, each `<node>/<name>`: Approve waits while any is left. */
+  unanswered: readonly string[];
   /** The changes the person unchecked, each by its node and name. */
   declined: readonly { node: string; name: string }[];
   step: string;
@@ -200,7 +218,7 @@ function ApproveForm({
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        approval.mutate(approvalBody(questions, draft, words, budgeting.given, declined));
+        approval.mutate(approvalBody(questions, draft, words, budgeting.given, declined, accepted));
       }}
     >
       <TextField
@@ -212,8 +230,12 @@ function ApproveForm({
         supportingText="Every later step is told it."
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span title={approveWaits(left, budgeting.unread)} className="inline-flex">
-          <CutPress pending={approval.isPending} type="submit" isDisabled={busy || left.length > 0 || budgeting.unread.length > 0}>
+        <span title={approveWaits(left, budgeting.unread, unanswered)} className="inline-flex">
+          <CutPress
+            pending={approval.isPending}
+            type="submit"
+            isDisabled={busy || left.length > 0 || budgeting.unread.length > 0 || unanswered.length > 0}
+          >
             {approval.isPending ? 'Approving…' : 'Approve'}
           </CutPress>
         </span>
@@ -346,6 +368,7 @@ function Choice<T extends string>({
  * @param words the words written beside the approval, empty where none
  * @param given the budgets the person changed, none where they changed none
  * @param declined the changes the person unchecked at the gate, none where they unchecked none
+ * @param accepted the changes that widen access the person said yes to, none where they said yes to none
  */
 export const approvalBody = (
   questions: readonly Frozen<Question>[],
@@ -353,11 +376,13 @@ export const approvalBody = (
   words: string,
   given: readonly GivenBudget[] = [],
   declined: readonly { node: string; name: string }[] = [],
+  accepted: readonly { node: string; name: string }[] = [],
 ) => ({
   ...(questions.length ? { answers: answersFrom(questions, draft) } : {}),
   ...(words.trim() ? { message: words } : {}),
   ...(given.length ? { budgets: given.map(({ step, usd }) => ({ step, usd })) } : {}),
   ...(declined.length ? { declined: [...declined] } : {}),
+  ...(accepted.length ? { accepted: [...accepted] } : {}),
 });
 
 /**

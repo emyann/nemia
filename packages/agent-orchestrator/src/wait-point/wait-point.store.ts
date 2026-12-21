@@ -17,6 +17,7 @@ export type GateResult = {
   message?: string;
   budgets?: Record<string, number>;
   declined?: { node: string; name: string }[];
+  accepted?: { node: string; name: string }[];
   actor?: Actor;
 };
 

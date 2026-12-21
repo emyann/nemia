@@ -8,31 +8,16 @@
  */
 import { Effect } from 'effect';
 import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal, type ProposalStatus } from 'objects';
-import { Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
+import { Invalid } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { proposalApproval } from './approval.ts';
+import { approvalJudged, proposalAt, proposalApproved, proposalDeclined } from './decided.verb.ts';
 import { applyProgram, type RunStateOf } from '../apply/apply.verb.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
 import type { ProposalCaller } from '../caller/index.ts';
-import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
-import { factsOf, standingOf } from './standing.verb.ts';
+import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { proposalsCounted } from './lines.verb.ts';
-
-/** The proposal `name` of `factory`, refused (`NotFound`) where none is. */
-const proposalAt = (factory: string, name: string) =>
-  Effect.gen(function* () {
-    const p = yield* (yield* ProposalDoor).proposals.read(factory, name);
-    if (p === undefined)
-      return yield* Effect.fail(
-        new NotFound({
-          details: { kind: 'Proposal', name },
-          message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
-        }),
-      );
-    return p;
-  });
 
 /** The selector `fieldSelector` spells, none where it is empty; `Invalid` naming the forms it takes where it spells none. */
 const selectorOf = (fieldSelector: string | undefined) => {
@@ -99,49 +84,6 @@ const recordedRunState: RunStateOf = (run) =>
   });
 
 /**
- * Whether `caller`'s approval of `proposal` goes on, judged afresh by `proposalApproval` over the caller's standing, and who approves it
- * and by what authority: what `approvedBy` records. A proposal not yet written has no phase, so `waiting` says whether it waits. Refused
- * (`Forbidden`, with the verdict's reason) where the approval does not go on. Writes nothing.
- * @param caller Who approves.
- * @param proposal The proposal as the store holds it, or as it is made before it is written.
- * @param waiting Whether the proposal waits on an approval.
- * @param place Where the caller's standing is read.
- */
-export const approvalJudged = Effect.fn('approvalJudged')(function* (
-  caller: ProposalCaller,
-  proposal: ProposalMade,
-  waiting: boolean,
-  place: ProposalPlace,
-) {
-  const factory = proposal.metadata.namespace ?? '';
-  const name = proposal.metadata.name;
-  const facts = factsOf(proposal, waiting);
-  const standing = yield* standingOf(place.home, caller, facts, proposal);
-  const verdict = proposalApproval(caller, facts, standing);
-  if (verdict.kind === 'refused')
-    return yield* Effect.fail(
-      new Forbidden({
-        details: { kind: 'Proposal', name, causes: [{ reason: verdict.reason }] },
-        message:
-          verdict.reason === 'Ungranted'
-            ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
-            : verdict.reason === 'Escalates'
-              ? `${name} is not approved by this caller (escalates): it writes a Role or a RoleBinding that grants a rule this caller does not hold. Bind it the roles that grant those rules, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
-              : `${name} is not approved by this caller (${verdict.reason}): a user who holds the roles approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
-      }),
-    );
-  const at = new Date().toISOString();
-  return verdict.by === 'person'
-    ? { by: 'person' as const, user: caller.kind === 'user' ? caller.name : '', at }
-    : {
-        by: 'rule' as const,
-        ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
-        rule: verdict.rule,
-        at,
-      };
-});
-
-/**
  * The proposal `name` of `factory` approved by `caller`, written `approved` with who approved it, then applied where it is due: what it
  * is after. Refused (`Forbidden`, with `proposalApproval`'s reason) where the caller's approval does not go on (`approvalJudged`).
  */
@@ -169,9 +111,7 @@ export const approvedApplied = Effect.fn('approvedApplied')(function* (
 ) {
   const factory = proposal.metadata.namespace ?? '';
   const name = proposal.metadata.name;
-  const { message: _was, ...status } = proposal.status;
-  const { phase: _phase, applyingBy: _claim, ...kept } = status;
-  yield* (yield* ProposalDoor).proposals.move(proposal, 'approve', { ...kept, approvedBy });
+  yield* proposalApproved(proposal, approvedBy);
   return (yield* applyProgram(factory, name, place, recordedRunState)) ?? (yield* proposalAt(factory, name));
 });
 
@@ -183,8 +123,5 @@ export const approvedApplied = Effect.fn('approvedApplied')(function* (
  * @param name The proposal's name.
  */
 export const declineProgram = Effect.fn('declineProgram')(function* (caller: ProposalCaller, factory: string, name: string) {
-  const proposal = yield* proposalAt(factory, name);
-  const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
-  const declinedBy = { ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }), at: new Date().toISOString() };
-  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, declinedBy, message: 'it was declined.' });
+  return yield* proposalDeclined(caller, yield* proposalAt(factory, name));
 });

@@ -7,6 +7,7 @@
 import { StoreConfig } from '../config/config.store.ts';
 import { gatesBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import { gatesChanges, type GateChange } from '../gate-changes/gate-changes.ts';
+import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { Effect } from 'effect';
 import { actorWords, type Actor } from 'objects';
 import { asked as engineAsked, nameFor, over, type Engine, type TaskView, type Usage } from '../runtime-client.ts';
@@ -338,6 +339,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
   const used = consumption(views, run);
   const runs = !hasStarted(run) && !run.cancelledAt ? yield* (yield* RunDoor).runs.list() : [];
   const held = runs.length ? (yield* slotsOf(e, runs, config, passParents())).held.get(run.id) : undefined;
+  const judgedItems = yield* proposalsJudged(run, steps, reader);
   const offers = [
     ...roundOffers(steps, run, d, spendOf),
     ...mergeOffers(place, steps, run, d, rounds, phaseOf, reader, asked, spendOf, verdictOf),
@@ -360,9 +362,9 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     runCostSaid: runCostWords(run, spendOf),
     answers,
     answering: answerLines(steps, run, d, phaseOf, reader, asked, spendOf, needsRefusedOf(steps, run, judged.read)),
-    gates: saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf), (name) => approvalOf(run, name)?.actor),
+    gates: saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)?.actor),
     budgets: gatesBudgets(run, steps, reader, spendOf),
-    changes: gatesChanges(run, steps, reader),
+    changes: gatesChanges(run, steps, reader, judgedItems),
     accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),
     waitingOn: waitingOnOf(run.id, run, views),
     denied: deniedLinesOf(run, views),

@@ -6,7 +6,14 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES, RULE_VOCABULARY } from 'objects';
-import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, SYSTEM_ROLE_NAMES, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
+import {
+  BUILTIN_ROLE_NAMES,
+  DISCOVERY_NAME,
+  SYSTEM_ROLE_NAMES,
+  builtinClusterRoles,
+  builtinGrants,
+  builtinRoleBindings,
+} from '../src/role/builtin.ts';
 
 const pairsOf = (rules: readonly { readonly resources: readonly string[]; readonly verbs: readonly string[] }[]) =>
   rules.flatMap((rule) => rule.resources.flatMap((resource) => rule.verbs.map((verb) => `${resource} ${verb}`))).sort();
@@ -36,10 +43,11 @@ test('the discovery role grants a get of discovery, of health and of the review 
   assert.equal(role?.status.origin, 'builtin');
 });
 
-test('the instructions review role grants what view grants and the filing of a proposal, and nothing else', () => {
+test('the instructions reviewer is bound to view in each factory, and no ClusterRole of its own files a proposal', () => {
   const roles = builtinClusterRoles('2026-01-01T00:00:00.000Z');
-  const granted = (name: string) => pairsOf(roles.find((one) => one.metadata.name === name)?.spec.rules ?? []);
-  assert.deepEqual(granted('system:instructions-review'), [...granted('view'), 'proposals create'].sort());
+  assert.ok(!roles.some((one) => one.metadata.name === 'system:instructions-review'));
+  const binding = builtinRoleBindings('acme', '2026-01-01T00:00:00.000Z').find((one) => one.metadata.name === 'system:instructions-review');
+  assert.deepEqual(binding?.spec, { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Agent', name: 'themis' }] });
 });
 
 test('only admin reaches the roles and bindings', () => {

@@ -29,7 +29,7 @@ import {
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
-import { gateChanges, type GateChange } from '../gate-changes/gate-changes.ts';
+import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import type { SpendOf } from '../status/status.ts';
 import { filedOwed } from '../pinned/pinned.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -483,6 +483,7 @@ export function driftOf(run: Run, workflows: readonly StepSpec[]) {
  * @param steps The run's steps.
  * @param closeoutOf The closeout of a step by its name, or undefined where it has none.
  * @param spendOf What a task's sessions cost, by its id (`taskSpend`).
+ * @param judged What the machinery judged of each definition item behind the gate, by node and name; none where absent.
  */
 export function gateOf(
   run: Run,
@@ -491,12 +492,13 @@ export function gateOf(
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | undefined,
   spendOf: SpendOf,
+  judged: Judged = NOT_JUDGED,
 ) {
   const accepted = step.loop ? acceptanceOf(run, step.name) : undefined;
   if (!hasGate(step, run) && accepted === undefined) return null;
   const given = approvalOf(run, step.name) ?? accepted;
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf);
-  const changes = gateChanges(run, step, steps, closeoutOf);
+  const changes = gateChanges(run, step, steps, closeoutOf, judged);
   return {
     awaiting: reason === 'AwaitingApproval',
     approval: given

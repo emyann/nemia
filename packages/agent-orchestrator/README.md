@@ -40,7 +40,7 @@ wf stats --by agent  # what the runs add up to: the range against the same numbe
 
 **Nemia ships two workflows.** `stats-review`, with its agent Argus and two skills, reads how the factory's work went and proposes corrections as
 cards; `instructions-review`, with its agent Themis and one skill, reads what every step is told, finds what contradicts or is no longer true, and
-proposes the corrected text. Every other workflow is a repository's own, one folder
+lists the corrected text as changes a person answers at its gate, a yes applying each as a proposal. Every other workflow is a repository's own, one folder
 each under `<repo>/workflows/`, or a person's under `~/.agent-workflows/workflows/`; the board's builder and its Agents page write both. The
 names above — `dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The shipped ones live in the package's
 `workflows/` (a folder each, with `agents/` and `skills/` beside them, where a workflow's agents and skills are looked for first), are

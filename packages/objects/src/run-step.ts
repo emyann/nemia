@@ -9,6 +9,8 @@ import { ChatSpeaker } from './nemia.ts';
 import {
   CHANGE_ACTIONS,
   CHANGE_KINDS,
+  CHANGE_VERBS,
+  PROPOSABLE_KINDS,
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
   CHECK_RESULTS,
@@ -531,7 +533,8 @@ const GateBudgets = Schema.Struct({
 
 /**
  * The changes an applying node behind a gated step will carry out (`GateChanges`, gate-changes.ts): each item by its node, kind, action
- * and name, a title a person reads, and whether the approval declined it (false before the approval).
+ * and name, a title a person reads, whether the approval declined or accepted it (false before the approval), and of a definition item
+ * what it changes and widens.
  */
 export const GateChanges = Schema.Array(
   Schema.Struct({
@@ -541,6 +544,21 @@ export const GateChanges = Schema.Array(
     name: Schema.String.annotate({ description: "The item's name in its list." }),
     title: Schema.String.annotate({ description: 'The first line of what the item says, for a person to read.' }),
     declined: Schema.Boolean.annotate({ description: 'Whether the approval declined the item.' }),
+    accepted: Schema.Boolean.annotate({
+      description: 'Whether the approval accepted the item outright, as an item that widens access needs.',
+    }),
+    widenedBy: Schema.NullOr(Schema.Array(Schema.String)).annotate({
+      description:
+        'Of a definition item, the lines saying what it widens in access, empty where it widens none; null for a card, or where the gate no longer awaits.',
+    }),
+    message: NullString.annotate({ description: 'Why a definition item cannot apply as it stands; null where it can, and for a card.' }),
+    objects: Schema.Array(
+      Schema.Struct({
+        kind: Schema.Literals(PROPOSABLE_KINDS).annotate({ description: 'The kind of the definition the item changes.' }),
+        name: Schema.String.annotate({ description: "The definition's name." }),
+        verb: Schema.Literals(CHANGE_VERBS).annotate({ description: 'What the item does to it: create, update or delete.' }),
+      }),
+    ).annotate({ description: 'The definitions a definition item changes; empty for a card.' }),
   }),
 );
 

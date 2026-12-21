@@ -27,7 +27,7 @@ import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from
 import { saidBy, type Said } from '../say/say.ts';
 import { loopSpan, upstreamOf } from '../workflow/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
-import { gateChanges, type GateChange } from '../gate-changes/gate-changes.ts';
+import { gateChanges, NOT_JUDGED, widensOf, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { heldLater } from '../round/round.ts';
 import { neverApproved } from '../forget/prune/prune.ts';
 import { answersOr } from '../question/index.ts';
@@ -769,13 +769,19 @@ export function acceptedSection(step: StepSpec, run: Run, steps: readonly StepSp
 function approveCommand(run: Run, step: StepSpec, said: Closeout | undefined, listed: readonly GateChange[] = []) {
   const budgets = proposedBudgets(step, said).length ? ' [--budget <step>=<amount>]...' : '';
   const declines = listed.length ? ' [--decline <node>/<name>]...' : '';
-  return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}${declines}`;
+  const accepts = listed.some(widensOf) ? ' --accept <node>/<name>...' : '';
+  return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}${accepts}${declines}`;
 }
 
 /** The changes a gate lists, a line each: the `--decline` that says no to it and what it does, each a yes unless declined. */
 const changeLines = (listed: readonly GateChange[]) =>
   listed.length
-    ? `\n  changes, each a yes unless you decline it:\n${listed.map((c) => `    ${c.node}/${c.name} — ${c.action} ${c.title}`).join('\n')}`
+    ? `\n  changes, each a yes unless you decline it (one that widens access needs --accept, and is refused unanswered):\n${listed
+        .map(
+          (c) =>
+            `    ${c.node}/${c.name} — ${c.action} ${c.title}${c.objects.length ? ` (${c.objects.map((o) => `${o.verb} ${o.kind} ${o.name}`).join(', ')})` : ''}${widensOf(c) ? `\n      widens access: ${(c.widenedBy ?? []).join('; ')}` : ''}${c.message === null ? '' : `\n      cannot apply as it stands: ${c.message}`}`,
+        )
+        .join('\n')}`
     : '';
 
 /**
@@ -795,6 +801,7 @@ const changeLines = (listed: readonly GateChange[]) =>
  *   never asked, for every task, where absent.
  * @param verdictOf A step's check verdict, by its name; undefined where it has none, and for every step where absent.
  * @param spendOf What a step has spent; undefined for every step where absent.
+ * @param judged What the machinery judged of each definition item behind a gate, by node and name; none where absent.
  */
 export function gateLines(
   steps: readonly StepSpec[],
@@ -804,6 +811,7 @@ export function gateLines(
   askedCloseout: (taskId: string) => CloseoutAsked = () => false,
   verdictOf: (step: string) => Verdict | undefined = () => undefined,
   spendOf: SpendOf = () => undefined,
+  judged: Judged = NOT_JUDGED,
 ) {
   const lines: Record<string, string> = {};
   for (const step of steps) {
@@ -824,7 +832,7 @@ export function gateLines(
       const back = sendBackTo(step, run)
         .map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`)
         .join(' or ');
-      const listed = gateChanges(run, step, steps, closeoutOf) ?? [];
+      const listed = gateChanges(run, step, steps, closeoutOf, judged) ?? [];
       lines[step.name] =
         `awaiting approval:  ${approveCommand(run, step, closeoutOf(step.name), listed)}${back ? `  — or send it back:  ${back}` : ''}${changeLines(listed)}`;
     }

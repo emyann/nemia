@@ -510,7 +510,7 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
 - **The stats review, on demand:** `nemia start "Read the stats" --workflows stats-review --factory nemia`. The run waits at Argus's gate with his report. Approving it files one card per correction in
   the inbox, never started, and removes or amends the cards he judged done, replaced or stale (where the factory has a repository). To run it on a schedule, add one: `nemia apply -f schedule.yaml -n nemia stats-review --cron "0 9 * * 1" --brief "Read the stats"`. Triage the new cards there: start one, or fold several into one card.
 - **The instructions review, after an upgrade or an edit of an agent, a step or the rules:** `nemia start "Review the instructions" --workflows instructions-review --factory nemia`.
-  It files proposals, each a corrected text with its reasons, and changes nothing until you approve them. A factory made before Nemia shipped it attaches it first (`nemia edit factories/<factory>`, under `workflows`).
+  It waits at its gate with each correction listed, a corrected text with its reasons: a yes applies it as a proposal approved by your answer (undo is the proposal's), a no files nothing, and one that widens access needs `--accept`. A factory made before Nemia shipped it attaches it first (`nemia edit factories/<factory>`, under `workflows`).
 
 ## Consent
 

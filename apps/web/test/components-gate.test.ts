@@ -1137,3 +1137,11 @@ test('the Decide section with no command says a run in flight may yet offer some
   );
   assert.match(moving, /data-no-commands="moving"/);
 });
+
+test('an approval sends the widening changes the person said yes to as accepted, beside what they declined', async () => {
+  const { approvalBody } = await import('../src/components/gate/Gate.tsx');
+  const yes = [{ node: 'apply-changes', name: 'fence' }];
+  const no = [{ node: 'apply-changes', name: 'other' }];
+  assert.deepEqual(approvalBody([], {}, '', [], no, yes), { declined: no, accepted: yes });
+  assert.deepEqual(approvalBody([], {}, '', [], [], []), {});
+});

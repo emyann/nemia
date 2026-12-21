@@ -25,21 +25,22 @@
             "type": "string",
             "description": "What is wrong and what it makes an agent do, in one or two plain sentences."
           },
-          "proposals": {
+          "changes": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "The names of the proposals that correct it, as nemia propose answered them, one for each object it is in; empty where none does, the report saying why."
+            "description": "The names of the items of `changes` that correct it, one for each object it is in; empty where none does, the report saying why."
           }
         },
-        "required": ["kind", "steps", "says", "proposals"],
+        "required": ["kind", "steps", "says", "changes"],
         "additionalProperties": false
       }
     },
+    "changes": { "x-shape": "changes", "description": "Each correction as a Proposal item: the objects it changes, with a title and a body. A person answers each at the gate." },
     "open": {
       "x-shape": "questions",
       "description": "Each contradiction where you cannot tell which text the person means, as a question whose options are the two readings. Empty only when nothing is undecided."
     }
   },
-  "required": ["report", "findings", "open"],
+  "required": ["report", "findings", "changes", "open"],
   "additionalProperties": false
 }

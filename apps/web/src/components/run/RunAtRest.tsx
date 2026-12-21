@@ -148,7 +148,7 @@ function SentBy({ step }: { step: StepView }) {
           </TextLink>
         </Body>
       ) : 'cards' in sent ? (
-        <CardsDone cards={sent.cards} />
+        <CardsDone cards={sent.cards} proposals={sent.proposals} />
       ) : (
         <Body size="medium" data-result-sent={sent.card}>
           sent{' '}

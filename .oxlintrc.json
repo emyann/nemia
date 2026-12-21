@@ -583,6 +583,7 @@
       // Kept: a pure file that may load no Effect, which agent-orchestrator/run or /workflow loads (test/refusal.test.ts pins them to
       // effect/Data) or a contract proves: it parses to unknown and narrows what it reads, with no cast.
       "files": [
+        "packages/agent-orchestrator/src/changes/changes.ts",
         "packages/agent-orchestrator/src/check/check-policy.ts",
         "packages/agent-orchestrator/src/route/route-keys.ts",
         "packages/agent-orchestrator/src/harness-settings/harness-settings.ts",

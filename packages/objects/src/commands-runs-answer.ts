@@ -199,8 +199,12 @@ export const RETRY_WORDS = {
 export const approveRefusal = (args: Args): string | null => {
   const message = textOf(args, 'message');
   if (args.off === true)
-    return message !== undefined || args.answer !== undefined || args.budget !== undefined || args.decline !== undefined
-      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget or --decline: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
+    return message !== undefined ||
+      args.answer !== undefined ||
+      args.budget !== undefined ||
+      args.decline !== undefined ||
+      args.accept !== undefined
+      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept or --decline: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
       : null;
   return message !== undefined && !message.trim()
     ? `--message is empty, and an approval's words are handed to every step after the gate: empty, they tell them nothing. Say what you approve, or on what terms — ${commandLine(APPROVE_WORDS, args)} --message "<words>" — or leave --message out.`
@@ -212,7 +216,7 @@ export const APPROVE_WORDS = {
   name: 'approve',
   served: [{ endpoint: 'runs.approve' }],
   usage:
-    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off',
+    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off',
   help: [
     'let a step waiting at its gate hand on: what waits on it is filed on',
     'the next tick, and every step after the gate is handed your words',
@@ -231,6 +235,9 @@ export const APPROVE_WORDS = {
     'Your approval makes the budgets the step proposed the caps of the',
     'steps after the gate, and auto never approves unasked a cap above',
     "a step's own budget",
+    '--accept <node>/<name>: say yes to one change that widens access, listed',
+    'at the gate (nemia decide lists them): a bare approve is refused while',
+    'one waits, and only a person accepts it; once for each.',
     '--decline <node>/<name>: say no to one change listed at the gate (nemia',
     'decide lists them), by the node that applies it and its name; once for',
     'each. Every change not declined stands as a yes; declining all of them',
@@ -258,6 +265,15 @@ export const APPROVE_WORDS = {
         only: { side: 'cli', why: 'the api takes the budgets as data, by step and dollars (`budgets`)' },
       },
       {
+        flag: '--accept',
+        kind: 'text',
+        key: 'accept',
+        many: true,
+        takes:
+          '--accept takes the node that applies a change and its name, as nemia decide lists them: nemia approve <runId> <step> --accept <node>/<name>',
+        only: { side: 'cli', why: 'the api takes the answers as data, by node and name (`accepted`)' },
+      },
+      {
         flag: '--decline',
         kind: 'text',
         key: 'decline',
@@ -276,7 +292,7 @@ export const APPROVE_WORDS = {
       { flag: '--off', kind: 'switch', key: 'off' },
     ],
     unknown: (arg) =>
-      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --decline <node>/<name> and --message "<words>", or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]... [--message "<words>"], or nemia approve <runId> <step> --off.`,
+      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --accept <node>/<name>, --decline <node>/<name> and --message "<words>", or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"], or nemia approve <runId> <step> --off.`,
   },
   check: approveRefusal,
   writes: true,

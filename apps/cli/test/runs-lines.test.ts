@@ -11,7 +11,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Refused } from '../src/refused.ts';
 import { cancelLines, holdLines, refreshLines, routeLines, waitLines } from '../src/commands/runs/act.ts';
-import { approveLines, budgetsOf, declinesOf, retryLines, sayLines } from '../src/commands/runs/answer.ts';
+import { approveLines, budgetsOf, changesNamed, retryLines, sayLines } from '../src/commands/runs/answer.ts';
 import { numberedAnswers } from '../src/commands/runs/answers.ts';
 import { nowLines, pauseLines, timeoutLines } from '../src/commands/runs/pause.ts';
 import { inputsOf, modelsOf, planCardOf } from '../src/commands/runs/start.ts';
@@ -82,11 +82,16 @@ test('--budget step=amount reads into budgets; one that is not a step and dollar
 });
 
 test('--decline node/name reads into declined; a value that is not a node and a change is refused, exit 2', () => {
-  assert.deepEqual(declinesOf(['file-cards/foo', 'file-cards/b-c'], 'r-1', 'next'), [
+  assert.deepEqual(changesNamed('decline', ['file-cards/foo', 'file-cards/b-c'], 'r-1', 'next'), [
     { node: 'file-cards', name: 'foo' },
     { node: 'file-cards', name: 'b-c' },
   ]);
-  for (const bad of ['foo', '/foo', 'file-cards/', ' / ']) refused(() => declinesOf([bad], 'r-1', 'next'));
+  for (const bad of ['foo', '/foo', 'file-cards/', ' / ']) refused(() => changesNamed('decline', [bad], 'r-1', 'next'));
+});
+
+test('--accept node/name reads into accepted, as --decline does into declined', () => {
+  assert.deepEqual(changesNamed('accept', ['apply-changes/fence'], 'r-1', 'review'), [{ node: 'apply-changes', name: 'fence' }]);
+  refused(() => changesNamed('accept', ['fence'], 'r-1', 'review'));
 });
 
 test('nemia approve prints each change declined, after the line of the try', () => {

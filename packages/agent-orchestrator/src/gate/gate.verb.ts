@@ -6,17 +6,19 @@
 import { Effect } from 'effect';
 import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
+import type { StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets, type StepBudget } from '../budget/budget.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
-import { declineRefused } from '../changes/index.ts';
-import { gateChanges } from '../gate-changes/gate-changes.ts';
+import { answersRefused } from '../changes/index.ts';
+import { gateChanges, widensOf } from '../gate-changes/gate-changes.ts';
+import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 
 /**
@@ -65,16 +67,61 @@ function approvedAlready(id: string, stepName: string, tryNo: number, file: stri
 }
 
 /**
- * The refusal of a decline that names no change listed behind the gate.
+ * The refusal of answers at a gate: one that names no change listed behind it, one given both ways, a widening change left unanswered
+ * (`Invalid`), or one accepted by no person (`Forbidden`), each naming the command that answers it.
  * @param id The run.
  * @param stepName The gated step.
- * @param unlisted The decline that names none.
+ * @param refused What `answersRefused` said: the reason and the change it names.
  */
-const declineRefusal = (id: string, stepName: string, unlisted: { node: string; name: string }) =>
-  new Invalid({
-    details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.declined' }] },
-    message: `${unlisted.node}/${unlisted.name} is no change listed behind ${stepName}'s gate. Decline one \`nemia decide ${id}\` lists, as --decline <node>/<name>: nemia approve ${id} ${stepName} --decline <node>/<name>.`,
-  });
+const answersRefusal = (
+  id: string,
+  stepName: string,
+  refused: { reason: 'Unlisted' | 'Twice' | 'Unanswered' | 'NotPerson'; node: string; name: string },
+) => {
+  const at = `${refused.node}/${refused.name}`;
+  const answer = `nemia approve ${id} ${stepName} --accept ${at} (or --decline ${at})`;
+  const details = { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.accepted' }] } as const;
+  switch (refused.reason) {
+    case 'Unlisted':
+      return new Invalid({
+        details,
+        message: `${at} is no change listed behind ${stepName}'s gate. Answer one \`nemia decide ${id}\` lists, as --accept <node>/<name> or --decline <node>/<name>: nemia approve ${id} ${stepName} --decline <node>/<name>.`,
+      });
+    case 'Twice':
+      return new Invalid({ details, message: `${at} is both accepted and declined: answer it one way, ${answer}.` });
+    case 'Unanswered':
+      return new Invalid({
+        details,
+        message: `${at} widens access, so a bare approve leaves it unanswered and is refused: say yes or no to it, ${answer}.`,
+      });
+    case 'NotPerson':
+      return new Forbidden({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'Ungranted', field: 'payload.accepted' }] },
+        message: `${at} widens access, and only a person accepts that: a person approves ${stepName}, ${answer}, or this approval declines it, --decline ${at}.`,
+      });
+  }
+};
+
+type ChangeAnswer = { readonly node: string; readonly name: string };
+
+/** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
+const answersJudged = Effect.fnUntraced(function* (
+  run: Run,
+  steps: readonly StepSpec[],
+  stepName: string,
+  reader: Parameters<typeof gateChanges>[3],
+  answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] },
+  byPerson: boolean,
+) {
+  const gated = steps.find((s) => s.name === stepName);
+  const judged = yield* proposalsJudged(run, steps, reader);
+  const listed = gated ? (gateChanges(run, gated, steps, reader, judged) ?? []) : [];
+  return answersRefused(
+    listed.map((c) => ({ node: c.node, name: c.name, widens: widensOf(c) })),
+    answers,
+    byPerson,
+  );
+});
 
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
@@ -92,9 +139,11 @@ const declineRefusal = (id: string, stepName: string, unlisted: { node: string; 
  * "budgets"`), with each amount the person gave (`given`, `nemia approve --budget <step>=<amount>`) over them (`approvedCaps`). A given
  * amount that names no step after the gate, is given twice, or is no amount is refused `Invalid`, exit 2, before anything is written.
  *
- * The approval carries the changes it declines (`declined`, each an applying node and an item's name, `nemia approve --decline`): each must
- * name an item listed behind the gate (`gateChanges`), else it is refused `Invalid`, exit 2, before anything is written (`declineRefused`);
- * every item not named stands as a yes, and declining all of them still approves the step.
+ * The approval carries the changes it declines and accepts (`declined`, `accepted`, each an applying node and an item's name,
+ * `nemia approve --decline`, `--accept`): each must name an item listed behind the gate (`gateChanges`, a definition item judged by the
+ * machinery first, `proposalsJudged`), and a change that widens access must be answered, and accepted only by a person, else it is
+ * refused before anything is written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one
+ * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
  *
  * Who approves (`actor`, the caller where it is known) is kept on the approval; an approval given in-process keeps none.
  *
@@ -107,8 +156,9 @@ export const approveRun = Effect.fn('approve')(function* (
   message?: string,
   given: readonly StepBudget[] = [],
   actor?: Actor,
-  declined: readonly { node: string; name: string }[] = [],
+  answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] } = { accepted: [], declined: [] },
 ) {
+  const { accepted, declined } = answers;
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
@@ -150,10 +200,8 @@ export const approveRun = Effect.fn('approve')(function* (
       }),
     );
   }
-  const gated = steps.find((s) => s.name === stepName);
-  const listed = gated ? (gateChanges(run, gated, steps, closeoutReader(views, run, steps)) ?? []) : [];
-  const unlisted = declineRefused(listed, declined);
-  if (unlisted !== null) return yield* Effect.fail(declineRefusal(id, stepName, unlisted));
+  const refusedAnswers = yield* answersJudged(run, steps, stepName, closeoutReader(views, run, steps), answers, actor?.kind !== 'agent');
+  if (refusedAnswers !== null) return yield* Effect.fail(answersRefusal(id, stepName, refusedAnswers));
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
   const wait = gateWait(run, stepName, tryOf(run, stepName));
   const granted: GateResult = {
@@ -161,6 +209,7 @@ export const approveRun = Effect.fn('approve')(function* (
     ...(message !== undefined ? { message } : {}),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
+    ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };

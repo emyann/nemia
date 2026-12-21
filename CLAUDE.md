@@ -185,7 +185,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, `adapt-a-skill`, and `grilling` and `grill-me`, Iris's interview, vendored
   unchanged, pinned in the package's `skills-lock.json` and credited in its `THIRD_PARTY_NOTICES.md`), which a step that names one finds
   last, after every place, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
-  `packages/agent-orchestrator/servers/`), Nemia's own agent once the Nemia slices build it, and two workflows, `stats-review` (its agent Argus) and `instructions-review` (its agent Themis, who proposes) (`packages/agent-orchestrator/workflows/`, a workflow root of its own:
+  `packages/agent-orchestrator/servers/`), Nemia's own agent once the Nemia slices build it, and two workflows, `stats-review` (its agent Argus) and `instructions-review` (its agent Themis, who lists corrections a gate answers) (`packages/agent-orchestrator/workflows/`, a workflow root of its own:
   `BUILTIN_WORKFLOWS`, with their agents in `agents/` and their skills in `skills/`): on every factory's list from the start, found last by a start, and run in folders
   where the factory has no repository (`${{ factory.repository }}`). A person's factories get no other workflow or agent from the package.
 - `packages/templates/` — the templates Nemia ships (npm name `templates`), each in the template layout: `sdlc`, the team that builds

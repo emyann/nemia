@@ -9,6 +9,7 @@ import { stepAnchor } from '@/lib/asks';
 import { instantWords } from '@/lib/instant';
 import { factNodeOf, factOf, spendShown } from '@/lib/runOverview';
 import type { RunDetail, StepView } from '@/lib/runView';
+import { cardsWords } from '@/lib/cardWords';
 import { headOf } from '@/lib/stepPart';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
@@ -20,7 +21,7 @@ const sentWords = (sent: NonNullable<StepView['sent']>) => {
   if ('run' in sent) return `started the run ${sent.run}`;
   if ('runs' in sent) return `started ${sent.runs.length} ${sent.runs.length === 1 ? 'run' : 'runs'}`;
   if ('card' in sent) return `sent the card ${sent.card}`;
-  return `filed ${sent.cards.length} ${sent.cards.length === 1 ? 'card' : 'cards'}`;
+  return cardsWords(sent.cards);
 };
 
 /** A fact in words: what the node sent, the route it took, the conditions it met, the thing it made, else its state word `state`. */

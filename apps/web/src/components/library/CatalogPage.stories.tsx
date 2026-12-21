@@ -6,7 +6,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { catalogQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { MARKETPLACE, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
+import { addPlan, MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
+import { upgradeHandler } from '../../../.storybook/fixtures/applied';
+import { factoryNamesQuery } from '@/lib/api/factories';
 import { CatalogPage } from './CatalogPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 
@@ -20,13 +22,18 @@ export default meta;
 
 type Story = StoryObj<typeof CatalogPage>;
 
-/** A story of `catalog`'s page, its read seeded. */
-const of = (catalog: Catalog) => ({
+/** A story of `catalog`'s page in a column `width` pixels wide, its read seeded, and the factories the Add sheet offers. */
+const of = (catalog: Catalog, width = 800) => ({
   args: { name: catalog.metadata.name },
   render: (args: { name: string }) => (
-    <QueryClientProvider client={seeded([[catalogQuery(catalog.metadata.name).queryKey, catalog]])}>
+    <QueryClientProvider
+      client={seeded([
+        [catalogQuery(catalog.metadata.name).queryKey, catalog],
+        [factoryNamesQuery.queryKey, ['forge', 'mill']],
+      ])}
+    >
       <Suspense>
-        <div style={{ width: 800 }}>
+        <div style={{ width }}>
           <CatalogPage {...args} />
         </div>
       </Suspense>
@@ -76,5 +83,29 @@ export const TrustChanged: Story = {
     await userEvent.click(page.getByRole('button', { name: /Trust/ }));
     await userEvent.click(await within(document.body).findByRole('option', { name: 'trusted' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-trust="trusted"]')).not.toBeNull());
+  },
+};
+
+/** A repository of packages: Add on each add-on and block, none on a template, and how many factories use each. */
+export const Packages: Story = {
+  ...of(PACKAGES),
+  parameters: { msw: { handlers: [upgradeHandler(addPlan())] } },
+  tags: ['network'],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-item="sdlc"]')?.querySelector('button')).toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
+    await expect(canvasElement.querySelector('[data-item="writer"]')).toHaveTextContent('1');
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add writer' }));
+    await expect(await within(document.body).findByRole('dialog', { name: 'Add writer' })).toBeInTheDocument();
+  },
+};
+
+/** The same in a phone's column: the table keeps its own box. */
+export const PackagesNarrow: Story = {
+  ...of(PACKAGES, 360),
+  parameters: { msw: { handlers: [upgradeHandler(addPlan())] } },
+  tags: ['network'],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
   },
 };

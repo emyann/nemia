@@ -52,6 +52,10 @@ const standing = (has: boolean | undefined) => (has === undefined ? 'later' : ha
 /** The words of each standing. */
 const STANDING_WORDS = { ready: 'Ready', missing: 'Missing', later: 'Checked once added' } as const;
 
+/** A suggested start said in words: when it fires, and what it sends there. */
+const startWords = (spec: NonNullable<FactoryUpgradePlan['suggests']>[number]['spec']) =>
+  spec.when.kind === 'time' ? `at each fire of ${spec.when.cron}` : `on each card matching ${spec.when.labelSelector}`;
+
 /** What the plan relies on, each with its standing. */
 function Relies({ plan }: { plan: FactoryUpgradePlan }) {
   return (
@@ -121,7 +125,10 @@ function PlanSections({
             {plan.suggests.map((start) => (
               <li key={start.name} className="min-w-0">
                 <Checkbox isSelected={accepted.includes(start.name)} onChange={(checked) => tick(start.name, checked)}>
-                  <span className="min-w-0 font-mono text-body-small break-words">{start.name}</span>
+                  <span className="min-w-0 text-body-small break-words">
+                    <span className="font-mono">{start.name}</span>
+                    <span className="text-on-surface-variant"> {startWords(start.spec)}</span>
+                  </span>
                 </Checkbox>
               </li>
             ))}

@@ -1,12 +1,11 @@
 /**
  * The runners of a factory put onto a template: `nemia factory adopt` takes one over and `upgrade` files an upgrade, each by the plan's
  * digest its `--dry-run` printed (which previews it and writes nothing), and `resolve` gives a conflict of an upgrade its choice, a
- * `--file` read here and sent as its text; `nemia factory add --template` (`writes.ts`) sends its template as `templateOf` says.
- *
- * A `--template`, and each `--add-on`, is sent as `templateSent` says: a builtin's name as it is; under this machine's context, a folder
- * or an
- * archive by its whole path, which the factory made from it reads again on every pass, as the old path read it; under a remote one, an
- * archive's bytes, or a folder packed by this machine's `nemia template pack`, in base64, since the daemon's machine has neither.
+ * `--file` read here and sent as its text; `nemia factory add --template` (`writes.ts`) sends its template as `templateOf` says. A
+ * `--template`, and each `--add-on`, is sent as `templateSent` says: a builtin's name, or one a catalog lists, as it is; under this
+ * machine's context, a folder or an archive by its whole path, which the factory made from it reads again on every pass, as the old path
+ * read it; under a remote one, an archive's bytes, or a folder packed by this machine's `nemia template pack`, in base64, since the
+ * daemon's machine has neither.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,6 +22,9 @@ import { acceptLines, addOnLines, adoptLines, approveLine, firstLine, planLines,
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A package a catalog lists, `<name>@<catalog>`, which the daemon's store reads from the catalog's repository. */
+const FROM_CATALOG = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9._-]*$/;
 
 /** The archive `nemia template pack` writes of `folder` on this machine, read and removed; refused where it does not pack. */
 async function packed(folder: string, command: string, env: NodeJS.ProcessEnv) {
@@ -42,14 +44,15 @@ async function packed(folder: string, command: string, env: NodeJS.ProcessEnv) {
 }
 
 /**
- * The template `given` as the request sends it: a builtin's name as it is; under this machine's context, its whole path; under a remote
- * one, a file's bytes or a folder packed, in base64. Refused, under a remote context, where `given` is neither a file nor a folder.
+ * The template `given` as the request sends it: a builtin's name, or `<name>@<catalog>`, as it is; under this machine's context, its whole
+ * path; under a remote one, a file's bytes or a folder packed, in base64. Refused, under a remote context, where `given` is neither a file
+ * nor a folder.
  * @param given The template as typed: a builtin's name, a template's folder or an archive.
  * @param command The command's name, said in a refusal.
  * @param env The environment whose chosen context says whether the daemon is this machine's; this process's by default.
  */
 async function templateSent(given: string, command: string, env: NodeJS.ProcessEnv = process.env) {
-  if (TEMPLATE_NAME.test(given)) return { name: given };
+  if (TEMPLATE_NAME.test(given) || FROM_CATALOG.test(given)) return { name: given };
   if (chosenOf(env).kind !== 'remote') return { path: path.resolve(given) };
   const at = fs.statSync(given, { throwIfNoEntry: false });
   if (at?.isFile()) return { archive: fs.readFileSync(given).toString('base64') };

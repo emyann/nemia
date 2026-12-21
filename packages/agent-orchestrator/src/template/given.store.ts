@@ -16,7 +16,7 @@ import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { ARCHIVE_LIMIT, packArchive, unpackArchive } from '../archive/archive.ts';
 import { templateFiles } from './door/templates.store.ts';
-import { templateNameRefusal } from './door/templates.ts';
+import { catalogNamed, templateNameRefusal } from './door/templates.ts';
 
 /**
  * The folder of the store the templates sent to its api are kept in, each `<name>-<digest>.tgz`.
@@ -52,9 +52,9 @@ export const templateGiven = (given: string) =>
  */
 function taken(home: string, given: TemplateGiven) {
   if ('name' in given) {
-    if (templateNameRefusal(given.name) !== null)
+    if (templateNameRefusal(given.name) !== null && catalogNamed(given.name) === undefined)
       throw new Invalid({
-        message: `${JSON.stringify(given.name)} names no builtin template: name one by its folder's name, lowercase words joined by dashes, or send the template packed, { "archive": <base64 of nemia template pack's archive> }.`,
+        message: `${JSON.stringify(given.name)} names no builtin template: name one by its folder's name, lowercase words joined by dashes, one a catalog lists as <name>@<catalog>, or send the template packed, { "archive": <base64 of nemia template pack's archive> }.`,
         details: { kind: 'Template', causes: [{ reason: 'FieldValueInvalid', field: 'template.name' }] },
       });
     return { source: given.name, wrote: null };

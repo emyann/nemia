@@ -39,10 +39,24 @@ export type Problem = { file: string; line?: number; col?: number; message: stri
 /**
  * A `--template` as a person gives it, as a factory records it: a template's name (`templateNameRefusal` takes it) is a builtin template,
  * kept as the name and resolved on every read (`templatePlace`); anything else is a folder or archive, resolved from the working
- * directory. A folder whose name is a template's is named as a path, `./<name>`.
+ * directory, but `<name>@<catalog>`, a package a catalog lists, kept as typed. A folder whose name is a template's is named as a path,
+ * `./<name>`.
  * @param given The `--template` word as typed.
  */
-export const sourceGiven = (given: string) => (templateNameRefusal(given) === null ? given : path.resolve(given));
+export const sourceGiven = (given: string) =>
+  templateNameRefusal(given) === null || catalogNamed(given) !== undefined ? given : path.resolve(given);
+
+/** A package named by its catalog, `<name>@<catalog>`: each a name of lowercase words joined by dashes, the catalog's with dots too. */
+const FROM_CATALOG = /^([a-z0-9][a-z0-9-]*)@([a-z0-9][a-z0-9._-]*)$/;
+
+/**
+ * The package's name and its catalog's where `given` names one by its catalog, `<name>@<catalog>`; undefined for any other source.
+ * @param given The source as typed.
+ */
+export const catalogNamed = (given: string) => {
+  const [, name, catalog] = FROM_CATALOG.exec(given) ?? [];
+  return name === undefined || catalog === undefined ? undefined : { name, catalog };
+};
 
 /**
  * The name a recorded source fixes with no read of it: a builtin template's is the name it is recorded by; a folder's or an archive's is

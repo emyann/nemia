@@ -12,11 +12,12 @@ import { TemplateSource } from '../../template/door/templates.model.ts';
 import { addOnPlace, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
-import type { FactoryAddOn } from '../factory.ts';
+import type { FactoryAddOn, PackageFrom } from '../factory.ts';
+import { catalogPackage, fetchedPackage } from './from-catalog.verb.ts';
 
-/** The add-on at `source` as its place holds it, checked by itself. */
-const addOnAt = Effect.fn('addOnAt')(function* (source: string) {
-  const place = yield* addOnPlace(source);
+/** The add-on at `source`, or in its repository at its commit where it was taken from a catalog (`from`), checked by itself. */
+const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFrom | undefined) {
+  const place = from === undefined ? yield* addOnPlace(source) : yield* fetchedPackage(from);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   return { tree, checked: yield* tried(() => checkedTree(tree, packageSkillNames())) };
 });
@@ -40,7 +41,7 @@ export const assembledAt = Effect.fn('assembledAt')(function* (source: string, a
   const place = yield* templatePlace(source);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   if (addOns.length === 0) return { opened: yield* tried(() => openedTree(place, tree, packageSkillNames())), digest: tree.digest ?? '' };
-  const read = yield* Effect.forEach(addOns, (pin) => Effect.map(addOnAt(pin.source), (now) => ({ pin, now })));
+  const read = yield* Effect.forEach(addOns, (pin) => Effect.map(addOnAt(pin.source, pin.from), (now) => ({ pin, now })));
   const moved = read.flatMap(({ pin, now }) => pinRefusal(pin, { version: now.checked.version, digest: now.tree.digest }) ?? []);
   if (moved.length) return { problems: moved, name: tree.name };
   return yield* tried(() => {
@@ -53,8 +54,9 @@ export const assembledAt = Effect.fn('assembledAt')(function* (source: string, a
 
 /** The add-on `given` names, pinned as its place holds it now; refused, naming `verb`, where it is no add-on or does not pass its check. */
 const pinned = Effect.fn('pinned')(function* (given: string, verb: string, notDone: string) {
-  const source = sourceGiven(given);
-  const { tree, checked } = yield* addOnAt(source);
+  const from = yield* catalogPackage(given, 'add-on');
+  const source = from === undefined ? sourceGiven(given) : given;
+  const { tree, checked } = yield* addOnAt(source, from);
   const problems = isAddOn(checked.folder) ? checked.problems.map(problemLine) : [`its nemia.yaml is not of kind AddOn`];
   if (problems.length || typeof checked.version !== 'string' || tree.digest === undefined)
     return yield* Effect.fail(
@@ -63,7 +65,13 @@ const pinned = Effect.fn('pinned')(function* (given: string, verb: string, notDo
         details: { kind: 'Template', name: tree.name, causes: [{ reason: 'FieldValueInvalid', field: 'addOns' }] },
       }),
     );
-  return { name: tree.name, source, version: checked.version, digest: tree.digest } satisfies FactoryAddOn;
+  return {
+    name: tree.name,
+    source,
+    version: checked.version,
+    digest: tree.digest,
+    ...(from !== undefined && { from }),
+  } satisfies FactoryAddOn;
 });
 
 /** What an upgrade asks of a factory's add-ons: the sources to attach or move, the names to detach, and the words of its refusals. */

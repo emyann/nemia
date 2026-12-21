@@ -22,7 +22,13 @@ export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryA
   a.length === b.length &&
   a.every((one, i) => {
     const other = b[i];
-    return other?.name === one.name && other.source === one.source && other.version === one.version && other.digest === one.digest;
+    return (
+      other?.name === one.name &&
+      other.source === one.source &&
+      other.version === one.version &&
+      other.digest === one.digest &&
+      other.from?.commit === one.from?.commit
+    );
   });
 
 /** An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name. */
@@ -56,7 +62,10 @@ export const lockText = (template: LockedTemplate, addOns: readonly FactoryAddOn
     [['apiVersion'], 'nemia.dev/v1alpha1'],
     [['kind'], 'Lock'],
     [['template'], template],
-    [['addOns'], addOns.map(({ name, source, version, digest }) => ({ name, source, version, digest }))],
+    [
+      ['addOns'],
+      addOns.map(({ name, source, version, digest, from }) => ({ name, source, version, digest, ...(from !== undefined && { from }) })),
+    ],
   ]);
 
 /**

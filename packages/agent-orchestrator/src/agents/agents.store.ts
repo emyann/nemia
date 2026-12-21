@@ -183,6 +183,33 @@ export function agentFilesOf(step: StepSpec, skills: SkillsFound) {
   });
 }
 
+/** The most skill folders the process remembers a version of. */
+export const RENDERED_VERSIONS_ENTRIES = 4096;
+
+const versionsRemembered = new Map<string, string>();
+
+/**
+ * A rendered skill's version (`skillVersion`), remembered by its path in the run's frozen folder. A frozen folder is named by the digest of
+ * its content and written read-only, so what is under a path never changes and the memo never goes stale; the least recently read is let go
+ * past `RENDERED_VERSIONS_ENTRIES`. A skill whose copy is not there is not remembered.
+ * @param dir The skill's folder inside a frozen step folder.
+ */
+const versionRemembered = (dir: string) => {
+  const known = versionsRemembered.get(dir);
+  if (known !== undefined) {
+    versionsRemembered.delete(dir);
+    versionsRemembered.set(dir, known);
+    return known;
+  }
+  const version = skillVersion(dir);
+  if (version === null) return null;
+  versionsRemembered.set(dir, version);
+  for (const old of [...versionsRemembered.keys()].slice(0, Math.max(0, versionsRemembered.size - RENDERED_VERSIONS_ENTRIES))) {
+    versionsRemembered.delete(old);
+  }
+  return version;
+};
+
 /**
  * The version (`skillVersion`) of each skill `nemia start` rendered for a step of `run` (`agentFilesOf`), by the name its line writes,
  * read off its copy, filed under its bare name, in the step's folder (`agentFilesAt`): a skill whose copy is not there — a step whose
@@ -199,7 +226,7 @@ export function renderedSkillVersions(home: string, run: Pick<Run, 'agentFiles'>
   const skills = path.join(at, pluginOf(agent.name), 'skills');
   return new Map(
     agent.skills.flatMap((name) => {
-      const version = skillVersion(path.join(skills, bareSkillOf(name)));
+      const version = versionRemembered(path.join(skills, bareSkillOf(name)));
       return version === null ? [] : [[name, version] as const];
     }),
   ) satisfies Map<string, string>;

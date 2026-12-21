@@ -33,6 +33,7 @@ import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { rowsDue } from '../src/stats/try-rows.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
@@ -628,6 +629,30 @@ describe('A run measured as its record says: a lone gate approved, a run called 
       );
     },
   );
+  s.test('an over run whose task never settled has its facts row written on one pass, and is not read again on the next', async () => {
+    const { id } = await start(ONE);
+    await tick();
+    spawn(`${id}-work`);
+    const run = runRecord(ROOT, id);
+    const pass = () =>
+      stage.runWith(
+        b.e,
+        Effect.gen(function* () {
+          const e = yield* EngineService;
+          const { views } = yield* taskPhasesRead(run);
+          return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+        }),
+      );
+    const first = await pass();
+    assert.ok(first !== undefined && 'runFacts' in first, 'the first pass writes the run row though its task is unsettled');
+    await stage.runWith(
+      b.e,
+      Effect.gen(function* () {
+        yield* (yield* RunDoor).runs.settle(run, { write: false, asks: [], rounds: [], rows: first });
+      }),
+    );
+    assert.equal(await pass(), undefined, 'the row is held and no try is due: the run is not read again');
+  });
   s.test('a run called off is handed over once its task has stopped, as cancelled', async () => {
     const { id } = await start(ONE);
     await tick();

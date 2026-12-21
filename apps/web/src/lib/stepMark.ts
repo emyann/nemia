@@ -32,6 +32,7 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
   sent: 'done',
   skipped: 'off',
   paused: 'rest',
+  queued: 'rest',
   cancelled: 'rest',
   unknown: 'rest',
 };

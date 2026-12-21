@@ -478,6 +478,15 @@ export function heldUrl(home: string, url: string) {
 }
 
 /**
+ * The url the api ticking the store `home` serves at, off its lease, or undefined where none ticks it or the holder is no api.
+ * @param home The store's directory (`WF_ROOT`).
+ */
+export function apiUrlOn(home: string) {
+  const standing = daemonStanding(home);
+  return standing.kind === 'ticking' && standing.file.by === 'api' ? standing.file.url : undefined;
+}
+
+/**
  * Write down what the engine of this process serves on its own port, `cards`, by harness name, into the file this process holds the
  * store by — only while it names this process and has not let the store go: a file of another holder, or none, is not this process's
  * to write, as `heldUrl`'s is not. One writer of the lease, as ever. Answers whether it was written.

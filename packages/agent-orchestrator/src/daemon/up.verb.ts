@@ -367,8 +367,9 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * it, so as the scope closes each is let go between two tool calls, before the lease, and what that hold serves on its own port written
  * onto the lease beside the api's url (`heldServes`), by this process, which is the one that holds it — so another process on this
  * store can follow one of those sessions live rather than off the files; its series and the caller's (`series`) born at zero and
- * exported so (`DAEMON_SERIES`, `seriesBorn`) before anything counts into them; its line in the feed (`saidStarted`); `onTaken`; then a
- * pass on `e` each time a wake names a key (`runController`), each written down (`passed`) and logged (`logPass`), through whatever logger
+ * exported so (`DAEMON_SERIES`, `seriesBorn`) before anything counts into them; its line in the feed (`saidStarted`); `onTaken`; the
+ * program controller, once the api's url is on the lease so a program is filed with it; then a pass on `e` each time a wake names a key
+ * (`runController`), each written down (`passed`) and logged (`logPass`), through whatever logger
  * the process provides. It
  * beats on a fiber forked in the scope, so a long pass is not taken for stalled and taken over mid-pass, and it fails at the first pass
  * that finds the store taken over (`stillHeld`, `takenFromLine`). On another fiber in the scope it asks each harness for its quota, at
@@ -491,7 +492,6 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(modelsAskedEvery(models ?? ((name) => e.models(name)), home));
     yield* Effect.forkScoped(over(e)(subscriptionController()));
     yield* Effect.forkScoped(over(e)(nemiaController()));
-    yield* Effect.forkScoped(over(e)(programController()));
     yield* Effect.forkScoped(factoryController());
     yield* Effect.forkScoped(clones());
     yield* Effect.forkScoped(compaction());
@@ -514,6 +514,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(readied(memo, (read) => void (ready = read))), over(e)));
     yield* saidStarted(taken);
     if (onTaken) yield* onTaken(taken);
+    yield* Effect.forkScoped(over(e)(programController()));
     let said = NOTHING_SAID;
     return yield* runController(
       { repo, workingSet: ws, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },

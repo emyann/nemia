@@ -439,6 +439,29 @@ const FOR_A_SLOT = staged({
   status: { ...IN_FLIGHT_STATE, moving: false },
 });
 
+/**
+ * A run whose implement signed off and whose check waits for memory: 4Gi asked, 248Mi free, 2Gi kept for a person's turn, as the api
+ * serves it (`queuedFor`). Not among the targets: its own stories read it.
+ */
+export const CHECK_QUEUED = staged({
+  name: 'factory-take-a-template-from-8ov1',
+  brief: 'factory: take a template from a folder',
+  workflow: 'quick',
+  labels: { area: 'factory', work: 'feature' },
+  now: {
+    implement: {
+      ...step('implement', 'running', 'Checking', 'running', 'checking'),
+      verdict: { result: 'running', exit: null },
+      queuedFor: { task: 'check', wait: { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } },
+    },
+    review: toCome('review'),
+    land: toCome('land'),
+  },
+  minutes: 48,
+  usd: 6.2,
+  status: { ...IN_FLIGHT_STATE, moving: false },
+});
+
 /** A run a person holds until 1sw7 lands, saying why and who they are. */
 const HELD = staged({
   name: 'cli-the-rest-of-the-move-c7un',

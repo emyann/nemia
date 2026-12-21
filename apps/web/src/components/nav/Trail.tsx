@@ -15,7 +15,8 @@ type TrailLevel = { readonly name: string; readonly to?: TrailTo };
 /**
  * Where a deep page is, in its head: the kit's `Breadcrumbs`, a level a link to its page, from the factory down to the page itself, which
  * is the last and no link. Each level's address is built by the router from its route (`buildLocation`), and the root's `RouterProvider`
- * navigates it, for a click and for Enter alike. Its `levels` run from the factory's first to the page's own last.
+ * navigates it, for a click and for Enter alike. A long name, a run's whole brief when it has no title, is cut to one line, whole on
+ * hover. Its `levels` run from the factory's first to the page's own last.
  */
 export function Trail({ levels }: { levels: readonly TrailLevel[] }) {
   const router = useRouter();
@@ -23,8 +24,10 @@ export function Trail({ levels }: { levels: readonly TrailLevel[] }) {
     <nav aria-label="Where you are" data-trail>
       <Breadcrumbs>
         {levels.map((level, at) => (
-          <Breadcrumb key={at} id={at} href={level.to && router.buildLocation(level.to).href}>
-            {level.name}
+          <Breadcrumb key={at} id={at} className="min-w-0" href={level.to && router.buildLocation(level.to).href}>
+            <span className="block max-w-[32ch] truncate" title={level.name}>
+              {level.name}
+            </span>
           </Breadcrumb>
         ))}
       </Breadcrumbs>

@@ -1,9 +1,9 @@
 /**
  * What an add-on's page offers each factory in its Factories panel (`addOnOffer`, src/lib/addOnOffer.ts), off the factory's record as
- * the factories list reads it: nothing where the factory is made by hand, since only a template's factory takes an add-on; Remove,
- * with the version it holds, where its template already has the add-on; else Add. Each press sends the upgrade's ask it carries to
- * the api's dry run, `addOns: [{ name }]` to attach or `detach: [name]` to detach, and the board decides nothing more: the dry run says
- * what the change does.
+ * the factories list reads it: Remove, with the version it holds, where its template already has the add-on; else Add, a factory
+ * made by hand included, since its first add-on puts it on the blank template (the upgrade's dry run says so). Each press sends
+ * the upgrade's ask it carries to the api's dry run, `addOns: [{ name }]` to attach or `detach: [name]` to detach, and the board
+ * decides nothing more: the dry run says what the change does.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { FactoryUpgradeWrite } from 'objects';
@@ -15,11 +15,9 @@ export type HeldAddOn = { readonly name: string; readonly version: string };
 export type OfferedFactory = { readonly template: { readonly addOns?: readonly HeldAddOn[] } | null };
 
 /**
- * What the row offers: `none`, no press, the factory made by hand; `add`, the press that asks to attach it; `remove`, the version it
- * holds and the press that asks to detach it.
+ * What the row offers: `add`, the press that asks to attach it; `remove`, the version it holds and the press that asks to detach it.
  */
 export type AddOnOffer =
-  | { readonly kind: 'none' }
   | { readonly kind: 'add'; readonly ask: FactoryUpgradeWrite }
   | { readonly kind: 'remove'; readonly version: string; readonly ask: FactoryUpgradeWrite };
 
@@ -29,9 +27,9 @@ const heldOf = (name: string, factory: OfferedFactory) => (factory.template?.add
 const addOnOfferSpec = spec<(name: string, factory: OfferedFactory) => AddOnOffer>({
   requires: ({ input: [name] }) => name.length > 0,
   ensures: {
-    noneExactlyWhenHandMade: {
-      description: 'A factory made by hand is offered nothing, and every factory made from a template is offered a press',
-      condition: ({ input: [, factory], output }) => (output.kind === 'none') === (factory.template === null),
+    handMadeOffersAdd: {
+      description: 'A factory made by hand is offered Add, since its first add-on puts it on the blank template',
+      condition: ({ input: [, factory], output }) => (factory.template === null ? output.kind === 'add' : true),
     },
     removeExactlyWhenHeld: {
       description: "Remove is offered exactly where the factory's template has the add-on",

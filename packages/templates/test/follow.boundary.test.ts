@@ -107,7 +107,7 @@ async function following(
   program: (typeof PROGRAMS)[number],
   env: Record<string, string>,
   during: (seen: Seen) => Promise<void>,
-  { bin, watch = 'quiet', served = true }: { bin?: string; watch?: Watch; served?: boolean } = {},
+  { bin, watch = 'quiet', served = true, server }: { bin?: string; watch?: Watch; served?: boolean; server?: string } = {},
 ) {
   const dir = bin ?? scratch('wf-follow-bin-');
   const api = await stubApi(dir, watch);
@@ -120,7 +120,7 @@ async function following(
       PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
       HOME: dir,
       NEMIA_DIR: dir,
-      ...(served ? { NEMIA_SERVER: api.url } : {}),
+      ...(served ? { NEMIA_SERVER: server ?? api.url } : {}),
       WF_SESSION_TOKEN: 'tok-1',
       WF_FACTORY: 'mill',
       GIT_CONFIG_GLOBAL: '/dev/null',
@@ -187,19 +187,6 @@ test.each(PROGRAMS)('$name: a watch that says nothing leaves the passes to the b
   );
 });
 
-test.each(PROGRAMS)("$name: a watch of BOOKMARKs alone wakes no pass: the passes are the backstop's", async (program) => {
-  await following(
-    program,
-    { [program.backstop]: '2' },
-    async ({ reaches, count }) => {
-      await reaches('passes.log', 2);
-      assert.equal(count('watch.log'), 1);
-      assert.equal(count('passes.log'), 2, 'a woken pass would come at once after the floor, before the backstop');
-    },
-    { watch: 'bookmark' },
-  );
-});
-
 test.each(PROGRAMS)('$name: a watch the api refuses is opened again, and the passes go on', async (program) => {
   await following(
     program,
@@ -228,6 +215,24 @@ test.each(PROGRAMS)(
     );
   },
 );
+
+test.each(PROGRAMS)('$name: an api nothing listens at is tried again, its cause said, and the passes go on', async (program) => {
+  const closed = http.createServer();
+  await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+  const address = closed.address();
+  const server = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+  await new Promise<void>((resolve) => closed.close(() => resolve()));
+  await following(
+    program,
+    { [program.backstop]: '1' },
+    async ({ reaches, count, err }) => {
+      await reaches('passes.log', 3);
+      assert.match(err(), /ECONNREFUSED/);
+      assert.equal(count('watch.log'), 0);
+    },
+    { server },
+  );
+});
 
 test.each(PROGRAMS)('$name: with no NEMIA_SERVER no watch is opened, the passes go on every backstop, and it says so', async (program) => {
   await following(
@@ -279,5 +284,23 @@ test.each([
       assert.equal(gh.calls().filter((call) => call.argv.join(' ').includes('pr list')).length, reads);
     },
     { bin, watch: 'ended' },
+  );
+});
+
+test("ci-watch.ts: a watch of BOOKMARKs alone wakes no pass: the second pass is the backstop's, a full one that reads GitHub again", async () => {
+  const bin = scratch('wf-follow-bin-');
+  const gh = ghIn(bin, [{ when: 'pr list', out: '[]' } satisfies Rule]);
+  await following(
+    PROGRAMS[1],
+    { WF_CI_WATCH_SECONDS: '6', NEMIA_RUNS: waitingOn('Unknown'), ...gh.env() },
+    async ({ reaches }) => {
+      await reaches('passes.log', 3);
+      assert.equal(
+        gh.calls().filter((call) => call.argv.join(' ').includes('pr list')).length,
+        2,
+        'a pass the BOOKMARK woke, at the floor of 5 s, would leave a wait on GitHub to the backstop and read it once',
+      );
+    },
+    { bin, watch: 'bookmark' },
   );
 });

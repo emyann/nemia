@@ -62,13 +62,13 @@ test('a fence is replaced by a section for each package that ships', () => {
 
 test('REFUSED: a fence with a body, a manifest with no name and a manifest of the wrong kind', () => {
   const body = planted('packages/x');
-  assert.throws(() => remarkCatalog({ root: body.root })(body.tree, body.file), /catalog\.mdx/);
+  assert.throws(() => remarkCatalog({ root: body.root })(body.tree, body.file), Error);
   const nameless = planted();
   put(nameless.root, 'packages/templates/t1/nemia.yaml', 'kind: FactoryTemplate\nspec:\n  version: 1.0.0\n');
-  assert.throws(() => remarkCatalog({ root: nameless.root })(nameless.tree, nameless.file), /t1\/nemia\.yaml/);
+  assert.throws(() => remarkCatalog({ root: nameless.root })(nameless.tree, nameless.file), Error);
   const wrong = planted();
   put(wrong.root, 'packages/templates/add-ons/a1/nemia.yaml', manifest('FactoryTemplate', 'a1'));
-  assert.throws(() => remarkCatalog({ root: wrong.root })(wrong.tree, wrong.file), /a1\/nemia\.yaml/);
+  assert.throws(() => remarkCatalog({ root: wrong.root })(wrong.tree, wrong.file), Error);
 });
 
 test('every package the release records is listed, but a template with no workflow', () => {

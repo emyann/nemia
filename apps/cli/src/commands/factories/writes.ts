@@ -7,7 +7,7 @@
 import { DRY_RUN_ALL, type Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { listArg, said, switchArg } from '../requests.ts';
-import { textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
+import { startedLines, textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
 import { addPlanLines } from './plan.ts';
 import { setsOf, templateOf } from './templated.ts';
 
@@ -51,6 +51,7 @@ export async function factoryAdd(args: Args) {
       : [
           `made from ${madeFrom(template, place)} at ${template.version}; the daemon renders its tree into ${tree ?? ''} on its next pass (nemia up)`,
         ]),
+    ...startedLines(template?.addOns),
     ...trustedLines(filed.name, filed.trusts),
   ]);
   return 0;

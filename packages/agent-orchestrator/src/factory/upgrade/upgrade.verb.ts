@@ -39,7 +39,7 @@ import { templateRead } from '../applied/from-catalog.verb.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
 import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
-import { upgradeDeclaredIn } from '../../template/upgrade-add-ons.ts';
+import { upgradeDeclaredIn } from '../../template/index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';

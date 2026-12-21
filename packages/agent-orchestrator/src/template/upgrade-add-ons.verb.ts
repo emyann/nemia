@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { VERSION } from '../version/version.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
-import { upgradeHolds } from '../factory/upgrade/picked.ts';
+import { upgradeHolds } from '../factory/upgrade/index.ts';
 import { declaredSettings, isAddOn } from './index.ts';
 import { shippedFor } from './starting.verb.ts';
 import { upgradeCases, upgradeDeclaredIn, upgradeLine, upgradeRefusal, type UpgradeSetting } from './upgrade-add-ons.ts';

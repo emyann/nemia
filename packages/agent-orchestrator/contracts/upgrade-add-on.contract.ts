@@ -84,11 +84,6 @@ const upgradePicksSpec = spec<
       description: 'An add-on the factory has already, or that the person detaches, is not attached by the declaration',
       condition: ({ input: [, , had, detached], output }) => output.every((name) => !had.includes(name) && !detached.includes(name)),
     },
-    everyHoldingPicked: {
-      description: 'Each entry that holds, of an add-on the factory has not and the person does not detach, is attached',
-      condition: ({ input: [declared, held, had, detached], output }) =>
-        declared.every((one) => !holdsOn(one, held) || had.includes(one.name) || detached.includes(one.name) || output.includes(one.name)),
-    },
     namedOnce: {
       description: 'No add-on is attached twice',
       condition: ({ output }) => output.every((name, i) => output.every((other, j) => i === j || name !== other)),
@@ -112,16 +107,6 @@ const upgradeCasesSpec = spec<(declared: readonly UpgradeAddOn[]) => readonly (r
     emptyJudged: {
       description: 'The case where the factory held none of the settings named is always judged',
       condition: ({ output }) => output.some((one) => one.length === 0),
-    },
-    compatiblePairJudged: {
-      description: 'Every two entries that could be picked on one factory both hold on some case judged',
-      condition: ({ input: [declared], output }) =>
-        declared.every((a) => declared.every((b) => !compatible(a, b) || output.some((held) => holdsOn(a, held) && holdsOn(b, held)))),
-    },
-    onlyNamedValues: {
-      description: 'A case holds only settings an entry names, at a value it names, each key once',
-      condition: ({ input: [declared], output }) =>
-        output.every((held) => keysOnce(held) && held.every((one) => declared.some((entry) => heldAt(entry.whenSetting, one)))),
     },
   },
 });
@@ -172,3 +157,46 @@ const upgradeRefusalSpec = spec<
 
 /** `upgradeRefusal`'s type, which `src/template/upgrade-add-ons.ts` takes. */
 export type UpgradeRefusalOf = Implementation<typeof upgradeRefusalSpec>;
+
+/**
+ * The laws of `upgradePicks` and `upgradeCases` that tsverify leaves unsettled (`bounded` and `unknown`: out of work, 17 to 31 s), held
+ * by tests (`src/factory/upgrade/picked.test.ts`, `src/template/upgrade-add-ons.test.ts`) and not by the verifier. No function takes an
+ * `Implementation` of them; the tests run the real functions.
+ */
+export const upgradePicksTestedSpec = spec<
+  (
+    declared: readonly UpgradeAddOn[],
+    held: readonly UpgradeSetting[],
+    had: readonly string[],
+    detached: readonly string[],
+  ) => readonly string[]
+>({
+  open: ['output'],
+  requires: ({ input: [declared, held] }) => keysOnce(held) && declared.every((one) => keysOnce(one.whenSetting)),
+  ensures: {
+    everyHoldingPicked: {
+      description: 'Each entry that holds, of an add-on the factory has not and the person does not detach, is attached',
+      condition: ({ input: [declared, held, had, detached], output }) =>
+        declared.every((one) => !holdsOn(one, held) || had.includes(one.name) || detached.includes(one.name) || output.includes(one.name)),
+    },
+  },
+});
+
+/** The laws of `upgradeCases` that tsverify leaves `unknown` (out of work), held by `src/template/upgrade-add-ons.test.ts`. */
+export const upgradeCasesTestedSpec = spec<(declared: readonly UpgradeAddOn[]) => readonly (readonly UpgradeSetting[])[]>({
+  open: ['output'],
+  requires: ({ input: [declared] }) =>
+    declared.every((one) => keysOnce(one.whenSetting) && one.whenSetting.every((setting) => setting.value === setting.value)),
+  ensures: {
+    compatiblePairJudged: {
+      description: 'Every two entries that could be picked on one factory both hold on some case judged',
+      condition: ({ input: [declared], output }) =>
+        declared.every((a) => declared.every((b) => !compatible(a, b) || output.some((held) => holdsOn(a, held) && holdsOn(b, held)))),
+    },
+    onlyNamedValues: {
+      description: 'A case holds only settings an entry names, at a value it names, each key once',
+      condition: ({ input: [declared], output }) =>
+        output.every((held) => keysOnce(held) && held.every((one) => declared.some((entry) => heldAt(entry.whenSetting, one)))),
+    },
+  },
+});

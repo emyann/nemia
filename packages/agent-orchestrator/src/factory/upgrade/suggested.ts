@@ -69,4 +69,5 @@ export const startsAccepted = Effect.fn('startsAccepted')(function* (entries: re
  * render, and refused by `startsAccepted`.
  * @param asked The names held, accepted and declined.
  */
-export const startsWanted = (asked: AcceptAsked) => [...new Set([...asked.held, ...asked.accept])].filter((n) => !asked.decline.includes(n));
+export const startsWanted = (asked: AcceptAsked) =>
+  [...new Set([...asked.held, ...asked.accept])].filter((n) => !asked.decline.includes(n));

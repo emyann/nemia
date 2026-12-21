@@ -109,7 +109,9 @@ const AddOnMove = Schema.Struct({
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The version the factory has; absent where it is attached.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
   as: Schema.optionalKey(
-    Schema.String.annotate({ description: 'The name its workflow takes in the factory, where it is not the block\'s own; absent otherwise.' }),
+    Schema.String.annotate({
+      description: "The name its workflow takes in the factory, where it is not the block's own; absent otherwise.",
+    }),
   ),
   trust: Schema.optionalKey(
     Schema.Literals(CATALOG_TRUSTS).annotate({
@@ -131,7 +133,8 @@ const SuggestedTriggers = Schema.optionalKey(
   Schema.Array(
     Schema.Struct({
       name: Schema.String.annotate({
-        description: 'The name to accept it by, as `accept` and `decline` give it; a time start is named by its workflow, the cards by `<workflow>-cards`.',
+        description:
+          'The name to accept it by, as `accept` and `decline` give it; a time start is named by its workflow, the cards by `<workflow>-cards`.',
       }),
       spec: TriggerSpec,
       accepted: Schema.optionalKey(
@@ -864,7 +867,9 @@ export const FactoryUpgradeWrite = Schema.Struct({
   renames: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
-        block: Schema.String.annotate({ description: 'The workflow block to rename, as the filing gives it: `workflow/<name>@<catalog>`.' }),
+        block: Schema.String.annotate({
+          description: 'The workflow block to rename, as the filing gives it: `workflow/<name>@<catalog>`.',
+        }),
         name: Schema.String.annotate({ description: 'The name its workflow takes in the factory.' }),
       }),
     ).annotate({ description: 'The names the workflow blocks attached take in the factory; the block keeps its identity.' }),

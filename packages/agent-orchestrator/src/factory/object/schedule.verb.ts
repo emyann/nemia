@@ -64,7 +64,9 @@ export const schedulesOf = Effect.fn('schedulesOf')(function* (
   if (listing === undefined || 'error' in listing) return [];
   const verify = yield* setting('verifyRest');
   const listed = yield* Effect.flatMap(keptRuns(memo, scheduleRun, verify), (runs) => schedulesListed(home, runs));
-  return listed.filter((s) => s.factory === namespace).map((s) => scheduleOf(s, { ...listing, schedules: heldSchedules(home, listing) }, at));
+  return listed
+    .filter((s) => s.factory === namespace)
+    .map((s) => scheduleOf(s, { ...listing, schedules: heldSchedules(home, listing) }, at));
 });
 
 /** A page of the schedules of the factory `namespace` (`ScheduleList`), read now at the store `home`, the runs through `memo`. */

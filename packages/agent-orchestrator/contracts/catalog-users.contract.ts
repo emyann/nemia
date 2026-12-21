@@ -42,14 +42,12 @@ const catalogUsersSpec = spec<(item: UsedItem, factories: readonly FactoryUses[]
   ensures: {
     takenItselfIsUsed: {
       description: 'A factory whose template or add-on is pinned to the item, a block taken alone among them, uses it',
-      condition: ({ input: [item, factories], output }) =>
-        factories.every((f) => !tookIt(item, f) || output.includes(f.name)),
+      condition: ({ input: [item, factories], output }) => factories.every((f) => !tookIt(item, f) || output.includes(f.name)),
     },
     broughtBlockIsUsed: {
       description:
         "A factory that took a package from the catalog's repository and whose tree holds the block uses it, though it never added it alone",
-      condition: ({ input: [item, factories], output }) =>
-        factories.every((f) => !broughtIt(item, f) || output.includes(f.name)),
+      condition: ({ input: [item, factories], output }) => factories.every((f) => !broughtIt(item, f) || output.includes(f.name)),
     },
     noOtherUser: {
       description: 'No other factory is said to use it: one that took nothing from the repository uses none of its items',

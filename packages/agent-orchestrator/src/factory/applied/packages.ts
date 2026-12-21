@@ -64,7 +64,8 @@ export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly Fact
     if (before === undefined) moves.push({ name: one.name, to: at(one), ...named });
     else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: at(before), to: at(one), ...named });
   }
-  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: at(one), ...(one.as === undefined ? {} : { as: one.as }) });
+  for (const one of was)
+    if (!wanted.has(one.name)) moves.push({ name: one.name, from: at(one), ...(one.as === undefined ? {} : { as: one.as }) });
   return moves;
 }
 

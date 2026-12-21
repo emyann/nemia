@@ -4,6 +4,7 @@
  */
 import type { AcceptedOf, Offered } from '../../../contracts/accepted-triggers.contract.ts';
 import { pageSuggestions } from '../../folder/folder.ts';
+import type { Suggestion } from '../../suggestion/suggestion.ts';
 
 /** A file of a render, by its place in a tree. */
 type RenderFile = { readonly path: string; readonly bytes: Buffer };
@@ -17,21 +18,25 @@ const PAGE = /^workflows\/([^/]+)\/WORKFLOW\.md$/;
  * @param files The files of a render.
  */
 export function offeredBy(files: readonly RenderFile[]) {
-  const seen = new Set<string>();
-  const offered: Offered[] = [];
-  for (const { path, bytes } of files) {
+  const all = files.flatMap(({ path, bytes }) => {
     const workflow = PAGE.exec(path)?.[1];
-    if (workflow === undefined) continue;
-    for (const when of pageSuggestions(bytes.toString('utf8'))) {
-      const name = when.kind === 'time' ? workflow : `${workflow}-cards`;
-      if (seen.has(name)) continue;
-      seen.add(name);
-      if (when.kind === 'time')
-        offered.push({ name, workflow, kind: 'time', cron: when.cron, brief: when.brief, ...(when.tz === undefined ? {} : { tz: when.tz }) });
-      else offered.push({ name, workflow, kind: 'cards', labelSelector: when.labelSelector });
-    }
-  }
-  return offered;
+    return workflow === undefined ? [] : pageSuggestions(bytes.toString('utf8')).map((when) => offerOf(workflow, when));
+  });
+  return all.filter((one, i) => all.findIndex((other) => other.name === one.name) === i);
+}
+
+/** The start `when` of `workflow` as an offer under the name the plan gives it. */
+function offerOf(workflow: string, when: Suggestion) {
+  if (when.kind === 'cards')
+    return { name: `${workflow}-cards`, workflow, kind: 'cards', labelSelector: when.labelSelector } satisfies Offered;
+  return {
+    name: workflow,
+    workflow,
+    kind: 'time',
+    cron: when.cron,
+    brief: when.brief,
+    ...(when.tz === undefined ? {} : { tz: when.tz }),
+  } satisfies Offered;
 }
 
 /**
@@ -42,7 +47,9 @@ export function offeredBy(files: readonly RenderFile[]) {
 export const acceptedOf: AcceptedOf = (offered, asked) => {
   const wanted = (name: string) => (asked.held.includes(name) || asked.accept.includes(name)) && !asked.decline.includes(name);
   const taken = offered.filter((o) => wanted(o.name));
-  const triggers = taken.flatMap((o) => (o.kind === 'cards' ? [{ name: o.name, workflow: o.workflow, labelSelector: o.labelSelector }] : []));
+  const triggers = taken.flatMap((o) =>
+    o.kind === 'cards' ? [{ name: o.name, workflow: o.workflow, labelSelector: o.labelSelector }] : [],
+  );
   const schedules = taken.flatMap((o) =>
     o.kind === 'time' ? [{ workflow: o.workflow, cron: o.cron, brief: o.brief, ...(o.tz === undefined ? {} : { tz: o.tz }) }] : [],
   );

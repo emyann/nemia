@@ -24,7 +24,11 @@ import { catalogPackage, fetchedBlock, fetchedPackage, templateRead } from './fr
 const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFrom | undefined, as?: string) {
   const block = catalogNamed(source)?.block;
   const place =
-    from === undefined ? yield* addOnPlace(source) : block === undefined ? yield* fetchedPackage(from) : yield* fetchedBlock(from, block, as);
+    from === undefined
+      ? yield* addOnPlace(source)
+      : block === undefined
+        ? yield* fetchedPackage(from)
+        : yield* fetchedBlock(from, block, as);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   return { tree, checked: yield* tried(() => checkedTree(tree, packageSkillNames())) };
 });
@@ -66,7 +70,13 @@ export const assembledAt = Effect.fn('assembledAt')(function* (template: Templat
 });
 
 /** The add-on `given` names, pinned as its place holds it now; refused, naming `verb`, where it is no add-on or does not pass its check. */
-const pinned = Effect.fn('pinned')(function* (given: string, verb: string, notDone: string, held: readonly FactoryAddOn[], renamed: string | undefined) {
+const pinned = Effect.fn('pinned')(function* (
+  given: string,
+  verb: string,
+  notDone: string,
+  held: readonly FactoryAddOn[],
+  renamed: string | undefined,
+) {
   const from = yield* catalogPackage(given, 'add-on');
   const source = from === undefined ? sourceGiven(given) : given;
   const block = catalogNamed(source)?.block;
@@ -113,7 +123,8 @@ type AddOnsAsked = {
 /** What a refused rename says to do next. */
 const renameRefusalLine = (refused: NonNullable<ReturnType<typeof renamesRefusal>>, verb: string, notDone: string) => {
   const fix = {
-    NotAttached: 'name a block this same command attaches with --block, as --rename takes it: --block workflow/<name>@<catalog> --rename workflow/<name>@<catalog>=<new name>',
+    NotAttached:
+      'name a block this same command attaches with --block, as --rename takes it: --block workflow/<name>@<catalog> --rename workflow/<name>@<catalog>=<new name>',
     NotAWorkflow: 'only a workflow block takes another name: an agent or a skill is found by its own name, so drop its --rename',
     RenamedTwice: 'give each block one --rename',
     NameTaken: 'give each block a name of its own',
@@ -127,7 +138,7 @@ const renameRefusalLine = (refused: NonNullable<ReturnType<typeof renamesRefusal
  * (`Conflict`), but one taken from a catalog, which its commit pins; a block taken alone and an add-on under one name (`Conflict`, since
  * the one would replace the other unasked); and a detach of one the factory does not have (`NotFound`, naming those it has).
  * @param held The add-ons the factory has, in order.
- * @param asked What is asked of them, with the factory's name, the renames of the workflow blocks it attaches and the words its refusals carry.
+ * @param asked What is asked of them: the factory's name, the renames of the workflow blocks it attaches, and its refusals' words.
  */
 export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly FactoryAddOn[], asked: AddOnsAsked) {
   const { factory, verb, notDone } = asked;
@@ -154,13 +165,7 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
       }),
     );
   for (const given of asked.attach) {
-    const one = yield* pinned(
-      given,
-      verb,
-      notDone,
-      held,
-      asked.renames.find((r) => r.block === given)?.name,
-    );
+    const one = yield* pinned(given, verb, notDone, held, asked.renames.find((r) => r.block === given)?.name);
     const before = held.find((other) => other.name === one.name);
     if (one.from === undefined && before?.version === one.version && before.digest !== one.digest)
       return yield* Effect.fail(

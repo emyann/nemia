@@ -446,7 +446,13 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('costLines', factory.costLines);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('settings', factory.settings !== undefined && Object.keys(factory.settings).length ? factory.settings : undefined);
-  const { params: _formerSettings, addOns: _formerAddOns, accepts: _formerAccepts, from: _formerFrom, ...templateKept } = content?.template ?? {};
+  const {
+    params: _formerSettings,
+    addOns: _formerAddOns,
+    accepts: _formerAccepts,
+    from: _formerFrom,
+    ...templateKept
+  } = content?.template ?? {};
   kept('template', factory.template === undefined ? undefined : { ...templateKept, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
   return next as FactoryFile;

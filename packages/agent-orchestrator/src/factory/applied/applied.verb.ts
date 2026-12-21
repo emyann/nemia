@@ -11,7 +11,7 @@
  * since the merge read it.
  */
 import fs from 'node:fs';
-import { Cause, Clock, Effect } from 'effect';
+import { Cause, Clock, Effect, Schema } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import type { Args } from '../../command/command.ts';
 import { Conflict as Conflicted, Invalid } from '../../refusal/refusal.ts';
@@ -167,7 +167,7 @@ function acceptedInto<R extends { entries: Entry[] }>(render: R, accepts: readon
   if (triggers.length === 0 && schedules.length === 0) return render;
   const entries = render.entries.map((entry) => {
     if (entry.path !== 'factory.json') return entry;
-    const wiring = JSON.parse(entry.bytes.toString('utf8')) as Record<string, unknown>;
+    const wiring = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(entry.bytes.toString('utf8')) as Record<string, unknown>;
     const own = (wiring.triggers ?? {}) as Record<string, unknown>;
     const took = Object.fromEntries(
       triggers.flatMap((t) =>
@@ -179,9 +179,7 @@ function acceptedInto<R extends { entries: Entry[] }>(render: R, accepts: readon
     const next = {
       ...wiring,
       ...(triggers.length ? { triggers: { ...own, ...took } } : {}),
-      ...(schedules.length
-        ? { schedules: Object.fromEntries(schedules.map(({ workflow, ...s }) => [workflow, s])) }
-        : {}),
+      ...(schedules.length ? { schedules: Object.fromEntries(schedules.map(({ workflow, ...s }) => [workflow, s])) } : {}),
     };
     return { ...entry, bytes: Buffer.from(`${JSON.stringify(next, null, 2)}\n`) };
   });

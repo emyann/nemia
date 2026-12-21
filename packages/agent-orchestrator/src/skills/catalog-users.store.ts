@@ -35,9 +35,10 @@ export const factoryUsesOf = Effect.fn('factoryUsesOf')(function* (home: string,
       from !== undefined && sameRepository(from.repository) === sameRepository(repository) ? [from.path] : [],
     );
     const tree = f.tree;
-    const holds = pinned.length && tree !== undefined
-      ? HOLDERS.flatMap(([kind, folder]) => foldersIn(path.join(tree, folder)).map((name) => ({ kind, name })))
-      : [];
+    const holds =
+      pinned.length && tree !== undefined
+        ? HOLDERS.flatMap(([kind, folder]) => foldersIn(path.join(tree, folder)).map((name) => ({ kind, name })))
+        : [];
     return [{ name: f.name, pinned, holds } satisfies FactoryUses];
   });
 });

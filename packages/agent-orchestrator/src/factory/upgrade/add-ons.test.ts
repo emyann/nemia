@@ -25,9 +25,10 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { engineOf } from '../../runtime-client.ts';
+import { schedulesListed } from '../schedule/listed.store.ts';
 import { appliedDir, cardTriggersOf, schedulesOf, treeDir } from '../applied/applied.store.ts';
 import { appliedKey } from '../door/index.ts';
-import { CATALOGS_ADD, catalogRemove } from '../../skills/catalog.verb.ts';
+import { CATALOGS_ADD, CATALOGS_UPDATE, catalogRemove } from '../../skills/catalog.verb.ts';
 import { handled } from '../../../test/typed.ts';
 
 const ROOT = scratch('wf-add-ons-');
@@ -295,9 +296,20 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     assert.equal((await pass('renamed')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('renamed', 'workflows/weekly/WORKFLOW.md') ?? '', /Notes/);
     assert.equal(inTree('renamed', 'workflows/notes/WORKFLOW.md'), undefined);
+    const read = await handled(CATALOGS_UPDATE, { name: 'bench' }, { place: stand().place, env: ENV });
+    const users = Object.fromEntries(read.status.items.map((item) => [`${item.kind}/${item.name}`, item.factories]));
+    assert.deepEqual(
+      [users['workflow/notes'], users['add-on/bundle']],
+      [['renamed'], []],
+      'a block taken alone, whatever its name there, is used',
+    );
     await filed('renamed', '--detach', 'workflow-notes');
     assert.equal((await pass('renamed')).conditions[0]?.reason, 'Upgraded');
-    assert.equal(inTree('renamed', 'workflows/weekly/WORKFLOW.md'), undefined, 'detached by the add-on name, whatever name its workflow took');
+    assert.equal(
+      inTree('renamed', 'workflows/weekly/WORKFLOW.md'),
+      undefined,
+      'detached by the add-on name, whatever name its workflow took',
+    );
   });
   test('REFUSED, nothing written: a rename of a block this filing does not attach', async () => {
     await made('unattached');
@@ -550,6 +562,8 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     const { schedules, triggers } = templated('suggested');
     assert.deepEqual([schedules, triggers, templated('suggested').template.accepts], [{}, undefined, undefined]);
     assert.deepEqual([schedulesOf(ROOT, templated('suggested')), cardTriggersOf(ROOT, templated('suggested'))], [{}, []]);
+    const wiring = JSON.parse(inTree('suggested', 'factory.json') ?? '{}') as Record<string, unknown>;
+    assert.deepEqual([wiring.schedules, wiring.triggers], [undefined, undefined], 'a factory that accepts nothing renders as it did');
   });
   test('accepted with the workflow, a start lands in the same merge, is kept by the factory and is taken back by declining it', async () => {
     await plain('accepting');
@@ -558,7 +572,10 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     const dir = notes('notes', stringify({ suggests: [time, cards] }));
     const words = ['--add-on', dir, '--accept', 'notes', '--accept', 'notes-cards'];
     const plan = (await factory('upgrade', 'accepting', ...words, '--dry-run')) as Plan & { suggests?: { accepted?: true }[] };
-    assert.deepEqual(plan.suggests?.map((one) => one.accepted), [true, true]);
+    assert.deepEqual(
+      plan.suggests?.map((one) => one.accepted),
+      [true, true],
+    );
     assert.ok(plan.next.line.includes('--accept'), 'the line that files it carries what was accepted');
     await factory('upgrade', 'accepting', ...words, '--plan', plan.next.digest);
     assert.deepEqual(templated('accepting').template.accepts, ['notes', 'notes-cards']);
@@ -569,13 +586,22 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     const held = schedulesOf(ROOT, now).notes;
     assert.deepEqual([held?.cron, held?.brief], [time.cron, time.brief]);
     assert.deepEqual(now.schedules, {}, 'its own file holds none of it');
+    const listed = await Effect.runPromise(schedulesListed(ROOT, []));
+    assert.deepEqual(
+      listed.map((s) => [s.factory, s.workflow, s.cron]),
+      [['accepting', 'notes', time.cron]],
+      'a start the tree holds is listed, and fires',
+    );
     const before = recordText(ROOT, appliedKey('accepting'));
     await pass('accepting');
     assert.equal(recordText(ROOT, appliedKey('accepting')), before, 'a second pass changes nothing');
     await filed('accepting', '--decline', 'notes');
     assert.equal((await pass('accepting')).conditions[0]?.reason, 'Upgraded');
     const left = templated('accepting');
-    assert.deepEqual([left.template.accepts, Object.keys(schedulesOf(ROOT, left)), cardTriggersOf(ROOT, left).length], [['notes-cards'], [], 1]);
+    assert.deepEqual(
+      [left.template.accepts, Object.keys(schedulesOf(ROOT, left)), cardTriggersOf(ROOT, left).length],
+      [['notes-cards'], [], 1],
+    );
   });
   test('REFUSED, nothing written: a start no workflow suggests is accepted', async () => {
     await plain('unknown');

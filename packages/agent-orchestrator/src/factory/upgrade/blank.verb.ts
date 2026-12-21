@@ -22,7 +22,10 @@ import { FactoryName } from '../factory.model.ts';
 import { BLANK, ownTree, takenWorkflows, wiringWith, wordsOwn, type OwnWords } from './blank.ts';
 import { mergeTrees } from './index.ts';
 
-/** What is asked: the add-ons by their sources, the renames of their workflow blocks, the starts accepted and declined, the `--set` words, and the verb and the words its refusals carry. */
+/**
+ * What is asked: the add-ons by their sources, the renames of their workflow blocks, the starts accepted and declined, the `--set`
+ * words, and the verb and the words its refusals carry.
+ */
 type FirstAsked = {
   attach: readonly string[];
   renames: readonly Rename[];
@@ -78,7 +81,14 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
     return yield* Effect.fail(
       new Invalid({ message: `${verb}: ${name} cannot take it:\n${render.problems.join('\n')}\n${notDone}`, details: about }),
     );
-  const accepts = yield* startsAccepted(render.entries, { held: [], accept: asked.accept, decline: asked.decline, factory: name, verb, notDone });
+  const accepts = yield* startsAccepted(render.entries, {
+    held: [],
+    accept: asked.accept,
+    decline: asked.decline,
+    factory: name,
+    verb,
+    notDone,
+  });
   const taken = takenWorkflows(factory, render.entries);
   if (taken.length)
     return yield* Effect.fail(

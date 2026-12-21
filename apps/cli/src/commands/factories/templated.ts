@@ -125,7 +125,9 @@ async function addOnsOf(args: Args) {
   const renames = listArg(args, 'renames').map((word) => {
     const at = word.indexOf('=');
     if (at < 1 || at === word.length - 1)
-      throw new Refused(`--rename takes a workflow block and the name it takes: --rename workflow/<name>@<catalog>=<new name>, not ${word}.`);
+      throw new Refused(
+        `--rename takes a workflow block and the name it takes: --rename workflow/<name>@<catalog>=<new name>, not ${word}.`,
+      );
     return { block: word.slice(0, at), name: word.slice(at + 1) };
   });
   return {

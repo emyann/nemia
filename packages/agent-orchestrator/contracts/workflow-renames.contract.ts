@@ -55,9 +55,8 @@ const renamesSpec = spec<(attached: readonly Attached[], renames: readonly Renam
     otherwiseTaken: {
       description: 'Renames of distinct workflow blocks this filing attaches, each once and each to its own name, are taken',
       condition: ({ input: [attached, renames], output }) =>
-        !renames.every(
-          (r, i) => fine(attached, r) && !renames.slice(0, i).some((s) => s.block === r.block || s.name === r.name),
-        ) || output === null,
+        !renames.every((r, i) => fine(attached, r) && !renames.slice(0, i).some((s) => s.block === r.block || s.name === r.name)) ||
+        output === null,
     },
     refusalNamesARename: {
       description: 'A refusal names a block one of the renames gives',

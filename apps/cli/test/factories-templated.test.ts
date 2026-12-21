@@ -71,7 +71,8 @@ async function out(argv: readonly string[], env?: NodeJS.ProcessEnv) {
 }
 
 /** The factory `name`'s file in the store at `root`. */
-const fileOf = (root: string, name: string) => JSON.parse(factoryText(root, name) ?? '{}') as { template?: { source: string } };
+const fileOf = (root: string, name: string) =>
+  JSON.parse(factoryText(root, name) ?? '{}') as { template?: { source: string; accepts?: string[] } };
 
 describe("under this machine's context a person makes a factory from a template's folder, and takes a hand-made one over by it", () => {
   const s = story(test);
@@ -105,7 +106,7 @@ describe("under this machine's context a person makes a factory from a template'
   });
 });
 
-test("what an add-on's workflow suggests starts it is printed by the upgrade, and the line printed sets that trigger", async () => {
+test("what an add-on's workflow suggests is printed with the line that accepts it, and --accept, --rename and --decline are sent with the upgrade", async () => {
   const at = path.join(here, 'weekly');
   write(
     path.join(at, 'nemia.yaml'),
@@ -119,16 +120,20 @@ test("what an add-on's workflow suggests starts it is printed by the upgrade, an
   await out(['factory', 'add', 'noted', '--volume', 'mill:rw', '--no-trust']);
   const asked = ['factory', 'upgrade', 'noted', '--add-on', './weekly'];
   const plan = await out([...asked, '--dry-run']);
-  assert.match(plan, /^suggests: start notes at 0 16 \* \* 5, asked: Write this week's notes\.$/m);
+  assert.match(
+    plan,
+    /^suggests: start notes at 0 16 \* \* 5, asked: Write this week's notes\.; to take it up, nemia factory upgrade noted --accept notes --dry-run$/m,
+  );
   assert.match(plan, /^relies on: a repository \(notes\): noted has it$/m);
   assert.match(plan, /^changes: adds notes\/write$/m, 'what it installs, said for the person to approve');
-  const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
-  const said = await out([...asked, '--plan', digest]);
-  const trigger = /^nemia apply -n noted -f - <<'END'\n([\s\S]*?)^END$/m.exec(said)?.[1] ?? assert.fail(said);
-  assert.doesNotMatch(await out(['get', 'schedules', '-n', 'noted']), /notes/);
-  fs.writeFileSync(path.join(here, 'trigger.yaml'), trigger);
-  await out(['apply', '-n', 'noted', '-f', 'trigger.yaml']);
-  assert.match(await out(['get', 'schedules', '-n', 'noted']), /notes/);
+  const accepting = [...asked, '--accept', 'notes'];
+  const accepted = await out([...accepting, '--dry-run']);
+  assert.match(accepted, /^suggests, accepted: start notes at 0 16/m);
+  const digest = /^plan: (sha256:\S+)$/m.exec(accepted)?.[1] ?? assert.fail(accepted);
+  assert.match(await out([...accepting, '--plan', digest]), /^suggests, accepted: start notes/m);
+  assert.deepEqual(fileOf(store.root, 'noted').template?.accepts, ['notes']);
+  const refused = await nemia([...asked, '--rename', 'nothing', '--dry-run']);
+  assert.equal(refused.code, 2, refused.err);
 });
 
 describe("under a remote context, a template folder is packed here and kept by the daemon; a repository is the daemon's path", () => {

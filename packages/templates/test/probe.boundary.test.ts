@@ -16,14 +16,11 @@ import path from 'node:path';
 import { loadWorkflows } from 'agent-orchestrator';
 import { checkArgv } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
-import { renderedSdlc } from './template.ts';
+import { GITHUB_CARRIED, renderedSdlc } from './template.ts';
 import { bareOrigin, ghIn, passing } from './origin.ts';
 
-/** The template these scripts ship in. */
-const SDLC = path.join(import.meta.dirname, '..', 'sdlc');
-
 /** The carried folder, where the scripts the checks run are kept once. */
-const CARRIED = path.join(SDLC, 'carried');
+const CARRIED = GITHUB_CARRIED;
 
 const SCRIPT = path.join(CARRIED, 'probe.ts');
 
@@ -268,7 +265,7 @@ function based(files: Record<string, string>) {
 }
 
 test("REFUSED at shipped defaults: implement's check, rendered, refuses a live probe of its run and passes once it is stopped; with no frozen carried files it refuses, never skips", async () => {
-  const rendering = await renderedSdlc(['roundCheck=round-check', 'localCheck=round-check']);
+  const rendering = await renderedSdlc(['localCheck=round-check']);
   const check = chainOf(stepsOf(rendering, 'build').find((step) => step.name === 'implement'));
   assert.equal(typeof check, 'string', "sdlc's build has an implement step with a check");
   const scripts = Object.fromEntries(

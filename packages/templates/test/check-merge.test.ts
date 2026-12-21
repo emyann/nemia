@@ -20,7 +20,7 @@ const TEMPLATE = copyOf(SDLC);
 const PARTS_END = `/parts.ts" check', after: [ probe ] }, `;
 
 /** The own check's end and the next check's start, whose `after:` names the check the next version adds after parts. */
-const OWN_END = 'after: [ parts ] }, { name: push';
+const OWN_END = 'after: [ parts ] }, { name: local';
 
 /** Where the probe check ends in a rendered step file's flow list of checks: first in build's, after size in quick's. */
 const PROBE_END: Record<string, string> = {
@@ -28,8 +28,8 @@ const PROBE_END: Record<string, string> = {
   quick: `/probe.ts" check', after: [ size ] }, `,
 };
 
-/** The sentence of build's implement note that lists the check's scripts on GitHub, as sdlc writes it. */
-const LISTED = 'Your check runs `probe.ts`, `parts.ts` and the factory';
+/** A sentence of build's implement note, as sdlc writes it, which a factory and the next version may both change. */
+const LISTED = '**When your check refuses**, the run tries you again';
 
 const TREES = await rendered([
   { name: 'spliced', template: TEMPLATE },
@@ -60,7 +60,7 @@ function leftByOperators() {
       PROBE_END[workflow] ?? '',
       `${PROBE_END[workflow] ?? ''}{ name: mine, run: "{ own-check; }", after: [ probe ] }, `,
     );
-  rewrite(spliced, 'workflows/build/implement.md', LISTED, LISTED.replace('`probe.ts`', '`own-check`, `probe.ts`'));
+  rewrite(spliced, 'workflows/build/implement.md', LISTED, LISTED.replace('refuses**', 'refuses** (`own-check`)'));
   fs.appendFileSync(path.join(factory('setting').tree, 'RULES.md'), '\nA rule of our own.\n');
 }
 leftByOperators();
@@ -78,7 +78,7 @@ const NEXT = (() => {
     rewrite(TEMPLATE, file, PARTS_END, `${PARTS_END}{ name: added, run: "{ echo added; }", after: [ parts ] }, `);
     rewrite(TEMPLATE, file, OWN_END, OWN_END.replace('parts', 'added'));
   }
-  rewrite(TEMPLATE, 'workflows/build/implement.md', LISTED, LISTED.replace('`parts.ts`', '`parts.ts`, `added.ts`'));
+  rewrite(TEMPLATE, 'workflows/build/implement.md', LISTED, LISTED.replace('refuses**', 'refuses** (`added.ts`)'));
   return next;
 })();
 
@@ -105,7 +105,7 @@ test("REFUSED: a check of its own spliced into sdlc's check line and sentence co
     assert.ok(diff.at.includes(at), `${at} conflicts:\n${diff.said}`);
   assert.ok(
     diff.at.some((at) => at.startsWith('workflows/build/implement.md:')),
-    `and so does the sentence that lists the scripts:\n${diff.said}`,
+    `and so does the sentence of the note both changed:\n${diff.said}`,
   );
 });
 

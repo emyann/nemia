@@ -1,0 +1,12 @@
+apiVersion: nemia.dev/v1alpha1
+kind: ClusterRoleBinding
+metadata:
+  name: landing-readers
+  description: "The reads the landing program makes, in every factory and across the store."
+spec:
+  roleRef:
+    kind: ClusterRole
+    name: view
+  subjects:
+    - kind: Program
+      name: land

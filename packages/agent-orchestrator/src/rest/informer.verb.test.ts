@@ -23,11 +23,13 @@ import { runObject } from '../object/run.verb.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
 import {
   awaitingFirstPass,
+  dropInformed,
   firstPassOver,
   Informer,
   informerFilling,
   informerMemo,
   passStarted,
+  WHOLE_KEPT,
   type InformerMemo,
 } from './informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
@@ -214,9 +216,9 @@ test('REFUSED: a judgement the informer holds otherwise than a fresh one makes a
   const id = await atItsGate();
   const informer = informerMemo();
   await tick(informer);
-  const entry = informer.runs.get(id);
-  assert.ok(entry);
-  informer.runs.set(id, { ...entry, value: { ...entry.value, judged: { ...entry.value.judged, waitingOnYou: [] } } });
+  const whole = informer.whole.get(id);
+  assert.ok(whole, 'a run at its gate is at rest: its whole judgement is held beside its summary');
+  informer.whole.set(id, { ...whole, judged: { ...whole.judged, waitingOnYou: [] } });
   const served = await unverified(() => objectOf(id, informer));
   assert.ok(!('unjudged' in served));
   assert.deepEqual(served.status.waitingOnYou, [], 'unverified, the informer answers what it holds');
@@ -266,4 +268,115 @@ test('a fresh informer never waits, and a pass after the first leaves the gate o
   awaitingFirstPass(informer);
   await Effect.runPromise(firstPassOver(informer));
   assert.equal(informer.firstPass.isOpen(), true);
+});
+
+/** A run whose step signed off and which then ended: finished, and at rest. */
+const finished = async () => {
+  const id = await started();
+  engine().settle(`${id}-work`, 'succeeded', { closeout: SIGNED, startedAt: AT, spawnedAt: AT });
+  await runWith(e(), advanceRun(runRecord(ROOT, id)));
+  return id;
+};
+
+test('a run at rest keeps its summary alone, and its whole judgement beside it', async () => {
+  const id = await atItsGate();
+  const informer = informerMemo();
+  await tick(informer);
+  const entry = informer.runs.get(id);
+  assert.ok(entry?.atRest, 'the run is at rest');
+  assert.equal(entry.value, undefined, 'its entry holds no judgement');
+  assert.equal(entry.summary?.id, id, 'but its summary');
+  assert.ok(informer.whole.has(id), 'its whole judgement is kept beside, among the latest asked');
+});
+
+test('a run still moving keeps its whole judgement in its entry and no summary', async () => {
+  const id = await atWork();
+  const informer = informerMemo();
+  await tick(informer);
+  const entry = informer.runs.get(id);
+  assert.ok(entry?.value, "its judgement is its entry's");
+  assert.equal(entry.summary, undefined);
+  assert.equal(informer.whole.size, 0);
+});
+
+test('past WHOLE_KEPT runs at rest the oldest whole judgement is let go: a summary read still serves it, a whole read judges it again', async () => {
+  const ids: string[] = [];
+  for (let n = 0; n <= WHOLE_KEPT; n++) ids.push(await finished());
+  const informer = informerMemo();
+  await tick(informer);
+  assert.equal(informer.whole.size, WHOLE_KEPT);
+  const letGo = ids.filter((id) => !informer.whole.has(id));
+  assert.equal(letGo.length, 1, 'one run was the oldest');
+  const [oldest] = letGo;
+  assert.ok(oldest && informer.runs.get(oldest)?.summary, 'its entry keeps its summary');
+  const hits = informer.hits;
+  assert.equal(await judges((traced) => listOf(informer, traced)), 0, 'the list reads summaries: judges none, the oldest among them');
+  assert.ok(informer.hits >= hits + ids.length, 'every run was answered from memory');
+  assert.equal(
+    await judges((traced) => objectOf(oldest ?? '', informer, traced)),
+    1,
+    'the run object wants the whole judgement: judged again',
+  );
+  assert.ok(informer.whole.has(oldest ?? ''), 'and kept, the latest asked');
+  assert.equal(informer.whole.size, WHOLE_KEPT, 'the one asked longest ago went');
+});
+
+test('dropInformed takes a run out of its whole judgements too, and a read of the list takes out those the store no longer has', async () => {
+  const id = await finished();
+  const other = await finished();
+  const informer = informerMemo();
+  await tick(informer);
+  dropInformed(informer, id);
+  assert.ok(!informer.runs.has(id) && !informer.whole.has(id));
+  const whole = informer.whole.get(other);
+  assert.ok(whole);
+  informer.whole.set('ghost', whole);
+  await listOf(informer);
+  assert.ok(!informer.whole.has('ghost'), 'no run of the store has it');
+});
+
+test('a run at rest is answered the same bytes by a warm informer, by one that let its whole judgement go, and by none', async () => {
+  const id = await finished();
+  const asJson = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
+  const answers = async (informer: InformerMemo | undefined) =>
+    unverified(async () =>
+      asJson({
+        object: await objectOf(id, informer),
+        row: (await runWith(e(), runsSummarized(e(), { home: ROOT, memo: informer ?? informerMemo(), verify: false }))).filter(
+          (r) => r.id === id,
+        ),
+      }),
+    );
+  const plain = await answers(undefined);
+  const informer = informerMemo();
+  await tick(informer);
+  assert.ok(informer.whole.has(id));
+  assert.deepEqual(await answers(informer), plain, 'with its whole judgement kept');
+  informer.whole.clear();
+  assert.deepEqual(await answers(informer), plain, 'with its summary alone');
+});
+
+test('REFUSED: a summary the informer holds otherwise than a fresh one makes a verified list die naming the run (WF_VERIFY_REST)', async () => {
+  const id = await finished();
+  const informer = informerMemo();
+  await tick(informer);
+  const entry = informer.runs.get(id);
+  assert.ok(entry?.summary);
+  informer.runs.set(id, { ...entry, summary: { ...entry.summary, brief: 'doctored' } });
+  const served = await unverified(() => listOf(informer));
+  assert.equal(served.find((r) => r.id === id)?.brief, 'doctored', 'unverified, the informer answers what it holds');
+  await assert.rejects(runWith(e(), runsSummarized(e(), { home: ROOT, memo: informer, verify: true })), Error);
+});
+
+test('a read of summaries keeps no whole judgement, so it never takes the place of one a run object asked for', async () => {
+  const id = await finished();
+  const informer = informerMemo();
+  await tick(informer);
+  informer.runs.clear();
+  informer.whole.clear();
+  await unverified(() => listOf(informer));
+  assert.equal(informer.runs.get(id)?.summary?.id, id, 'the list kept the run at rest as its summary');
+  assert.equal(informer.whole.size, 0);
+  await unverified(() => objectOf(id, informer));
+  assert.ok(informer.whole.has(id), 'the run object asked for the whole judgement, and it is kept');
 });

@@ -3,7 +3,6 @@ kind: step
 consumes: [change]
 produces: findings
 place: git
-mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 12
 tally: findings, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
 loop: implement
@@ -19,7 +18,7 @@ without saying so.
 on your own step is not. A person who wants to read a quick run's change before it lands gates your step, `--gate review` at the run's
 start, or `gate: review` on its card; this note was written before anyone chose. So word your sign-off for a person who may read it
 before anything merges. Once you sign off without asking again, and any gate on you is approved, the run files `land`, which the
-landing program makes: on GitHub it merges this run's pull request; in this checkout, it merges its branch.
+landing program makes.
 
 `again: true` is the only way back — it files implement again, on the same branch, with your findings — and you name no
 step: what comes after you is the workflow's, never yours.
@@ -28,32 +27,6 @@ step: what comes after you is the workflow's, never yours.
 of it — the implement step's check measured it and its `nemia size:` line is in your brief. A test trimmed, split off or left
 unwritten is a finding. A change the card turns out to need a design for is a finding too, with `again: true` and `kind` `other`: it
 says so, and a person starts the card with `build`.
-
-${{ if settings.github }}
-
-**Nothing ran the suite on this machine.** The implement step's check is the cheap set and CI: `change.ts size`, `probe.ts`, `parts.ts`,
-the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else — no static check, no test here — then the `ci` condition the factory's `ci-watch` program writes. GitHub's
-`${{ settings.ciCheck }}` context judged the repository's suite on the commit implement pushed, and your brief hands you the check's
-exit and the end of its output, that verdict in it; a check that did not pass is a finding, and so is a round whose suite nothing ran.
-
-Run the repository's static check yourself, the one command its instructions name for the format, the lint and the types, and its tests only
-where a finding needs a run to stand on; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on
-the commit implement pushed, and its verdict is in the check you are handed.
-
-**Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
-the commit you are reviewing. You open, edit, comment on, merge and close none.
-
-${{ else }}
-
-**The local check judged this round.** This factory has no remote: there is no pull request to read and no CI. The implement step's
-check is `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing) and the repository's local check (`${{ settings.localCheck }}`), in that order, and nothing
-else, and nothing else ran the suite. Your brief hands you the check's exit and the end of its output; a check that did not pass is a
-finding, and so is a round whose tests nothing ran.
-
-Run the repository's checks yourself where a finding needs a run to stand on, a test file at a time; run nothing that writes the workspace or watches it, and never the whole suite: the local check judged this round's tree,
-and its verdict is in the check you are handed.
-
-${{ end }}
 
 **Say whether the branch holds the base** as it is when you review. The base is the branch the repository's own checkout is on, and
 from your workspace git names its tip `main-worktree/HEAD`, whatever that branch is called:
@@ -69,18 +42,10 @@ two hunks touch where no line of the merge base that neither changed lies betwee
 loads, globs or counts — what the other side changed in a file, or the change's code that uses a name, a signature or a text the base
 changed. Three: a contract, a baseline, a count that only shrinks or another measure either side wrote over files the other changed.
 Four: a merge that does not go clean — `git merge-tree --write-tree --name-only HEAD main-worktree/HEAD` exits 1 and names the files
-that conflict — or, on GitHub, a pull request whose `mergeable` is anything but `MERGEABLE`, an `UNKNOWN` read once more first.
-On GitHub, where the factory names a refresh (its `landingRefresh`, here `${{ settings.landingRefresh }}`; empty, it names none), a
-file of `${{ settings.landingDerives }}` is no finding of reasons one, three and four, nor a `mergeable` that is not `MERGEABLE` where
-those files alone conflict: the landing merges the base into the branch and derives them again, and refuses a result that differs from
-git's plain merge anywhere else. A conflict in any other file still is one. Any other branch behind is no finding: say in your summary
+that conflict and nothing else.
+Any other branch behind is no finding: say in your summary
 the base, how far behind, and each file both changed whose hunks are apart, and let the land go.
-On GitHub, nothing runs the suite on the merged tree — the landing program merges what `ci` judged, and the base's own
-`${{ settings.ciCheck }}` at the merge commit catches a break only after it lands — so what covers the rest is GitHub's own
-`mergeable` on the pull request and the `${{ settings.ciCheck }}` context required of the commit you read: a base that moved under a
-green pull request makes the landing refuse rather than land. In this checkout, the landing's check runs the local check
-(`${{ settings.localCheck }}`) on the base with the branch merged into it: a merge that conflicts or breaks it is taken back. Either
-way, it costs a retry and never a broken base. Once implement has merged the base, the diff your brief
+A merge that conflicts or breaks what the landing checks is taken back by the landing: it costs a retry and never a broken base. Once implement has merged the base, the diff your brief
 names shows the base's landings with the change: read the change alone with `git diff main-worktree/HEAD...HEAD`.
 
 **A claim on a page you cannot read waits for a person.** No design ran, so no step handed you a passage of any page outside the

@@ -20,14 +20,14 @@ import { loadWorkflows } from 'agent-orchestrator';
 import { factoryText } from 'agent-orchestrator/testing';
 import { checkArgv } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
-import { copyOf, rendered } from './template.ts';
+import { copyOf, GITHUB_CARRIED, onGithub, rendered } from './template.ts';
 import { type Called, type Rule, bareOrigin, ghStub, gitIn, listed, passing, rollup, tip } from './origin.ts';
 
 /** The template these scripts ship in. */
 const SDLC = path.join(import.meta.dirname, '..', 'sdlc');
 
 /** The carried folder, where the script and the helpers it shares with the landing are kept once. */
-const CARRIED = path.join(SDLC, 'carried');
+const CARRIED = GITHUB_CARRIED;
 
 const SCRIPT = path.join(CARRIED, 'pull-request.ts');
 
@@ -67,9 +67,9 @@ const renders = () =>
       {
         name: 'round',
         template: copyOf(SDLC),
-        sets: ['github=true', 'roundCheck=round-check --all', 'ciCheck=gate', `pullRequestLabels=${RULES}`],
+        ...onGithub(['roundCheck=round-check --all', 'ciCheck=gate', `pullRequestLabels=${RULES}`]),
       },
-      { name: 'labelled', template: copyOf(SDLC), sets: ['github=true', `pullRequestLabels=${RULES}`] },
+      { name: 'labelled', template: copyOf(SDLC), ...onGithub([`pullRequestLabels=${RULES}`]) },
       { name: 'local', template: copyOf(SDLC), sets: ['localCheck=local-check'] },
     ]);
     const treeOf = (name: 'round' | 'labelled' | 'local') => {
@@ -529,7 +529,7 @@ test("build's implement check, rendered on GitHub, pushes through the script bef
   const clauses = [...frozen.matchAll(/node\s+"\$\{WF_CARRIED_FILES:\?[^}]*\}\/([\w-]+\.ts)"\s+(check|push|declares-ci)?/g)].map(
     ([, script, verb]) => (verb ? `${script} ${verb}` : script),
   );
-  assert.deepEqual(clauses, ['probe.ts check', 'parts.ts check', 'pull-request.ts push', 'pull-request.ts declares-ci']);
+  assert.deepEqual(clauses, ['probe.ts check', 'parts.ts check', 'pull-request.ts push']);
   const planned = stepsOf(at, 'build')
     .find((step) => step.name === 'implement')
     ?.checks?.map((c) => [c.name, c.condition]);

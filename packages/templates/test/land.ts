@@ -119,6 +119,8 @@ export type Flags = {
   merges?: number;
   /** The words `nemia refresh` refuses with, where the stub is to refuse. */
   refused?: string;
+  /** A factory's rendered `run:` line and the carried folder it freezes, run in place of the flags above, with `--once` after it. */
+  rendered?: { run: string; carried: string };
 };
 
 /** The base's merge queue as GitHub's GraphQL serves it for pull request `number`: `none` has no queue, or an entry or a removal. */
@@ -195,9 +197,13 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
     String(flags.parallel ?? false),
     '--once',
   ];
-  const ran = spawnSync(process.execPath, args, {
+  const [command, argv, frozen]: [string, string[], Record<string, string>] = flags.rendered
+    ? ['/bin/sh', ['-c', `${flags.rendered.run} --once`], { WF_CARRIED_FILES: flags.rendered.carried }]
+    : [process.execPath, args, {}];
+  const ran = spawnSync(command, argv, {
     cwd: outside,
     env: {
+      ...frozen,
       PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
       HOME: bin,
       GIT_CONFIG_GLOBAL: '/dev/null',

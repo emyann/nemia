@@ -29,8 +29,8 @@ import {
   type FactoryStatus,
   type ObjectMeta,
 } from 'objects';
-import { declaredAt } from '../applied/declared.verb.ts';
-import type { TemplateSetting } from '../../template/index.ts';
+import { declaredAt, startingAt } from '../applied/declared.verb.ts';
+import type { StartingAddOn, TemplateSetting } from '../../template/index.ts';
 import { commandLine } from '../../command/command.ts';
 import { generationOf } from '../door/index.ts';
 import type { FactoryListing, TemplateAt } from '../factory.ts';
@@ -338,8 +338,15 @@ const homeLine = (name: string) => {
  */
 export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home: string, name: string) {
   const { factory, listing } = yield* factoryFiled(home, name);
-  return yield* commandsBuilt(factory, listing, (template) => declaredAt(template).pipe(Effect.orElseSucceed(() => ({}))));
+  return yield* commandsBuilt(factory, listing, (template) => followedAt(template));
 });
+
+/** What a template declares that a factory follows a host by: its settings, and the add-ons it starts with, each read as it opens. */
+const followedAt = (template: TemplateAt) =>
+  Effect.all({
+    declared: declaredAt(template).pipe(Effect.orElseSucceed(() => ({}))),
+    starting: startingAt(template).pipe(Effect.orElseSucceed(() => [])),
+  });
 
 /**
  * The lines of one factory, off its filed parts and its listing, the settings its template declares read by `declaredOf`.
@@ -350,7 +357,7 @@ export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home:
 const commandsBuilt = <E, R>(
   factory: Parameters<typeof factoryCommands>[0],
   listing: FactoryListing | undefined,
-  declaredOf: (template: TemplateAt) => Effect.Effect<Readonly<Record<string, TemplateSetting>>, E, R>,
+  declaredOf: (template: TemplateAt) => Effect.Effect<Followed, E, R>,
 ) =>
   Effect.gen(function* () {
     const name = factory.metadata.name;
@@ -360,7 +367,7 @@ const commandsBuilt = <E, R>(
     const template = listing === undefined || 'error' in listing ? undefined : listing.template;
     if (template === undefined) return commands;
     const declared = yield* declaredOf(template);
-    const follow = followOf(name, template.version, declared);
+    const follow = followOf(name, template.version, declared.declared, declared.starting);
     return follow === undefined ? commands : { ...commands, follow };
   });
 
@@ -371,13 +378,13 @@ const commandsBuilt = <E, R>(
  */
 export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (home: string) {
   const { factories } = yield* factoriesListed(home);
-  const declared = new Map<string, Readonly<Record<string, TemplateSetting>>>();
+  const declared = new Map<string, Followed>();
   const declaredOnce = (template: TemplateAt) =>
     Effect.gen(function* () {
       const key = `${template.source}\0${template.from?.commit ?? ''}`;
       const known = declared.get(key);
       if (known !== undefined) return known;
-      const read: Readonly<Record<string, TemplateSetting>> = yield* declaredAt(template).pipe(Effect.orElseSucceed(() => ({})));
+      const read: Followed = yield* followedAt(template);
       declared.set(key, read);
       return read;
     });
@@ -396,23 +403,44 @@ export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (hom
   return { items: items.sort((a, b) => byText(a.name, b.name)) } satisfies AllFactoryCommands;
 });
 
+/** The settings a template declares and the add-ons it starts with: what `followOf` reads. */
+type Followed = { declared: Readonly<Record<string, TemplateSetting>>; starting: readonly StartingAddOn[] };
+
 /**
- * The first setting of `declared` that follows a host (`whenOrigin`), with the line that previews the factory `name` at `version` with it
- * set true (`nemia factory upgrade --dry-run`), which prints the upgrade's line to type; none where no boolean of it follows one.
+ * What the factory `name` at `version` does to follow a host its template names, with the line that previews it (`nemia factory
+ * upgrade --dry-run`, which prints the upgrade's line to type): the first boolean setting of `declared` that follows a host
+ * (`whenOrigin`), set true, else the first of the add-ons `starting` that is attached on a host (`whenOrigin`), attached, and detached
+ * the add-ons it clashes with on that host (`unlessOrigin`). None where nothing of the template follows a host.
  * @param name The factory's name.
  * @param version The template's version the factory is applied at.
  * @param declared The settings its template declares, by name.
+ * @param starting The add-ons its template starts a factory with, in order.
  */
-export const followOf = (name: string, version: string, declared: Readonly<Record<string, TemplateSetting>>) => {
+export const followOf = (
+  name: string,
+  version: string,
+  declared: Readonly<Record<string, TemplateSetting>>,
+  starting: readonly StartingAddOn[] = [],
+) => {
   const found = Object.entries(declared)
     .sort(([a], [b]) => byText(a, b))
     .find(([, p]) => p.type === 'boolean' && p.whenOrigin !== undefined);
-  if (found === undefined || found[1].whenOrigin === undefined) return undefined;
-  const [parameter, { whenOrigin: host }] = found;
+  if (found !== undefined && found[1].whenOrigin !== undefined) {
+    const [parameter, { whenOrigin: host }] = found;
+    return {
+      host,
+      parameter,
+      line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version, sets: `${parameter}=true` })} --dry-run`,
+    };
+  }
+  const attached = starting.find((one) => one.whenOrigin !== undefined);
+  if (attached?.whenOrigin === undefined) return undefined;
+  const host = attached.whenOrigin;
+  const detached = starting.filter((one) => one.unlessOrigin === host).map((one) => ` --detach ${one.name}`);
   return {
     host,
-    parameter,
-    line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version, sets: `${parameter}=true` })} --dry-run`,
+    parameter: attached.name,
+    line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version })}${detached.join('')} --add-on ${attached.name} --dry-run`,
   };
 };
 

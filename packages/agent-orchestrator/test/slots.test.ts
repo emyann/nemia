@@ -209,7 +209,8 @@ describe('`slotsRead` through an informer: a run it serves ended at rest is left
   test('the tasks of no ended run are listed, and the answer is the one read with no informer', async () => {
     const unverified: Env = { ...capped, WF_VERIFY_REST: '0' };
     const memo = await filledInformer(unverified);
-    assert.equal(memo.runs.get('r-done')?.value.judged.status, 'succeeded', 'the informer serves r-done as ended');
+    assert.equal(memo.runs.get('r-done')?.summary?.status, 'succeeded', 'the informer serves r-done as ended');
+    memo.whole.clear();
     const plain = await runWith(e, slotsRead().pipe(Effect.provide(configGiven(ROOT, unverified))));
     listedTasks.length = 0;
     const informed = await runWith(
@@ -228,6 +229,7 @@ describe('`slotsRead` through an informer: a run it serves ended at rest is left
     const memo = await filledInformer(verified);
     const entry = memo.runs.get('r-a');
     assert.ok(entry, 'the informer keeps r-a');
+    assert.ok(entry.value, 'a run still moving keeps its whole judgement');
     entry.value = { ...entry.value, judged: { ...entry.value.judged, status: 'succeeded', moving: false } };
     entry.atRest = true;
     await assert.rejects(

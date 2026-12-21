@@ -14,6 +14,8 @@ import { StoreWrites } from '../pace/pace.store.ts';
 import { runKey, runOfKey, runStatusKey } from './run-keys.ts';
 import fs from 'node:fs';
 import { metered } from '../meter/tally.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { keptCount } from './kept-runs.store.ts';
 import { pauseFile, putPause } from '../pause/pause.store.ts';
 import { configGiven } from '../../test/config-given.ts';
 
@@ -154,16 +156,18 @@ describe('a run kept at its row stamp is handed back with no record parsed, whic
     assert.equal(done(door.runs.find(id))?.pause, undefined);
   });
 
-  test('a run forgotten is let go of the memo, and a run kept for an id that was removed is not handed back', () => {
-    const { door } = keptStore();
+  test('a run forgotten is let go of the memo by the next list, so the memo holds the runs there are', async () => {
+    const { root, door } = keptStore();
+    const ks = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
     const id = RunId.read('k-a');
-    done(door.runs.find(id));
+    done(door.runs.list());
+    assert.equal(keptCount(ks), 3);
     done(door.runs.forget(id));
-    assert.equal(done(door.runs.find(id)), undefined);
     assert.deepEqual(
       done(door.runs.list()).map((r) => r.id),
       ['k-b', 'k-c'],
     );
+    assert.equal(keptCount(ks), 2, 'the forgotten run is no longer held');
   });
 
   test('a program that verifies (WF_VERIFY_REST) reads every run afresh', async () => {

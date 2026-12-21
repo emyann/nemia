@@ -73,3 +73,10 @@ export const sweepKept = (ks: Keyspace, ids: readonly string[]) => {
   const listed = new Set(ids);
   for (const id of held.keys()) if (!listed.has(id)) held.delete(id);
 };
+
+/**
+ * How many runs the memo of `ks` holds: what a test reads to see that a run let go is no longer held.
+ * @param ks The keyspace the runs are read from.
+ * @public
+ */
+export const keptCount = (ks: Keyspace) => heldBy(ks).size;

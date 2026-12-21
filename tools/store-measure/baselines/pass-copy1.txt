@@ -1,0 +1,32 @@
+# The tick pass on a copy of the live store, before the change (b2134a313)
+
+`warm.ts --from ~/.agent-workflows --engine ~/.agent-workflows/engine --idle 5 --probes 1 --lists 1`, taken 2026-12-21 on a copy the measure makes
+itself, at the commit before this change. 356 runs held (350 finished, 6 open). Heap limit 4496 MB.
+
+| figure | before | after (pass-copy2) |
+|---|---|---|
+| pass p50, ms | 2506 | 2734 |
+| pass allocated p50, MB | 1500.7 | 1503.3 |
+| resident peak, MB | 1436 | 1476 |
+
+The copy's pass allocates about 1.5 GB, and no site of the feed's fold is among the top ten: this change moves it by nothing here
+(the figures differ by what the live store moved between the two copies). The top sites by the nearest frame of ours, from the run after
+the change (the before run's own attribution was lost, the checkout it ran from being a worktree of another path; its sites by
+allocating frame are the same functions):
+
+| # | function | file:line | MB a pass |
+|---|---|---|---|
+| 2 | (anonymous) | packages/agent-orchestrator/src/record/record.store.ts:505 | 149 |
+| 3 | (anonymous) | packages/agent-orchestrator/src/frozen/steps.store.ts:41 | 77 |
+| 4 | textForVersion | packages/agent-orchestrator/src/skills/read.store.ts:850 | 71 |
+| 5 | skillVersion | packages/agent-orchestrator/src/skills/read.store.ts:832 | 70 |
+| 6 | decodeEvents | packages/agent-runtime/src/core/engine/journal.ts:233 | 66 |
+| 7 | readFrontmatter | packages/agent-orchestrator/src/frontmatter/frontmatter.ts:139 | 61 |
+| 8 | (anonymous) | packages/agent-orchestrator/src/task-events/task-events.store.ts:68 | 60 |
+| 9 | sameSchema | packages/agent-orchestrator/src/shape/shape.ts:56 | 55 |
+| 10 | linesIn | packages/agent-orchestrator/src/series/series.store.ts:125 | 47 |
+
+Each of these reads again for finished runs that did not change, and each is a card of its own (the person's answer at design: only the
+feed-fold index and the fingerprints are cut here). The measure's own read, `tools/store-measure/fence.ts:563`, is not a site of the code.
+The daemon part of both runs ended 'crashed': the fence refused a write to `/tmp/nemia-render-*` by a child of the measure, so the runs
+exit 1 and the daemon's resident figures stand as read, not as a bar.

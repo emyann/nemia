@@ -4,8 +4,8 @@
  * only then reads the run's facts (`factsRead`, over `everyTryOf`'s views) and builds the rows the pass hands the Run door's settle, in
  * the transaction of the record write it already makes. A quiet pass reads no journal. Once the run is over its `run_facts` row is
  * written beside them on the first pass that reads it, whether or not every task settled, and again with each later write of its tries.
- * Level-triggered: what is due is read from the rows and the views on every pass, so a restart writes nothing twice and misses nothing. `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs and
- * a session's measure.
+ * Level-triggered: what is due is read from the rows and the views on every pass, so a restart writes nothing twice and misses nothing.
+ * `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs and a session's measure.
  */
 import { Effect, Result } from 'effect';
 import type { Run, SpentRows } from '../record/record.ts';

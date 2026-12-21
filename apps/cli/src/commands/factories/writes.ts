@@ -7,7 +7,7 @@
 import type { Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { listArg, said, switchArg } from '../requests.ts';
-import { textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
+import { startedLines, textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
 import { setsOf, templateOf } from './templated.ts';
 
 /**
@@ -35,6 +35,7 @@ export async function factoryAdd(args: Args) {
       : [
           `made from ${place === template.source ? template.source : `the builtin template ${template.source} (${place ?? template.source})`} at ${template.version}; the daemon renders its tree into ${tree ?? ''} on its next pass (nemia up)`,
         ]),
+    ...startedLines(template?.addOns),
     ...trustedLines(filed.name, filed.trusts),
   ]);
   return 0;

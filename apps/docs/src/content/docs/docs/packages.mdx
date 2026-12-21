@@ -31,6 +31,20 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   ([change a setting](/docs/factories/#change-a-setting) shows the same merge).
 - **A template can be a folder or an archive.** `--template` takes the name of a template Nemia ships, a folder that holds a
   nemia.yaml, or an archive `nemia template pack` wrote.
+- **A template can name the add-ons a new factory starts with.** Under `spec.addOns` it lists add-ons Nemia ships, each with the values
+  its settings start at, and, where the add-on only suits some factories, the host a factory's first repository was cloned from:
+
+  ```yaml
+  spec:
+    addOns:
+      - { name: proof, settings: { proofCommand: make proof }, whenOrigin: github.com }
+      - { name: rival, unlessOrigin: github.com }
+  ```
+
+  `nemia factory add` attaches those that hold, as an upgrade's `--add-on` would. `nemia template lint` refuses a name Nemia ships
+  none of, a setting the add-on does not declare, and two add-ons that clash where both are attached. Start one without by detaching
+  it afterwards: `nemia factory upgrade <factory> --detach <name>`.
+
 - `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.
 
 ## An add-on

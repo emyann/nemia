@@ -106,7 +106,8 @@ const startingRefusalSpec = spec<
         (shipped !== undefined && declares(shipped, output.setting) === (output.reason === 'SettingMistyped')),
     },
     passesExactly: {
-      description: 'An entry passes exactly when Nemia ships it, it is listed once, and it gives each setting the add-on declares of its type',
+      description:
+        'An entry passes exactly when Nemia ships it, it is listed once, and it gives each setting the add-on declares of its type',
       condition: ({ input: [listed, earlier, shipped], output }) =>
         (output === null) ===
         (shipped !== undefined && !earlier.includes(listed.name) && listed.settings.every((given) => takes(shipped, given))),

@@ -18,6 +18,7 @@ import { story } from 'test-kit/checkpoints';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { factoryText } from 'agent-orchestrator/testing';
+import { startedLines } from '../src/commands/factories/lines.ts';
 import { type Said, servedStore, write } from './served.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
@@ -185,4 +186,12 @@ test('an upgrade whose merge would leave a workflow that does not load says so i
   const at = lines.findIndex((line) => line.startsWith('breaks: '));
   assert.ok(at >= 0, 'the heading says the upgrade would be held');
   assert.equal(lines[at + 1], '  workflows/dev: notes waits on review, which no step is', 'the refusal under it');
+});
+
+test('the add-ons a new factory started with are said in one line naming each with its version, and none where it started with none', () => {
+  const pinned = (name: string, version: string) => ({ name, source: name, version, digest: 'sha256:0' });
+  const [line] = startedLines([pinned('proof', '1.0.0'), pinned('audit', '2.1.0')]);
+  assert.ok(line?.includes('proof 1.0.0') && line.includes('audit 2.1.0'), line);
+  assert.deepEqual(startedLines(undefined), []);
+  assert.deepEqual(startedLines([]), []);
 });

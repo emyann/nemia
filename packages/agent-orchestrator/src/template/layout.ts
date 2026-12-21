@@ -74,6 +74,17 @@ export type FactorySpec = {
   radius?: { agentFacing?: string; checkAffecting?: string; lessons?: string };
   /** The workflow of the template a first card on a factory made from it runs in. */
   firstWorkflow?: string;
+  /**
+   * The add-ons Nemia ships that a factory made from the template starts with (`startingAddOnsIn`): each by its name, the values it
+   * starts with for the add-on's own settings, and the origin it is attached under where it has one: `whenOrigin` a host the factory's
+   * first writable volume was cloned from, `unlessOrigin` a host it was not.
+   */
+  addOns?: readonly {
+    name: string;
+    settings?: Readonly<Record<string, string | number | boolean>>;
+    whenOrigin?: string;
+    unlessOrigin?: string;
+  }[];
 };
 
 /** A template's card trigger (`FactorySpec.triggers`): its selector, and its target, a workflow of the template. */
@@ -234,7 +245,20 @@ export function layoutRefusals(folder: Pick<ReadFolder, 'files'>, named: Readonl
 /**
  * A value's leaf kinds: what it must be, a string for a `flag` (a boolean a setting writes), and `not-yet` for a git or url source.
  */
-type Leaf = 'string' | 'number' | 'boolean' | 'flag' | 'strings' | 'lines' | 'text' | 'words' | 'option' | 'revisions' | 'any' | 'not-yet';
+type Leaf =
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'flag'
+  | 'strings'
+  | 'lines'
+  | 'text'
+  | 'words'
+  | 'option'
+  | 'revisions'
+  | 'value'
+  | 'any'
+  | 'not-yet';
 
 /** A document's shape: a leaf, a list of one shape, or named fields, some required, and the shape of any other key (`rest`). */
 type Shape =
@@ -347,6 +371,12 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       requiredLabels: 'string',
       radius: { fields: { agentFacing: 'string', checkAffecting: 'string', lessons: 'string' } },
       firstWorkflow: 'string',
+      addOns: {
+        list: {
+          fields: { name: 'string', settings: { fields: {}, rest: 'value' }, whenOrigin: 'string', unlessOrigin: 'string' },
+          required: ['name'],
+        },
+      },
       imports: { list: 'not-yet' },
     },
     required: ['version', 'hires'],
@@ -465,6 +495,7 @@ const LEAVES: Readonly<Record<Exclude<Leaf, 'text' | 'not-yet'>, [(value: unknow
   lines: [isLines, 'a list of strings and {path: <file>} items, each file a YAML list of strings'],
   words: [(v) => typeof v === 'string', 'a string'],
   option: [(v) => ['string', 'number'].includes(typeof v) || v === true || isStrings(v), 'a string, a number, true or a list of strings'],
+  value: [(v) => ['string', 'number', 'boolean'].includes(typeof v), 'a string, a number or true or false'],
   revisions: [(v) => REVISIONS_POLICIES.some((p) => p === v), REVISIONS_POLICIES.join(' or ')],
   any: [() => true, 'anything'],
 };

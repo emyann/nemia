@@ -19,6 +19,7 @@ import { TemplateDoor, templatePlace } from './door/templates.store.ts';
 import { sourceGiven } from './door/templates.ts';
 import { isAddOn } from './index.ts';
 import { unloadedWorkflows } from '../factory/applied/applied.verb.ts';
+import { startingProblems } from './starting.verb.ts';
 import { VERSION } from '../version/version.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -56,7 +57,9 @@ it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
                  kind or name, a hire, a skill, an after: or loop: naming nothing the folder holds, a
                  a setting its page or nemia.yaml does not declare, a harness block's key, word or option its harness lacks
                  or the runtime sets itself, any block on an a2a: agent, and a git or url source, not yet read.
-                 and a workflow a start would refuse to load, its settings at their defaults.
+                 and a workflow a start would refuse to load, its settings at their defaults, and the add-ons its spec.addOns
+                 lists as a factory's start, on each origin their conditions name: one Nemia ships none of, a setting the
+                 add-on does not declare, two that clash where both are attached.
                  A folder with none prints that it passes, and the digest of its content. An archive is
                  checked as the folder it holds. An add-on's folder, whose nemia.yaml is of kind AddOn, is linted
                  too: by itself, and with --template in that template, a builtin one by its name or a folder
@@ -108,7 +111,7 @@ const digestLine = (digest: string | undefined) => `digest of the content: ${dig
  * `into`, the template an add-on goes into, what the two make together is checked too (`assembledTree`). The workflows of a template, or of
  * the two together, are loaded as a start loads them (`unloadedWorkflows`).
  */
-const lintedTemplate = Effect.fn('templateLint')(function* (folder: string, into: string | undefined) {
+export const lintedTemplate = Effect.fn('templateLint')(function* (folder: string, into: string | undefined) {
   const { templates } = yield* TemplateDoor;
   const read = yield* templates.read(TemplateSource.read(path.resolve(folder)));
   const lists = listedModels(yield* StoreRoot);
@@ -126,7 +129,8 @@ const lintedTemplate = Effect.fn('templateLint')(function* (folder: string, into
         );
   const judged =
     whole.problems.length > 0 || isAddOn(whole.folder) ? [] : unloadedWorkflows(openedTree(folder, whole, packageSkillNames()));
-  const problems = [...whole.problems.map(problemLine), ...judged];
+  const starting = whole.problems.length > 0 || isAddOn(whole.folder) ? [] : yield* startingProblems(read, lists);
+  const problems = [...whole.problems.map(problemLine), ...starting, ...judged];
   if (problems.length)
     return yield* Effect.fail(
       new Invalid({
@@ -280,6 +284,14 @@ export const packedTemplate = Effect.fn('templatePack')(function* (dir: string, 
   const door = yield* TemplateDoor;
   const source = yield* tried(() => folderAsked(dir));
   const read = yield* door.templates.read(TemplateSource.read(source));
+  const starting = yield* startingProblems(read);
+  if (starting.length)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${dir} does not pass, with ${starting.length} problem${starting.length === 1 ? '' : 's'}:\n${starting.join('\n')}\nNothing was written.`,
+        details: { kind: 'Template', name: read.name },
+      }),
+    );
   const at = yield* tried(() => packOut({ dir, out, cwd }, checkedTree(read, packageSkillNames())));
   const written = yield* door.templates.pack(TemplateSource.read(at), read);
   return { out: written.source, digest: written.digest };

@@ -18,12 +18,14 @@ import { Invalid } from '../../refusal/refusal.ts';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
-import { originSetsAt } from './declared.verb.ts';
+import { firstOriginOf, originSetsAt } from './declared.verb.ts';
+import { startingHolds } from '../../template/starting.ts';
+import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import type { Factory, FactoryAddOn, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
-import { assembledAt } from './add-ons.verb.ts';
+import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
@@ -865,16 +867,49 @@ const manyOf = (args: Args, key: string) => {
 };
 
 /**
+ * The add-ons the template at `source` lists as its factory's start that are attached to the factory `name` made with `volumes`
+ * (those whose origin condition holds on `firstOriginOf`), pinned as `nemia factory upgrade --add-on` pins them (`addOnsWanted`), and the
+ * `--set` words they give, in order. Refused `Invalid`, nothing filed, where the listing does not pass (`startingProblems`).
+ * @param source The template, a folder or an archive by its whole path or a builtin template's name.
+ * @param name The factory's name, said in a refusal.
+ * @param volumes The volumes the factory is given, in order.
+ */
+export const startedFor = Effect.fn('startedFor')(function* (source: string, name: string, volumes: readonly Volume[]) {
+  const starting = yield* startingOf(source);
+  if (starting.problems.length) return yield* Effect.fail(refusedMaking(source, name, starting.problems));
+  const origin = firstOriginOf(volumes);
+  const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin)).map(({ entry }) => entry);
+  const addOns = started.length
+    ? yield* addOnsWanted([], {
+        factory: name,
+        attach: started.map((entry) => entry.name),
+        detach: [],
+        verb: 'nemia factory add',
+        notDone: 'Nothing was filed.',
+      })
+    : [];
+  return { addOns, sets: started.flatMap((entry) => entry.settings.map((one) => `${one.key}=${String(one.value)}`)) };
+});
+
+/** `Invalid`: `source` cannot make `name`, each of `problems` a line, nothing filed. */
+const refusedMaking = (source: string, name: string, problems: readonly string[]) =>
+  new Invalid({
+    message: `${source} cannot make ${name}, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\nNothing was filed.`,
+    details: { kind: 'Factory', name },
+  });
+
+/**
  * What `nemia factory add --template` filed: the factory, its repositories, its file, the template it was made from and the folder or
  * archive it was read at, and the tree it runs from.
  */
 type Applied = { name: string; volumes: readonly Volume[]; file: string; template: FactoryTemplate; place: string; tree: string };
 
 /**
- * The factory `args` name, made from the template `given` with `--set`'s settings, after those its first writable volume sets
- * (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes (`volumesGiven`); a template that does not
- * pass its check, a setting not declared, of the wrong type or required and not given, and what the render refuses (`Invalid`, every one
- * at once); then as `addFactory` refuses.
+ * The factory `args` name, made from the template `given` with the add-ons it lists as its start where their origin condition holds
+ * (`startingOf`), attached as an upgrade's `--add-on` attaches them (`addOnsWanted`), and with `--set`'s settings, after those the
+ * starting add-ons give and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is
+ * written: the volumes (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required
+ * and not given, and what the render refuses (`Invalid`, every one at once); then as `addFactory` refuses.
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
@@ -884,15 +919,15 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     return volumesGiven(home, name, manyOf(args, 'volumes'), process.cwd());
   });
   const source = sourceGiven(given);
-  const read = yield* renderedAt(source, [...(yield* originSetsAt(source, volumes)), ...manyOf(args, 'sets')]);
-  if ('problems' in read)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${source} cannot make ${name}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}:\n${read.problems.join('\n')}\nNothing was filed.`,
-        details: { kind: 'Factory', name },
-      }),
-    );
-  const template = { source, version: read.version };
+  const { addOns, sets: startingSets } = yield* startedFor(source, name, volumes);
+  const read = yield* renderedAt(
+    source,
+    [...startingSets, ...(yield* originSetsAt(source, volumes)), ...manyOf(args, 'sets')],
+    undefined,
+    addOns,
+  );
+  if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, read.problems));
+  const template = { source, version: read.version, ...(addOns.length ? { addOns } : {}) } satisfies FactoryTemplate;
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);
   yield* writableRooted(volumes, 'Nothing was filed.');

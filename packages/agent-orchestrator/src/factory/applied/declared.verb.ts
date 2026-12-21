@@ -11,6 +11,7 @@ import { openedTree, packageSkillNames } from '../../template/template.store.ts'
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { declaredSettings } from '../../template/index.ts';
+import type { StartingOrigin } from '../../template/starting.ts';
 
 /**
  * The settings the template at `source` declares, its manifest's and its workflows' pages', by name, read through the Template door as
@@ -32,14 +33,17 @@ export const declaredAt = Effect.fn('declaredAt')(function* (source: string) {
  * @param volumes The volumes the factory is given, in order.
  */
 export const originSetsAt = Effect.fn('originSetsAt')(function* (source: string, volumes: readonly Volume[]) {
-  const first = volumes.find((v) => !v.readOnly);
-  if (first === undefined) return [];
+  if (volumes.every((v) => v.readOnly)) return [];
   const declared = yield* declaredAt(source).pipe(Effect.orElseSucceed(() => ({})));
-  return originParams(declared, { firstWritable: true, ...hostOf(first) });
+  return originParams(declared, { firstWritable: true, ...firstOriginOf(volumes) });
 });
 
-/** The host `volume` was cloned from, as `originParams` takes it: absent where it was given by its path. */
-const hostOf = (volume: Volume) => {
-  const host = originHostOf(volume.origin);
-  return host === undefined ? {} : { originHost: host };
+/**
+ * The origin a factory with `volumes` is made on: the host its first writable volume was cloned from, absent where it has none, or
+ * that volume was given by its path. What a `whenOrigin` setting and a starting add-on's condition read alike.
+ * @param volumes The volumes the factory is given, in order.
+ */
+export const firstOriginOf = (volumes: readonly Volume[]) => {
+  const host = originHostOf(volumes.find((v) => !v.readOnly)?.origin);
+  return (host === undefined ? {} : { originHost: host }) satisfies StartingOrigin;
 };

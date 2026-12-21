@@ -35,7 +35,9 @@ import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
-import { filedFromTemplate, reconcileOnce } from './applied.verb.ts';
+import { filedFromTemplate, reconcileOnce, startedFor } from './applied.verb.ts';
+import { LOCK_FILE } from './packages.ts';
+import { listing, millBuiltins } from '../../../test/starting.ts';
 import { RoleDoor, type RoleDoorShape } from '../../role/role.store.ts';
 import { FACTORY_UPGRADE } from '../upgrade/upgrade.verb.ts';
 import { runWith as runEngine } from '../../runtime-client.ts';
@@ -767,5 +769,72 @@ describe("the controller keeps the access a template ships equal to the factory'
     const status = await reconciled(templated('unread'));
     assert.equal(accessOf(status)?.reason, 'AccessUnread');
     assert.equal((await roleOf('unread', 'reader'))?.origin, 'template');
+  });
+});
+
+describe('a factory made from a template starts with the add-ons it lists, those whose origin condition holds, attached as an upgrade attaches them', () => {
+  const s = { builtins: '', repo: '' };
+  const made = (name: string, entries: Parameters<typeof listing>[1], ...sets: string[]) => {
+    listing(s.builtins, entries);
+    return applyNamed(s.builtins, name, 'mill', s.repo, ...sets);
+  };
+  test('a listed add-on is pinned by version and digest with its starting setting, and a pass renders it into the tree and the lock file', async () => {
+    s.repo = repoWithTeam();
+    s.builtins = millBuiltins((dir, from) => exportTemplate({ dir, from }));
+    await made('started', [{ name: 'proof', settings: { proofCommand: 'x' } }]);
+    const { addOns } = recordOf('started').template;
+    assert.deepEqual(
+      addOns.map((one: { name: string; version: string; digest: string }) => [one.name, one.version, typeof one.digest]),
+      [['proof', '1.0.0', 'string']],
+    );
+    assert.equal(recordOf('started').settings.proofCommand, 'x');
+    const status = await programsAt(ROOT, s.builtins).reconciled(templated('started'));
+    assert.equal(status.conditions[0].reason, 'Rendered');
+    assert.ok(fs.existsSync(path.join(treeDir(ROOT, 'started'), 'workflows/dev/proof.md')), 'the inserted step is in the tree');
+    assert.match(fs.readFileSync(path.join(treeDir(ROOT, 'started'), LOCK_FILE), 'utf8'), /proof/);
+  });
+  test("a person's own --set wins over a starting add-on's setting", async () => {
+    await made('chosen', [{ name: 'proof', settings: { proofCommand: 'x' } }], 'proofCommand=y');
+    assert.equal(recordOf('chosen').settings.proofCommand, 'y');
+  });
+  test('a template that lists none files no add-ons', async () => {
+    await made('plain', undefined);
+    assert.equal(recordOf('plain').template.addOns, undefined);
+  });
+  test('REFUSED Invalid, nothing filed: a listed add-on Nemia does not ship, and two that clash', async () => {
+    const before = filed();
+    await assert.rejects(made('nope', [{ name: 'gone' }]), refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }));
+    await assert.rejects(made('nope', [{ name: 'proof' }, { name: 'rival' }]), refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }));
+    assert.deepEqual(filed(), before);
+  });
+  test('by origin: a factory whose first writable volume was cloned from github.com gets one add-on, and one on a folder the other', async () => {
+    listing(s.builtins, [
+      { name: 'proof', whenOrigin: 'github.com' },
+      { name: 'rival', unlessOrigin: 'github.com' },
+    ]);
+    const startedOn = (volume: { path: string; readOnly: boolean; origin?: string }) =>
+      runEngine(
+        noEngine(),
+        withBuiltins(startedFor('mill', 'by-origin', [volume]), s.builtins).pipe(
+          Effect.provide(stand().layer),
+          Effect.provide(configGiven(ROOT, ENV)),
+        ),
+      ).then((started) => started.addOns.map((one) => one.name));
+    assert.deepEqual(await startedOn({ path: '/clones/github.com/acme/mill', readOnly: false, origin: 'git@github.com:acme/mill.git' }), [
+      'proof',
+    ]);
+    assert.deepEqual(await startedOn({ path: s.repo, readOnly: false }), ['rival']);
+    assert.deepEqual(
+      await startedOn({ path: '/clones/github.com/acme/mill', readOnly: true, origin: 'https://github.com/acme/mill.git' }),
+      ['rival'],
+    );
+    await made('on-folder', [
+      { name: 'proof', whenOrigin: 'github.com' },
+      { name: 'rival', unlessOrigin: 'github.com' },
+    ]);
+    assert.deepEqual(
+      recordOf('on-folder').template.addOns.map((one: { name: string }) => one.name),
+      ['rival'],
+    );
   });
 });

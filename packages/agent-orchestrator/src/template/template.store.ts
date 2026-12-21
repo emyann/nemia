@@ -201,6 +201,20 @@ export const packageSkillNames = () => packageSkillFolders().map(([name]) => nam
  */
 export const problemLine = (p: Problem) => `${p.file}${p.line === undefined ? '' : `:${p.line}:${p.col ?? 1}`}: ${p.message}`;
 
+/**
+ * A problem of the document `file` of `tree`, at the line the value at `at` in it stands on, or the nearest one that has a line.
+ * Pure.
+ * @param tree The template's tree as read.
+ * @param file The document's path in it.
+ * @param at The keys and indexes from the document's root to the value.
+ * @param message The words of the problem.
+ */
+export function problemAt(tree: TemplateTree, file: string, at: ReadonlyArray<string | number>, message: string) {
+  const found = tree.files.find((one) => one.path === file);
+  const parsed = found && parseDocument(file, Buffer.from(found.bytes).toString('utf8'), []);
+  return { file, ...(parsed && lineOf(parsed, at)), message } satisfies Problem;
+}
+
 /** A template as read and checked: every problem, sorted, its documents read (`folder`), and the version its manifest gives. */
 export type CheckedTemplate = TemplateTree & { folder: ReadFolder; version: unknown };
 

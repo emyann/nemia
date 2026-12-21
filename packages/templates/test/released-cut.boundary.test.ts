@@ -169,6 +169,22 @@ test('a patch over a base that took a minor since takes the patch above the base
   assert.equal(record(at.ws).sdlc?.version, `${major}.${minor + 1}.1`);
 });
 
+test("a major whose starting add-ons need it lands over the last major's base, which they do not lint at", () => {
+  const at = world();
+  const [major] = at.at;
+  change(at, { 'sdlc/RULES.md': appended('The last major.') }, [major - 1, 3, 0]);
+  ok(at.root, 'branch', 'b');
+  change(at, { 'sdlc/RULES.md': appended('A minor of the last major landed.') }, [major - 1, 4, 0]);
+  ok(at.root, 'checkout', '-q', 'b');
+  change(at, { 'sdlc/workflows/build/design.md': appended('The next major lands.') }, [major, 0, 0]);
+  mergeBase(at.root);
+  const ran = cut(at.root);
+  assert.equal(ran.code, 0, ran.err);
+  assert.deepEqual(unmerged(at.root), []);
+  assert.equal(versionOf(at.ws), `${major}.0.0`);
+  assert.equal(record(at.ws).sdlc?.version, `${major}.0.0`);
+});
+
 test('a base that moved and touched no template keeps its record byte for byte', () => {
   const at = world();
   ok(at.root, 'checkout', '-q', '-b', 'b');

@@ -17,10 +17,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { GITHUB_CARRIED } from './template.ts';
 import { CI_URL, type Called, type Rule, ghIn, gitIn } from './origin.ts';
 import { DERIVED, listed, parents, stands, world } from './land.ts';
 
-const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'ci-watch.ts');
+const SCRIPT = path.join(GITHUB_CARRIED, 'ci-watch.ts');
 
 /** The result branch of the run `r-1`. */
 const BRANCH = 'wf/r-1/run';

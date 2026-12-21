@@ -58,7 +58,7 @@ Two add-ons Nemia ships go into sdlc 17, each attached by name ([attach an add-o
 
 - **approve-candidates** inserts a step after review in build and quick, done by Grace. A candidate is a file an implement step draws
   beside a file your checks compare against, such as a picture or a snapshot, never over it. Review names the candidates it
-  approves, and the step runs your approveCommand setting on exactly those, then commits the result before the landing, which on GitHub pushes that commit so CI judges it. Its default,
+  approves, and the step runs your approveCommand setting on exactly those, then commits the result before the landing, which, with github-landing, pushes that commit so CI judges it. Its default,
   `true`, approves nothing.
 - **security-review** inserts a step before review in build and quick, with an agent of its own, security-reviewer, that reads each
   change for what it opens to an attacker. Review weighs each risk it hands on.
@@ -74,21 +74,19 @@ default. sdlc groups its settings under Checks, Landing, Labels, Review, and Mac
 
 | Setting        | What it sets                                                                                                           | Its default                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| github         | whether the factory checks and lands its work on GitHub (`true`) or in your checkout                                   | false                                                                                    |
-| localCheck     | in your checkout: the command that checks each round, and the merged code at landing                                   | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
-| ciCheck        | on GitHub: the name of the CI status check a pull request waits on                                                     | ci                                                                                       |
-| roundCheck     | on GitHub: the command implement's check runs after each round, before CI                                              | npm run --if-present lint && npm run --if-present typecheck                              |
+| localCheck     | the command that checks each round, and the merged code at landing, where no CI judges it                              | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
+| ciCheck        | with github-landing: the name of the CI status check a pull request waits on                                           | ci                                                                                       |
+| roundCheck     | with github-landing: the command implement's check runs after each round, before CI                                    | npm run --if-present check                                                               |
 | implementCheck | in both modes: your own command, which implement's check runs after sdlc's scripts, before the push or the local check | true (checks nothing)                                                                    |
 | areas          | the areas of the repository a card names, in the factory's rules                                                       | the top-level folders of the repository                                                  |
 | storeRoot      | the store the agents' fences keep them out of                                                                          | ~/.agent-workflows                                                                       |
 
-github is a boolean: applying the template fails unless it is `true` or `false`. A factory uses localCheck when github is false, and
-ciCheck and roundCheck when it is true. It uses implementCheck in both cases. Set implementCheck to add your own check to implement's
+A factory lands by one of two add-ons, which hold the settings only their way reads: github-landing (ciCheck, roundCheck, landingRefresh, landingDerives, landingInstall, landingParallel, landingWaitsOnCi and pullRequestLabels) and local-landing (none). A factory whose first writable volume was cloned from github.com starts with github-landing, and any other with local-landing. A factory uses localCheck where nothing else judges it, and ciCheck and roundCheck with github-landing. It uses implementCheck in both cases. Set implementCheck to add your own check to implement's
 check in build and quick, instead of editing their check lines. That way, an upgrade that changes those lines merges without a
 conflict on them.
 
 On the board, the welcome flow that creates a factory from sdlc asks nothing: sdlc marks no setting `ask: true`, so its settings
-sit under More parameters, each at its default. github isn't shown at all: the factory's first writable volume sets it. A field you
+sit under More parameters, each at its default. The landing add-on isn't asked: the factory's first writable volume picks it. A field you
 leave empty or at its default sends no `--set`.
 
 Write storeRoot the way Claude Code reads a path in a permission rule: `~/` for a store under your home folder, and two slashes for
@@ -127,13 +125,12 @@ nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
   --set areas='src, docs and scripts'
 ```
 
-That factory works in your checkout, with no remote. To check and land on GitHub instead:
+That factory works in your checkout, with no remote: it starts with the local-landing add-on. To check and land on GitHub instead, swap the add-on, with its settings:
 
 ```bash
-nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
-  --set github=true \
+nemia factory upgrade myapp --detach local-landing --add-on github-landing \
   --set ciCheck=build \
-  --set roundCheck='npm run lint'
+  --set roundCheck='npm run lint' --dry-run
 ```
 
 This creates the factory `myapp` on the repository, from sdlc with your settings, and trusts the repository for the harness, as
@@ -144,7 +141,7 @@ too, for a factory that works on more than one repository or reads a folder (`:r
 
 ## In your checkout, the default
 
-When github is false, nothing is pushed and no pull request is opened. Implement's check runs localCheck on each round's code. To
+With local-landing, nothing is pushed and no pull request is opened. Implement's check runs localCheck on each round's code. To
 land, sdlc's landing program stages every branch of the run's result as one merge in your repository's own checkout, without committing.
 It then runs localCheck on the merged code. If it passes, the program commits the merge to your base branch, with the first line of the
 run's brief as its subject and the result's commit subjects as its body. If it fails, the program undoes the merge and the land step
@@ -154,7 +151,7 @@ tests.
 
 ## Before you apply it on GitHub
 
-When github is true, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. Before a build or
+With github-landing, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. Before a build or
 quick run can land:
 
 - **`gh` is signed in** on the machine the daemon runs on, with an account that can push your repository's branches and open and
@@ -227,6 +224,25 @@ nemia factory upgrade myapp --to 17.0.0 --add-on approve-candidates --dry-run
 Then run the command the preview prints. Upgraded without the add-on, a factory has no such step, and its preview lists
 approveCommand as `dropped:`.
 
+## Upgrading to 18.0.0
+
+Version 18.0.0 moves landing out of sdlc into two add-ons that clash, so a factory has one: github-landing (the pull request, CI and the
+landing program, with ciCheck, roundCheck, landingRefresh, landingDerives, landingInstall, landingParallel, landingWaitsOnCi and
+pullRequestLabels) and local-landing (the checkout). The upgrade attaches github-landing to a factory that held `github=true` and
+local-landing to one that held `github=false` or never set it, carries each landing setting over, and says `github` is removed.
+approve-candidates and security-review move to 2.0.0 and need sdlc 18.
+
+Two things differ from 17 that you may notice. On a GitHub factory the implement checks now run own, local, push, round, ci: an add-on can only
+add checks after a template's, so push follows local instead of preceding it. Where the repository declares CI, `local` runs nothing, so
+nothing changes; where it declares none, localCheck runs before the push. And approve-candidates goes before `land`, so a landing must
+be attached before it: list github-landing or local-landing ahead of it, as the upgrade does, or the attach is refused naming the missing step.
+
+```bash
+nemia factory upgrade myapp --to 18.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
@@ -277,4 +293,4 @@ and
 another template_ is based on `packages/agent-orchestrator/src/factory/upgrade/merge.ts`. _Fit it to your repository_ is based on
 `packages/agent-orchestrator/src/factory/factory.verb.ts`, `packages/agent-orchestrator/src/step/step.ts`,
 `packages/agent-orchestrator/src/agents/agents.ts`, `packages/templates/sdlc/carried/land.ts`,
-`packages/templates/sdlc/workflows/build/land.md`, and `packages/agent-orchestrator/place/git/declared.ts`.
+`packages/templates/add-ons/github-landing/steps/land.md`, and `packages/agent-orchestrator/place/git/declared.ts`.

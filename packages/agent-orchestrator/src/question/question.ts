@@ -12,7 +12,7 @@ import { type StepSpec } from '../step/step.ts';
 import { BUDGETS_SCHEMA, budgetRefusals } from '../budget/budget.ts';
 import { PARTS_SCHEMA, partsRefusals } from '../parts/parts.ts';
 import { CHANGES_SCHEMA, changesRefusals } from '../changes/index.ts';
-import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
+import { fieldsMatchingOnce, fieldsOf, itemsOf, knownSchemas } from '../shape/index.ts';
 import { isObject } from 'effect/Predicate';
 import type { Answer, AnswerRefusal, Question, QuestionOption, RefusalWords } from '../../contracts/answer.contract.ts';
 
@@ -133,19 +133,10 @@ export function expandShapes(properties: Record<string, unknown>) {
 const QUESTIONS_SCHEMAS = knownSchemas([QUESTIONS_SCHEMA, ...FORMER_QUESTIONS_SCHEMAS]);
 
 /**
- * Whether a field's schema is `QUESTIONS_SCHEMA`, or a former one a frozen run holds (`FORMER_QUESTIONS_SCHEMAS`), its `description`
- * aside.
- */
-const isQuestionsSchema = (schema: unknown) => sameSchema(schema, QUESTIONS_SCHEMAS);
-
-/**
  * The fields a step's `output:` declares whose schema is `QUESTIONS_SCHEMA`, in the schema's order: none for a step without `output:`.
  * @param step The step as its workflow says it; undefined where it is not known.
  */
-export const questionFields = (step: StepSpec | undefined) =>
-  Object.entries(step?.output?.schema.properties ?? {})
-    .filter(([, schema]) => isQuestionsSchema(schema))
-    .map(([name]) => name);
+export const questionFields = fieldsMatchingOnce(QUESTIONS_SCHEMAS);
 
 /** An option read, or why it is not one. */
 const optionOf = (value: unknown, at: string) => {

@@ -580,14 +580,16 @@ export const FactoryCommands = Schema.Struct({
   }),
   follow: Schema.optionalKey(
     Schema.Struct({
-      host: Schema.String.annotate({ description: 'The host the setting follows, as its template declares it (whenOrigin).' }),
-      parameter: Schema.String.annotate({ description: "The template's boolean setting that follows the host." }),
+      host: Schema.String.annotate({ description: 'The host the factory follows, as its template declares it (whenOrigin).' }),
+      parameter: Schema.String.annotate({
+        description: "The template's boolean setting, or the add-on it starts with, that follows the host.",
+      }),
       line: Schema.String.annotate({
-        description: "The line that previews the factory's setting set true, which prints the line that files it.",
+        description: 'The line that previews the factory following the host, which prints the line that files it.',
       }),
     }).annotate({
       description:
-        "How the factory comes to work as a clone of its template's followed host would: absent where its template declares no setting that follows one.",
+        "How the factory comes to work as a clone of its template's followed host would: absent where its template declares nothing that follows one.",
     }),
   ),
   home: Schema.optionalKey(

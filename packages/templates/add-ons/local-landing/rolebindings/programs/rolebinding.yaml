@@ -1,0 +1,12 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: programs
+  description: "The landing program, which writes the conditions the land step waits on."
+spec:
+  roleRef:
+    kind: Role
+    name: condition-writer
+  subjects:
+    - kind: Program
+      name: land

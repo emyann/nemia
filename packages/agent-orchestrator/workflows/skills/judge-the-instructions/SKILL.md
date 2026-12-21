@@ -1,6 +1,6 @@
 ---
 name: judge-the-instructions
-description: "Read what each step of a factory is told, all its texts together, find what contradicts, is false, cannot be done or is said in two places, decide which words should stand, and file the corrected text as proposals. For the instructions review's step, which changes nothing itself."
+description: "Read what each step of a factory is told, all its texts together, find what contradicts, is false, cannot be done or is said in two places, decide which words should stand, and list the corrected text as changes for a person to answer at the gate. For the instructions review's step, which changes nothing itself."
 ---
 
 # Judge the instructions
@@ -44,34 +44,31 @@ answered: one proposal carries them together then.
 Correct with the fewest words: prefer to cut the wrong sentence, or to leave a rule in one text and cut the other, over adding one that
 reconciles them.
 
-## Propose
+## List the corrections
 
-One proposal for each object, holding every correction to it: two that wait on one object undo each other, since the first approved makes
-the second out of date. See what already waits first (`nemia get proposals -n <factory>`), and propose nothing for an object with a
-proposal waiting: say it in the report.
+One item of `changes` for each object, holding every correction to it: two that wait on one object undo each other, since the first
+applied makes the second out of date. Each is a `Proposal` item, `action` `create`, with a `name` (a lowercase word), a one-line
+`title` that says what it corrects, a `body` that quotes the words that disagree, says where each is, which stands and why, and `applyAt`
+`approval`. A person answers each item at the gate, and a yes files and applies it as a proposal.
 
 1. Read the object just before you change it: `nemia get workflows/<workflow> -n <factory> -o json`, `agents/<agent>` or `skills/<skill>`.
-   For the rules, the object is the factory, `kind: Factory` named as the factory, its `spec` holding `workflows` as they stand and `rules`,
+   For the rules, the object is the factory, kind `Factory` named as the factory, its `spec` holding `workflows` as they stand and `rules`,
    the whole text.
-2. Build the file from that answer: `apiVersion`, `kind`, `metadata` with its `name` and `resourceVersion` as served, and the whole `spec`
-   with only your words changed. Change it with a short script that replaces each passage exactly once and stops where it finds it more or
-   less often, never by retyping. Take the passage from the `spec`, not from the script's files: those are the words as told, with each
-   setting filled in and each `${{ if }}` settled, where the `spec` holds them as written, and your correction keeps them. Leave out `status`.
-3. File it, its reasons in the body:
-   `nemia propose -f <file> -n <factory> --title "<one line: what it corrects>" --body "<markdown>"`
-   For each correction the body quotes the words that disagree, says where each is, which stands and why.
-4. Read it back (`nemia get proposals/<name> -n <factory> -o json`): `status.changes` names the one object, and the change holds your words
-   alone. One that says more than you meant is wrong: say so in the report, so the person declines it.
+2. Build the item's `objects` from that answer: `kind`, `name`, `resourceVersion` as served, `verb` `update`, and `spec` as JSON text: the
+   whole `spec` with only your words changed. Change it with a short script that replaces each passage exactly once and stops where it finds
+   it more or less often, never by retyping. Take the passage from the `spec`, not from the script's files: those are the words as told, with
+   each setting filled in and each `${{ if }}` settled, where the `spec` holds them as written, and your correction keeps them.
+3. A correction that widens a fence says so in its title. The gate lists what each item widens and asks the person for it alone.
 
-Where `nemia propose` refuses because the factory is made from no template, put the corrected text in the report.
+Where a factory is made from no template, no proposal can write its tree: put the corrected text in the report.
 
-What no proposal reaches goes in the report with its corrected text: the factory home's own files, and the repository's. Where the words are
-the template's own, not this factory's (`nemia get factories/<factory>` names the template), propose the correction here and say in the
+What no item reaches goes in the report with its corrected text: the factory home's own files, and the repository's. Where the words are
+the template's own, not this factory's (`nemia get factories/<factory>` names the template), list the correction here and say in the
 report that it is the template's to fix too, for every factory on it.
 
 ## Sign off
 
-`done` with the report, `findings` (each naming its proposals) and `open` empty. With something in `open`, file the proposals that do not
-depend on it, then sign off `blocked`, `needs` saying it in one line: the answers come back as your next turn, where you file the rest. The
-report is read in a minute: the findings, most harmful first, each in a few lines with its two quotes, then what is to fix elsewhere.
-No finding is a whole report: say what you read, and that it agrees.
+`done` with the report, `findings` (each naming its items), `changes` and `open` empty. With something in `open`, list the items that do
+not depend on it, then sign off `blocked`, `needs` saying it in one line: the answers come back as your next turn, where you list the rest
+and give all the items again in the `done` closeout. The report is read in a minute: the findings, most harmful first, each in a few lines
+with its two quotes, then what is to fix elsewhere. No finding is a whole report: say what you read, and that it agrees.

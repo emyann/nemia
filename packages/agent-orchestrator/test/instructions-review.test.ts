@@ -102,9 +102,27 @@ describe('the review a start loads', () => {
       { factory: 'acme', workflow: 'instructions-review', agents: {}, repository },
     )[0];
 
-  test('is one step of Themis, on the repository where there is one and in a folder of its own where there is none, with no gate', () => {
-    assert.deepEqual([stepWith(true)?.agent?.name, stepWith(true)?.place, stepWith(true)?.gate], ['themis', 'git', undefined]);
+  test('is one gated step of Themis, on the repository where there is one and in a folder of its own where there is none, and a card node applying its changes', () => {
+    assert.deepEqual([stepWith(true)?.agent?.name, stepWith(true)?.place, stepWith(true)?.gate], ['themis', 'git', true]);
     assert.equal(stepWith(false)?.place, 'folder');
+    const steps = loadWorkflows(SHIPPED, { home: scratch('instructions-review-home-') }, { factory: 'acme', workflow: 'instructions-review', agents: {}, repository: true });
+    const applying = steps.find((s) => s.name === 'apply-changes');
+    assert.deepEqual([applying?.kind, applying?.forEach], ['card', 'review.changes']);
+  });
+
+  test('lists its corrections as changes and files no proposal by call', () => {
+    const schema = JSON.parse(fs.readFileSync(path.join(BUILTIN_WORKFLOWS, 'agents', 'themis.schema.json'), 'utf8')) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    assert.equal(schema.properties.changes?.['x-shape'], 'changes');
+    const told = [
+      path.join(BUILTIN_WORKFLOWS, 'agents', 'themis.md'),
+      path.join(BUILTIN_WORKFLOWS, 'skills', 'judge-the-instructions', 'SKILL.md'),
+      path.join(SHIPPED, 'review.md'),
+    ]
+      .map((f) => fs.readFileSync(f, 'utf8'))
+      .join('\n');
+    assert.doesNotMatch(told, /nemia propose/);
   });
 
   test("denies Themis what the template's shared fences deny every agent", () => {

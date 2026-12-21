@@ -34,6 +34,17 @@ const change = (name: string, over: object = {}) => ({
 /** A closeout of design giving `changes`, flat as a harness gives it under `output`. */
 const giving = (changes: unknown) => ({ outcome: 'done', summary: 's', artifacts: [], output: { changes } }) satisfies Closeout;
 
+const proposal = (name: string, over: object = {}) => ({
+  kind: 'Proposal',
+  action: 'create',
+  name,
+  title: 'Say it well',
+  body: null,
+  applyAt: 'approval',
+  objects: [{ kind: 'Agent', name: 'implementer', resourceVersion: '3', verb: 'update', spec: JSON.stringify({ keys: {} }) }],
+  ...over,
+});
+
 const refused = (changes: unknown) => closeoutRefusals(design, giving(changes), [design]).length;
 
 describe('the `changes` shape of a step’s `output:`', () => {
@@ -41,7 +52,7 @@ describe('the `changes` shape of a step’s `output:`', () => {
     const expanded = expandShapes({ changes: { 'x-shape': 'changes', description: 'd' } });
     assert.ok('properties' in expanded);
     assert.deepEqual(expanded.shapes, { changes: 'changes' });
-    assert.equal(CHANGES_SCHEMA.items.additionalProperties, false);
+    assert.ok(CHANGES_SCHEMA.items.anyOf.every((item) => item.additionalProperties === false));
     assert.deepEqual(changeFields(design), ['changes']);
   });
   test('a list of well-formed changes, and an empty one, decode', () => {
@@ -50,6 +61,17 @@ describe('the `changes` shape of a step’s `output:`', () => {
     );
     assert.deepEqual(changesOf([]), []);
     assert.deepEqual(changesOf([change('a', { files: ['shot.png'] })]), [change('a', { files: ['shot.png'] })]);
+  });
+  test('a definition item decodes with its spec read as an object, and is refused back where a proposal could not be filed from it', () => {
+    const items = changesOf([proposal('wording')]);
+    assert.ok(Array.isArray(items));
+    assert.deepEqual(items[0]?.kind === 'Proposal' && items[0].objects[0]?.spec, { keys: {} });
+    assert.equal(refused([proposal('wording')]), 0);
+    const spec = (text: string | null) => [{ kind: 'Agent', name: 'a', resourceVersion: null, verb: null, spec: text }];
+    assert.equal(refused([proposal('wording', { objects: spec('not json') })]), 1, 'a spec that is not JSON');
+    assert.equal(refused([proposal('wording', { objects: spec('[1]') })]), 1, 'a spec that is not a JSON object');
+    assert.equal(refused([proposal('wording', { title: 'one\ntwo' })]), 1, 'a title of two lines');
+    assert.equal(refused([proposal('wording', { objects: [] })]), 1, 'a proposal of no object');
   });
   test('an item frozen before a card node said no verb reads with the verb of its node, with or without files', () => {
     const { kind: _k, action: _a, ...former } = change('a');

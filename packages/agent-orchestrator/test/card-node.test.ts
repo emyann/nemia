@@ -352,7 +352,7 @@ const gatedPlan = async () => {
 };
 
 const approve = (id: string, declined: { node: string; name: string }[]) =>
-  stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], undefined, declined));
+  stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], undefined, { accepted: [], declined }));
 
 describe('a person declines changes at the gate before the node: it applies the yeses and records each no', () => {
   const s = story(test);

@@ -52,6 +52,7 @@ import { testPlace } from '../place/memory/index.ts';
 import type { PlaceService } from '../src/place/place.store.ts';
 import {} from './place-over.ts';
 import { storeConfigLayer, type StoreRoot } from '../src/config/root.store.ts';
+import type { StoreConfig } from '../src/config/config.store.ts';
 import {
   acceptRun,
   advanceRun,
@@ -1042,10 +1043,10 @@ async function _verbProgramTypes() {
     v.roundRun('x') satisfies EffectOf<RoundAsked, Refusal, EngineService>,
     v.acceptRun('x') satisfies EffectOf<Accepted, Refusal, EngineService | StoreRoot>,
     v.retryRun('x', 'y', { mode: 'fresh' }) satisfies EffectOf<Asked, Refusal, EngineService | PlaceService | StoreRoot>,
-    v.approveRun('x', 'y') satisfies EffectOf<Approved, Refusal, EngineService | PlaceService | StoreRoot>,
+    v.approveRun('x', 'y') satisfies EffectOf<Approved, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>,
     v.sayRun('x', 'y', 'z', { caller: OWNER }) satisfies EffectOf<Told | Kept, Refusal, EngineService | StoreRoot>,
     v.cancelRun('x') satisfies EffectOf<Cancelled, Refusal, EngineService>,
-  ] satisfies Array<EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>>);
+  ] satisfies Array<EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>>);
   void [
     // @ts-expect-error -- a refusal is its failure, so it is not an Effect that cannot fail
     v.roundRun('x') satisfies EffectOf<RoundAsked, never, EngineService>,

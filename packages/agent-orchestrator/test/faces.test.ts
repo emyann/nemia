@@ -27,6 +27,7 @@ import type { Engine, EngineService } from '../src/runtime-client.ts';
 import type { Refusal } from '../src/refusal/refusal.ts';
 import type { PlaceService } from '../src/place/place.store.ts';
 import type { StoreRoot } from '../src/config/root.store.ts';
+import type { StoreConfig } from '../src/config/config.store.ts';
 import type { RepositoryRun, Run, TaskPhase } from '../src/run.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
@@ -80,7 +81,7 @@ const { runWith, runPlaced } = stage;
 /** `program` given the place of the test running now, and still to be run. */
 const placed = <A, E, R>(program: EffectOf<A, E, R>) => givenPlace(() => stage.place().layer, ENV)(program);
 /** `program` over the engine `e` given as the service, and the test's place: a program run as an edge runs it. */
-const over = <A, E>(e: Engine, program: EffectOf<A, E, EngineService | PlaceService | StoreRoot>) =>
+const over = <A, E>(e: Engine, program: EffectOf<A, E, EngineService | PlaceService | StoreRoot | StoreConfig>) =>
   Effect.runPromise(placed(program).pipe(Effect.provide(Service.layer(e)))) satisfies Promise<A>;
 
 /** What `p` rejects with, or a failed test when it resolves. */
@@ -99,7 +100,7 @@ const thrown = (fn: () => unknown, what: string) => {
   return assert.fail(`${what} returned`) satisfies unknown;
 };
 /** `program` answered `'answered'`, or the message of its failure tagged `tag`. */
-const recovered = <A>(e: Engine, program: EffectOf<A, Refusal, EngineService | PlaceService | StoreRoot>, tag: Refusal['_tag']) =>
+const recovered = <A>(e: Engine, program: EffectOf<A, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, tag: Refusal['_tag']) =>
   over(
     e,
     program.pipe(
@@ -404,7 +405,7 @@ describe("each verb's program, given its services, answers what its plain face a
     const run = await started(looped());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-implement`, 'working');
-    const refusals: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>, Promise<unknown>]> = [
+    const refusals: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, Promise<unknown>]> = [
       ['nemia retry', retryRun(run.id, 'implement', { mode: 'fresh' }), runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }))],
       ['nemia retry --round', roundRun(run.id), runWith(b.e, roundRun(run.id))],
       ['nemia approve', approveRun(run.id, 'implement', 'ok'), runWith(b.e, approveRun(run.id, 'implement', 'ok'))],
@@ -421,7 +422,7 @@ describe("each verb's program, given its services, answers what its plain face a
     const e = stage.board().e;
     plantRun(ROOT, 'garbled', '{ not json');
     try {
-      const programs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>]> = [
+      const programs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>]> = [
         ['nemia retry --round', roundRun('garbled')],
         ['nemia approve of a loop', acceptRun('garbled', undefined, ENOUGH)],
         ['nemia retry', retryRun('garbled', 'implement', { mode: 'fresh' })],
@@ -446,7 +447,7 @@ describe("each verb's program, given its services, answers what its plain face a
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const boom = new Error('journal');
     const broken = { ...b.e, view: () => Effect.die(boom) };
-    const verbs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>, () => Promise<unknown>]> = [
+    const verbs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, () => Promise<unknown>]> = [
       ['nemia retry --round', roundRun(run.id), () => runWith(broken, roundRun(run.id))],
       ['nemia approve of a loop', acceptRun(run.id, undefined, ENOUGH), () => runWith(broken, acceptRun(run.id, undefined, ENOUGH))],
       [

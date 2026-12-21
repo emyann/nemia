@@ -106,7 +106,7 @@ refuses such a workflow unless the run starts from a card.
 With `forEach: cleanup.changes`, a card node carries out each change of a list that an earlier step handed on, and the gate in front of it
 lists them, each as a yes that a person may turn into a no (`nemia approve --decline <node>/<name>`, or a row unchecked on the board). A declined
 change is not done, and the run's page says it was declined at the gate. Declining all of them still approves the step. Each item has a kind
-(`Card`), an action (`create`, `patch` or `delete`), a name, the
+(`Card`, or `Proposal`, below), an action (`create`, `patch` or `delete`), a name, the
 `resourceVersion` the step read, a body, its label edits and `files`: the names of files that the run's own card carries, as
 `nemia get cards` lists them. An item with the action `create` files a card under a name made from the run, the node and the item, so a retry files nothing
 twice; two cards may share a title. A card it files carries each named file under the same name and the same File, with no bytes
@@ -114,6 +114,13 @@ copied. One with `patch` writes the whole body and the label edits of the card, 
 replaces the card's files with them, and one with empty `files` keeps the card's own. A name that the run's card does not carry, or any
 name in a run started from no card, stops the node: its record names the file and the card, and the next pass tries again. One with `delete` removes a card that is not started, and never the run's own card. A card that is gone, started, written since the
 step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
+
+An item of kind `Proposal` is a change to definitions (agents, workflows, skills, settings), said as the objects `nemia propose` takes, with a
+title and a body. The gate lists it with the definitions it changes and what it widens in access. A yes is the approval of its proposal, with no
+second approval asked: the node files it as the step's agent and approves it as the person who approved the gate, and it applies, is marked stale where
+an object moved since the step read it, and can be undone as any proposal can. A no files nothing. An item that widens access starts unanswered, and a
+bare approve is refused, on the board, in the CLI and over the MCP port alike, until you answer it (`nemia approve --accept <node>/<name>`, or `--decline`);
+only a person's approval can accept it. Proposals stay for changes made outside a gate.
 sdlc's [front door](/docs/sdlc/#its-workflows) is a routing workflow.
 
 ### A card that waits on others

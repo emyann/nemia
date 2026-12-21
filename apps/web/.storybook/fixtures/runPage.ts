@@ -119,6 +119,19 @@ export const WAITS_ON_YOU = { ...runOf(stepOf(CODES.gate, [tryOf(1, CODES.gate, 
 /** A run whose one step failed. */
 export const FAILED = runOfSteps([stepNamed('implement', CODES.failed, 'Grace', null)], {}, { status: 'failed', phase: 'failed', reason: 'Failed', atWork: { ms: 420000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } });
 
+/** A run whose implement signed off and whose check waits for memory, its review still to come. */
+export const CHECK_QUEUED = runOfSteps(
+  [
+    {
+      ...stepNamed('implement', CODES.checking, 'Grace', 'change'),
+      queuedFor: { task: 'check', wait: { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } },
+    },
+    stepNamed('review', CODES.come, 'Agora', null, false),
+  ],
+  {},
+  { status: 'running', phase: 'running', reason: 'Running' },
+);
+
 /** A query client seeded with what `run`'s steps and the agents read, so the story asks the network for none. */
 export const clientFor = (run: RunDetail) =>
   seeded([

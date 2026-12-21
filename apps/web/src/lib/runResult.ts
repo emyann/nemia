@@ -8,8 +8,11 @@ import type { RunDetail } from './runView.ts';
 import { nodeKinds } from './routing.ts';
 import { STEP_FACTS, stepState, type StepState } from './status.ts';
 
-/** Where the run stands, in the order the box says it: waiting on a person, failed, at work, parked by the pause, else to come. */
-const STANDS_ORDER = ['yours', 'failed', 'working', 'paused', 'toCome'] as const;
+/**
+ * Where the run stands, in the order the box says it: waiting on a person, failed, at work, queued for room, parked by the pause, else
+ * to come.
+ */
+const STANDS_ORDER = ['yours', 'failed', 'working', 'queued', 'paused', 'toCome'] as const;
 
 /**
  * The box: the final steps the run will run, in its order, once every one is done and gave; else the first of `STANDS_ORDER` a step stands

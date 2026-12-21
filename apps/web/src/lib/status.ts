@@ -110,7 +110,7 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   unreadable: row(null, 'failed', null, 'ended'),
   waiting: row(null, 'toCome', null, 'unstarted'),
   'waiting-for-slot': row(null, 'toCome', null, 'ended'),
-  queued: row(null, 'working', null, 'unstarted'),
+  queued: row(null, 'queued', null, 'unstarted'),
   held: row(null, 'toCome', null, 'ended'),
   cancelled: row(null, 'toCome', null, 'ended'),
   skipped: row(null, 'skipped', null, 'ended'),
@@ -255,7 +255,9 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
  * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey
  * dashed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
- * the store's pause parked between two calls.
+ * the store's pause parked between two calls, and for a session or a check queued for room on the machine (`queued`). Both say
+ * `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step to
+ * come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */
 export const stateDrawn: Record<StepState, Drawn> = {
   working: { hue: 'alive', form: 'container' },

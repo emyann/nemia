@@ -58,8 +58,38 @@ const KEPT: readonly Kept[] = [
   },
   {
     file: 'src/components/closeout/CloseoutReader.tsx',
-    token: 'sm:w-[min(48rem,calc(100vw-56px))]',
-    why: "A sheet portaled over the window, out of the page column: its width is the window's, capped by it (the viewer's `sm:w-3xl` outgrows a window between 640 and 768 pixels).",
+    token: 'sm:w-fit',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:max-w-[calc(100vw-56px)]',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:min-w-[min(48rem,calc(100vw-56px))]',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:flex-row',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:items-start',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:flex',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
+  },
+  {
+    file: 'src/components/closeout/CloseoutReader.tsx',
+    token: 'sm:hidden',
+    why: 'A sheet portaled over the window, out of the page column: it takes the width of the part it shows, bounded by the window, and its outline is tabs where the window gives the sheet 48rem. The reader is no container of its own, since a container has no width of its content.',
   },
   {
     file: 'src/components/run/Receipts.tsx',

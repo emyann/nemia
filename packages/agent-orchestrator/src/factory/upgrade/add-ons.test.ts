@@ -241,14 +241,15 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     ]);
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
-    await assert.rejects(factory('upgrade', 'blocks', '--add-on', 'agent-writer@shelf', '--dry-run'), (err: { details?: unknown }) => {
-      assert.deepEqual(
-        err.details,
-        { kind: 'Factory', name: 'blocks', causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
-        'an add-on named as the block taken alone would replace it unasked, so it is refused',
-      );
-      return true;
-    });
+    const clash = await factory('upgrade', 'blocks', '--add-on', 'agent-writer@shelf', '--dry-run').then(
+      () => undefined,
+      (err: { details?: unknown }) => err.details,
+    );
+    assert.deepEqual(
+      clash,
+      { kind: 'Factory', name: 'blocks', causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
+      'an add-on named as the block taken alone would replace it unasked, so it is refused',
+    );
     const both = await filed('blocks', '--add-on', 'notes@shelf');
     assert.deepEqual(
       [both.addOns, both.merge.conflicts],

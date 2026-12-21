@@ -11,7 +11,7 @@ import { APPLY_AT_WORDS, CHANGE_VERB_WORDS, PROPOSABLE_KIND_WORDS, titleRefusal 
 import type { ApplyAt, ChangeAction, ProposedObject } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
-import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
+import { fieldsMatchingOnce, fieldsOf, itemsOf, knownSchemas } from '../shape/index.ts';
 import type { StepSpec } from '../step/step.ts';
 
 /**
@@ -160,10 +160,7 @@ const textsOf = (value: unknown) => {
  * The fields a step's `output:` declares whose schema is `CHANGES_SCHEMA`, in the schema's order: none for a step without `output:`.
  * @param step The step whose `output:` is read, or undefined where there is none, which declares no field.
  */
-export const changeFields = (step: StepSpec | undefined) =>
-  Object.entries(step?.output?.schema.properties ?? {})
-    .filter(([, schema]) => sameSchema(schema, CHANGES_SCHEMAS))
-    .map(([name]) => name);
+export const changeFields = fieldsMatchingOnce(CHANGES_SCHEMAS);
 
 /** Why the fields of an item, as text and lists, are not the types a change has, or null. */
 function fieldsRefusal(c: Record<string, unknown>, at: string) {

@@ -39,6 +39,7 @@ import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
 import type { PassRead } from '../cap/cap.verb.ts';
+import { thawed } from '../runs/kept-runs.store.ts';
 import { fileChecks, fileReady, fileRounds, fileTries, type Closer, type Filing, type Heads } from './file.verb.ts';
 import { withStandings, type RunRead } from './told.verb.ts';
 import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
@@ -179,7 +180,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  *   alone.
  */
 export const advancePass = Effect.fn('advancePass')(
-  function* (e: Engine, run: Run, slot?: RunSlot, pass?: PassRead) {
+  function* (e: Engine, given: Run, slot?: RunSlot, pass?: PassRead) {
+    const run = thawed(given);
     yield* Effect.annotateCurrentSpan({ run: run.id });
     const revisions = pass?.revisions ?? (yield* passRevisions());
     const home = yield* StoreRoot;

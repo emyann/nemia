@@ -127,7 +127,7 @@ because Tailscale tunnels it.
 
 ## 5. GitHub
 
-A factory on GitHub pushes each run's branch with git (`packages/templates/sdlc/carried/pull-request.ts`), labels and waits on its
+A factory on GitHub pushes each run's branch with git (`packages/templates/add-ons/github-landing/carried/pull-request.ts`), labels and waits on its
 pull request with the GitHub CLI, and opens the pull request through the GitHub MCP server, which the factory adds. The daemon also
 uses git to clone a repository given by its URL. Git and the GitHub CLI use the server's own credentials, which **Nemia does not
 store**, so the server's Nemia user signs in to GitHub once. You sign the GitHub MCP server in from the factory's MCP page on the board by
@@ -229,16 +229,16 @@ daemon clones the repository with the credentials from step 5. This example uses
 and land its work on GitHub:
 
 ```bash
-nemia factory add mill --template sdlc --set github=true --volume https://github.com/<owner>/<repo>.git:rw
+nemia factory add mill --template sdlc --volume https://github.com/<owner>/<repo>.git:rw
 ```
 
 If the clone fails, the command is rejected with git's own message and the setup to do, and no factory is created. A `--volume` that
 is a folder rather than a URL refers to a folder on the server, so the server rejects it from the laptop: run that one on the server.
 
 On v1.4.0 and earlier, which only create a factory by URL on the server itself, run the same command there, as
-`ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --set github=true --repo <url>'`, the flag those releases used.
+`ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --repo <url>'`, the flag those releases used.
 
-With `github=true`, the factory waits on the repository's CI check, named ci unless you set another
+A repository cloned from github.com starts the factory with sdlc's `github-landing` add-on, so the factory waits on the repository's CI check, named ci unless you set another
 ([its settings](/docs/sdlc/#its-settings)). [Before you apply it on GitHub](/docs/sdlc/#before-you-apply-it-on-github) lists what the
 repository needs first: the GitHub CLI signed in on the server, which step 5 did, and a base branch protected to require that CI
 check, so a pull request only merges once it passes.

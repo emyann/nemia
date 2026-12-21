@@ -1,7 +1,7 @@
 /**
  * The steps frozen under a digest are read once and remembered by it, up to the memo's cap: the content under a digest never changes.
  */
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -151,4 +151,30 @@ test('a text weighs as V8 holds it: a byte a Latin-1 character, two where one is
   assert.equal(heldBytes('abc'), 3);
   assert.equal(heldBytes('é'), 1);
   assert.equal(heldBytes('a—'), 4);
+});
+
+test('digests that weigh under the cap, read round and round, are parsed once each, and one that takes the total over lets go the least recently read', () => {
+  const home = scratch('wf-steps-store-');
+  const hexes = ['a', 'b', 'c', 'd'].map((c) => c.repeat(64));
+  const files = hexes.map((hex, k) => {
+    const dir = frozenDir(home, hex);
+    fs.mkdirSync(dir, { recursive: true });
+    const [file] = stepsFilesOf([{ name: `plan-${k}`, kind: 'step' as const, after: [], body: 'Plan it.' }]);
+    fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
+    return path.join(dir, STEPS_FILE);
+  });
+  const size = fs.statSync(files[0] ?? '').size;
+  const parsing = vi.spyOn(fs, 'readFileSync');
+  const read = frozenStepsMemo(size * 3 + 1);
+  const [a, b, c, d] = hexes as [string, string, string, string];
+  for (let round = 0; round < 3; round++) for (const hex of [a, b, c]) read(home, hex);
+  const steps = () => parsing.mock.calls.filter(([file]) => files.includes(String(file))).length;
+  assert.equal(steps(), 3, 'each digest parsed once');
+  read(home, d);
+  assert.equal(steps(), 4);
+  read(home, a);
+  assert.equal(steps(), 5, 'the least recently read was let go and is parsed again');
+  read(home, d);
+  assert.equal(steps(), 5, 'a recent one stands');
+  parsing.mockRestore();
 });

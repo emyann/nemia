@@ -20,6 +20,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import type { Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { thawed } from '../runs/kept-runs.store.ts';
 import { unloadedFolder } from '../steps/steps.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { runOver } from '../run-ending/run-ending.ts';
@@ -277,9 +278,10 @@ const loaded = Effect.fnUntraced(function* (ws: WorkingSet, ids: readonly string
       forgotten(id);
       continue;
     }
-    ws.runs.set(id, run);
+    const own = thawed(run);
+    ws.runs.set(id, own);
     if (stamp !== undefined) ws.stamps.set(id, stamp);
-    batch.push(run);
+    batch.push(own);
   }
   return { batch, gone };
 });

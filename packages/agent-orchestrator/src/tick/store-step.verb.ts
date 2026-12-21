@@ -148,7 +148,7 @@ const assigneesEnded = Effect.fnUntraced(function* (e: Engine, home: string, ws:
   let back: number | null = null;
   if (!held.length) return back;
   const door = yield* RunDoor;
-  for (const summary of yield* judgedNow(e, home, held)) {
+  for (const summary of yield* judgedNow(e, home, held, () => openRuns(ws))) {
     const run = held.find((r) => r.id === summary.id);
     const done = ws.advanced.get(summary.id);
     if (summary.assignee?.comesBackAt) {

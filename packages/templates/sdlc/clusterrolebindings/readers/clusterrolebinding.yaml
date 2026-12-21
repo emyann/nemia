@@ -16,7 +16,3 @@ spec:
       name: iris
     - kind: Agent
       name: grace
-    - kind: Program
-      name: land
-    - kind: Program
-      name: ci-watch

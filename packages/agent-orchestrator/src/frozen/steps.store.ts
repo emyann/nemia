@@ -10,7 +10,7 @@ import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
-import { evictedOf, heldBytes } from './bounded.ts';
+import { heldBytes } from './bounded.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { WorkflowFile } from './files.store.ts';
 
@@ -38,6 +38,7 @@ export const FROZEN_STEPS_BYTES = 4 * 1024 * 1024;
  */
 export const frozenStepsMemo = (capBytes: number) => {
   const remembered = new Map<string, { steps: StepSpec[]; bytes: number }>();
+  let total = 0;
   return (home: string, hex: string) => {
     const key = path.join(home, hex);
     const known = remembered.get(key);
@@ -49,12 +50,14 @@ export const frozenStepsMemo = (capBytes: number) => {
     const text = fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8');
     const frozen = decode(JSON.parse(text, processTexts));
     const steps = orderSteps(nodesAsNamed(frozen.map((step) => asNamed(step))));
-    remembered.set(key, { steps, bytes: heldBytes(text) });
-    const letGo = evictedOf(
-      [...remembered.values()].map((entry) => entry.bytes),
-      capBytes,
-    );
-    for (const old of [...remembered.keys()].slice(0, letGo)) remembered.delete(old);
+    const bytes = heldBytes(text);
+    remembered.set(key, { steps, bytes });
+    total += bytes;
+    for (const [old, entry] of remembered) {
+      if (total <= capBytes || old === key) break;
+      remembered.delete(old);
+      total -= entry.bytes;
+    }
     return steps;
   };
 };

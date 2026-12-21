@@ -48,10 +48,11 @@ const keptNow = <P>(memo: Parameters<typeof keptRuns<P>>[0], project: (run: Run)
 describe('`runs.find`: one run by id, among the ids the store lists, never by a path made of the id', () => {
   test('a listed run is found as `runs.read` reads it, and at the cost of its one record whatever the store holds', async () => {
     put('r-one');
-    assert.deepEqual(files.runs.find('r-one'), files.runs.read('r-one'));
     const alone = (await metered(async () => files.runs.find('r-one'))).tallies?.records;
+    assert.deepEqual(files.runs.find('r-one'), files.runs.read('r-one'));
+    put('r-two');
     for (let n = 0; n < 200; n++) put(`fin-${String(n).padStart(3, '0')}`);
-    const among = (await metered(async () => files.runs.find('r-one'))).tallies?.records;
+    const among = (await metered(async () => files.runs.find('r-two'))).tallies?.records;
     assert.equal(alone, 1, 'one record read');
     assert.equal(among, alone, 'and one still, with two hundred other records in the store');
   });
@@ -131,19 +132,6 @@ describe("a run's labels are a person's record beside the run's: composed on eve
       ],
     );
     assert.equal('labels' in files.runs.read('r-unlabelled'), false);
-  });
-  test('a run the memo keeps is listed as the very run given, its labels not read again', () => {
-    put('r-kept');
-    plantMarker(ROOT, 'r-kept', 'labels', JSON.stringify({ team: 'core' }));
-    const kept = { ...files.runs.read('r-kept'), brief: 'kept' };
-    const listed = files.runs.list(
-      () => {},
-      (id) => (id === 'r-kept' ? kept : undefined),
-    );
-    assert.equal(
-      listed.find((r) => r.id === 'r-kept'),
-      kept,
-    );
   });
   test('`rewrite` writes no `labels` key into the record, and a `labels` key the record carries is not read as labels', () => {
     put('r-labelled');

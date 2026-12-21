@@ -183,6 +183,13 @@ describe('a template assembled with add-ons is a template: each step in its plac
       'its own files stay its own',
     );
   });
+  test('an extension adds MCP servers to the step, and refuses one it has already', () => {
+    const added = assemble(extending('servers', '      mcp: [github]\n'));
+    assert.deepEqual(added.problems, []);
+    assert.deepEqual(keysIn('review', textOf(added, 'workflows/dev/review.md')).get('mcp'), ['github']);
+    const twice = assemble(extending('servers', '      mcp: [github]\n'), extending('again', '      mcp: [github]\n'));
+    assert.notDeepEqual(twice.problems, []);
+  });
   test('a check is added after the one line the step is checked by', () => {
     const name = 'lint';
     const made = assemble(

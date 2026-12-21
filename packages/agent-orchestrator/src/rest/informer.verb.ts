@@ -31,7 +31,7 @@
  * judgement a run; `informedOf` (rest.ts) says what serves which reader.
  *
  * `WF_VERIFY_REST=1` judges each run the informer answers afresh too, and a read whose answer differs is refused (`answered`): a change
- * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
+ * it missed is a bug in what it watches. Such a read reads every run's record afresh (the Run door keeps none). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
  */
 import { createHash } from 'node:crypto';
@@ -55,7 +55,7 @@ import { evictedBy, informedOf, type Watch } from './rest.ts';
 import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
 
 /**
- * One run's kept value and what it was judged on: the run as it was read, which `given` hands back in place of its record; whether it was
+ * One run's kept value and what it was judged on: the run as it was read, which `judgedOn` compares; whether it was
  * at rest; and the pass that judged it, none where no pass had started. A run at rest holds its `summary` and no `value`, its whole
  * judgement kept by `InformerMemo.whole` while it is among the latest asked; any other holds its `value` alone.
  */
@@ -175,8 +175,8 @@ export type InformerRead<T> = {
   verify: boolean;
   /**
    * The whole value kept for `run`, where `informedOf` serves it: its stamp, its tasks' feed and its tips as they were, it at rest or
-   * judged within this pass, and the entry still holding the whole value. The run is the one `given` handed the store, or a record read
-   * afresh that says the same.
+   * judged within this pass, and the entry still holding the whole value. The run is the one the Run door kept, or a record read afresh
+   * that says the same.
    */
   kept(run: Run): T | undefined;
   /**
@@ -184,11 +184,6 @@ export type InformerRead<T> = {
    * same terms as `kept`.
    */
   keptSummary(run: Run): Kept<T> | undefined;
-  /**
-   * The run kept for `id`, for the store to list in place of a read of its record, while its files stamp as they did; undefined otherwise,
-   * and for every run on a verified read, which judges each kept value against a record read afresh.
-   */
-  given: (id: string) => Run | undefined;
   /**
    * Refuses `fresh`, `run` judged afresh, where this read answered `run` from memory otherwise (`same` says whether two agree). A
    * summary served is compared with `summarize` of `fresh`.
@@ -415,11 +410,6 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
       return served !== undefined && 'judgement' in served ? served.judgement : undefined;
     },
     keptSummary: (run) => serve(run, 'summary'),
-    given: (id) => {
-      if (verify) return undefined;
-      const entry = memo.runs.get(id);
-      return entry && entry.stamp === stamps.get(id) ? entry.run : undefined;
-    },
     answered(run, fresh, summarize) {
       const was = gave.get(run.id);
       if (was !== undefined && differs(was, fresh, summarize, same))

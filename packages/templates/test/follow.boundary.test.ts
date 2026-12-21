@@ -22,8 +22,9 @@ import http from 'node:http';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { ghIn, gitIn, type Rule } from './origin.ts';
+import { GITHUB_CARRIED } from './template.ts';
 
-const CARRIED = path.join(import.meta.dirname, '..', 'sdlc', 'carried');
+const CARRIED = GITHUB_CARRIED;
 
 /**
  * The stub `nemia`: a `get` is a pass's read, logged in `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in

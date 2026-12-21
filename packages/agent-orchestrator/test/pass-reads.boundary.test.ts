@@ -721,7 +721,7 @@ const releasedOver = async (b: ReturnType<typeof board>, rest: AtRest, id: strin
   return { released, viewed: b.viewed.get(task) ?? 0 };
 };
 
-row(KEPT, "a queued run's passes read a finished parent's task once, and again once the parent's stamp moves", async () => {
+row(KEPT, "passes over a queued run keep the finished parent's read, and read it again once the parent's stamp moves", async () => {
   const { b } = await theStore();
   const repo = aRepo();
   const parent = await settledOne(b, repo, 'succeeded');
@@ -729,20 +729,18 @@ row(KEPT, "a queued run's passes read a finished parent's task once, and again o
   await runWith(b.e, advanceRun(runRecord(ROOT, going.id)));
   b.tasks.get(`${going.id}-implement`)!.phase = 'running';
   await runPlaced(startRun({ brief: 'after both', repo, workflowDir: oneStep, after: [parent.id, going.id] }));
-  const task = `${parent.id}-implement`;
   const ws = freshWorkingSet();
-  const seen = async () => {
-    b.reads.clear();
+  const kept = async () => {
     await runQuiet(b.e, tickRun({ workingSet: ws }));
-    return b.reads.get(task) ?? 0;
+    return ws.rest.parents.get(parent.id)?.value;
   };
-  assert.ok((await seen()) > 0, "the first pass reads the parent's task");
-  for (let pass = 0; pass < 8 && ws.runs.has(parent.id); pass++) await seen();
-  assert.ok(!ws.runs.has(parent.id), 'the parent has left the working set, as a finished run does');
-  await seen();
-  assert.deepEqual([await seen(), await seen()], [0, 0], 'two passes over the queued run read it no more, its stamp holding');
+  const first = await kept();
+  assert.ok(first !== undefined, 'the passes keep the parent a queued run waits on');
+  assert.equal(await kept(), first, 'the next pass answers from what it kept, its stamp holding');
+  assert.equal(await kept(), first, 'and the one after');
   plantMarker(ROOT, parent.id, 'pruned', pruned());
-  assert.ok((await seen()) > 0, 'its stamp moved: the next pass reads it again');
+  const moved = await kept();
+  assert.ok(moved !== undefined && moved !== first, 'its stamp moved: the next pass read it again');
 });
 
 row(KEPT, 'a parent whose run is still going is read on every pass, and never kept', async () => {

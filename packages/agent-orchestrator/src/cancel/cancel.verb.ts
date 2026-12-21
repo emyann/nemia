@@ -9,6 +9,7 @@ import type { Actor } from 'objects';
 import { EngineService } from '../runtime-client.ts';
 import { type Run } from '../record/record.ts';
 import { cancelPlan, type CancelPlan } from './cancel.ts';
+import { thawed } from '../runs/kept-runs.store.ts';
 import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
 import { stopAsked } from '../tick/held.verb.ts';
@@ -41,7 +42,7 @@ export type Cancelled = { run: Run; plan: CancelPlan };
  */
 export const cancelRun = Effect.fn('cancel')(function* (id: string, actor?: Actor) {
   const e = yield* EngineService;
-  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const run = thawed(yield* (yield* RunDoor).runs.read(RunId.read(id)));
   const { read } = yield* readAndAdopt(e, run);
   const { views } = read;
   const plan = cancelPlan(read);

@@ -101,14 +101,9 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
  * (`everyView`), and never a run waited on a `view` a task, its journal once more. A run waited on that `parented` keeps at rest
  * with its stamp unmoved is not listed: it is read from the daemon's memory (`keptParent`), and its tasks are in no view.
  */
-export const viewsFor = Effect.fn('viewsFor')(function* (
-  e: Engine,
-  runs: readonly Run[],
-  given?: () => readonly Run[],
-  parented?: Parents,
-) {
+export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], held?: () => readonly Run[], parented?: Parents) {
   const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))]));
-  const store = parents.size ? (given ? given() : yield* (yield* RunDoor).runs.list()) : [];
+  const store = parents.size ? (held ? held() : yield* (yield* RunDoor).runs.list()) : [];
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
   const judged = new Set(runs.map((run) => run.id));
   const kept = yield* keptAmong(parented, parents);

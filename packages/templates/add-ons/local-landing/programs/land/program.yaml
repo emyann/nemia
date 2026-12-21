@@ -1,0 +1,8 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Program
+metadata:
+  name: land
+  description: "Lands the factory's runs one at a time in the repository's own checkout, with no session: it merges each run's result into the base branch once the local check, run on the merged tree, passes, and takes back a merge that conflicts or breaks it. It writes the conditions `turn` and `landed` that the land step waits on."
+spec:
+  run: node "$WF_CARRIED_FILES/land.ts" --github false --check ci --local-check '${{ settings.localCheck }}'
+  writes: [turn, landed]

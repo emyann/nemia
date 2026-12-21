@@ -27,13 +27,15 @@ type Named = { path: string };
 
 /**
  * What an add-on adds to a step the template has: fields of its closeout (a schema file), a section at the end of its instructions, named
- * checks, skills, things it reads from an earlier step, and calls it is denied. Nothing here changes or takes away what the step has.
+ * checks, skills, MCP servers, things it reads from an earlier step, and calls it is denied. Nothing here changes or takes away what the
+ * step has.
  */
 export type Extend = {
   output?: Named;
   instructions?: string | Named;
   checks?: ReadonlyArray<{ name: string; run?: string; [key: string]: unknown }>;
   skills?: readonly string[];
+  mcp?: readonly string[];
   consumes?: readonly string[];
   deny?: readonly string[];
 };

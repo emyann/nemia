@@ -218,11 +218,11 @@ const KEPT: { name: string; check: (t: TestContext) => void | Promise<void> }[] 
       assert.deepEqual(passMs('hour'), [['13:00', 3, 60]]);
       ring.push(pass('2026-10-05T14:01:05Z', 50));
       keepSeries(ROOT, ring, settingsOf(ENV), at('14:01:30'));
-      const reads = vi.spyOn(fs, 'readFileSync');
+      const opens = vi.spyOn(fs, 'openSync');
       keepSeries(ROOT, ring, settingsOf(ENV), at('14:01:40'));
-      const named = reads.mock.calls.map(([p]) => String(p)).filter((p) => p.includes('metrics/minute'));
-      reads.mockRestore();
-      assert.deepEqual(named, [], 'a second pass in the hour reads no minute file');
+      const named = opens.mock.calls.map(([p]) => String(p)).filter((p) => p.includes('metrics/minute'));
+      opens.mockRestore();
+      assert.equal(named.length, 1, 'a second pass in the hour opens the minute file for its last line alone');
       assert.deepEqual(passMs('minute').at(-1), ['14:00', 1, 40]);
       assert.equal(passMs('minute').length, 4, 'once each');
       assert.deepEqual(passMs('hour'), [['13:00', 3, 60]], 'the hour now is in waits');

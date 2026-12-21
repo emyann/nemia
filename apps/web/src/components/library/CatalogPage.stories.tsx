@@ -95,8 +95,6 @@ export const Packages: Story = {
     await expect(canvasElement.querySelector('[data-item="sdlc"]')?.querySelector('button')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
     await expect(canvasElement.querySelector('[data-item="writer"]')).toHaveTextContent('1');
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add writer' }));
-    await expect(await within(document.body).findByRole('dialog', { name: 'Add writer' })).toBeInTheDocument();
   },
 };
 
@@ -107,5 +105,16 @@ export const PackagesNarrow: Story = {
   tags: ['network'],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
+  },
+};
+
+/** Add on a block opens its sheet over the page. */
+export const PackagesAdd: Story = {
+  ...of(PACKAGES),
+  parameters: { msw: { handlers: [upgradeHandler(addPlan())] } },
+  tags: ['network', 'overlay'],
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add writer' }));
+    await expect(await within(document.body).findByRole('dialog', { name: 'Add writer' })).toBeInTheDocument();
   },
 };

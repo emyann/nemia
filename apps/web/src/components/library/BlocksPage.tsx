@@ -144,14 +144,38 @@ function SourceTag({ block }: { block: Block }) {
   );
 }
 
-/** How many factories use a block, the names of them in its title. */
-function UsedBy({ factories }: { factories: readonly string[] | undefined }) {
-  const names = factories ?? [];
+/** The page of a factory where a block of the library is added or attached, by its kind. */
+const FACTORY_PAGES = {
+  Skill: '/factories/$factory/skills',
+  Agent: '/factories/$factory/agents',
+  McpServer: '/factories/$factory/mcp',
+  Workflow: '/factories/$factory/workflows',
+} as const satisfies Record<LibraryKind, string>;
+
+/** How many factories use a block, the names of them in its title, and for a block of the library each a link to its page of that kind. */
+function UsedBy({ block }: { block: Block }) {
+  const names = block.factories ?? [];
   return (
-    <Body size="medium" component="span" className="inline-flex items-center gap-1.5" title={names.join(', ')} data-used-by={names.length}>
-      <Glyph name="factory" size={18} className="text-on-surface-variant" />
-      Used by {names.length}
-    </Body>
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <Body
+        size="medium"
+        component="span"
+        className="inline-flex items-center gap-1.5"
+        title={names.join(', ')}
+        data-used-by={names.length}
+      >
+        <Glyph name="factory" size={18} className="text-on-surface-variant" />
+        Used by {names.length}
+      </Body>
+      {block.library !== null &&
+        names.map((factory) => (
+          <Body key={factory} size="small" component="span" className="font-mono break-all">
+            <TextLink to={FACTORY_PAGES[block.library?.kind ?? 'Skill']} params={{ factory }}>
+              {factory}
+            </TextLink>
+          </Body>
+        ))}
+    </span>
   );
 }
 
@@ -203,7 +227,7 @@ function BlockCard({ block, onAdd }: { block: Block; onAdd: (block: Block) => vo
         </div>
         <Line text={block.description} />
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-outline-variant pt-3">
-          <UsedBy factories={block.factories} />
+          <UsedBy block={block} />
           <AddPress block={block} onAdd={onAdd} />
         </div>
       </article>
@@ -230,7 +254,7 @@ function BlockRow({ block, onAdd }: { block: Block; onAdd: (block: Block) => voi
         <Line text={block.description} />
       </div>
       <span role="cell">
-        <UsedBy factories={block.factories} />
+        <UsedBy block={block} />
       </span>
       <span role="cell">
         <AddPress block={block} onAdd={onAdd} />

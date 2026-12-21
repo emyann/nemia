@@ -19,7 +19,7 @@ export const CatalogSpec = Schema.Struct({
   ),
   trust: Schema.Literals(CATALOG_TRUSTS).annotate({
     description:
-      "The person's trust label: official, trusted or unreviewed. It is shown, and a factory's upgrade that takes code to run from an unreviewed catalog is filed by a person alone.",
+      "The person's trust label: official, trusted or unreviewed. It is shown, and a factory's upgrade or make that takes code to run from an unreviewed catalog is filed by a person alone.",
   }),
 }).annotate({ description: 'Where a catalog is read from and the trust label the person gave it.' });
 export type CatalogSpec = typeof CatalogSpec.Type;

@@ -1,6 +1,7 @@
 /**
  * Whether a factory's upgrade is filed only by a person (agent-orchestrator, src/factory/upgrade/person-files.ts, `personAskedOf` and
- * `upgradeFiler`): an upgrade, a factory's first add-ons among them, that takes a package from a catalog nobody vouched for (`unreviewed`,
+ * `upgradeFiler`): an upgrade, a factory's first add-ons and a factory made from a catalog's template among them, that takes a package
+ * from a catalog nobody vouched for (`unreviewed`,
  * or a catalog since removed, whose label is gone) and runs something new on the machine (its plan's `installs.runs` not empty) is filed
  * by a user alone, never by an agent's session, a store-wide one included, whatever its roles grant and whatever its rules at `auto`
  * allow. The plan says so (`personOnly`), so a board shows it before anyone presses; the write refuses an agent, `PersonOnly`. A label

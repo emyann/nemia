@@ -447,8 +447,8 @@ describe('a person attaches an add-on sent packed and detaches it by its name; i
 });
 
 describe("an agent's session is refused what only a person files, whatever its roles grant", () => {
-  const session = () => {
-    Effect.runSync(engineFor(standIn()).file({ id: 't-person-only', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+  const session = (task = 't-person-only') => {
+    Effect.runSync(engineFor(standIn()).file({ id: task, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
     Effect.runSync(
       Effect.gen(function* () {
         yield* (yield* RoleDoor).clusterBindings.write({
@@ -470,7 +470,7 @@ describe("an agent's session is refused what only a person files, whatever its r
           workflow: null,
           step: null,
           attempt: 1,
-          task: 't-person-only',
+          task,
         });
       }).pipe(Effect.provide(tokenDoorAt(root))),
     );
@@ -503,5 +503,28 @@ describe("an agent's session is refused what only a person files, whatever its r
     assert.equal(body.details?.causes?.[0]?.reason, 'PersonOnly');
     await answered<FactoryUpgraded>(send('POST', '/api/factories/guarded/upgrade', { addOns, plan: plan.next.digest }));
     assert.equal(JSON.parse(fileOf('guarded') ?? '{}').template.addOns.length, 1);
+  });
+
+  test('a factory made from a catalog template that runs a command: the plan says so, the agent is refused, nothing is filed, the person files it', async () => {
+    const shelf = scratch('nemia-api-templated-shelf-');
+    stand().world.repository(shelf, {});
+    const shelved = template(path.join(shelf, 'kit', 'templates'), 'wildmill');
+    write(path.join(shelved, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nDraft the page.\n');
+    stand().world.commit(shelf, 'the template');
+    await answered(send('POST', '/api/catalogs', { source: shelf, name: 'wild2' }), 201);
+    const made = { name: 'wildadd', template: { name: 'wildmill@wild2' }, volumes: [`${repo}:rw`], noTrust: true };
+    const plan = await answered<FactoryAddPlan>(send('POST', '/api/factories?dryRun=All', made));
+    assert.equal(plan.personOnly, true);
+    const asked = () =>
+      app().request('/api/factories', {
+        method: 'POST',
+        headers: { ...json, authorization: `Bearer ${session('t-person-only-add')}` },
+        body: JSON.stringify({ ...made, plan: plan.digest }),
+      });
+    await refused('wildadd', asked, 403);
+    const body = (await (await asked()).json()) as { details?: { causes?: { reason?: string }[] } };
+    assert.equal(body.details?.causes?.[0]?.reason, 'PersonOnly');
+    await answered(send('POST', '/api/factories', { ...made, plan: plan.digest }));
+    assert.notEqual(fileOf('wildadd'), null);
   });
 });

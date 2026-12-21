@@ -618,7 +618,9 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const notDone = 'Nothing was upgraded.';
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, verb, notDone);
-  yield* filedByAPerson(yield* tried(() => personOnlyOf(asked)), asked.factory.name, nextOf(home, asked, args).line, notDone);
+  const personOnly = yield* tried(() => personOnlyOf(asked));
+  const line = personOnly ? yield* tried(() => nextOf(home, asked, args).line) : '';
+  yield* filedByAPerson(personOnly, asked.factory.name, line, notDone);
   const { factory, from, to, source, render, base, switched, addOns, moves } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );

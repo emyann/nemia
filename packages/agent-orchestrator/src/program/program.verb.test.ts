@@ -20,6 +20,7 @@ import { PROGRAM_RESOURCES } from './program.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
+import { heldUrl, takeStore } from '../daemon/daemon.store.ts';
 import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
 
 const listed = (run: string, name = 'mill') =>
@@ -83,6 +84,21 @@ test("files a program's environment as the store's own variables alone, never th
   } finally {
     delete process.env.NEMIA_PROBE_SECRET;
   }
+});
+
+test("files a program's environment with the url of the api that ticks the store, and with none where none does", async () => {
+  const { root, stand, beat } = world();
+  await beat(listed('node writer.ts'));
+  const first = stand.specs[0];
+  assert.ok(first);
+  const bare = (first.config as { env: Record<string, string> }).env;
+  assert.equal('NEMIA_SERVER' in bare, false);
+  takeStore(root, { every: 4000, cwd: '/here', by: 'api' });
+  assert.ok(heldUrl(root, 'http://127.0.0.1:4321'));
+  await beat(listed('node writer.ts'));
+  const spec = stand.specs[1];
+  assert.ok(spec, 'a program filed under a new environment is filed again');
+  assert.equal((spec.config as { env: Record<string, string> }).env.NEMIA_SERVER, 'http://127.0.0.1:4321');
 });
 
 test('asks the stop of a program whose factory went, and files the new id and stops the old where what it runs changed', async () => {

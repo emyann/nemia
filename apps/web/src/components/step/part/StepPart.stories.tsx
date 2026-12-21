@@ -126,15 +126,20 @@ export const AtWorkSpending: StoryObj<{ run: RunDetail }> = {
 };
 
 /**
- * A step filed and waiting to start: its head says why, here memory, with what is kept for a person's turn. Drawn from its args, the
- * run.
+ * A step filed and waiting to start: its head reads queued, its frame at rest, never alive, and says why, here memory, with what is
+ * kept for a person's turn. Drawn from its args, the run.
  */
 export const WaitingToStart: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.queued },
   render: ({ run }) => <Sizes run={run} />,
   play: async ({ canvasElement }) => {
-    const card = await cardAtM(canvasElement, 'work', 'alive');
-    for (const fact of ['waits for memory', '2Gi', '1.5Gi', '2.5Gi']) await expect(card.textContent).toContain(fact);
+    const card = await cardAtM(canvasElement, 'work', 'none');
+    await expect(card.querySelector('[data-step-card]')?.textContent, 'nothing of it is at work').not.toMatch(/working|at work/i);
+    await expect(card.querySelector('[data-step-time]')?.textContent).toContain('Queued');
+    await expect(card.querySelector('[data-step-time] [class*="alive"]'), 'its time box holds no alive ink').toBeNull();
+    await expect(card.querySelector('[data-meaning="alive"]'), 'its tag is at rest, never violet').toBeNull();
+    await expect(card.querySelector('[data-step-tag]')?.getAttribute('data-color')).toBe('neutral');
+    for (const fact of ['queued', 'waits for memory', '2Gi', '1.5Gi', '2.5Gi']) await expect(card.textContent).toContain(fact);
   },
 };
 

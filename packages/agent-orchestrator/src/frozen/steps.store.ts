@@ -1,7 +1,7 @@
 /**
  * A run's parsed steps, kept in the frozen store as one file (`steps.json`, mode 0444) under the digest of their content, and read back
- * by that digest. The content under a digest never changes, so what is read is remembered by it for the life of the process and never
- * goes stale; runs of one workflow share one decoded array.
+ * by that digest. The content under a digest never changes, so what is read is remembered by it and never goes stale; runs of one
+ * workflow share one decoded array. The memo holds at most `FROZEN_STEPS_BYTES`, the least recently read let go and read again if asked.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +9,8 @@ import { Schema } from 'effect';
 import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
 import { frozenDir } from '../record/places.store.ts';
+import { processTexts } from '../shared-text/shared-text.ts';
+import { evictedOf, heldBytes } from './bounded.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { WorkflowFile } from './files.store.ts';
 
@@ -22,23 +24,40 @@ export const STEPS_FILE = 'steps.json';
 export const stepsFilesOf = (steps: readonly unknown[]) =>
   [{ path: STEPS_FILE, mode: 0o444, bytes: Buffer.from(JSON.stringify(steps)) }] satisfies WorkflowFile[];
 
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(FrozenStepSchema)));
+const decode = Schema.decodeUnknownSync(Schema.Array(FrozenStepSchema));
 
-/** The steps read so far, by the hex of their folder. */
-const remembered = new Map<string, StepSpec[]>();
+/** The most bytes of steps files the process's memo of frozen steps holds, each weighed as V8 holds its text. */
+export const FROZEN_STEPS_BYTES = 4 * 1024 * 1024;
 
 /**
- * The steps frozen under `hex`, in the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names
- * their keys have now (`asNamed`): read once for each hex and remembered by it. A folder that is not there throws, naming the path.
- * @param home The store's root.
- * @param hex The digest of the frozen folder of steps.
+ * A reader of frozen steps that remembers what it read by digest, up to `capBytes` of steps files, the least recently read let go first.
+ * Long texts of a file are swapped for the process's shared ones (`processTexts`). The reader answers the steps frozen under a digest, in
+ * the order they run (`orderSteps`), decoded loosely as a record decoded them and read under the names their keys have now (`asNamed`);
+ * a folder that is not there throws, naming the path.
+ * @param capBytes The most bytes of steps files the reader holds.
  */
-export const frozenStepsAt = (home: string, hex: string) => {
-  const key = path.join(home, hex);
-  const known = remembered.get(key);
-  if (known !== undefined) return known;
-  const frozen = decode(fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8'));
-  const steps = orderSteps(nodesAsNamed(frozen.map((step) => asNamed(step))));
-  remembered.set(key, steps);
-  return steps;
+export const frozenStepsMemo = (capBytes: number) => {
+  const remembered = new Map<string, { steps: StepSpec[]; bytes: number }>();
+  return (home: string, hex: string) => {
+    const key = path.join(home, hex);
+    const known = remembered.get(key);
+    if (known !== undefined) {
+      remembered.delete(key);
+      remembered.set(key, known);
+      return known.steps;
+    }
+    const text = fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8');
+    const frozen = decode(JSON.parse(text, processTexts));
+    const steps = orderSteps(nodesAsNamed(frozen.map((step) => asNamed(step))));
+    remembered.set(key, { steps, bytes: heldBytes(text) });
+    const letGo = evictedOf(
+      [...remembered.values()].map((entry) => entry.bytes),
+      capBytes,
+    );
+    for (const old of [...remembered.keys()].slice(0, letGo)) remembered.delete(old);
+    return steps;
+  };
 };
+
+/** The process's memo of frozen steps, at `FROZEN_STEPS_BYTES`. */
+export const frozenStepsAt = frozenStepsMemo(FROZEN_STEPS_BYTES);

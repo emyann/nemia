@@ -22,6 +22,7 @@ const STANDS: Record<StepState, NowStands> = {
   waiting: 'toCome',
   'waiting-for-slot': 'waitsForASlot',
   paused: 'atRest',
+  queued: 'atRest',
   cancelled: 'atRest',
   skipped: 'atRest',
   unknown: 'atRest',

@@ -3,9 +3,24 @@
  * `ci-watch.ts` read by, proved by `contracts/pace.contract.ts`, beside the template. It imports only that contract's types, by a whole
  * `import type`, which the run's type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
  */
-import type { NextPassOf, ReadsNow } from '../../contracts/pace.contract.ts';
+import type { NextPassOf, ReadsNow, Wakes } from '../../contracts/pace.contract.ts';
 
-export type { ConditionAsked, NextPass, NextPassOf, PassClock, PassKind, ReadsNow } from '../../contracts/pace.contract.ts';
+export type {
+  ConditionAsked,
+  NextPass,
+  NextPassOf,
+  PassClock,
+  PassKind,
+  ReadsNow,
+  WatchFrame,
+  Wakes,
+} from '../../contracts/pace.contract.ts';
+
+/**
+ * Whether a frame of the runs' watch wakes a pass: every one but a BOOKMARK.
+ * @param f The frame, as the program read it.
+ */
+export const wakes: Wakes = (f) => f.type !== 'BOOKMARK';
 
 /**
  * When the next pass begins and of what kind.

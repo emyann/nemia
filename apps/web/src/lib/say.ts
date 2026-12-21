@@ -19,8 +19,9 @@ export type Sayable = { open: true } | { open: false; why: string };
  * step not filed, a task the engine has no record of, one filed and not started, and a session that has ended — signed off, checked, failed
  * or stopped — which is the run page's to answer or try again, and for a step the store's pause parked, which says it is paused and
  * where to resume. A held run stays open: a hold stops what is filed next and the answers to a
- * gate, never a session at work, and the CLI's `say` is not refused on it. What the page cannot see coming, the api refuses in the
- * package's words or the engine's, and the composer shows that refusal as it is.
+ * gate, never a session at work, and the CLI's `say` is not refused on it. Read from the step's codes alone, so a step queued for room
+ * says as its codes do: a check that waits for room is the check of a session that ended. What the page cannot see coming, the api
+ * refuses in the package's words or the engine's, and the composer shows that refusal as it is.
  * @param run The run: when it was called off, null where it was not.
  * @param step The step the composer sends to: its name, its task, and the codes its state is read from.
  */
@@ -36,7 +37,7 @@ export function sayable(run: Pick<RunDetail, 'cancelledAt'>, step: Pick<StepView
       open: false,
       why: `${step.name} is not filed yet. Say it once it runs.`,
     } satisfies Sayable;
-  const say = STEP_FACTS[stepState(step, false, false)].say;
+  const say = STEP_FACTS[stepState({ phase: step.phase, reason: step.reason, on: step.on, via: step.via }, false, false)].say;
   if (say === 'open') return { open: true } satisfies Sayable;
   if (say === 'paused')
     return {

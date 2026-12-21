@@ -2,7 +2,7 @@
  * A run's record names its parsed steps by the digest of their content (`stepsFiles`) and holds no step and no agent's text: the steps
  * are kept once in the frozen store as `steps.json`, and the keyspace refuses to delete steps a run names.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -90,6 +90,26 @@ describe("a test plants a run's steps as the store keeps them", () => {
       stepsOfRecord(root, 'r-kept').map((step) => step.name),
       ['build'],
     );
+  });
+
+  test('reading a run reads its frozen steps only where a step record was filed before declared was kept', () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    const stepsFiles = keepSteps(root, STEPS);
+    const filedAs = (id: string, filed: object) =>
+      plantRun(root, id, JSON.stringify({ ...record(id), stepsFiles, steps: { build: { taskId: null, ...filed } } }));
+    filedAs('r-declared', { closeoutHash: 'h', declared: ['x'] });
+    filedAs('r-legacy', { closeoutHash: 'h' });
+    const read = vi.spyOn(fs, 'readFileSync');
+    const stepsRead = (id: string) => {
+      read.mockClear();
+      runRecord(root, id);
+      return read.mock.calls.some(([file]) => String(file).endsWith('steps.json'));
+    };
+    try {
+      assert.deepEqual([stepsRead('r-declared'), stepsRead('r-legacy')], [false, true]);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   test('the keyspace refuses to let go of the steps a planted record names, as it refuses for a record the Run door wrote', async () => {

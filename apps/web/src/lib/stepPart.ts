@@ -121,6 +121,12 @@ const TAGS: Record<StepKind, Omit<HeadTag, 'word'>> = {
   failed: { color: 'error', variant: 'tonal' },
 };
 
+/** The tag of a step queued for room on the machine: at rest, grey, whatever its kind, since nothing of it is at work. */
+const QUEUED_TAG: Omit<HeadTag, 'word'> = { color: 'neutral', variant: 'tonal' };
+
+/** A head's tag but its word: its kind's (`TAGS`), but at rest for a step queued for room (`QUEUED_TAG`). */
+const tagOf = (state: StepState, kind: StepKind) => (state === 'queued' ? QUEUED_TAG : TAGS[kind]);
+
 /** The kind of each phase that says it alone; a step to come or stopped is done where a session of it ran, else to come. */
 const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
   running: 'work',
@@ -190,8 +196,9 @@ const ranNote = (step: StepView, ranMs: number | null) =>
   ranMs === null ? '' : `${(step.current?.try ?? 0) > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
 
 /**
- * The time box of each kind: at work for how long and since when, waiting since its session ended, done or failed at its end and how long
- * it ran, and to come after the steps it waits for.
+ * The time box of each kind: at work for how long and since when, but queued, at rest, where its session or its check waits for room
+ * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or
+ * failed at its end and how long it ran, and to come after the steps it waits for.
  */
 function timeOf(step: StepView, kind: StepKind, now: Date) {
   const { start, end, ranMs } = sessionOf(step);
@@ -203,6 +210,10 @@ function timeOf(step: StepView, kind: StepKind, now: Date) {
   });
   const at = (label: string, ink: CardTime['ink']) =>
     end === null ? untimed(label, ink) : { label, value: whenWords(new Date(end), now), note: ranNote(step, ranMs), ink };
+  if (kind === 'work' && step.queuedFor) {
+    const from = (step.queuedFor.task === 'check' ? end : null) ?? start;
+    return (from === null ? untimed('Queued', 'muted') : since(from, 'Queued', 'muted')) satisfies CardTime;
+  }
   if (kind === 'work') return (start === null ? untimed('At work', 'alive') : since(start, 'At work', 'alive')) satisfies CardTime;
   if (kind === 'gate') {
     const from = end ?? start;
@@ -391,7 +402,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
     step,
     kind,
     hue: hueOf(state),
-    tag: { word, ...TAGS[kind] },
+    tag: { word, ...tagOf(state, kind) },
     state,
     word,
     who: whoOf(row ? agentOf(row) : null, agents),

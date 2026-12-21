@@ -2,7 +2,7 @@
  * What the closeout view's stories read (`components/closeout/CloseoutView`): a design step's closeout and an implement step's, each
  * with the fields its author declared for a person beside those the next step works from, and the view its author wrote over them.
  */
-import type { CloseoutViewSpec } from '../../src/lib/closeoutView';
+import { viewStateOf, type CloseoutViewSpec } from '../../src/lib/closeoutView';
 import { fieldChanges, proposedOf } from 'objects';
 import type { StepView } from '../../src/lib/runView';
 import { closeoutRun } from './closeout';
@@ -291,7 +291,19 @@ const PARTS_SHOWN = {
   ...shown('CopyId', 'CopyId', { id: '2a8463a30c1f9d4e7b05a6c3d8e2f1a9b4c7d6e5', of: 'commit' }),
   ...shown('Notice', 'Notice', { title: 'Checks', text: 'ci passed at the head.', tone: 'note' }),
   ...shown('Link', 'Link', { label: 'Pull request', href: 'https://example.test/pr/1658' }),
-  ...shown('Field', 'Field', { name: 'open' }),
+  ...shown('YesNo', 'YesNo', { value: true, note: 'no change widens access' }),
+  ...shown('Figure', 'Figure', { value: 5 }),
+  ...shown('Json', 'Json', { value: [1, 'two', { three: 3 }] }),
+  ...shown('Parts', 'Parts', {
+    parts: [
+      { name: 'skill', title: 'Write the skill', after: [] },
+      { name: 'give', title: 'Give it to review', after: ['skill'] },
+    ],
+  }),
+  ...shown('ChangeList', 'ChangeList', { items: [{ action: 'create', name: 'tidy-the-inbox', body: 'Tidy the inbox', labels: ['area=board'] }] }),
+  ...shown('Changes', 'Changes', { step: 'review', awaiting: true, changes: { $state: '/gate/changes' } }),
+  ...shown('Questions', 'Questions', { field: 'open', questions: { $state: '/questions/open' } }),
+  ...shown('Budgets', 'Budgets', { step: 'review', budgets: { $state: '/gate/budgets' } }),
 };
 
 /** The catalog, drawn: every part a view may name, under its name. */
@@ -425,6 +437,9 @@ export const shapedRun = () => {
   const run = closeoutRun(SHAPED);
   return { ...run, step: { ...run.step, gate: SHAPED_GATE } as StepView };
 };
+
+/** What the catalog's story reads: the design step's output, its question, and what a gate made of a reviewing step's shaped fields. */
+export const catalogState = () => viewStateOf(SPEC.output, [], { questions: SPEC.questions, gate: SHAPED_GATE });
 
 /** The design step's run, with the closeout above. */
 export const specRun = () => closeoutRun(SPEC);

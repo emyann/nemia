@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CloseoutViewSpec } from '@/lib/closeoutView';
 import {
-  CATALOG_VIEW,
   CHANGE_VIEW,
   PROPOSES_VIEW,
   SPEC_VIEW,
@@ -70,15 +69,6 @@ export const Proposes: Story = {
   args: { run: proposesRun(), view: PROPOSES_VIEW },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-object-chip]').length).toBe(4);
-    await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
-  },
-};
-
-/** The catalog, drawn: every part a view may name under its name, each by the board's own component for it. */
-export const Catalog: Story = {
-  args: { view: CATALOG_VIEW },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-view-section^="part:"], [data-view-section]').length).toBeGreaterThan(17);
     await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
   },
 };

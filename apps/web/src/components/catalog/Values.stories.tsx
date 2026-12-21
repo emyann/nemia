@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { List, Rows, Table } from './Table';
+import { List, Rows, Table } from './Values';
 
 /** What draws plain data for a field's widget and for a closeout's view: a table of objects, a list of scalars, an object's rows. */
-const meta: Meta = { title: 'Run/Table' };
+const meta: Meta = { title: 'Run/Values' };
 export default meta;
 
 /** A table of objects: a column for each key any row has, a dash where a row lacks one, a string cell as its markdown. */

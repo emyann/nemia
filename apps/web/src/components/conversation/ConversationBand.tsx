@@ -7,6 +7,7 @@
  * deliberate decision, kept where a reader of either conversation will find it.
  */
 import type { ReactNode } from 'react';
+import { Body, Title } from '@/components/ui/ds';
 import { container } from '@/lib/meaning';
 import { cn } from '@/lib/utils';
 
@@ -41,8 +42,12 @@ export function ConversationBand({
           {icon}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-title-small">{title}</span>
-          <span className={failed ? 'text-body-small' : 'text-body-small text-on-surface-variant'}>{children}</span>
+          <Title size="small" component="span">
+            {title}
+          </Title>
+          <Body size="small" component="span" className={failed ? undefined : 'text-on-surface-variant'}>
+            {children}
+          </Body>
         </div>
       </div>
     </div>

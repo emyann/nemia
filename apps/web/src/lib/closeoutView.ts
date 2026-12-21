@@ -14,8 +14,14 @@ import type { FieldWidget } from './fieldWidget';
 import type { Frozen } from './frozen';
 import type { StepView } from './runView';
 
-/** A step's gate as the api serves it, which holds what the machinery made of a shaped field: its changes judged, its budgets. */
+/** A step's gate as the api serves it. */
 type Gate = NonNullable<StepView['gate']>;
+
+/** What a gate made of a step's shaped fields: its changes judged, each definition with its diff, and its budgets; null where none. */
+export type ViewGate = {
+  changes: Frozen<NonNullable<Gate['changes']>> | null;
+  budgets: Frozen<NonNullable<Gate['budgets']>> | null;
+};
 
 /** A view, as its author writes it: json-render's flat map of elements under a root. */
 export type CloseoutViewSpec = Spec;
@@ -118,7 +124,7 @@ const VIEW_PARTS = {
     props: z.object({
       step: z.string(),
       awaiting: z.boolean(),
-      changes: z.custom<Frozen<NonNullable<Gate['changes']>>>(Array.isArray),
+      changes: z.custom<NonNullable<ViewGate['changes']>>(Array.isArray),
     }),
     description: 'The changes judged, with diffs.',
   },
@@ -129,7 +135,7 @@ const VIEW_PARTS = {
   Budgets: {
     props: z.object({
       step: z.string(),
-      budgets: z.custom<Frozen<NonNullable<Gate['budgets']>>>((value) => typeof value === 'object' && value !== null),
+      budgets: z.custom<NonNullable<ViewGate['budgets']>>((value) => typeof value === 'object' && value !== null),
     }),
     description: 'The budgets a step proposes for the steps after it.',
   },
@@ -156,12 +162,12 @@ const VIEW_FUNCTIONS = {
  * changes and budgets under `/gate/changes` and `/gate/budgets`.
  * @param output The closeout's output, by field.
  * @param values The values the step handed on, each a name and its value.
- * @param made The questions the closeout parsed, by field, and the step's gate; none where the step has none.
+ * @param made The questions the closeout parsed, by field, and what the step's gate made; none where the step has none.
  */
 export const viewStateOf = (
   output: Readonly<Record<string, unknown>>,
   values: ReadonlyArray<{ name: string; value: unknown }>,
-  made: { questions?: ReadonlyArray<{ field: string; questions: unknown }>; gate?: Frozen<Gate> | null } = {},
+  made: { questions?: ReadonlyArray<{ field: string; questions: unknown }>; gate?: Partial<ViewGate> | null } = {},
 ) => ({
   output: { ...output },
   values: Object.fromEntries(values.map((v) => [v.name, v.value])),

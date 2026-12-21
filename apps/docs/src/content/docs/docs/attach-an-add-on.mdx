@@ -66,8 +66,9 @@ take the new step. A run already started finishes on its own files.
 
 The factory's tree now carries nemia.lock.yaml, which names the template and each add-on with its version and digest.
 
-When an agent files it, Nemia asks you first, whatever your approvals allow: read those lines before you say yes, most of all for an
-add-on from an `unreviewed` catalog that runs something on the machine. Neither the summary nor the label holds back a bad add-on: read its files
+When an agent files it, Nemia asks you first, whatever your approvals allow: read those lines before you say yes. An add-on from an
+`unreviewed` catalog that runs something on the machine is different: no agent can file it, and the preview says `personOnly`. You
+type the printed line yourself. Neither the summary nor the label holds back a bad add-on: read its files
 before you attach it.
 
 ## Move it to a new version

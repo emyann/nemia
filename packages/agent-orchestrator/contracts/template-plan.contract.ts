@@ -6,7 +6,7 @@
  * A template taken from a catalog comes from a repository that is not Nemia's nor the person's own folder, and brings code the factory's
  * steps then run: its first add is always previewed. Its upgrades are held as any upgrade is (a switch, an add-on moved, a setting given
  * or dropped), and besides wherever what it installs runs on the machine and the catalog it came from is not vouched for: `unreviewed`,
- * or a catalog since removed, whose label is gone. A trust label still changes nothing else an install does.
+ * or a catalog since removed, whose label is gone. Who may file such an upgrade is `person-files.contract.ts`'s.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CatalogTrust } from 'objects';

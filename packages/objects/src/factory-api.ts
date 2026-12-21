@@ -185,10 +185,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     payload: FactoryCreate,
     query: { dryRun: dryRunQuery },
     success: [FactoryCreated, FactoryAddPlan],
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read.",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,
@@ -245,10 +245,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     payload: FactoryUpgradeWrite,
     query: { dryRun: dryRunQuery },
     success: [FactoryUpgraded, FactoryUpgradePlan],
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.",
+    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read. An upgrade whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.post('resolve', '/api/factories/:factory/resolve', {
     params: factoryOwnParams,

@@ -2511,7 +2511,9 @@ nemia factory upgrade <factory> --detach <name> --dry-run
 - **A template from a catalog**, `nemia factory add <name> --template <name>@<catalog>`, is pinned as an add-on is: `template.from` holds its
   repository, its folder and the commit the catalog read (`catalogPackage`, `templateRead`), and the lock file's `template` holds them with the
   digest. Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
-  filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). A factory reads the pinned commit again with
+  filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). Where it also runs something new from a
+  catalog nobody vouched for, or the upgrade or first add-ons do, only a person files it: `personAskedOf` puts `personOnly` on the plan and
+  `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
   no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
   follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last
   read (`catalogFollowing`; `nemia catalogs update` reads it again); `--template <name>@<catalog>` names the catalog instead. A template at the

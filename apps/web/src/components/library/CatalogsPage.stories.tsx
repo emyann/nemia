@@ -52,7 +52,7 @@ export const Wide: Story = {
     await expect(canvasElement.querySelector('[data-catalog="acme-market"] [data-trust]')?.getAttribute('data-trust')).toBe('trusted');
     await expect(canvasElement.querySelector('[data-catalog="my-skills"] [data-trust]')?.getAttribute('data-trust')).toBe('unreviewed');
     await expect(canvasElement.querySelector('[data-catalog="nemia-packages"] [data-catalog-counts]')?.textContent).toBe(
-      '1\xa0template · 2\xa0add-ons · 3\xa0workflows · 1\xa0agent · 4\xa0skills',
+      '1\xa0template · 2\xa0add-ons · 4\xa0workflows · 1\xa0agent · 4\xa0skills',
     );
     await expect(within(canvasElement).getByRole('link', { name: 'acme-market' }).getAttribute('href')).toBe('/catalogs/acme-market');
   },

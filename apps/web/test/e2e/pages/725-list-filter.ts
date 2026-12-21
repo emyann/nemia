@@ -42,7 +42,7 @@ export default {
     const agent = page.locator(`[data-library-item="Agent.${seeded.name}"]`);
     await expectVisible(agent, `${seeded.name} kept, its description holding "notes"`);
     await expectCount(page.locator(`[data-library-item="Skill.${made.skill.id}"]`), 0, `${made.skill.id} filtered out`);
-    await photograph(page.locator('[data-library-page]'), path.join(OUT, `list-filter-library-${theme}.png`));
+    await photograph(page.locator('[data-blocks-page]'), path.join(OUT, `list-filter-library-${theme}.png`));
     await page.reload({ waitUntil: 'load' });
     await idle(page);
     await expectVisible(agent, 'the filter survives a reload');

@@ -13,13 +13,14 @@ export const SHARED_TEXT_CHARS = 32 * 1024 * 1024;
 
 /**
  * A reviver for `JSON.parse` that swaps each string of `SHARED_TEXT_MIN` characters or more for the table's equal one, adding it where
- * the table has none and letting go of the least recently used texts past `maxChars` in all.
+ * the table has none and letting go of the least recently used texts past `maxChars` in all. Its `holds` says whether the table holds a
+ * text equal to the one given, which is how a test sees that a reader goes through the table.
  * @param maxChars The most characters of text the table holds.
  */
 export const sharedTexts = (maxChars: number) => {
   const table = new Map<string, string>();
   let held = 0;
-  return (_key: string, value: unknown) => {
+  const revive = (_key: string, value: unknown) => {
     if (typeof value !== 'string' || value.length < SHARED_TEXT_MIN) return value;
     const known = table.get(value);
     if (known !== undefined) {
@@ -36,6 +37,7 @@ export const sharedTexts = (maxChars: number) => {
     }
     return value;
   };
+  return Object.assign(revive, { holds: (text: string) => table.has(text) });
 };
 
 /** The process's one table of shared texts, for the Run door's records and the frozen steps alike: one per reader would copy each text. */

@@ -173,29 +173,6 @@ describe('a record the tick did not write is refused by `runRecord` at its key, 
   });
 });
 
-test('`listRuns` lists the run `kept` answers for an id as given, its record never read; an id it does not answer is read as before', () => {
-  put('r-kept', '{"id": "r-kept", "repo"');
-  put('r-read', aRecord('r-read'));
-  const stand = { ...runRecord(ROOT, 'r-read'), id: 'r-kept', brief: 'what the memo holds' };
-  const said: string[] = [];
-  const listed = listRuns(
-    ROOT,
-    (line) => said.push(line),
-    (id) => (id === 'r-kept' ? stand : undefined),
-  );
-  assert.equal(
-    listed.find((r) => r.id === 'r-kept'),
-    stand,
-    'the record that is not JSON is listed as kept answers it',
-  );
-  assert.ok(!said.some((l) => l.includes('r-kept')), `and nothing is said of it, since it was not read: ${said.join('\n')}`);
-  assert.equal(listed.find((r) => r.id === 'r-read')?.brief, 'add a flag', 'an id kept does not answer is read off disk');
-  const unkept: string[] = [];
-  assert.ok(!listRuns(ROOT, (line) => unkept.push(line)).some((r) => r.id === 'r-kept'), 'with no kept, the record is read, and left out');
-  assert.ok(unkept.some((l) => l.startsWith('left out: run r-kept: its record, ')));
-  for (const id of ['r-kept', 'r-read']) dropRun(ROOT, id);
-});
-
 test("what the tick does not name survives a read and a rewrite: a key on the record and on a frozen step, and a git record's `placeSkill`", () => {
   put('r-newer', { ...aRecord('r-newer', [{ ...twoSteps()[0], aNewStepKey: 3 }, ...twoSteps().slice(1)]), fromANewerWf: { kept: true } });
   assert.ok(rewriteRun(ROOT, runRecord(ROOT, 'r-newer')));

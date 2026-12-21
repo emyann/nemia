@@ -64,6 +64,7 @@ const stand = () => place;
 const world = () => stand().world;
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 const runPlaced = runGiven(() => stand().layer, ENV);
+const runUnverified = runGiven(() => stand().layer, { ...ENV, WF_VERIFY_REST: undefined });
 
 /** A repository with one commit, so `nemia start` has a base to record. */
 const aRepo = () => {
@@ -467,7 +468,13 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
 });
 
 /** A step as the daemon makes it, with `informer` given and every span it traces named. */
-const informedPass = async (s: Awaited<ReturnType<typeof small>>, informer: InformerMemo, verifyRest = false, on = s.h.e) => {
+const informedPass = async (
+  s: Awaited<ReturnType<typeof small>>,
+  informer: InformerMemo,
+  verifyRest = false,
+  on = s.h.e,
+  runWhere = runPlaced,
+) => {
   const spans: Tracer.NativeSpan[] = [];
   const tracer = Tracer.make({
     span(options) {
@@ -476,7 +483,7 @@ const informedPass = async (s: Awaited<ReturnType<typeof small>>, informer: Info
       return span;
     },
   });
-  const stepped = await runPlaced(
+  const stepped = await runWhere(
     tickRun({ repo: ROOT, workingSet: s.ws, verifyRest }).pipe(
       Effect.provide(EngineService.layer(on)),
       Effect.provideService(Informer, informer),
@@ -500,6 +507,15 @@ describe("a warm step with the api's informer judges a run once, and a run at re
     assert.equal(count(second.names, 'judgementOfRead'), 0);
     assert.equal(count(second.names, 'judgementsOf'), 0);
     assert.equal(informer.hits - hits, 3);
+  });
+
+  test('a second step of a program that does not verify reads no record of a run at rest, whichever reader of the store asks', async () => {
+    const s = await small({ inPlace: 3 });
+    const informer = informerMemo();
+    await informedPass(s, informer);
+    await informedPass(s, informer);
+    const third = await informedPass(s, informer, false, s.h.e, runUnverified);
+    assert.equal(third.cost.records, 0);
   });
 
   test('a run in flight that files nothing on the step is judged once, off the views the step read, and never listed again', async () => {

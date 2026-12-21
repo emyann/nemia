@@ -24,6 +24,7 @@ import { sayFilled, unansweredWords, type Held, type PlaceOutcome } from '../../
 import { mergedOf } from '../../branches/branches.store.ts';
 import { standingLive } from '../../standing/standing.verb.ts';
 import { handOffOwed } from '../../tick/advance.verb.ts';
+import { thawed } from '../../runs/kept-runs.store.ts';
 import { readAndAdopt } from '../../adopt/run-adopt.verb.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -239,10 +240,11 @@ export function dropEmpty(within: string) {
  */
 const judgedOf = Effect.fn('prune.judged')(function* (
   e: Engine,
-  run: RepositoryRun,
+  given: RepositoryRun,
   steps: StepSpec[] | undefined,
   flags: { unmerged: boolean; artifacts: boolean },
 ) {
+  const run = thawed(given);
   const judged: Pick<PruneFacts, 'decided' | 'held' | 'owed'> = { decided: undefined, held: null, owed: [] };
   if (!steps) return judged;
   const git = yield* standingLive([run]);

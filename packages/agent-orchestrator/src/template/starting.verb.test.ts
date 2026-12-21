@@ -35,15 +35,11 @@ const lint = (entries: readonly Record<string, unknown>[] | undefined) => {
   return run(lintedTemplate(MILL, undefined));
 };
 
-/** The problem lines the lint of `mill` refuses with, as listed. */
+/** The problem lines `mill` as listed is served with, once its lint is seen to refuse it. */
 const refusals = (entries: readonly Record<string, unknown>[]) => {
-  try {
-    lint(entries);
-  } catch (err) {
-    assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    return (err as Error).message.split('\n').slice(1);
-  }
-  return assert.fail('the lint passed');
+  listing(builtins, entries);
+  assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+  return run(templateObject('mill')).status.problems ?? [];
 };
 
 describe('the add-ons a template lists as its start are judged with the template, on each origin a factory could be made on', () => {

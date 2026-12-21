@@ -75,7 +75,7 @@ export type FactorySpec = {
   /** The workflow of the template a first card on a factory made from it runs in. */
   firstWorkflow?: string;
   /**
-   * The add-ons Nemia ships that a factory made from the template starts with (`startingAddOnsIn`): each by its name, the values it
+   * The builtin add-ons that a factory made from the template starts with (`startingAddOnsIn`): each by its name, the values it
    * starts with for the add-on's own settings, and the origin it is attached under where it has one: `whenOrigin` a host the factory's
    * first writable volume was cloned from, `unlessOrigin` a host it was not.
    */

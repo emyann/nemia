@@ -58,7 +58,7 @@ it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
                  a setting its page or nemia.yaml does not declare, a harness block's key, word or option its harness lacks
                  or the runtime sets itself, any block on an a2a: agent, and a git or url source, not yet read.
                  and a workflow a start would refuse to load, its settings at their defaults, and the add-ons its spec.addOns
-                 lists as a factory's start, on each origin their conditions name: one Nemia ships none of, a setting the
+                 lists as a factory's start, on each origin their conditions name: one that is not builtin, a setting the
                  add-on does not declare, two that clash where both are attached.
                  A folder with none prints that it passes, and the digest of its content. An archive is
                  checked as the folder it holds. An add-on's folder, whose nemia.yaml is of kind AddOn, is linted

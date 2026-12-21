@@ -10,6 +10,7 @@ export const BARE_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a
 /**
  * Each `spec.addOns` entry whose `whenOrigin` or `unlessOrigin` is no bare lower-case host, and each that gives both, which no
  * origin could hold alike.
+ * @param manifest The template's manifest, its `spec` as read.
  */
 export function startingOriginRefusals(manifest: Record<string, unknown>) {
   const listed = Array.isArray(manifest.addOns) ? manifest.addOns : [];

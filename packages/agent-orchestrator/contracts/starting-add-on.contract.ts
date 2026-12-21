@@ -1,8 +1,8 @@
 /**
  * Whether one add-on a template's manifest lists as a factory's start (`spec.addOns[i]` of a FactoryTemplate's `nemia.yaml`) can be
- * attached by name, judged by itself against the add-on Nemia ships under that name (agent-orchestrator, src/template/starting.ts,
- * `startingRefusal`): `listed` the entry, its name and the settings it gives; `earlier` the names listed before it; `shipped` the
- * add-on of `add-ons/` with that name and the settings its manifest declares, or none where Nemia ships no add-on of the name. What
+ * attached by name, judged by itself against the builtin add-on of that name (agent-orchestrator, src/template/starting.ts,
+ * `startingRefusal`): `listed` the entry, its name and the settings it gives; `earlier` the names listed before it; `builtin` the
+ * add-on of `add-ons/` with that name and the settings its manifest declares, or none where no builtin add-on has the name. What
  * the add-ons break once assembled with the template and with each other (a step both insert, a setting both declare, a range of
  * `needs` the template's version is outside) is `assembledTree`'s, not this function's. Pure.
  */
@@ -16,7 +16,7 @@ export type StartingValue = string | number | boolean;
 export type StartingSetting = { readonly key: string; readonly value: StartingValue };
 
 /**
- * One entry of a template's `spec.addOns`: the shipped add-on's name, the settings the factory starts with for it, and the origin
+ * One entry of a template's `spec.addOns`: the builtin add-on's name, the settings the factory starts with for it, and the origin
  * condition it is attached under, where it has one, on the rule a setting's `whenOrigin` follows (`origin-params.contract.ts`): with
  * `whenOrigin: <host>` only where the factory's first writable volume was cloned from that host, with `unlessOrigin: <host>` everywhere
  * else (a folder of the machine, another host, no writable volume). Each a bare lower-case host, and never both: the template's check
@@ -38,7 +38,7 @@ export type StartingOrigin = { readonly originHost?: string };
 /** A setting an add-on's manifest declares: its key and its type. */
 export type DeclaredSetting = { readonly key: string; readonly type: TemplateParameterType };
 
-/** An add-on Nemia ships, as its manifest reads: its name and the settings it declares. */
+/** A builtin add-on, as its manifest reads: its name and the settings it declares. */
 export type ShippedAddOn = { readonly name: string; readonly settings: readonly DeclaredSetting[] };
 
 /** A refusal: why, and the setting it is about where it is about one. */
@@ -64,53 +64,53 @@ const takes = (add: ShippedAddOn, given: StartingSetting) =>
  * whether that one is undeclared or mistyped: `open`, the laws binding the reason to the setting it names (`reasonFitsSetting`).
  */
 const startingRefusalSpec = spec<
-  (listed: StartingAddOn, earlier: readonly string[], shipped: ShippedAddOn | undefined) => StartingRefusal | null
+  (listed: StartingAddOn, earlier: readonly string[], builtin: ShippedAddOn | undefined) => StartingRefusal | null
 >({
   open: ['output.setting', 'output.reason'],
-  requires: ({ input: [listed, , shipped] }) => shipped === undefined || shipped.name === listed.name,
+  requires: ({ input: [listed, , builtin] }) => builtin === undefined || builtin.name === listed.name,
   ensures: {
     notShipped: {
-      description: 'A name Nemia ships no add-on of is refused as not shipped',
-      condition: ({ input: [, , shipped], output }) => shipped !== undefined || output?.reason === 'NotShipped',
+      description: 'A name no builtin add-on has is refused as not builtin',
+      condition: ({ input: [, , builtin], output }) => builtin !== undefined || output?.reason === 'NotShipped',
     },
     shippedIsNotNotShipped: {
-      description: 'A name Nemia ships an add-on of is never refused as not shipped',
-      condition: ({ input: [, , shipped], output }) => shipped === undefined || output?.reason !== 'NotShipped',
+      description: 'A name a builtin add-on has is never refused as not builtin',
+      condition: ({ input: [, , builtin], output }) => builtin === undefined || output?.reason !== 'NotShipped',
     },
     listedTwice: {
-      description: 'A shipped add-on listed again after itself is refused as listed twice',
-      condition: ({ input: [listed, earlier, shipped], output }) =>
-        shipped === undefined || !earlier.includes(listed.name) || output?.reason === 'ListedTwice',
+      description: 'A builtin add-on listed again after itself is refused as listed twice',
+      condition: ({ input: [listed, earlier, builtin], output }) =>
+        builtin === undefined || !earlier.includes(listed.name) || output?.reason === 'ListedTwice',
     },
     undeclaredRefused: {
-      description: 'A setting the add-on does not declare refuses the entry, once it is shipped and listed once',
-      condition: ({ input: [listed, earlier, shipped], output }) =>
-        shipped === undefined ||
+      description: 'A setting the add-on does not declare refuses the entry, once it is builtin and listed once',
+      condition: ({ input: [listed, earlier, builtin], output }) =>
+        builtin === undefined ||
         earlier.includes(listed.name) ||
-        listed.settings.every((given) => declares(shipped, given.key)) ||
+        listed.settings.every((given) => declares(builtin, given.key)) ||
         output?.reason === 'SettingNotDeclared' ||
         output?.reason === 'SettingMistyped',
     },
     namedSettingIsGiven: {
       description: 'A refusal about a setting names one the entry gives and the add-on does not take as given',
-      condition: ({ input: [listed, , shipped], output }) =>
+      condition: ({ input: [listed, , builtin], output }) =>
         output === null ||
         (output.reason !== 'SettingNotDeclared' && output.reason !== 'SettingMistyped') ||
-        (shipped !== undefined && listed.settings.some((given) => given.key === output.setting && !takes(shipped, given))),
+        (builtin !== undefined && listed.settings.some((given) => given.key === output.setting && !takes(builtin, given))),
     },
     reasonFitsSetting: {
       description: 'A setting refused as not declared is one the add-on does not declare; one refused as mistyped is one it declares',
-      condition: ({ input: [, , shipped], output }) =>
+      condition: ({ input: [, , builtin], output }) =>
         output === null ||
         (output.reason !== 'SettingNotDeclared' && output.reason !== 'SettingMistyped') ||
-        (shipped !== undefined && declares(shipped, output.setting) === (output.reason === 'SettingMistyped')),
+        (builtin !== undefined && declares(builtin, output.setting) === (output.reason === 'SettingMistyped')),
     },
     passesExactly: {
       description:
-        'An entry passes exactly when Nemia ships it, it is listed once, and it gives each setting the add-on declares of its type',
-      condition: ({ input: [listed, earlier, shipped], output }) =>
+        'An entry passes exactly when it is builtin, it is listed once, and it gives each setting the add-on declares of its type',
+      condition: ({ input: [listed, earlier, builtin], output }) =>
         (output === null) ===
-        (shipped !== undefined && !earlier.includes(listed.name) && listed.settings.every((given) => takes(shipped, given))),
+        (builtin !== undefined && !earlier.includes(listed.name) && listed.settings.every((given) => takes(builtin, given))),
     },
   },
 });
@@ -148,9 +148,9 @@ export type StartingHolds = Implementation<typeof startingHoldsSpec>;
 const hostOf = (listed: StartingAddOn) => listed.whenOrigin ?? listed.unlessOrigin;
 
 /**
- * The origins a template's starting add-ons are judged on, so that two entries are judged together only where both can be attached:
+ * The origin cases a template's starting add-ons are judged on, so that two entries are judged together only where both can be attached:
  * the origin with no host, and one for each host a condition names. Every other origin selects as the one with no host does, since no
- * condition names its host; which order the origins come in, and whether one is said twice, is the code's (`open`).
+ * condition names its host; which order the cases come in, and whether one is said twice, is the code's (`open`).
  */
 const startingOriginsSpec = spec<(listed: readonly StartingAddOn[]) => readonly StartingOrigin[]>({
   open: ['output'],

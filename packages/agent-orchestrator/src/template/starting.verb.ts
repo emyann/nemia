@@ -7,6 +7,7 @@
  */
 import path from 'node:path';
 import { Effect, Result } from 'effect';
+import { tried } from '../runtime-client.ts';
 import { VERSION } from '../version/version.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import { TemplateSource } from './door/templates.model.ts';
@@ -30,15 +31,15 @@ const declaredBy = (tree: TemplateTree, lists: ModelLists | undefined) => {
   return Object.entries(declaredSettings(checked.folder, text)).map(([key, setting]) => ({ key, type: setting.type }));
 };
 
-/** What `startingProblems` reads of the builtin add-ons the listing names: each shipped add-on's tree, or why it does not read. */
-type Shipped = {
+/** What `startingProblems` reads of the builtin add-ons the listing names: each builtin add-on's tree, or why it does not read. */
+type BuiltinAddOns = {
   names: readonly string[];
   trees: ReadonlyMap<string, (TemplateTree & { source: string }) | string>;
   declared: readonly ShippedAddOn[];
 };
 
 /** Where a problem was found: on every origin, or on the ones that hold the condition it names. */
-type Found = { problem: Problem; origins: StartingOrigin[] };
+type Found = { problem: Problem; on: StartingOrigin[] };
 
 /** The builtin add-ons `listed` names, read through the Template door. */
 const shippedFor = Effect.fn('shippedFor')(function* (listed: ReturnType<typeof startingAddOnsIn>, lists: ModelLists | undefined) {
@@ -56,32 +57,32 @@ const shippedFor = Effect.fn('shippedFor')(function* (listed: ReturnType<typeof 
     const read = trees.get(name);
     return { name, settings: read === undefined || typeof read === 'string' ? [] : declaredBy(read, lists) } satisfies ShippedAddOn;
   });
-  return { names, trees, declared } satisfies Shipped;
+  return { names, trees, declared } satisfies BuiltinAddOns;
 });
 
 /** The problems of the entries `held` where the factory is made on one origin: each refused alone, else assembled with the template. */
-function judgedOn(tree: TemplateTree, held: ReturnType<typeof startingAddOnsIn>, shipped: Shipped, lists: ModelLists | undefined) {
+function judgedOn(tree: TemplateTree, held: ReturnType<typeof startingAddOnsIn>, builtin: BuiltinAddOns, lists: ModelLists | undefined) {
   const problems: Problem[] = [];
   const earlier: string[] = [];
   for (const { at, entry } of held) {
-    const read = shipped.trees.get(entry.name);
+    const read = builtin.trees.get(entry.name);
     const refusal =
       typeof read === 'string'
         ? ({ reason: 'NotShipped' } as const)
         : startingRefusal(
             entry,
             earlier,
-            shipped.declared.find((one) => one.name === entry.name),
+            builtin.declared.find((one) => one.name === entry.name),
           );
     earlier.push(entry.name);
     if (refusal === null) continue;
     const words =
-      typeof read === 'string' ? `${entry.name} is shipped, and does not read: ${read}` : startingLine(refusal, entry, shipped.declared);
+      typeof read === 'string' ? `${entry.name} is builtin, and does not read: ${read}` : startingLine(refusal, entry, builtin.declared);
     problems.push(problemAt(tree, 'nemia.yaml', ['spec', 'addOns', at], words));
   }
   if (problems.length) return problems;
   const kept = held.flatMap(({ entry }) => {
-    const read = shipped.trees.get(entry.name);
+    const read = builtin.trees.get(entry.name);
     return read === undefined || typeof read === 'string' ? [] : [read];
   });
   return kept.length ? assembledTree(tree, kept, VERSION, packageSkillNames(), lists).problems : problems;
@@ -98,22 +99,22 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
   const alone = checkedTree(tree, packageSkillNames(), lists);
   const listed = startingAddOnsIn(alone.folder);
   if (alone.problems.length || isAddOn(alone.folder) || listed.length === 0) return [] satisfies string[];
-  const shipped = yield* shippedFor(listed, lists);
-  const origins = startingOrigins(listed.map(({ entry }) => entry));
+  const builtin = yield* shippedFor(listed, lists);
+  const judged = startingOrigins(listed.map(({ entry }) => entry));
   const found: Found[] = [];
-  for (const origin of origins) {
+  for (const origin of judged) {
     const held = listed.filter(({ entry }) => startingHolds(entry, origin));
-    for (const problem of judgedOn(tree, held, shipped, lists)) {
+    for (const problem of yield* tried(() => judgedOn(tree, held, builtin, lists))) {
       const same = found.find(
         (one) => one.problem.file === problem.file && one.problem.line === problem.line && one.problem.message === problem.message,
       );
-      if (same === undefined) found.push({ problem, origins: [origin] });
-      else same.origins.push(origin);
+      if (same === undefined) found.push({ problem, on: [origin] });
+      else same.on.push(origin);
     }
   }
   return found
-    .map(({ problem, origins: where }) =>
-      problemLine(where.length === origins.length ? problem : { ...problem, message: `${originWords(where)}: ${problem.message}` }),
+    .map(({ problem, on: where }) =>
+      problemLine(where.length === judged.length ? problem : { ...problem, message: `${originWords(where)}: ${problem.message}` }),
     )
     .sort() satisfies string[];
 });
@@ -129,7 +130,7 @@ export const startingOf = Effect.fn('startingOf')(function* (source: string) {
   return { listed, problems: listed.length ? yield* startingProblems(tree) : [] } satisfies { listed: typeof listed; problems: string[] };
 });
 
-/** The origins a problem was found on, as a person reads them. */
+/** The origin cases a problem was found on, as a person reads them. */
 const originWords = (where: readonly StartingOrigin[]) => {
   const hosts = where.flatMap((origin) => (origin.originHost === undefined ? [] : [origin.originHost]));
   const hostless = where.some((origin) => origin.originHost === undefined);

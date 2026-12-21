@@ -1,7 +1,7 @@
 /**
  * The add-ons a template lists as its factory's start (`spec.addOns`), read off its manifest (`startingAddOnsIn`) and judged by
- * themselves: whether each is attached on an origin (`startingHolds`), which origins are worth judging (`startingOrigins`), and what
- * refuses an entry against the add-on Nemia ships under its name (`startingRefusal`), typed by `contracts/starting-add-on.contract.ts`.
+ * themselves: whether each is attached on an origin (`startingHolds`), which origin cases are worth judging (`startingOrigins`), and what
+ * refuses an entry against the builtin add-on of its name (`startingRefusal`), typed by `contracts/starting-add-on.contract.ts`.
  * What the add-ons break once assembled with the template is `assembledTree`'s (`starting.verb.ts`).
  */
 import type {
@@ -28,7 +28,7 @@ export const startingHolds: StartingHolds = (listed, origin) =>
   (listed.unlessOrigin === undefined || origin.originHost !== listed.unlessOrigin);
 
 /**
- * The origins the entries are judged on: the one with no host, and one for each host a condition names.
+ * The origin cases the entries are judged on: the one with no host, and one for each host a condition names.
  * @param listed The entries of a template's `spec.addOns`.
  */
 export const startingOrigins: StartingOrigins = (listed) => [
@@ -46,14 +46,14 @@ const typeOf = (value: StartingValue) => (typeof value === 'string' ? 'string' :
  * What refuses `listed`, or null where nothing does.
  * @param listed The entry.
  * @param earlier The names listed before it that hold on the same origin.
- * @param shipped The add-on Nemia ships under its name and the settings it declares; none where it ships none.
+ * @param builtin The builtin add-on of its name and the settings it declares; none where there is none.
  */
-export const startingRefusal: StartingRefusalOf = (listed, earlier, shipped) => {
-  if (shipped === undefined) return { reason: 'NotShipped' };
+export const startingRefusal: StartingRefusalOf = (listed, earlier, builtin) => {
+  if (builtin === undefined) return { reason: 'NotShipped' };
   if (earlier.includes(listed.name)) return { reason: 'ListedTwice' };
   for (const given of listed.settings) {
-    if (shipped.settings.some((one) => one.key === given.key && one.type === typeOf(given.value))) continue;
-    const declared = shipped.settings.some((one) => one.key === given.key);
+    if (builtin.settings.some((one) => one.key === given.key && one.type === typeOf(given.value))) continue;
+    const declared = builtin.settings.some((one) => one.key === given.key);
     return declared ? { reason: 'SettingMistyped', setting: given.key } : { reason: 'SettingNotDeclared', setting: given.key };
   }
   return null;
@@ -63,18 +63,18 @@ export const startingRefusal: StartingRefusalOf = (listed, earlier, shipped) => 
  * The words of a refusal, naming the fix.
  * @param refusal What refused the entry.
  * @param listed The entry.
- * @param shipped The add-ons Nemia ships, by name, each with the settings it declares; none read for a name that is none.
+ * @param builtin The builtin add-ons, by name, each with the settings it declares; none read for a name that is none.
  */
-export function startingLine(refusal: StartingRefusal, listed: StartingAddOn, shipped: readonly ShippedAddOn[]) {
-  const names = shipped.map((one) => one.name).join(', ') || 'none';
+export function startingLine(refusal: StartingRefusal, listed: StartingAddOn, builtin: readonly ShippedAddOn[]) {
+  const names = builtin.map((one) => one.name).join(', ') || 'none';
   const declared =
-    shipped
+    builtin
       .find((one) => one.name === listed.name)
       ?.settings.map((one) => `${one.key} (${one.type})`)
       .join(', ') || 'none';
   switch (refusal.reason) {
     case 'NotShipped':
-      return `${listed.name} is no add-on Nemia ships: name one of ${names}.`;
+      return `${listed.name} is no builtin add-on: name one of ${names}.`;
     case 'ListedTwice':
       return `${listed.name} is listed twice where both are attached: list it once, or give the two entries conditions that exclude each other.`;
     case 'SettingNotDeclared':

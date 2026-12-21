@@ -798,8 +798,8 @@ describe('a factory made from a template starts with the add-ons it lists, those
     assert.equal(recordOf('chosen').settings.proofCommand, 'y');
   });
   test('a template that lists none files no add-ons', async () => {
-    await made('plain', undefined);
-    assert.equal(recordOf('plain').template.addOns, undefined);
+    await made('unlisted', undefined);
+    assert.equal(recordOf('unlisted').template.addOns, undefined);
   });
   test('REFUSED Invalid, nothing filed: a listed add-on Nemia does not ship, and two that clash', async () => {
     const before = filed();

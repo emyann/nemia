@@ -19,7 +19,7 @@ import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
 import { firstOriginOf, originSetsAt } from './declared.verb.ts';
-import { startingHolds } from '../../template/starting.ts';
+import { startingHolds } from '../../template/index.ts';
 import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
@@ -878,17 +878,17 @@ export const startedFor = Effect.fn('startedFor')(function* (source: string, nam
   const starting = yield* startingOf(source);
   if (starting.problems.length) return yield* Effect.fail(refusedMaking(source, name, starting.problems));
   const origin = firstOriginOf(volumes);
-  const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin)).map(({ entry }) => entry);
+  const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin));
   const addOns = started.length
     ? yield* addOnsWanted([], {
         factory: name,
-        attach: started.map((entry) => entry.name),
+        attach: started.map(({ entry }) => entry.name),
         detach: [],
         verb: 'nemia factory add',
         notDone: 'Nothing was filed.',
       })
     : [];
-  return { addOns, sets: started.flatMap((entry) => entry.settings.map((one) => `${one.key}=${String(one.value)}`)) };
+  return { addOns, sets: started.flatMap(({ values }) => values.map((one) => `${one.key}=${String(one.value)}`)) };
 });
 
 /** `Invalid`: `source` cannot make `name`, each of `problems` a line, nothing filed. */

@@ -11,7 +11,7 @@ import { openedTree, packageSkillNames } from '../../template/template.store.ts'
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { declaredSettings } from '../../template/index.ts';
-import type { StartingOrigin } from '../../template/starting.ts';
+import type { StartingOrigin } from '../../template/index.ts';
 
 /**
  * The settings the template at `source` declares, its manifest's and its workflows' pages', by name, read through the Template door as

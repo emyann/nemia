@@ -4,6 +4,7 @@
  * refuses an entry against the builtin add-on of its name (`startingRefusal`), typed by `contracts/starting-add-on.contract.ts`.
  * What the add-ons break once assembled with the template is `assembledTree`'s (`starting.verb.ts`).
  */
+import type { TemplateParameterType } from 'objects';
 import type {
   ShippedAddOn,
   StartingAddOn,
@@ -11,10 +12,9 @@ import type {
   StartingOrigins,
   StartingRefusal,
   StartingRefusalOf,
-  StartingValue,
 } from '../../contracts/starting-add-on.contract.ts';
-import type { ReadFolder } from './index.ts';
-import { isMap } from './index.ts';
+import type { ReadFolder } from './layout.ts';
+import { isMap } from './layout.ts';
 
 export type { ShippedAddOn, StartingAddOn, StartingOrigin, StartingRefusal } from '../../contracts/starting-add-on.contract.ts';
 
@@ -39,9 +39,6 @@ export const startingOrigins: StartingOrigins = (listed) => [
   }),
 ];
 
-/** The type a value reads as. */
-const typeOf = (value: StartingValue) => (typeof value === 'string' ? 'string' : typeof value === 'number' ? 'number' : 'boolean');
-
 /**
  * What refuses `listed`, or null where nothing does.
  * @param listed The entry.
@@ -51,12 +48,10 @@ const typeOf = (value: StartingValue) => (typeof value === 'string' ? 'string' :
 export const startingRefusal: StartingRefusalOf = (listed, earlier, builtin) => {
   if (builtin === undefined) return { reason: 'NotShipped' };
   if (earlier.includes(listed.name)) return { reason: 'ListedTwice' };
-  for (const given of listed.settings) {
-    if (builtin.settings.some((one) => one.key === given.key && one.type === typeOf(given.value))) continue;
-    const declared = builtin.settings.some((one) => one.key === given.key);
-    return declared ? { reason: 'SettingMistyped', setting: given.key } : { reason: 'SettingNotDeclared', setting: given.key };
-  }
-  return null;
+  const refused = listed.settings.find((given) => !builtin.settings.some((one) => one.key === given.key && one.type === given.kind));
+  if (refused === undefined) return null;
+  const declared = builtin.settings.some((one) => one.key === refused.key);
+  return declared ? { reason: 'SettingMistyped', setting: refused.key } : { reason: 'SettingNotDeclared', setting: refused.key };
 };
 
 /**
@@ -89,8 +84,9 @@ const valueOf = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
 
 /**
- * The entries of `spec.addOns` of the template `folder` holds, in order, each its name, its settings in the order written and the
- * conditions as written; none where it lists none. An item that is no entry, which the template's check refuses, is left out.
+ * The entries of `spec.addOns` of the template `folder` holds, in order, each its name, the type of each setting in the order written
+ * (and the values apart, `values`) and the conditions as written; none where it lists none. An item that is no entry, which the
+ * template's check refuses, is left out.
  * @param folder The template's documents, read.
  */
 export function startingAddOnsIn(folder: ReadFolder) {
@@ -98,15 +94,17 @@ export function startingAddOnsIn(folder: ReadFolder) {
   const listed = isMap(manifest) && isMap(manifest.spec) && Array.isArray(manifest.spec.addOns) ? manifest.spec.addOns : [];
   return listed.flatMap((entry, at) => {
     if (!isMap(entry) || typeof entry.name !== 'string') return [];
-    const settings = isMap(entry.settings)
+    const values = isMap(entry.settings)
       ? Object.entries(entry.settings).flatMap(([key, value]) => {
           const read = valueOf(value);
           return read === undefined ? [] : [{ key, value: read }];
         })
       : [];
+    const settings = values.map(({ key, value }) => ({ key, kind: typeof value as TemplateParameterType }));
     return [
       {
         at,
+        values,
         entry: {
           name: entry.name,
           settings,

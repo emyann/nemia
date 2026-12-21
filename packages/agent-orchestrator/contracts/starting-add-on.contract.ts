@@ -12,8 +12,8 @@ import type { TemplateParameterType } from 'objects';
 /** A setting's value as a manifest writes it: a string, a number or a boolean. */
 export type StartingValue = string | number | boolean;
 
-/** One setting a starting add-on is given: the add-on's setting by its key, and its value. */
-export type StartingSetting = { readonly key: string; readonly value: StartingValue };
+/** One setting a starting add-on is given: the add-on's setting by its key, and the type its value reads as. */
+export type StartingSetting = { readonly key: string; readonly kind: TemplateParameterType };
 
 /**
  * One entry of a template's `spec.addOns`: the builtin add-on's name, the settings the factory starts with for it, and the origin
@@ -48,16 +48,11 @@ export type StartingRefusal =
   | { readonly reason: 'SettingNotDeclared'; readonly setting: string }
   | { readonly reason: 'SettingMistyped'; readonly setting: string };
 
-/** The type a value of `value` reads as. */
-const typeOf = (value: StartingValue) =>
-  typeof value === 'string' ? 'string' : typeof value === 'number' ? 'number' : ('boolean' satisfies TemplateParameterType);
-
 /** Whether `add` declares a setting `key`. */
 const declares = (add: ShippedAddOn, key: string) => add.settings.some((one) => one.key === key);
 
 /** Whether `add` declares the setting `given` gives, of the type its value reads as. */
-const takes = (add: ShippedAddOn, given: StartingSetting) =>
-  add.settings.some((one) => one.key === given.key && one.type === typeOf(given.value));
+const takes = (add: ShippedAddOn, given: StartingSetting) => add.settings.some((one) => one.key === given.key && one.type === given.kind);
 
 /**
  * Where an entry gives several settings the add-on does not take, which it names is the code's (the first in the entry's order), and so

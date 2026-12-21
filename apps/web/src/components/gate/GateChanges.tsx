@@ -62,7 +62,7 @@ export function GateChangeRows({
           const key = keyOf(c);
           const yes = onUnchecked ? !unchecked.has(key) : !c.declined;
           const words = (
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="font-medium">{c.action}</span>
               <span className="max-w-full min-w-0 truncate" title={c.title}>
                 {c.title}
@@ -75,7 +75,7 @@ export function GateChangeRows({
           return (
             <li key={key} data-change={key} data-yes={yes ? '' : undefined} className="min-w-0">
               {onUnchecked ? (
-                <Checkbox isSelected={yes} onChange={(next) => toggle(key, next)}>
+                <Checkbox className="flex w-full min-w-0" isSelected={yes} onChange={(next) => toggle(key, next)}>
                   {words}
                 </Checkbox>
               ) : (

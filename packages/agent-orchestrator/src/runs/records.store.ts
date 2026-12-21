@@ -61,7 +61,7 @@ import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, ru
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { runListsOf } from './run-lists.store.ts';
-import { pointing } from '../frozen/frozen-keys.ts';
+import { pointing } from '../frozen/index.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { keptDeclared, owesFrozenSteps } from '../pinned/pinned.ts';
 

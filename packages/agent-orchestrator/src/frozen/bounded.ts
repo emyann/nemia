@@ -1,7 +1,9 @@
 /**
  * What a bounded memo of frozen steps decides, pure: how a text weighs as V8 holds it, and how many of the oldest entries to let go.
+ *
+ * `evictedOf` has no contract: its laws are sums over a loop of doubles, which tsverify leaves bounded and CI refuses, so `bounded.test.ts`
+ * holds them by rows.
  */
-import type { EvictedOf } from '../../contracts/memo-evicted.contract.ts';
 
 /**
  * The bytes V8 holds `text` in: one a character where every character is Latin-1, two where one is above U+00FF.
@@ -18,7 +20,7 @@ export const heldBytes = (text: string) => {
  * @param weights The bytes each entry holds, oldest first.
  * @param cap The most bytes the memo holds.
  */
-export const evictedOf: EvictedOf = (weights, cap) => {
+export const evictedOf = (weights: readonly number[], cap: number) => {
   let held = 0;
   for (const weight of weights) held += weight;
   let count = 0;

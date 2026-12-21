@@ -13,7 +13,7 @@ import { hasGate } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
-import { changesOf, type ProposalItem } from '../changes/index.ts';
+import { changesOf, type ChangeEntry, type ProposalItem } from '../changes/index.ts';
 
 /**
  * One change listed at a gate: its node, what it acts on and does, its name, a line a person reads, whether it was declined or accepted,
@@ -55,6 +55,35 @@ const applyingBehind = (steps: readonly StepSpec[], gate: string) => {
   return steps.filter((s) => s.kind === 'card' && s.forEach !== undefined && later.has(s.name));
 };
 
+/** The items of the list an applying node reads and the step that signed it off: none where it has no closeout or no list reads. */
+const listOf = (node: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: string) => Closeout | { error: string } | undefined) => {
+  const [thing = '', field = ''] = (node.forEach ?? '').split('.');
+  const producer = producerOf(steps, thing)?.name ?? thing;
+  const said = closeoutOf(producer);
+  const items = !said || 'error' in said ? [] : changesOf(said.output?.[field], node.formerAction);
+  return { producer, items: Array.isArray(items) ? items : [] };
+};
+
+/** One item as the gate lists it: its answers so far, and what the machinery judged of a definition item (`seen`). */
+const changeOf = (node: string, item: ChangeEntry, answered: { declined: boolean; accepted: boolean }, seen: ReturnType<Judged>) =>
+  ({
+    node,
+    kind: item.kind,
+    action: item.action,
+    name: item.name,
+    title: item.kind === 'Proposal' ? item.title : titleOf(item.body, item.name),
+    ...answered,
+    widenedBy: item.kind === 'Proposal' && seen !== undefined ? seen.widenedBy : null,
+    message: item.kind === 'Proposal' ? (seen?.message ?? null) : null,
+    objects: item.kind === 'Proposal' ? item.objects.map(objectLine) : [],
+  }) satisfies GateChange;
+
+const objectLine = (o: ProposalItem['objects'][number]) => ({
+  kind: o.kind,
+  name: o.metadata.name,
+  verb: o.verb ?? (o.metadata.resourceVersion === undefined ? 'create' : 'update'),
+});
+
 /**
  * The definition items behind the gates of `run` that still await approval, each with its applying node and the step that signed its
  * list off: what the machinery is asked to judge before anyone answers (`judged.verb.ts`). Pure.
@@ -71,13 +100,10 @@ export function proposalItemsAwaiting(
   for (const gated of steps) {
     if (!hasGate(gated, run) || approvalOf(run, gated.name) !== undefined) continue;
     for (const node of applyingBehind(steps, gated.name)) {
-      const [thing = '', field = ''] = (node.forEach ?? '').split('.');
-      const producer = producerOf(steps, thing)?.name ?? thing;
-      const said = closeoutOf(producer);
-      if (!said || 'error' in said) continue;
-      const items = changesOf(said.output?.[field], node.formerAction);
-      if (!Array.isArray(items)) continue;
-      for (const item of items) if (item.kind === 'Proposal' && !found.some((f) => f.node === node.name && f.item.name === item.name)) found.push({ node: node.name, producer, item });
+      const read = listOf(node, steps, closeoutOf);
+      for (const item of read.items)
+        if (item.kind === 'Proposal' && !found.some((f) => f.node === node.name && f.item.name === item.name))
+          found.push({ node: node.name, producer: read.producer, item });
     }
   }
   return found;
@@ -103,26 +129,11 @@ export function gateChanges(
   const accepted = approvalOf(run, step.name)?.accepted ?? [];
   const listed: GateChange[] = [];
   for (const node of applyingBehind(steps, step.name)) {
-    const [thing = '', field = ''] = (node.forEach ?? '').split('.');
-    const said = closeoutOf(producerOf(steps, thing)?.name ?? thing);
-    if (!said || 'error' in said) continue;
-    const items = changesOf(said.output?.[field], node.formerAction);
-    if (!Array.isArray(items)) continue;
-    for (const item of items) {
-      const seen = item.kind === 'Proposal' ? judged(node.name, item.name) : undefined;
-      listed.push({
-        node: node.name,
-        kind: item.kind,
-        action: item.action,
-        name: item.name,
-        title: item.kind === 'Proposal' ? item.title : titleOf(item.body, item.name),
-        declined: declined.some((d) => d.node === node.name && d.name === item.name),
-        accepted: accepted.some((d) => d.node === node.name && d.name === item.name),
-        widenedBy: seen === undefined ? null : seen.widenedBy,
-        message: seen?.message ?? null,
-        objects:
-          item.kind === 'Proposal' ? item.objects.map((o) => ({ kind: o.kind, name: o.metadata.name, verb: o.verb ?? (o.metadata.resourceVersion === undefined ? 'create' : 'update') })) : [],
-      });
+    for (const item of listOf(node, steps, closeoutOf).items) {
+      const named = (d: { node: string; name: string }) => d.node === node.name && d.name === item.name;
+      listed.push(
+        changeOf(node.name, item, { declined: declined.some(named), accepted: accepted.some(named) }, judged(node.name, item.name)),
+      );
     }
   }
   return listed.length ? listed : undefined;

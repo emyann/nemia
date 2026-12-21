@@ -580,7 +580,8 @@ const Dollars = Schema.Finite.check(Schema.isGreaterThan(0));
 const BUDGET_WORDS = 'its budget is not an amount of dollars above zero';
 
 const Caps = Schema.Record(Schema.String, Dollars);
-/** The changes an approval declines or accepts, each by its applying node and its name in that node's list (`nemia approve --decline`, `--accept`). */
+/** The changes an approval declines or accepts, each by its applying node and its name in that node's list (`nemia approve --decline`,
+ * `--accept`). */
 const Declines = Schema.Array(Schema.Struct({ node: Schema.NonEmptyString, name: Schema.NonEmptyString }));
 const ApprovalFileSchema = Kept({
   at: When,

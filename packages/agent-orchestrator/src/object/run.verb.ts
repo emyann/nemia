@@ -12,8 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { CardAct, ProposalAct } from 'objects';
-import { hasGate } from '../status/status.ts';
-import { NOT_JUDGED } from '../gate-changes/gate-changes.ts';
+import { NOT_JUDGED, type Judged } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
@@ -56,14 +55,18 @@ import { saidOf } from '../say/say.ts';
 /**
  * What `runObject` is handed beside its services: what a caller's reads keep between requests (`said`, where each blocked session's
  * conversation was last read), and `inRequest`, which runs the drift's program
- * (`driftNow`) over a request's own services, so it reads the doors the api was given; without it the drift runs over the program's own.
+ * (`driftNow`) and the judgement of the definition items behind a gate (`proposalsJudged`) over a request's own services, so it reads
+ * the doors the api was given; without it the drift runs over the program's own.
  * `listed` judges the run as a list says it, which a board polls: no harness asked for a blocked session's last line, no drift read
  * through the doors and no step's artifacts folder read, so each step's `lastLine` is null, `kinds` empty and `artifactsFolder` absent
  * there, and the run read alone says them.
  */
 export type RunReads = {
   readonly memo: { readonly said: LastSaid };
-  readonly inRequest?: (program: ReturnType<typeof driftNow>) => Promise<readonly Drift[]>;
+  readonly inRequest?: {
+    (program: ReturnType<typeof driftNow>): Promise<readonly Drift[]>;
+    (program: ReturnType<typeof proposalsJudged>): Promise<Judged>;
+  };
   readonly listed?: boolean;
 };
 
@@ -221,6 +224,7 @@ type StepAt = RunReading & {
   readonly used: ReturnType<typeof consumption>;
   readonly said: LastSaid;
   readonly listed: boolean;
+  readonly judgedItems: Judged;
 };
 
 /**
@@ -262,7 +266,9 @@ const sentOf = (
     return {
       sent: {
         cards: sent.cards.map((c) => ({ card: c.card, act: c.act })),
-        ...(sent.proposals === undefined ? {} : { proposals: sent.proposals.map((p) => ({ item: p.item, proposal: p.proposal, act: p.act, message: p.message ?? null })) }),
+        ...(sent.proposals === undefined
+          ? {}
+          : { proposals: sent.proposals.map((p) => ({ item: p.item, proposal: p.proposal, act: p.act, message: p.message ?? null })) }),
         at: sent.at,
       },
     };
@@ -287,8 +293,6 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     : atHarness(current)
       ? yield* Effect.promise(() => lastLineOf(e, views, taskId, memoSaid))
       : commandWordsIn(judgedStep ?? bare(name), taskId, views, at.printed);
-  const gatedHere = judgedStep !== undefined && hasGate(judgedStep, run);
-  const judgedItems = gatedHere ? yield* proposalsJudged(run, steps, raiseReads(run, views, steps).closeoutOf) : NOT_JUDGED;
   const status: RunStepStatus = {
     name,
     ...stepSaid(judged, name),
@@ -312,7 +316,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       steps,
       raiseReads(run, views, steps).closeoutOf,
       judged.spendOf,
-      judgedItems,
+      at.judgedItems,
     ),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),
@@ -412,7 +416,11 @@ export const runObjectCore = Effect.fnUntraced(function* (
   { said, inRequest, listed = false }: { readonly said: LastSaid } & Pick<RunReads, 'inRequest' | 'listed'>,
 ) {
   const kinds = listed ? [] : inRequest ? yield* Effect.promise(() => inRequest(driftNow(run))) : yield* driftNow(run);
-  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed };
+  const judgedItems =
+    listed || !inRequest
+      ? NOT_JUDGED
+      : yield* Effect.promise(() => inRequest(proposalsJudged(run, at.steps, raiseReads(run, at.views, at.steps).closeoutOf)));
+  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed, judgedItems };
   const steps = yield* Effect.forEach(at.names, (name) => stepStatusOf(name, stepAt), { concurrency: 'unbounded' });
   const metadata = runMetadataOf(run);
   const spec = specOf(run, at);

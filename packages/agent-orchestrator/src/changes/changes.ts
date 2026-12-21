@@ -8,6 +8,7 @@
  * Pure.
  */
 import { APPLY_AT, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_TITLE_MOST, proposalTitleRefusal } from 'objects';
+import { Option, Schema } from 'effect';
 import type { ApplyAt, ChangeAction, ProposedObject } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
@@ -50,46 +51,45 @@ export type ChangeEntry = ChangeItem | ProposalItem;
 
 /** The card item's schema, one of the two an item of `CHANGES_SCHEMA` may be. */
 const CARD_ITEM_SCHEMA = {
-    type: 'object',
-    properties: {
-      kind: { type: 'string', enum: ['Card'], description: 'What the change acts on. Always Card.' },
-      action: {
-        type: 'string',
-        enum: ['create', 'patch', 'delete'],
-        description: 'What the change does to the card: create files a new one, patch edits one, delete removes one.',
-      },
-      name: {
-        type: 'string',
-        description:
-          'To file a card: a lowercase word (letters, digits, dashes) naming it among the others, once each. To edit or remove one: the name of the card, as nemia get cards lists it.',
-      },
-      resourceVersion: {
-        type: ['string', 'null'],
-        description: 'To edit or remove a card: the resourceVersion you read it at. null to file a card.',
-      },
-      body: {
-        type: ['string', 'null'],
-        description:
-          "The card's whole body: what its run is asked to do. null to edit a card's labels and keep its body, or to remove one.",
-      },
-      labels: {
-        type: 'array',
-        items: { type: 'string' },
-        description: "The card's label edits: key=value sets a key, key- removes it. Empty for none.",
-      },
-      files: {
-        type: 'array',
-        items: { type: 'string' },
-        description:
-          "Files for the card to carry: the names of files the card this run was started from carries, as nemia get cards lists them, and no other file. Empty for none; on an edit, empty keeps the card's files and a name replaces them.",
-      },
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['Card'], description: 'What the change acts on. Always Card.' },
+    action: {
+      type: 'string',
+      enum: ['create', 'patch', 'delete'],
+      description: 'What the change does to the card: create files a new one, patch edits one, delete removes one.',
     },
-    required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files'],
-    additionalProperties: false,
+    name: {
+      type: 'string',
+      description:
+        'To file a card: a lowercase word (letters, digits, dashes) naming it among the others, once each. To edit or remove one: the name of the card, as nemia get cards lists it.',
+    },
+    resourceVersion: {
+      type: ['string', 'null'],
+      description: 'To edit or remove a card: the resourceVersion you read it at. null to file a card.',
+    },
+    body: {
+      type: ['string', 'null'],
+      description: "The card's whole body: what its run is asked to do. null to edit a card's labels and keep its body, or to remove one.",
+    },
+    labels: {
+      type: 'array',
+      items: { type: 'string' },
+      description: "The card's label edits: key=value sets a key, key- removes it. Empty for none.",
+    },
+    files: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        "Files for the card to carry: the names of files the card this run was started from carries, as nemia get cards lists them, and no other file. Empty for none; on an edit, empty keeps the card's files and a name replaces them.",
+    },
+  },
+  required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files'],
+  additionalProperties: false,
 };
 
-
-/** The definition item's schema: a proposal a yes at the gate files and approves, its objects' specs as JSON text since a strict schema types no open object. */
+/** The definition item's schema: a proposal a yes at the gate files and approves, its objects' specs as JSON text since a strict schema
+ * types no open object. */
 const PROPOSAL_ITEM_SCHEMA = {
   type: 'object',
   properties: {
@@ -107,7 +107,11 @@ const PROPOSAL_ITEM_SCHEMA = {
           kind: { type: 'string', enum: [...PROPOSABLE_KINDS], description: 'The kind of the object.' },
           name: { type: 'string', description: "The object's name." },
           resourceVersion: { type: ['string', 'null'], description: 'The resourceVersion you read it at; null to create one.' },
-          verb: { type: ['string', 'null'], enum: [...CHANGE_VERBS, null], description: 'create, update or delete; null reads create without a resourceVersion and update with one.' },
+          verb: {
+            type: ['string', 'null'],
+            enum: [...CHANGE_VERBS, null],
+            description: 'create, update or delete; null reads create without a resourceVersion and update with one.',
+          },
           spec: { type: ['string', 'null'], description: "The object's spec as JSON text, as nemia explain says it; null to delete." },
         },
         required: ['kind', 'name', 'resourceVersion', 'verb', 'spec'],
@@ -120,7 +124,8 @@ const PROPOSAL_ITEM_SCHEMA = {
   additionalProperties: false,
 };
 
-/** The shape a field of changes is, as its schema; strict, as every schema handed to a harness is. An item is a card's or a definition's. */
+/** The shape a field of changes is, as its schema; strict, as every schema handed to a harness is. An item is a card's or a
+ * definition's. */
 export const CHANGES_SCHEMA = {
   type: 'array',
   items: { anyOf: [CARD_ITEM_SCHEMA, PROPOSAL_ITEM_SCHEMA] },
@@ -179,41 +184,51 @@ const PROPOSAL_ITEM_KEYS = ['action', 'applyAt', 'body', 'kind', 'name', 'object
 /** The keys an object of a definition item has, sorted. */
 const PROPOSAL_OBJECT_KEYS = ['kind', 'name', 'resourceVersion', 'spec', 'verb'];
 
-/** One object of a definition item read as the object a proposal carries, or why it is not one. */
-function proposalObjectOf(value: unknown, at: string): ProposedObject | string {
-  const o = fieldsOf(value);
-  if (!o) return `${at} is not an object`;
-  // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
-  const keys = [...Object.keys(o)];
-  keys.sort();
-  if (keys.join() !== PROPOSAL_OBJECT_KEYS.join()) return `${at} has the keys ${keys.join(', ') || 'none'}, and an object has ${PROPOSAL_OBJECT_KEYS.join(', ')}`;
+/** Why the fields of an object of a definition item are not the types it has, or null. */
+function objectFieldsRefusal(o: Record<string, unknown>, at: string) {
   const { kind, name, resourceVersion, spec, verb } = o;
   if (typeof kind !== 'string' || !(PROPOSABLE_KINDS as readonly string[]).includes(kind))
     return `${at}'s \`kind\` is none of ${PROPOSABLE_KINDS.join(', ')}`;
   if (typeof name !== 'string' || !name.trim()) return `${at}'s \`name\` is not text`;
   if (resourceVersion !== null && typeof resourceVersion !== 'string') return `${at}'s \`resourceVersion\` is neither text nor null`;
-  if (verb !== null && !(CHANGE_VERBS as readonly unknown[]).includes(verb)) return `${at}'s \`verb\` is none of ${CHANGE_VERBS.join(', ')}, nor null`;
+  if (verb !== null && !(CHANGE_VERBS as readonly unknown[]).includes(verb))
+    return `${at}'s \`verb\` is none of ${CHANGE_VERBS.join(', ')}, nor null`;
   if (spec !== null && typeof spec !== 'string') return `${at}'s \`spec\` is neither JSON text nor null`;
-  let parsedSpec: unknown;
-  if (typeof spec === 'string') {
-    try {
-      parsedSpec = JSON.parse(spec);
-    } catch {
-      return `${at}'s \`spec\` is not JSON text: write the spec as one JSON object in a string`;
-    }
-    if (typeof parsedSpec !== 'object' || parsedSpec === null || Array.isArray(parsedSpec))
-      return `${at}'s \`spec\` is not a JSON object: write the spec as one JSON object in a string`;
-  }
+  return null;
+}
+
+/** A spec given as JSON text read as an object, or why it is not one. */
+function specRead(text: string, at: string) {
+  const read = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
+  if (Option.isNone(read)) return `${at}'s \`spec\` is not JSON text: write the spec as one JSON object in a string`;
+  const object = fieldsOf(read.value);
+  return object ?? `${at}'s \`spec\` is not a JSON object: write the spec as one JSON object in a string`;
+}
+
+/** One object of a definition item read as the object a proposal carries, or why it is not one. */
+function proposalObjectOf(value: unknown, at: string) {
+  const o = fieldsOf(value);
+  if (!o) return `${at} is not an object`;
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
+  const keys = [...Object.keys(o)];
+  keys.sort();
+  if (keys.join() !== PROPOSAL_OBJECT_KEYS.join())
+    return `${at} has the keys ${keys.join(', ') || 'none'}, and an object has ${PROPOSAL_OBJECT_KEYS.join(', ')}`;
+  const refused = objectFieldsRefusal(o, at);
+  if (refused !== null) return refused;
+  const { kind, name, resourceVersion, spec, verb } = o;
+  const parsedSpec = typeof spec === 'string' ? specRead(spec, at) : undefined;
+  if (typeof parsedSpec === 'string') return parsedSpec;
   return {
     kind: kind as ProposedObject['kind'],
-    metadata: { name, ...(resourceVersion === null ? {} : { resourceVersion }) },
-    ...(spec === null ? {} : { spec: parsedSpec }),
-    ...(verb === null ? {} : { verb: verb as ProposedObject['verb'] }),
-  } as ProposedObject;
+    metadata: { name: String(name), ...(typeof resourceVersion === 'string' ? { resourceVersion } : {}) },
+    ...(parsedSpec === undefined ? {} : { spec: parsedSpec }),
+    ...(typeof verb === 'string' ? { verb: verb as ProposedObject['verb'] } : {}),
+  } satisfies ProposedObject;
 }
 
 /** One definition item read, or why it is not one. */
-function proposalItemOf(c: Record<string, unknown>, at: string): ProposalItem | string {
+function proposalItemOf(c: Record<string, unknown>, at: string) {
   // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
   const keys = [...Object.keys(c)];
   keys.sort();
@@ -233,7 +248,15 @@ function proposalItemOf(c: Record<string, unknown>, at: string): ProposalItem | 
     if (typeof one === 'string') return one;
     objects.push(one);
   }
-  return { kind: 'Proposal', action: 'create', name, title, body: body === null ? null : String(body), applyAt, objects };
+  return {
+    kind: 'Proposal',
+    action: 'create',
+    name,
+    title,
+    body: body === null ? null : String(body),
+    applyAt,
+    objects,
+  } satisfies ProposalItem;
 }
 
 /**
@@ -294,7 +317,8 @@ export function changesOf(value: unknown, former?: ChangeAction) {
   return changes;
 }
 
-/** Why a definition item is no change a gate can file as a proposal, or null: a name that is no word, a title the machinery refuses, no objects. */
+/** Why a definition item is no change a gate can file as a proposal, or null: a name that is no word, a title the machinery refuses, no
+ * objects. */
 function proposalRefusal(item: ProposalItem, at: string) {
   if (!NAME.test(item.name)) return `${at}'s \`name\` is not a lowercase word (letters, digits, dashes) to file a proposal under`;
   const title = proposalTitleRefusal(item.title, PROPOSAL_TITLE_MOST);

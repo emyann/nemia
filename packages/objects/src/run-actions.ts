@@ -392,8 +392,17 @@ export const RunApprove = Schema.Struct({
       description: 'The caps the approval sets on the steps after it, each a step and its dollars.',
     }),
   ),
-  declined: Schema.optionalKey(ChangesNamed.annotate({ description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.' })),
-  accepted: Schema.optionalKey(ChangesNamed.annotate({ description: 'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.' })),
+  declined: Schema.optionalKey(
+    ChangesNamed.annotate({
+      description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.',
+    }),
+  ),
+  accepted: Schema.optionalKey(
+    ChangesNamed.annotate({
+      description:
+        'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
+    }),
+  ),
 }).annotate({ identifier: 'RunApprove' });
 export type RunApprove = typeof RunApprove.Type;
 
@@ -434,8 +443,17 @@ export const RunApproved = Schema.Struct({
         "Each cap it set: the step, its dollars, and whether that is above the step's own budget in the workflow (null where it has none).",
     }),
   ),
-  declined: Schema.optionalKey(ChangesNamed.annotate({ description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.' })),
-  accepted: Schema.optionalKey(ChangesNamed.annotate({ description: 'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.' })),
+  declined: Schema.optionalKey(
+    ChangesNamed.annotate({
+      description: 'The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.',
+    }),
+  ),
+  accepted: Schema.optionalKey(
+    ChangesNamed.annotate({
+      description:
+        'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
+    }),
+  ),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({
       description: "When and by whom the approval, or a loop's acceptance, was taken back (--off); absent for one given.",

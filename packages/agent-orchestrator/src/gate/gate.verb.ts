@@ -6,6 +6,7 @@
 import { Effect } from 'effect';
 import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
+import type { StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
@@ -101,6 +102,27 @@ const answersRefusal = (
   }
 };
 
+type ChangeAnswer = { readonly node: string; readonly name: string };
+
+/** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
+const answersJudged = Effect.fnUntraced(function* (
+  run: Run,
+  steps: readonly StepSpec[],
+  stepName: string,
+  reader: Parameters<typeof gateChanges>[3],
+  answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] },
+  byPerson: boolean,
+) {
+  const gated = steps.find((s) => s.name === stepName);
+  const judged = yield* proposalsJudged(run, steps, reader);
+  const listed = gated ? (gateChanges(run, gated, steps, reader, judged) ?? []) : [];
+  return answersRefused(
+    listed.map((c) => ({ node: c.node, name: c.name, widens: widensOf(c) })),
+    answers,
+    byPerson,
+  );
+});
+
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
@@ -117,11 +139,11 @@ const answersRefusal = (
  * "budgets"`), with each amount the person gave (`given`, `nemia approve --budget <step>=<amount>`) over them (`approvedCaps`). A given
  * amount that names no step after the gate, is given twice, or is no amount is refused `Invalid`, exit 2, before anything is written.
  *
- * The approval carries the changes it declines and accepts (`declined`, `accepted`, each an applying node and an item's name, `nemia approve
- * --decline`, `--accept`): each must name an item listed behind the gate (`gateChanges`, a definition item judged by the machinery first,
- * `proposalsJudged`), and a change that widens access must be answered, and accepted only by a person, else it is refused before anything is
- * written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one an agent accepts. Every item
- * not named and widening nothing stands as a yes, and declining all of them still approves the step.
+ * The approval carries the changes it declines and accepts (`declined`, `accepted`, each an applying node and an item's name,
+ * `nemia approve --decline`, `--accept`): each must name an item listed behind the gate (`gateChanges`, a definition item judged by the
+ * machinery first, `proposalsJudged`), and a change that widens access must be answered, and accepted only by a person, else it is
+ * refused before anything is written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one
+ * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
  *
  * Who approves (`actor`, the caller where it is known) is kept on the approval; an approval given in-process keeps none.
  *
@@ -134,10 +156,7 @@ export const approveRun = Effect.fn('approve')(function* (
   message?: string,
   given: readonly StepBudget[] = [],
   actor?: Actor,
-  answers: { readonly accepted: readonly { node: string; name: string }[]; readonly declined: readonly { node: string; name: string }[] } = {
-    accepted: [],
-    declined: [],
-  },
+  answers: { readonly accepted: readonly ChangeAnswer[]; readonly declined: readonly ChangeAnswer[] } = { accepted: [], declined: [] },
 ) {
   const { accepted, declined } = answers;
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
@@ -181,15 +200,7 @@ export const approveRun = Effect.fn('approve')(function* (
       }),
     );
   }
-  const gated = steps.find((s) => s.name === stepName);
-  const reader = closeoutReader(views, run, steps);
-  const judged = yield* proposalsJudged(run, steps, reader);
-  const listed = gated ? (gateChanges(run, gated, steps, reader, judged) ?? []) : [];
-  const refusedAnswers = answersRefused(
-    listed.map((c) => ({ node: c.node, name: c.name, widens: widensOf(c) })),
-    { accepted, declined },
-    actor?.kind !== 'agent',
-  );
+  const refusedAnswers = yield* answersJudged(run, steps, stepName, closeoutReader(views, run, steps), answers, actor?.kind !== 'agent');
   if (refusedAnswers !== null) return yield* Effect.fail(answersRefusal(id, stepName, refusedAnswers));
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
   const wait = gateWait(run, stepName, tryOf(run, stepName));

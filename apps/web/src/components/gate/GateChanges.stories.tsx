@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import { Body } from '@/components/ui/ds';
-import { declinedOf, GateChangeRows, type Unchecked } from './GateChanges';
+import { acceptedOf, declinedOf, GateChangeRows, unansweredOf, type Unchecked } from './GateChanges';
 
 /** The changes the card node behind the gate would carry out, `declined` marking those an approval declined. */
 const changesOf = (declined: readonly string[] = []) =>
@@ -18,7 +18,51 @@ const changesOf = (declined: readonly string[] = []) =>
     name: name,
     title: title,
     declined: declined.includes(name),
+    accepted: false,
+    widenedBy: null,
+    message: null,
+    objects: [] as { kind: string; name: string; verb: string }[],
   }));
+
+/** A definition item that widens access, beside the cards: it starts unanswered. */
+const widening = (accepted: boolean, declined: boolean) => ({
+  node: 'apply-changes',
+  kind: 'Proposal' as const,
+  action: 'create' as const,
+  name: 'let-the-agent-diff',
+  title: 'Let the implementer run git diff',
+  declined,
+  accepted,
+  widenedBy: ['allow Bash(git diff *)'],
+  message: null,
+  objects: [{ kind: 'Agent', name: 'implementer', verb: 'update' }],
+});
+
+/** The rows with a widening item, over what the person answered, and what an approval would send of it. */
+function Widening({ width }: { width: number }) {
+  const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
+  const [accepted, setAccepted] = useState<Unchecked>(new Set());
+  const changes = [widening(false, false)];
+  return (
+    <div style={{ width, maxWidth: '100%' }}>
+      <GateChangeRows
+        step="review"
+        changes={changes}
+        unchecked={unchecked}
+        onUnchecked={setUnchecked}
+        accepted={accepted}
+        onAccepted={setAccepted}
+      />
+      <Body size="small" component="p" data-sent className="font-mono">
+        {JSON.stringify({
+          accepted: acceptedOf(changes, accepted),
+          declined: declinedOf(changes, unchecked),
+          left: unansweredOf(changes, unchecked, accepted),
+        })}
+      </Body>
+    </div>
+  );
+}
 
 /** The rows over what the person unchecked, and what an approval would send of it. */
 function Chosen({ approved, width }: { approved: boolean; width: number }) {
@@ -97,3 +141,29 @@ export const Approved: Story = {
 
 /** Approved in a 360 px column. */
 export const ApprovedNarrow: Story = { ...Approved, args: { approved: true, width: 360 } };
+
+/** A definition item that widens access starts unanswered: Yes and No both open, one left; Yes accepts it, and No declines it. */
+export const WideningUnanswered: StoryObj<typeof Widening> = {
+  render: (args) => <Widening {...args} />,
+  args: { width: 640 },
+  play: async ({ canvasElement }) => {
+    const root = within(canvasElement);
+    await expect(sent(canvasElement)).toBe('{"accepted":[],"declined":[],"left":["apply-changes/let-the-agent-diff"]}');
+    await userEvent.click(root.getByRole('checkbox', { name: 'Yes' }));
+    await expect(sent(canvasElement)).toBe('{"accepted":[{"node":"apply-changes","name":"let-the-agent-diff"}],"declined":[],"left":[]}');
+    await userEvent.click(root.getByRole('checkbox', { name: 'No' }));
+    await expect(root.getByRole('checkbox', { name: 'Yes' })).not.toBeChecked();
+    await expect(sent(canvasElement)).toBe('{"accepted":[],"declined":[{"node":"apply-changes","name":"let-the-agent-diff"}],"left":[]}');
+    atRest();
+  },
+};
+
+/** The same in a 360 px column: the answer wraps under the title, and nothing scrolls sideways. */
+export const WideningNarrow: StoryObj<typeof Widening> = {
+  ...WideningUnanswered,
+  args: { width: 360 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    atRest();
+  },
+};

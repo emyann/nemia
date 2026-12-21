@@ -348,7 +348,9 @@ export const RunStepStatus = Schema.Struct({
               }),
               message: NullString.annotate({ description: "The machinery's words where it refused the item; null otherwise." }),
             }),
-          ).annotate({ description: 'What the card node did to each definition item of its list, in the list order; absent where it has none.' }),
+          ).annotate({
+            description: 'What the card node did to each definition item of its list, in the list order; absent where it has none.',
+          }),
         ),
         at: Schema.String.annotate({ description: 'When the card node finished its list, ISO.' }),
       }),

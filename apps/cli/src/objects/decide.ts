@@ -113,12 +113,25 @@ const questionLines = (d: Decidable) =>
 
 /**
  * What each step waiting at its gate will carry out once approved: each change by its action, node and name and its title, and the line
- * that declines one (`nemia approve <runId> <step> --decline <node>/<name>`). None for a decision with none listed.
+ * that declines one (`nemia approve <runId> <step> --decline <node>/<name>`); of a definition item the objects it changes and, where it
+ * widens access, the lines and the --accept it needs. None for a decision with none listed.
  */
 const changeLines = (d: Decidable, runId: string) =>
   (d.changes ?? []).flatMap(({ step, changes }) => [
     `${step} will carry out, unless you decline (nemia approve ${runId} ${step} --decline <node>/<name>):`,
-    ...changes.map((c) => `  ${c.action}  ${c.node}/${c.name}  ${c.title}${c.declined ? '  (declined)' : ''}`),
+    ...changes.flatMap((c) => [
+      `  ${c.action}  ${c.node}/${c.name}  ${c.title}${c.declined ? '  (declined)' : ''}${c.accepted ? '  (accepted)' : ''}`,
+      ...c.objects.map((o) => `      ${o.verb} ${o.kind} ${o.name}`),
+      ...(c.widenedBy !== null && c.widenedBy.length > 0
+        ? [
+            ...c.widenedBy.map((line) => `      widens access: ${line}`),
+            ...(c.accepted || c.declined
+              ? []
+              : [`      unanswered: say yes or no, nemia approve ${runId} ${step} --accept ${c.node}/${c.name} (or --decline)`]),
+          ]
+        : []),
+      ...(c.message === null ? [] : [`      cannot apply as it stands: ${c.message}`]),
+    ]),
   ]);
 
 /** A command as offered: its number, its label, the line, and the sentence it ends with. */

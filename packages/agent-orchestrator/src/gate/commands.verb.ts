@@ -69,7 +69,11 @@ function givenBudgets(input: ApproveInput) {
  */
 function givenChanges(input: ApproveInput) {
   const { runId, step } = input;
-  const read = (flag: 'accept' | 'decline', typed: readonly string[] | undefined, sent: readonly { node: string; name: string }[] | undefined) => {
+  const read = (
+    flag: 'accept' | 'decline',
+    typed: readonly string[] | undefined,
+    sent: readonly { node: string; name: string }[] | undefined,
+  ) => {
     const named: { node: string; name: string }[] = [];
     for (const one of typed ?? []) {
       const at = one.indexOf('/');

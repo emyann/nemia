@@ -156,7 +156,8 @@ export type PrunedFiles = { at: string; bytes: number };
  * `budgets`: the caps it sets for the steps after the gate, by step, in dollars — the budgets the gated step proposed, with the amounts the
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
- * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where none. `actor`: who
+ * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
+ * none. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {

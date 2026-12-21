@@ -50,7 +50,14 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
   const seen = new Map<string, { widenedBy: string[]; message: string | null }>();
   for (const { node, producer, item } of items) {
     const made = yield* Effect.result(
-      proposalMade(producerCaller(run, steps, producer), run.factory ?? DEFAULT_NAMESPACE, proposalBodyOf(item), { home }, false, gateProposalName(run.id, node, item.name)),
+      proposalMade(
+        producerCaller(run, steps, producer),
+        run.factory ?? DEFAULT_NAMESPACE,
+        proposalBodyOf(item),
+        { home },
+        false,
+        gateProposalName(run.id, node, item.name),
+      ),
     );
     seen.set(
       `${node}/${item.name}`,

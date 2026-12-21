@@ -115,6 +115,7 @@ export const approveStep = (
     answers?: readonly QuestionAnswer[];
     budgets?: readonly { step: string; usd: number }[];
     declined?: readonly { node: string; name: string }[];
+    accepted?: readonly { node: string; name: string }[];
   },
 ) =>
   runs

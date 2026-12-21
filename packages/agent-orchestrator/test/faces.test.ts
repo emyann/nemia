@@ -100,7 +100,11 @@ const thrown = (fn: () => unknown, what: string) => {
   return assert.fail(`${what} returned`) satisfies unknown;
 };
 /** `program` answered `'answered'`, or the message of its failure tagged `tag`. */
-const recovered = <A>(e: Engine, program: EffectOf<A, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, tag: Refusal['_tag']) =>
+const recovered = <A>(
+  e: Engine,
+  program: EffectOf<A, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>,
+  tag: Refusal['_tag'],
+) =>
   over(
     e,
     program.pipe(
@@ -405,11 +409,12 @@ describe("each verb's program, given its services, answers what its plain face a
     const run = await started(looped());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-implement`, 'working');
-    const refusals: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, Promise<unknown>]> = [
-      ['nemia retry', retryRun(run.id, 'implement', { mode: 'fresh' }), runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }))],
-      ['nemia retry --round', roundRun(run.id), runWith(b.e, roundRun(run.id))],
-      ['nemia approve', approveRun(run.id, 'implement', 'ok'), runWith(b.e, approveRun(run.id, 'implement', 'ok'))],
-    ];
+    const refusals: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, Promise<unknown>]> =
+      [
+        ['nemia retry', retryRun(run.id, 'implement', { mode: 'fresh' }), runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }))],
+        ['nemia retry --round', roundRun(run.id), runWith(b.e, roundRun(run.id))],
+        ['nemia approve', approveRun(run.id, 'implement', 'ok'), runWith(b.e, approveRun(run.id, 'implement', 'ok'))],
+      ];
     for (const [what, program, face] of refusals) {
       const err = await rejection(face, what);
       assert.ok(err instanceof Conflict, `${what}: a Conflict, not ${String(err)}`);
@@ -447,7 +452,9 @@ describe("each verb's program, given its services, answers what its plain face a
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const boom = new Error('journal');
     const broken = { ...b.e, view: () => Effect.die(boom) };
-    const verbs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, () => Promise<unknown>]> = [
+    const verbs: Array<
+      [string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>, () => Promise<unknown>]
+    > = [
       ['nemia retry --round', roundRun(run.id), () => runWith(broken, roundRun(run.id))],
       ['nemia approve of a loop', acceptRun(run.id, undefined, ENOUGH), () => runWith(broken, acceptRun(run.id, undefined, ENOUGH))],
       [

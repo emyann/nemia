@@ -105,7 +105,11 @@ describe('the review a start loads', () => {
   test('is one gated step of Themis, on the repository where there is one and in a folder of its own where there is none, and a card node applying its changes', () => {
     assert.deepEqual([stepWith(true)?.agent?.name, stepWith(true)?.place, stepWith(true)?.gate], ['themis', 'git', true]);
     assert.equal(stepWith(false)?.place, 'folder');
-    const steps = loadWorkflows(SHIPPED, { home: scratch('instructions-review-home-') }, { factory: 'acme', workflow: 'instructions-review', agents: {}, repository: true });
+    const steps = loadWorkflows(
+      SHIPPED,
+      { home: scratch('instructions-review-home-') },
+      { factory: 'acme', workflow: 'instructions-review', agents: {}, repository: true },
+    );
     const applying = steps.find((s) => s.name === 'apply-changes');
     assert.deepEqual([applying?.kind, applying?.forEach], ['card', 'review.changes']);
   });

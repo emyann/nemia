@@ -78,7 +78,8 @@ const DISCOVERY_RULES = [
   { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
 ] as const satisfies readonly RoleRule[];
 
-/** The name of the built-in RoleBinding that lets the instructions reviewer (the Agent `themis`) read a factory (`system:instructions-review`). */
+/** The name of the built-in RoleBinding that lets the instructions reviewer (the Agent `themis`) read a factory
+ * (`system:instructions-review`). */
 const INSTRUCTIONS_REVIEW_NAME = 'system:instructions-review';
 
 /** The built-in roles served beside `view`, `edit` and `admin`: their names, held for Nemia. */
@@ -89,10 +90,7 @@ export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME];
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  [
-    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
-    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
-  ].map(
+  [...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })), { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] }].map(
     ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,

@@ -309,6 +309,43 @@ test('the questions a step waiting on you asks are said after the collisions and
   assert.ok(from < lines.findIndex((line) => line.startsWith('  1. approve:')), lines.join('\n'));
 });
 
+const BARE = { accepted: false, widenedBy: null, message: null, objects: [] };
+
+test('a definition item that widens access says what it widens and how to answer it', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
+  const lines = decisionLines('r-1', {
+    ...d,
+    changes: [
+      {
+        step: 'review',
+        changes: [
+          {
+            node: 'apply-changes',
+            kind: 'Proposal',
+            action: 'create',
+            name: 'fence',
+            title: 'Let the agent run git diff',
+            declined: false,
+            accepted: false,
+            widenedBy: ['allow Bash(git diff *)'],
+            message: null,
+            objects: [{ kind: 'Agent', name: 'implementer', verb: 'update' }],
+          },
+        ],
+      },
+    ],
+  });
+  const from = lines.findIndex((line) => line.includes('apply-changes/fence'));
+  assert.deepEqual(
+    lines
+      .slice(from + 1, from + 4)
+      .map((l) => l.trim())
+      .slice(0, 2),
+    ['update Agent implementer', 'widens access: allow Bash(git diff *)'],
+  );
+  assert.ok(lines[from + 3]?.includes('--accept apply-changes/fence'), lines.join('\n'));
+});
+
 test('the changes behind the gate of a step waiting on you are said before the commands, with the line that declines one', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
   const lines = decisionLines('r-1', {
@@ -317,8 +354,8 @@ test('the changes behind the gate of a step waiting on you are said before the c
       {
         step: 'next',
         changes: [
-          { node: 'file-cards', kind: 'Card', action: 'create', name: 'tidy', title: 'Tidy the inbox', declined: false },
-          { node: 'file-cards', kind: 'Card', action: 'patch', name: 'move', title: 'Move the reads', declined: true },
+          { ...BARE, node: 'file-cards', kind: 'Card', action: 'create', name: 'tidy', title: 'Tidy the inbox', declined: false },
+          { ...BARE, node: 'file-cards', kind: 'Card', action: 'patch', name: 'move', title: 'Move the reads', declined: true },
         ],
       },
     ],

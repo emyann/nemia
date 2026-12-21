@@ -35,7 +35,8 @@ const gateProposalStepSpec = spec<(choice: ChangeChoice, phase: ProposalPhase | 
       condition: ({ input: [choice, phase], output }) => !(choice === 'apply' && phase === null) || output.kind === 'file',
     },
     aYesIsTheProposalsOneApproval: {
-      description: 'The gate approves a proposal exactly when the person said yes and it waits: the approval the machine takes only from waiting',
+      description:
+        'The gate approves a proposal exactly when the person said yes and it waits: the approval the machine takes only from waiting',
       condition: ({ input: [choice, phase], output }) => moves(output, 'approve') === (choice === 'apply' && phase === 'waiting'),
     },
     aNoFilesNothing: {

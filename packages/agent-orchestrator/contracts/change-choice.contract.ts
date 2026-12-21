@@ -13,7 +13,8 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What the applying node does with one item: applies it (a yes), records it declined (a no), or leaves it (a widening item no one answered). */
+/** What the applying node does with one item: applies it (a yes), records it declined (a no), or leaves it (a widening item no one
+ * answered). */
 export type ChangeChoice = 'apply' | 'decline' | 'unanswered';
 
 /** One item a person answered at a gate: the applying node that reads its list, and the item's name in that list. */
@@ -81,8 +82,7 @@ const changesChosenSpec = spec<(items: readonly ChosenItem[], answers: NodeAnswe
       description: 'An item that widens access, neither accepted nor declined, is left unanswered: never applied on a bare yes',
       condition: ({ input: [items, answers], output }) =>
         items.every(
-          (it, i) =>
-            !it.widens || answers.declined.includes(it.name) || answers.accepted.includes(it.name) || output[i] === 'unanswered',
+          (it, i) => !it.widens || answers.declined.includes(it.name) || answers.accepted.includes(it.name) || output[i] === 'unanswered',
         ),
     },
     anItemOtherwiseIsApplied: {
@@ -90,10 +90,7 @@ const changesChosenSpec = spec<(items: readonly ChosenItem[], answers: NodeAnswe
         'An item not declined is applied where it widens nothing or the person accepted it, so declining none of a list that widens nothing applies all',
       condition: ({ input: [items, answers], output }) =>
         items.every(
-          (it, i) =>
-            answers.declined.includes(it.name) ||
-            (it.widens && !answers.accepted.includes(it.name)) ||
-            output[i] === 'apply',
+          (it, i) => answers.declined.includes(it.name) || (it.widens && !answers.accepted.includes(it.name)) || output[i] === 'apply',
         ),
     },
   },
@@ -101,9 +98,7 @@ const changesChosenSpec = spec<(items: readonly ChosenItem[], answers: NodeAnswe
 /** Whether the applying node applies, declines or leaves each item of its list, by the answers its gate gave for it. */
 export type ChangesChosen = Implementation<typeof changesChosenSpec>;
 
-const answersRefusedSpec = spec<
-  (items: readonly ListedItem[], answers: GateAnswers, byPerson: boolean) => AnswerRefusal | null
->({
+const answersRefusedSpec = spec<(items: readonly ListedItem[], answers: GateAnswers, byPerson: boolean) => AnswerRefusal | null>({
   ensures: {
     takenExactlyWhenEveryRuleHolds: {
       description:
@@ -125,7 +120,8 @@ const answersRefusedSpec = spec<
         output === null || output.reason !== 'Twice' || (among(output, answers.accepted) && among(output, answers.declined)),
     },
     anUnansweredRefusalNamesAWideningItemLeft: {
-      description: 'A refusal for an unanswered item names a listed item that widens access and that the approval neither accepts nor declines',
+      description:
+        'A refusal for an unanswered item names a listed item that widens access and that the approval neither accepts nor declines',
       condition: ({ input: [items, answers], output }) =>
         output === null ||
         output.reason !== 'Unanswered' ||

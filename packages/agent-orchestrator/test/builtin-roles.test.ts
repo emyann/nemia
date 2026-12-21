@@ -6,7 +6,14 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES, RULE_VOCABULARY } from 'objects';
-import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, SYSTEM_ROLE_NAMES, builtinClusterRoles, builtinGrants, builtinRoleBindings } from '../src/role/builtin.ts';
+import {
+  BUILTIN_ROLE_NAMES,
+  DISCOVERY_NAME,
+  SYSTEM_ROLE_NAMES,
+  builtinClusterRoles,
+  builtinGrants,
+  builtinRoleBindings,
+} from '../src/role/builtin.ts';
 
 const pairsOf = (rules: readonly { readonly resources: readonly string[]; readonly verbs: readonly string[] }[]) =>
   rules.flatMap((rule) => rule.resources.flatMap((resource) => rule.verbs.map((verb) => `${resource} ${verb}`))).sort();

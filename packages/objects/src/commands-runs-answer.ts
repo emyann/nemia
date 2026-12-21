@@ -199,7 +199,11 @@ export const RETRY_WORDS = {
 export const approveRefusal = (args: Args): string | null => {
   const message = textOf(args, 'message');
   if (args.off === true)
-    return message !== undefined || args.answer !== undefined || args.budget !== undefined || args.decline !== undefined || args.accept !== undefined
+    return message !== undefined ||
+      args.answer !== undefined ||
+      args.budget !== undefined ||
+      args.decline !== undefined ||
+      args.accept !== undefined
       ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept or --decline: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
       : null;
   return message !== undefined && !message.trim()

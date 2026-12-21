@@ -7,7 +7,7 @@
  * thrown: a changed object is `stale`, a refused proposal `refused`, an approval the roles do not grant leaves it `waiting` for the person.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, OWNER_USER, type Actor, type ProposalAct, type ProposalPhase } from 'objects';
+import { DEFAULT_NAMESPACE, OWNER_USER, type Actor, type Proposal, type ProposalAct, type ProposalPhase } from 'objects';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { gateProposalMove, proposalBodyOf, type ProposalItem } from '../changes/index.ts';
@@ -20,20 +20,31 @@ import { OWNER, type ProposalCaller } from '../caller/index.ts';
 import { AlreadyExists, Conflict, Forbidden, NotFound } from '../refusal/refusal.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
-/** What the pass did with one definition item: its proposal's name where one is filed, the act, and the machinery's words where it refused. */
+/** What the pass did with one definition item: its proposal's name where one is filed, the act, and the machinery's words where it
+ * refused. */
 export type ProposalDone = { item: string; proposal: string | null; act: ProposalAct; message?: string };
 
 /** The caller an approval's actor is: a user by its name, an agent by its name in the run's factory, the owner where none is recorded. */
-const approverCaller = (run: Run, actor: Actor | undefined): ProposalCaller =>
+const approverCaller = (run: Run, actor: Actor | undefined) =>
   actor === undefined
     ? OWNER
     : actor.kind === 'user'
-      ? { kind: 'user', name: actor.user ?? OWNER_USER, token: actor.token ?? null }
-      : { kind: 'agent', agent: actor.agent ?? '', factory: run.factory ?? null };
+      ? ({ kind: 'user', name: actor.user ?? OWNER_USER, token: actor.token ?? null } satisfies ProposalCaller)
+      : ({ kind: 'agent', agent: actor.agent ?? '', factory: run.factory ?? null } satisfies ProposalCaller);
+
+const PHASE_ACTS = {
+  declined: 'declined',
+  stale: 'stale',
+  dropped: 'refused',
+  failed: 'refused',
+  waiting: 'waiting',
+} as const satisfies Partial<Record<ProposalPhase, ProposalAct>>;
 
 /** The act a proposal the machine holds in `phase` stands as in the node's record. */
-const actOfPhase = (phase: ProposalPhase): ProposalAct =>
-  phase === 'declined' ? 'declined' : phase === 'stale' ? 'stale' : phase === 'dropped' || phase === 'failed' ? 'refused' : phase === 'waiting' ? 'waiting' : 'approved';
+const actOfPhase = (phase: ProposalPhase) => (phase in PHASE_ACTS ? PHASE_ACTS[phase as keyof typeof PHASE_ACTS] : 'approved');
+
+const doneOf = (item: ProposalItem, proposal: string | null, act: ProposalAct, message?: string) =>
+  ({ item: item.name, proposal, act, ...(message === undefined ? {} : { message }) }) satisfies ProposalDone;
 
 /**
  * Whether the definition item widens access as it stands now: its proposal's own judgement where one is filed, else the dry judgement
@@ -44,14 +55,68 @@ const actOfPhase = (phase: ProposalPhase): ProposalAct =>
  * @param producer The step that signed the list off.
  * @param item The definition item.
  */
-export const itemWidens = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], node: StepSpec, producer: string, item: ProposalItem) {
+export const itemWidens = Effect.fnUntraced(function* (
+  run: Run,
+  steps: readonly StepSpec[],
+  node: StepSpec,
+  producer: string,
+  item: ProposalItem,
+) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
-  const filed = yield* Effect.orElseSucceed((yield* ProposalDoor).proposals.read(factory, gateProposalName(run.id, node.name, item.name)), () => undefined);
+  const filed = yield* Effect.orElseSucceed(
+    (yield* ProposalDoor).proposals.read(factory, gateProposalName(run.id, node.name, item.name)),
+    () => undefined,
+  );
   if (filed !== undefined) return filed.status.widens === true;
   const made = yield* Effect.result(
-    proposalMade(producerCaller(run, steps, producer), factory, proposalBodyOf(item), { home: yield* StoreRoot }, false, gateProposalName(run.id, node.name, item.name)),
+    proposalMade(
+      producerCaller(run, steps, producer),
+      factory,
+      proposalBodyOf(item),
+      { home: yield* StoreRoot },
+      false,
+      gateProposalName(run.id, node.name, item.name),
+    ),
   );
   return made._tag === 'Success' && made.success.status.widens === true;
+});
+
+/** Files the item's proposal as the producing step's agent: the proposal, or what the pass records instead. */
+const filed = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], producer: string, item: ProposalItem, name: string) {
+  const factory = run.factory ?? DEFAULT_NAMESPACE;
+  const door = (yield* ProposalDoor).proposals;
+  const made = yield* Effect.result(
+    proposalMade(producerCaller(run, steps, producer), factory, proposalBodyOf(item), { home: yield* StoreRoot }, false, name),
+  );
+  if (made._tag === 'Failure') {
+    const f = made.failure;
+    const stale = f instanceof Conflict || f instanceof AlreadyExists || f instanceof NotFound;
+    return { done: doneOf(item, null, stale ? 'stale' : 'refused', f.message) };
+  }
+  const created = yield* Effect.result(door.create(made.success));
+  if (created._tag === 'Failure' && !(created.failure instanceof AlreadyExists))
+    return { done: doneOf(item, null, 'refused', created.failure.message) };
+  const current = created._tag === 'Success' ? created.success : yield* door.read(factory, name);
+  if (current === undefined)
+    return { done: doneOf(item, null, 'refused', `${name} could not be read after it was filed: the next pass tries again.`) };
+  return { current };
+});
+
+/** Declines the filed, waiting proposal of an item the person declined. */
+const declinedNow = Effect.fnUntraced(function* (factory: string, item: ProposalItem, name: string) {
+  const declined = yield* Effect.result(declineProgram(OWNER, factory, name));
+  return declined._tag === 'Success' ? doneOf(item, name, 'declined') : doneOf(item, name, 'refused', declined.failure.message);
+});
+
+/** Approves the filed proposal as the gate approval's actor and applies it, or declines it, as the move says. */
+const moved = Effect.fnUntraced(function* (run: Run, item: ProposalItem, current: Proposal, approver: Actor | undefined) {
+  const place = { home: yield* StoreRoot };
+  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver), current, true, place));
+  if (judged._tag === 'Failure')
+    return doneOf(item, current.metadata.name, judged.failure instanceof Forbidden ? 'waiting' : 'refused', judged.failure.message);
+  const approved = yield* Effect.result(approvedApplied(current, judged.success, place));
+  if (approved._tag === 'Failure') return doneOf(item, current.metadata.name, 'refused', approved.failure.message);
+  return doneOf(item, current.metadata.name, actOfPhase(approved.success.status.phase));
 });
 
 /**
@@ -74,51 +139,21 @@ export const proposalAct = Effect.fnUntraced(function* (
   approver: Actor | undefined,
 ) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
-  const home = yield* StoreRoot;
-  const place = { home };
   const name = gateProposalName(run.id, node.name, item.name);
   const door = (yield* ProposalDoor).proposals;
-  const done = (proposal: string | null, act: ProposalAct, message?: string): ProposalDone => ({
-    item: item.name,
-    proposal,
-    act,
-    ...(message === undefined ? {} : { message }),
-  });
   let current = yield* door.read(factory, name);
   const move = gateProposalMove(choice, current?.status.phase ?? null);
-  switch (move.kind) {
-    case 'left':
-      return done(current === undefined ? null : name, 'unanswered');
-    case 'declined':
-      return done(null, 'declined');
-    case 'settled':
-      return done(name, actOfPhase(move.phase));
-    case 'file':
-    case 'move':
-      break;
-  }
+  if (move.kind === 'left') return doneOf(item, current === undefined ? null : name, 'unanswered');
+  if (move.kind === 'declined') return doneOf(item, null, 'declined');
+  if (move.kind === 'settled') return doneOf(item, name, actOfPhase(move.phase));
   if (move.kind === 'file') {
-    const made = yield* Effect.result(proposalMade(producerCaller(run, steps, producer), factory, proposalBodyOf(item), place, false, name));
-    if (made._tag === 'Failure') {
-      const f = made.failure;
-      return done(null, f instanceof Conflict || f instanceof AlreadyExists || f instanceof NotFound ? 'stale' : 'refused', f.message);
-    }
-    const created = yield* Effect.result(door.create(made.success));
-    if (created._tag === 'Failure' && !(created.failure instanceof AlreadyExists)) return done(null, 'refused', created.failure.message);
-    current = created._tag === 'Success' ? created.success : yield* door.read(factory, name);
-    if (current === undefined) return done(null, 'refused', `${name} could not be read after it was filed: the next pass tries again.`);
+    const made = yield* filed(run, steps, producer, item, name);
+    if (made.done !== undefined) return made.done;
+    current = made.current;
   }
-  if (current === undefined) return done(null, 'refused');
+  if (current === undefined) return doneOf(item, null, 'refused');
   const next = gateProposalMove(choice, current.status.phase);
-  if (next.kind === 'move' && next.event === 'decline') {
-    const declined = yield* Effect.result(declineProgram(OWNER, factory, name));
-    return declined._tag === 'Success' ? done(name, 'declined') : done(name, 'refused', declined.failure.message);
-  }
-  if (next.kind !== 'move') return done(name, next.kind === 'settled' ? actOfPhase(next.phase) : 'unanswered');
-  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver), current, true, place));
-  if (judged._tag === 'Failure')
-    return done(name, judged.failure instanceof Forbidden ? 'waiting' : 'refused', judged.failure.message);
-  const approved = yield* Effect.result(approvedApplied(current, judged.success, place));
-  if (approved._tag === 'Failure') return done(name, 'refused', approved.failure.message);
-  return done(name, actOfPhase(approved.success.status.phase));
+  if (next.kind === 'move' && next.event === 'decline') return yield* declinedNow(factory, item, name);
+  if (next.kind === 'move') return yield* moved(run, item, current, approver);
+  return doneOf(item, name, next.kind === 'settled' ? actOfPhase(next.phase) : 'unanswered');
 });

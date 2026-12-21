@@ -39,7 +39,11 @@ const SCHEMA = JSON.stringify({
 /** The factory `name`, its tree rendered by hand: an agent `implementer` beside no workflow. */
 const factory = (name: string) => {
   const repo = scratch(`wf-gate-proposal-repo-${name}-`);
-  plantFactory(ROOT, name, JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }));
+  plantFactory(
+    ROOT,
+    name,
+    JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
+  );
   const tree = path.join(ROOT, 'factories', name, 'tree');
   fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {} }));
@@ -55,15 +59,22 @@ const aRepo = () => {
   const dir = path.join(repo, 'workflows', 'act');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\ngate: true\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n');
+  fs.writeFileSync(
+    path.join(dir, 'plan.md'),
+    '---\nkind: step\nplace: git\ngate: true\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n',
+  );
   fs.writeFileSync(path.join(dir, 'plan.schema.json'), SCHEMA);
   fs.writeFileSync(path.join(dir, 'act.md'), '---\nkind: card\nplace: git\nforEach: plan.changes\n---\nact on them\n');
   return repo;
 };
 
 const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-const approve = (id: string, accepted: { node: string; name: string }[] = [], declined: { node: string; name: string }[] = [], actor?: never) =>
-  stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], actor, { accepted, declined }));
+const approve = (
+  id: string,
+  accepted: { node: string; name: string }[] = [],
+  declined: { node: string; name: string }[] = [],
+  actor?: never,
+) => stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], actor, { accepted, declined }));
 const proposalOf = (factoryName: string, name: string) =>
   stage.runWith(
     stage.board().e,
@@ -115,7 +126,9 @@ describe('a yes at a gate applies a definition change through the proposal machi
   });
   s.test('a no files nothing and is recorded declined', async () => {
     const file = factory('declined');
-    const id = await planned('declined', [await agentItem('declined', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+    const id = await planned('declined', [
+      await agentItem('declined', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' })),
+    ]);
     await approve(id, [], [{ node: 'act', name: 'wording' }]);
     await pass(id);
     assert.equal(await proposalOf('declined', `${id}-act-wording`), undefined);
@@ -159,7 +172,14 @@ describe('an item that widens access starts unanswered', () => {
     await assert.rejects(
       stage.runWith(
         stage.board().e,
-        approveRun(id, 'plan', undefined, [], { kind: 'agent', agent: 'reviewer' }, { accepted: [{ node: 'act', name: 'wider' }], declined: [] }),
+        approveRun(
+          id,
+          'plan',
+          undefined,
+          [],
+          { kind: 'agent', agent: 'reviewer' },
+          { accepted: [{ node: 'act', name: 'wider' }], declined: [] },
+        ),
       ),
       (err: Error & { _tag?: string }) => {
         assert.equal(err._tag, 'Forbidden');

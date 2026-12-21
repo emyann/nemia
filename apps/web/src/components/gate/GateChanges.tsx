@@ -6,6 +6,7 @@
 import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
 import { Body, Checkbox, Label } from '@/components/ui/ds';
+import { WidensMark } from '@/components/look';
 
 /** The changes at a gate, each by its node, kind, action and name, with a title and whether the approval declined it. */
 export type GateChanges = NonNullable<NonNullable<StepView['gate']>['changes']>;
@@ -27,6 +28,100 @@ const keyOf = (c: { node: string; name: string }) => `${c.node}/${c.name}`;
 export const declinedOf = (changes: Frozen<GateChanges> | null | undefined, unchecked: Unchecked) =>
   (changes ?? []).filter((c) => unchecked.has(keyOf(c))).map(({ node, name }) => ({ node, name }));
 
+/** Whether a change widens access: a definition item the machinery judged so. Such a row starts unanswered and takes a Yes or a No. */
+export const widens = (c: { widenedBy: readonly string[] | null }) => (c.widenedBy?.length ?? 0) > 0;
+
+/**
+ * What an approval sends of the changes the person accepted: each widening change said yes to, by its node and name, in the gate's order.
+ * @param changes The changes the gate lists, none where it lists none.
+ * @param accepted The widening changes the person said yes to.
+ */
+export const acceptedOf = (changes: Frozen<GateChanges> | null | undefined, accepted: Unchecked) =>
+  (changes ?? []).filter((c) => widens(c) && accepted.has(keyOf(c))).map(({ node, name }) => ({ node, name }));
+
+/**
+ * The widening changes the person has neither accepted nor declined: while any is left, Approve waits.
+ * @param changes The changes the gate lists, none where it lists none.
+ * @param unchecked The changes declined.
+ * @param accepted The widening changes accepted.
+ */
+export const unansweredOf = (changes: Frozen<GateChanges> | null | undefined, unchecked: Unchecked, accepted: Unchecked) =>
+  (changes ?? []).filter((c) => widens(c) && !accepted.has(keyOf(c)) && !unchecked.has(keyOf(c))).map(keyOf);
+
+/** One change's words: its action, title and key, the mark where it widens access. */
+function ChangeWords({ c, wide }: { c: Frozen<GateChanges>[number]; wide: boolean }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <span className="font-medium">{c.kind === 'Proposal' ? 'change' : c.action}</span>
+      <span className="max-w-full min-w-0 truncate" title={c.title}>
+        {c.title}
+      </span>
+      <span className="max-w-full min-w-0 truncate font-mono text-on-surface-variant" title={keyOf(c)}>
+        {keyOf(c)}
+      </span>
+      {wide && <WidensMark phase="waiting" />}
+    </span>
+  );
+}
+
+/** What a definition change does: its objects, the lines it widens access by and why it cannot apply, one line each. */
+function ChangeDetail({ c }: { c: Frozen<GateChanges>[number] }) {
+  return (
+    <span className="block min-w-0 space-y-0.5 pl-6 text-on-surface-variant" data-change-detail>
+      {c.objects.map((o) => (
+        <span key={`${o.kind}/${o.name}`} className="block max-w-full truncate" title={`${o.verb} ${o.kind} ${o.name}`}>
+          {o.verb} {o.kind} {o.name}
+        </span>
+      ))}
+      {(c.widenedBy ?? []).map((line) => (
+        <span key={line} className="block max-w-full break-words">
+          widens: {line}
+        </span>
+      ))}
+      {c.message !== null && <span className="block max-w-full break-words">cannot apply as it stands: {c.message}</span>}
+    </span>
+  );
+}
+
+/** A row read only, once the step is approved: what the approval left, a declined one struck through. */
+function ChangeRead({ c, yes }: { c: Frozen<GateChanges>[number]; yes: boolean }) {
+  return (
+    <Body size="medium" component="div" className={yes ? '' : 'text-on-surface-variant'}>
+      <span className={yes ? '' : 'line-through'}>
+        <ChangeWords c={c} wide={widens(c)} />
+      </span>
+      {!yes && <span className="ml-2">declined</span>}
+    </Body>
+  );
+}
+
+/** A widening row: its words and a Yes and a No, neither chosen at first. */
+function ChangeAnswer({
+  c,
+  yes,
+  no,
+  answered,
+  onAnswer,
+}: {
+  c: Frozen<GateChanges>[number];
+  yes: boolean;
+  no: boolean;
+  answered: boolean;
+  onAnswer: (yes: boolean | null) => void;
+}) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1" data-unanswered={answered ? undefined : ''}>
+      <ChangeWords c={c} wide />
+      <Checkbox isSelected={yes} onChange={(next) => onAnswer(next ? true : null)}>
+        Yes
+      </Checkbox>
+      <Checkbox isSelected={no} onChange={(next) => onAnswer(next ? false : null)}>
+        No
+      </Checkbox>
+    </span>
+  );
+}
+
 /**
  * The rows of a gate's changes: a checkbox each while the step awaits its approval (`onUnchecked` given), the action and the change's title
  * beside it, wrapping where narrow; read only once approved, a declined one said so.
@@ -36,54 +131,62 @@ export function GateChangeRows({
   changes,
   unchecked = NONE,
   onUnchecked,
+  accepted = NONE,
+  onAccepted,
 }: {
   step: string;
   changes: Frozen<GateChanges>;
   unchecked?: Unchecked;
   onUnchecked?: (next: Unchecked) => void;
+  accepted?: Unchecked;
+  onAccepted?: (next: Unchecked) => void;
 }) {
+  const answer = (key: string, yes: boolean | null) => {
+    const no = new Set(unchecked);
+    const accept = new Set(accepted);
+    no.delete(key);
+    accept.delete(key);
+    if (yes === true) accept.add(key);
+    else if (yes === false) no.add(key);
+    onUnchecked?.(no);
+    onAccepted?.(accept);
+  };
   const toggle = (key: string, yes: boolean) => {
     const next = new Set(unchecked);
     if (yes) next.delete(key);
     else next.add(key);
     onUnchecked?.(next);
   };
+  const open = onUnchecked !== undefined;
   return (
     <section
       aria-label={`The changes behind ${step}'s gate`}
-      data-gate-changes={onUnchecked ? 'proposed' : 'approved'}
+      data-gate-changes={open ? 'proposed' : 'approved'}
       className="space-y-2 border border-outline-variant p-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
-        {onUnchecked ? 'Changes to make once you approve. Uncheck any you decline.' : 'The changes the approval left'}
+        {open
+          ? 'Changes to make once you approve. Uncheck any you decline. Answer each that widens access.'
+          : 'The changes the approval left'}
       </Label>
       <ul className="space-y-1">
         {changes.map((c) => {
           const key = keyOf(c);
-          const yes = onUnchecked ? !unchecked.has(key) : !c.declined;
-          const words = (
-            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-medium">{c.action}</span>
-              <span className="max-w-full min-w-0 truncate" title={c.title}>
-                {c.title}
-              </span>
-              <span className="max-w-full min-w-0 truncate font-mono text-on-surface-variant" title={key}>
-                {key}
-              </span>
-            </span>
-          );
+          const wide = widens(c);
+          const yes = open ? (wide ? accepted.has(key) : !unchecked.has(key)) : wide ? c.accepted : !c.declined;
+          const answered = accepted.has(key) || unchecked.has(key) || c.accepted || c.declined;
           return (
             <li key={key} data-change={key} data-yes={yes ? '' : undefined} className="min-w-0">
-              {onUnchecked ? (
+              {open && wide ? (
+                <ChangeAnswer c={c} yes={accepted.has(key)} no={unchecked.has(key)} answered={answered} onAnswer={(v) => answer(key, v)} />
+              ) : open ? (
                 <Checkbox className="flex w-full min-w-0" isSelected={yes} onChange={(next) => toggle(key, next)}>
-                  {words}
+                  <ChangeWords c={c} wide={false} />
                 </Checkbox>
               ) : (
-                <Body size="medium" component="div" className={yes ? '' : 'text-on-surface-variant'}>
-                  <span className={yes ? '' : 'line-through'}>{words}</span>
-                  {!yes && <span className="ml-2">declined</span>}
-                </Body>
+                <ChangeRead c={c} yes={yes} />
               )}
+              {(c.objects.length > 0 || wide || c.message !== null) && <ChangeDetail c={c} />}
             </li>
           );
         })}

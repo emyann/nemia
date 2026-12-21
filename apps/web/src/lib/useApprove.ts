@@ -6,12 +6,14 @@ import { approveStep, type QuestionAnswer } from './api/asks.ts';
 import { useRunNamespace } from './runNamespace';
 import { runsMoved } from './runWrites';
 
-/** What an approval carries: its words, the answers to what the step asks, the budgets a person changed and the changes they declined. */
+/** What an approval carries: its words, the answers to what the step asks, the budgets a person changed and the changes they declined
+ * and, of those that widen access, accepted. */
 type ApprovalBody = {
   message?: string;
   answers?: readonly QuestionAnswer[];
   budgets?: readonly { step: string; usd: number }[];
   declined?: readonly { node: string; name: string }[];
+  accepted?: readonly { node: string; name: string }[];
 };
 
 /**

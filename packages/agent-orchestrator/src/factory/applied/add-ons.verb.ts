@@ -50,8 +50,8 @@ export const assembledAt = Effect.fn('assembledAt')(function* (source: string, a
   const moved = read.flatMap(({ pin, now }) => pinRefusal(pin, { version: now.checked.version, digest: now.tree.digest }) ?? []);
   if (moved.length) return { problems: moved, name: tree.name };
   return yield* tried(() => {
-    const trees = read.map(({ now }) => now.tree);
-    const { name, files, digest, problems, version } = assembledTree(tree, trees, VERSION, packageSkillNames());
+    const trees = read.map(({ pin, now }) => ({ ...now.tree, source: pin.from?.repository ?? pin.source }));
+    const { name, files, digest, problems, version } = assembledTree({ ...tree, source }, trees, VERSION, packageSkillNames());
     if (problems.length) return { problems: problems.map(problemLine), name, ...(typeof version === 'string' ? { version } : {}) };
     return { opened: openedTree(place, { name, files, digest, problems }, packageSkillNames()), digest: tree.digest ?? '' };
   });

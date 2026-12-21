@@ -221,6 +221,69 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     assert.equal(inTree('blocks', WRITER), undefined);
   });
+  test('an add-on of one repository plugs into a workflow shared from another, which stays while it plugs in', async () => {
+    await made('plugged');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    const shared = {
+      'kit/workflows/release-notes/WORKFLOW.md': '---\ndescription: Writes the release notes.\n---\n# release-notes\n\nWrites them.\n',
+      'kit/workflows/release-notes/write.md': '---\nkind: step\nplace: git\nbudget: 2\n---\nWrite the notes.\n',
+      'kit/add-ons/notes/nemia.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'notes', description: 'Lists the workflow.' },
+        spec: { version: '1.0.0', blocks: { workflows: ['release-notes'] } },
+      }),
+    };
+    const others = scratch('wf-add-ons-others-');
+    stand().world.repository(others, {});
+    const translate = {
+      'add-ons/translate/nemia.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'translate', description: 'Translates the notes.' },
+        spec: {
+          version: '1.0.0',
+          needs: { workflow: { name: 'release-notes', source: shelf } },
+          insert: [{ workflow: ['release-notes'], node: 'translate', after: 'write' }],
+        },
+      }),
+      'add-ons/translate/steps/translate.md': '---\nkind: step\nplace: git\nbudget: 2\n---\nTranslate the notes.\n',
+    };
+    for (const [root, files] of [
+      [shelf, shared],
+      [others, translate],
+    ] as const)
+      for (const [file, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), text);
+      }
+    stand().world.commit(shelf, 'the release notes');
+    stand().world.commit(others, 'the translation');
+    for (const [source, name] of [
+      [shelf, 'release-shelf'],
+      [others, 'others'],
+    ])
+      await handled(CATALOGS_ADD, { source, name }, { place: stand().place, env: ENV });
+    const about = { kind: 'Factory', name: 'plugged' };
+    const before = factoryText(ROOT, 'plugged');
+    await assert.rejects(factory('upgrade', 'plugged', '--add-on', 'translate@others', '--dry-run'), (err: Error) => {
+      assert.match(err.message, /plugs into the workflow release-notes from .*, which this factory has not: attach it first/);
+      return refusedAbout('Invalid', about)(err);
+    });
+    assert.equal(factoryText(ROOT, 'plugged'), before, 'the workflow is never added for it');
+    await filed('plugged', '--block', 'workflow/release-notes@release-shelf');
+    await filed('plugged', '--add-on', 'translate@others');
+    assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /after: write[\s\S]*Translate the notes/);
+    await assert.rejects(factory('upgrade', 'plugged', '--detach', 'workflow-release-notes', '--dry-run'), (err: Error) => {
+      assert.match(err.message, /plugs into the workflow release-notes/);
+      return refusedAbout('Invalid', about)(err);
+    });
+    await filed('plugged', '--add-on', 'notes@release-shelf', '--detach', 'workflow-release-notes');
+    assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded', 'the same workflow from the same source, by another add-on');
+    assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /Translate the notes/);
+  });
   test('a name no catalog lists is refused, naming what the catalog lists', async () => {
     await made('unlisted');
     const shelf = scratch('wf-add-ons-shelf-');

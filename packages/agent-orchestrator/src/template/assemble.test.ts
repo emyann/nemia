@@ -279,6 +279,14 @@ describe('an add-on is checked by itself: its files, its version, what it needs 
     refused(listed('[a, a]'), 'listed twice');
     refused(listed('[../a]'), 'is no name of a block');
     refused({ ...whole, 'nemia.yaml': manifest('a', '  remove: [dev/review]\n') }, 'spec.remove is no key of spec');
+    const sharing = (workflow: string) =>
+      (whole['nemia.yaml'] ?? '').replace(
+        /    template:\n.*\n.*\n/,
+        `    workflow:\n      name: ${workflow}\n      source: https://github.com/alice/workflows\n`,
+      );
+    assert.deepEqual(problemsOf({ ...whole, 'nemia.yaml': sharing('dev') }), []);
+    refused({ ...whole, 'nemia.yaml': sharing('release-notes') }, 'plugs into the shared workflow release-notes alone');
+    refused({ ...whole, 'nemia.yaml': sharing('dev').replace('      source: https://github.com/alice/workflows\n', '') }, 'source');
   });
   test("a step's file that says where it goes is refused, since its manifest does", () => {
     const step = inserting('a', 'x', 'after: review', '---\nkind: step\nafter: design\nplace: folder\n---\nWork.\n');

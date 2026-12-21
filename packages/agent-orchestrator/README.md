@@ -2502,6 +2502,10 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   was typed. A move names the version and the commit, since the commit pins it.
 - **A block alone**, `--block <kind>/<name>@<catalog>`, is attached as the add-on of that one block (`fetchedBlock`), named
   `<kind>-<name>`, at version `0.0.0`: a block an add-on lists too is kept once, and stays while either has it.
+- **Into a shared workflow**, an add-on names `needs.workflow: { name, source }` in place of a template and inserts only there. The
+  assembly reads the workflows the add-ons brought beside the template's, and refuses it (`sharedRefusals`, `src/template/assemble.ts`)
+  where the workflow is missing or was brought from another repository than `source`, so a detach of the workflow it plugs into is
+  refused too; it never adds the workflow.
 - **Detached**, a file of the add-on you changed is asked about, as any conflict. A run already started finishes on its own files.
 - **A factory made from no template takes one the same way**, by `--add-on` alone (`firstAddOnsAsked`, `src/factory/upgrade/blank.verb.ts`):
   it goes onto `blank`, the empty template Nemia ships, with the add-on in it. Its attached workflows stay where they are, and its hires,

@@ -210,6 +210,7 @@ describe('`slotsRead` through an informer: a run it serves ended at rest is left
     const unverified: Env = { ...capped, WF_VERIFY_REST: '0' };
     const memo = await filledInformer(unverified);
     assert.equal(memo.runs.get('r-done')?.summary?.status, 'succeeded', 'the informer serves r-done as ended');
+    memo.whole.clear();
     const plain = await runWith(e, slotsRead().pipe(Effect.provide(configGiven(ROOT, unverified))));
     listedTasks.length = 0;
     const informed = await runWith(

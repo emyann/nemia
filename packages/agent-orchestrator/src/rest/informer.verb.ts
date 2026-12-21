@@ -206,6 +206,7 @@ export type InformerRead<T> = {
     heads: (repo: string) => ReadonlyMap<string, string>,
     atRest: boolean,
     summary: RunSummary | undefined,
+    whole: boolean,
   ): void;
   /**
    * Put what `keep` held into memory: all of it, where nobody read the feed on past this read; otherwise each run no line of whose tasks
@@ -425,7 +426,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
           `The informer answered ${run.id} differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not watched.`,
         );
     },
-    keep(run, value, branches, heads, atRest, summary) {
+    keep(run, value, branches, heads, atRest, summary, whole) {
       const stamp = stamps.get(run.id);
       if (!fed || stamp === undefined || (!atRest && memo.pass === undefined)) {
         dropInformed(memo, run.id);
@@ -440,7 +441,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
         pass: memo.pass,
         needs,
         summary: atRest ? summary : undefined,
-        value,
+        value: atRest && summary !== undefined && !whole ? undefined : value,
       });
     },
     commit: () => committed(e, memo, held, readTo),
@@ -541,6 +542,7 @@ const informed = Effect.fnUntraced(function* <A>(
   git: BranchReader,
   serve: (run: Run) => A | undefined,
   shape: (run: Run, judgement: Judgement) => A,
+  keepWhole: boolean,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
 ) {
@@ -568,7 +570,7 @@ const informed = Effect.fnUntraced(function* <A>(
     out.set(run.id, shape(run, one.judgement));
     const branches = [...one.judgement.asked.branches, ...recheckBranches(run)];
     const resting = yield* restingOf(e, one.judgement);
-    read.keep(run, one.judgement, branches, git.heads, resting, resting ? summarized(home, run, one.judgement) : undefined);
+    read.keep(run, one.judgement, branches, git.heads, resting, resting ? summarized(home, run, one.judgement) : undefined, keepWhole);
   }
   yield* read.commit();
   return { runs: out, views: fresh.views, unreadable: fresh.unreadable };
@@ -604,6 +606,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
       return judgement === undefined ? undefined : { judgement };
     },
     (_run, judgement) => ({ judgement }),
+    true,
     store,
     made,
   );
@@ -640,6 +643,7 @@ export const informedSummaries = Effect.fn('informedSummaries')(function* (
       return kept === undefined ? undefined : 'summary' in kept ? kept : shape(run, kept.judgement);
     },
     shape,
+    false,
     store,
   );
 });

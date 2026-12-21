@@ -367,3 +367,16 @@ test('REFUSED: a summary the informer holds otherwise than a fresh one makes a v
   assert.equal(served.find((r) => r.id === id)?.brief, 'doctored', 'unverified, the informer answers what it holds');
   await assert.rejects(runWith(e(), runsSummarized(e(), { home: ROOT, memo: informer, verify: true })), Error);
 });
+
+test('a read of summaries keeps no whole judgement, so it never takes the place of one a run object asked for', async () => {
+  const id = await finished();
+  const informer = informerMemo();
+  await tick(informer);
+  informer.runs.clear();
+  informer.whole.clear();
+  await unverified(() => listOf(informer));
+  assert.equal(informer.runs.get(id)?.summary?.id, id, 'the list kept the run at rest as its summary');
+  assert.equal(informer.whole.size, 0);
+  await unverified(() => objectOf(id, informer));
+  assert.ok(informer.whole.has(id), 'the run object asked for the whole judgement, and it is kept');
+});

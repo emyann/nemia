@@ -10,7 +10,7 @@ import type { Run } from '../record/record.ts';
 import { stepSpend, taskSpend } from '../status/status.ts';
 import { spentOf } from '../summary/judged.verb.ts';
 import type { Judgement } from '../summary/judgement.verb.ts';
-import { type RunSummary, unjudgedFields } from '../summary/summary.verb.ts';
+import { type RunSummary, unjudgedFields } from '../summary/run-summary.verb.ts';
 import { clockReadingOf, waitingSinceOf } from '../timeline/index.ts';
 import { clockUntilOf, finishedAtOf, kindOf, outcomeOf, wallMsOf } from '../run-state/run-state.ts';
 import { asksOfAPerson } from '../phase/phase.ts';

@@ -547,6 +547,14 @@ test('the snapshot reader names the planted holders, their texts by field, and t
   );
   const holder = (name: string) => found.holders.find((h) => h.name === name);
   assert.ok((holder('planted')?.retainedMb ?? 0) * 1e6 >= 4 * 8192);
+  const fielded = heapFindings(await snapshotRead(file), { registry: REGISTRY, fields: 'fielded' }).fields;
+  assert.equal(fielded?.entries, 3, 'a Map holder is walked down to its entries');
+  const [first, second] = fielded?.fields ?? [];
+  assert.equal(first?.path, 'value.views', 'the field holding most comes first');
+  assert.ok((first?.retainedMb ?? 0) * 1e6 >= 3 * 20_000);
+  assert.equal(second?.path, 'value.steps');
+  assert.ok((second?.retainedMb ?? 0) * 1e6 >= 3 * 2000);
+  assert.equal(found.fields, undefined, 'a holder not asked for has no walk');
   assert.ok((holder('strong')?.retainedMb ?? 0) * 1e6 >= 5000, 'an object a WeakRef also points at is retained by its strong holder alone');
 });
 

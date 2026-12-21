@@ -21,7 +21,7 @@ const changesOf = (declined: readonly string[] = []) =>
     accepted: false,
     widenedBy: null,
     message: null,
-    objects: [] as { kind: string; name: string; verb: string }[],
+    objects: [],
   }));
 
 /** A definition item that widens access, beside the cards: it starts unanswered. */
@@ -35,7 +35,7 @@ const widening = (accepted: boolean, declined: boolean) => ({
   accepted,
   widenedBy: ['allow Bash(git diff *)'],
   message: null,
-  objects: [{ kind: 'Agent', name: 'implementer', verb: 'update' }],
+  objects: [{ kind: 'Agent' as const, name: 'implementer', verb: 'update' as const }],
 });
 
 /** The rows with a widening item, over what the person answered, and what an approval would send of it. */

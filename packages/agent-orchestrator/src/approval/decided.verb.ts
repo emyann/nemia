@@ -13,7 +13,11 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { factsOf, standingOf } from './standing.verb.ts';
 
-/** The proposal `name` of `factory`, refused (`NotFound`) where none is. */
+/**
+ * The proposal `name` of `factory`, refused (`NotFound`) where none is.
+ * @param factory The proposal's factory.
+ * @param name The proposal's name.
+ */
 export const proposalAt = (factory: string, name: string) =>
   Effect.gen(function* () {
     const p = yield* (yield* ProposalDoor).proposals.read(factory, name);

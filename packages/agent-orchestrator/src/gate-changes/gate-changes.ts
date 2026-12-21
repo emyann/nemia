@@ -6,7 +6,7 @@
  * its own answers from the same approvals (`answersFor`). What a definition item widens is judged by the machinery beforehand
  * (`judged.verb.ts`) and handed in as a lookup. Pure.
  */
-import type { ChangeAction, ChangeKind, ProposableKind } from 'objects';
+import type { ChangeAction, ChangeKind, ChangeVerb, ProposableKind } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
@@ -30,7 +30,7 @@ export type GateChange = {
   accepted: boolean;
   widenedBy: string[] | null;
   message: string | null;
-  objects: { kind: ProposableKind; name: string; verb: string }[];
+  objects: { kind: ProposableKind; name: string; verb: ChangeVerb }[];
 };
 
 /** What the machinery judged of a definition item, by its node and name: the lines it widens access by, and why it cannot apply. */

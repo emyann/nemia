@@ -9,6 +9,8 @@ import { ChatSpeaker } from './nemia.ts';
 import {
   CHANGE_ACTIONS,
   CHANGE_KINDS,
+  CHANGE_VERBS,
+  PROPOSABLE_KINDS,
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
   CHECK_RESULTS,
@@ -552,9 +554,9 @@ export const GateChanges = Schema.Array(
     message: NullString.annotate({ description: 'Why a definition item cannot apply as it stands; null where it can, and for a card.' }),
     objects: Schema.Array(
       Schema.Struct({
-        kind: Schema.String.annotate({ description: 'The kind of the definition the item changes.' }),
+        kind: Schema.Literals(PROPOSABLE_KINDS).annotate({ description: 'The kind of the definition the item changes.' }),
         name: Schema.String.annotate({ description: "The definition's name." }),
-        verb: Schema.String.annotate({ description: 'What the item does to it: create, update or delete.' }),
+        verb: Schema.Literals(CHANGE_VERBS).annotate({ description: 'What the item does to it: create, update or delete.' }),
       }),
     ).annotate({ description: 'The definitions a definition item changes; empty for a card.' }),
   }),

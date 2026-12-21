@@ -715,6 +715,12 @@ export const FactoryUpgradePlan = Schema.Struct({
     }),
   ),
   installs: Schema.optionalKey(Installs),
+  breaks: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'Why a workflow would not load once the merge is written, a line each: the upgrade is then held with MergeBreaks, the tree left as it is; absent where every workflow loads or a conflict waits first.',
+    }),
+  ),
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 

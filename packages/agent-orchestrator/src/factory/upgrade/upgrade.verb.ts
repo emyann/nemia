@@ -44,6 +44,7 @@ import {
   renderedOrNot,
   sameParams,
   setsOf,
+  mergeBreaks,
   ownerSaid,
   upgradeMerge,
   type RenderedAt,
@@ -394,6 +395,7 @@ type Planned = {
   next: PlanNext;
   relies?: readonly Relied[];
   installs?: Installed;
+  breaks?: readonly string[];
   switched?: Switched;
   addOns?: readonly AddOnMove[];
   first?: true;
@@ -429,6 +431,18 @@ const installsSaid = (factory: Factory, base: readonly Entry[], render: Rendered
   return installsNothing(installs) ? {} : { installs };
 };
 
+/**
+ * Why a workflow would not load once the upgrade's clean merge is written, a line each, as the pass would hold it (`MergeBreaks`):
+ * left out where the merge leaves a conflict, which the person settles first, and where every workflow loads.
+ */
+const breaksSaid = (merge: TreeMerge, ours: readonly Entry[], render: RenderedAt) => {
+  if (merge.conflicts.length) return {};
+  const composed = compose(merge, {});
+  if ('pending' in composed) return {};
+  const breaks = mergeBreaks(composed.entries, ours, render);
+  return breaks.length ? { breaks } : {};
+};
+
 /** What the steps and workflows an upgrade brings rely on, as its preview says it: left out where they rely on nothing. */
 const reliesSaid = Effect.fn('reliesSaid')(function* (factory: Factory, base: readonly Entry[], now: readonly Entry[]) {
   const relies = yield* reliedOn(factory, base, now);
@@ -458,6 +472,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...(yield* tried(() => suggestsSaid(base, render.entries))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
+    ...(yield* tried(() => breaksSaid(merge, entriesIn(treeDir(home, factory.name)), render))),
   } satisfies Planned;
 });
 

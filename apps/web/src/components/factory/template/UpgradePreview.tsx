@@ -154,8 +154,7 @@ function Offer({ plan, press }: { plan: FactoryUpgradePlan; press: () => void })
   if (offer.kind === 'held')
     return (
       <Body size="medium" component="p" className="text-failure" data-upgrade-held>
-        Held: {offer.breaks} {offer.breaks === 1 ? 'workflow' : 'workflows'} would not load once merged. Change what breaks, then preview
-        again.
+        Held: {offer.breaks} would not load.
       </Body>
     );
   return (

@@ -37,22 +37,22 @@ const preview = async (canvasElement: HTMLElement, userEvent: { click: (el: Elem
 const sections = (root: HTMLElement) => [...root.querySelectorAll('[data-plan-section]')].map((s) => s.getAttribute('data-plan-section'));
 
 const newer = (width: number, plan: ReturnType<typeof upgradePlan>, refusal?: string) => ({
-  args: { width },
   parameters: { msw: { handlers: [upgradeHandler(plan, refusal)] } },
   render: ({ width }: Width) => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), width),
 });
 
 const INSTALLS = {
-  runs: ['carried/land.ts new'],
+  runs: ['carried file cast.ts'],
   roles: [],
   servers: [],
-  steps: ['changes front-door/backlog', 'changes intake/next'],
-  reads: ['iris'],
+  steps: ['changes cast/pour', 'changes cast/pack'],
+  reads: ['smith'],
   settings: [],
 };
 
 /** A newer builtin release, a clean merge: only the count of files and the press. */
 export const NothingNew: Story = {
+  args: { width: 1100 },
   ...newer(1100, upgradePlan()),
   play: async ({ canvasElement, userEvent }) => {
     await expect(canvasElement.querySelector('[data-upgrade="available"]')?.textContent).toContain('2.1.0');
@@ -64,10 +64,11 @@ export const NothingNew: Story = {
 };
 
 /** The same, in a narrow column. */
-export const NothingNewNarrow: Story = { ...NothingNew, ...newer(360, upgradePlan()) };
+export const NothingNewNarrow: Story = { ...NothingNew, args: { width: 360 }, ...newer(360, upgradePlan()) };
 
 /** What the upgrade installs: one row for each group that has lines, in their order. */
 export const Installs: Story = {
+  args: { width: 1100 },
   ...newer(1100, upgradePlan({ installs: INSTALLS })),
   play: async ({ canvasElement, userEvent }) => {
     await preview(canvasElement, userEvent);
@@ -81,23 +82,24 @@ export const Installs: Story = {
 };
 
 /** The same, in a narrow column. */
-export const InstallsNarrow: Story = { ...Installs, ...newer(360, upgradePlan({ installs: INSTALLS })) };
+export const InstallsNarrow: Story = { ...Installs, args: { width: 360 }, ...newer(360, upgradePlan({ installs: INSTALLS })) };
 
 const BREAKS = upgradePlan({ breaks: ['workflows/ship/WORKFLOW.md: the step load hires agent smith, which no file defines'] });
 
 /** A workflow would not load: the reason in the failure colour, and no press. */
 export const Breaks: Story = {
+  args: { width: 1100 },
   ...newer(1100, BREAKS),
   play: async ({ canvasElement, userEvent }) => {
     await preview(canvasElement, userEvent);
     await expect(sections(canvasElement)).toContain('breaks');
     await expect(canvasElement.querySelector('[data-upgrade-press]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-upgrade-held]')?.textContent).toContain('1 workflow would not load');
+    await expect(canvasElement.querySelector('[data-upgrade-held]')?.textContent).toContain('Held: 1 would not load');
   },
 };
 
 /** The same, in a narrow column. */
-export const BreaksNarrow: Story = { ...Breaks, ...newer(360, BREAKS) };
+export const BreaksNarrow: Story = { ...Breaks, args: { width: 360 }, ...newer(360, BREAKS) };
 
 const CONFLICT = upgradePlan({
   merge: {
@@ -109,6 +111,7 @@ const CONFLICT = upgradePlan({
 
 /** A conflict: its address in the yours colour, and the press offered, saying the conflict waits for a choice. */
 export const Conflict: Story = {
+  args: { width: 1100 },
   ...newer(1100, CONFLICT),
   play: async ({ canvasElement, userEvent }) => {
     await preview(canvasElement, userEvent);
@@ -119,6 +122,7 @@ export const Conflict: Story = {
 
 /** The press files the plan's digest with the version asked. */
 export const Filed: Story = {
+  args: { width: 1100 },
   ...newer(1100, CONFLICT),
   play: async ({ canvasElement, userEvent }) => {
     await preview(canvasElement, userEvent);
@@ -128,10 +132,11 @@ export const Filed: Story = {
 };
 
 /** The same, in a narrow column. */
-export const ConflictNarrow: Story = { ...Conflict, ...newer(360, CONFLICT) };
+export const ConflictNarrow: Story = { ...Conflict, args: { width: 360 }, ...newer(360, CONFLICT) };
 
 /** The api refuses the filing, as it does a stale digest: its words stand, and the plan is dropped. */
 export const Stale: Story = {
+  args: { width: 1100 },
   ...newer(1100, CONFLICT, 'the plan is stale: preview the upgrade again'),
   play: async ({ canvasElement, userEvent }) => {
     await preview(canvasElement, userEvent);

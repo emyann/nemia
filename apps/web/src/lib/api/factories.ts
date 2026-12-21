@@ -286,7 +286,7 @@ export const setAccess = (name: string, mode: AccessMode, dryRun: boolean) => fa
 const asked = (name: string, ask: FactoryUpgradeWrite, dry: boolean) =>
   call(
     (c) => c.factories.upgrade({ params: { factory: name }, query: dry ? { dryRun: 'All' } : {}, payload: ask }),
-    write(Schema.Union([FactoryUpgraded, FactoryUpgradePlan]), 'The upgrade may be filed: read the factory again before filing it again.'),
+    write(Schema.Union([FactoryUpgraded, FactoryUpgradePlan]), 'The upgrade may be filed: read the factory again.'),
   );
 
 /**
@@ -297,7 +297,7 @@ const asked = (name: string, ask: FactoryUpgradeWrite, dry: boolean) =>
  */
 export const previewUpgrade = async (name: string, ask: FactoryUpgradeWrite) => {
   const answer = await asked(name, ask, true);
-  if (!('kind' in answer)) throw new UnreadAnswer('an upgrade preview', 'The api answered a filing where a plan was asked for.');
+  if (!('kind' in answer)) throw new UnreadAnswer('an upgrade preview', 'A filing, not a plan.');
   return answer;
 };
 
@@ -309,7 +309,7 @@ export const previewUpgrade = async (name: string, ask: FactoryUpgradeWrite) => 
  */
 export const fileUpgrade = async (name: string, ask: FactoryUpgradeWrite) => {
   const answer = await asked(name, ask, false);
-  if ('kind' in answer) throw new UnreadAnswer('an upgrade filing', 'The api answered a plan where a filing was asked for.');
+  if ('kind' in answer) throw new UnreadAnswer('an upgrade filing', 'A plan, not a filing.');
   return answer;
 };
 

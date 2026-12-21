@@ -135,7 +135,7 @@
     },
     {
       "term": "Catalog",
-      "meaning": "a repository Nemia reads for its items, a Claude Code plugin marketplace (items are plugins) or a plain skill repository (items are skills), read at one commit by `catalogOf` and kept with the person's trust label: `CATALOGS_ADD` in `packages/agent-orchestrator/src/skills/catalog.verb.ts`.",
+      "meaning": "a repository Nemia reads for its items, a Claude Code plugin marketplace (items are plugins), a repository of Nemia packages (items are templates, add-ons and the workflows, agents and skills kept beside an add-ons/ folder) or a plain skill repository (items are skills), read at one commit by `catalogOf` and kept with the person's trust label: `CATALOGS_ADD` in `packages/agent-orchestrator/src/skills/catalog.verb.ts`.",
       "see": {
         "label": "Catalogs",
         "href": "/agents/#catalogs"

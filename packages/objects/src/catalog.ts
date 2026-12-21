@@ -1,6 +1,7 @@
 /**
  * A catalog: a repository Nemia reads for its items, kept store-wide with the trust label the person gives it. It is a Claude Code plugin
- * marketplace (its items are plugins) or a plain skill repository (its items are skills). Its `status` holds what was read of the
+ * marketplace (its items are plugins), a repository of Nemia packages (its items are templates, add-ons and the blocks beside them) or a
+ * plain skill repository (its items are skills). Its `status` holds what was read of the
  * repository at one commit, so a list or a read never waits on the network. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
@@ -22,21 +23,23 @@ export const CatalogSpec = Schema.Struct({
 }).annotate({ description: 'Where a catalog is read from and the trust label the person gave it.' });
 export type CatalogSpec = typeof CatalogSpec.Type;
 
-/** One item of a catalog: a plugin of a marketplace or a skill of a skill repository. */
+/** One item of a catalog: a plugin of a marketplace, a package or block of a repository of packages, or a skill of a skill repository. */
 export const CatalogItem = Schema.Struct({
   name: Schema.String.annotate({ description: "The item's name." }),
   kind: Schema.Literals(CATALOG_ITEM_KINDS).annotate({
-    description: 'What the item is: a plugin of a marketplace, or a skill of a skill repository.',
+    description:
+      'What the item is: a plugin of a marketplace; a template, an add-on, a workflow, an agent or a skill of a repository of packages; or a skill of a skill repository.',
   }),
   description: Schema.NullOr(Schema.String).annotate({ description: 'What the item says it is for; null where it says nothing.' }),
   path: Schema.NullOr(Schema.String).annotate({
-    description: "A skill's folder in the repository, empty for the repository's root; null for a plugin.",
+    description: "The item's folder in the repository, empty for the repository's root; null for a plugin.",
   }),
   source: Schema.NullOr(Schema.String).annotate({
     description: 'Where a plugin is fetched from, as its marketplace says it, in words; null for a skill.',
   }),
   installed: Schema.Boolean.annotate({
-    description: "Whether the skill is installed in the person's library from this repository, or the plugin from this catalog.",
+    description:
+      "Whether the skill is installed in the person's library from this repository, or the plugin from this catalog; false for a package or a block, which a factory takes rather than the library.",
   }),
 }).annotate({ description: 'One item of a catalog.' });
 export type CatalogItem = typeof CatalogItem.Type;
@@ -48,7 +51,7 @@ export const CatalogStatus = Schema.Struct({
     description: 'What kind of source it is: a repository on GitHub, any other git URL, or a folder of the machine Nemia runs on.',
   }),
   shape: Schema.Literals(CATALOG_SHAPES).annotate({
-    description: 'The shape of the repository: a plugin marketplace or a skill repository.',
+    description: 'The shape of the repository: a plugin marketplace, a repository of packages or a skill repository.',
   }),
   ref: Schema.String.annotate({ description: 'The branch or tag that was read.' }),
   commit: Schema.String.annotate({ description: 'The commit that was read.' }),

@@ -2,7 +2,7 @@
  * `nemia catalogs add`, `nemia catalogs update` and `nemia catalogs trust`, asked of the api's Catalog group: a catalog added from its
  * source, read again, and given a trust label; and the lines each prints of what the api answers.
  */
-import { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS, CATALOG_TRUSTS, type Args } from 'objects';
+import { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS, CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { pathSent, said, textArg } from '../requests.ts';
 
@@ -33,7 +33,7 @@ export async function catalogsAdd(args: Args) {
   );
   const { shape, items, ref: read, commit } = made.status;
   said([
-    `${made.metadata.name}  ${shape === 'marketplace' ? 'plugin marketplace' : 'skill repository'}  ${items.length} items  ${read}@${short(commit)}  trust: ${made.spec.trust}`,
+    `${made.metadata.name}  ${CATALOG_SHAPE_WORDS[shape]}  ${items.length} items  ${read}@${short(commit)}  trust: ${made.spec.trust}`,
     `list its items: nemia get catalog ${made.metadata.name} -o yaml`,
   ]);
   return 0;

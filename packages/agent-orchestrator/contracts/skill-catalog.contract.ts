@@ -1,12 +1,14 @@
 /**
  * A catalog read from its repository (agent-orchestrator, src/skills/catalog/catalog.ts): what the tree fetched at one commit holds, as one
- * of the two shapes a catalog takes (`catalogOf`), its items, and the name it is kept under.
+ * of the three shapes a catalog takes (`catalogOf`), its items, and the name it is kept under.
  *
  * A Claude Code plugin marketplace is a repository whose `.claude-plugin/marketplace.json` lists its plugins, each with a `name` and a
- * `source`; a plain skill repository is folders of `SKILL.md`, as the `skills` CLI reads one. A repository that holds the marketplace file
- * is a marketplace, whatever SKILL.md files it holds besides: its skills are its plugins'. A marketplace file that does not read, or an
- * entry with no name or no source, refuses the whole catalog, as `claude plugin validate` refuses it; a repository with neither shape is
- * no catalog. The name is the one the person asked for, else the marketplace's own, else the repository's last segment.
+ * `source`; a repository of Nemia packages is folders of `nemia.yaml` (templates and add-ons), with the building blocks kept beside an
+ * `add-ons/` folder; a plain skill repository is folders of `SKILL.md`, as the `skills` CLI reads one. A repository that holds the
+ * marketplace file is a marketplace, whatever else it holds: its skills are its plugins'. Else one that holds a package is a repository of
+ * packages, whatever SKILL.md files it holds besides: those are its packages' and its blocks'. A marketplace file that does not read, or an
+ * entry with no name or no source, refuses the whole catalog, as `claude plugin validate` refuses it; a repository of no shape is no
+ * catalog. The name is the one the person asked for, else the marketplace's own, else the repository's last segment.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { CatalogItemKind, CatalogShape } from 'objects';
@@ -28,18 +30,30 @@ export type MarketplaceRead =
 export type CatalogSkill = { readonly path: string; readonly name: string; readonly description: string | null };
 
 /**
+ * A package or a building block of a fetched tree: its kind, its folder's path from the root, its name and its description. The packages
+ * (a `nemia.yaml` read as a template or an add-on) come first, then the blocks kept beside an `add-ons/` folder.
+ */
+export type CatalogPackage = {
+  readonly kind: Exclude<CatalogItemKind, 'plugin'>;
+  readonly path: string;
+  readonly name: string;
+  readonly description: string | null;
+};
+
+/**
  * What a catalog is judged on: the name the person asked for (`--name`, null where none), the repository's URL as the source read, the
- * marketplace file (null where the tree holds none), and every skill folder of the tree.
+ * marketplace file (null where the tree holds none), its packages and blocks, and every skill folder of the tree.
  */
 export type CatalogRead = {
   readonly asked: string | null;
   readonly url: string;
   readonly marketplace: MarketplaceRead | null;
+  readonly packages: readonly CatalogPackage[];
   readonly skills: readonly CatalogSkill[];
 };
 
 /**
- * One item of a catalog: a plugin of a marketplace (its source as the marketplace says it, no path) or a skill of a skill repository (its
+ * One item of a catalog: a plugin of a marketplace (its source as the marketplace says it, no path), or a package, a block or a skill (its
  * folder's path, no source).
  */
 export type CatalogItemFound = {
@@ -94,9 +108,34 @@ const catalogSpec = spec<(read: CatalogRead) => CatalogFound>({
       description: "A repository that holds a marketplace file is a marketplace: the SKILL.md files beside it are its plugins'",
       condition: ({ input: [read], output }) => read.marketplace === null || output.kind !== 'skills',
     },
+    marketplaceNeverPackages: {
+      description: 'A repository that holds a marketplace file is a marketplace, whatever packages it holds besides',
+      condition: ({ input: [read], output }) => read.marketplace === null || output.kind !== 'packages',
+    },
+    packagesNeverSkills: {
+      description: "A repository of packages is never a skill repository: the SKILL.md files beside them are its packages' and blocks'",
+      condition: ({ input: [read], output }) => read.marketplace !== null || read.packages.length === 0 || output.kind !== 'skills',
+    },
     noShapeRefused: {
-      description: 'A repository with no marketplace file and no SKILL.md is no catalog',
-      condition: ({ input: [read], output }) => read.marketplace !== null || read.skills.length > 0 || output.kind === 'refused',
+      description: 'A repository with no marketplace file, no package and no SKILL.md is no catalog',
+      condition: ({ input: [read], output }) =>
+        read.marketplace !== null || read.packages.length > 0 || read.skills.length > 0 || output.kind === 'refused',
+    },
+    packagesListed: {
+      description: 'A repository of packages lists one item for each package and block, in its order, each at its path and of its kind',
+      condition: ({ input: [read], output }) =>
+        read.marketplace !== null ||
+        read.packages.length === 0 ||
+        (output.kind === 'packages' &&
+          output.items.length === read.packages.length &&
+          output.items.every(
+            (item, i) =>
+              item.kind === read.packages.at(i)?.kind &&
+              item.name === read.packages.at(i)?.name &&
+              item.path === read.packages.at(i)?.path &&
+              item.description === read.packages.at(i)?.description &&
+              item.source === null,
+          )),
     },
     marketplaceListsItsPlugins: {
       description: 'A whole marketplace lists one item for each plugin entry, in its order, each a plugin by its name',
@@ -115,9 +154,11 @@ const catalogSpec = spec<(read: CatalogRead) => CatalogFound>({
           )),
     },
     skillsRepoListsItsSkills: {
-      description: 'A repository of SKILL.md folders with no marketplace file lists one item for each folder, each a skill at its path',
+      description:
+        'A repository of SKILL.md folders with no marketplace file and no package lists one item for each folder, each a skill at its path',
       condition: ({ input: [read], output }) =>
         read.marketplace !== null ||
+        read.packages.length > 0 ||
         read.skills.length === 0 ||
         (output.kind === 'skills' &&
           output.items.length === read.skills.length &&

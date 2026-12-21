@@ -1,9 +1,10 @@
 /**
- * A catalog read from a repository, on git for real: two scratch repositories stand in for a plugin marketplace and a plain skill
- * repository, and the git place fetches them. Both are added by their absolute path, their items listed (plugins with their sources,
- * skills with their folders and descriptions), a trust label set and read back; the same repository twice, a name held and a repository of
- * neither shape are refused; an update reads the new commit and keeps the label; and a skill installed from the skill repository shows as
- * installed on its item and carries the catalog's label, which follows the catalog, and is gone with it. Its store is its own at `ROOT`.
+ * A catalog read from a repository, on git for real: scratch repositories stand in for a plugin marketplace, a repository of packages and a
+ * plain skill repository, and the git place fetches them. Each is added by its absolute path, its items listed (plugins with their sources,
+ * packages and blocks and skills with their folders and descriptions), a trust label set and read back; the same repository twice, a name
+ * held and a repository of no shape are refused; an update reads the new commit and keeps the label; and a skill installed from the skill
+ * repository shows as installed on its item and carries the catalog's label, which follows the catalog, and is gone with it. Its store is
+ * its own at `ROOT`.
  */
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -123,6 +124,32 @@ describe('a catalog read from a repository: its items listed, its trust label se
     const listed = await runWith(e, catalogsList);
     assert.deepEqual(listed.map((c) => c.metadata.name).sort(), ['fixture-market', 'skillbox']);
     assert.deepEqual(fs.readdirSync(path.join(ROOT, 'installing')), [], 'the work folder is removed');
+  });
+
+  test('a repository of packages lists its templates and add-ons, then the blocks beside its add-ons/ folder, and no stray SKILL.md', async () => {
+    const shelf = repository('shelf', (repo) => {
+      put(repo, 'kit/team/nemia.yaml', 'apiVersion: nemia.dev/v1alpha1\nkind: Template\nmetadata:\n  name: team\n  description: A team.\n');
+      put(repo, 'kit/team/skills/inner/SKILL.md', '---\nname: inner\ndescription: Inside the template.\n---\nIn.\n');
+      put(repo, 'kit/add-ons/notes/nemia.yaml', 'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: notes\n');
+      put(repo, 'kit/workflows/digest/WORKFLOW.md', '---\ndescription: A weekly digest.\n---\nDigest.\n');
+      put(repo, 'kit/agents/writer/agent.yaml', 'name: writer\ndescription: Writes plainly.\n');
+      put(repo, 'kit/skills/plain/SKILL.md', '---\nname: plain\ndescription: Plain words.\n---\nPlain.\n');
+      put(repo, 'kit/workflows/empty/notes.md', 'No WORKFLOW.md, so no block.\n');
+      put(repo, 'loose/SKILL.md', '---\nname: loose\n---\nLoose.\n');
+    });
+    const read = await add({ source: shelf });
+    assert.equal(read.status.shape, 'packages');
+    assert.deepEqual(
+      read.status.items.map((item) => [item.name, item.kind, item.path, item.description, item.installed]),
+      [
+        ['notes', 'add-on', 'kit/add-ons/notes', null, false],
+        ['team', 'template', 'kit/team', 'A team.', false],
+        ['digest', 'workflow', 'kit/workflows/digest', 'A weekly digest.', false],
+        ['writer', 'agent', 'kit/agents/writer', 'Writes plainly.', false],
+        ['plain', 'skill', 'kit/skills/plain', 'Plain words.', false],
+      ],
+    );
+    await runWith(e, catalogRemove('shelf'));
   });
 
   test('a trust label set is read back, and a write naming another source is refused', async () => {

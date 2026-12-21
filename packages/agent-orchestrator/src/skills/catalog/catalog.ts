@@ -18,9 +18,10 @@ const nameOf = (read: CatalogRead) => {
 const refused = (message: string) => ({ kind: 'refused', message }) satisfies CatalogFound;
 
 /**
- * The catalog a fetched tree is: a plugin marketplace where it holds the marketplace file, else a repository of skills; refused where the
- * file does not read, an entry lacks its name or source, or the tree has neither shape.
- * @param read What the tree holds: the name asked, the repository's URL, the marketplace file as read, and each skill folder.
+ * The catalog a fetched tree is: a plugin marketplace where it holds the marketplace file, else a repository of packages where it holds
+ * one, else a repository of skills; refused where the file does not read, an entry lacks its name or source, or the tree has no shape.
+ * @param read What the tree holds: the name asked, the repository's URL, the marketplace file as read, its packages and blocks, and each
+ * skill folder.
  */
 export const catalogOf: CatalogOf = (read) => {
   const found = read.marketplace;
@@ -46,8 +47,22 @@ export const catalogOf: CatalogOf = (read) => {
       })),
     };
   }
+  if (read.packages.length > 0)
+    return {
+      kind: 'packages',
+      name: nameOf(read),
+      items: read.packages.map((found) => ({
+        name: found.name,
+        kind: found.kind,
+        description: found.description,
+        path: found.path,
+        source: null,
+      })),
+    };
   if (read.skills.length === 0)
-    return refused(`${read.url} is no catalog: it holds no marketplace file and no SKILL.md. Add a repository of one of those two shapes.`);
+    return refused(
+      `${read.url} is no catalog: it holds no marketplace file, no nemia.yaml and no SKILL.md. Add a repository of one of those three shapes.`,
+    );
   return {
     kind: 'skills',
     name: nameOf(read),

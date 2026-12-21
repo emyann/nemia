@@ -13,7 +13,7 @@ import { ListMeta } from './meta.ts';
 export const RunClock = Schema.Struct({
   wallMs: Schema.Finite.annotate({ description: "The run's wall time in milliseconds, the sum of the five below." }),
   sessionsMs: Schema.Finite.annotate({ description: 'The milliseconds its sessions were at work.' }),
-  checksMs: Schema.Finite.annotate({ description: 'The milliseconds its checks were at work.' }),
+  checksMs: Schema.Finite.annotate({ description: 'The milliseconds its checks ran or waited on their conditions while no session ran.' }),
   personMs: Schema.Finite.annotate({ description: "The milliseconds it waited on a person's turn." }),
   slotMs: Schema.Finite.annotate({ description: 'The milliseconds it waited for a run slot.' }),
   restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the four above.' }),

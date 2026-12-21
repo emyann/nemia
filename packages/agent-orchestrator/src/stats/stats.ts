@@ -25,7 +25,15 @@ import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { nodeFate } from '../route/index.ts';
-import { gateWaitOf, tryEndOf, type Timeline, type TimelineTry } from '../timeline/index.ts';
+import {
+  checksMsOf,
+  conditionWaitsOf,
+  gateWaitOf,
+  tryEndOf,
+  type ConditionWait,
+  type Timeline,
+  type TimelineTry,
+} from '../timeline/index.ts';
 import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
 import type { Selectors } from '../watch/selector.ts';
@@ -72,7 +80,8 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
 
 /**
  * One try of one step that ended, on the UTC day it ended: its check's end, or its session's where it has no check. `agent` is the
- * step's agent, null where it names none. `ranMs` is its session's and its check's run times, `checkMs` its check's alone, `costUsd`
+ * step's agent, null where it names none. `ranMs` is its session's and its checks' run times, `checkMs` its checks' alone, together
+ * with their waits on a condition (`checksMsOf`), `costUsd`
  * what its session cost, `check` its check's verdict, null with no check, and `gateWaitMs` the wait for a person's approval of this try:
  * each null where not measured. A try that answered an earlier try's session is a fact of its own, ended when its turn did, with no run
  * time and no cost of its own, as a recheck's try has none: the session's are on the try that filed it.
@@ -236,11 +245,19 @@ export function memoryOf(of: readonly TryMemoryFact[]) {
   };
 }
 
-/** Each check of a try on the clock, by name (`TimelineTry.checks`, or its one check as `check`), as its fact holds it (`CheckFact`). */
-const checkFactsOf = (r: RunRead, t: TimelineTry) =>
-  (t.checks ?? (t.check ? [{ name: 'check', span: t.check }] : [])).map(
-    ({ name, span }) => ({ name, ms: span.ranMs, verdict: r.verdictOf(span.taskId) }) satisfies CheckFact,
-  );
+/**
+ * Each check of a try on the clock, by name (`TimelineTry.checks`, or its one check as `check`), as its fact holds it (`CheckFact`): a
+ * check on a condition took its wait (`ConditionWait`), which its task's run does not hold.
+ */
+const checkFactsOf = (r: RunRead, t: TimelineTry, waits: readonly ConditionWait[]) =>
+  (t.checks ?? (t.check ? [{ name: 'check', span: t.check }] : [])).map(({ name, span }) => {
+    const wait = waits.find((w) => w.name === name && w.to !== null);
+    return {
+      name,
+      ms: !wait || wait.to === null ? span.ranMs : wait.to - wait.from,
+      verdict: r.verdictOf(span.taskId),
+    } satisfies CheckFact;
+  });
 
 /**
  * One run that finished, on the UTC day its last task ended. `rounds` holds, for each
@@ -366,11 +383,14 @@ const consumedFacts = (used: Consumed | undefined) =>
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
+  const waits = conditionWaitsOf(r.run, r.timeline, r.steps);
   return r.steps.flatMap((step) =>
     (r.timeline.steps[step.name] ?? []).flatMap((t) => {
       const end = tryEndOf(t);
       if (!end) return [];
       const denied = t.session ? r.deniedOf(t.session.taskId) : null;
+      const waited = waits.filter((w) => w.step === step.name && w.try === t.try);
+      const checkMs = checksMsOf(t, waited, step.name);
       return [
         {
           ...keys,
@@ -378,8 +398,8 @@ function tryFactsOf(r: RunRead) {
           step: step.name,
           try: t.try,
           agent: step.agent?.name ?? null,
-          ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
-          checkMs: t.check?.ranMs ?? null,
+          ranMs: knownSum([t.session?.ranMs, checkMs]),
+          checkMs,
           costUsd: t.used?.costUsd ?? null,
           ...consumedFacts(t.used),
           check: t.check ? r.verdictOf(t.check.taskId) : null,
@@ -390,7 +410,7 @@ function tryFactsOf(r: RunRead) {
           tallies: (step.tally ?? []).flatMap((tally) =>
             tallyValuesIn(tally, t.session ? r.closeoutOfTask(t.session.taskId)?.output : undefined),
           ),
-          checks: checkFactsOf(r, t),
+          checks: checkFactsOf(r, t, waited),
           pictures: t.try === 1 ? picturesHanded(r.run.steps[step.name]?.pictures) : null,
           ...ownMemoryOf(r, t),
         },

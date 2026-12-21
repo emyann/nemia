@@ -10,7 +10,8 @@ import type { RepositoryRun } from '../record/record.ts';
 import type { Consumed } from '../usage/usage.ts';
 import type { StepSpec } from '../step/step.ts';
 import { timeline, type AttemptClock, type TaskClock } from './timeline.ts';
-import { atWork, gateWaitOf, ranMs, runTokens, tryEndOf, unionMs } from './took.ts';
+import { atWork, checksMsOf, conditionWaitsOf, gateWaitOf, ranMs, runTokens, tryEndOf, unionMs } from './took.ts';
+import { filedViews } from '../../test/filed.ts';
 
 const run = (steps: RepositoryRun['steps']) =>
   ({
@@ -237,4 +238,88 @@ describe("`gateWaitOf` and `tryEndOf`: a gate waited from its try's end — an a
     assert.equal(tryEndOf(during.steps.ask[1]), null);
     assert.equal(gateWaitOf(running, during, ASK, during.steps.ask[1]), null, 'not a wait from the first turn, which ended earlier');
   });
+});
+
+describe("`conditionWaitsOf` and `checksMsOf`: a check on a condition runs nothing while it waits, and its wait is the checks' time", () => {
+  const SHIP = {
+    name: 'ship',
+    kind: 'step',
+    after: [],
+    body: '',
+    checks: [
+      { name: 'local', run: 'npm test', after: [] },
+      { name: 'ci', condition: 'ci', after: ['local'] },
+    ],
+  } as unknown as StepSpec;
+  const done = (from: string, to: string, settled: 'succeeded' | 'failed' = 'succeeded') =>
+    ({ state: { brief: 'x', settled, attempts: [attempt(from, to)] } }) satisfies TaskClock;
+  const laid = (local: string, ci: string) => ({ taskId: local, tasks: { local, ci } });
+  const read = (steps: RepositoryRun['steps'], tasks: Record<string, [string, TaskClock]>) => {
+    const r = run(steps);
+    const views = filedViews(
+      new Map(Object.entries(tasks).map(([id, [, view]]) => [id, view])),
+      new Map(Object.entries(tasks).map(([id, [filed]]) => [id, filed])),
+    );
+    return { r, views, tl: timeline(r, views, [SHIP]) };
+  };
+  const passed = (views: ReadonlyMap<string, TaskClock>) => (id: string) => views.get(id)?.state.settled === 'succeeded';
+  const ONE = { ship: { taskId: 's', check: laid('sl', 'sc') } } satisfies RepositoryRun['steps'];
+  const SESSION: Record<string, [string, TaskClock]> = {
+    s: [at(10), done(at(10), at(10, 20))],
+    sl: [at(10, 20), done(at(10, 21), at(10, 25))],
+  };
+  const rows = [
+    {
+      name: 'a condition decided waited from the end of the checks it comes after to the filing of its task',
+      steps: ONE,
+      tasks: { ...SESSION, sc: [at(11, 5), done(at(11, 5), at(11, 5))] },
+      open: true,
+      waits: [{ step: 'ship', try: 1, name: 'ci', from: Date.parse(at(10, 25)), to: Date.parse(at(11, 5)) }],
+      checksMs: [44 * 60_000],
+    },
+    {
+      name: 'a condition not decided on the try the step is on still waits, and no time of it is counted until it is',
+      steps: ONE,
+      tasks: SESSION,
+      open: true,
+      waits: [{ step: 'ship', try: 1, name: 'ci', from: Date.parse(at(10, 25)), to: null }],
+      checksMs: [4 * 60_000],
+    },
+    {
+      name: 'read with no word of what passed, only the waits that ended are read',
+      steps: ONE,
+      tasks: SESSION,
+      open: false,
+      waits: [],
+      checksMs: [4 * 60_000],
+    },
+    {
+      name: 'a check it comes after that failed: the condition is never waited on',
+      steps: ONE,
+      tasks: { ...SESSION, sl: [at(10, 20), done(at(10, 21), at(10, 25), 'failed')] },
+      open: true,
+      waits: [],
+      checksMs: [4 * 60_000],
+    },
+    {
+      name: 'a try left behind undecided waited a time nobody dated; the next waits from its own checks, never before the try behind ended',
+      steps: {
+        ship: { taskId: 's', check: laid('sl2', 'sc2'), tries: [{ taskId: 's', check: laid('sl', 'sc'), cause: 'recheck' }] },
+      } as unknown as RepositoryRun['steps'],
+      tasks: { ...SESSION, sl2: [at(11), done(at(11), at(11, 4))], sc2: [at(11, 30), done(at(11, 30), at(11, 30))] },
+      open: true,
+      waits: [{ step: 'ship', try: 2, name: 'ci', from: Date.parse(at(11, 4)), to: Date.parse(at(11, 30)) }],
+      checksMs: [4 * 60_000, 30 * 60_000],
+    },
+  ] as const;
+  for (const row of rows)
+    test(row.name, () => {
+      const { r, views, tl } = read(row.steps, row.tasks as Record<string, [string, TaskClock]>);
+      const waits = conditionWaitsOf(r, tl, [SHIP], row.open ? passed(views) : undefined);
+      assert.deepEqual(waits, row.waits);
+      assert.deepEqual(
+        (tl.steps.ship ?? []).map((t) => checksMsOf(t, waits, 'ship')),
+        row.checksMs,
+      );
+    });
 });

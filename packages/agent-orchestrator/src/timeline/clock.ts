@@ -13,11 +13,12 @@ import { hasGate, sessionTasks } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { timeline, type TaskClock, type TaskSpan, type Timeline, type TimelineTry } from './timeline.ts';
-import { gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
+import { conditionWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
 
 /**
  * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the five others add up to it exactly. `sessionsMs` is the
- * time any session of it ran; `checksMs` the time a check ran and no session did; `personMs` the time it waited on a person and nothing
+ * time any session of it ran; `checksMs` the time a check ran, or waited on its condition (`conditionWaitsOf`: a verdict a program
+ * writes), and no session did; `personMs` the time it waited on a person and nothing
  * ran — at a gate until its approval, on a blocked sign-off until its answer, on a step that waits on a person still; `slotMs` the time a
  * task, or the run itself, waited for a slot and none of the three before held; `restMs` what none of the four covers: a wait on another
  * run, a hold, the passes between two steps, and a wait of the run itself on a person, which the record does not date.
@@ -132,7 +133,8 @@ export function clockReadingOf(
   const sessionIds = new Set(Object.values(run.steps).flatMap((record) => sessionTasks(record)));
   const checkIds = [...new Set(runTasks(run))].filter((id) => !sessionIds.has(id));
   const sessionRan = ranOf([...sessionIds], views);
-  const checkRan = ranOf(checkIds, views);
+  const waited = conditionWaitsOf(run, tl, steps, (id) => views.get(id)?.state.settled === 'succeeded');
+  const checkRan = [...ranOf(checkIds, views), ...waited.map(({ from, to }) => ({ from, to }) satisfies Ran)];
   const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(tl, steps, waiting)];
   const slotSpans = slotWaits(run, tl);
   const sessions = clipped(sessionRan, wall);

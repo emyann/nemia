@@ -4,7 +4,6 @@
  * tree before and after, never from an author's words, so an update says only what it asks for beyond what the factory had. Pure.
  */
 import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, isWorkflowPage } from '../../step/step.ts';
-import { treeWiringOf } from '../applied/applied.store.ts';
 import type { Settings } from '../applied/settings.ts';
 import type { TreeFile } from './merge.ts';
 import { keysOf, namesIn } from './relied.ts';
@@ -34,13 +33,6 @@ const bodyOf = (bytes: Buffer | undefined) => (bytes === undefined ? undefined :
 /** The commands a step's keys run, as one text to compare: empty where it runs none. */
 const commandsOf = (keys: Readonly<Record<string, unknown>>) =>
   COMMANDS.some((key) => keys[key] !== undefined) ? JSON.stringify(COMMANDS.map((key) => keys[key] ?? null)) : '';
-
-/** The programs a tree's wiring names (`factory.json`), each as its text, to compare: none where its wiring does not read. */
-function programsOf(files: readonly TreeFile[]) {
-  const read = treeWiringOf(files);
-  const programs = 'wiring' in read ? (read.wiring.programs ?? {}) : {};
-  return new Map(Object.entries(programs).map(([name, spec]) => [name, JSON.stringify(spec)]));
-}
 
 /** The servers a tree's steps and agents load, each once. */
 function serversIn(files: ReadonlyMap<string, Buffer>) {
@@ -96,19 +88,20 @@ const removedSteps = (was: ReadonlyMap<string, Buffer>, is: ReadonlyMap<string, 
  * @param now The files of the render it is to take.
  * @param hires The agent hired into each step of `now`, by `<workflow>/<step>`.
  * @param settings The factory's settings before, and those it renders with now.
+ * @param programs The programs the factory's wiring names before, and those the render's names, each by name with its spec as text.
  */
 export function installedBy(
   base: readonly TreeFile[],
   now: readonly TreeFile[],
   hires: Readonly<Record<string, string>>,
   settings: { before: Settings; now: Settings },
+  programs: { before: ReadonlyMap<string, string>; now: ReadonlyMap<string, string> },
 ) {
   const was = new Map(base.map(({ path, bytes }) => [path, bytes]));
   const is = new Map(now.map(({ path, bytes }) => [path, bytes]));
   const found: Found = { runs: [], roles: new Set(), steps: [], reads: new Set() };
   for (const [path, bytes] of is) fileFound(path, was.get(path), bytes, hires, found);
-  const programs = programsOf(base);
-  for (const [name, spec] of programsOf(now)) if (programs.get(name) !== spec) found.runs.push(`the program ${name}`);
+  for (const [name, spec] of programs.now) if (programs.before.get(name) !== spec) found.runs.push(`the program ${name}`);
   const servers = serversIn(was);
   return {
     runs: found.runs,

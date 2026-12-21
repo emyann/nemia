@@ -62,6 +62,7 @@ import {
   proposalsFor,
   resolutionsFile,
   treeDir,
+  treeWiringOf,
   writeResolutions,
   type Entry,
 } from '../applied/applied.store.ts';
@@ -409,11 +410,22 @@ const suggestsSaid = (base: readonly Entry[], now: readonly Entry[]) => {
 };
 
 /**
+ * The programs the wiring of the tree `files` names (`factory.json`), each by name with its spec as text, to compare: none where its
+ * wiring does not read.
+ */
+function programsOf(files: readonly Entry[]) {
+  const read = treeWiringOf(files);
+  const programs = 'wiring' in read ? (read.wiring.programs ?? {}) : {};
+  return new Map(Object.entries(programs).map(([name, spec]) => [name, JSON.stringify(spec)]));
+}
+
+/**
  * What an upgrade installs beyond what the factory had, as its preview says it for the person to approve: left out where it installs
  * nothing new.
  */
 const installsSaid = (factory: Factory, base: readonly Entry[], render: RenderedAt) => {
-  const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params });
+  const programs = { before: programsOf(base), now: programsOf(render.entries) };
+  const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
   return installsNothing(installs) ? {} : { installs };
 };
 

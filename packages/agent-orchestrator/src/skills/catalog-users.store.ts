@@ -28,17 +28,19 @@ const foldersIn = (dir: string) =>
  */
 export const factoryUsesOf = Effect.fn('factoryUsesOf')(function* (home: string, repository: string) {
   const listing = yield* listedAt(home);
-  return listing.flatMap((f) => {
-    if ('error' in f) return [];
-    const pins = [f.template?.from, ...(f.template?.addOns ?? []).map((one) => one.from)];
-    const pinned = pins.flatMap((from) =>
-      from !== undefined && sameRepository(from.repository) === sameRepository(repository) ? [from.path] : [],
-    );
-    const tree = f.tree;
-    const holds =
-      pinned.length && tree !== undefined
-        ? HOLDERS.flatMap(([kind, folder]) => foldersIn(path.join(tree, folder)).map((name) => ({ kind, name })))
-        : [];
-    return [{ name: f.name, pinned, holds } satisfies FactoryUses];
-  });
+  return [...listing]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((f) => {
+      if ('error' in f) return [];
+      const pins = [f.template?.from, ...(f.template?.addOns ?? []).map((one) => one.from)];
+      const pinned = pins.flatMap((from) =>
+        from !== undefined && sameRepository(from.repository) === sameRepository(repository) ? [from.path] : [],
+      );
+      const tree = f.tree;
+      const holds =
+        pinned.length && tree !== undefined
+          ? HOLDERS.flatMap(([kind, folder]) => foldersIn(path.join(tree, folder)).map((name) => ({ kind, name })))
+          : [];
+      return [{ name: f.name, pinned, holds } satisfies FactoryUses];
+    });
 });

@@ -42,13 +42,29 @@ export const LEDGER: AddOn = {
 };
 
 /** The factory made from `mill`, with `inspect` attached. */
-const MILL_FACTORY = (() => {
+export const MILL_FACTORY = (() => {
   const factory = millFactory();
-  return { ...factory, template: { ...factory.template, source: 'mill', addOns: [{ name: 'inspect' }] } } as typeof factory;
+  return { ...factory, template: { ...factory.template, source: 'mill', addOns: [{ name: 'inspect', version: '1.2.0' }] } } as typeof factory;
 })();
 
-/** Every read of the Library's packages, under its query's key: the add-ons `addOns`, `mill`, its workflows and agents, the factory. */
-export const packagesSeeded = (addOns: readonly AddOn[] = [INSPECT, LEDGER]) =>
+/** A factory made from `mill` with no add-on. */
+export const FORGE_FACTORY = (() => {
+  const factory = millFactory({ name: 'forge' });
+  return { ...factory, template: { ...factory.template, source: 'mill' } } as typeof factory;
+})();
+
+/** A factory made by hand: it has no template. */
+export const BENCH_FACTORY = { ...millFactory({ name: 'bench' }), template: null } as ReturnType<typeof millFactory>;
+
+/**
+ * Every read of the Library's packages, under its query's key: the add-ons `addOns`, `mill`, its workflows and agents, the factories.
+ * @param addOns The add-ons the Library lists.
+ * @param factories The factories the board lists.
+ */
+export const packagesSeeded = (
+  addOns: readonly AddOn[] = [INSPECT, LEDGER],
+  factories: readonly ReturnType<typeof millFactory>[] = [MILL_FACTORY],
+) =>
   seeded([
     [templatesQuery.queryKey, [MILL]],
     [templateQuery('mill').queryKey, MILL],
@@ -56,5 +72,5 @@ export const packagesSeeded = (addOns: readonly AddOn[] = [INSPECT, LEDGER]) =>
     [templateAgentsQuery('mill').queryKey, AGENTS],
     [addOnsQuery.queryKey, addOns],
     ...addOns.map((addOn) => [addOnQuery(addOn.metadata.name).queryKey, addOn] as [readonly unknown[], unknown]),
-    [factoriesQuery.queryKey, [MILL_FACTORY]],
+    [factoriesQuery.queryKey, factories],
   ]);

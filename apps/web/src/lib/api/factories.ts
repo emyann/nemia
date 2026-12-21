@@ -38,12 +38,14 @@ export type {
 
 /**
  * The template a factory is made from: where it is, the version wanted and the settings its factory holds; the version its tree was
- * last applied at, null before the daemon renders it; and the conditions the daemon wrote, none before then.
+ * last applied at, null before the daemon renders it; and the conditions the daemon wrote, none before then. `addOns` are those it
+ * extends it with, each by name and the version pinned; absent for none.
  */
 export type FactoryTemplate = {
   source: string;
   version: string;
   settings: Readonly<Record<string, string | number | boolean>>;
+  addOns?: readonly { readonly name: string; readonly version: string }[];
   applied: string | null;
   conditions: readonly FactoryCondition[];
 };

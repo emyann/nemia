@@ -60,6 +60,35 @@ const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
 const reliedLine = (r: NonNullable<FactoryUpgradePlan['relies']>[number]) =>
   `${r.name} (${r.workflows.join(', ')}): ${r.has === undefined ? 'checked once it is in' : r.has ? 'has' : 'lacks'}`;
 
+/** The files that merge cleanly, counted, and each with the side it came from. */
+function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
+  const sides = ['template', 'factory', 'both'] as const;
+  return (
+    <Part name="merged" title="Merges cleanly">
+      <Body size="medium" component="p" data-plan-merged={merge.merged.length}>
+        {merge.merged.length} {merge.merged.length === 1 ? 'file' : 'files'}
+      </Body>
+      {merge.merged.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-on-surface-variant">Each file and the side it came from</summary>
+          <ul className="mt-1 flex flex-col gap-1">
+            {sides.flatMap((side) =>
+              merge.merged
+                .filter((m) => m.from === side)
+                .map((m) => (
+                  <Body size="small" component="li" key={m.at} className="flex flex-wrap gap-x-2" data-plan-file={m.from}>
+                    <span className="font-mono break-all">{m.at}</span>
+                    <span className="text-on-surface-variant">{m.from === 'factory' ? 'yours' : m.from}</span>
+                  </Body>
+                )),
+            )}
+          </ul>
+        </details>
+      )}
+    </Part>
+  );
+}
+
 /**
  * An upgrade plan drawn whole: the add-ons it moves, what it would break, what it installs, the settings it drops, its conflicts and
  * the files that merge cleanly. Each section is marked `data-plan-section`; a section with nothing to say is not drawn.
@@ -69,12 +98,20 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
   const installs = plan.installs;
   const rows = installs === undefined ? [] : INSTALLS.filter(([key]) => installs[key].length > 0);
   const relies = plan.relies ?? [];
-  const sides = ['template', 'factory', 'both'] as const;
   return (
     <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
       <Body size="medium" component="p" data-plan-versions>
-        {plan.name}: <span className="font-mono">{plan.from ?? 'unknown'}</span> → <span className="font-mono">{plan.to}</span>
+        {plan.name}: <span className="font-mono">{plan.first === true ? 'no template' : (plan.from ?? 'unknown')}</span> →{' '}
+        <span className="font-mono">{plan.to}</span>
       </Body>
+      {plan.first === true && (
+        <Part name="first" title="Template">
+          <Body size="medium" component="p">
+            Made with no template: it goes onto the blank template at <span className="font-mono">{plan.to}</span>, and keeps its workflows
+            where they are.
+          </Body>
+        </Part>
+      )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (
         <Part name="addons" title="Add-ons">
           <Lines lines={plan.addOns.map(addOnLine)} />
@@ -119,28 +156,7 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
           </ul>
         </Part>
       )}
-      <Part name="merged" title="Merges cleanly">
-        <Body size="medium" component="p" data-plan-merged={plan.merge.merged.length}>
-          {plan.merge.merged.length} {plan.merge.merged.length === 1 ? 'file' : 'files'}
-        </Body>
-        {plan.merge.merged.length > 0 && (
-          <details>
-            <summary className="cursor-pointer text-on-surface-variant">Each file and the side it came from</summary>
-            <ul className="mt-1 flex flex-col gap-1">
-              {sides.flatMap((side) =>
-                plan.merge.merged
-                  .filter((m) => m.from === side)
-                  .map((m) => (
-                    <Body size="small" component="li" key={m.at} className="flex flex-wrap gap-x-2" data-plan-file={m.from}>
-                      <span className="font-mono break-all">{m.at}</span>
-                      <span className="text-on-surface-variant">{m.from === 'factory' ? 'yours' : m.from}</span>
-                    </Body>
-                  )),
-              )}
-            </ul>
-          </details>
-        )}
-      </Part>
+      <Merged merge={plan.merge} />
     </div>
   );
 }
@@ -148,8 +164,22 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
 /**
  * The offer under a plan: the words that say what the press does, or why there is none, and the press. The offer is the one
  * `upgradeOffer` decides.
+ * @param props.plan The plan the offer is under.
+ * @param props.press Files the upgrade.
+ * @param props.pending Whether the filing is still out.
+ * @param props.label The press's words.
  */
-function Offer({ plan, press, pending }: { plan: FactoryUpgradePlan; press: () => void; pending: boolean }) {
+export function PlanOffer({
+  plan,
+  press,
+  pending,
+  label,
+}: {
+  plan: FactoryUpgradePlan;
+  press: () => void;
+  pending: boolean;
+  label: string;
+}) {
   const offer = upgradeOffer({ breaks: plan.breaks?.length ?? 0, conflicts: plan.merge.conflicts.length });
   if (offer.kind === 'held')
     return (
@@ -171,7 +201,7 @@ function Offer({ plan, press, pending }: { plan: FactoryUpgradePlan; press: () =
       </Body>
       <div>
         <CutPress data-upgrade-press pending={pending} isDisabled={pending} onPress={press}>
-          Upgrade
+          {label}
         </CutPress>
       </div>
     </div>
@@ -216,7 +246,7 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
       {plan !== null && (
         <>
           <UpgradePlanView plan={plan} />
-          <Offer plan={plan} press={() => filed.mutate(plan.next.digest)} pending={filed.isPending} />
+          <PlanOffer plan={plan} press={() => filed.mutate(plan.next.digest)} pending={filed.isPending} label="Upgrade" />
         </>
       )}
     </div>

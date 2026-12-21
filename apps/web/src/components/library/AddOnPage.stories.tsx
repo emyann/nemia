@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { BENCH_FACTORY, FORGE_FACTORY, MILL_FACTORY, packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { column } from '../../../.storybook/appliedTab';
 import { filed, upgradeHandler, upgradePlan } from '../../../.storybook/fixtures/applied';
 import { AddOnPage } from './AddOnPage';
 
@@ -12,13 +13,7 @@ const meta: Meta<ComponentProps<typeof AddOnPage> & { width: number }> = {
   component: AddOnPage,
   args: { name: 'inspect', width: 1100 },
   parameters: { msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', to: '1.2.0' }] }))] } },
-  render: ({ width, ...args }) => (
-    <Suspense>
-      <div style={{ width }}>
-        <AddOnPage {...args} />
-      </div>
-    </Suspense>
-  ),
+  render: ({ width, ...args }) => <Suspense>{column(width, <AddOnPage {...args} />)}</Suspense>,
   decorators: [
     (Story) => (
       <QueryClientProvider client={packagesSeeded(undefined, [MILL_FACTORY, FORGE_FACTORY, BENCH_FACTORY])}>
@@ -132,3 +127,15 @@ export const AddHeld: Story = {
     await expect(sheet.querySelector('[data-upgrade-press]')).toBeNull();
   },
 };
+
+/** Add on `forge` with the sheet left open on the plan it drew, held by its press. */
+export const AddSheet: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(rowOf(canvasElement, 'forge')).getByRole('button', { name: 'Add' }));
+    const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
+    await waitFor(() => expect(sheet.querySelector('[data-upgrade-press]')).not.toBeNull());
+  },
+};
+
+/** The same, in a narrow column: the sheet fills the width the kit's scrim leaves. */
+export const AddSheetNarrow: Story = { ...AddSheet, args: { name: 'inspect', width: 360 } };

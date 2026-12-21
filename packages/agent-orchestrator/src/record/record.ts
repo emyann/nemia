@@ -154,7 +154,9 @@ export type PrunedFiles = { at: string; bytes: number };
  * A person's word at a gate, as its file says it (`nemia approve`): the step, the try it approves, when, and what they said with it — the
  * words every step after the gate is handed under `## Approved` (`approvedSection`). `message` is absent on an approval given without any.
  * `budgets`: the caps it sets for the steps after the gate, by step, in dollars — the budgets the gated step proposed, with the amounts the
- * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none. `actor`: who
+ * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
+ * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`declinesFor`); absent where it
+ * declines none. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {
@@ -163,6 +165,7 @@ export type Approval = {
   at: string;
   message?: string;
   budgets?: Record<string, number>;
+  declined?: { node: string; name: string }[];
   actor?: Actor;
 };
 

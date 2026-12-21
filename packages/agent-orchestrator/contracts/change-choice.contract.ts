@@ -30,13 +30,11 @@ const changesChosenSpec = spec<(names: readonly string[], declined: readonly str
     },
     aDeclinedItemIsRecordedNotApplied: {
       description: 'An item the person declined is recorded declined, and never applied',
-      condition: ({ input: [names, declined], output }) =>
-        names.every((n, i) => !isDeclined(n, declined) || output[i] === 'decline'),
+      condition: ({ input: [names, declined], output }) => names.every((n, i) => !isDeclined(n, declined) || output[i] === 'decline'),
     },
     anItemNotDeclinedIsApplied: {
       description: 'Every item the person did not decline stands as a yes and is applied, so declining none applies all',
-      condition: ({ input: [names, declined], output }) =>
-        names.every((n, i) => isDeclined(n, declined) || output[i] === 'apply'),
+      condition: ({ input: [names, declined], output }) => names.every((n, i) => isDeclined(n, declined) || output[i] === 'apply'),
     },
   },
 });
@@ -52,8 +50,7 @@ const declineRefusedSpec = spec<(items: readonly ChangeDecline[], declines: read
     theRefusalNamesAnUnlistedDecline: {
       description: 'A refused approval names one of its own declines, and that one names no item listed behind the gate',
       condition: ({ input: [items, declines], output }) =>
-        output === null ||
-        declines.some((d) => d.node === output.node && d.name === output.name && !namesAnItem(d, items)),
+        output === null || declines.some((d) => d.node === output.node && d.name === output.name && !namesAnItem(d, items)),
     },
   },
 });

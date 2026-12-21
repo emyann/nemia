@@ -3,7 +3,7 @@
  * `workflows/`, and a schema's, a `.json` file directly in that folder, each refusal a sentence naming the fix (400). And the words a
  * key of a fixed list may be set to (`WORDS`); how each key is set is objects' (`NODE_KEY_FORM`).
  */
-import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, NODE_CARDS, SLOTS, type NodeKey } from 'agent-orchestrator/workflow';
+import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, SLOTS, type NodeKey } from 'agent-orchestrator/workflow';
 import { NODE_KINDS, PLACE_KINDS, type NodeKeyForm } from 'objects';
 
 /**
@@ -64,5 +64,4 @@ export const WORDS: Readonly<Partial<Record<NodeKey, readonly string[]>>> = {
   slot: SLOTS,
   denials: DENIALS,
   brief: NODE_BRIEFS,
-  card: NODE_CARDS,
 };

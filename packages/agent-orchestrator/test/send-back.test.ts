@@ -47,7 +47,7 @@ const aRepo = () => {
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   fs.writeFileSync(
     path.join(dir, 'back.md'),
-    '---\nkind: card\nplace: git\nafter: plan\ncard: patch\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
+    '---\nkind: card\nplace: git\nafter: plan\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
   );
   return repo;
 };
@@ -152,8 +152,8 @@ describe('a pass that released the claim and died before writing sent adopts it 
   });
 });
 
-describe('a run frozen with the retired card: backlog reads as a patch node and still sends its card back', () => {
-  test('the frozen step reads as card: patch with its relabel and no list', () => {
+describe('a run frozen with the retired card: backlog reads as a card node and still sends its card back', () => {
+  test('the frozen step reads as a card node with its relabel and no list, and no card: key', () => {
     const named = asNamed({
       name: 'back',
       kind: 'step' as const,
@@ -162,7 +162,7 @@ describe('a run frozen with the retired card: backlog reads as a patch node and 
       card: 'backlog',
       relabel: ['team.example/stage=backlog'],
     });
-    assert.deepEqual([named.card, named.relabel, named.forEach], ['patch', ['team.example/stage=backlog'], undefined]);
+    assert.deepEqual([named.relabel, named.forEach, 'card' in named], [['team.example/stage=backlog'], undefined, false]);
   });
 });
 

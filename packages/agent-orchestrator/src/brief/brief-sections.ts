@@ -27,6 +27,7 @@ import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from
 import { saidBy, type Said } from '../say/say.ts';
 import { loopSpan, upstreamOf } from '../workflow/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
+import { gateChanges, type GateChange } from '../changes/index.ts';
 import { heldLater } from '../round/round.ts';
 import { neverApproved } from '../forget/prune/prune.ts';
 import { answersOr } from '../question/index.ts';
@@ -765,10 +766,17 @@ export function acceptedSection(step: StepSpec, run: Run, steps: readonly StepSp
  * The approval a person types at `step`'s gate: an `--answer` for each question its closeout asks, and `[--budget <step>=<amount>]...`
  * where it proposes budgets for the steps after it.
  */
-function approveCommand(run: Run, step: StepSpec, said: Closeout | undefined) {
+function approveCommand(run: Run, step: StepSpec, said: Closeout | undefined, listed: readonly GateChange[] = []) {
   const budgets = proposedBudgets(step, said).length ? ' [--budget <step>=<amount>]...' : '';
-  return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}`;
+  const declines = listed.length ? ' [--decline <node>/<name>]...' : '';
+  return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}${declines}`;
 }
+
+/** The changes a gate lists, a line each: the `--decline` that says no to it and what it does, each a yes unless declined. */
+const changeLines = (listed: readonly GateChange[]) =>
+  listed.length
+    ? `\n  changes, each a yes unless you decline it:\n${listed.map((c) => `    ${c.node}/${c.name} — ${c.action} ${c.title}`).join('\n')}`
+    : '';
 
 /**
  * What `nemia decide` prints under each gated step whose gate has something to say: `approved 23:10Z — "ship the second reading"` for the
@@ -816,8 +824,9 @@ export function gateLines(
       const back = sendBackTo(step, run)
         .map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`)
         .join(' or ');
+      const listed = gateChanges(run, step, steps, closeoutOf) ?? [];
       lines[step.name] =
-        `awaiting approval:  ${approveCommand(run, step, closeoutOf(step.name))}${back ? `  — or send it back:  ${back}` : ''}`;
+        `awaiting approval:  ${approveCommand(run, step, closeoutOf(step.name), listed)}${back ? `  — or send it back:  ${back}` : ''}${changeLines(listed)}`;
     }
   }
   return lines;

@@ -1,0 +1,95 @@
+/**
+ * The changes a step signs off with, as data (`changes.ts`): the `x-shape` marker the output-schema loader expands to `CHANGES_SCHEMA`,
+ * the strict decoder (`changesOf`), a closeout frozen under a card node's own verb, and a closeout whose changes an applying node cannot
+ * carry out refused back to its session (`closeoutRefusals`), by each item's action. What a node does to a card that reads is the
+ * contract's (`contracts/card-act.contract.ts`), and which items a person's choices apply is `contracts/change-choice.contract.ts`'s.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import type { Closeout } from '../closeout/closeout.ts';
+import { closeoutRefusals, expandShapes } from '../question/question.ts';
+import { parseWorkflow } from '../workflow.ts';
+import { CHANGES_SCHEMA, changeFields, changesOf } from './changes.ts';
+
+const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
+  JSON.stringify({
+    type: 'object',
+    properties: { changes: { 'x-shape': 'changes', description: 'd' } },
+    required: ['changes'],
+    additionalProperties: false,
+  }),
+);
+
+const change = (name: string, over: object = {}) => ({
+  kind: 'Card',
+  action: 'create',
+  name,
+  resourceVersion: null,
+  body: 'Do it.',
+  labels: [] as string[],
+  files: [] as string[],
+  ...over,
+});
+
+/** A closeout of design giving `changes`, flat as a harness gives it under `output`. */
+const giving = (changes: unknown) => ({ outcome: 'done', summary: 's', artifacts: [], output: { changes } }) satisfies Closeout;
+
+const refused = (changes: unknown) => closeoutRefusals(design, giving(changes), [design]).length;
+
+describe('the `changes` shape of a step’s `output:`', () => {
+  test('the marker expands to CHANGES_SCHEMA, strict, and the step declares one field of it', () => {
+    const expanded = expandShapes({ changes: { 'x-shape': 'changes', description: 'd' } });
+    assert.ok('properties' in expanded);
+    assert.deepEqual(expanded.shapes, { changes: 'changes' });
+    assert.equal(CHANGES_SCHEMA.items.additionalProperties, false);
+    assert.deepEqual(changeFields(design), ['changes']);
+  });
+  test('a list of well-formed changes, and an empty one, decode', () => {
+    assert.ok(
+      Array.isArray(changesOf([change('a'), change('b', { action: 'patch', resourceVersion: '3', body: null, labels: ['a=b', 'c-'] })])),
+    );
+    assert.deepEqual(changesOf([]), []);
+    assert.deepEqual(changesOf([change('a', { files: ['shot.png'] })]), [change('a', { files: ['shot.png'] })]);
+  });
+  test('an item frozen before a card node said no verb reads with the verb of its node, with or without files', () => {
+    const { kind: _k, action: _a, ...former } = change('a');
+    const { files: _f, ...older } = former;
+    assert.deepEqual(changesOf([former], 'patch'), [change('a', { action: 'patch' })]);
+    assert.deepEqual(changesOf([older], 'delete'), [change('a', { action: 'delete' })]);
+    assert.ok('error' in changesOf([former]), 'with no verb of the node, an item with no action is no change');
+  });
+  for (const [name, value] of [
+    ['a value that is no list', 'a'],
+    ['an item with an extra key', [{ ...change('a'), extra: 1 }]],
+    ['an item with a key short', [{ name: 'a', body: 'x', labels: [] }]],
+    ['an item with no action', [{ ...change('a'), action: 'file' }]],
+    ['an item of a kind that is none', [{ ...change('a'), kind: 'Run' }]],
+    ['an item whose labels are no list of text', [change('a', { labels: 'a=b' })]],
+    ['an item whose body is a number', [change('a', { body: 3 })]],
+    ['an item whose files are no list of text', [change('a', { files: [3] })]],
+  ] as const) {
+    test(`REFUSED: ${name}`, () => assert.ok('error' in changesOf(value)));
+  }
+});
+
+describe('closeoutRefusals refuses changes their action cannot carry out', () => {
+  for (const [name, changes] of [
+    ['two changes named alike', [change('a'), change('a')]],
+    ['a create whose name is no lowercase word', [change('Not A Word')]],
+    ['a create with no body', [change('a', { body: null })]],
+    ['a create with a version', [change('a', { resourceVersion: '2' })]],
+    ['a create that removes a label', [change('a', { labels: ['area-'] })]],
+    ['a label edit that is none', [change('a', { labels: ['area'] })]],
+    ['a patch with no version', [change('a', { action: 'patch', body: null })]],
+    ['a delete with no version', [change('a', { action: 'delete', body: null })]],
+    ['an item with an extra key', [{ ...change('a', { action: 'patch', resourceVersion: '1' }), extra: 1 }]],
+  ] as const) {
+    test(`REFUSED: ${name}`, () => assert.equal(refused(changes), 1));
+  }
+  test('changes that fit their action, a body-less patch and an empty list are taken', () => {
+    assert.equal(refused([change('a', { labels: ['area=x'] }), change('b')]), 0);
+    assert.equal(refused([change('a', { action: 'patch', resourceVersion: '4', body: null, labels: ['ready-'] })]), 0);
+    assert.equal(refused([change('a', { action: 'delete', resourceVersion: '4', body: null })]), 0);
+    assert.equal(refused([]), 0);
+  });
+});

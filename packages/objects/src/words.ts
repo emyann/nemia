@@ -263,27 +263,33 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 
 /**
  * What a field of a step's declared output stands for, by its `x-shape` marker (`SHAPES`, question.ts): questions to a person, budgets
- * for the steps after it, parts to start as runs, cards for a card node to add, edit or remove, a link, or a commit. The board
+ * for the steps after it, parts to start as runs, changes for an applying node to carry out, a link, or a commit. The board
  * draws each by a widget of its own.
  */
-export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'cards', 'link', 'commit'] as const;
+export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link', 'commit'] as const;
 
 /**
- * What a card node does (`card:` of a step): add the cards of a list it is given (`create`), edit labels and bodies (`patch`: the run's own
- * card, sent back, where it has no list), or remove cards that are not started (`delete`).
+ * What one item of a step's changes asks of what it acts on (`action`): add a card (`create`), edit one's labels and body (`patch`), or
+ * remove one that is not started (`delete`), as Kubernetes' verbs name them.
  */
-export const NODE_CARDS = ['create', 'patch', 'delete'] as const;
+export const CHANGE_ACTIONS = ['create', 'patch', 'delete'] as const;
 
-/** One of `NODE_CARDS`. */
-export type NodeCard = (typeof NODE_CARDS)[number];
+/** One of `CHANGE_ACTIONS`. */
+export type ChangeAction = (typeof CHANGE_ACTIONS)[number];
+
+/** What one item of a step's changes acts on (`kind`), as Kubernetes' resource model names it: a card today. */
+export const CHANGE_KINDS = ['Card'] as const;
+
+/** One of `CHANGE_KINDS`. */
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /**
  * What a card node did to one card of its list, as its record says it: it filed the card (`create`), edited it (`patch`) or removed it
  * (`delete`), or left it and why: `filed` (a card stands already at the name a create gives), `patched` (it already reads so), `gone` (no
  * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it) or `written` (written since the
- * step read it).
+ * step read it) or `declined` (the person said no to it at the gate before the node).
  */
-export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written'] as const;
+export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written', 'declined'] as const;
 
 /** One of `CARD_ACTS`. */
 export type CardAct = (typeof CARD_ACTS)[number];

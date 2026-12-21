@@ -20,7 +20,7 @@ When the frontier is empty, ask one last round of one question: whether you shar
 your recommended answer. When the person confirms, sign off `done` with the intent, in the person's own terms. A decision the person has
 not made is an open question, never an answer you chose for them. If someone else answered for them, say who, beside each answer.
 
-`cards` is empty unless the interview proposed follow-up work that is not this intent's: those are filed in the inbox once the person approves,
+`changes` is empty unless the interview proposed follow-up work that is not this intent's: each is an item with `kind` Card and `action` create, filed in the inbox once the person approves (they may decline any),
 whichever way the intent goes next. The intent itself is never a card. A follow-up about a file handed with the card (a screenshot, a
 log) names it in its `files`, so the follow-up's run is handed it too.
 

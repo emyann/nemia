@@ -6,8 +6,13 @@ import { approveStep, type QuestionAnswer } from './api/asks.ts';
 import { useRunNamespace } from './runNamespace';
 import { runsMoved } from './runWrites';
 
-/** What an approval carries: its words, the answers to what the step asks, and the budgets a person changed. */
-type ApprovalBody = { message?: string; answers?: readonly QuestionAnswer[]; budgets?: readonly { step: string; usd: number }[] };
+/** What an approval carries: its words, the answers to what the step asks, the budgets a person changed and the changes they declined. */
+type ApprovalBody = {
+  message?: string;
+  answers?: readonly QuestionAnswer[];
+  budgets?: readonly { step: string; usd: number }[];
+  declined?: readonly { node: string; name: string }[];
+};
 
 /**
  * An approval of a step through the api (`approveStep`) — at its gate, or of a loop out of rounds as it stands, which the package ends

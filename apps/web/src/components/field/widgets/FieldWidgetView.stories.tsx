@@ -30,6 +30,8 @@ export const Parts: StoryObj<typeof meta> = {
 };
 
 const card = (name: string, body: string | null, labels: string[] = [], resourceVersion: string | null = null) => ({
+  kind: 'Card',
+  action: resourceVersion === null ? 'create' : 'patch',
   name,
   resourceVersion,
   body,
@@ -41,14 +43,14 @@ const CARDS = [
   card('a-card-whose-name-is-long-enough-to-need-cutting-short', null, ['sdlc/stage=backlog', 'ready-'], '41'),
 ];
 
-/** Cards for a card node to act on, wide: each one's name, the first line of its body and its label edits. */
-export const Cards: StoryObj<typeof meta> = {
-  args: { name: 'cards', widget: 'cards', given: true, value: CARDS },
+/** Changes for an applying node to carry out, wide: each one's action, name, the first line of its body and its label edits. */
+export const Changes: StoryObj<typeof meta> = {
+  args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
 };
 
-/** The same cards in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
-export const CardsNarrow: StoryObj<typeof meta> = {
-  args: { name: 'cards', widget: 'cards', given: true, value: CARDS },
+/** The same changes in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
+export const ChangesNarrow: StoryObj<typeof meta> = {
+  args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
   render: (args) => (
     <div style={{ width: 360 }}>
       <FieldWidgetView {...args} />

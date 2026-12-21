@@ -689,7 +689,7 @@ for (const name of ['set', 'plain'])
       table: { design: 'build', change: 'quick', nothing: 'nothing' },
     });
     assert.deepEqual([of('to-build')?.after, of('to-build')?.workflow, of('to-build')?.consumes], [['next'], 'build', ['intent']]);
-    assert.deepEqual([of('file-cards')?.kind, of('file-cards')?.forEach], ['card', 'intent.cards']);
+    assert.deepEqual([of('file-cards')?.kind, of('file-cards')?.forEach], ['card', 'intent.changes']);
     assert.deepEqual([of('to-quick')?.after, of('to-quick')?.workflow], [['next'], 'quick']);
   });
 

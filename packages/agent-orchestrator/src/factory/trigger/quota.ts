@@ -11,24 +11,24 @@ import type { StepSpec } from '../../step/step.ts';
 export type { ReachedWorkflow } from '../../../contracts/trigger-quota.contract.ts';
 
 /** A step as the walk reads it: whether it is a card node and of which kind, the workflow it files for, and its condition's eval. */
-export type ReachStep = Pick<StepSpec, 'workflow' | 'route' | 'card'>;
+export type ReachStep = Pick<StepSpec, 'workflow' | 'route'> & Partial<Pick<StepSpec, 'kind'>>;
 
 /**
- * What a step is, as far as quota goes: a card node (`workflow:` or `card:`) is a node; a condition is a table, a script or a judge by
+ * What a step is, as far as quota goes: a card node (a `workflow:` or card node) is a node; a condition is a table, a script or a judge by
  * its eval; any other step — an agent hired, its own, a remote one or a plain session — is a session.
  * @param step The step's card node keys and its condition's eval.
  */
 export const stepReach = (step: ReachStep) => {
   const kind: ReachStepKind =
-    step.workflow !== undefined || step.card !== undefined ? 'node' : step.route === undefined ? 'session' : step.route.kind;
+    step.workflow !== undefined || step.kind === 'card' ? 'node' : step.route === undefined ? 'session' : step.route.kind;
   return kind;
 };
 
 /**
  * The workflows a step of a reached workflow starts a run of: its `workflow:`, except on a card node, which starts none.
- * @param step The step's card node keys.
+ * @param step The step's kind and `workflow:`.
  */
-const filesFor = (step: ReachStep) => (step.card !== undefined || step.workflow === undefined ? [] : [step.workflow]);
+const filesFor = (step: ReachStep) => (step.kind === 'card' || step.workflow === undefined ? [] : [step.workflow]);
 
 /**
  * The workflows a trigger whose target is `target` reaches, the target first, each once: each a workflow's steps as `read` reads them,

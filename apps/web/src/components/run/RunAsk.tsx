@@ -33,6 +33,7 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
           framed={false}
           questions={askedIn(own.closeout)}
           budgets={own.gate?.budgets}
+          changes={own.gate?.changes}
         />
       </div>
     );

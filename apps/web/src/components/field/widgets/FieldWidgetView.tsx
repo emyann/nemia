@@ -144,24 +144,26 @@ function Parts({ value }: { value: unknown }) {
   );
 }
 
-/** One card of a closeout's list: its name, the first line of its body (or what it changes without one) and its label edits; else null. */
+/** One change of a closeout's list: its action, name, the first line of its body (or what it changes) and its label edits; else null. */
 const cardOf = (value: unknown) => {
   if (!isObject(value) || typeof value.name !== 'string') return null;
   const labels = Array.isArray(value.labels) ? value.labels.filter((l): l is string => typeof l === 'string') : [];
   const line = typeof value.body === 'string' ? (value.body.trim().split('\n')[0] ?? '') : '';
-  return { name: value.name, title: line || (labels.length ? 'labels only' : 'no change'), labels };
+  const action = typeof value.action === 'string' ? value.action : '';
+  return { name: value.name, action, title: line || (labels.length ? 'labels only' : 'no change'), labels };
 };
 
-/** The cards a step lists for a card node to add, edit or remove, in order: name, title and label edits, wrapping where narrow. */
-function Cards({ value }: { value: unknown }) {
+/** The changes a step lists for an applying node to carry out, in order: action, name, title and label edits, wrapping where narrow. */
+function Changes({ value }: { value: unknown }) {
   const cards = Array.isArray(value) ? value.map(cardOf) : [];
   if (!Array.isArray(value) || cards.some((c) => c === null)) return null;
   return (
-    <ol data-cards className="list-decimal space-y-1 pl-5">
+    <ol data-changes className="list-decimal space-y-1 pl-5">
       {cards.map((c) =>
         c ? (
           <Body key={c.name} size="medium" component="li" data-card={c.name} className="min-w-0">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-medium">{c.action}</span>
               <span className="max-w-full min-w-0 truncate font-mono" title={c.name}>
                 {c.name}
               </span>
@@ -235,7 +237,7 @@ const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   questions: ({ name, questions, named }) =>
     questions && questions.length > 0 ? <Questions field={name} headed={named} questions={questions} /> : null,
   parts: ({ value }) => <Parts value={value} />,
-  cards: ({ value }) => <Cards value={value} />,
+  changes: ({ value }) => <Changes value={value} />,
   budgets: ({ name, budgets }) => (budgets ? <GateBudgetRows step={name} budgets={budgets} /> : null),
   json: () => null,
 };

@@ -942,7 +942,7 @@ const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>,
  * @param steps The workflow's steps.
  * @param card The card the run is started from, or null for none.
  */
-const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'card' | 'forEach'>[], card: string | null) => {
+const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'kind' | 'forEach'>[], card: string | null) => {
   const node = cardNodeRefusal(steps, card);
   return node === null
     ? undefined

@@ -1,7 +1,8 @@
 /**
  * `node cards.ts check <closeout.json> --sign-runs <n> --skill-window-days <n> --kept "<names>"` — the stats reviewer's check on the cards
  * he proposes, before his gate: it holds what the review judges of them and writes nothing. The cards are filed after the gate by the
- * run's `file-cards` card node (`card: create`, over his `cards`); this check sends him back where a card it would file is not fit.
+ * run's `apply-changes` card node (over his `changes`, the `create` items); this check sends him back where a card it would file is
+ * not fit.
  *
  * Takes the path of the reviewer's closeout, flat (`WF_CLOSEOUT`): its `period` and `against`, each a `from` and a `to` day, its
  * `skillWindow`, its `cards` (each a card node's item: a `name`, a `body` whose first line is its title, its `labels`, each
@@ -30,6 +31,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import type { CardLabel, CardLabelRefusal, CardLabelsVerdictOf, FactoryLabels } from '../../contracts/card-labels.contract.ts';
+import { withLists } from './changes-lists.ts';
 import { SIGN_TALLY_KEYS, skillCardFacts, skillCardVerdict, type SkillOfCard, type SkillStats } from './skill-cards.ts';
 
 /** One card the reviewer proposes, as a card node's item: its name, its whole body, whose first line is its title, and its labels. */
@@ -241,7 +243,7 @@ function skillOf(value: unknown, i: number, kind: string) {
 }
 
 /**
- * The longest a card's name may be. The card is filed as `<run>-file-cards-<name>`, a file of the inbox under the file system's 255-byte
+ * The longest a card's name may be. The card is filed as <run>-apply-changes-<name>, a file of the inbox under the file system's 255-byte
  * limit (`inboxNameRefusal` sets none): a run's id is about 33 characters, so 33 + 12 + 40 + `.md` is under 90, and fits a far longer id.
  */
 const NAME_LENGTH = 40;
@@ -513,7 +515,9 @@ function main() {
     throw new Refusal(
       'the first word is check: type `node cards.ts check <closeout> --sign-runs <n> --skill-window-days <n> --kept "<names>"`',
     );
-  const closeout = readCloseout(process.argv[3]);
+  const closeout = withLists(readCloseout(process.argv[3]), (message) => {
+    throw new Refusal(message);
+  });
   const options = optionsOf(process.argv.slice(4));
   const periods = checkPeriods(closeout);
   const window = checkWindow(closeout, options.windowDays, periods.period.to);

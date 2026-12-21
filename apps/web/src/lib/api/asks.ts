@@ -110,7 +110,12 @@ export const approveStep = (
   namespace: string,
   runId: string,
   step: string,
-  how: { message?: string; answers?: readonly QuestionAnswer[]; budgets?: readonly { step: string; usd: number }[] },
+  how: {
+    message?: string;
+    answers?: readonly QuestionAnswer[];
+    budgets?: readonly { step: string; usd: number }[];
+    declined?: readonly { node: string; name: string }[];
+  },
 ) =>
   runs
     .approve(namespace, runId, step, how, "The approval may be written: look at the step on the run's page before approving again.")

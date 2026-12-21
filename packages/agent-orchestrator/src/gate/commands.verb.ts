@@ -36,6 +36,7 @@ export const ApproveInput = Schema.Struct({
   ...RunApprove.fields,
   answer: Schema.optionalKey(Schema.Array(Schema.String)),
   budget: Schema.optionalKey(Schema.Array(Schema.String)),
+  decline: Schema.optionalKey(Schema.Array(Schema.String)),
   actor: Schema.optionalKey(Actor),
 });
 export type ApproveInput = typeof ApproveInput.Type;
@@ -59,6 +60,24 @@ function givenBudgets(input: ApproveInput) {
     given.push({ step: name, usd });
   }
   return given;
+}
+
+/**
+ * The changes an approval declines, each `<node>/<name>` as typed (`--decline`) or a node and a name as sent (`declined`), or why one
+ * is not: in words that show the line to type. Which items they may name is the approval's (`approveRun`).
+ */
+function givenDeclines(input: ApproveInput) {
+  const { runId, step } = input;
+  const declined: { node: string; name: string }[] = [];
+  for (const typed of input.decline ?? []) {
+    const at = typed.indexOf('/');
+    const node = at > 0 ? typed.slice(0, at).trim() : '';
+    const name = at > 0 ? typed.slice(at + 1).trim() : '';
+    if (!node || !name)
+      return `--decline ${typed} is not a node and a change: give the node that applies it and the change's name, as nemia decide ${runId} lists them — nemia approve ${runId} ${step ?? '<step>'} --decline <node>/<name>.`;
+    declined.push({ node, name });
+  }
+  return [...declined, ...(input.declined ?? []).map((d) => ({ node: d.node, name: d.name }))];
 }
 
 /** What the next tick files once a step is approved: the step itself, what waits on it, or nothing, so its run can be decided. */
@@ -98,11 +117,11 @@ const commandRefused = (runId: string, said: Said) =>
 /** The refusal of `--budget` on ending a loop out of rounds, which sets no cap, or null. */
 function budgetsLoopRefusal(input: ApproveInput) {
   const { runId, step } = input;
-  return budgetsTyped(input).length
+  return budgetsTyped(input).length || input.decline?.length || input.declined?.length
     ? ({
         cause: 'FieldValueInvalid',
         field: 'payload.budgets',
-        message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop sets no step's cap: nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>". To raise a step's cap, retry it with one: nemia retry ${runId} <step> --budget <amount>.`,
+        message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop sets no step's cap and declines no change: nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>". To raise a step's cap, retry it with one: nemia retry ${runId} <step> --budget <amount>.`,
       } satisfies Said)
     : null;
 }
@@ -124,6 +143,14 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [] };
 });
 
+/** The field of the first thing a take-back was given that it takes none of, or null: its message, answers, declines or budgets. */
+const offGiven = (input: ApproveInput) => {
+  if (input.message !== undefined) return 'payload.message';
+  if (input.answers?.length) return 'payload.answers';
+  if (input.declined?.length) return 'payload.declined';
+  return input.budgets?.length ? 'payload.budgets' : null;
+};
+
 /**
  * `nemia approve --off`: the approval of a step that stands approved while nothing it approved has been filed, taken back (`takeBackRun`),
  * with who took it back (`actor`) where the caller was handed; where none stands, the acceptance of the loop the step closes, or a record
@@ -133,12 +160,13 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
  */
 const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
   const { runId, step, actor } = input;
-  if (input.answers?.length || input.budgets?.length || input.message !== undefined)
+  const given = offGiven(input);
+  if (given !== null)
     return yield* Effect.fail(
       commandRefused(runId, {
         cause: 'FieldValueNotSupported',
-        field: input.message !== undefined ? 'payload.message' : input.answers?.length ? 'payload.answers' : 'payload.budgets',
-        message: `--off takes back an approval and gives none, so it takes no message, answers or budgets: nemia approve ${runId} ${step ?? '<step>'} --off.`,
+        field: given,
+        message: `--off takes back an approval and gives none, so it takes no message, answers, budgets or declines: nemia approve ${runId} ${step ?? '<step>'} --off.`,
       }),
     );
   if (step === undefined)
@@ -228,7 +256,7 @@ export const APPROVE: Served<
   input: ApproveInput,
   handler: Effect.fnUntraced(function* (input: ApproveInput) {
     const home = yield* StoreRoot;
-    const { answers: _answers, budgets: _budgets, actor, ...flags } = input;
+    const { answers: _answers, budgets: _budgets, declined: _declined, actor, ...flags } = input;
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
     if (input.off === true) return yield* takenBack(input);
@@ -238,6 +266,9 @@ export const APPROVE: Served<
     const given = givenBudgets(input);
     if (typeof given === 'string')
       return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.budgets', message: given }));
+    const declined = givenDeclines(input);
+    if (typeof declined === 'string')
+      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: declined }));
     const typed = input.answer ?? [];
     const message =
       input.answers !== undefined
@@ -245,7 +276,7 @@ export const APPROVE: Served<
         : typed.length
           ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
           : words;
-    const { approval, file, caps, above } = yield* approveRun(runId, gated, message, given, actor);
+    const { approval, file, caps, above } = yield* approveRun(runId, gated, message, given, actor, declined);
     const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
     const ceilings = yield* stepsOf(after);
     const next: Next = !after.steps[gated]?.taskId
@@ -268,6 +299,7 @@ export const APPROVE: Served<
       next,
       loop: false,
       caps: capped,
+      ...(approval.declined?.length ? { declined: approval.declined } : {}),
     };
   }),
 };

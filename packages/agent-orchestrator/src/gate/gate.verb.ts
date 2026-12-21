@@ -15,6 +15,7 @@ import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
+import { declineRefused, gateChanges } from '../changes/index.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 
 /**
@@ -63,6 +64,18 @@ function approvedAlready(id: string, stepName: string, tryNo: number, file: stri
 }
 
 /**
+ * The refusal of a decline that names no change listed behind the gate.
+ * @param id The run.
+ * @param stepName The gated step.
+ * @param unlisted The decline that names none.
+ */
+const declineRefusal = (id: string, stepName: string, unlisted: { node: string; name: string }) =>
+  new Invalid({
+    details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.declined' }] },
+    message: `${unlisted.node}/${unlisted.name} is no change listed behind ${stepName}'s gate. Decline one \`nemia decide ${id}\` lists, as --decline <node>/<name>: nemia approve ${id} ${stepName} --decline <node>/<name>.`,
+  });
+
+/**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
  * The next tick reads it with the run (`runRecord`) and files what waits on the step, handing each step after the gate the words under
@@ -78,6 +91,10 @@ function approvedAlready(id: string, stepName: string, tryNo: number, file: stri
  * "budgets"`), with each amount the person gave (`given`, `nemia approve --budget <step>=<amount>`) over them (`approvedCaps`). A given
  * amount that names no step after the gate, is given twice, or is no amount is refused `Invalid`, exit 2, before anything is written.
  *
+ * The approval carries the changes it declines (`declined`, each an applying node and an item's name, `nemia approve --decline`): each must
+ * name an item listed behind the gate (`gateChanges`), else it is refused `Invalid`, exit 2, before anything is written (`declineRefused`);
+ * every item not named stands as a yes, and declining all of them still approves the step.
+ *
  * Who approves (`actor`, the caller where it is known) is kept on the approval; an approval given in-process keeps none.
  *
  * Sending back is not this verb's: `nemia retry <run> <step> --message "<objection>"` — the try it files is one this approval does not
@@ -89,6 +106,7 @@ export const approveRun = Effect.fn('approve')(function* (
   message?: string,
   given: readonly StepBudget[] = [],
   actor?: Actor,
+  declined: readonly { node: string; name: string }[] = [],
 ) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
@@ -131,12 +149,17 @@ export const approveRun = Effect.fn('approve')(function* (
       }),
     );
   }
+  const gated = steps.find((s) => s.name === stepName);
+  const listed = gated ? (gateChanges(run, gated, steps, closeoutReader(views, run, steps)) ?? []) : [];
+  const unlisted = declineRefused(listed, declined);
+  if (unlisted !== null) return yield* Effect.fail(declineRefusal(id, stepName, unlisted));
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
   const wait = gateWait(run, stepName, tryOf(run, stepName));
   const granted: GateResult = {
     at: new Date().toISOString(),
     ...(message !== undefined ? { message } : {}),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
+    ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };

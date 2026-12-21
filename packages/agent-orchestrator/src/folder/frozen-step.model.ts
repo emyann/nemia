@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { FIELD_SHAPES } from 'objects';
-import { NODE_BRIEFS, NODE_CARDS, NODE_KEYS, NODE_KINDS, type NodeKey } from '../step/step.ts';
+import { NODE_BRIEFS, NODE_KEYS, NODE_KINDS, type NodeKey } from '../step/step.ts';
 import { PLACES } from '../keys/index.ts';
 import { FORMER_HARNESS_PROMPTS, FORMER_KEYS } from '../former/former.ts';
 import { HARNESS_PROMPTS } from '../agents/agents.ts';
@@ -47,6 +47,8 @@ const retiredStepFields = {
   workspace: Schema.optionalKey(Schema.String),
   when: Schema.optionalKey(Strings),
   ends: Schema.optionalKey(Strings),
+  card: Schema.optionalKey(Schema.Literals(['create', 'patch', 'delete', 'backlog', 'given', 'routed'])),
+  formerAction: Schema.optionalKey(Schema.Literals(['create', 'patch', 'delete'])),
 };
 
 /**
@@ -167,7 +169,6 @@ const frozenStepFields = {
   workflow: Schema.optionalKey(Schema.String),
   brief: Schema.optionalKey(Schema.Literals(NODE_BRIEFS)),
   forEach: Schema.optionalKey(Schema.String),
-  card: Schema.optionalKey(Schema.Literals([...NODE_CARDS, 'backlog', 'given', 'routed'])),
   relabel: Schema.optionalKey(Strings),
   waitsFor: Schema.optionalKey(Strings),
 } satisfies FrozenStepFields;

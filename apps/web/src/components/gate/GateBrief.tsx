@@ -105,6 +105,7 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
           framed={false}
           questions={askedIn(step.closeout)}
           budgets={step.gate?.budgets}
+          changes={step.gate?.changes}
         />
       </div>
     </section>

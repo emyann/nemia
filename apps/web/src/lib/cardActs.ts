@@ -11,6 +11,7 @@ export const CARD_ACT_WORDS: Record<CardAct, { words: string; kind: 'changed' | 
   own: { words: "skipped: the run's own card", kind: 'skipped' },
   started: { words: 'skipped: a run has started it', kind: 'skipped' },
   written: { words: 'skipped: edited since the step read it', kind: 'skipped' },
+  declined: { words: 'declined at the gate', kind: 'skipped' },
 };
 
 /**

@@ -508,7 +508,6 @@ function kindOf(name: string, written: string | undefined) {
 const KIND_NEEDS: Readonly<Partial<Record<NodeKind, readonly NodeKey[]>>> = {
   condition: ['routes', 'route'],
   workflow: ['workflow'],
-  card: ['card'],
   command: ['run'],
   wait: ['waitsFor'],
 };

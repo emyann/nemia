@@ -6,6 +6,7 @@
  */
 import { StoreConfig } from '../config/config.store.ts';
 import { gatesBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
+import { gatesChanges, type GateChange } from '../changes/index.ts';
 import { Effect } from 'effect';
 import { actorWords, type Actor } from 'objects';
 import { asked as engineAsked, nameFor, over, type Engine, type TaskView, type Usage } from '../runtime-client.ts';
@@ -118,6 +119,11 @@ export type Decided = {
    * what `nemia decide` prints beside its approve line, and the gate on the board.
    */
   budgets: Record<string, GateBudgets>;
+  /**
+   * For each gated step with an applying node behind it whose list is signed off, the changes it will carry out (`gateChanges`): each by
+   * its node and name, with whether the approval declined it.
+   */
+  changes: Record<string, GateChange[]>;
   /**
    * For each looping step whose loop a person ended as it stands (`acceptedLines`): when, and the words they gave — why its findings are
    * open.
@@ -356,6 +362,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     answering: answerLines(steps, run, d, phaseOf, reader, asked, spendOf, needsRefusedOf(steps, run, judged.read)),
     gates: saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf), (name) => approvalOf(run, name)?.actor),
     budgets: gatesBudgets(run, steps, reader, spendOf),
+    changes: gatesChanges(run, steps, reader),
     accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),
     waitingOn: waitingOnOf(run.id, run, views),
     denied: deniedLinesOf(run, views),

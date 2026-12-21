@@ -94,5 +94,5 @@ test('front-door loads with Iris as its judge, routing by card nodes, an answer,
   });
   for (const workflow of ['intake', 'build', 'quick'])
     assert.deepEqual([of(`to-${workflow}`)?.workflow, of(`to-${workflow}`)?.brief], [workflow, 'card']);
-  assert.deepEqual([of('backlog')?.card, of('backlog')?.workflow, of('backlog')?.relabel], ['patch', undefined, ['sdlc/stage=backlog']]);
+  assert.deepEqual([of('backlog')?.kind, of('backlog')?.workflow, of('backlog')?.relabel], ['card', undefined, ['sdlc/stage=backlog']]);
 });

@@ -17,7 +17,7 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
 - `add-ons/<name>/` — the add-ons Nemia ships, each a package that extends a template (`packages/agent-orchestrator/README.md`, *An add-on*),
   attached by its name: `nemia factory upgrade <factory> --add-on <name>`. `approve-candidates` inserts a command node after build's and
   quick's review (hired to grace) that runs its `carried/approve.ts` with the factory's `approveCommand` on the candidates the review's
-  closeout names, commits and pushes; it was part of sdlc up to 16, so a factory on 16 that uses it takes it as it upgrades to 17
+  closeout names, commits, and on GitHub the landing's turn pushes the commit; it was part of sdlc up to 16, so a factory on 16 that uses it takes it as it upgrades to 17
   (`--to <version> --add-on approve-candidates`). `security-review` inserts a step before review, its agent the add-on's own, and hands
   its findings to review. `nemia template lint add-ons/<name> --template sdlc` reads one in the template, and `test/add-ons.test.ts`
   assembles each alone and both together, and loads their workflows. An add-on has its own version and its own record in `released.json`.

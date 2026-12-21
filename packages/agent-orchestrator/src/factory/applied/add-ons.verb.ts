@@ -9,11 +9,11 @@ import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { assembledTree, checkedTree, openedTree, packageSkillNames, problemLine } from '../../template/template.store.ts';
 import { isAddOn } from '../../template/index.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
-import { addOnPlace, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
+import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
-import type { FactoryAddOn, PackageFrom } from '../factory.ts';
-import { catalogPackage, fetchedBlock, fetchedPackage } from './from-catalog.verb.ts';
+import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
+import { catalogPackage, fetchedBlock, fetchedPackage, templateRead } from './from-catalog.verb.ts';
 
 /**
  * The add-on at `source`, or in its repository at its commit where it was taken from a catalog (`from`), a block taken alone as the
@@ -39,11 +39,12 @@ function pinRefusal(pin: FactoryAddOn, now: { version: unknown; digest?: string 
 /**
  * The template at `source` with `addOns` in it, opened as one template, and the digest of the template's own files; or every problem, a
  * line each: an add-on that is not the one pinned, and what `assembledTree` refuses.
- * @param source The template's source, as the factory records it.
+ * @param template The template's source, as the factory records it, and where it is pinned if a catalog's.
  * @param addOns The add-ons pinned, in order; none opens the template alone.
  */
-export const assembledAt = Effect.fn('assembledAt')(function* (source: string, addOns: readonly FactoryAddOn[]) {
-  const place = yield* templatePlace(source);
+export const assembledAt = Effect.fn('assembledAt')(function* (template: TemplateAt, addOns: readonly FactoryAddOn[]) {
+  const { source } = template;
+  const place = yield* templateRead(template);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   if (addOns.length === 0) return { opened: yield* tried(() => openedTree(place, tree, packageSkillNames())), digest: tree.digest ?? '' };
   const read = yield* Effect.forEach(addOns, (pin) => Effect.map(addOnAt(pin.source, pin.from), (now) => ({ pin, now })));
@@ -51,7 +52,12 @@ export const assembledAt = Effect.fn('assembledAt')(function* (source: string, a
   if (moved.length) return { problems: moved, name: tree.name };
   return yield* tried(() => {
     const trees = read.map(({ pin, now }) => ({ ...now.tree, source: pin.from?.repository ?? pin.source }));
-    const { name, files, digest, problems, version } = assembledTree({ ...tree, source }, trees, VERSION, packageSkillNames());
+    const { name, files, digest, problems, version } = assembledTree(
+      { ...tree, source: template.from?.repository ?? source },
+      trees,
+      VERSION,
+      packageSkillNames(),
+    );
     if (problems.length) return { problems: problems.map(problemLine), name, ...(typeof version === 'string' ? { version } : {}) };
     return { opened: openedTree(place, { name, files, digest, problems }, packageSkillNames()), digest: tree.digest ?? '' };
   });

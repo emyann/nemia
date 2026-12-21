@@ -12,13 +12,19 @@ import { Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { holdsItsCard, parseInboxCard } from '../inbox/index.ts';
-import type { Factory } from '../factory/factory.ts';
+import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import type { Adoption, AdoptedCard } from './adopt.ts';
 
 /** A template rendered with a factory's settings, as `renderedAt` answers it: its version, its settings, and its files. */
 type RenderedAt = { version: string; params: Readonly<Record<string, string | number | boolean>>; entries: readonly Entry[] };
+
+/**
+ * An argument of a command line, quoted for a shell where it holds anything but plain characters.
+ * @param arg The argument as it is, unquoted.
+ */
+export const shellArg = (arg: string) => (/^[\w./:=@+-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);
 
 /** What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words. */
 type AdoptionRead = { adoption: Adoption; rules: string | null };
@@ -94,6 +100,21 @@ export function planDigest(factory: Factory, render: RenderedAt, source: string,
   hash.update('\0');
   hash.update(JSON.stringify(factory));
   if (from !== undefined) hash.update(`\0switch from ${from}`);
+  return `sha256:${hash.digest('hex')}`;
+}
+
+/**
+ * The digest of the plan of a factory `name` made from a template (`nemia factory add --dry-run`): the template as the factory records it,
+ * pinned where a catalog's, the version, the settings and the files rendered.
+ * @param name The factory to make.
+ * @param render The template rendered with the settings given.
+ * @param template The template's source, its version and, from a catalog, its pin.
+ */
+export function addPlanDigest(name: string, render: RenderedAt, template: Pick<FactoryTemplate, 'source' | 'from'>) {
+  const hash = createHash('sha256');
+  hash.update(
+    JSON.stringify(['add', name, template.source, template.from ?? null, render.version, render.params, digestOf(render.entries)]),
+  );
   return `sha256:${hash.digest('hex')}`;
 }
 

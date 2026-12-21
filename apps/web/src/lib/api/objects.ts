@@ -750,7 +750,7 @@ export const factories = {
    * A factory filed (`POST /api/factories`): by its name, with the volumes the body names, none where it names none, made from the
    * template it names.
    */
-  create: (body: FactoryCreate) => call((c) => c.factories.create({ payload: body }), write(FactoryCreated, FACTORY_FILED)),
+  create: (body: FactoryCreate) => call((c) => c.factories.create({ query: {}, payload: body }), write(FactoryCreated, FACTORY_FILED)),
   /** The factory `name`. */
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
   /** The lines a person types for every factory, by name, the default factory first: `GET /api/factorycommands`. */

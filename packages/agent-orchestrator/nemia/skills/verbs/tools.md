@@ -287,24 +287,27 @@ Its arguments:
 ## factory_add
 
 ```text
-  nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
+  nemia factory add <name> [--template <name|folder|archive|name@catalog>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust] [--dry-run | --plan <digest>]
     file a factory: a lowercase slug, with none or several volumes, each a folder or
     a git URL, cloned; each writable one trusted for its steps unless --no-trust;
     with --template, made from a template that passes its check, its settings
-    given with --set; the daemon renders its tree
+    given with --set; the daemon renders its tree; a template a catalog
+    lists is made only by the --plan its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one.
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read.
 
 Calls `POST /api/factories`.
 
 Its arguments:
 
+- dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - name (<name> at a shell): The name of the factory to file.
 - volumes (--volume at a shell): Its volumes, each a folder of the machine the api runs on by its whole path, or a git URL that machine clones, marked :ro or :rw.
 - template (--template at a shell): The template to make the factory from; none files it by hand.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`; asked only with a template.
 - noTrust (--no-trust at a shell): Whether to leave its places untrusted.
+- plan (--plan at a shell): The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.
 
 ## factory_adopt
 
@@ -330,7 +333,7 @@ Its arguments:
 ## factory_upgrade
 
 ```text
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive|name@catalog>] [--add-on <name|folder|archive> ...] [--detach <name> ...] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
     upgrade a templated factory: its file wants --to, and the daemon merges
     the template's change into its tree once each conflict is resolved;
     with --to the version applied and --set, a change of its settings

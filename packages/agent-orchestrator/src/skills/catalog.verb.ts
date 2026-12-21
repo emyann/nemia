@@ -94,7 +94,7 @@ const keyText = (value: unknown, key: string) => (isRecord(value) ? textOf(value
 
 /** The kind of package a `nemia.yaml` says it is, or null for one that is neither a template nor an add-on. */
 const packageKindOf = (manifest: unknown) =>
-  isRecord(manifest) ? (manifest.kind === 'Template' ? 'template' : manifest.kind === 'AddOn' ? 'add-on' : null) : null;
+  isRecord(manifest) ? (manifest.kind === 'FactoryTemplate' ? 'template' : manifest.kind === 'AddOn' ? 'add-on' : null) : null;
 
 /** The file each kind of block holds in its folder, which makes the folder one, and its description's reader. */
 const BLOCK_FILES = [

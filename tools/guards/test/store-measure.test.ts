@@ -16,7 +16,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -51,7 +51,8 @@ import {
 } from '../../store-measure/page-figures.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { snapshotRead } from '../../store-measure/graph.ts';
-import { heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
+import { findingsRendered, heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
+import { RESIDENT_KINDS, residentOf } from '../../store-measure/smaps.ts';
 import type { Place } from 'agent-orchestrator';
 
 const REPORT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'report.ts');
@@ -66,6 +67,8 @@ const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure'
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
 const PLANTED = path.join(import.meta.dirname, 'fixtures', 'heap-planted.ts');
 const ALLOCATING = path.join(import.meta.dirname, 'fixtures', 'allocation-planted.ts');
+const SMAPS = path.join(import.meta.dirname, '..', '..', 'store-measure', 'smaps.ts');
+const RENDERING = path.join(import.meta.dirname, 'fixtures', 'render-store.ts');
 
 /** `report.ts` run with `args`, under a bound, in an environment of the test's own: no collector, and a home of its own. */
 const report = (args: string[], env: NodeJS.ProcessEnv = {}, gc = true, script = REPORT) => {
@@ -411,6 +414,77 @@ test('the heap measure refuses what it cannot be called with, exit 2, and a snap
   );
 });
 
+const smap = (range: string, name: string, size: number, rss: number) =>
+  `${range} rw-p 00000000 00:00 0 ${name}\nSize:   ${size} kB\nKernelPageSize:  4 kB\nRss:   ${rss} kB\nPss:   ${rss} kB\n`;
+
+test('the resident memory of an smaps text is split by each mapping into V8 pages, malloc, larger anonymous, files and the rest', () => {
+  const text = [
+    smap('10000000-10040000', '', 256, 256),
+    smap('20000000-20100000', '[anon:v8]', 1024, 1000),
+    smap('30000000-34000000', '', 65536, 2000),
+    smap('40000000-40100000', '[heap]', 1024, 500),
+    smap('50000000-50100000', '/usr/bin/node', 1024, 300),
+    smap('60000000-60100000', '[stack]', 132, 100),
+  ].join('');
+  const got = residentOf(text);
+  assert.deepEqual(got.kinds.v8, { mb: 1.256, mappings: 2 });
+  assert.deepEqual(got.kinds.anonymous, { mb: 2, mappings: 1 });
+  assert.deepEqual(got.kinds.malloc, { mb: 0.5, mappings: 1 });
+  assert.deepEqual(got.kinds.files, { mb: 0.3, mappings: 1 });
+  assert.deepEqual(got.kinds.other, { mb: 0.1, mappings: 1 });
+  assert.ok(Math.abs(got.totalMb - 4.156) < 1e-9);
+});
+
+test('smaps.ts reads a running process by its pid, and exits 2 for a pid that is not one or is not there', () => {
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' });
+  try {
+    const json = path.join(scratch('store-measure-smaps-'), 'smaps.json');
+    const read = spawnSync(process.execPath, [SMAPS, String(child.pid), '--json', json], { encoding: 'utf8' });
+    assert.equal(read.status, 0, read.stderr);
+    const written = JSON.parse(fs.readFileSync(json, 'utf8')) as ReturnType<typeof residentOf>;
+    assert.ok(written.kinds.v8.mappings > 0);
+  } finally {
+    child.kill();
+  }
+  assert.equal(spawnSync(process.execPath, [SMAPS, 'x'], { encoding: 'utf8' }).status, 2, 'not a pid');
+  assert.equal(spawnSync(process.execPath, [SMAPS], { encoding: 'utf8' }).status, 2, 'no pid');
+  assert.equal(spawnSync(process.execPath, [SMAPS, '4194999'], { encoding: 'utf8' }).status, 2, 'no such process');
+});
+
+test('the holders table gives each holder its retained KB a run where the runs are counted', () => {
+  const findings = {
+    holders: [{ name: 'informer.runs', retainedMb: 20, reachableMb: 20 }],
+    unnamed: [],
+    closures: [],
+    texts: [],
+  } as unknown as Parameters<typeof findingsRendered>[0];
+  assert.match(findingsRendered(findings, undefined, { now: 200 }), /KB \/ run[\s\S]*\| 100\.0 \|/);
+  assert.match(findingsRendered(findings, undefined, { now: 0 }), /\| — \|$/m);
+  assert.doesNotMatch(findingsRendered(findings), /KB \/ run/);
+});
+
+test('the heap measure runs a pass that renders an agent and is not refused', () => {
+  const store = scratch('store-measure-render-');
+  const tmp = scratch('store-measure-render-tmp-');
+  const json = path.join(scratch('store-measure-render-out-'), 'heap.json');
+  const made = spawnSync(process.execPath, [RENDERING, store], {
+    encoding: 'utf8',
+    timeout: 120_000,
+    env: { ...process.env, TMPDIR: tmp },
+  });
+  assert.equal(made.status, 0, made.stderr);
+  const ran = report(
+    ['--from', path.join(store, 'wf'), '--engine', path.join(store, 'ae'), '--passes', '2', '--json', json],
+    { TMPDIR: tmp },
+    true,
+    HEAP,
+  );
+  assert.equal(ran.status, 0, ran.stderr);
+  const written = JSON.parse(fs.readFileSync(json, 'utf8')) as HeapMeasure;
+  assert.deepEqual(written.refusals, []);
+  assert.ok(written.reads.pass !== null);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'nothing was left in the temp folder');
+});
 test('on an empty store the heap measure reports every read, names each memo, and leaves no folder or snapshot behind', () => {
   const from = scratch('store-measure-heap-wf-');
   const engine = scratch('store-measure-heap-ae-');
@@ -431,6 +505,10 @@ test('on an empty store the heap measure reports every read, names each memo, an
   for (const name of ['informer.runs', 'readMemo.records.step.runs', 'engine']) assert.ok(named.includes(name), name);
   assert.equal(written.snapshot.kept, null);
   assert.deepEqual(written.refusals, []);
+  assert.deepEqual(Object.keys(written.resident?.kinds ?? {}), [...RESIDENT_KINDS]);
+  assert.ok((written.resident?.kinds.v8.mappings ?? 0) > 0);
+  const summed = RESIDENT_KINDS.reduce((sum, k) => sum + (written.resident?.kinds[k].mb ?? 0), 0);
+  assert.ok(Math.abs(summed - (written.resident?.totalMb ?? 0)) < 0.1);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
   assert.deepEqual(fs.readdirSync(tmp), [], 'neither the copy nor the snapshot was left in the temp folder');
 });

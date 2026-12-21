@@ -54,6 +54,7 @@ import path from 'node:path';
 import { agentFilesAt } from './src/agents/agents.store.ts';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
+import { reconcileOnce } from './src/factory/applied/applied.verb.ts';
 import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
@@ -116,6 +117,13 @@ export const factoriesNow = <A, E>(home: string, program: Effect.Effect<A, E, St
   if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
   return exit.value;
 };
+
+/**
+ * One pass of the factory controller at the store `home`: each factory made from a template has its base rendered and its tree seeded, and
+ * its status written, as the daemon's pass does. How an e2e store gets a factory the upgrade verb will judge.
+ * @param home The store's root folder.
+ */
+export const reconciledOnceAt = (home: string) => Effect.runPromise(Effect.provideService(reconcileOnce(), StoreRoot, home));
 
 /**
  * What the store `home` knows of where workflows, agents and skills are kept besides its own folders: its factories' repositories.

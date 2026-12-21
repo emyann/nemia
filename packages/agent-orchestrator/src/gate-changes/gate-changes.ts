@@ -6,7 +6,7 @@
  * its own answers from the same approvals (`answersFor`). What a definition item widens is judged by the machinery beforehand
  * (`judged.verb.ts`) and handed in as a lookup. Pure.
  */
-import type { ChangeAction, ChangeKind, ChangeVerb, ProposableKind } from 'objects';
+import type { AccessChange, ChangeAction, ChangeKind, ChangeVerb, FieldChange, ProposableKind } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
@@ -14,6 +14,19 @@ import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { changesOf, type ChangeEntry, type ProposalItem } from '../changes/index.ts';
+
+/**
+ * One definition a definition item changes, as a gate lists it: its kind, name and verb, and, where the machinery judged the item, what
+ * it does to access and the fields it changes against the definition as it stands now (both null where it was not judged, the fields
+ * null too where the definition cannot be read).
+ */
+export type GateObject = {
+  kind: ProposableKind;
+  name: string;
+  verb: ChangeVerb;
+  access: AccessChange | null;
+  fields: readonly FieldChange[] | null;
+};
 
 /**
  * One change listed at a gate: its node, what it acts on and does, its name, a line a person reads, whether it was declined or accepted,
@@ -30,11 +43,14 @@ export type GateChange = {
   accepted: boolean;
   widenedBy: string[] | null;
   message: string | null;
-  objects: { kind: ProposableKind; name: string; verb: ChangeVerb }[];
+  objects: GateObject[];
 };
 
-/** What the machinery judged of a definition item, by its node and name: the lines it widens access by, and why it cannot apply. */
-export type Judged = (node: string, name: string) => { widenedBy: string[]; message: string | null } | undefined;
+/**
+ * What the machinery judged of a definition item, by its node and name: the lines it widens access by, why it cannot apply, and each
+ * definition it changes with its fields (`changesDiffed`), none where it cannot apply.
+ */
+export type Judged = (node: string, name: string) => { widenedBy: string[]; message: string | null; objects: GateObject[] } | undefined;
 
 /** No definition item judged. */
 export const NOT_JUDGED: Judged = () => undefined;
@@ -78,14 +94,19 @@ const changeOf = (node: string, item: ChangeEntry, answered: { declined: boolean
     ...answered,
     widenedBy: item.kind === 'Proposal' && seen !== undefined ? seen.widenedBy : null,
     message: item.kind === 'Proposal' ? (seen?.message ?? null) : null,
-    objects: item.kind === 'Proposal' ? item.objects.map(objectLine) : [],
+    objects: item.kind === 'Proposal' ? item.objects.map((o) => objectLine(o, seen?.objects ?? [])) : [],
   }) satisfies GateChange;
 
-const objectLine = (o: ProposalItem['objects'][number]) => ({
-  kind: o.kind,
-  name: o.metadata.name,
-  verb: o.verb ?? (o.metadata.resourceVersion === undefined ? 'create' : 'update'),
-});
+/** One object of a definition item as the gate lists it: as the machinery judged it where it did (`judged`), else by its own words. */
+const objectLine = (o: ProposalItem['objects'][number], judged: readonly GateObject[]) =>
+  judged.find((j) => j.kind === o.kind && j.name === o.metadata.name) ??
+  ({
+    kind: o.kind,
+    name: o.metadata.name,
+    verb: o.verb ?? (o.metadata.resourceVersion === undefined ? 'create' : 'update'),
+    access: null,
+    fields: null,
+  } satisfies GateObject);
 
 /**
  * The definition items behind the gates of `run` that still await approval, each with its applying node and the step that signed its

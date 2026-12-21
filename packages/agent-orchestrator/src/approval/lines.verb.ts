@@ -7,7 +7,16 @@
  * where they are not in the process's memory, kept there by revision.
  */
 import { Context, Effect, Layer } from 'effect';
-import { RESOURCE_PLURALS, countedAgainst, objectLines, type ObjectLines, type Proposal, type ProposalChange } from 'objects';
+import {
+  RESOURCE_PLURALS,
+  countedAgainst,
+  fieldChanges,
+  objectLines,
+  proposedOf,
+  type ObjectLines,
+  type Proposal,
+  type ProposalChange,
+} from 'objects';
 import { asSent, currentOf, type ProposalPlace } from '../propose/current.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 
@@ -27,8 +36,11 @@ export const ProposalLines = Context.Reference<Map<string, LinesRow> | undefined
 /** One memo of the proposals' counts for a process, made by its layer: the api gives one per app. */
 export const proposalLinesLayer = () => Layer.sync(ProposalLines, () => new Map<string, LinesRow>());
 
+/** What of a proposal its diff reads: its objects and its changes. One made and not yet filed has both. */
+type Diffed = { readonly spec: Pick<Proposal['spec'], 'objects'>; readonly status: Pick<Proposal['status'], 'changes'> };
+
 /** The object of `proposal` that `change` names, as its page finds it. */
-const objectOf = (proposal: Proposal, change: ProposalChange) =>
+const objectOf = (proposal: Diffed, change: ProposalChange) =>
   proposal.spec.objects.find((o) => RESOURCE_PLURALS[o.kind] === change.resource && o.metadata.name === change.name);
 
 /** What each change of a proposal is set against now: its definition's version and spec, or undefined where there is none. */
@@ -38,7 +50,7 @@ type Nows = readonly ({ readonly version: string; readonly spec: unknown } | und
  * The definitions each change of `proposal` is set against as they stand now (`currentOf`), in its order: undefined for a change that
  * makes its object, and for one whose definition cannot be read.
  */
-const nowsOf = (place: ProposalPlace, factory: string, proposal: Proposal) =>
+const nowsOf = (place: ProposalPlace, factory: string, proposal: Diffed) =>
   Effect.gen(function* () {
     const nows: Nows[number][] = [];
     for (const change of proposal.status.changes) {
@@ -62,6 +74,34 @@ const nowsOf = (place: ProposalPlace, factory: string, proposal: Proposal) =>
     }
     return nows;
   });
+
+/**
+ * Each change of `proposal`, in its order, with the fields it changes against the definitions as they stand now (`fieldChanges`, the
+ * diff its page draws): its object's kind and name, its verb, what it does to access, and its fields, null where its object cannot be
+ * found or its definition cannot be read. What a gate shows of a definition item before anyone answers (`judged.verb.ts`).
+ * @param place Where the definitions are read.
+ * @param factory The factory the proposal is in.
+ * @param proposal The proposal, filed or only made.
+ */
+export const changesDiffed = Effect.fn('changesDiffed')(function* (place: ProposalPlace, factory: string, proposal: Diffed) {
+  const nows = yield* nowsOf(place, factory, proposal);
+  return proposal.status.changes.flatMap((change, at) => {
+    const object = objectOf(proposal, change);
+    if (object === undefined) return [];
+    const before = nows[at]?.spec;
+    const read = change.verb === 'create' || nows[at] !== undefined;
+    const after = change.verb === 'delete' ? undefined : proposedOf(object.kind, before, object.spec);
+    return [
+      {
+        kind: object.kind,
+        name: change.name,
+        verb: change.verb,
+        access: change.access,
+        fields: read ? fieldChanges(object.kind, change.name, before, after) : null,
+      },
+    ];
+  });
+});
 
 /**
  * The lines of each change of `proposal`, in its order, against `nows`: undefined for a change whose object cannot be found, or whose

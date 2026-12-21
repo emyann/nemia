@@ -16,7 +16,16 @@ export {
 } from './run.ts';
 export { CONDITION_REASON_FORM, ConditionReason, isConditionReason } from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
-export { StepCloseout, type BodyPage, closeoutNarrowed, fieldsNamed, StepTries, StepTry, StepUnreadable } from './run-tries.ts';
+export {
+  CloseoutView,
+  StepCloseout,
+  type BodyPage,
+  closeoutNarrowed,
+  fieldsNamed,
+  StepTries,
+  StepTry,
+  StepUnreadable,
+} from './run-tries.ts';
 export { StepTold } from './run-told.ts';
 export { RunTimeline, StepTimeline } from './run-timeline.ts';
 export { CardLabelMissing, LabelEdit, Labelled, Labels } from './labels.ts';
@@ -81,3 +90,5 @@ export {
 } from './decide.ts';
 export { RUN_PHASE_OF, runCodesLegal, STEP_PHASE_OF, stepCodesLegal, tryCodesLegal } from './codes.ts';
 export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
+export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
+export { defaultViewOf, fieldKey, fieldPartOf, type ViewElement, type ViewPartProps } from './view.ts';

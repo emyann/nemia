@@ -269,6 +269,28 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link', 'commit'] as const;
 
 /**
+ * What one node of a closeout's view is drawn by (`CloseoutView`, run-tries.ts): a stack of nodes, or the part a field's widget picks
+ * (`defaultViewOf`, view.ts). Each surface draws a part with its own component.
+ */
+export const VIEW_PARTS = [
+  'Stack',
+  'Prose',
+  'Tag',
+  'Figure',
+  'YesNo',
+  'List',
+  'Table',
+  'Rows',
+  'Link',
+  'CopyId',
+  'Parts',
+  'Changes',
+  'Questions',
+  'Budgets',
+  'Json',
+] as const;
+
+/**
  * What one item of a step's changes asks of what it acts on (`action`): add a card (`create`), edit one's labels and body (`patch`), or
  * remove one that is not started (`delete`), as Kubernetes' verbs name them.
  */
@@ -306,6 +328,9 @@ export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];
+
+/** One of `VIEW_PARTS`. */
+export type ViewPart = (typeof VIEW_PARTS)[number];
 
 /**
  * Where a part of a step's task came from (`TaskPart`'s `source`, handed.ts): a person (what was asked, approved, answered or said), a

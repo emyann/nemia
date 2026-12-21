@@ -16,7 +16,7 @@ import type { StepArtifact, StepValue } from './api/tries.ts';
 import { agentOf, type RunView, type StepSpecView } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { packetsOf, type Packet } from './canvas.ts';
-import { fieldReadOf, widgetOf, type FieldWidget } from './fieldWidget.ts';
+import { fieldReadOf, widgetOf, type FieldWidget } from 'objects';
 import { meaningOf } from './meaning.ts';
 import { durationWords } from './duration.ts';
 import { whenWords } from './runWords.ts';

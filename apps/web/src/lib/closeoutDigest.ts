@@ -4,7 +4,7 @@
  * a name the verifier does not read (`digestFieldOf`, `partTitle`), which the rows of test/closeout-digest.test.ts hold.
  */
 import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-digest.contract.ts';
-import type { FieldWidget } from './fieldWidget';
+import type { FieldWidget } from 'objects';
 import { reasonWords } from './waitLine.ts';
 
 export type { ReaderOutline, ReaderPart } from '../../contracts/closeout-digest.contract.ts';

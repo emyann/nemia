@@ -3,10 +3,10 @@
  * (`widgetOf`, proved by `contracts/field-widget.contract.ts`), and the field as that choice reads it, from the schema a closeout
  * carries and the shape its `x-shape` named (`fieldReadOf`). Pure.
  */
-import type { FieldShape } from 'objects';
-import type { JsonType, WidgetOf } from '../../contracts/field-widget.contract.ts';
+import type { JsonType, WidgetOf } from '../contracts/field-widget.contract.ts';
+import type { FieldShape } from './words.ts';
 
-export type { FieldWidget } from '../../contracts/field-widget.contract.ts';
+export type { FieldWidget } from '../contracts/field-widget.contract.ts';
 
 /** The JSON Schema `type` words, in the order a list of them is read. */
 const JSON_TYPES: readonly JsonType[] = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];

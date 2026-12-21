@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Body } from '@/components/ui/ds';
 import { INTENT, closeoutRun } from '../../../.storybook/fixtures/closeout';
+import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutReader } from './CloseoutReader';
 
@@ -140,5 +141,23 @@ export const Questions: Story = {
     await waitFor(() => expect(sheet.querySelector('[data-questions="open"]')).not.toBeNull());
     await expect(sheet.querySelector('[data-recommended]')).not.toBeNull();
     await expect(sheet.querySelectorAll('[data-reader-part]').length).toBe(1);
+  },
+};
+
+/**
+ * A step waiting at its gate whose closeout lists a change to a definition: the Changes part shows the change as the gate judged it,
+ * each definition a fold over its diff, read only, since the gate takes the answer.
+ */
+export const Changes: Story = {
+  args: { run: shapedRun() },
+  play: async () => {
+    const sheet = await opened();
+    await userEvent.click(await within(sheet).findByRole('tab', { name: /Changes/ }));
+    await waitFor(() => expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'changes'));
+    await expect(sheet.querySelectorAll('[data-change-object]').length).toBe(2);
+    await expect(sheet.querySelector('[data-gate-changes] input[type="checkbox"]'), 'the reader only shows').toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: /build/ }));
+    await waitFor(() => expect(sheet.querySelectorAll('[data-line]').length).toBeGreaterThan(0));
+    await expect(sheet.querySelector('[data-reader-wide]')).not.toBeNull();
   },
 };

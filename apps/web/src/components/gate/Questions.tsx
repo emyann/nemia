@@ -28,10 +28,11 @@ import {
   type WayOut,
 } from '../../lib/question-draft/questionDraft.ts';
 import { MODES, Refusal, useAsk } from './Ask';
+import { OptionTitle, QuestionHead, QuestionsRead } from './QuestionsRead';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
-import { Body, Button, Label, Radio, RadioGroup, Tag, TextField, Title } from '@/components/ui/ds';
-import { CheckTile, CheckTileGroup, CutTag, Pending, RadioTile, RadioTileGroup } from '@/components/look';
+import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { CheckTile, CheckTileGroup, Pending, RadioTile, RadioTileGroup } from '@/components/look';
 
 /** The value a way out's tile holds in its question's group; an option's is `option:<its place>`, so no label an agent wrote meets it. */
 const WAY_VALUE: Record<WayOut, string> = { else: 'way:else', none: 'way:none' };
@@ -48,61 +49,6 @@ const pressedOf = (q: Frozen<Question>, value: string) =>
       : { label: q.options[Number(value.slice('option:'.length))]?.label ?? '' }) satisfies { way: WayOut } | { label: string } as
     | { way: WayOut }
     | { label: string };
-
-/** An option's title: its label, tagged where the agent recommends it. */
-function OptionTitle({ label, recommended }: { label: string; recommended: boolean }) {
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span>{label}</span>
-      {recommended && (
-        <CutTag>
-          <Tag data-recommended variant="tonal" color="secondary" className="uppercase">
-            {SERIES.recommended}
-          </Tag>
-        </CutTag>
-      )}
-    </span>
-  );
-}
-
-/** A question's head: its number as an eyebrow, its title, its body, and whether it takes one answer or several. */
-function QuestionHead({ q, n }: { q: Frozen<Question>; n: number }) {
-  return (
-    <>
-      <Label size="small" component="span" colorRole="on-surface-variant" className="block uppercase">
-        {SERIES.eyebrow(n)}
-      </Label>
-      <Title size="medium" component="span" className="block text-on-surface">
-        {q.title}
-      </Title>
-      <Markdown className="text-on-surface">{q.body}</Markdown>
-      <Body component="p" data-takes={q.multiple ? 'any' : 'one'} className="text-on-surface-variant">
-        {q.multiple ? SERIES.takesAny : SERIES.takesOne}
-      </Body>
-    </>
-  );
-}
-
-/** One question read-only: its head, and each option as a tile with no control in it, the recommended ones tagged. */
-function QuestionRead({ q, n }: { q: Frozen<Question>; n: number }) {
-  return (
-    <li data-question={q.title} className="space-y-2">
-      <QuestionHead q={q} n={n} />
-      <ul className="flex flex-col gap-2">
-        {q.options.map((o) => (
-          <li key={o.label} data-option={o.label} className="border border-outline-variant px-4 py-2">
-            <Title size="small" component="span" className="block text-on-surface">
-              <OptionTitle label={o.label} recommended={recommendedOf(q).includes(o.label)} />
-            </Title>
-            <Body component="span" className="text-on-surface-variant">
-              {o.meaning}
-            </Body>
-          </li>
-        ))}
-      </ul>
-    </li>
-  );
-}
 
 /** The tiles of one question: its options, then the two ways out, as radio tiles where it takes one and check tiles where it takes any. */
 function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draft; onDraft: (next: Draft) => void }) {
@@ -223,38 +169,8 @@ export function QuestionSeries({
   field?: string;
   headed?: boolean;
 }) {
-  if (!onDraft) {
-    return (
-      <section data-questions={field} aria-label={headed ? field : undefined} className="min-w-0 space-y-2">
-        {field && headed && (
-          <Body size="small" component="h4" colorRole="on-surface-variant" className="font-mono">
-            {field}
-          </Body>
-        )}
-        <Body size="medium" component="div" className="contents">
-          <ol className="space-y-4">
-            {questions.map((q, i) => (
-              <QuestionRead key={q.title} q={q} n={i + 1} />
-            ))}
-          </ol>
-        </Body>
-      </section>
-    );
-  }
+  if (!onDraft) return <QuestionsRead field={field} headed={headed} questions={questions} />;
   return questions.map((q, i) => <QuestionAnswer key={q.title} q={q} n={i + 1} draft={draft} onDraft={onDraft} />);
-}
-
-/** The questions of one field of a closeout, read-only: the series, under the field's name unless `headed` is false. */
-export function Questions({
-  field,
-  questions,
-  headed = true,
-}: {
-  field: string;
-  questions: readonly Frozen<Question>[];
-  headed?: boolean;
-}) {
-  return <QuestionSeries field={field} headed={headed} questions={questions} />;
 }
 
 /**

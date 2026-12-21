@@ -125,7 +125,7 @@ const rewritten = (s: ReturnType<typeof rows>, task: string, seq: number, doc: u
     ),
   );
 
-test('a task whose last seq did not move is answered from what the process holds, until a warm call that follows no read of it', () => {
+test('a task whose last seq did not move is answered from what the process holds, from one moving pass to the next', () => {
   const s = rows();
   done(s.rows.append('a', filed));
   done(s.rows.append('a', event(1)));
@@ -134,17 +134,20 @@ test('a task whose last seq did not move is answered from what the process holds
   assert.deepEqual(done(s.rows.read('a')), [filed, event(1)], 'its seq did not move: no row is read again');
   done(s.another.append('a', event(2)));
   assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'its seq moved: the new row alone is read');
+  const held = [filed, event(1), event(2)];
   s.rows.warm([]);
-  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'read since the call before, it is kept through it');
+  assert.deepEqual(done(s.rows.read('a')), held, "a pass's first tick, then its reads");
   s.rows.warm([]);
   s.rows.warm([]);
+  s.rows.warm([]);
+  assert.deepEqual(done(s.rows.read('a')), held, 'two hand-off ticks and the next pass first: read again, it is still held');
+  for (let call = 0; call < 4; call++) s.rows.warm([]);
   assert.deepEqual(
     done(s.rows.read('a')),
     [{ kind: 'filed', rewritten: true }, event(1), event(2)],
-    'neither warm nor read between two calls, it is dropped and read afresh',
+    'neither warm nor read through four calls, it is dropped and read afresh',
   );
-  s.rows.warm(['a']);
-  s.rows.warm(['a']);
+  for (let call = 0; call < 5; call++) s.rows.warm(['a']);
   rewritten(s, 'a', 2, { kind: 'starting', rewritten: true });
   assert.deepEqual(done(s.rows.read('a')), [{ kind: 'filed', rewritten: true }, event(1), event(2)], 'warm, it is kept unread');
 });

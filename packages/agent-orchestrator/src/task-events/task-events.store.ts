@@ -7,7 +7,8 @@
  * This file speaks plain types and imports nothing of the runtime (`test/boundary.test.ts`): the runtime client adapts `taskEventRows` to
  * the runtime's journal. An append is one transaction that reads the task's row first, so it is refused `not-filed` or `filed-twice`
  * with nothing written. A read reads only the rows past the ones this process holds of the task, and none where its last `seq` did not
- * move; the process holds the tasks the engine's last pass named warm (`warm`) and those read since the call before, and no other.
+ * move; the process holds the tasks the engine's last pass named warm (`warm`) and those read within its last `HELD_CALLS` calls, and
+ * no other.
  *
  * The journals of before (`<store>/engine/tasks/<id>.jsonl`, `feed.jsonl`, `feed.sealed.jsonl`, `settled.jsonl`) are imported once,
  * at the daemon's start (`journalsImported`): level-triggered, from the files and the rows, so a task already imported is skipped and a
@@ -56,13 +57,21 @@ const kindOf = (entry: unknown) =>
   typeof entry === 'object' && entry !== null && 'kind' in entry && typeof entry.kind === 'string' ? entry.kind : undefined;
 
 /**
- * What a process keeps between calls: the entries of the tasks the engine's last pass named warm and of those read since its call before
- * (`read`), and which the warm ones are.
+ * The `warm` calls a task read and not warm is kept through: an orchestrator's pass ticks the engine up to three times (`tickedOnce`, then
+ * `ENGINE_AGAIN` hand-offs, `src/tick/tick.verb.ts`), each naming warm, and reads its tasks between the first and the second, so three
+ * calls can fall between two reads of a task in two passes, and the fourth with no read drops it.
+ */
+const HELD_CALLS = 4;
+
+/**
+ * What a process keeps between calls: the entries of the tasks the engine's last pass named warm and of those read within the last
+ * `HELD_CALLS` `warm` calls, the call each was last read at (`readAt`), the calls so far, and which the warm ones are.
  */
 type Kept = {
   readonly entries: Map<string, unknown[]>;
   readonly firsts: Map<string, number>;
-  readonly read: Set<string>;
+  readonly readAt: Map<string, number>;
+  calls: number;
   warm: ReadonlySet<string>;
 };
 
@@ -100,7 +109,7 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
       if (row === undefined) {
         kept.entries.delete(taskId);
         kept.firsts.delete(taskId);
-        kept.read.delete(taskId);
+        kept.readAt.delete(taskId);
         return [];
       }
       const refiled = row.events < held.length || (held.length > 0 && kept.firsts.get(taskId) !== row.first);
@@ -111,22 +120,23 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
           : [...held, ...(yield* entriesAfter(open, taskId, held.length))];
       kept.entries.set(taskId, entries);
       kept.firsts.set(taskId, row.first ?? 0);
-      kept.read.add(taskId);
+      kept.readAt.set(taskId, kept.calls);
       return [...entries];
     }),
   /**
-   * The tasks the engine's last pass left unsettled, which it reads again: kept in memory from now on, with those read since the call
-   * before; every other dropped.
+   * The tasks the engine's last pass left unsettled, which it reads again: kept in memory from now on, with those read within the last
+   * `HELD_CALLS` calls; every other dropped.
    * @param taskIds The tasks to keep.
    */
   warm: (taskIds: readonly string[]) => {
     kept.warm = new Set(taskIds);
+    kept.calls++;
     for (const id of kept.entries.keys())
-      if (!kept.warm.has(id) && !kept.read.has(id)) {
+      if (!kept.warm.has(id) && kept.calls - (kept.readAt.get(id) ?? -HELD_CALLS) >= HELD_CALLS) {
         kept.entries.delete(id);
         kept.firsts.delete(id);
+        kept.readAt.delete(id);
       }
-    kept.read.clear();
   },
 });
 
@@ -182,7 +192,7 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
             for (const id of taskIds) {
               kept.entries.delete(id);
               kept.firsts.delete(id);
-              kept.read.delete(id);
+              kept.readAt.delete(id);
             }
             const bytesAfter = yield* size();
             const linesForgotten = Object.values(linesByTask).reduce((a, b) => a + b, 0);
@@ -265,11 +275,11 @@ const marksOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
 
 /**
  * The rows layer over a keyspace. It keeps, per process, the entries of the tasks the engine's last pass named warm and of those read
- * since its call before.
+ * within its last `HELD_CALLS` calls.
  * @param open Opens the keyspace the rows are in.
  */
 export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
-  const kept: Kept = { entries: new Map(), firsts: new Map(), read: new Set(), warm: new Set() };
+  const kept: Kept = { entries: new Map(), firsts: new Map(), readAt: new Map(), calls: 0, warm: new Set() };
   return { ...readsOver(open, kept), ...writesOver(open, kept), ...feedOver(open), ...marksOver(open) };
 };
 

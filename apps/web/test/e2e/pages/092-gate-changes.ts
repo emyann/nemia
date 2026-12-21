@@ -44,10 +44,7 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-changes-proposed-${theme}.png`));
 
-      await proposed
-        .locator(`[data-change="${keyOf(declined)}"]`)
-        .getByRole('checkbox')
-        .uncheck();
+      await proposed.locator(`[data-change="${keyOf(declined)}"] label`).click();
       await expectCount(proposed.getByRole('checkbox', { checked: false }), 1, 'one row, unchecked, is a no');
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });
       const [approved] = await Promise.all([page.waitForResponse(approving, { timeout: WAIT_MS }), approve.click()]);
@@ -72,14 +69,15 @@ export default {
       storeRecord(id, changingRecord(store!, id, true));
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const done = page.locator(`#step-${node} [data-sent]`);
+      const done = page.locator('[data-run-at-rest] [data-result-sent]');
       await expectVisible(done, `${node} says what it did`);
       const said = (await done.textContent()) ?? '';
       if (!said.includes('1 declined') || !said.includes(`${cards.length - 1} changed`))
         throw new Refused(`the node says what it filed and what was declined — it says ${JSON.stringify(said)}`);
-      const title = (await done.getAttribute('title')) ?? '';
-      if (!title.includes('declined at the gate'))
-        throw new Refused(`and which card was declined at the gate, on hover — it says ${JSON.stringify(title)}`);
+      await expectVisible(
+        done.locator('li', { hasText: `${id}-${node}-${declined}` }).getByText('declined at the gate'),
+        'and which card was declined at the gate',
+      );
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);

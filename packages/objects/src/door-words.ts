@@ -257,7 +257,15 @@ export {
   SKILL_UPDATE_KINDS,
   type SkillUpdateKind,
 } from './words.ts';
-export { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CATALOG_TRUSTS, type CatalogItemKind, type CatalogShape, type CatalogTrust } from './words.ts';
+export {
+  CATALOG_ITEM_KINDS,
+  CATALOG_SHAPES,
+  CATALOG_SHAPE_WORDS,
+  CATALOG_TRUSTS,
+  type CatalogItemKind,
+  type CatalogShape,
+  type CatalogTrust,
+} from './words.ts';
 export {
   NEED_STATES,
   type NeedState,

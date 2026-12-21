@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
+import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogTrust } from 'objects';
 import { CutPress, CutSelect, CutTextField, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Body, Title } from '@/components/ui/ds';
@@ -68,7 +68,7 @@ export function CatalogsPage() {
                 </TextLink>
                 <TrustTag trust={catalog.spec.trust} />
                 <Body size="small" component="span" className="text-on-surface-variant">
-                  {catalog.status.shape === 'marketplace' ? 'plugin marketplace' : 'skill repository'}, {catalog.status.items.length}{' '}
+                  {CATALOG_SHAPE_WORDS[catalog.status.shape]}, {catalog.status.items.length}{' '}
                   {catalog.status.items.length === 1 ? 'item' : 'items'}, read <Instant at={catalog.status.readAt} about="Read" />
                 </Body>
               </Body>

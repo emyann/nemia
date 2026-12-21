@@ -1,8 +1,9 @@
 /**
  * The catalogs as entries of the command table and the programs the api calls: `CATALOGS_ADD` fetches a repository's commit through the git
- * place (`snapshot`), reads it as a plugin marketplace or a skill repository (`catalogOf`) and keeps its items; `CATALOGS_UPDATE` reads it
- * again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the record alone, never
- * the network. The label changes nothing an install does. Whether the person may write is the api's to say, as for `skills add`.
+ * place (`snapshot`), reads it as a plugin marketplace, a repository of packages or a skill repository (`catalogOf`) and keeps its items;
+ * `CATALOGS_UPDATE` reads it again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the
+ * record alone, never the network. The label changes nothing an install does. Whether the person may write is the api's to say, as for
+ * `skills add`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,8 @@ import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import { catalogOf, sameRepository } from './catalog/catalog.ts';
 import { CatalogDoor, type CatalogRecord } from './catalog.store.ts';
 import { keyOf, skillFoldersIn } from './install.store.ts';
-import type { CatalogRead, MarketplaceEntry, MarketplaceRead } from '../../contracts/skill-catalog.contract.ts';
+import type { CatalogPackage, CatalogRead, MarketplaceEntry, MarketplaceRead } from '../../contracts/skill-catalog.contract.ts';
+import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import { skillSourceOf } from './install/install.ts';
 
@@ -72,9 +74,101 @@ function marketplaceOf(text: string) {
   return { kind: 'read', name: textOf(json.name), plugins } satisfies MarketplaceRead;
 }
 
+/** How deep a fetched tree is walked for a package's `nemia.yaml`. */
+const PACKAGES_DEEPEST = 6;
+
+/** The folders a walk of a fetched tree never enters. */
+const UNWALKED = new Set(['.git', 'node_modules']);
+
+/** The YAML file at `file` as its values, or undefined where it is not there or does not read. */
+function yamlAt(file: string) {
+  try {
+    return fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ? frontmatterValues(fs.readFileSync(file, 'utf8')) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The non-empty string at `key` of the map `value`, or null. */
+const keyText = (value: unknown, key: string) => (isRecord(value) ? textOf(value[key]) : null);
+
+/** The kind of package a `nemia.yaml` says it is, or null for one that is neither a template nor an add-on. */
+const packageKindOf = (manifest: unknown) =>
+  isRecord(manifest) ? (manifest.kind === 'Template' ? 'template' : manifest.kind === 'AddOn' ? 'add-on' : null) : null;
+
+/** The file each kind of block holds in its folder, which makes the folder one, and its description's reader. */
+const BLOCK_FILES = [
+  { holder: 'workflows', kind: 'workflow', file: 'WORKFLOW.md', described: (at: string) => keyOf(at, 'description') },
+  { holder: 'agents', kind: 'agent', file: 'agent.yaml', described: (at: string) => keyText(yamlAt(at), 'description') },
+  { holder: 'skills', kind: 'skill', file: 'SKILL.md', described: (at: string) => keyOf(at, 'description') },
+] as const;
+
+/** The path of `name` under `rel`, from the tree's root. */
+const under = (rel: string, name: string) => (rel === '' ? name : `${rel}/${name}`);
+
 /**
- * What the fetched repository `tree` holds of a catalog: its marketplace file, read, and each folder holding a SKILL.md with its
- * description.
+ * The blocks kept in the folder `holder` of the fetched repository `tree`, beside an `add-ons/` folder: each folder of its `workflows/`,
+ * `agents/` and `skills/` that holds its kind's file, by kind then name.
+ */
+function blocksBeside(tree: string, holder: string) {
+  return BLOCK_FILES.flatMap(({ holder: folder, kind, file, described }) => {
+    const dir = path.join(tree, holder, folder);
+    if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && fs.lstatSync(path.join(dir, entry.name, file), { throwIfNoEntry: false })?.isFile())
+      .map((entry) => entry.name)
+      .sort()
+      .map(
+        (name) =>
+          ({
+            kind,
+            path: under(under(holder, folder), name),
+            name,
+            description: described(path.join(dir, name, file)),
+          }) satisfies CatalogPackage,
+      );
+  });
+}
+
+/**
+ * The packages of the fetched repository `tree` (each folder whose `nemia.yaml` is a template or an add-on, by path; a package's own
+ * folders are not walked for another), then the blocks kept beside each `add-ons/` folder those packages sit in.
+ * @param tree The folder the repository's commit was written into.
+ */
+function packagesIn(tree: string) {
+  const found: CatalogPackage[] = [];
+  const walk = (rel: string, depth: number) => {
+    const manifest = yamlAt(path.join(tree, rel, 'nemia.yaml'));
+    const kind = packageKindOf(manifest);
+    if (kind !== null) {
+      const meta = isRecord(manifest) ? manifest.metadata : undefined;
+      found.push({
+        kind,
+        path: rel,
+        name: keyText(meta, 'name') ?? path.basename(path.join(tree, rel)),
+        description: keyText(meta, 'description'),
+      });
+      return;
+    }
+    if (depth >= PACKAGES_DEEPEST) return;
+    for (const entry of fs
+      .readdirSync(path.join(tree, rel), { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+      if (entry.isDirectory() && !UNWALKED.has(entry.name)) walk(under(rel, entry.name), depth + 1);
+  };
+  walk('', 0);
+  const holders = new Set(
+    found
+      .filter((p) => p.kind === 'add-on' && path.posix.basename(path.posix.dirname(p.path)) === 'add-ons')
+      .map((p) => path.posix.dirname(path.posix.dirname(p.path))),
+  );
+  return [...found, ...[...holders].sort().flatMap((holder) => blocksBeside(tree, holder === '.' ? '' : holder))];
+}
+
+/**
+ * What the fetched repository `tree` holds of a catalog: its marketplace file, read; its packages and the blocks beside them; and each
+ * folder holding a SKILL.md with its description.
  * @param tree The folder the repository's commit was written into.
  * @param url The repository's URL, as the source read.
  * @param asked The name the person asked for, null where none.
@@ -82,15 +176,16 @@ function marketplaceOf(text: string) {
 function catalogReadIn(tree: string, url: string, asked: string | null) {
   const file = path.join(tree, MARKETPLACE_FILE);
   const marketplace = fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ? marketplaceOf(fs.readFileSync(file, 'utf8')) : null;
+  const packages = marketplace === null ? packagesIn(tree) : [];
   const skills =
-    marketplace === null
+    marketplace === null && packages.length === 0
       ? skillFoldersIn(tree).map((folder) => ({
           path: folder.path,
           name: folder.name,
           description: keyOf(path.join(tree, folder.path, 'SKILL.md'), 'description'),
         }))
       : [];
-  return { asked, url, marketplace, skills } satisfies CatalogRead;
+  return { asked, url, marketplace, packages, skills } satisfies CatalogRead;
 }
 
 /** What `catalogs add`'s handler takes: the source as typed, and the ref, the name and the trust label where the person gave them. */
@@ -143,7 +238,7 @@ const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
         installed:
           item.kind === 'plugin'
             ? plugins[`${item.name}@${record.name}`] !== undefined
-            : item.path !== null && pinned.has(item.path === '' ? 'SKILL.md' : `${item.path}/SKILL.md`),
+            : item.kind === 'skill' && item.path !== null && pinned.has(item.path === '' ? 'SKILL.md' : `${item.path}/SKILL.md`),
       })),
     },
   } satisfies Catalog;
@@ -192,7 +287,7 @@ const repositoryOf = (source: string) => {
 
 /**
  * The repository `url` at `ref` fetched and read as a catalog kept under `asked` (or its own name): what the record then holds of it.
- * Refused as `Invalid` where it is neither shape, or where it names itself so that no object takes the name.
+ * Refused as `Invalid` where it has no shape, or where it names itself so that no object takes the name.
  */
 const readOf = (url: string, ref: string | null, asked: string | null) =>
   Effect.gen(function* () {
@@ -235,7 +330,7 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
 
 /**
  * A catalog added from a source: its commit fetched and read as a plugin marketplace or a skill repository, and kept under its name with
- * the trust label asked, `unreviewed` where none. Refused as `Invalid` for a source that is none, a folder, a repository of neither shape
+ * the trust label asked, `unreviewed` where none. Refused as `Invalid` for a source that is none, a folder, a repository of no shape
  * or a fetch the place refused; as `AlreadyExists` for a name or a repository already held.
  */
 export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {

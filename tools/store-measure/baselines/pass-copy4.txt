@@ -1,0 +1,41 @@
+# The tick pass on a fresh copy of the live store, with the journals read on two passes running held
+
+`warm.ts --from ~/.agent-workflows --engine ~/.agent-workflows/engine --passes 3 --warmup 2 --idle 0 --probes 0 --lists 0`, taken 2026-12-21 at
+`--max-old-space-size=3500` (heap limit 3871 MB), 371 runs held (367 finished, 4 open). Copies only: the live daemon was not touched. Each run
+exits 1 on the live daemon's program pids (pass-copy3.txt, *The daemon part*), so no `--json` was written; the figures are read off the printed
+tables. The site figures are MB a pass: the report's MB over 3 passes, divided by 3.
+
+## Which journals a warm pass decoded
+
+Counted by a throwaway tally in `decodeEvents` and the engine's `view` and `list` (not committed): a warm pass read about 1,600 journals,
+each once, every one of them parsed afresh. 1,209 of the reads were `view`s asked by `taskPhasesRead` (`views/views.verb.ts`) for the 54 runs
+the pass advanced: every task of every try of each step, since every step of sdlc has a `budget:` and so `earlierTries` is on
+(`underBudget`, `tick/told.verb.ts`). Most of them are settled. One `list` of 292 tasks and 8 `view`s of `standingOf` made the rest. The
+stores kept the journal of a task named warm (unsettled) alone, so each of these was read whole from the store's rows
+(`task-events.store.ts` `entriesAfter`, the second kept site of pass-copy3) and decoded whole (`decodeEvents`) on every pass.
+
+## The cut
+
+The task rows (`taskEventRows`), and the runtime's files store alike (`journalReader`), now keep a task read on two passes running until a pass
+ends that read it no more, each `warm` ending a pass; and `Journal.layer` asks the schema only of the entries it has not passed (`decodeEvents`), so a
+held journal costs the decode only what was appended.
+
+## The measure does not end a pass on the store
+
+`passEngine` (`reads.ts`) answers the runtime's `tick` with a stub, so no measured pass calls the store's `warm`, and a hold keyed to the end of a
+pass is not seen: measured as it is, the change moves nothing (pass allocated p50 677.7 MB; `decodeEvents` 50.7, `entriesAfter` 45.8). In the
+daemon the tick verb calls `engine.tick()` once a pass, which ends it (`namedOpen`). The figures below were taken with a throwaway hook, not
+committed: `taskEventRows` pushed its `warm` to a global, and the stub `tick` called each with `[]`, as the daemon's tick would with no task
+left open.
+
+| figure | as measured (stub tick) | the pass ended, as the daemon's |
+|---|---|---|
+| pass p50, ms | 1207.5 | 1033.8 |
+| pass allocated p50, MB | 677.7 | 597.8 |
+| per run held, KB | 1826.6 | 1611.2 |
+| journal.ts decodeEvents, MB a pass | 50.7 | 7.0 |
+| task-events.store.ts entriesAfter, MB a pass | 45.8 | under 7.3 (out of the top ten) |
+| used heap p50, MB | 483.5 | 386.5 |
+
+The bar (at most 200 MB a pass) is still missed. What is left of the pass-copy3 sites: `steps.store.ts:42` (73 MB a pass, the frozen steps'
+memo cap) and the sites of no frame of ours (132 MB).

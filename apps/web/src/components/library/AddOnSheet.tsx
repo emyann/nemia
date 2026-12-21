@@ -9,7 +9,7 @@ import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
 import { PlanOffer, UpgradePlanView } from '../factory/template/UpgradePreview';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
-const AT_THE_RIGHT = 'ml-auto min-w-0 sm:w-[560px]';
+const AT_THE_RIGHT = 'ml-auto min-w-0';
 
 /** What an offer is called: the sheet's title, the press's label and what the snackbar says once filed. */
 const WORDS = {

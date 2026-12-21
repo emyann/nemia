@@ -2,6 +2,8 @@ import { Suspense, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
+import { http, HttpResponse } from 'msw';
+import { page } from 'vitest/browser';
 import { BENCH_FACTORY, FORGE_FACTORY, MILL_FACTORY, packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { column } from '../../../.storybook/appliedTab';
 import { filed, upgradeHandler, upgradePlan } from '../../../.storybook/fixtures/applied';
@@ -32,6 +34,15 @@ const rowOf = (canvasElement: HTMLElement, name: string) => {
   const row = canvasElement.querySelector<HTMLElement>(`[data-add-on-factory="${name}"]`);
   if (row === null) throw new Error(`no row for ${name}`);
   return row;
+};
+
+/** A phone's window for the story, put back after it: the portaled sheet lays out by the window, not by the page's column. */
+const phone = async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(360, 800);
+  return async () => {
+    await page.viewport(innerWidth, innerHeight);
+  };
 };
 
 const NOTE = 'Adding or removing it files a change you approve. Runs already started keep what they have.';
@@ -79,7 +90,7 @@ export const AddToFactory: Story = {
 };
 
 /** The same, in a narrow column. */
-export const AddToFactoryNarrow: Story = { ...AddToFactory, args: { name: 'inspect', width: 360 } };
+export const AddToFactoryNarrow: Story = { ...AddToFactory, args: { name: 'inspect', width: 360 }, beforeEach: phone };
 
 /** Remove on the factory that has it: what it detaches, and the filing asks to detach alone. */
 export const RemoveFromFactory: Story = {
@@ -95,7 +106,7 @@ export const RemoveFromFactory: Story = {
 };
 
 /** The same, in a narrow column. */
-export const RemoveFromFactoryNarrow: Story = { ...RemoveFromFactory, args: { name: 'inspect', width: 360 } };
+export const RemoveFromFactoryNarrow: Story = { ...RemoveFromFactory, args: { name: 'inspect', width: 360 }, beforeEach: phone };
 
 /** Add on a factory made by hand: the dry run answers that it goes onto the blank template, and the sheet says so. */
 export const AddToHandMade: Story = {
@@ -138,5 +149,37 @@ export const AddSheet: Story = {
   },
 };
 
-/** The same, in a narrow column: the sheet fills the width the kit's scrim leaves. */
-export const AddSheetNarrow: Story = { ...AddSheet, args: { name: 'inspect', width: 360 } };
+/** The same in a phone's window: the sheet fills the width the kit's scrim leaves, and nothing runs past it. */
+export const AddSheetNarrow: Story = {
+  ...AddSheet,
+  args: { name: 'inspect', width: 360 },
+  beforeEach: phone,
+  play: async (context) => {
+    await AddSheet.play?.(context);
+    const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
+    await waitFor(() => expect(sheet.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth));
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+  },
+};
+
+/** The api refuses the dry run: its words are shown in the sheet, and no press is offered. */
+export const AddRefused: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.post('*/api/factories/:name/upgrade', () =>
+          HttpResponse.json(
+            { kind: 'Status', status: 'Failure', message: 'inspect goes into the template mill.', code: 409 },
+            { status: 409 },
+          ),
+        ),
+      ],
+    },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(rowOf(canvasElement, 'forge')).getByRole('button', { name: 'Add' }));
+    const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
+    await waitFor(() => expect(sheet.querySelector('[data-refused]')).toHaveTextContent('inspect goes into the template mill.'));
+    await expect(sheet.querySelector('[data-upgrade-press]')).toBeNull();
+  },
+};

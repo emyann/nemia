@@ -26,7 +26,7 @@ factory), each naming a live pid. The copy's daemon, on its first pass, tries to
 to a process this one did not start"), keeps the refusals, and the measure refuses itself at the end. Nothing was signalled: those workers were still
 alive after both runs. Leaving `runs/program` out of the engine copy (`AE_LEFT_OUT`) was tried and did not stop it (72 refusals the same), so
 the pids come from elsewhere in the copy too; that change was reverted. The cause is in the measure, not in the pass; a follow-up card
-(area=run-core, work=fix) is for: the copy's daemon must not hold the live store's pids. The resident and idle figures of the daemon part
+(area=run-core, work=fix): the copy's daemon must not hold the live store's pids. The resident and idle figures of the daemon part
 (1745 MB peak, 111% of a core idle) stand as read from a crashed child, not as bars.
 
 ## The nine sites of pass-copy1 (MB a pass: over 5 passes, divided by 5)
@@ -34,7 +34,7 @@ the pids come from elsewhere in the copy too; that change was reverted. The caus
 | pass-copy1 site | before | now | |
 |---|---|---|---|
 | record.store.ts:505 | 149 | none in the top ten | gone (records, `925f5f53e`) |
-| steps.store.ts:41 | 77 | steps.store.ts:42, 73.5 | **kept**: the frozen steps' memo (`frozenStepsMemo`) is opened again by each pass for a run that did not change; none of the seven parts cut it |
+| steps.store.ts:41 | 77 | steps.store.ts:42, 73.5 | **kept**: `frozenStepsMemo` is an LRU capped at 4 MB (`FROZEN_STEPS_BYTES`), and the copy's 213 frozen `steps.json` hold 31 MB on disk (median 161 KB), so entries are evicted and read and parsed again each pass; none of the seven parts raised or shared that cap |
 | read.store.ts:850 textForVersion | 71 | none | gone (schemas/facts) |
 | read.store.ts:832 skillVersion | 70 | none | gone |
 | journal.ts:233 decodeEvents | 66 | 51.3 | **kept**, lower: it still decodes the journals of runs that are open and of the parents not held; the parents' memo (`a62e541cb`) cut part of it |
@@ -46,7 +46,7 @@ the pids come from elsewhere in the copy too; that change was reverted. The caus
 The top ten by the nearest frame of ours now: (no frame of ours) 131, steps.store.ts:42 73.5, decodeEvents 51.3, task-events.store.ts:68 44.6,
 parseCloseout closeout.ts:132 21.5, sortedText run-status.ts:111 17.0, run-status.ts:116 13.1, heads standing.verb.ts:334 11.7,
 frontmatterValues 9.8, parsed 8.7. The three kept sites hold 170 MB of the 672; with the 131 of no frame of ours (the measure's own reads,
-`fence.ts:563`, and native frames), they leave the bar missed by what the other sites hold. The cards for the three are follow-ups, not this change's.
+`fence.ts:563`, and native frames), they leave the bar missed by what the other sites hold. The three, and the copy's daemon, are follow-up cards (area=run-core, work=fix), not this change's: steps.store's memo cap, `decodeEvents`, `entriesAfter`, and the measure's copy keeping the live daemon's pids.
 
 ## The growth check, at the seed's 2,000 finished runs
 

@@ -1,13 +1,13 @@
 /**
  * Whether the reviewer's lists hold one card as his verdict on it asks (`packages/agent-orchestrator/workflows/stats-review/groom.ts`,
  * `listingOf`, run by
- * his check `groom` before his gate): the card nodes after the gate act on his `remove` list (`card: delete`) and his `amend` list
- * (`card: patch`) as he signed them off, so the check holds each card in them to his verdict on it, to the version the card stands at
+ * his check `groom` before his gate): the applying node after the gate acts on his `changes` list, each card item by its `action`
+ * (`delete` removes, `patch` amends), as he signed it off, so the check holds each card in it to his verdict on it, to the version the card stands at
  * when the check reads it, and, for an amendment, to his facts applied to its body as served. Pure: the check reads the card as the api
  * serves it and the verdict and the lists from the closeout, works out where the card is listed and whether the amended body is his
  * facts applied (`amendment`), and hands both here.
  *
- * It is the stats review's own part of the judgement; the generic card node's own decision carries out the rest after the
+ * It is the stats review's own part of the judgement; the generic applying node's own decision carries out the rest after the
  * gate (agent-orchestrator, `contracts/card-act.contract.ts`): a card is acted on only at the version the reviewer read, and the
  * check refuses before the gate a list that does not say what his verdicts say.
  *
@@ -18,7 +18,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 /** A verdict's word, as the reviewer's closeout gives it, or `none` where no verdict names the card. */
 export type GroomVerdict = 'done' | 'replaced' | 'stale' | 'standing' | 'none';
 
-/** Where the reviewer listed the card: in neither list, once in `remove`, once in `amend`, or more than once in all. */
+/** Where the reviewer listed the card: nowhere, once to remove (`action: delete`), once to amend (`action: patch`), or more than once. */
 export type Listed = 'nowhere' | 'remove' | 'amend' | 'twice';
 
 /** One card as the check reads it. */

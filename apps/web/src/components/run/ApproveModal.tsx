@@ -13,13 +13,14 @@ import { StepPart } from '../step/part/StepPart';
 import { Unread } from '../step/StepBar';
 
 /**
- * The modal's one frame, the look's cut frame in `hue` at the part's width at M: the title `said` and its close on one row at its top,
+ * The modal's one frame, the look's cut frame in `hue`, as wide as what it holds: the part's width at M at least, Tailwind's `3xl`
+ * (48rem) at most, and never past the window: the title `said` and its close on one row at its top,
  * then `children`, which scroll inside the frame under that row when they are taller than the window, the frame's one-pixel edge
  * kept inside the kit's 16 pixels from each edge of the window.
  */
 function Framed({ hue, said, onClose, children }: { hue: FrameHue; said: string; onClose: () => void; children: ReactNode }) {
   return (
-    <CutFrame hue={hue} size={24} className="w-[416px] max-w-full">
+    <CutFrame hue={hue} size={24} className="w-fit max-w-[min(48rem,calc(100vw-2rem))] min-w-[min(416px,calc(100vw-2rem))]">
       <div data-approve-modal className="flex max-h-[calc(100dvh-2rem-2px)] flex-col">
         <div className="flex shrink-0 items-center justify-between gap-4 pt-3 pr-4 pl-4">
           <Title size="medium" component="h2" className="m-0">

@@ -28,22 +28,6 @@ export const statsStepsWeek = {
   filters: { factory: 'nemia' },
   unreadable: [],
   before: { from: '2026-11-28', to: '2026-12-04' },
-  sessions: [
-    {
-      task: 'nemia-session',
-      attempts: 6,
-      askedBytes: 2 * GI,
-      peak: { measured: 6, medianBytes: 1.4 * GI, p90Bytes: 2.2 * GI, maxBytes: 2.6 * GI, aboveAsked: 2 },
-      inUse: { measured: 6, medianBytes: 0.9 * GI, p90Bytes: 1.3 * GI, maxBytes: 1.5 * GI, aboveAsked: 0 },
-    },
-    {
-      task: 'subscription-triage',
-      attempts: 3,
-      askedBytes: null,
-      peak: { measured: 3, medianBytes: 0.5 * GI, p90Bytes: 0.6 * GI, maxBytes: 0.6 * GI, aboveAsked: 0 },
-      inUse: { measured: 3, medianBytes: 0.3 * GI, p90Bytes: 0.4 * GI, maxBytes: 0.4 * GI, aboveAsked: 0 },
-    },
-  ],
   steps: [
     {
       ...BARE,
@@ -153,7 +137,7 @@ export const FIRST_ROW = 'intake.iris';
 export const CHECKED_ROW = 'implement.grace';
 
 /** A range that counted nothing: no rows, no window before. */
-export const statsStepsEmpty = { ...statsStepsWeek, steps: [], sessions: [], before: null } satisfies StatsSteps;
+export const statsStepsEmpty = { ...statsStepsWeek, steps: [], before: null } satisfies StatsSteps;
 
 /** `steps` as it reads for the days a request asks for. */
 const askedFor = (steps: StatsSteps, from: string | null, to: string | null) => ({ ...steps, from: from ?? steps.from, to: to ?? steps.to });

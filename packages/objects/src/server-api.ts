@@ -19,16 +19,7 @@ import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
 import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY, STATS_VIEWS } from './words.ts';
-import {
-  StatsAgents,
-  StatsChecks,
-  StatsFactories,
-  StatsHeadlineView,
-  StatsOverview,
-  StatsSession,
-  StatsSkills,
-  StatsSteps,
-} from './stats-views.ts';
+import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event } from './event.ts';
@@ -292,9 +283,6 @@ export const StatsAll = Schema.Struct({
   }),
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
-  sessions: Schema.Array(StatsSession).annotate({
-    description: "The long-lived sessions' memory, which belong to no workflow step; none where no such session ran under a memory limit.",
-  }),
 });
 export type StatsAll = typeof StatsAll.Type;
 

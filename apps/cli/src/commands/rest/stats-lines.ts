@@ -5,7 +5,7 @@
  * row per rule a step's skills declare, a row per day and count a step declares (`tally:`), and the one line the morning recap quotes. A
  * number with nothing measured under it reads `—`, never 0. Pure.
  */
-import { memoryBytesWord, type StatsGroup, type StatsHeadline, type StatsHealth, type StatsSession, type StatsStepRow } from 'objects';
+import { memoryBytesWord, type StatsGroup, type StatsHeadline, type StatsHealth, type StatsStepRow } from 'objects';
 
 /** The stats as this file reads them: the answer's keys, its groups and health decoded. */
 export type StatsRead = {
@@ -17,7 +17,6 @@ export type StatsRead = {
   readonly groups: readonly (StatsGroup & { readonly key: string | null })[];
   readonly unreadable: readonly string[];
   readonly health: StatsHealth;
-  readonly sessions: readonly StatsSession[];
 };
 
 const NONE = '—';
@@ -156,31 +155,6 @@ function memoryLines(memory: StatsGroup['memory']) {
 }
 
 /**
- * The memory the long-lived sessions held, which belong to no step: a row per task that ran under a memory limit, the most it held in
- * use (file cache left out) and the kernel's peak over its attempts, against what it asks, each quantity as `memoryRequest:` takes it
- * back. None where no such session ran under a limit.
- * @param sessions The answer's long-lived sessions' memory rows.
- */
-function sessionLines(sessions: readonly StatsSession[]) {
-  if (!sessions.length) return [];
-  return [
-    'memory each long-lived session held, file cache left out (set the default request or the room kept from these; Nemia sets none)',
-    ...table([
-      ['session', 'attempts', 'in use median', 'in use max', 'peak max', 'asks', 'in use above it'],
-      ...sessions.map((s) => [
-        s.task,
-        String(s.attempts),
-        or(s.inUse.medianBytes, memoryBytesWord),
-        or(s.inUse.maxBytes, memoryBytesWord),
-        or(s.peak.maxBytes, memoryBytesWord),
-        or(s.askedBytes, memoryBytesWord),
-        s.inUse.measured ? `${s.inUse.aboveAsked} of ${s.inUse.measured}` : NONE,
-      ]),
-    ]),
-  ];
-}
-
-/**
  * The memory each step's sessions held in use, file cache left out, beside the peaks the kernel counts it in: a row per step, — where
  * none was measured; none where no row measured any.
  * @param memory The group's memory rows, each with its in-use summary.
@@ -312,7 +286,6 @@ export function statsLines(s: StatsRead) {
     ...block(markLines(s.all.marks)),
     ...block(stepLines(s.all.steps)),
     ...block(memoryLines(s.all.memory)),
-    ...block(sessionLines(s.sessions)),
     ...block(denialLines(s.all.steps)),
     ...block(skillLines(s.all.steps)),
     ...block(ruleLines(s.all.steps)),

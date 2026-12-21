@@ -162,43 +162,10 @@ export type StatsFactories = typeof StatsFactories.Type;
 /** A refused call, with its count. */
 const Denial = Schema.Struct({ call: text('The call refused.'), count: count('How many times.'), runs: count('In how many runs.') });
 
-/**
- * What the memory of one set of sessions says of one figure, a peak or the most held in use: the same five numbers each as a workflow
- * step's row says them.
- */
-const Figure = (what: string) =>
-  Schema.Struct({
-    measured: count(`How many attempts had ${what} measured.`),
-    medianBytes: measured(`The median of ${what}, in bytes.`),
-    p90Bytes: measured(`The 90th percentile of ${what}, in bytes.`),
-    maxBytes: measured(`The highest of ${what}, in bytes.`),
-    aboveAsked: count(`How many attempts had ${what} above what admission counted them at.`),
-  });
-
-/**
- * A long-lived session's memory (Nemia's own, a program's, a subscription's), which belongs to no workflow step: its task, its
- * attempts, what admission counted the latest at, the kernel's peak over its attempts and the most it held in use, file cache left out.
- * A read: a person sets a default request from it; Nemia sets none.
- */
-export const StatsSession = Schema.Struct({
-  task: text("The session's task id."),
-  attempts: count('How many attempts it made under a memory limit.'),
-  askedBytes: measured('What admission counted the latest attempt at, in bytes: its request, else its limit.'),
-  peak: Figure("the kernel's peak, file cache included").annotate({ description: "The kernel's memory peak over its attempts." }),
-  inUse: Figure('what it held in use, file cache left out').annotate({
-    description: 'The most each attempt held in use, file cache left out: sampled, so a lower bound.',
-  }),
-}).annotate({ description: "A long-lived session's memory over its attempts." });
-export type StatsSession = typeof StatsSession.Type;
-
 /** `view=steps`. */
 export const StatsSteps = Schema.Struct({
   ...head('steps'),
   ...compared,
-  sessions: list(
-    StatsSession,
-    "The long-lived sessions' memory, which belong to no step; none where no such session ran under a memory limit.",
-  ),
   steps: list(
     Schema.Struct({
       step: text('The step.'),

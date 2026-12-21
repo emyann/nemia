@@ -24,7 +24,6 @@ import {
   statsQueryOf,
   type Facts,
   type TryFact,
-  sessionMemoryRowsOf,
 } from './stats.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { SkillRule } from '../skills/index.ts';
@@ -1005,37 +1004,6 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
       [{ peakBytes: 900 * MI, inUsePeakBytes: 600 * MI, askedBytes: GI }, undefined],
     );
   });
-});
-
-describe('`sessionMemoryRowsOf`: a row per long-lived task that ran under a memory limit, its peaks and what it held in use over its attempts', () => {
-  const attempt = (peakBytes: number, inUsePeakBytes: number | undefined, request?: string) => ({
-    memory: { limitBytes: 6 * GI, peakBytes, oomKills: 0, ...(inUsePeakBytes === undefined ? {} : { inUsePeakBytes }) },
-    resources: { limits: { memory: '6Gi' }, ...(request ? { requests: { memory: request } } : {}) },
-  });
-  const rows = sessionMemoryRowsOf([
-    { id: 'z-job', state: { restartPolicy: 'Never', attempts: [attempt(GI, GI)] } },
-    { id: 'z-open', state: { restartPolicy: 'Always', attempts: [{}] } },
-    {
-      id: 'b-session',
-      state: {
-        restartPolicy: 'Always',
-        attempts: [attempt(2 * GI, 600 * MI, '1Gi'), attempt(3 * GI, 1.5 * GI, '1Gi'), attempt(GI, undefined, '1Gi')],
-      },
-    },
-  ]);
-  test('only a long-lived task whose attempts carry a memory record has a row, in id order', () =>
-    assert.deepEqual(
-      rows.map((r) => r.task),
-      ['b-session'],
-    ));
-  test("its figures are summarised as a step's tries are: the in-use figure null where an attempt did not measure it, counted against what it asks", () =>
-    assert.deepEqual(rows[0], {
-      task: 'b-session',
-      attempts: 3,
-      askedBytes: GI,
-      peak: { measured: 3, medianBytes: 2 * GI, p90Bytes: 3 * GI, maxBytes: 3 * GI, aboveAsked: 2 },
-      inUse: { measured: 2, medianBytes: (600 * MI + 1.5 * GI) / 2, p90Bytes: 1.5 * GI, maxBytes: 1.5 * GI, aboveAsked: 1 },
-    }));
 });
 
 const deniedByCall = {

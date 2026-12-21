@@ -17,7 +17,6 @@ import {
   memoryOf,
   statsOf,
   stepRowsOf,
-  type SessionMemoryRow,
   within,
   type Facts,
   type Kept,
@@ -296,8 +295,6 @@ function checksOf(frame: Frame) {
  * @param unreadable The runs left out because a journal of them does not read; none where not given.
  * @param healthOver The system's health over the days answered; none kept where not given.
  * @param taken Whether the run of that id is kept, of the query's selectors; every run where not given.
- * @param sessions The long-lived sessions' memory rows (`sessionMemoryRowsOf`), answered by the whole read and the steps view; none if not
- *   given.
  */
 export function statsViewOf(
   facts: Facts,
@@ -306,9 +303,8 @@ export function statsViewOf(
   unreadable: readonly string[] = [],
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
-  sessions: readonly SessionMemoryRow[] = [],
 ) {
-  if ((query.view ?? 'all') === 'all') return statsOf(facts, query, now, unreadable, healthOver, taken, sessions);
+  if ((query.view ?? 'all') === 'all') return statsOf(facts, query, now, unreadable, healthOver, taken);
   const { kept, filters, from, to } = keptOf(facts, query, now, taken);
   const window = from === null ? null : daysBefore(from, to);
   const frame: Frame = {
@@ -329,7 +325,7 @@ export function statsViewOf(
     case 'factories':
       return { view: 'factories' as const, ...compared, ...factoriesOf(frame, healthOver(from, to)) };
     case 'steps':
-      return { view: 'steps' as const, ...compared, steps: stepsOf(frame), sessions: [...sessions] };
+      return { view: 'steps' as const, ...compared, steps: stepsOf(frame) };
     case 'agents':
       return { view: 'agents' as const, ...compared, agents: agentsOf(frame), marks: marksOf(frame) };
     case 'skills':

@@ -65,7 +65,6 @@ export {
   StatsMark,
   StatsOverview,
   StatsSkills,
-  StatsSession,
   StatsSteps,
 } from './stats-views.ts';
 export { STATS_MARK_KINDS, StatsGroup, StatsHeadline, StatsHealth, StatsKeyedGroup, StatsStepRow, memoryBytesWord } from './stats-read.ts';

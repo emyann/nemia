@@ -11,7 +11,6 @@ import { memoryWord } from '@/lib/queued';
 import { statsSearch } from '@/lib/routeLoads';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { selectedKeyOf, stepRowKeyOf } from '@/lib/statsSteps';
-import type { StatsSession } from 'objects';
 import { type StepRow, StatsStepPanel } from './StatsStepPanel';
 
 const MI = 2 ** 20;
@@ -219,41 +218,10 @@ function memoryBars(rows: readonly StepRow[]) {
   return { bars, axis: Math.max(1, ...bars.flatMap((bar) => [bar.reach, bar.tick ?? 0])) };
 }
 
-/** The long-lived sessions' memory: the most each held in use, reaching to its peak, with a tick at what it asks. */
-function sessionBars(sessions: readonly StatsSession[]) {
-  const bars = sessions.flatMap((session) => {
-    const held = session.inUse.maxBytes;
-    if (held === null) return [];
-    const peak = session.peak.maxBytes ?? held;
-    return [
-      {
-        name: session.task,
-        figure: `${memoryWord(held)} in use · peak ${memoryWord(peak)}`,
-        value: Math.round(held / MI),
-        reach: Math.round(peak / MI),
-        tick: session.askedBytes === null ? undefined : Math.round(session.askedBytes / MI),
-      } satisfies Bar,
-    ];
-  });
-  bars.sort((a, b) => b.value - a.value);
-  return { bars, axis: Math.max(1, ...bars.flatMap((bar) => [bar.reach, bar.tick ?? 0])) };
-}
-
-/** The two cards under the table, and a third where a long-lived session ran under a memory limit. */
-function Charts({
-  rows,
-  sessions,
-  range,
-  days,
-}: {
-  rows: readonly StepRow[];
-  sessions: readonly StatsSession[];
-  range: StatsRange;
-  days: string;
-}) {
+/** The two cards under the table. */
+function Charts({ rows, range, days }: { rows: readonly StepRow[]; range: StatsRange; days: string }) {
   const spend = spendBars(rows);
   const memory = memoryBars(rows);
-  const held = sessionBars(sessions);
   return (
     <div className="grid gap-6 @3xl/stats:grid-cols-2">
       <BarsCard
@@ -270,17 +238,6 @@ function Charts({
         axis={memory.axis}
         empty={`No memory measured ${RANGE_WORDS[range].now}.`}
       />
-      {held.bars.length > 0 && (
-        <div className="@3xl/stats:col-span-2" data-stats-sessions>
-          <BarsCard
-            title="Memory, long-lived sessions"
-            aside="grey: up to its peak · tick: what it asks"
-            bars={held.bars}
-            axis={held.axis}
-            empty=""
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -359,7 +316,7 @@ export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
                 })
               }
             />
-            <Charts rows={rows} sessions={read.data.sessions} range={range} days={days} />
+            <Charts rows={rows} range={range} days={days} />
           </>
         )}
       </div>

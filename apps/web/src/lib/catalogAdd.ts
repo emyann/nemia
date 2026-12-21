@@ -20,7 +20,8 @@ export const catalogAddAsk: CatalogAddAskOf = (shape, catalog, item, choice) => 
   const block = addressOf(item, catalog);
   const given = choice.name;
   const renamed = item.kind === 'workflow' && given !== '' && given !== item.name;
-  if (renamed && choice.accepted.length > 0) return { addOns: [{ name: block }], renames: [{ block, name: given }], accept: [...choice.accepted] };
+  if (renamed && choice.accepted.length > 0)
+    return { addOns: [{ name: block }], renames: [{ block, name: given }], accept: [...choice.accepted] };
   if (renamed) return { addOns: [{ name: block }], renames: [{ block, name: given }] };
   if (choice.accepted.length > 0) return { addOns: [{ name: block }], accept: [...choice.accepted] };
   return { addOns: [{ name: block }] };

@@ -32,9 +32,7 @@ const givenName = (choice: AddChoice) => choice.name;
 const renamed = (item: AddedItem, choice: AddChoice) =>
   item.kind === 'workflow' && givenName(choice) !== '' && givenName(choice) !== item.name;
 
-const catalogAddSpec = spec<
-  (shape: CatalogShape, catalog: string, item: AddedItem, choice: AddChoice) => FactoryUpgradeWrite | null
->({
+const catalogAddSpec = spec<(shape: CatalogShape, catalog: string, item: AddedItem, choice: AddChoice) => FactoryUpgradeWrite | null>({
   requires: ({ input: [, catalog, item] }) => catalog.length > 0 && item.name.length > 0,
   ensures: {
     offeredExactlyWhenTakeable: {

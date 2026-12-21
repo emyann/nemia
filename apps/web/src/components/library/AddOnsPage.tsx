@@ -1,26 +1,17 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { LayoutGrid, List } from 'lucide-react';
 import type { AddOn } from 'objects';
 import { CutFrame, Glyph, TextLink } from '@/components/look';
-import { Body, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { broughtOf, fitOf, havingAddOn, placesOf, type Place } from '@/lib/packages';
-import { readStored, store } from '@/lib/stored';
+import { store } from '@/lib/stored';
+import { LayoutChoice, keptLayout } from './LayoutChoice';
 import { BroughtLine, CatalogLine, OfficialTag, PackageProblems } from './PackageParts';
-
-/** How the page lays the add-ons out. */
-type Layout = 'grid' | 'list';
 
 /** The key the browser keeps the layout under: Grid until a person picks List. */
 const LAYOUT_KEY = 'nemia.addons.layout';
-
-/** The layout kept in this browser: Grid the first time. */
-const keptLayout = () => readStored<Layout>(LAYOUT_KEY, (raw) => (raw === 'list' ? 'list' : raw === 'grid' ? 'grid' : undefined), 'grid');
-
-/** The segments' look: the kit's check hidden, the icon beside the word, each segment at its content's width. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
 
 /** A step an add-on inserts, said where it goes: `security-review before review, in build and quick`. */
 const placeWords = (place: Place) => `${place.node} ${place.side} ${place.step}, in ${place.workflows.join(' and ')}`;
@@ -139,28 +130,6 @@ function AddOnRow({ addOn, having }: { addOn: AddOn; having: readonly string[] |
   );
 }
 
-/** The choice of layout, Grid or List, kept by this browser. */
-function LayoutChoice({ layout, onLayout }: { layout: Layout; onLayout: (layout: Layout) => void }) {
-  return (
-    <SegmentedButton
-      aria-label="Layout"
-      className="w-auto shrink-0"
-      disallowEmptySelection
-      selectedKeys={[layout]}
-      onSelectionChange={(keys) => onLayout(keys.has('list') ? 'list' : 'grid')}
-    >
-      <Segment id="grid" classNames={SEGMENT} className="flex-none basis-auto">
-        <LayoutGrid aria-hidden="true" size={16} />
-        Grid
-      </Segment>
-      <Segment id="list" classNames={SEGMENT} className="flex-none basis-auto">
-        <List aria-hidden="true" size={16} />
-        List
-      </Segment>
-    </SegmentedButton>
-  );
-}
-
 /**
  * The Library's Add-ons: each add-on Nemia builds in, in a grid of cards or a list of rows, as this browser last chose, each opening its
  * page. An add-on is attached from the command line for now, as its page says.
@@ -168,7 +137,7 @@ function LayoutChoice({ layout, onLayout }: { layout: Layout; onLayout: (layout:
 export function AddOnsPage() {
   const { data } = useSuspenseQuery(addOnsQuery);
   const factories = useQuery(factoriesQuery).data;
-  const [layout, setLayout] = useState(keptLayout);
+  const [layout, setLayout] = useState(() => keptLayout(LAYOUT_KEY));
   const having = (addOn: AddOn) => factories && havingAddOn(addOn.metadata.name, factories);
   return (
     <article className="flex flex-col gap-6" data-add-ons-page data-layout={layout}>

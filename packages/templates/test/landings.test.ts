@@ -1,0 +1,117 @@
+/**
+ * The two ways sdlc lands, as add-ons beside it (`add-ons/github-landing`, `add-ons/local-landing`): a factory starts with the one its
+ * first volume names, the two clash where both insert `land`, the approval of candidates goes before the landing listed ahead of it and is
+ * refused where none is, and sdlc itself holds nothing of either: no `github` setting, none of the
+ * settings, programs or scripts only GitHub's landing reads. What each does in a repository is `land.boundary.test.ts`,
+ * `pull-request.boundary.test.ts` and `ci-watch.boundary.test.ts`, and the rendered checks are `sdlc.test.ts`.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import yaml from 'js-yaml';
+import { FACTORY_UPGRADE, loadWorkflows } from 'agent-orchestrator';
+import { factoryText } from 'agent-orchestrator/testing';
+import { ADD_ONS, copyOf, handled, onGithub, rendered, SDLC, storeEnv } from './template.ts';
+
+const COPY = copyOf(SDLC);
+const TREES = await rendered([
+  { name: 'local', template: COPY },
+  { name: 'github', template: COPY, ...onGithub() },
+  { name: 'github-first', template: COPY, upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'approve-candidates']] },
+]);
+
+/** The steps of `workflow` in the factory `name`, loaded as a start loads them. */
+function loaded(name: string, workflow: string) {
+  const { tree, store } = TREES[name] ?? assert.fail(name);
+  assert.ok(tree, `${name} was rendered: ${JSON.stringify(TREES[name]?.conditions)}`);
+  const { settings } = JSON.parse(factoryText(store, name) ?? '{}') as { settings?: Record<string, string | number | boolean> };
+  const { hires } = JSON.parse(fs.readFileSync(path.join(tree, 'factory.json'), 'utf8')) as { hires: Record<string, string> };
+  const agents = Object.fromEntries(
+    Object.entries(hires).flatMap(([at, agent]) => (at.startsWith(`${workflow}/`) ? [[at.slice(workflow.length + 1), agent]] : [])),
+  );
+  return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: name, workflow, agents, settings });
+}
+
+/** `nemia factory upgrade <name> <words> --dry-run` as a person types it, on the store the factory is in. */
+const preview = (name: string, ...words: string[]) =>
+  handled(storeEnv(path.dirname((TREES[name] ?? assert.fail(name)).store)), FACTORY_UPGRADE, [name, ...words, '--dry-run']);
+
+test('sdlc lists github-landing for a factory cloned from github.com and local-landing for any other', () => {
+  const manifest = yaml.load(fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8')) as { spec: { addOns: unknown[]; upgrade: unknown } };
+  assert.deepEqual(manifest.spec.addOns, [
+    { name: 'github-landing', whenOrigin: 'github.com' },
+    { name: 'local-landing', unlessOrigin: 'github.com' },
+  ]);
+  assert.deepEqual(manifest.spec.upgrade, {
+    addOns: [
+      { name: 'github-landing', whenSetting: { github: true } },
+      { name: 'local-landing', whenSetting: { github: false } },
+    ],
+    removedSettings: ['github'],
+  });
+});
+
+test('a factory made on a folder starts with local-landing: its land step waits on landed alone, and none of GitHub is there', () => {
+  for (const workflow of ['build', 'quick']) {
+    assert.deepEqual(loaded('local', workflow).find((step) => step.name === 'land')?.waitsFor, ['landed']);
+    for (const step of loaded('local', workflow)) assert.equal(step.mcp, undefined, `${workflow}/${step.name}`);
+  }
+  const tree = TREES.local?.tree ?? '';
+  assert.deepEqual(['ci-watch.ts', 'pull-request.ts', 'rerun.ts'].filter((name) => fs.existsSync(path.join(tree, 'workflows', 'carried', name))), []);
+  assert.equal(fs.existsSync(path.join(tree, 'programs', 'ci-watch')), false);
+});
+
+test('github-landing in its place gives the land step its four conditions, the github server to implement and review, and the scripts it runs', () => {
+  for (const workflow of ['build', 'quick']) {
+    assert.deepEqual(loaded('github', workflow).find((step) => step.name === 'land')?.waitsFor, ['turn', 'ci', 'landed', 'base-ci']);
+    assert.deepEqual(
+      loaded('github', workflow)
+        .filter((step) => step.mcp !== undefined)
+        .map((step) => [step.name, step.mcp]),
+      [
+        ['implement', ['github']],
+        ['review', ['github']],
+      ],
+    );
+  }
+  const tree = TREES.github?.tree ?? '';
+  for (const name of ['ci-watch.ts', 'pull-request.ts', 'rerun.ts', 'land.ts'])
+    assert.ok(fs.existsSync(path.join(tree, 'workflows', 'carried', name)), name);
+});
+
+test('REFUSED: local-landing beside github-landing, both inserting land, and the refusal names the step', async () => {
+  await assert.rejects(preview('github', '--add-on', 'local-landing'), /land/);
+  await assert.rejects(preview('local', '--add-on', 'github-landing'), /land/);
+});
+
+test("the approval of candidates goes before the landing it is listed after, and is refused where none comes before it", async () => {
+  for (const name of ['github-first'])
+    for (const workflow of ['build', 'quick']) {
+      const steps = loaded(name, workflow);
+      const after = (step: string) => steps.find((one) => one.name === step)?.after;
+      assert.deepEqual([after('approve-candidates'), after('land')], [['review'], ['approve-candidates']], `${name}: ${workflow}`);
+    }
+  await assert.rejects(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates'), /land/);
+  await assert.rejects(preview('local', '--detach', 'local-landing', '--add-on', 'approve-candidates', '--add-on', 'github-landing'), /land/);
+});
+
+test('sdlc 18 holds no github setting, none of the settings only GitHub reads, no landing program and none of its scripts', () => {
+  const moved = ['github', 'ciCheck', 'roundCheck', 'landingWaitsOnCi', 'landingRefresh', 'landingDerives', 'landingInstall', 'landingParallel', 'pullRequestLabels'];
+  const settingsOf = (file: string) => {
+    const text = fs.readFileSync(file, 'utf8');
+    const block = file.endsWith('.md') ? (/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '') : text;
+    const read = (yaml.load(block) ?? {}) as { settings?: object; spec?: { settings?: object } };
+    return Object.keys(read.spec?.settings ?? read.settings ?? {});
+  };
+  const held = [path.join(SDLC, 'nemia.yaml'), ...['build', 'quick'].map((workflow) => path.join(SDLC, 'workflows', workflow, 'WORKFLOW.md'))].flatMap(settingsOf);
+  assert.deepEqual(held.filter((name) => moved.includes(name)), []);
+  for (const gone of ['programs', 'rolebindings/programs', 'rolebindings/merge-askers', 'carried/ci-watch.ts', 'carried/rerun.ts', 'carried/pull-request.ts'])
+    assert.equal(fs.existsSync(path.join(SDLC, gone)), false, gone);
+  const mentions = fs
+    .readdirSync(SDLC, { recursive: true, encoding: 'utf8' })
+    .filter((file) => fs.statSync(path.join(SDLC, file)).isFile() && fs.readFileSync(path.join(SDLC, file), 'utf8').includes('settings.github'));
+  assert.deepEqual(mentions, []);
+  for (const name of ['github-landing', 'local-landing'])
+    assert.ok(fs.existsSync(path.join(ADD_ONS, name, 'nemia.yaml')), name);
+});

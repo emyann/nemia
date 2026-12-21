@@ -57,7 +57,7 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   ```
 
   Only an upgrade into the version's major from a lower one reads it, and `nemia factory upgrade --dry-run` names each add-on it
-  attaches and each setting removed. Settings the add-on declares keep their values. `--detach <name>` goes without one, and
+  attaches and each setting removed. The add-ons it attaches go before the factory's others, as a factory's starting add-ons do, since they take over what the template itself held. Settings the add-on declares keep their values. `--detach <name>` goes without one, and
   `nemia template lint` refuses a name Nemia ships none of or a condition on a setting the version does not know.
 
 - `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.
@@ -74,8 +74,8 @@ metadata:
   name: security-review
   description: A second reviewer reads each change of build and quick for what it opens to an attacker, before the review, which weighs what it found.
 spec:
-  version: 1.0.0
-  needs: { template: { name: sdlc, version: '>=17 <18' } }
+  version: 2.0.0
+  needs: { template: { name: sdlc, version: '>=18 <19' } }
   hires: { build/security-review: security-reviewer, quick/security-review: security-reviewer }
   insert:
     - { workflow: [build, quick], node: security-review, before: review }
@@ -95,7 +95,7 @@ The manifest's spec has these keys, each optional except the version:
 | version  | the add-on's own version, three numbers                                                                                           |
 | needs    | the versions it works with: Nemia's (`nemia`), and the template it goes into, by name and a range of versions (`template`)        |
 | insert   | each step it inserts: the workflows it goes into, its name, and the step it goes `after` or `before`                              |
-| extend   | what it adds to a step the template has, keyed by workflow and step: closeout fields, instructions, checks, skills, reads, denies |
+| extend   | what it adds to a step the template has, keyed by workflow and step: closeout fields, instructions, checks, skills, MCP servers, reads, denies |
 | hires    | the agent that does each step it inserts                                                                                          |
 | settings | the settings it declares, beside the template's                                                                                   |
 | blocks   | the workflows, agents, and skills it shares with other add-ons, by name                                                           |

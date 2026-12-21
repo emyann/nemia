@@ -43,7 +43,8 @@ export type Accepted = {
     readonly tz?: string;
   }[];
   readonly accepts: readonly string[];
-  readonly unknown: readonly string[];
+  readonly unknownAccept: readonly string[];
+  readonly unknownDecline: readonly string[];
 };
 
 /** Whether `name` is accepted once the filing is done: held or asked, and not declined. */
@@ -88,11 +89,21 @@ const acceptedSpec = spec<(offered: readonly Offered[], asked: AcceptAsked) => A
         offered.every((o) => !wanted(asked, o.name) || output.accepts.includes(o.name)) &&
         output.accepts.every((n, i) => wanted(asked, n) && offeredNamed(offered, n) && !output.accepts.slice(0, i).includes(n)),
     },
-    unknownExactlyTheUnoffered: {
-      description: 'A name accepted or declined now that no workflow suggests is said unknown, and no other',
+    everyUnofferedAcceptIsUnknown: {
+      description: 'A name accepted now that no workflow suggests is said unknown',
       condition: ({ input: [offered, asked], output }) =>
-        [...asked.accept, ...asked.decline].every((n) => offeredNamed(offered, n) || output.unknown.includes(n)) &&
-        output.unknown.every((n) => (asked.accept.includes(n) || asked.decline.includes(n)) && !offeredNamed(offered, n)),
+        asked.accept.every((n) => offeredNamed(offered, n) || output.unknownAccept.includes(n)),
+    },
+    everyUnofferedDeclineIsUnknown: {
+      description: 'A name declined now that no workflow suggests is said unknown',
+      condition: ({ input: [offered, asked], output }) =>
+        asked.decline.every((n) => offeredNamed(offered, n) || output.unknownDecline.includes(n)),
+    },
+    unknownIsAskedAndUnoffered: {
+      description: 'A name said unknown was accepted or declined now, and no workflow suggests it',
+      condition: ({ input: [offered, asked], output }) =>
+        output.unknownAccept.every((n) => asked.accept.includes(n) && !offeredNamed(offered, n)) &&
+        output.unknownDecline.every((n) => asked.decline.includes(n) && !offeredNamed(offered, n)),
     },
   },
 });

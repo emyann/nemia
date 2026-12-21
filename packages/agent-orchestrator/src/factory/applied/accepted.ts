@@ -54,6 +54,12 @@ export const acceptedOf: AcceptedOf = (offered, asked) => {
     o.kind === 'time' ? [{ workflow: o.workflow, cron: o.cron, brief: o.brief, ...(o.tz === undefined ? {} : { tz: o.tz }) }] : [],
   );
   const unoffered = (n: string) => !offered.some((o) => o.name === n);
-  const unknown = [...asked.accept.filter(unoffered), ...asked.decline.filter(unoffered)];
-  return { triggers, schedules, accepts: taken.map((o) => o.name), unknown };
+
+  return {
+    triggers,
+    schedules,
+    accepts: taken.map((o) => o.name),
+    unknownAccept: asked.accept.filter(unoffered),
+    unknownDecline: asked.decline.filter(unoffered),
+  };
 };

@@ -48,8 +48,8 @@ export function suggestedBy(base: readonly TreeFile[], now: readonly TreeFile[],
  */
 export function startsJudged(entries: readonly TreeFile[], asked: AcceptAsked) {
   const offered = offeredBy(entries);
-  const { accepts, unknown } = acceptedOf(offered, asked);
-  return { accepts, unknown: [...new Set(unknown)], suggested: offered.map((o) => o.name) };
+  const { accepts, unknownAccept, unknownDecline } = acceptedOf(offered, asked);
+  return { accepts, unknown: [...new Set([...unknownAccept, ...unknownDecline])], suggested: offered.map((o) => o.name) };
 }
 
 /**

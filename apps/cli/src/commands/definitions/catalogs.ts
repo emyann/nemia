@@ -74,6 +74,8 @@ export async function catalogsTrust(args: Args) {
       payload: { metadata: { name, resourceVersion: read.metadata.resourceVersion }, spec: { ...read.spec, trust } },
     }),
   );
-  said([`${name}  trust: ${read.spec.trust} -> ${done.spec.trust}  (it changes what is shown, and nothing an install does)`]);
+  said([
+    `${name}  trust: ${read.spec.trust} -> ${done.spec.trust}  (it is shown, and a factory upgrade that runs code from an unreviewed catalog is a person's to file)`,
+  ]);
   return 0;
 }

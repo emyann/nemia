@@ -4,7 +4,7 @@
  * or a catalog since removed, whose label is gone) and runs something new on the machine (its plan's `installs.runs` not empty) is filed
  * by a user alone, never by an agent's session, a store-wide one included, whatever its roles grant and whatever its rules at `auto`
  * allow. The plan says so (`personOnly`), so a board shows it before anyone presses; the write refuses an agent, `PersonOnly`. A label
- * `official` or `trusted` changes nothing an install does. Pure.
+ * `official` or `trusted` holds an upgrade to no person. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind, CatalogTrust } from 'objects';

@@ -69,8 +69,8 @@ export const CATALOGS_TRUST_WORDS = {
   usage: '<name> <trust>',
   help: [
     'the trust label of a catalog set to official, trusted or unreviewed. It is',
-    'shown on the catalog and on each skill installed from it, and changes',
-    'nothing an install does',
+    'shown on the catalog and on each skill installed from it. A factory upgrade',
+    'that takes code to run from an unreviewed catalog is filed by a person alone',
   ],
   spec: writerSpec(
     'catalogs trust',

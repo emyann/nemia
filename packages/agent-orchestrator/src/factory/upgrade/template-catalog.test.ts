@@ -20,6 +20,11 @@ import { setKey } from '../../../test/step-key.ts';
 import { teamCopy } from '../../../test/team.ts';
 import { templated as programsAt } from '../../../test/templated.ts';
 import { handled } from '../../../test/typed.ts';
+import type { Args } from '../../command/command.ts';
+import type { Served } from '../../command/entry.verb.ts';
+import { FACTORY_ADD } from '../factory.verb.ts';
+import { FACTORY_UPGRADE } from './upgrade.verb.ts';
+import { withUpgradeCaller } from './filer.verb.ts';
 import type { Env } from '../../config/config.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { treeDir } from '../applied/applied.store.ts';
@@ -65,8 +70,23 @@ function released(dir: string, version: string) {
   );
 }
 
-type Add = { kind: 'add'; digest: string; line: string; trust?: string; installs: { runs: readonly string[] } };
-type Upgrade = { next: { line: string; digest: string } };
+type Add = { kind: 'add'; personOnly?: true; digest: string; line: string; trust?: string; installs: { runs: readonly string[] } };
+type Upgrade = { personOnly?: true; next: { line: string; digest: string } };
+
+/** What a refusal of a filing only a person makes says: the class and its cause, never its sentence. */
+const personOnly = (err: Error & { _tag?: string; details?: { causes?: { reason?: string }[] } }) => {
+  assert.equal(err._tag, 'Forbidden', err.message);
+  assert.equal(err.details?.causes?.[0]?.reason, 'PersonOnly', err.message);
+  return true;
+};
+
+/** The program `args` give `entry`, run as a store-wide agent's session calls it, over the stage's engine and place. */
+const asAgent = <D extends object>(entry: Pick<Served<D>, 'handler'>, args: Args) =>
+  handled({ handler: (given: Args) => withUpgradeCaller({ kind: 'agent', agent: 'worker', factory: null })(entry.handler(given)) }, args, {
+    e: engineOf(stood().layer),
+    place: stand().place,
+    env: ENV,
+  });
 
 const REVIEW = 'workflows/dev/review.md';
 
@@ -149,5 +169,60 @@ describe('a template a catalog lists', () => {
     await catalogs.update();
     await factory('upgrade', 'made', '--to', '0.3.0');
     assert.equal(templated('made').template.from?.commit, third, 'a trusted catalog files with no plan');
+  });
+});
+
+describe('a template a catalog lists, from a catalog nobody vouched for', () => {
+  test('is made and upgraded by a person alone where it runs code, until the person trusts the catalog', async () => {
+    vi.spyOn(console, 'log');
+    const volume = scratch('wf-template-catalog-volume-');
+    fs.renameSync(teamCopy(), path.join(volume, 'workflows'));
+    stand().world.repository(volume, {});
+    stand().world.commit(volume, 'base');
+    const made = path.join(scratch('wf-template-catalog-made-'), 'team');
+    exportTemplate({ dir: made, from: volume });
+    const shelf = scratch('wf-template-catalog-shelf-');
+    stand().world.repository(shelf, {});
+    const inShelf = path.join(shelf, 'kit/templates/sdlc-like');
+    fs.cpSync(made, inShelf, { recursive: true });
+    released(inShelf, '0.1.0');
+    setKey(inShelf, REVIEW, 'check', 'npm run one');
+    stand().world.commit(shelf, 'the template');
+    const over = { place: stand().place, env: ENV };
+    await handled(CATALOGS_ADD, { source: shelf, name: 'unvouched' }, over);
+    const add = ['add', 'person', '--template', 'sdlc-like@unvouched', '--volume', `${volume}:rw`];
+    const asked = { name: 'person', template: 'sdlc-like@unvouched', volumes: [`${volume}:rw`] };
+
+    const preview = (await factory(...add, '--dry-run')) as Add;
+    assert.equal(preview.personOnly, true);
+    await assert.rejects(asAgent(FACTORY_ADD, { ...asked, plan: preview.digest }), personOnly);
+    assert.throws(
+      () => readFactoryAt(ROOT, 'person'),
+      (err: Error & { _tag?: string }) => err._tag === 'NotFound',
+      'an agent files nothing',
+    );
+    await factory(...add, '--plan', preview.digest);
+    assert.equal((await pass('person')).conditions[0]?.status, 'True');
+    assert.equal(templated('person').template.version, '0.1.0');
+
+    released(inShelf, '0.2.0');
+    setKey(inShelf, REVIEW, 'check', 'npm run two');
+    stand().world.commit(shelf, 'version 0.2.0');
+    await handled(CATALOGS_UPDATE, { name: 'unvouched' }, over);
+    const plan = (await factory('upgrade', 'person', '--to', '0.2.0', '--dry-run')) as Upgrade;
+    assert.equal(plan.personOnly, true);
+    await assert.rejects(asAgent(FACTORY_UPGRADE, { factory: 'person', to: '0.2.0', plan: plan.next.digest }), personOnly);
+    assert.equal(templated('person').template.version, '0.1.0', 'an agent upgrades nothing');
+    await factory('upgrade', 'person', '--to', '0.2.0', '--plan', plan.next.digest);
+    assert.equal((await pass('person')).version, '0.2.0');
+
+    await handled(CATALOGS_TRUST, { name: 'unvouched', trust: 'trusted' }, over);
+    released(inShelf, '0.3.0');
+    setKey(inShelf, REVIEW, 'check', 'npm run three');
+    stand().world.commit(shelf, 'version 0.3.0');
+    await handled(CATALOGS_UPDATE, { name: 'unvouched' }, over);
+    assert.equal(((await factory('upgrade', 'person', '--to', '0.3.0', '--dry-run')) as Upgrade).personOnly, undefined);
+    await asAgent(FACTORY_UPGRADE, { factory: 'person', to: '0.3.0' });
+    assert.equal(templated('person').template.version, '0.3.0', 'a vouched catalog is held to the roles alone');
   });
 });

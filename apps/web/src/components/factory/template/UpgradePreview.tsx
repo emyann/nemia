@@ -107,8 +107,7 @@ export function UpgradePlanView({ plan }: { plan: FactoryUpgradePlan }) {
       {plan.first === true && (
         <Part name="first" title="Template">
           <Body size="medium" component="p">
-            Made with no template: it goes onto the blank template at <span className="font-mono">{plan.to}</span>, and keeps its workflows
-            where they are.
+            It goes onto the blank template, keeping its workflows.
           </Body>
         </Part>
       )}

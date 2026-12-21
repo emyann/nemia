@@ -73,7 +73,7 @@ export function AddOnSheet({
             <UpgradePlanView plan={plan} />
             <div className="flex flex-wrap items-end justify-between gap-3">
               <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label={words.label} />
-              <Button variant="text" onPress={onClose}>
+              <Button variant="outlined" onPress={onClose}>
                 Cancel
               </Button>
             </div>

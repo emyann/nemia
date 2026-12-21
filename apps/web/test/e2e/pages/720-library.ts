@@ -33,7 +33,7 @@ async function imports(page: Page) {
     await row.locator('[data-harness-import-press]').click();
     await expectVisible(row.locator('[data-harness-held]'), 'imported, it is in the library');
     await expectVisible(
-      page.locator(`[data-library-group="user"] [data-library-item="Agent.${IMPORTED}"]`),
+      page.locator(`[data-block-source="user"][data-library-item="Agent.${IMPORTED}"]`),
       `${IMPORTED} listed as the user library's`,
     );
     await photograph(page.locator('[data-harness-import]'), path.join(OUT, `library-import-${await themeOf(page)}.png`));
@@ -53,16 +53,16 @@ export default {
     const { seeded, made } = AGENTS;
     await expectVisible(page.locator('[data-library-page]'), 'the Library page');
     await expectVisible(
-      page.locator(`[data-library-group="user"] [data-library-item="Agent.${seeded.name}"]`),
+      page.locator(`[data-block-source="user"][data-library-item="Agent.${seeded.name}"]`),
       `${seeded.name} listed as the user library's`,
     );
     await expectVisible(
-      page.locator(`[data-library-group="user"] [data-library-item="Skill.${made.skill.id}"]`),
+      page.locator(`[data-block-source="user"][data-library-item="Skill.${made.skill.id}"]`),
       `${made.skill.id} listed as the user library's`,
     );
-    const built = page.locator('[data-library-group="builtin"]');
-    for (const item of BUILT_IN) await expectVisible(built.locator(`[data-library-item="${item}"]`), `${item} listed as built in`);
-    await built.locator(`[data-library-item="Workflow.${BUILT_IN_WORKFLOW}"] a`).first().click();
+    const built = (item: string) => page.locator(`[data-block-source="builtin"][data-library-item="${item}"]`);
+    for (const item of BUILT_IN) await expectVisible(built(item), `${item} listed as built in`);
+    await built(`Workflow.${BUILT_IN_WORKFLOW}`).locator('a').first().click();
     await page.waitForURL((url) => url.pathname === `/workflows/builtin/${BUILT_IN_WORKFLOW}`);
     await idle(page);
     await expectVisible(
@@ -71,7 +71,7 @@ export default {
     );
     await page.goBack({ waitUntil: 'load' });
     await idle(page);
-    await built.locator('[data-library-item="Agent.argus"] a').first().click();
+    await built('Agent.argus').locator('a').first().click();
     await page.waitForURL((url) => url.pathname === '/agents/builtin/argus');
     await idle(page);
     await expectVisible(page.locator('article [data-agent-role]'), 'a builtin agent opens read only, with its definition');

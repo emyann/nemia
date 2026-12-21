@@ -1,0 +1,131 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Page } from 'playwright';
+import { photographBothWidths } from '../board.ts';
+import { expectVisible, idle, Refused } from '../checks.ts';
+import { worked } from '../seed.ts';
+import type { PageSpec } from '../visit.ts';
+import { OUT, dropStoredFactory, store, storeFactory, storeReconciled } from '../world.ts';
+
+/** What the api's writes ask of a request. */
+const JSON_BODY = { 'content-type': 'application/json' };
+
+/** The scratch repository's folder, which is also the name its catalog is given. */
+const CATALOG = 'scratch-packages-repo';
+
+/** The factory the block is added to, made from the builtin template, and taken back at the page's end. */
+const FACTORY = 'catalogued';
+
+/** The workflow block the repository holds, the name it takes in the factory, and the start it suggests. */
+const BLOCK = 'writer';
+const RENAMED = 'weekly';
+
+/** A scratch repository of packages: one add-on, and beside it the workflow block `writer`, which suggests a weekly start. */
+function repository(repo: string) {
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.email=e@e', '-c', 'user.name=e', ...args], { cwd: repo, encoding: 'utf8' }).trim();
+  const flow = path.join(repo, 'kit/workflows', BLOCK);
+  fs.mkdirSync(flow, { recursive: true });
+  fs.writeFileSync(
+    path.join(flow, 'WORKFLOW.md'),
+    `---\ndescription: Writes the piece of the week.\nsuggests:\n  - kind: time\n    cron: '0 9 * * 1'\n    brief: Write the weekly piece.\n---\n\nWrite.\n`,
+  );
+  fs.writeFileSync(path.join(flow, 'write.md'), '---\nkind: step\nplace: git\nbudget: 2\n---\n\nWrite the piece.\n');
+  const bundle = path.join(repo, 'kit/add-ons/bundle');
+  fs.mkdirSync(bundle, { recursive: true });
+  fs.writeFileSync(
+    path.join(bundle, 'nemia.yaml'),
+    `apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: bundle\n  description: Brings the writer.\nspec:\n  version: 1.0.0\n  blocks:\n    workflows:\n      - ${BLOCK}\n`,
+  );
+  fs.cpSync(flow, path.join(bundle, 'workflows', BLOCK), { recursive: true });
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'the writer');
+}
+
+/** The factory's own page on the sdlc version the store lists, so a block is added to a real tree. */
+async function madeFactory(page: Page) {
+  const listed = await page.evaluate(async () => (await fetch('/api/templates')).json());
+  const version = (listed as { items: { metadata: { name: string }; spec?: { version?: string } }[] }).items.find(
+    (t) => t.metadata.name === 'sdlc',
+  )?.spec?.version;
+  if (version === undefined) throw new Refused('/api/templates lists no sdlc version to make the factory from');
+  const volumes = worked([path.join(store!, 'checkout')]);
+  storeFactory(FACTORY, `${JSON.stringify({ volumes, template: { source: 'sdlc', version } }, null, 2)}\n`);
+  storeReconciled();
+}
+
+/** The dry runs the sheet asked, which a page waits for after each change it makes. */
+const dryRun = (page: Page) =>
+  page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+  );
+
+export default {
+  /**
+   * A catalog's page offers Add on each block of a repository of packages. On a scratch repository holding the workflow `writer`, Add
+   * opens the sheet, whose real dry run shows what it brings and the start it suggests; the workflow is renamed, the start ticked
+   * (each asks a new dry run) and Add files the plan's digest, which the api answers 200 with the rename and the accepted start in the
+   * body. The Blocks tab then lists the block with its catalog's tag, used by the factory. The page deletes the catalog, the repository
+   * and the factory.
+   */
+  name: 'catalog-add',
+  route: '/',
+  expect: async (page) => {
+    const api = (route: string) => new URL(route, page.url()).href;
+    const repo = path.join(store!, CATALOG);
+    repository(repo);
+    try {
+      await madeFactory(page);
+      const added = await page.request.post(api('/api/catalogs'), { headers: JSON_BODY, data: { source: repo, trust: 'unreviewed' } });
+      if (added.status() !== 201 && added.status() !== 200)
+        throw new Refused(`the scratch catalog is added — the api answered ${added.status()}`);
+      await page.goto(api(`/catalogs/${CATALOG}`), { waitUntil: 'load' });
+      await idle(page);
+      const row = page.locator(`[data-item="${BLOCK}"]`);
+      await expectVisible(row, 'the block is listed on its catalog');
+      const first = dryRun(page);
+      await row.getByRole('button', { name: `Add ${BLOCK}`, exact: true }).click();
+      const sheet = page.locator('[data-catalog-add-sheet]');
+      await expectVisible(sheet, 'the sheet opens');
+      await first;
+      await expectVisible(sheet.locator('[data-add-section="brings"]'), "the real dry run's brings");
+      await expectVisible(sheet.locator('[data-add-section="starts"]'), 'the start the workflow suggests');
+      await photographBothWidths(page, OUT, 'catalog-add', 'sheet');
+      const renamed = dryRun(page);
+      const name = sheet.getByRole('textbox', { name: 'Name' });
+      await name.fill(RENAMED);
+      await name.blur();
+      await renamed;
+      const ticked = dryRun(page);
+      await sheet.getByRole('checkbox').check({ force: true });
+      await ticked;
+      await page.waitForFunction(() => document.querySelector('[data-add-on-reading]') === null);
+      const filed = page.waitForResponse(
+        (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+      );
+      await sheet.locator('[data-upgrade-press]').click();
+      const answer = await filed;
+      if (answer.status() !== 200)
+        throw new Refused(`Add files the plan's digest — the api answered ${answer.status()} ${await answer.text()}`);
+      const body = JSON.parse(answer.request().postData() ?? '{}') as { renames?: { name: string }[]; accept?: string[]; plan?: string };
+      if (body.renames?.[0]?.name !== RENAMED || body.accept?.length !== 1 || body.plan === undefined)
+        throw new Refused(`the filing carries the rename, the accepted start and the digest, it carries ${JSON.stringify(body)}`);
+      storeReconciled();
+      await page.goto(api('/library'), { waitUntil: 'load' });
+      await idle(page);
+      const card = page.locator(`[data-block="workflow/${BLOCK}@${CATALOG}"]`);
+      await expectVisible(card, 'the Blocks tab lists the block');
+      await expectVisible(card.locator(`[data-block-catalog="${CATALOG}"]`), 'with its catalog as its source');
+      await expectVisible(card.locator('[data-used-by="1"]'), 'used by the factory it was added to');
+      await photographBothWidths(page, OUT, 'catalog-add', 'blocks');
+    } finally {
+      await page.request.delete(api(`/api/catalogs/${CATALOG}`), { headers: JSON_BODY }).catch(() => undefined);
+      dropStoredFactory(FACTORY);
+      fs.rmSync(path.join(store!, 'factories', FACTORY), { recursive: true, force: true });
+      fs.rmSync(repo, { recursive: true, force: true });
+      await idle(page);
+    }
+  },
+} satisfies PageSpec;

@@ -25,6 +25,64 @@ const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word)
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
+/** The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add where it has one. */
+function ItemsTable({
+  items,
+  offered,
+  onAdd,
+}: {
+  items: readonly CatalogItem[];
+  offered: (item: CatalogItem) => boolean;
+  onAdd: (item: CatalogItem) => void;
+}) {
+  return (
+    <Table aria-label="Items" density="dense" className="table-fixed">
+      <TableHeader>
+        <Column id="name" isRowHeader className={HEAD}>
+          Name
+        </Column>
+        <Column id="kind" className={`${HEAD} w-24`}>
+          Kind
+        </Column>
+        <Column id="description" className={HEAD}>
+          Description
+        </Column>
+        <Column id="installed" className={`${HEAD} w-28`}>
+          Installed
+        </Column>
+        <Column id="used" className={`${HEAD} w-24`}>
+          Used by
+        </Column>
+        <Column id="add" className="w-24">
+          Add
+        </Column>
+      </TableHeader>
+      <TableBody>
+        {items.map((item) => (
+          <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
+            <Cell className="break-all">
+              <Body size="medium" component="span" className="font-mono">
+                {item.name}
+              </Body>
+            </Cell>
+            <Cell>{item.kind}</Cell>
+            <Cell className="break-words">{item.description ?? ''}</Cell>
+            <Cell>{item.installed ? 'yes' : 'no'}</Cell>
+            <Cell>{item.factories === undefined ? '' : item.factories.length}</Cell>
+            <Cell>
+              {offered(item) && (
+                <Button variant="outlined" aria-label={`Add ${item.name}`} onPress={() => onAdd(item)}>
+                  Add
+                </Button>
+              )}
+            </Cell>
+          </Row>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 /**
  * One catalog: where it is read from, the commit it was read at and when, its trust label, which the person sets here, and its items,
  * each with what it says it is for and whether it is installed. A write the api refuses is said in its words.
@@ -71,50 +129,7 @@ export function CatalogPage({ name }: { name: string }) {
         />
         {set.isError && <Refusal error={set.error} not="Not set" />}
       </div>
-      <Table aria-label="Items" density="dense" className="table-fixed">
-        <TableHeader>
-          <Column id="name" isRowHeader className={HEAD}>
-            Name
-          </Column>
-          <Column id="kind" className={`${HEAD} w-24`}>
-            Kind
-          </Column>
-          <Column id="description" className={HEAD}>
-            Description
-          </Column>
-          <Column id="installed" className={`${HEAD} w-28`}>
-            Installed
-          </Column>
-          <Column id="used" className={`${HEAD} w-24`}>
-            Used by
-          </Column>
-          <Column id="add" className="w-24">
-            Add
-          </Column>
-        </TableHeader>
-        <TableBody>
-          {catalog.status.items.map((item) => (
-            <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
-              <Cell className="break-all">
-                <Body size="medium" component="span" className="font-mono">
-                  {item.name}
-                </Body>
-              </Cell>
-              <Cell>{item.kind}</Cell>
-              <Cell className="break-words">{item.description ?? ''}</Cell>
-              <Cell>{item.installed ? 'yes' : 'no'}</Cell>
-              <Cell>{item.factories === undefined ? '' : item.factories.length}</Cell>
-              <Cell>
-                {offered(item) && (
-                  <Button variant="outlined" aria-label={`Add ${item.name}`} onPress={() => setAdding(item)}>
-                    Add
-                  </Button>
-                )}
-              </Cell>
-            </Row>
-          ))}
-        </TableBody>
-      </Table>
+      <ItemsTable items={catalog.status.items} offered={offered} onAdd={setAdding} />
       {adding !== null && <CatalogAddSheet shape={catalog.status.shape} catalog={name} item={adding} onClose={() => setAdding(null)} />}
     </article>
   );

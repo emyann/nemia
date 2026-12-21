@@ -51,25 +51,26 @@ type Block = {
 };
 
 /** The block of an item of the store's library. */
-const ofLibrary = (item: LibraryItem): Block => ({
-  id: `${item.kind}.${item.name}.${item.origin}`,
-  kind: LIBRARY_BLOCK[item.kind],
-  name: item.name,
-  source: item.origin === 'user' ? 'library' : 'builtin',
-  trust: null,
-  description: item.description,
-  factories: item.factories,
-  library: item,
-  addable: null,
-});
+const ofLibrary = (item: LibraryItem) =>
+  ({
+    id: `${item.kind}.${item.name}.${item.origin}`,
+    kind: LIBRARY_BLOCK[item.kind],
+    name: item.name,
+    source: item.origin === 'user' ? 'library' : 'builtin',
+    trust: null,
+    description: item.description,
+    factories: item.factories,
+    library: item,
+    addable: null,
+  }) satisfies Block;
 
 /** The kinds of a catalog's items a factory takes as blocks. */
 const CATALOG_BLOCKS = { workflow: 'workflow', agent: 'agent', skill: 'skill' } as const;
 
 /** The block of an item of the catalog `catalog`, none for one that is not a block. */
-const ofCatalog = (catalog: string, trust: CatalogTrust, item: CatalogItem): Block[] => {
+const ofCatalog = (catalog: string, trust: CatalogTrust, item: CatalogItem) => {
   const kind = item.kind === 'workflow' || item.kind === 'agent' || item.kind === 'skill' ? CATALOG_BLOCKS[item.kind] : null;
-  if (kind === null) return [];
+  if (kind === null) return [] satisfies Block[];
   return [
     {
       id: `${item.kind}/${item.name}@${catalog}`,
@@ -81,7 +82,7 @@ const ofCatalog = (catalog: string, trust: CatalogTrust, item: CatalogItem): Blo
       factories: item.factories,
       library: null,
       addable: { catalog, kind },
-    },
+    } satisfies Block,
   ];
 };
 

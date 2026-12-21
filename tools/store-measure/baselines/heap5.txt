@@ -195,4 +195,4 @@
 | serving in engine.ts | spawn | 1 | — → 0.018 | 1 | 0 | — → 0 | /** * The tokens of the (0) |
 | runners in engine.ts | follow | 1 | — → 0.017 | 1 | 0 | — → 0 | /** * A session followe (0) |
 | harnesses in engine.ts | file | 1 | — → 0.015 | 1 | 0 | — → 0 | /** * A Codex thread's  (0) |
-| informer.runs | WF_CONDITION_MESSAGE | 3 | 0.014 → 0.014 | 3 | 0 | 0 → 0 | `/home/nemia/.agent-work (0) |
+| informer.runs | WF_CONDITION_MESSAGE | 3 | 0.014 → 0.014 | 3 | 0 | 0 → 0 | `~/.agent-work (0) |

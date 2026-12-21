@@ -1,15 +1,16 @@
 /**
  * When sdlc's two programs pass, and what a pass woken by the store reads (`packages/templates/sdlc/carried/pace.ts`, which
- * `follow.ts` waits by and `land.ts` and `ci-watch.ts` read by). Each program follows the factory's runs through one child of `nemia get
- * runs --watch`: a line of it wakes the next pass, and a timer, the backstop, passes it where no line comes. `nextPass` says when the next
- * pass begins and whether it is a full one; `readsNow`, whether a pass reads GitHub or git for one condition the store says is due and not
- * decided. Pure: the programs keep the clock, the watch and the reads, hand each what they hold, and act on its word.
+ * `follow.ts` waits by and `land.ts` and `ci-watch.ts` read by). Each program follows the factory's unfinished runs through the api's
+ * watch of them, opened in its own process: a frame of it that says a run moved wakes the next pass, and a timer, the backstop, passes it
+ * where no frame wakes one. `wakes` says which frames of the watch wake a pass; `nextPass`, when the next pass begins and whether it is a
+ * full one; `readsNow`, whether a pass reads GitHub or git for one condition the store says is due and not decided. Pure: the programs
+ * keep the clock, the watch and the reads, hand each what they hold, and act on its word.
  *
- * Level-triggered: a line says only that something of the factory's runs moved, never what; each pass reads `nemia get runs` afresh and
- * decides from that alone, so a missed or a repeated line changes nothing a full pass does not set right within one backstop. A woken
- * pass reads the world only for what the store alone moved: a condition the step reached that nothing is written for yet on its try, or a
- * wait the store freed. A wait on GitHub, which no line says (the server is reachable over Tailscale only, so no webhook reaches it), is
- * read again by the full pass alone, so a busy factory's lines never multiply its reads of GitHub.
+ * Level-triggered: a waking frame says only that something of the factory's runs moved, never what; each pass reads `nemia get runs`
+ * afresh and decides from that alone, so a missed or a repeated frame changes nothing a full pass does not set right within one
+ * backstop. A woken pass reads the world only for what the store alone moved: a condition the step reached that nothing is written for
+ * yet on its try, or a wait the store freed. A wait on GitHub, which no line says (the server is reachable over Tailscale only, so no
+ * webhook reaches it), is read again by the full pass alone, so a busy factory's lines never multiply its reads of GitHub.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -45,6 +46,27 @@ export type ConditionAsked = {
    */
   readonly freed: boolean;
 };
+
+/**
+ * One frame of the runs' watch, as the program read it: the `type` of its event (`ADDED`, `MODIFIED`, `DELETED`, `BOOKMARK`, `ERROR`),
+ * or undefined where its data is no JSON object with a string `type`.
+ */
+export type WatchFrame = { readonly type: string | undefined };
+
+const wakesSpec = spec<(frame: WatchFrame) => boolean>({
+  ensures: {
+    aBookmarkWakesNoPass: {
+      description: 'A BOOKMARK says only where the watch has read to, never that a run moved: it wakes no pass',
+      condition: ({ input: [f], output }) => f.type !== 'BOOKMARK' || !output,
+    },
+    everyOtherFrameWakesAPass: {
+      description:
+        'Every other frame wakes a pass, one this program cannot read included: a pass reads the runs afresh, so a wake too many costs one read and a wake missed costs a backstop',
+      condition: ({ input: [f], output }) => f.type === 'BOOKMARK' || output,
+    },
+  },
+});
+export type Wakes = Implementation<typeof wakesSpec>;
 
 /** When the backstop passes next: one backstop after the last full pass began. */
 const backstopAt = (c: PassClock) => c.fullAt + c.backstop;

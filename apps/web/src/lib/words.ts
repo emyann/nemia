@@ -180,6 +180,11 @@ export const PERSON: Record<StepState, PersonWords> = {
     meaning: 'Queued until a run in flight ends.',
     ...NONE,
   },
+  queued: {
+    rail: 'queued',
+    meaning: 'Filed, and waits for room on the machine to start.',
+    ...NONE,
+  },
   held: {
     rail: 'held',
     meaning: 'A person holds the run.',

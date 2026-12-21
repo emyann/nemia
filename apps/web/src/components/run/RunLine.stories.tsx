@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect } from 'storybook/test';
 import { RunLine } from './RunLine';
 import type { RunDetail } from '@/lib/runView';
-import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, MERGED } from '../../../.storybook/fixtures/runPage';
+import { CHECK_QUEUED, clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, MERGED } from '../../../.storybook/fixtures/runPage';
 
 /** The line under a run's title, said once: the conditions it met, what it made, or where it stands. */
 const meta: Meta<{ run: RunDetail; width: number }> = {
@@ -45,6 +45,18 @@ export const Stands: Story = {
   args: { run: FAILED, width: 640 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-run-line="stands"]')).not.toBeNull();
+  },
+};
+
+/** A run whose check waits for memory: it stands queued, at rest, never working or alive, linked to its step. */
+export const Queued: Story = {
+  args: { run: CHECK_QUEUED, width: 640 },
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector('[data-run-line="stands"]');
+    await expect(line?.getAttribute('data-result-stands')).toBe('queued');
+    await expect(line).toHaveTextContent('queued');
+    await expect(line?.textContent ?? '', 'nothing of it is at work').not.toContain('working');
+    await expect(line?.querySelector('.text-alive') ?? null, 'nothing of it is drawn alive').toBeNull();
   },
 };
 

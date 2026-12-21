@@ -1,5 +1,5 @@
 /**
- * The steps frozen under a digest are read once for the process and remembered by it: the content under a digest never changes.
+ * The steps frozen under a digest are read once and remembered by it, up to the memo's cap: the content under a digest never changes.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { frozenDir } from '../record/places.store.ts';
-import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './steps.store.ts';
+import { heldBytes } from './bounded.ts';
+import { frozenStepsAt, frozenStepsMemo, STEPS_FILE, stepsFilesOf } from './steps.store.ts';
 
 const HEX = 'f'.repeat(64);
 
@@ -90,4 +91,33 @@ test('steps frozen before the node kinds read as nodes: each its kind, the route
 test('a digest nothing was frozen under is not read: the steps file is missing', () => {
   const home = scratch('wf-steps-store-');
   assert.throws(() => frozenStepsAt(home, HEX), { code: 'ENOENT' });
+});
+
+test('past its cap the memo lets go of the digest read least recently, and keeps one read again since', () => {
+  const home = scratch('wf-steps-store-');
+  const hexes = ['a', 'b', 'c'].map((c) => c.repeat(64));
+  const files = hexes.map((hex) => {
+    const dir = frozenDir(home, hex);
+    fs.mkdirSync(dir, { recursive: true });
+    const [file] = stepsFilesOf([{ name: 'plan', kind: 'step' as const, after: [], body: 'Plan it.' }]);
+    fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
+    return path.join(dir, STEPS_FILE);
+  });
+  const size = fs.statSync(files[0] ?? '').size;
+  const read = frozenStepsMemo(size * 2);
+  const [a, b, c] = hexes as [string, string, string];
+  read(home, a);
+  read(home, b);
+  read(home, a);
+  read(home, c);
+  for (const file of files) fs.rmSync(file, { force: true });
+  assert.doesNotThrow(() => read(home, a));
+  assert.doesNotThrow(() => read(home, c));
+  assert.throws(() => read(home, b), { code: 'ENOENT' });
+});
+
+test('a text weighs as V8 holds it: a byte a Latin-1 character, two where one is above U+00FF', () => {
+  assert.equal(heldBytes('abc'), 3);
+  assert.equal(heldBytes('é'), 1);
+  assert.equal(heldBytes('a—'), 4);
 });

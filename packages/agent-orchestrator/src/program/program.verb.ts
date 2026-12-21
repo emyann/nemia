@@ -26,6 +26,7 @@ import { TokenDoor } from '../token/token.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/nemia.store.ts';
+import { apiUrlOn } from '../daemon/daemon.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
   PROGRAM_HARNESS,
@@ -66,16 +67,20 @@ const recorded = (home: string, ids: readonly string[]) => {
  * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
  * and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
- * session's defaults.
+ * session's defaults. Where an api ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param tree The folder the factory runs from.
  * @param program The program as the template declares it.
  * @param home The store's root folder.
+ * @param server The url of the api ticking the store, or undefined where none does.
  */
-const programFiling = (factory: string, name: string, tree: string, program: Program, home: string) => {
+const programFiling = (factory: string, name: string, tree: string, program: Program, home: string, server: string | undefined) => {
   const bin = ownBin();
-  const base = { PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}` };
+  const base = {
+    PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+    ...(server === undefined ? {} : { NEMIA_SERVER: server }),
+  };
   return {
     harness: PROGRAM_HARNESS,
     restartPolicy: 'Always',
@@ -105,12 +110,13 @@ export type Declared = {
  * @param listing The store's factories, as the Factory door lists them.
  * @param home The store's root folder, whose tools folder and own variables a program's environment holds.
  */
-export const declaredPrograms = (listing: readonly FactoryListing[], home: string) =>
-  listing.flatMap((f) => {
+export const declaredPrograms = (listing: readonly FactoryListing[], home: string) => {
+  const server = apiUrlOn(home);
+  return listing.flatMap((f) => {
     if ('error' in f || f.tree === undefined || f.programs === undefined) return [];
     const { tree, programs, name, generation } = f;
     return Object.entries(programs).map(([program, one]) => {
-      const filing = programFiling(name, program, tree, one, home);
+      const filing = programFiling(name, program, tree, one, home, server);
       return {
         id: programTaskId(name, program, filing, one.writes, generation),
         name: program,
@@ -120,6 +126,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[], home: strin
       } satisfies Declared;
     });
   });
+};
 
 /** The program's token for its task `id`, minted through the token door: in its factory, no run's, live while its task is unsettled. */
 const programToken = (d: Declared) =>

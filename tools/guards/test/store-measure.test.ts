@@ -36,7 +36,15 @@ import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/he
 import { startArgsOf, startReportOf, type StartMeasure } from '../../store-measure/start.ts';
 import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure/warm.ts';
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
-import { daemonReportOf, figuresOf, recordBytesOf, runKeptOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
+import {
+  childEnvOf,
+  daemonReportOf,
+  figuresOf,
+  recordBytesOf,
+  runKeptOf,
+  type DaemonLine,
+  type Totals,
+} from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
@@ -547,6 +555,14 @@ test('the snapshot reader names the planted holders, their texts by field, and t
   );
   const holder = (name: string) => found.holders.find((h) => h.name === name);
   assert.ok((holder('planted')?.retainedMb ?? 0) * 1e6 >= 4 * 8192);
+  const fielded = heapFindings(await snapshotRead(file), { registry: REGISTRY, fields: 'fielded' }).fields;
+  assert.equal(fielded?.entries, 3, 'a Map holder is walked down to its entries');
+  const [first, second] = fielded?.fields ?? [];
+  assert.equal(first?.path, 'value.views', 'the field holding most comes first');
+  assert.ok((first?.retainedMb ?? 0) * 1e6 >= 3 * 20_000);
+  assert.equal(second?.path, 'value.steps');
+  assert.ok((second?.retainedMb ?? 0) * 1e6 >= 3 * 2000);
+  assert.equal(found.fields, undefined, 'a holder not asked for has no walk');
   assert.ok((holder('strong')?.retainedMb ?? 0) * 1e6 >= 5000, 'an object a WeakRef also points at is retained by its strong holder alone');
 });
 
@@ -1375,4 +1391,21 @@ test('a rounds read-back that is not a finished run of every round and picture w
     { ...ok, pictures: { count: 0, bytes: 0, served: 0 } },
   ])
     assert.equal(typeof roundsRefusal(bad, 2, 8), 'string', JSON.stringify(bad));
+});
+
+test("the daemon child's temp folder is inside the copy, made, whatever TMPDIR the measure ran with", () => {
+  const root = scratch('store-measure-env-');
+  const outside = scratch('store-measure-env-outside-');
+  const was = process.env.TMPDIR;
+  process.env.TMPDIR = outside;
+  try {
+    const env = childEnvOf(root, ['WF_SESSION_TOKEN']);
+    assert.ok(env.TMPDIR !== undefined);
+    const relative = path.relative(root, env.TMPDIR);
+    assert.ok(!relative.startsWith('..') && !path.isAbsolute(relative), env.TMPDIR);
+    assert.ok(fs.statSync(env.TMPDIR).isDirectory());
+  } finally {
+    if (was === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = was;
+  }
 });

@@ -8,11 +8,15 @@ import { slotSettled } from './cap.ts';
 import { slotsOf, storeRunsGiven } from './cap.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
-import { Informer, informerRead } from '../rest/informer.verb.ts';
-import { sameJudgement } from '../summary/judgement.verb.ts';
+import { Informer, informerRead, type Kept } from '../rest/informer.verb.ts';
+import { type Judgement, sameJudgement } from '../summary/judgement.verb.ts';
 import { passParents } from '../views/views.verb.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+
+/** What `slotSettled` reads of what the informer keeps of a run: its summary where it holds that, else its judgement's reading. */
+const summaryOrJudged = (kept: Kept<Judgement> | undefined) =>
+  kept === undefined ? undefined : 'summary' in kept ? kept.summary : kept.judgement.judged;
 
 /**
  * The run slots (`slotsOf`) of every run in the store, read through the engine in the context, the runs they wait on off the tick's last
@@ -34,7 +38,7 @@ export const slotsRead = Effect.fn('slotsRead')(function* () {
   const read = yield* informerRead(e, informer, yield* tried(() => config.verifyRest), git, sameJudgement);
   const all = yield* storeRunsGiven(read.given);
   read.only(all.map((run) => run.id));
-  const settled = new Set(all.filter((run) => slotSettled(read.kept(run)?.judged)).map((run) => run.id));
+  const settled = new Set(all.filter((run) => slotSettled(summaryOrJudged(read.keptSummary(run)))).map((run) => run.id));
   if (read.verify) return yield* slotsOf(e, all, config, parents, settled);
   return yield* slotsOf(
     e,

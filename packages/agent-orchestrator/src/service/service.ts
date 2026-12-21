@@ -138,7 +138,7 @@ export type ServiceSpec = {
 };
 
 /**
- * The signal the service's daemon writes a heap snapshot on (Node's `--heapsnapshot-signal`). `SIGUSR1` is Node's inspector, and nothing
+ * The signal the service's daemon writes a heap snapshot on (Node's `--heapsnapshot-signal`). SIGUSR1 is Node's inspector, and nothing
  * of Nemia sends `SIGUSR2`, so only a person asking for a snapshot does.
  */
 export const HEAP_SNAPSHOT_SIGNAL = 'SIGUSR2';

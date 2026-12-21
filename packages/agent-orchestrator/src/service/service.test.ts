@@ -168,7 +168,7 @@ test('the daemon takes a heap snapshot on SIGUSR2 alone, written into the snapsh
     assert.equal(read.entry, SPEC.entry);
   }
   assert.equal(unitRead('[Service]\nExecStart="/usr/bin/node" "/srv/main.ts"\n').entry, '/srv/main.ts', 'a unit written before the flags');
-  assert.equal(snapshotsDirOf('systemd', 'nemia-trial', '/home/ann'), '/home/ann/.local/state/nemia-trial/heap');
+  assert.equal(snapshotsDirOf('systemd', 'nemia-trial', '/srv/ann'), '/srv/ann/.local/state/nemia-trial/heap');
   assert.equal(snapshotsDirOf('launchd', 'nemia', '/Users/ann'), '/Users/ann/Library/Logs/nemia/heap');
   assert.equal(snapshotLine('systemd', 'nemia', 501), 'systemctl --user kill --kill-whom=main --signal=SIGUSR2 nemia.service');
   assert.equal(snapshotLine('launchd', 'nemia', 501), 'launchctl kill SIGUSR2 gui/501/nemia');

@@ -16,9 +16,10 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';
 import { sameRepository } from '../../skills/catalog/index.ts';
 import { snapshotted } from '../../skills/snapshot.store.ts';
-import type { FactoryAddOn, PackageFrom } from '../factory.ts';
+import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
 import type { AddOnMove } from './packages.ts';
 import { CatalogDoor } from '../../skills/catalog.store.ts';
+import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, type BlockKind } from '../../template/door/templates.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
@@ -49,6 +50,52 @@ export const catalogPackage = Effect.fn('catalogPackage')(function* (
     );
   }
   return { repository: record.read.url, path: item.path, commit: record.read.commit } satisfies PackageFrom;
+});
+
+/**
+ * The package named `source` (`<name>@<catalog>`), pinned to the commit of the held catalog that is of the repository `from` names and
+ * lists a template of that name: how an upgrade follows the repository a template was pinned to, whatever its catalog is now called.
+ * Refused `NotFound` where no held catalog is of that repository or lists it, naming the catalog to add.
+ * @param source The template's source as the factory records it.
+ * @param from The pin the factory holds now.
+ */
+export const catalogFollowing = Effect.fn('catalogFollowing')(function* (source: string, from: PackageFrom) {
+  const name = catalogNamed(source)?.name ?? '';
+  const records = yield* (yield* CatalogDoor).catalogs.list();
+  const found = records
+    .filter((record) => sameRepository(record.read.url) === sameRepository(from.repository))
+    .flatMap((record) => {
+      const item = record.read.items.find((one) => one.kind === 'template' && one.name === name);
+      return item === undefined || item.path === null ? [] : [{ repository: record.read.url, path: item.path, commit: record.read.commit }];
+    });
+  const [first] = found;
+  if (first === undefined)
+    return yield* Effect.fail(
+      new NotFound({
+        message: `no catalog held lists the template ${name} of ${from.repository}: add it with nemia catalogs add ${from.repository}, or read it again with nemia catalogs update <catalog>, then upgrade again.`,
+        details: { kind: 'Catalog', name },
+      }),
+    );
+  return first satisfies PackageFrom;
+});
+
+/**
+ * The trust label the person gave the held catalog of the repository `from` names, the first held if several; null where none is held, the
+ * catalog since removed.
+ * @param from The package's pin.
+ */
+export const catalogTrust = Effect.fn('catalogTrust')(function* (from: PackageFrom) {
+  const records = yield* (yield* CatalogDoor).catalogs.list();
+  return records.find((record) => sameRepository(record.read.url) === sameRepository(from.repository))?.spec.trust ?? null;
+});
+
+/**
+ * The folder the template `at` is read from: its folder in the commit the store keeps where it is pinned (`fetchedPackage`), else the
+ * place its source names (`templatePlace`).
+ * @param at The template's source and, taken from a catalog, its pin.
+ */
+export const templateRead = Effect.fn('templateRead')(function* (at: TemplateAt) {
+  return at.from === undefined ? yield* templatePlace(at.source) : yield* fetchedPackage(at.from);
 });
 
 /** The folder of the store a repository's fetched commits are kept under, by a digest of its URL. */

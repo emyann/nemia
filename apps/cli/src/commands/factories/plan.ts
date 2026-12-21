@@ -6,7 +6,7 @@
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
 import { stringify } from 'yaml';
-import type { FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
+import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
 /** The version a base holds where no status names it, as the plan and the upgrade print it. */
 export const UNKNOWN = 'a version no status names';
@@ -81,12 +81,28 @@ const INSTALLS = {
  * What an upgrade installs beyond what the factory had, a line per part that holds anything, for the person to approve.
  * @param installs What it installs, as the api answers it; undefined where it installs nothing new.
  */
-const installsLines = (installs: FactoryUpgradePlan['installs']) =>
+export const installsLines = (installs: FactoryUpgradePlan['installs']) =>
   installs === undefined
     ? []
     : (Object.keys(INSTALLS) as (keyof typeof INSTALLS)[]).flatMap((part) =>
         installs[part].length ? [`${INSTALLS[part]}: ${installs[part].join(', ')}`] : [],
       );
+
+/**
+ * What `nemia factory add --template --dry-run` prints of the preview the api answers: the template, where a catalog's the repository at
+ * its commit, its trust label, what it installs, the plan's digest and the line that makes the factory.
+ * @param plan The preview, as the api answers it.
+ */
+export function addPlanLines({ name, template, installs, trust, digest, line }: FactoryAddPlan) {
+  const at = template.from === undefined ? '' : ` from ${template.from.repository}@${template.from.commit.slice(0, 7)}`;
+  return [
+    `${name}: made from ${template.source} at ${template.version}${at}`,
+    ...(trust === undefined ? [] : [`catalog trust: ${trust}`]),
+    ...installsLines(installs),
+    `plan: ${digest}`,
+    `${line} makes it; the daemon renders its tree on its next pass.`,
+  ];
+}
 
 /** Where a person gives the factory what it lacks, by its kind. */
 const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;

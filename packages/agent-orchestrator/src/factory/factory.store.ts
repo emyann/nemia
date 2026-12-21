@@ -145,6 +145,7 @@ const FactoryFileSchema = Schema.StructWithRest(
         Schema.Struct({
           source: Schema.String,
           version: Schema.String,
+          from: Schema.optionalKey(Schema.Struct({ repository: Schema.String, path: Schema.String, commit: Schema.String })),
           addOns: Schema.optionalKey(
             Schema.Array(
               Schema.Struct({
@@ -238,11 +239,11 @@ const settingsHeldOf = (content: FactoryFile) => {
   return held === undefined || Object.keys(held).length === 0 ? {} : { settings: held };
 };
 
-/** The template a factory file names: its source, the version wanted and its add-ons where it has any; none where it names none. */
+/** The template a factory file names: its source, version, pin where a catalog's and add-ons where it has any; none where it names none. */
 function templateHeldOf({ template }: FactoryFile) {
   if (template === undefined) return undefined;
-  const { source, version, addOns = [] } = template;
-  return { source, version, ...(addOns.length ? { addOns } : {}) };
+  const { source, version, from, addOns = [] } = template;
+  return { source, version, ...(from === undefined ? {} : { from }), ...(addOns.length ? { addOns } : {}) };
 }
 
 /**
@@ -437,7 +438,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('costLines', factory.costLines);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('settings', factory.settings !== undefined && Object.keys(factory.settings).length ? factory.settings : undefined);
-  const { params: _formerSettings, addOns: _formerAddOns, ...templateKept } = content?.template ?? {};
+  const { params: _formerSettings, addOns: _formerAddOns, from: _formerFrom, ...templateKept } = content?.template ?? {};
   kept('template', factory.template === undefined ? undefined : { ...templateKept, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
   return next as FactoryFile;

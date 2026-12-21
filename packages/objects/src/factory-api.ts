@@ -15,6 +15,7 @@ import {
   FactoryCreate,
   FactoryCreated,
   FactoryAdoptPlan,
+  FactoryAddPlan,
   FactoryUpgradePlan,
   FactoryResolved,
   FactoryResolveWrite,
@@ -180,9 +181,14 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     OpenApi.Description,
     "Trusts a factory's places again where the store runs, asking each harness that keeps a trust. Answers FactoryTrusted, what was asked for each place.",
   ),
-  HttpApiEndpoint.post('create', '/api/factories', { payload: FactoryCreate, success: FactoryCreated, error: objectErrors }).annotate(
+  HttpApiEndpoint.post('create', '/api/factories', {
+    payload: FactoryCreate,
+    query: { dryRun: dryRunQuery },
+    success: [FactoryCreated, FactoryAddPlan],
+    error: objectErrors,
+  }).annotate(
     OpenApi.Description,
-    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one.",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read.",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,

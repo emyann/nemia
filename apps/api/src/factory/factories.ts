@@ -161,11 +161,15 @@ const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRAD
  * and its mark; made from the template sent, kept under the store once it is filed, where one is; its writable ones trusted unless
  * `noTrust`.
  */
-const created = ({ name, volumes, template, sets, noTrust }: FactoryCreate) =>
+const created = ({ name, volumes, template, sets, noTrust, plan }: FactoryCreate, dryRun: DryRun | undefined) =>
   answeredWrite(async (s: Served) => {
     factoryNamed('POST /api/factories', name, 'payload.name');
     wholeVolumes('POST /api/factories', volumes);
-    return s.inRequest(withTemplate(template, 'made', (source) => FACTORY_ADD.handler({ name, volumes, template: source, sets, noTrust })));
+    return s.inRequest(
+      withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
+        FACTORY_ADD.handler({ name, volumes, template: source, sets, noTrust, plan, dryRun }),
+      ),
+    );
   });
 
 /** A factory's export (`nemia factory move`'s read of the source): the factory `name` whole, its cards following unless `stay`. */
@@ -305,7 +309,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return permissionsRead(s, name);
       }),
     )
-    .handle('create', ({ payload }) => created(payload))
+    .handle('create', ({ payload, query }) => created(payload, query.dryRun))
     .handle('export', ({ params: { name }, query }) => exported(name, query.cards))
     .handle('home', ({ params: { name } }) => homeRead(name))
     .handle('import', ({ params: { name }, payload }) => imported(name, payload))

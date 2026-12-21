@@ -267,7 +267,7 @@ export const templateObject = Effect.fn('templateObject')(function* (name: strin
 export const templateTree = Effect.fn('templateTree')(function* (name: string) {
   const place = yield* builtinNamed(name);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  const read = yield* renderedAt(place, []);
+  const read = yield* renderedAt({ source: place }, []);
   const wiring = 'problems' in read ? undefined : treeWiringOf(read.entries);
   if ('problems' in read || wiring === undefined || !('wiring' in wiring) || tree.digest === undefined) {
     const problems = 'problems' in read ? read.problems : wiring !== undefined && 'error' in wiring ? [wiring.error] : [];

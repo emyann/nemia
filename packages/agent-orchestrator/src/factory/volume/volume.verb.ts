@@ -88,7 +88,7 @@ type Added = { file: string; volume: Volume; was: boolean | null; trusts: readon
  */
 const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: Volume) {
   if (factory.template === undefined || volume.readOnly || factory.volumes.some((v) => !v.readOnly)) return [];
-  return yield* originSetsAt(factory.template.source, [volume]);
+  return yield* originSetsAt(factory.template, [volume]);
 });
 
 /** `settings` with each boolean `--set` word of `sets` written over them. */

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { frozenDir } from '../record/places.store.ts';
-import { heldBytes } from './bounded.ts';
+import { heldBytes, ownBytes } from './bounded.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
 import { frozenStepsAt, frozenStepsMemo, STEPS_FILE, stepsFilesOf } from './steps.store.ts';
 
@@ -176,5 +176,30 @@ test('digests that weigh under the cap, read round and round, are parsed once ea
   assert.equal(steps(), 5, 'the least recently read was let go and is parsed again');
   read(home, d);
   assert.equal(steps(), 5, 'a recent one stands');
+  parsing.mockRestore();
+});
+
+test('an entry weighs its own bytes, not the long texts it shares: one with a shared text and its own short ones', () => {
+  assert.equal(ownBytes('abcdef', 4), 2);
+  assert.equal(ownBytes('a—cdef', 4), 4);
+  assert.equal(ownBytes('', 0), 0);
+});
+
+test('digests whose long texts are shared are kept by what they hold of their own: read round and round past their whole weight, each is parsed once', () => {
+  const home = scratch('wf-steps-store-');
+  const body = 'frozen-steps-shared-weight '.repeat(400);
+  const hexes = ['1', '2', '3', '4', '5', '6'].map((c) => c.repeat(64));
+  const files = hexes.map((hex, k) => {
+    const dir = frozenDir(home, hex);
+    fs.mkdirSync(dir, { recursive: true });
+    const [file] = stepsFilesOf([{ name: `plan-${k}`, kind: 'step' as const, after: [], body }]);
+    fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
+    return path.join(dir, STEPS_FILE);
+  });
+  const size = fs.statSync(files[0] ?? '').size;
+  const parsing = vi.spyOn(fs, 'readFileSync');
+  const read = frozenStepsMemo(size * 2);
+  for (let round = 0; round < 3; round++) for (const hex of hexes) read(home, hex);
+  assert.equal(parsing.mock.calls.filter(([file]) => files.includes(String(file))).length, hexes.length, 'each digest parsed once');
   parsing.mockRestore();
 });

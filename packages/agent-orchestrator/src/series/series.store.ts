@@ -141,11 +141,9 @@ const linesIn = (text: string) => {
 /** The bytes the tail read takes: many lines longer than a histogram's. */
 const TAIL = 16_384;
 
-/** The time of the first whole line of `text`, undefined where it holds none or it does not read. */
+/** The time of a line, undefined where it does not read. */
 const firstTime = (text: string) => {
-  const end = text.indexOf('\n');
-  if (end < 0) return undefined;
-  const value = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text.slice(0, end)));
+  const value = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
   return typeof value === 'object' && value !== null && 't' in value && typeof value.t === 'string' ? value.t : undefined;
 };
 
@@ -162,20 +160,25 @@ const tailOf = (home: string, tier: Tier, day: string, since: string | undefined
   let fd: number | undefined;
   try {
     fd = fs.openSync(dayFile(home, tier, day), 'r');
-    const size = fs.fstatSync(fd).size;
-    let start = size;
-    let held = Buffer.alloc(0);
+    let start = fs.fstatSync(fd).size;
+    const chunks: Buffer[] = [];
     for (;;) {
       const length = Math.min(start, TAIL);
       const buf = Buffer.alloc(length);
       fs.readSync(fd, buf, 0, length, start - length);
       countRead(length);
       start -= length;
-      held = Buffer.concat([buf, held]);
-      if (start === 0) return linesIn(held.toString('utf8')).lines;
-      const text = held.toString('utf8');
-      const first = since === undefined ? undefined : firstTime(text.slice(text.indexOf('\n') + 1));
-      if (since === undefined || (first !== undefined && first < since)) return linesIn(text.slice(text.indexOf('\n') + 1)).lines;
+      const newline = buf.indexOf(10);
+      const later = chunks.slice();
+      chunks.unshift(buf);
+      if (start === 0) return linesIn(Buffer.concat(chunks).toString('utf8')).lines;
+      if (newline < 0) continue;
+      const rest = buf.subarray(newline + 1);
+      const end = rest.indexOf(10);
+      const line = end >= 0 ? rest.subarray(0, end) : Buffer.concat([rest, ...later]);
+      const first = since === undefined ? undefined : firstTime(line.toString('utf8'));
+      if (since === undefined || (first !== undefined && first < since))
+        return linesIn(Buffer.concat([rest, ...later]).toString('utf8')).lines;
     }
   } catch {
     return [];

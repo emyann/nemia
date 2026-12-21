@@ -218,7 +218,11 @@ const KEPT: { name: string; check: (t: TestContext) => void | Promise<void> }[] 
       assert.deepEqual(passMs('hour'), [['13:00', 3, 60]]);
       ring.push(pass('2026-10-05T14:01:05Z', 50));
       keepSeries(ROOT, ring, settingsOf(ENV), at('14:01:30'));
+      const reads = vi.spyOn(fs, 'readFileSync');
       keepSeries(ROOT, ring, settingsOf(ENV), at('14:01:40'));
+      const named = reads.mock.calls.map(([p]) => String(p)).filter((p) => p.includes('metrics/minute'));
+      reads.mockRestore();
+      assert.deepEqual(named, [], 'a second pass in the hour reads no minute file');
       assert.deepEqual(passMs('minute').at(-1), ['14:00', 1, 40]);
       assert.equal(passMs('minute').length, 4, 'once each');
       assert.deepEqual(passMs('hour'), [['13:00', 3, 60]], 'the hour now is in waits');
@@ -373,5 +377,9 @@ test("the hour roll crosses midnight: the tail of the last hour line's day, and 
   appendLines(ROOT, 'hour', [line('2026-10-05T22:00:00.000Z', 1)]);
   keepSeries(ROOT, [], settingsOf(ENV), Date.parse('2026-10-06T01:00:30Z'));
   const hours = [...readDay(ROOT, 'hour', '2026-10-05'), ...readDay(ROOT, 'hour', '2026-10-06')].map((x) => x.t);
-  assert.deepEqual([...new Set(hours)], ['2026-10-05T22:00:00.000Z', '2026-10-05T23:00:00.000Z', '2026-10-06T00:00:00.000Z']);
+  assert.deepEqual(hours, [
+    '2026-10-05T22:00:00.000Z',
+    ...[0, 1, 2].map(() => '2026-10-05T23:00:00.000Z'),
+    ...[0, 1, 2].map(() => '2026-10-06T00:00:00.000Z'),
+  ]);
 });

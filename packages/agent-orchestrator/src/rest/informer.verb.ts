@@ -588,6 +588,7 @@ const informed = Effect.fnUntraced(function* <A>(
  * @param git Where branches stand.
  * @param store The store's runs, where a read of them is wanted once.
  * @param made What the pass made of a run, where it advanced it without acting.
+ * @param parents The runs the pass reads as runs others wait on, which the daemon keeps across passes where they are at rest.
  */
 export const informedJudgements = Effect.fn('informedJudgements')(function* (
   e: Engine,
@@ -597,6 +598,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
   git: BranchReader,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
+  parents?: Parents,
 ) {
   const judged = yield* informed(
     e,
@@ -612,6 +614,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
     true,
     store,
     made,
+    parents,
   );
   return judged satisfies Judgements;
 });

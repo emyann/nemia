@@ -367,6 +367,11 @@ export function dropStoredProposals(factory: string) {
   inApi('t.dropProposals(root, input);', factory);
 }
 
+/** One pass of the factory controller over the seeded store: each templated factory has its base rendered and its status written. */
+export function storeReconciled() {
+  inApi("await t.reconciledOnceAt(root); return '';");
+}
+
 /** Every kind's files the seed wrote as a store before the keyspace taken up into its records, as each door's first read would. */
 export function storeTakenUp() {
   inApi('t.kindsTakenUp(root);');

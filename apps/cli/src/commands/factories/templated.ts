@@ -127,7 +127,7 @@ async function addOnsOf(args: Args) {
 
 /** What an upgrade filed says: the version or the add-ons it moves, its record, the settings dropped, and what merges it. */
 function filedLines(filed: FactoryUpgraded) {
-  const { name, from, file, dropped, conflicts, addOns, first, suggests } = filed;
+  const { name, from, file, dropped, removed, conflicts, addOns, first, suggests } = filed;
   return [
     first
       ? firstLine(name)
@@ -136,6 +136,7 @@ function filedLines(filed: FactoryUpgraded) {
         : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
     ...addOnLines(addOns),
     `filed: ${file}`,
+    ...(removed === undefined ? [] : [`removed: ${removed.join(', ')}`]),
     ...(dropped.length ? [`dropped: ${dropped.join(', ')}`] : []),
     conflicts
       ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} wait for a choice: nemia factory upgrade ${name} --to ${filed.to} --dry-run shows each, and nemia factory resolve its line; the daemon merges once each has one`

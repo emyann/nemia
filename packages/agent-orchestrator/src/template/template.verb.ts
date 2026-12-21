@@ -20,6 +20,7 @@ import { sourceGiven } from './door/templates.ts';
 import { isAddOn } from './index.ts';
 import { unloadedWorkflows } from '../factory/applied/applied.verb.ts';
 import { startingProblems } from './starting.verb.ts';
+import { upgradeProblems } from './upgrade-add-ons.verb.ts';
 import { VERSION } from '../version/version.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -59,7 +60,8 @@ it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
                  or the runtime sets itself, any block on an a2a: agent, and a git or url source, not yet read.
                  and a workflow a start would refuse to load, its settings at their defaults, and the add-ons its spec.addOns
                  lists as a factory's start, on each origin their conditions name: one that is not builtin, a setting the
-                 add-on does not declare, two that clash where both are attached.
+                 add-on does not declare, two that clash where both are attached, and the same of the add-ons
+                 its spec.upgrade.addOns picks on a factory's settings.
                  A folder with none prints that it passes, and the digest of its content. An archive is
                  checked as the folder it holds. An add-on's folder, whose nemia.yaml is of kind AddOn, is linted
                  too: by itself, and with --template in that template, a builtin one by its name or a folder
@@ -129,7 +131,10 @@ export const lintedTemplate = Effect.fn('templateLint')(function* (folder: strin
         );
   const judged =
     whole.problems.length > 0 || isAddOn(whole.folder) ? [] : unloadedWorkflows(openedTree(folder, whole, packageSkillNames()));
-  const starting = whole.problems.length > 0 || isAddOn(whole.folder) ? [] : yield* startingProblems(read, lists);
+  const starting =
+    whole.problems.length > 0 || isAddOn(whole.folder)
+      ? []
+      : [...(yield* startingProblems(read, lists)), ...(yield* upgradeProblems(read, lists))];
   const problems = [...whole.problems.map(problemLine), ...starting, ...judged];
   if (problems.length)
     return yield* Effect.fail(
@@ -284,7 +289,7 @@ export const packedTemplate = Effect.fn('templatePack')(function* (dir: string, 
   const door = yield* TemplateDoor;
   const source = yield* tried(() => folderAsked(dir));
   const read = yield* door.templates.read(TemplateSource.read(source));
-  const starting = yield* startingProblems(read);
+  const starting = [...(yield* startingProblems(read)), ...(yield* upgradeProblems(read))];
   if (starting.length)
     return yield* Effect.fail(
       new Invalid({

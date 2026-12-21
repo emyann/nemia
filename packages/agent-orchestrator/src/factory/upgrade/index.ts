@@ -24,6 +24,7 @@ export {
   type TreeMerge,
 } from './merge.ts';
 export { choicesApply, sameVersionChange } from './same-version.ts';
+export { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 export {
   conflictOwners,
   keptChoiceLine,

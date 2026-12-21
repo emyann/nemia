@@ -52,6 +52,21 @@ In build and quick:
   check failure policy lists that code, so the run waits for you instead of retrying.
 - Past its budget, after its second retry, or when a check didn't finish, the run waits for you.
 
+## Its add-ons
+
+Two add-ons Nemia ships go into sdlc 17, each attached by name ([attach an add-on](/docs/attach-an-add-on/)):
+
+- **approve-candidates** inserts a step after review in build and quick, done by Grace. A candidate is a file an implement step draws
+  beside a file your checks compare against, such as a picture or a snapshot, never over it. Review names the candidates it
+  approves, and the step runs your approveCommand setting on exactly those, then commits the result before the landing. Its default,
+  `true`, approves nothing.
+- **security-review** inserts a step before review in build and quick, with an agent of its own, security-reviewer, that reads each
+  change for what it opens to an attacker. Review weighs each risk it hands on.
+
+```bash
+nemia factory upgrade myapp --add-on security-review --dry-run
+```
+
 ## Its settings
 
 Anything your repository decides is a setting, set with `--set` when you apply the template. Any setting you don't set takes its
@@ -200,6 +215,18 @@ A factory keeps its values in its own file, as `settings`, whether it came from 
 `template.params` is read as it was, and written the new way the next time it changes. Upgrade it onto 11.0.0 as any other:
 `nemia factory upgrade <factory> --to 11.0.0 --dry-run`, then the command it prints.
 
+## Upgrading to 17.0.0
+
+Version 17.0.0 moves the step that approves candidates out of sdlc, into the approve-candidates add-on. A factory that uses it takes
+the add-on as it upgrades, in one command, and keeps its approveCommand setting:
+
+```bash
+nemia factory upgrade myapp --to 17.0.0 --add-on approve-candidates --dry-run
+```
+
+Then run the command the preview prints. Upgraded without the add-on, a factory has no such step, and its preview lists
+approveCommand as `dropped:`.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
@@ -244,6 +271,7 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
 ## Sources
 
 This page is based on `packages/templates/CLAUDE.md`, `packages/templates/sdlc/nemia.yaml`,
+`packages/templates/add-ons/approve-candidates/nemia.yaml`, `packages/templates/add-ons/security-review/nemia.yaml`,
 and
 `packages/agent-orchestrator/src/template/door/templates.store.ts` (`templatePlace` and `BUILTIN_TEMPLATES`). _Moving onto it from
 another template_ is based on `packages/agent-orchestrator/src/factory/upgrade/merge.ts`. _Fit it to your repository_ is based on

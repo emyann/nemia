@@ -218,8 +218,29 @@
     },
     {
       "term": "Add-on",
-      "meaning": "a package that extends a factory made from a template: a folder in the template's layout whose manifest, nemia.yaml, is of kind `AddOn`. It brings whole building blocks (workflows, agents, skills, programs), inserts steps into the template's workflows and adds to the steps they have, changing and removing nothing: `packages/agent-orchestrator/src/template/add-on.ts`. Assembled with a template (`assembled`, beside it) it makes another template's tree, so a run reads plain workflow files.",
-      "type": "AddOnSpec"
+      "meaning": "a package that extends a factory, made from a template or from none (which goes onto `blank`, the empty template): a folder in the template's layout whose manifest, nemia.yaml, is of kind `AddOn`. It brings whole building blocks (workflows, agents, skills, programs), inserts steps into the template's workflows and adds to the steps they have, changing and removing nothing: `packages/agent-orchestrator/src/template/add-on.ts`. Assembled with a template (`assembled`, beside it) it makes another template's tree, so a run reads plain workflow files.",
+      "type": "AddOnSpec",
+      "see": {
+        "label": "Templates and add-ons",
+        "href": "/packages/#an-add-on"
+      }
+    },
+    {
+      "term": "Block",
+      "meaning": "one building piece a factory uses: a workflow, an agent, a skill or an MCP server. A template is mostly blocks, an add-on may bring whole ones, and an add-on lists under `spec.blocks` those it shares with other add-ons, kept once beside the add-ons' folder (`blocksListed`, `packages/agent-orchestrator/src/template/add-on.ts`): a factory has one copy of each, and detaching one add-on keeps a block another lists.",
+      "see": {
+        "label": "Blocks",
+        "href": "/packages/#blocks"
+      }
+    },
+    {
+      "term": "Lock file",
+      "meaning": "nemia.lock.yaml at the root of a factory's tree that has add-ons: the template and each add-on it was assembled from, in order, each with its source, version and digest (`lockText`, `packages/agent-orchestrator/src/factory/applied/packages.ts`). A factory with no add-on has none.",
+      "type": "LockedTemplate",
+      "see": {
+        "label": "The lock file",
+        "href": "/packages/#the-lock-file"
+      }
     },
     {
       "term": "Template source",

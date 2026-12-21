@@ -1,0 +1,201 @@
+---
+title: Templates and add-ons
+description: A factory is assembled from one template or none, and the add-ons that extend it. This page covers templates, add-ons, blocks, the lock file, and the Library.
+---
+
+A factory gets its workflows, agents, and skills from packages. A **template** is a whole team in one folder. An **add-on** is a
+smaller package that extends a factory: it adds a step to a workflow, or a few lines to a step that is already there. Both are
+built from **blocks**: workflows, agents, and skills. Nemia ships one template, [sdlc](/docs/sdlc/), and two add-ons for it,
+approve-candidates and security-review.
+
+**It owns** what a factory starts from: the files the template and its add-ons bring, assembled into one tree, and the versions they
+were assembled at.
+
+**It never touches** what you changed in the factory. An upgrade, an attach, or a detach merges the new tree with your own edits,
+and asks you where both sides changed the same lines. A run already started finishes on its own files.
+
+**Its entry point** is `nemia factory add --template` to make a factory from a template, and `nemia factory upgrade` to move it to a
+new version, attach an add-on, or detach one. The code is in `packages/agent-orchestrator/src/template/` and
+`packages/agent-orchestrator/src/factory/upgrade/`. The packages Nemia ships are in `packages/templates/`.
+
+## A template
+
+A template is a factory made portable. It is a folder whose manifest, nemia.yaml, has the kind `FactoryTemplate`. The manifest
+declares the template's version, its settings, and its hires. Beside it sit the template's workflows, agents, skills, rules, and the
+scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/`).
+
+- **A factory is made from one template, or from none.** `nemia factory add myapp --template sdlc` renders sdlc into the factory's
+  own tree. `nemia factory add myapp` makes a factory from none, which you fill by hand.
+- **A template has a version.** The factory records it, and `nemia factory upgrade <factory> --to <version>` moves it to another.
+  The upgrade is a three-way merge: the template at the old version, your tree, and the template at the new version
+  ([change a setting](/docs/factories/#change-a-setting) shows the same merge).
+- **A template can be a folder or an archive.** `--template` takes the name of a template Nemia ships, a folder that holds a
+  nemia.yaml, or an archive `nemia template pack` wrote.
+- `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.
+
+## An add-on
+
+An add-on is a folder in the same layout whose nemia.yaml has the kind `AddOn`. It can bring whole blocks of its own, and it says in
+its manifest where the rest goes. This is security-review, as Nemia ships it:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata:
+  name: security-review
+  description: A second reviewer reads each change of build and quick for what it opens to an attacker, before the review, which weighs what it found.
+spec:
+  version: 1.0.0
+  needs: { template: { name: sdlc, version: '>=17 <18' } }
+  hires: { build/security-review: security-reviewer, quick/security-review: security-reviewer }
+  insert:
+    - { workflow: [build, quick], node: security-review, before: review }
+  extend:
+    build/review: { consumes: [risks], instructions: { path: review.md } }
+    quick/review: { consumes: [risks], instructions: { path: review.md } }
+```
+
+Its folder, `packages/templates/add-ons/security-review/`, holds the step it inserts
+(`packages/templates/add-ons/security-review/steps/security-review.md`), its own agent, security-reviewer, and the section it adds to
+review's instructions (`packages/templates/add-ons/security-review/review.md`).
+
+The manifest's spec has these keys, each optional except the version:
+
+| Key      | What it says                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| version  | the add-on's own version, three numbers                                                                                           |
+| needs    | the versions it works with: Nemia's (`nemia`), and the template it goes into, by name and a range of versions (`template`)        |
+| insert   | each step it inserts: the workflows it goes into, its name, and the step it goes `after` or `before`                              |
+| extend   | what it adds to a step the template has, keyed by workflow and step: closeout fields, instructions, checks, skills, reads, denies |
+| hires    | the agent that does each step it inserts                                                                                          |
+| settings | the settings it declares, beside the template's                                                                                   |
+| blocks   | the workflows, agents, and skills it shares with other add-ons, by name                                                           |
+
+### What an add-on may add, and what it may not change
+
+An add-on only adds. It changes and removes nothing the template has.
+
+- **A step it inserts** is the file `steps/<step>.md` in its folder. `after: <step>` puts it after that step, and it takes over
+  that step's followers. `before: <step>` puts it in front of that step alone, and it waits on what that step waited on. The
+  step's own file never says where it goes: the manifest does. Two add-ons that insert at the same place run in the order the factory
+  lists them.
+- **What it adds to a step** is closeout fields (a schema file), a section at the end of the step's instructions, named checks,
+  skills, things the step reads from an earlier step (`consumes`), and tools the step is denied (`deny`). A name the step already has
+  is refused. To add closeout fields, the step's agent must let a step set its output.
+- **It hires only into the steps it brings**, never into a step of the template. A step has one agent.
+- **Its settings have names of their own.** A setting the template or another add-on declares already is refused.
+- **It brings no rules, no instruction file, and no home.** RULES.md, NEMIA.md, and the factory's home are the template's to write.
+
+### What is refused before anything is written
+
+An add-on is checked by itself first, then with the template it goes into. Every problem is said at once, in the add-on's name,
+and nothing is assembled or written while one remains:
+
+- a needs range that doesn't read, or an add-on that inserts or extends steps without naming its template;
+- a version of Nemia or of the template outside its needs, or a template of another name than the factory's;
+- a step inserted into a workflow the template doesn't have, or twice into one workflow;
+- a step extended that the template doesn't have, or that another add-on inserted;
+- a block another package already brings (but a shared block two add-ons list with the same files), a setting declared already, or
+  a step another add-on already hired an agent into;
+- a file outside an add-on's layout, or a folder whose name isn't the manifest's `metadata.name`.
+
+Then every workflow of the assembled tree is loaded the way a start loads it, with the factory's own settings. A workflow that
+wouldn't start is refused before anything is written.
+
+## Blocks
+
+A block is one building piece a factory uses: a workflow, an agent, a skill, or an MCP server. A template is mostly blocks, and an
+add-on can bring whole blocks too. Nemia's own workflows, stats-review and instructions-review, are blocks every factory lists from
+the start; they are not add-ons ([Workflows](/docs/workflows/)).
+
+Two add-ons can share a block. An add-on lists it by name under `spec.blocks`, and the block is kept once, in the workflows,
+agents, or skills folder beside the add-ons' folder, not in each add-on:
+
+```yaml
+spec:
+  blocks: { workflows: [triage], agents: [writer] }
+```
+
+- **A factory has one copy of each block.** Two add-ons that list the same block go in together. Two that list it with different
+  files are refused: move both to versions that list the same one.
+- **Detaching one keeps the block** while another add-on still lists it.
+- **A listed block is part of the add-on's content.** A change to the block needs a new version of every add-on that lists it.
+
+## How a factory is assembled
+
+```mermaid
+flowchart TD
+  template[The template, at its version] --> assembled[The assembled tree]
+  addons[Each add-on, in the factory's order] --> assembled
+  assembled -->|"checked, every workflow loaded"| merge[Three-way merge]
+  own[Your own edits to the factory] --> merge
+  merge --> tree[The factory's tree, with its lock file]
+```
+
+1. The template and the add-ons the factory lists are assembled into one tree, in the order the factory lists them. The tree is
+   checked as any template is.
+2. That tree is merged with the factory's own tree. Your edits stay. Where you and the new tree changed the same lines, the merge
+   waits for your choice (`nemia factory resolve`), as any upgrade does.
+3. A run reads plain workflow files: it never sees which package a step came from.
+
+A factory made from no template takes its first add-on the same way. It is put on `blank`, an empty template Nemia ships, with the
+add-on in it. The workflows it had attached stay attached, and its hires, labels, rules, and instruction are kept as its own edits,
+so each later upgrade keeps them. Taking its last add-on off leaves it on `blank`.
+
+## The lock file
+
+A factory with add-ons carries a lock file at the root of its tree, nemia.lock.yaml. It names the template and each add-on the tree
+was assembled from, in order, each with where it was read, its version, and the digest of its files. The factory's own record holds
+the same list (its template's add-ons). A factory with no add-on has no lock file.
+
+The lock pins what the factory runs. If an add-on's folder later holds another version, or other files under the same version,
+nothing moves: the factory keeps what it has, and its `Applied` condition names the add-on and the command that moves it.
+
+## Attaching and detaching
+
+An add-on goes on through the same command as a new version of the template, held to the plan its preview printed, since an
+add-on brings code the factory's steps run:
+
+```bash
+nemia factory upgrade myapp --add-on security-review --dry-run
+nemia factory upgrade myapp --add-on security-review --plan sha256:…
+nemia factory upgrade myapp --detach security-review --dry-run
+```
+
+- **The preview writes nothing.** It lists what the add-on attaches, detaches, or moves, what merges cleanly, each conflict, and the
+  plan's digest.
+- **It says what the new workflows rely on**: a repository to work on, each MCP server a step or its agent names, and each machine
+  need a workflow declares. For a repository and a server it says whether the factory has one, and how to give it one. A need is
+  checked once the workflow is in the factory. None of this refuses the attach.
+- **It says what a new workflow suggests starts it**: a schedule, or the cards a label selects, as its page's `suggests` says. A
+  suggestion starts nothing. The command prints the Trigger that accepts it, for you to apply.
+- **Detaching** assembles the template and the add-ons left, and merges as before. A file of the add-on you changed is a conflict
+  for you to choose. A run already started finishes on its own files.
+- `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them again on the other store.
+
+[Attach an add-on](/docs/attach-an-add-on/) walks through each command, and shows how to write an add-on of your own.
+
+## The Library on the board
+
+The board's **Library** shows the packages and blocks of your store, in four tabs:
+
+- **Templates** lists each template Nemia ships that brings a workflow, with the way to make a factory from it. Its page shows its
+  workflows and agents, the factories made from it, and the add-ons for it.
+- **Add-ons** lists each add-on Nemia ships, as a grid or a list. Its page shows the steps it inserts and where, what it adds to
+  each step of the template, the blocks it brings, its settings, the template it works with, and the factories that have it.
+- **Blocks** lists the store's library: the workflows, agents, skills, and MCP servers in your library, then those Nemia comes with.
+- **Catalogs** lists the repositories Nemia reads for skills and plugins, as [Catalogs](/docs/agents/#catalogs) explains.
+
+The Templates and Add-ons tabs are read-only. Attach or detach an add-on with `nemia factory upgrade`, or with the API
+(`POST /api/factories/<factory>/upgrade`). The API also serves the add-ons Nemia ships: `GET /api/addons` and `GET /api/addons/<name>`,
+which `nemia get addons` reads.
+
+## Sources
+
+This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a package that extends a template_, and the page's
+`suggests` in _What a run takes and hands back_), `packages/objects/src/add-on.ts`, `packages/objects/src/factory.ts`,
+`packages/agent-orchestrator/src/template/add-on.ts`, `packages/agent-orchestrator/src/template/assemble.ts`,
+`packages/agent-orchestrator/src/factory/applied/packages.ts`, `packages/agent-orchestrator/src/factory/upgrade/relied.ts`,
+`packages/agent-orchestrator/src/factory/upgrade/blank.verb.ts`, `packages/templates/CLAUDE.md`,
+`packages/templates/add-ons/security-review/nemia.yaml`, and `apps/web/src/components/nav/nav.ts` and
+`apps/web/src/components/library/`.

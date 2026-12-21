@@ -1,0 +1,140 @@
+---
+title: Attach an add-on
+description: List the add-ons Nemia ships, read one, preview its attach, attach it, move it to a new version, detach it, and write a small add-on of your own.
+---
+
+An add-on extends a factory: it inserts a step into a workflow, or adds to a step that is already there
+([Templates and add-ons](/docs/packages/)). This page attaches one to a factory made from [sdlc](/docs/sdlc/), with the commands as
+they are today. The board's Library shows the add-ons but doesn't attach them yet: use the command line, or the API.
+
+## Find one
+
+```bash
+nemia get addons                              # the add-ons Nemia ships
+nemia get addons security-review -o yaml      # one of them: its manifest, and what it brings
+```
+
+The second shows the add-on's manifest as written (the steps it inserts, what it adds to each step, its settings and hires) and, in
+its status, the workflows, agents, skills, and programs it brings, with every problem that stops it from being read. The board shows
+the same on the add-on's page, under Library, Add-ons. The API serves both: `GET /api/addons` and `GET /api/addons/<name>`.
+
+Nemia ships two, both for sdlc 17:
+
+- **approve-candidates** inserts a step after review in build and quick. It runs your `approveCommand` setting on the files the
+  review approved, such as pictures or snapshots your checks compare against, and commits them before the landing.
+- **security-review** inserts a step before review in build and quick, with an agent of its own that reads each change for what it
+  opens to an attacker. Review then weighs each risk it found.
+
+## Preview the attach
+
+An attach is held to the plan its preview printed, because an add-on brings files the factory's steps run. Preview it first:
+
+```bash
+nemia factory upgrade myapp --add-on security-review --dry-run
+```
+
+The preview writes nothing. It prints:
+
+- `attaches:` with the add-on and its version (`moves:` for a new version of one the factory has, `detaches:` for one taken off);
+- `relies on:` for each thing the workflows it brings need: a repository, an MCP server, or a need of the machine, with whether
+  `myapp` has it and the `nemia apply` that gives it one;
+- `suggests:` for each start a new workflow suggests, a schedule or the cards a label selects;
+- the files that merge cleanly, each conflict with its sides, and the plan's digest;
+- last, the command that files it.
+
+If the add-on doesn't fit, the preview is refused instead, with every reason at once: a template or a version outside its needs, a
+step it names that the workflow doesn't have, a setting or a block another package already brings. Nothing is written.
+
+## Attach it
+
+Run the command the preview printed last. It carries the plan's digest:
+
+```bash
+nemia factory upgrade myapp --add-on security-review --plan sha256:…
+```
+
+The daemon merges on its next pass. Where your own edits and the add-on changed the same lines, it waits for your choice,
+`nemia factory resolve`, as any upgrade does ([change a setting](/docs/factories/#change-a-setting)). Runs started after the merge
+take the new step. A run already started finishes on its own files.
+
+- **Attach several at once** with one `--add-on` for each. Two that insert at the same place run in the order you give them.
+- **Accept a suggestion** by applying the Trigger the command printed for it. Leave it, and the workflow starts only when asked.
+- **Set an add-on's settings** with `--set`, as for the template's: approve-candidates reads `approveCommand`, for one.
+- **No `--to` is needed.** The factory stays on its template's version.
+
+The factory's tree now carries nemia.lock.yaml, which names the template and each add-on with its version and digest.
+
+## Move it to a new version
+
+`--add-on` with an add-on the factory already has moves it to the version read now:
+
+```bash
+nemia factory upgrade myapp --add-on security-review --dry-run
+```
+
+Until you do, the factory keeps the version it has, even when Nemia ships a newer one. Its `Applied` condition says which add-on
+moved and the command that moves it. A template upgrade and an add-on move can go in one command: `--to <version>` with
+`--add-on <name>`.
+
+## Detach it
+
+```bash
+nemia factory upgrade myapp --detach security-review --dry-run
+nemia factory upgrade myapp --detach security-review --plan sha256:…
+```
+
+The template and the add-ons left are assembled again and merged with your tree. A file of the add-on that you changed is a
+conflict for you to choose. A block another add-on still lists stays. A factory that was made from no template stays on `blank`, the
+empty template, once its last add-on is off.
+
+## On a factory made from no template
+
+A factory made by hand takes an add-on the same way, with `--add-on` alone. It is put on `blank` with the add-on in it, and the
+preview's first line says its own workflows, hires, rules, and instruction stay. Two things are refused: an add-on that inserts into
+or extends a template, since this factory has none, and an add-on that brings a workflow under a name the factory already attached.
+
+## With the API
+
+Each command is one request, `POST /api/factories/<factory>/upgrade`. Its body names `addOns` to attach or move (each as
+`{ "name": "security-review" }`, or a folder or archive) and `detach` by name. With `?dryRun=All` it answers the preview and writes
+nothing; without it, the body carries the `plan` digest the preview gave.
+
+## Write your own
+
+An add-on of your own is a folder whose name is the add-on's name, holding a nemia.yaml of kind `AddOn`. This one adds a line to
+the instructions of sdlc's build implement step:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: AddOn
+metadata:
+  name: changelog
+  description: Asks build's implement step to add a line to CHANGELOG.md for each change.
+spec:
+  version: 0.1.0
+  needs: { template: { name: sdlc, version: '>=17 <18' } }
+  extend:
+    build/implement:
+      instructions: Add one line under the top heading of CHANGELOG.md that says what this change does for a person who uses it.
+```
+
+Check it by itself, then with the template it goes into, and attach it by its folder:
+
+```bash
+nemia template lint ./changelog
+nemia template lint ./changelog --template sdlc
+nemia factory upgrade myapp --add-on ./changelog --dry-run
+```
+
+- **A longer section** goes in a file of the add-on, named as `instructions: { path: implement.md }`.
+- **A step of its own** goes in `steps/<step>.md`, placed by an `insert` entry and filled by a hire, as security-review does in
+  `packages/templates/add-ons/security-review/`.
+- **A new version** is a new `spec.version`. The factory keeps the files it was given until you move it, even if you edit the folder.
+- **On a remote store**, the command packs the folder and sends it, so the daemon's machine needn't have it.
+
+## Sources
+
+This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a package that extends a template_),
+`packages/objects/src/commands-factories-templated.ts`, `packages/objects/src/add-on-api.ts`, `packages/objects/src/factory-api.ts`,
+`apps/cli/src/commands/factories/plan.ts`, `apps/cli/src/commands/factories/templated.ts`,
+`packages/agent-orchestrator/src/template/template.verb.ts`, and `packages/templates/add-ons/`.

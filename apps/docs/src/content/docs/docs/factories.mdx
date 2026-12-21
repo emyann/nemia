@@ -24,7 +24,9 @@ nemia start "add a flag" --workflows build --factory pipao
 ```
 
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
-[sdlc](/docs/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name.
+[sdlc](/docs/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name. A factory, made from a template or
+not, can take add-ons that insert steps into its workflows or add to the steps they have
+([Templates and add-ons](/docs/packages/)).
 
 ## Its volumes
 
@@ -320,6 +322,8 @@ source's runs and callers.
   stores have it, and both may run its schedules.
 
 Both daemons must run the same release as your client: upgrade an older one first.
+
+A factory with add-ons is refused: detach them, move it, and attach them again on the target ([attach an add-on](/docs/attach-an-add-on/#detach-it)).
 
 ## Open its home yourself
 

@@ -500,7 +500,7 @@ Its arguments:
 ## approve
 
 ```text
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
     under ## Approved. To send it back instead, with what to change:
@@ -523,6 +523,9 @@ Its arguments:
     Your approval makes the budgets the step proposed the caps of the
     steps after the gate, and auto never approves unasked a cap above
     a step's own budget
+    --accept <node>/<name>: say yes to one change that widens access, listed
+    at the gate (nemia decide lists them): a bare approve is refused while
+    one waits, and only a person accepts it; once for each.
     --decline <node>/<name>: say no to one change listed at the gate (nemia
     decide lists them), by the node that applies it and its name; once for
     each. Every change not declined stands as a yes; declining all of them
@@ -547,7 +550,8 @@ Its arguments:
 - message (--message at a shell): The words given with the approval, which the steps after it are told.
 - answers: One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - budgets: The caps the approval sets on the steps after it, each a step and its dollars.
-- declined: The changes the person declines at the gate, each by its applying node and its name in that list; every change not named stands as a yes, and each one named is listed behind the gate.
+- declined: The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
+- accepted: The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
 
 ## route
 

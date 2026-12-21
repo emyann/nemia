@@ -7,7 +7,7 @@
  *
  * Pure.
  */
-import { APPLY_AT, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_TITLE_MOST, proposalTitleRefusal } from 'objects';
+import { APPLY_AT_WORDS, CHANGE_VERB_WORDS, PROPOSABLE_KIND_WORDS, titleRefusal } from './proposal-words.ts';
 import type { ApplyAt, ChangeAction, ProposedObject } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
@@ -97,18 +97,18 @@ const PROPOSAL_ITEM_SCHEMA = {
     name: { type: 'string', description: 'A lowercase word (letters, digits, dashes) naming the item among the others, once each.' },
     title: { type: 'string', description: 'One line that says what the proposal changes.' },
     body: { type: ['string', 'null'], description: 'What it is and why, as Markdown; null where the title says it.' },
-    applyAt: { type: 'string', enum: [...APPLY_AT], description: 'When it applies: at approval, or at the end of the run.' },
+    applyAt: { type: 'string', enum: [...APPLY_AT_WORDS], description: 'When it applies: at approval, or at the end of the run.' },
     objects: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
-          kind: { type: 'string', enum: [...PROPOSABLE_KINDS], description: 'The kind of the object.' },
+          kind: { type: 'string', enum: [...PROPOSABLE_KIND_WORDS], description: 'The kind of the object.' },
           name: { type: 'string', description: "The object's name." },
           resourceVersion: { type: ['string', 'null'], description: 'The resourceVersion you read it at; null to create one.' },
           verb: {
             type: ['string', 'null'],
-            enum: [...CHANGE_VERBS, null],
+            enum: [...CHANGE_VERB_WORDS, null],
             description: 'create, update or delete; null reads create without a resourceVersion and update with one.',
           },
           spec: { type: ['string', 'null'], description: "The object's spec as JSON text, as nemia explain says it; null to delete." },
@@ -186,12 +186,12 @@ const PROPOSAL_OBJECT_KEYS = ['kind', 'name', 'resourceVersion', 'spec', 'verb']
 /** Why the fields of an object of a definition item are not the types it has, or null. */
 function objectFieldsRefusal(o: Record<string, unknown>, at: string) {
   const { kind, name, resourceVersion, spec, verb } = o;
-  if (typeof kind !== 'string' || !(PROPOSABLE_KINDS as readonly string[]).includes(kind))
-    return `${at}'s \`kind\` is none of ${PROPOSABLE_KINDS.join(', ')}`;
+  if (typeof kind !== 'string' || !(PROPOSABLE_KIND_WORDS as readonly string[]).includes(kind))
+    return `${at}'s \`kind\` is none of ${PROPOSABLE_KIND_WORDS.join(', ')}`;
   if (typeof name !== 'string' || !name.trim()) return `${at}'s \`name\` is not text`;
   if (resourceVersion !== null && typeof resourceVersion !== 'string') return `${at}'s \`resourceVersion\` is neither text nor null`;
-  if (verb !== null && !(CHANGE_VERBS as readonly unknown[]).includes(verb))
-    return `${at}'s \`verb\` is none of ${CHANGE_VERBS.join(', ')}, nor null`;
+  if (verb !== null && !(CHANGE_VERB_WORDS as readonly unknown[]).includes(verb))
+    return `${at}'s \`verb\` is none of ${CHANGE_VERB_WORDS.join(', ')}, nor null`;
   if (spec !== null && typeof spec !== 'string') return `${at}'s \`spec\` is neither JSON text nor null`;
   return null;
 }
@@ -324,7 +324,7 @@ export function changesOf(value: unknown, former?: ChangeAction) {
  * objects. */
 function proposalRefusal(item: ProposalItem, at: string) {
   if (!NAME.test(item.name)) return `${at}'s \`name\` is not a lowercase word (letters, digits, dashes) to file a proposal under`;
-  const title = proposalTitleRefusal(item.title, PROPOSAL_TITLE_MOST);
+  const title = titleRefusal(item.title);
   if (title !== undefined) return `${at}'s \`title\`: ${title}`;
   if (item.objects.length === 0) return `${at}'s \`objects\` is empty: a proposal changes one object at least`;
   return null;

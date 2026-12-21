@@ -100,12 +100,22 @@ export type ChangesChosen = Implementation<typeof changesChosenSpec>;
 
 const answersRefusedSpec = spec<(items: readonly ListedItem[], answers: GateAnswers, byPerson: boolean) => AnswerRefusal | null>({
   ensures: {
-    takenExactlyWhenEveryRuleHolds: {
+    aTakenApprovalKeepsEveryRule: {
       description:
-        'An approval is taken exactly when every answer names a listed item, none is both accepted and declined, every widening item is answered, and only a person accepts one',
+        'An approval is taken only where every answer names a listed item, none is both accepted and declined, every widening item is answered, and only a person accepts one',
       condition: ({ input: [items, answers, byPerson], output }) =>
-        (output === null) ===
+        output !== null ||
         (allListed(items, answers) && noneTwice(answers) && wideningAnswered(items, answers) && wideningByPerson(items, answers, byPerson)),
+    },
+    anApprovalKeepingEveryRuleIsTaken: {
+      description:
+        'An approval is refused only where an answer names no listed item, one is both accepted and declined, a widening item is unanswered, or an agent accepts one',
+      condition: ({ input: [items, answers, byPerson], output }) =>
+        output === null ||
+        (output.reason === 'Unlisted' && !allListed(items, answers)) ||
+        (output.reason === 'Twice' && !noneTwice(answers)) ||
+        (output.reason === 'Unanswered' && !wideningAnswered(items, answers)) ||
+        (output.reason === 'NotPerson' && !wideningByPerson(items, answers, byPerson)),
     },
     anUnlistedRefusalNamesAnUnlistedAnswer: {
       description: 'A refusal for an unlisted answer names one of the approval’s answers, and that one names no item behind the gate',

@@ -79,14 +79,23 @@ const pinned = Effect.fn('pinned')(function* (given: string, verb: string, notDo
   } satisfies FactoryAddOn;
 });
 
+/** The kind of block an add-on stands for where it is a block taken alone from a catalog (`agent/writer@<catalog>`); none for an add-on. */
+const blockOf = (one: FactoryAddOn) => catalogNamed(one.source)?.block;
+
+/** How a refusal says what `one` is: a block taken alone, of its kind, or an add-on. */
+const formOf = (one: FactoryAddOn) => {
+  const block = blockOf(one);
+  return block === undefined ? 'an add-on' : `the ${block} block`;
+};
+
 /** What an upgrade asks of a factory's add-ons: the sources to attach or move, the names to detach, and the words of its refusals. */
 type AddOnsAsked = { factory: string; attach: readonly string[]; detach: readonly string[]; verb: string; notDone: string };
 
 /**
  * The add-ons of a factory holding `held` once `asked` is done: each attached pinned as it is now, in the place of the one of its name or
- * last, each detached gone. Refused: one that does not pass (`Invalid`), one whose files changed under the version the factory has
- * (`Conflict`), but one taken from a catalog, which its commit pins, and a detach of one the factory does not have (`NotFound`, naming
- * those it has).
+ * last, each detached gone. Refused: one that does not pass (`Invalid`); one whose files changed under the version the factory has
+ * (`Conflict`), but one taken from a catalog, which its commit pins; a block taken alone and an add-on under one name (`Conflict`, since
+ * the one would replace the other unasked); and a detach of one the factory does not have (`NotFound`, naming those it has).
  * @param held The add-ons the factory has, in order.
  * @param asked What is asked of them, with the factory's name and the words its refusals carry.
  */
@@ -111,6 +120,14 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
         new Conflict({
           message: `${verb}: ${factory} has the add-on ${one.name} at ${one.version}, and ${one.source} holds other files under that version: give the add-on a new version. ${notDone}`,
           details: { kind: 'Factory', name: factory },
+        }),
+      );
+    const taken = wanted.get(one.name);
+    if (taken !== undefined && blockOf(taken) !== blockOf(one))
+      return yield* Effect.fail(
+        new Conflict({
+          message: `${verb}: ${one.name} is ${formOf(taken)} ${factory} already has (${taken.source}), and ${one.source} is ${formOf(one)} attached under the same name, which would replace it: detach ${one.name} first if that is meant. ${notDone}`,
+          details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }] },
         }),
       );
     wanted.set(one.name, one);

@@ -8,7 +8,7 @@ import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { broughtOf, fitOf, havingAddOn, placesOf, type Place } from '@/lib/packages';
 import { readStored, store } from '@/lib/stored';
-import { BroughtLine, OriginTag, PackageProblems } from './PackageParts';
+import { BroughtLine, CatalogLine, OfficialTag, PackageProblems } from './PackageParts';
 
 /** How the page lays the add-ons out. */
 type Layout = 'grid' | 'list';
@@ -65,7 +65,7 @@ function NameLine({ addOn }: { addOn: AddOn }) {
           {addOn.spec.version}
         </Body>
       )}
-      <OriginTag />
+      <OfficialTag />
     </div>
   );
 }
@@ -173,6 +173,7 @@ export function AddOnsPage() {
   return (
     <article className="flex flex-col gap-6" data-add-ons-page data-layout={layout}>
       <div className="flex flex-wrap items-center gap-4">
+        <CatalogLine />
         <span className="grow" />
         <LayoutChoice
           layout={layout}

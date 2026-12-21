@@ -7,6 +7,8 @@
  * - `settleDue`: the tries whose figures the pass writes, off the views it read: a try whose session (or answered turn) ended while its
  *   row does not say so, a try one of whose checks settled while its check's row has no verdict, and a try whose gate the pass times now.
  *   Level-triggered: a try settled while no daemon ran, or before the rows existed, is due on the first pass that reads it.
+ * - `runFactsDue`: whether the pass writes the run's `run_facts` row: once the run is over, on the first pass that reads it, and again
+ *   with each later write of its tries; never again for a run whose row is held and whose tries are quiet, so a finished run is read once.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -97,3 +99,34 @@ const settleDueSpec = spec<(tries: readonly TrySettle[]) => readonly string[]>({
 
 /** `settleDue`'s type, which `src/stats/try-rows.ts` takes: asked by the pass of each run it advances. */
 export type SettleDue = Implementation<typeof settleDueSpec>;
+
+/**
+ * One run as the pass reads it for its `run_facts` row: whether its status says it is over, whether the table holds its row, and how
+ * many of its tries the pass writes now (`settleDue`'s answer).
+ */
+export type RunFactsRead = { readonly over: boolean; readonly held: boolean; readonly triesDue: number };
+
+const runFactsDueSpec = spec<(run: RunFactsRead) => boolean>({
+  requires: ({ input: [run] }) => Number.isInteger(run.triesDue) && run.triesDue >= 0,
+  ensures: {
+    overUnheldIsDue: {
+      description: 'A run that is over and has no row has its row written, whether or not every task of it settled',
+      condition: ({ input: [run], output }) => !run.over || run.held || output,
+    },
+    overTriesWrittenIsDue: {
+      description: 'A run that is over has its row written again with each write of its tries, so a try that ends late reaches it',
+      condition: ({ input: [run], output }) => !run.over || run.triesDue === 0 || output,
+    },
+    notOverIsNotDue: {
+      description: 'A run that is not over has no row written',
+      condition: ({ input: [run], output }) => run.over || !output,
+    },
+    heldQuietIsNotDue: {
+      description: 'A run whose row is held and none of whose tries is written now is not read again',
+      condition: ({ input: [run], output }) => !run.held || run.triesDue > 0 || !output,
+    },
+  },
+});
+
+/** `runFactsDue`'s type, which `src/stats/try-rows.ts` takes: asked by the pass of each run it advances, after `settleDue`. */
+export type RunFactsDue = Implementation<typeof runFactsDueSpec>;

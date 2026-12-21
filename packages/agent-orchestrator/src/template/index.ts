@@ -8,3 +8,4 @@ export { listItemsOf, withSharedLines } from './shared-lines.ts';
 export { draftOf, type Draft, type Source } from './draft.ts';
 export { declaredSettings } from './declared.ts';
 export { startingHolds, type StartingOrigin } from './starting.ts';
+export { upgradeDeclaredIn } from './upgrade-add-ons.ts';

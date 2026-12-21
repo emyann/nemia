@@ -119,6 +119,12 @@ const AddOnMove = Schema.Struct({
         'The trust label the person gave the catalog it is taken from: official, trusted or unreviewed; absent for one of Nemia or a folder.',
     }),
   ),
+  when: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The settings the factory held that the template version's declaration picked it by, as key=value words; empty where the entry has no condition; absent where it was asked for.",
+    }),
+  ),
 });
 
 /** Whether the factory was made from no template and takes its first add-ons: present, and true, only then. */
@@ -770,6 +776,11 @@ export const FactoryUpgradePlan = Schema.Struct({
     line: Schema.String.annotate({ description: "The line that files the upgrade, with the plan's digest." }),
     digest: Schema.String.annotate({ description: "The plan's digest." }),
     dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
+    removed: Schema.optionalKey(
+      Schema.Array(Schema.String).annotate({
+        description: 'The settings the template version declares removed, which the upgrade drops.',
+      }),
+    ),
   }).annotate({ description: 'The line that files this upgrade, the plan it holds to and the settings it drops.' }),
   switched: Schema.optionalKey(
     Schema.Struct({
@@ -912,6 +923,11 @@ export const FactoryUpgraded = Schema.Struct({
   to: Schema.String.annotate({ description: 'The version wanted.' }),
   file: Schema.String.annotate({ description: "Its record's key." }),
   dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
+  removed: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'The settings the template version declares removed, which the upgrade drops.',
+    }),
+  ),
   conflicts: describedNumber('How many conflicts wait for a choice.'),
   addOns: AddOnMoves,
   first: FirstAddOns,

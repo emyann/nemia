@@ -23,6 +23,7 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { startingProblems } from '../starting.verb.ts';
+import { upgradeProblems } from '../upgrade-add-ons.verb.ts';
 import { checkedTree, packageSkillNames, problemLine } from '../template.store.ts';
 import { declaredSettings } from '../declared.ts';
 import { isMap } from '../index.ts';
@@ -147,7 +148,7 @@ function mcpServersOf(folder: { documents: ReadonlyMap<string, unknown> }) {
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */
-const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'parameters', 'hires', 'revisions', 'addOns'] as const;
+const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'parameters', 'hires', 'revisions', 'addOns', 'upgrade'] as const;
 
 /** The spec of a template whose manifest gives none: no parameters, no hires. */
 const NO_SPEC: TemplateSpec = { parameters: {}, hires: {} };
@@ -206,7 +207,12 @@ export const templateAt = Effect.fn('templateAt')(function* (name: string, place
   const bytesOf = new Map(checked.files.map((file) => [file.path, Buffer.from(file.bytes).toString('utf8')]));
   const declared = declaredSettings(checked.folder, (file) => bytesOf.get(file) ?? '');
   const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place, declared);
-  const every = [...checked.problems.map(problemLine), ...problems, ...(yield* startingProblems(read.success))];
+  const every = [
+    ...checked.problems.map(problemLine),
+    ...problems,
+    ...(yield* startingProblems(read.success)),
+    ...(yield* upgradeProblems(read.success)),
+  ];
   const status: TemplateStatus = {
     source: place,
     ...(checked.digest === undefined ? {} : { digest: checked.digest }),

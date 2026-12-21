@@ -42,11 +42,12 @@ function sideLines(name: string, text: string | null) {
  * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
  */
 export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
-  (moves ?? []).map(({ name, from, to, trust, as }) => {
+  (moves ?? []).map(({ name, from, to, trust, as, when }) => {
     const named = as === undefined ? name : `${name} as ${as}`;
     const line =
       from === undefined ? `attaches: ${named} ${to}` : to === undefined ? `detaches: ${named} ${from}` : `moves: ${named} ${from} → ${to}`;
-    return trust === undefined ? line : `${line} (${trust})`;
+    const picked = when === undefined ? line : when === '' ? `${line} (declared)` : `${line} (declared: ${when})`;
+    return trust === undefined ? picked : `${picked} (${trust})`;
   });
 
 /**
@@ -187,6 +188,7 @@ export function planLines(plan: FactoryUpgradePlan) {
       ...sideLines('ours', conflict.ours),
       ...sideLines('theirs', conflict.theirs),
     );
+  if (next.removed !== undefined) lines.push(`removed: ${next.removed.join(', ')}`);
   if (next.dropped.length) lines.push(`dropped: ${next.dropped.join(', ')}`);
   lines.push(`plan: ${next.digest}`);
   if (!merge.conflicts.length) return [...lines, `${next.line} files it; the daemon merges it on its next pass.`];

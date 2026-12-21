@@ -44,6 +44,10 @@
               "why": "the starts a factory accepted of those a workflow suggests, written into its wiring"
             },
             {
+              "path": "packages/agent-orchestrator/src/factory/upgrade/words-given.ts",
+              "why": "the `--accept` and `--decline` words of an upgrade, which its line says again"
+            },
+            {
               "path": "packages/agent-orchestrator/src/factory/applied/applied.verb.ts",
               "why": "the starts a factory accepted, which its render writes into the wiring"
             },

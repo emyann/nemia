@@ -247,3 +247,23 @@ test('the preview of an add names the add-ons the factory would start with, so t
   assert.ok(addPlanLines(plan([pinned])).some((line) => line.includes('proof 1.0.0')));
   assert.ok(!addPlanLines(plan([])).some((line) => line.includes('with the add-ons')));
 });
+
+test('an upgrade that attaches a declared add-on says the settings that picked it, and each setting the version removes apart from those dropped', async () => {
+  const { planLines } = await import('../src/commands/factories/plan.ts');
+  const lines = planLines({
+    kind: 'upgrade',
+    name: 'team',
+    from: '0.9.0',
+    to: '1.0.0',
+    merge: { base: 'common', merged: [], conflicts: [] },
+    next: { line: 'nemia factory upgrade team --to 1.0.0', digest: 'd', dropped: ['old'], removed: ['remote'] },
+    addOns: [
+      { name: 'proof', to: '1.0.0', when: 'remote=true' },
+      { name: 'rival', to: '1.0.0', when: '' },
+    ],
+  });
+  assert.ok(lines.includes('attaches: rival 1.0.0 (declared)'), lines.join('\n'));
+  assert.ok(lines.includes('attaches: proof 1.0.0 (declared: remote=true)'), lines.join('\n'));
+  assert.ok(lines.includes('removed: remote'), lines.join('\n'));
+  assert.ok(lines.includes('dropped: old'), lines.join('\n'));
+});

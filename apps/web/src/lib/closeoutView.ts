@@ -7,6 +7,7 @@
  */
 import { defineCatalog, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
 import { schema } from '@json-render/react/schema';
+import { ACCESS_CHANGES, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_PHASES } from 'objects';
 import { z } from 'zod';
 
 /** A view, as its author writes it: json-render's flat map of elements under a root. */
@@ -75,6 +76,18 @@ const VIEW_PARTS = {
       rows: z.array(z.object({ name: z.string(), now: z.number(), before: z.number().nullable(), figure: z.string() })),
     }),
     description: 'A bar for each thing compared.',
+  },
+  ObjectChip: {
+    props: z.object({
+      kind: z.enum(PROPOSABLE_KINDS),
+      name: z.string(),
+      phase: z.enum(PROPOSAL_PHASES).nullable(),
+      verb: z.enum(CHANGE_VERBS).nullable(),
+      access: z.enum(ACCESS_CHANGES).nullable(),
+      added: z.number().nullable(),
+      removed: z.number().nullable(),
+    }),
+    description: 'One object a change touches.',
   },
   Tag: { props: z.object({ word: z.string() }), description: 'A word as a tag.' },
   CopyId: { props: z.object({ id: z.string(), of: z.enum(ID_KINDS).nullable() }), description: 'An id a person copies.' },

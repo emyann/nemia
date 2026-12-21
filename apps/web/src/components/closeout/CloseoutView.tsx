@@ -29,6 +29,7 @@ import {
   Frame,
   List,
   Notice,
+  ObjectChip,
   Prose,
   Rows,
   SplitBar,
@@ -133,6 +134,16 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   DiffCount: ({ props }) => <DiffCount added={props.added} removed={props.removed} />,
   SplitBar: ({ props }) => <SplitBar label={props.label} parts={props.parts} />,
   CompareBars: ({ props }) => <CompareBars label={props.label} rows={props.rows} />,
+  ObjectChip: ({ props }) => (
+    <ObjectChip
+      kind={props.kind}
+      name={props.name}
+      phase={props.phase ?? 'waiting'}
+      verb={props.verb ?? 'update'}
+      access={props.access ?? 'same'}
+      counts={props.added === null || props.removed === null ? undefined : { added: props.added, removed: props.removed }}
+    />
+  ),
   Tag: ({ props }) => (
     <CutTag edge>
       <Tag color="neutral" variant="outlined" className="font-mono">

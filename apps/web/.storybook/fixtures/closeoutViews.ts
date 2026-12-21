@@ -187,6 +187,62 @@ export const CHANGE_VIEW: CloseoutViewSpec = {
   },
 };
 
+/** An object a step proposes to change: its kind and name, what the change does to it and to access, and the lines it moves. */
+const proposed = (kind: string, name: string, verb: string, access: string, added: number | null, removed: number | null) => ({
+  kind,
+  name,
+  verb,
+  access,
+  added,
+  removed,
+});
+
+/** A reviewing step's closeout: what it found, and the definitions it proposes to change, which its gate lists. */
+const PROPOSES = {
+  output: {
+    did: 'Read the factory\'s instructions and found two rules that contradict each other, and one skill no step is given.',
+    objects: [
+      proposed('Agent', 'grace', 'update', 'same', 12, 3),
+      proposed('Workflow', 'build', 'update', 'widens', 4, 0),
+      proposed('Skill', 'running-tests-before-a-push', 'create', 'same', null, null),
+      proposed('Role', 'reviewer', 'delete', 'narrows', null, null),
+    ],
+  },
+  schema: { did: { type: 'string' }, objects: { type: 'array', items: { type: 'object' } } },
+  shapes: {},
+  questions: [],
+  thing: 'corrections',
+};
+
+/** A chip for each object of the list at `path`, side by side. */
+const chips = (path: string) => ({
+  chips: { type: 'Row', props: {}, repeat: { statePath: path, key: 'name' }, children: ['chip'] },
+  chip: {
+    type: 'ObjectChip',
+    props: {
+      kind: { $item: 'kind' },
+      name: { $item: 'name' },
+      phase: 'waiting',
+      verb: { $item: 'verb' },
+      access: { $item: 'access' },
+      added: { $item: 'added' },
+      removed: { $item: 'removed' },
+    },
+    children: [],
+  },
+});
+
+/** The view the reviewing step's author wrote: what it found, then a chip for each definition it proposes to change. */
+export const PROPOSES_VIEW: CloseoutViewSpec = {
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: { gap: 'large' }, children: ['did', 'section:objects'] },
+    did: { type: 'Prose', props: { text: { $state: '/output/did' } }, children: [] },
+    'section:objects': { type: 'Section', props: { title: 'Proposes' }, children: ['chips'] },
+    ...chips('/output/objects'),
+  },
+};
+
 /** One part of the catalog under its own name, for the story that shows them all. */
 const shown = (name: string, type: string, props: Record<string, unknown>, children: Record<string, object> = {}) => ({
   [`part:${name}`]: { type: 'Section', props: { title: name }, children: [`show:${name}`] },
@@ -218,6 +274,15 @@ const PARTS_SHOWN = {
       { name: 'implement', now: 52, before: 44, figure: '$52' },
       { name: 'review', now: 14, before: 15, figure: '$14' },
     ],
+  }),
+  ...shown('ObjectChip', 'ObjectChip', {
+    kind: 'Agent',
+    name: 'grace',
+    phase: 'waiting',
+    verb: 'update',
+    access: 'widens',
+    added: 12,
+    removed: 3,
   }),
   ...shown('Tag', 'Tag', { word: { $state: '/output/handsOver' } }),
   ...shown('CopyId', 'CopyId', { id: '2a8463a30c1f9d4e7b05a6c3d8e2f1a9b4c7d6e5', of: 'commit' }),
@@ -257,6 +322,9 @@ export const STRAY_VIEW: CloseoutViewSpec = {
 
 /** The design step's run, with the closeout above. */
 export const specRun = () => closeoutRun(SPEC);
+
+/** The reviewing step's run, with the closeout above. */
+export const proposesRun = () => closeoutRun(PROPOSES);
 
 /** The implement step's run, with the closeout above. */
 export const changeRun = () => closeoutRun(CHANGE);

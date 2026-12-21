@@ -1,7 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CloseoutViewSpec } from '@/lib/closeoutView';
-import { CATALOG_VIEW, CHANGE_VIEW, SPEC_VIEW, STRAY_VIEW, changeRun, specRun } from '../../../.storybook/fixtures/closeoutViews';
+import {
+  CATALOG_VIEW,
+  CHANGE_VIEW,
+  PROPOSES_VIEW,
+  SPEC_VIEW,
+  STRAY_VIEW,
+  changeRun,
+  proposesRun,
+  specRun,
+} from '../../../.storybook/fixtures/closeoutViews';
 import { Unread } from '../../../.storybook/unread';
 import { CloseoutView } from './CloseoutView';
 
@@ -52,6 +61,15 @@ export const Change: Story = {
     await expect(links[0]).toHaveAttribute('href', 'https://example.test/pr/1658');
     await expect(canvasElement.querySelector('[data-diff-count]')?.textContent).toBe('+412 −96');
     await expect(canvasElement.querySelector('[data-band="view"]')).toBeVisible();
+  },
+};
+
+/** A reviewing step's closeout by its view: what it found, and a chip for each definition it proposes to change, repeated over the list. */
+export const Proposes: Story = {
+  args: { run: proposesRun(), view: PROPOSES_VIEW },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-object-chip]').length).toBe(4);
+    await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
   },
 };
 

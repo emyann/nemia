@@ -7,6 +7,7 @@ import { NodeLink, Section, ViewHead } from './parts';
 import { conditionAmiss } from '@/lib/factories';
 import type { Factory } from '@/lib/api/factories';
 import { templatesQuery } from '@/lib/api/templates';
+import { UpgradePreview } from './UpgradePreview';
 
 /** A count of what the template brings, over its name. */
 function Count({ name, n }: { name: string; n: number }) {
@@ -58,11 +59,11 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
         {factory.upgrade.conflicts.length === 1 ? 'conflict' : 'conflicts'}.
       </Body>
     );
-  const name = t.source.startsWith('builtin:') ? t.source.slice('builtin:'.length) : null;
-  const now = name === null ? undefined : builtin?.find((s) => s.metadata.name === name);
+  const name = t.source.replace(/^builtin:/, '');
+  const now = builtin?.find((s) => s.metadata.name === name);
   const newest = now?.spec.version;
   const applied = template?.spec.version ?? t.applied ?? t.version;
-  if (name === null || newest === undefined) return null;
+  if (newest === undefined) return null;
   if (newest === applied)
     return (
       <Body size="medium" component="p" data-upgrade="newest">
@@ -71,9 +72,10 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
     );
   return (
     <div className="flex flex-col gap-2" data-upgrade="available">
-      <Body size="medium" component="p">
-        Built in: {name} {newest}. Applied: {applied}.
-      </Body>
+      <Title size="small" component="h3">
+        {name} <span className="font-mono">{applied}</span> → <span className="font-mono">{newest}</span>
+      </Title>
+      <UpgradePreview factory={factory.name} ask={{ to: newest }} />
     </div>
   );
 }

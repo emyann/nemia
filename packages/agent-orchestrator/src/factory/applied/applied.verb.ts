@@ -583,7 +583,7 @@ function upgradePass(
  * @param ours The files of the tree now.
  * @param now The template rendered at the version wanted, whose hires and settings fill the steps.
  */
-function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
+export function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
   const loads = (files: readonly Entry[]) =>
     loadRefusals(
       files.map((file) => ({ path: file.path, bytes: file.bytes, mode: file.mode ?? 0o644 })),

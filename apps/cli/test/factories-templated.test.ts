@@ -170,3 +170,19 @@ describe("under a remote context, a template folder is packed here and kept by t
     assert.equal(fs.existsSync(laptop.WF_ROOT ?? ''), false, "nothing read or made on this machine's store");
   });
 });
+
+test('an upgrade whose merge would leave a workflow that does not load says so in its preview, each refusal under the heading', async () => {
+  const { planLines } = await import('../src/commands/factories/plan.ts');
+  const lines = planLines({
+    kind: 'upgrade',
+    name: 'team',
+    from: '0.1.0',
+    to: '0.2.0',
+    merge: { base: 'common', merged: [], conflicts: [] },
+    next: { line: 'nemia factory upgrade team --to 0.2.0', digest: 'd', dropped: [] },
+    breaks: ['workflows/dev: notes waits on review, which no step is'],
+  });
+  const at = lines.findIndex((line) => line.startsWith('breaks: '));
+  assert.ok(at >= 0, 'the heading says the upgrade would be held');
+  assert.equal(lines[at + 1], '  workflows/dev: notes waits on review, which no step is', 'the refusal under it');
+});

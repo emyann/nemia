@@ -54,6 +54,19 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
  */
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
 
+/**
+ * Why a workflow would not load once the upgrade is written, under a heading that says the upgrade would be held, for the person to fix
+ * before filing it.
+ * @param breaks Each workflow's refusal, as the api answers it; undefined where every workflow loads.
+ */
+const breaksLines = (breaks: FactoryUpgradePlan['breaks']) =>
+  breaks === undefined
+    ? []
+    : [
+        'breaks: once merged, a workflow would not load, so the upgrade is held and the tree left as it is',
+        ...breaks.map((line) => `  ${line}`),
+      ];
+
 /** The heading of each part of what an upgrade installs, in the order a person reads them. */
 const INSTALLS = {
   runs: 'runs on the machine',
@@ -143,6 +156,7 @@ export function planLines(plan: FactoryUpgradePlan) {
   const lines = [
     ...headLines(plan),
     ...addOnLines(plan.addOns),
+    ...breaksLines(plan.breaks),
     ...installsLines(plan.installs),
     ...reliesLines(plan.name, plan.relies),
     ...suggestLines(plan.suggests),

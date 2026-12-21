@@ -138,7 +138,7 @@ const withTemplate = <A, E, R>(
 
 /** An upgrade's preview as the Api answers it: its merge without its files' builds, a version no status names left out. */
 const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRADE.handler>>, { kind: 'upgrade' }>) => {
-  const { name, from, to, merge, next, switched, addOns, first, suggests, relies, installs } = planned;
+  const { name, from, to, merge, next, switched, addOns, first, suggests, relies, installs, breaks } = planned;
   return {
     kind: 'upgrade',
     name,
@@ -152,6 +152,7 @@ const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRAD
     ...(suggests === undefined ? {} : { suggests }),
     ...(relies === undefined ? {} : { relies }),
     ...(installs === undefined ? {} : { installs }),
+    ...(breaks === undefined ? {} : { breaks }),
   } satisfies FactoryUpgradePlan;
 };
 

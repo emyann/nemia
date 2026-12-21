@@ -85,6 +85,15 @@ export type FactorySpec = {
     whenOrigin?: string;
     unlessOrigin?: string;
   }[];
+  /**
+   * What an upgrade onto this version from an older major does (`upgradeDeclaredIn`): `addOns`, the builtin add-ons it attaches, each
+   * by name and the values the factory held of settings (`whenSetting`) it is picked by; and `removedSettings`, the settings this
+   * major removes, said removed rather than dropped.
+   */
+  upgrade?: {
+    addOns?: readonly { name: string; whenSetting?: Readonly<Record<string, string | number | boolean>> }[];
+    removedSettings?: readonly string[];
+  };
 };
 
 /** A template's card trigger (`FactorySpec.triggers`): its selector, and its target, a workflow of the template. */
@@ -375,6 +384,12 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
         list: {
           fields: { name: 'string', settings: { fields: {}, rest: 'value' }, whenOrigin: 'string', unlessOrigin: 'string' },
           required: ['name'],
+        },
+      },
+      upgrade: {
+        fields: {
+          addOns: { list: { fields: { name: 'string', whenSetting: { fields: {}, rest: 'value' } }, required: ['name'] } },
+          removedSettings: 'strings',
         },
       },
       imports: { list: 'not-yet' },

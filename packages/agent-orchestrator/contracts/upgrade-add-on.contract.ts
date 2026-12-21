@@ -82,15 +82,12 @@ const upgradePicksSpec = spec<
     },
     notHadNorDetached: {
       description: 'An add-on the factory has already, or that the person detaches, is not attached by the declaration',
-      condition: ({ input: [, , had, detached], output }) =>
-        output.every((name) => !had.includes(name) && !detached.includes(name)),
+      condition: ({ input: [, , had, detached], output }) => output.every((name) => !had.includes(name) && !detached.includes(name)),
     },
     everyHoldingPicked: {
       description: 'Each entry that holds, of an add-on the factory has not and the person does not detach, is attached',
       condition: ({ input: [declared, held, had, detached], output }) =>
-        declared.every(
-          (one) => !holdsOn(one, held) || had.includes(one.name) || detached.includes(one.name) || output.includes(one.name),
-        ),
+        declared.every((one) => !holdsOn(one, held) || had.includes(one.name) || detached.includes(one.name) || output.includes(one.name)),
     },
     namedOnce: {
       description: 'No add-on is attached twice',
@@ -118,16 +115,12 @@ const upgradeCasesSpec = spec<(declared: readonly UpgradeAddOn[]) => readonly (r
     compatiblePairJudged: {
       description: 'Every two entries that could be picked on one factory both hold on some case judged',
       condition: ({ input: [declared], output }) =>
-        declared.every((a) =>
-          declared.every((b) => !compatible(a, b) || output.some((held) => holdsOn(a, held) && holdsOn(b, held))),
-        ),
+        declared.every((a) => declared.every((b) => !compatible(a, b) || output.some((held) => holdsOn(a, held) && holdsOn(b, held)))),
     },
     onlyNamedValues: {
       description: 'A case holds only settings an entry names, at a value it names, each key once',
       condition: ({ input: [declared], output }) =>
-        output.every(
-          (held) => keysOnce(held) && held.every((one) => declared.some((entry) => heldAt(entry.whenSetting, one))),
-        ),
+        output.every((held) => keysOnce(held) && held.every((one) => declared.some((entry) => heldAt(entry.whenSetting, one)))),
     },
   },
 });
@@ -166,14 +159,12 @@ const upgradeRefusalSpec = spec<
     unknownNamed: {
       description: 'A refusal about a setting names one the entry reads that the version neither declares nor declares removed',
       condition: ({ input: [listed, , , known], output }) =>
-        output?.reason !== 'SettingUnknown' ||
-        listed.whenSetting.some((one) => one.key === output.setting && !known.includes(one.key)),
+        output?.reason !== 'SettingUnknown' || listed.whenSetting.some((one) => one.key === output.setting && !known.includes(one.key)),
     },
     passesExactly: {
       description: 'An entry passes exactly when it is builtin, picked once per case, and reads only settings the version knows',
       condition: ({ input: [listed, earlier, shipped, known], output }) =>
-        (output === null) ===
-        (shipped && !earlier.includes(listed.name) && listed.whenSetting.every((one) => known.includes(one.key))),
+        (output === null) === (shipped && !earlier.includes(listed.name) && listed.whenSetting.every((one) => known.includes(one.key))),
     },
   },
 });

@@ -41,17 +41,17 @@ type BuiltinAddOns = {
 /** Where a problem was found: on every origin, or on the ones that hold the condition it names. */
 type Found = { problem: Problem; on: StartingOrigin[] };
 
-/** The builtin add-ons `listed` names, read through the Template door. */
-const shippedFor = Effect.fn('shippedFor')(function* (listed: ReturnType<typeof startingAddOnsIn>, lists: ModelLists | undefined) {
+/** The builtin add-ons the names `listed` give, read through the Template door. */
+export const shippedFor = Effect.fn('shippedFor')(function* (listed: readonly string[], lists: ModelLists | undefined) {
   const door = yield* TemplateDoor;
   const shippedIn = path.join(yield* BuiltinTemplates, 'add-ons');
   const names = builtinTemplatesIn(shippedIn);
   const trees = new Map<string, (TemplateTree & { source: string }) | string>();
-  for (const { entry } of listed) {
-    if (!names.includes(entry.name) || trees.has(entry.name)) continue;
-    const place = path.join(shippedIn, entry.name);
+  for (const name of listed) {
+    if (!names.includes(name) || trees.has(name)) continue;
+    const place = path.join(shippedIn, name);
     const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
-    trees.set(entry.name, Result.isSuccess(read) ? { ...read.success, source: place } : read.failure.message);
+    trees.set(name, Result.isSuccess(read) ? { ...read.success, source: place } : read.failure.message);
   }
   const declared = names.map((name) => {
     const read = trees.get(name);
@@ -99,7 +99,10 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
   const alone = checkedTree(tree, packageSkillNames(), lists);
   const listed = startingAddOnsIn(alone.folder);
   if (alone.problems.length || isAddOn(alone.folder) || listed.length === 0) return [] satisfies string[];
-  const builtin = yield* shippedFor(listed, lists);
+  const builtin = yield* shippedFor(
+    listed.map(({ entry }) => entry.name),
+    lists,
+  );
   const judged = startingOrigins(listed.map(({ entry }) => entry)).filter(
     (origin, at, all) => all.findIndex((other) => other.originHost === origin.originHost) === at,
   );

@@ -2507,7 +2507,13 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   `src/factory/applied/from-catalog.verb.ts`), pinned to the commit the catalog read: the record and the lock file name its repository, its
   folder there and the commit (`from`). The store keeps that commit's tree under `sources/` (`fetchedPackage`), fetched again by its name
   where it is gone, so a pass reads the same files with no network, the catalog read again or removed. The catalog's name is only how it
-  was typed.
+  was typed. A move names the version and the commit, since the commit pins it.
+- **A block alone**, `--block <kind>/<name>@<catalog>`, is attached as the add-on of that one block (`fetchedBlock`), named
+  `<kind>-<name>`, at version `0.0.0`: a block an add-on lists too is kept once, and stays while either has it.
+- **Into a shared workflow**, an add-on names `needs.workflow: { name, source }` in place of a template and inserts only there. The
+  assembly reads the workflows the add-ons brought beside the template's, and refuses it (`sharedRefusals`, `src/template/assemble.ts`)
+  where the workflow is missing or was brought from another repository than `source`, so a detach of the workflow it plugs into is
+  refused too; it never adds the workflow.
 - **Detached**, a file of the add-on you changed is asked about, as any conflict. A run already started finishes on its own files.
 - **A factory made from no template takes one the same way**, by `--add-on` alone (`firstAddOnsAsked`, `src/factory/upgrade/blank.verb.ts`):
   it goes onto `blank`, the empty template Nemia ships, with the add-on in it. Its attached workflows stay where they are, and its hires,

@@ -17,19 +17,24 @@ import { heldCatalog } from '../../skills/catalog.verb.ts';
 import { sameRepository } from '../../skills/catalog/index.ts';
 import { snapshotted } from '../../skills/snapshot.store.ts';
 import type { PackageFrom } from '../factory.ts';
-import { catalogNamed } from '../../template/door/templates.ts';
+import { catalogNamed, type BlockKind } from '../../template/door/templates.ts';
+import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
 /**
- * The package `given` names in a catalog, of the kind `kind`, pinned to the commit the catalog read: its repository, its folder there and
- * the commit; undefined where `given` is no `<name>@<catalog>`. Refused `NotFound` where the store holds no such catalog, or the
- * catalog lists no such package, naming those it lists.
+ * The package `given` names in a catalog, of the kind `asked`, or the block it names (`<kind>/<name>@<catalog>`), pinned to the commit
+ * the catalog read: its repository, its folder there and the commit; undefined where `given` names nothing in a catalog. Refused
+ * `NotFound` where the store holds no such catalog, or the catalog lists no such package or block, naming those it lists.
  * @param given The source as the person typed it.
- * @param kind The kind of package asked for.
+ * @param asked The kind of package asked for, where `given` names no block.
  */
-export const catalogPackage = Effect.fn('catalogPackage')(function* (given: string, kind: Extract<CatalogItemKind, 'template' | 'add-on'>) {
+export const catalogPackage = Effect.fn('catalogPackage')(function* (
+  given: string,
+  asked: Extract<CatalogItemKind, 'template' | 'add-on'>,
+) {
   const named = catalogNamed(given);
   if (named === undefined) return undefined;
   const { name, catalog } = named;
+  const kind: CatalogItemKind = named.block ?? asked;
   const record = yield* heldCatalog(catalog);
   const item = record.read.items.find((one) => one.kind === kind && one.name === name);
   if (item === undefined || item.path === null) {
@@ -49,11 +54,11 @@ const sourcesOf = (root: string, repository: string) =>
   path.join(root, 'sources', createHash('sha256').update(sameRepository(repository)).digest('hex').slice(0, 16));
 
 /**
- * The folder the package `from` is read from: its folder in the commit the store keeps for its repository, the commit fetched first,
- * by its name, where the store keeps none. Refused as the git place refuses a fetch.
+ * The commit the store keeps for the repository of `from`, fetched first, by its name, where the store keeps none. Refused as the git place
+ * refuses a fetch.
  * @param from The package's repository, its folder there and the commit it is pinned to.
  */
-export const fetchedPackage = Effect.fn('fetchedPackage')(function* (from: PackageFrom) {
+const fetchedTree = Effect.fn('fetchedTree')(function* (from: PackageFrom) {
   const tree = path.join(sourcesOf(yield* StoreRoot, from.repository), from.commit);
   if (!fs.lstatSync(tree, { throwIfNoEntry: false })?.isDirectory()) {
     const place = yield* Effect.serviceOption(PlaceService);
@@ -66,5 +71,57 @@ export const fetchedPackage = Effect.fn('fetchedPackage')(function* (from: Packa
       );
     yield* Effect.provideService(snapshotted(from.repository, from.commit, tree, { kind: 'Catalog' }), PlaceService, place.value);
   }
-  return path.join(tree, from.path);
+  return tree;
+});
+
+/**
+ * The folder the package `from` is read from: its folder in the commit the store keeps for its repository, the commit fetched first,
+ * by its name, where the store keeps none. Refused as the git place refuses a fetch, and `Invalid` where the program reaches no place.
+ * @param from The package's repository, its folder there and the commit it is pinned to.
+ */
+export const fetchedPackage = Effect.fn('fetchedPackage')(function* (from: PackageFrom) {
+  return path.join(yield* fetchedTree(from), from.path);
+});
+
+/** Where each kind of block is kept, in a repository and in a package. */
+const HOLDERS = { workflow: 'workflows', agent: 'agents', skill: 'skills' } as const satisfies Record<BlockKind, string>;
+
+/**
+ * The name a block taken alone is attached under, as an add-on is: its kind and its name, `agent-writer`.
+ * @param block The block's kind.
+ * @param name The block's name.
+ */
+export const blockAddOnName = (block: BlockKind, name: string) => `${block}-${name}`;
+
+/**
+ * The folder a block taken alone from a catalog is read from, as an add-on of that one block (`blockAddOnName`): a `nemia.yaml` that
+ * lists it and the block's files, written once beside the commit the store keeps (`fetchedPackage`), so the factory assembles it as any
+ * add-on, and a block an add-on lists too is kept once. Its version is `0.0.0`: the commit is what pins it.
+ * @param from The block's repository, its folder there and the commit it is pinned to.
+ * @param block The block's kind.
+ */
+export const fetchedBlock = Effect.fn('fetchedBlock')(function* (from: PackageFrom, block: BlockKind) {
+  const tree = yield* fetchedTree(from);
+  const files = path.join(tree, from.path);
+  const name = path.posix.basename(from.path);
+  const own = blockAddOnName(block, name);
+  const folder = path.join(`${tree}.blocks`, own);
+  if (!fs.lstatSync(path.join(folder, 'nemia.yaml'), { throwIfNoEntry: false })?.isFile()) {
+    const staging = `${folder}.write-${process.pid}`;
+    fs.rmSync(staging, { recursive: true, force: true });
+    fs.cpSync(files, path.join(staging, HOLDERS[block], name), { recursive: true });
+    const manifest = withValuesAt('', [
+      [['apiVersion'], 'nemia.dev/v1alpha1'],
+      [['kind'], 'AddOn'],
+      [['metadata', 'name'], own],
+      [['metadata', 'description'], `The ${block} ${name}, taken alone from ${from.repository}.`],
+      [['spec', 'version'], '0.0.0'],
+      [['spec', 'blocks', HOLDERS[block]], [name]],
+    ]);
+    fs.writeFileSync(path.join(staging, 'nemia.yaml'), manifest);
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(folder), { recursive: true });
+    fs.renameSync(staging, folder);
+  }
+  return folder;
 });

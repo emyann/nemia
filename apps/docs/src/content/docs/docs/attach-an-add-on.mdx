@@ -131,6 +131,23 @@ nemia factory upgrade myapp --add-on ./changelog --dry-run
   `packages/templates/add-ons/security-review/`.
 - **A new version** is a new `spec.version`. The factory keeps the files it was given until you move it, even if you edit the folder.
 - **On a remote store**, the command packs the folder and sends it, so the daemon's machine needn't have it.
+- **Into a shared workflow**, whatever the factory's template, an add-on names the workflow and the repository it is kept in instead of
+  a template, and inserts its steps there alone:
+
+  ```yaml
+  spec:
+    version: 1.0.0
+    needs:
+      workflow: { name: release-notes, source: https://github.com/alice/workflows }
+    insert:
+      - workflow: [release-notes]
+        node: translate
+        after: write
+  ```
+
+  The factory takes the workflow first (`--block workflow/release-notes@alice`), then the add-on. Nemia never adds the workflow for it:
+  it refuses the add-on where the workflow is missing, lacks the step, or came from another repository, and refuses to detach the
+  workflow while an add-on plugs into it.
 
 ## From a catalog
 
@@ -146,6 +163,16 @@ The factory pins the add-on to the commit the catalog read, and records the repo
 beside its version and digest, in its file and in nemia.lock.yaml. The daemon keeps that commit's files on its machine, so the factory
 reads the same files on every pass, with no network, even once the catalog is read again or removed. To move to what the repository
 holds now, read the catalog again (`nemia catalogs update alice`) and give the same `--add-on`.
+
+A workflow, an agent or a skill the catalog lists beside its add-ons is a block, and is taken alone with `--block`:
+
+```bash
+nemia factory upgrade myapp --block agent/writer@alice --dry-run
+```
+
+It is attached as an add-on of that one block, named by its kind and its name (`agent-writer`), and pinned the same way. A block an add-on
+lists too is kept once, and stays while either still has it: `--detach notes` leaves the writer you took alone, and
+`--detach agent-writer` leaves it while notes still lists it.
 
 ## Sources
 

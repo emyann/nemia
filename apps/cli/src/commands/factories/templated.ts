@@ -23,8 +23,11 @@ import { acceptLines, addOnLines, adoptLines, approveLine, firstLine, planLines,
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** A package a catalog lists, `<name>@<catalog>`, which the daemon's store reads from the catalog's repository. */
-const FROM_CATALOG = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9._-]*$/;
+/**
+ * A package a catalog lists, `<name>@<catalog>`, or a block, `<kind>/<name>@<catalog>`, which the daemon's store reads from the catalog's
+ * repository.
+ */
+const FROM_CATALOG = /^(?:(?:workflow|agent|skill)\/)?[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9._-]*$/;
 
 /** The archive `nemia template pack` writes of `folder` on this machine, read and removed; refused where it does not pack. */
 async function packed(folder: string, command: string, env: NodeJS.ProcessEnv) {
@@ -110,9 +113,14 @@ export async function factoryAdopt(args: Args) {
   return 0;
 }
 
-/** The add-ons `--add-on` names, each sent as a template is, and those `--detach` names; neither key where none is given. */
+/**
+ * The add-ons `--add-on` names and the blocks `--block` names, each sent as a template is, and those `--detach` names; neither key where
+ * none is given.
+ */
 async function addOnsOf(args: Args) {
-  const addOns = await Promise.all(listArg(args, 'addOns').map((given) => templateSent(given, 'factory upgrade')));
+  const addOns = await Promise.all(
+    [...listArg(args, 'addOns'), ...listArg(args, 'blocks')].map((given) => templateSent(given, 'factory upgrade')),
+  );
   const detach = listArg(args, 'detach');
   return { ...(addOns.length ? { addOns } : {}), ...(detach.length ? { detach } : {}) };
 }

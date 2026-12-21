@@ -30,7 +30,7 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryDoor, filedFactory } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
-import { nameOfSource, sourceGiven } from '../../template/door/templates.ts';
+import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
@@ -144,13 +144,16 @@ const wordsGiven = (args: Args, key: string) => {
   return Array.isArray(given) ? given.map(String) : [];
 };
 
+/** The add-ons and blocks `args` attach or move, in order: each `--add-on`, then each `--block`. */
+const attachGiven = (args: Args) => [...wordsGiven(args, 'addOns'), ...wordsGiven(args, 'blocks')];
+
 /** The `--set` words `args` give, in order. */
 const setsGiven = (args: Args) => wordsGiven(args, 'sets');
 
 /** The words of `args` an upgrade's line says again: the template where one was given, each add-on, and each `--set`. */
 const askedWords = (args: Args, source: string) => [
   ...(textOf(args, 'template') === undefined ? [] : ['--template', source]),
-  ...wordsGiven(args, 'addOns').flatMap((given) => ['--add-on', sourceGiven(given)]),
+  ...attachGiven(args).flatMap((given) => [catalogNamed(given)?.block === undefined ? '--add-on' : '--block', sourceGiven(given)]),
   ...wordsGiven(args, 'detach').flatMap((name) => ['--detach', name]),
   ...setsGiven(args).flatMap((set) => ['--set', set]),
 ];
@@ -241,7 +244,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const filed = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(filed.name));
   const { factory, from, base, status } = yield* tried(() => rendered(home, filed, last, verb, notDone));
-  const asks = { attach: wordsGiven(args, 'addOns'), detach: wordsGiven(args, 'detach') };
+  const asks = { attach: attachGiven(args), detach: wordsGiven(args, 'detach') };
   const to = textOf(args, 'to') ?? (asks.attach.length + asks.detach.length ? factory.template.version : undefined);
   if (to === undefined || !VERSION.test(to))
     return yield* Effect.fail(
@@ -438,7 +441,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
  * (`firstAddOnsAsked`); none where the upgrade is a templated factory's, or asks a template or a version, which `upgradeAsked` refuses.
  */
 const firstOf = Effect.fn('firstOf')(function* (args: Args) {
-  if (!wordsGiven(args, 'addOns').length || wordsGiven(args, 'detach').length) return undefined;
+  if (!attachGiven(args).length || wordsGiven(args, 'detach').length) return undefined;
   if (textOf(args, 'template') !== undefined || textOf(args, 'to') !== undefined) return undefined;
   const factory = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
   return factory.template === undefined ? factory : undefined;
@@ -452,7 +455,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const dry = args.dryRun === DRY_RUN_ALL;
   const verb = `nemia factory upgrade${dry ? ' --dry-run' : ''}`;
   const notDone = dry ? 'Nothing was written.' : 'Nothing was upgraded.';
-  const asked = yield* firstAddOnsAsked(factory, { attach: wordsGiven(args, 'addOns'), sets: setsGiven(args), verb, notDone });
+  const asked = yield* firstAddOnsAsked(factory, { attach: attachGiven(args), sets: setsGiven(args), verb, notDone });
   const { render, template, moves, merge } = asked;
   const { name } = factory;
   const digest = planDigest(factory, render, BLANK);

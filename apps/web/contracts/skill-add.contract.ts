@@ -113,7 +113,7 @@ export type SkillRemoveOf = Implementation<typeof skillRemoveSpec>;
 export type CatalogChoice = {
   /** The item's name: a skill's, as its SKILL.md says it. */
   readonly name: string;
-  /** A plugin of a marketplace, or a skill of a skill repository. */
+  /** A plugin of a marketplace, a skill of a skill repository, or a package or a block of a repository of packages. */
   readonly kind: CatalogItemKind;
   /** Whether your library holds it, installed from this catalog's repository. */
   readonly installed: boolean;
@@ -123,6 +123,7 @@ export type CatalogChoice = {
  * What the Add box does with one item of a catalog (`catalogSkillOfferOf`): offers to install it and add it, or why not.
  *
  * - `plugin`: a plugin, which brings several parts and is installed on its catalog's page, not added as one skill;
+ * - `package`: a template, an add-on, or a workflow or agent beside them, which a factory takes, not its skill list;
  * - `listed`: the factory's list has a row of its name already;
  * - `installed`: your library has it from this catalog already, so the box offers it under Your library;
  * - `held`: your library holds another skill of its name, so an install would be refused;
@@ -131,6 +132,7 @@ export type CatalogChoice = {
 export type CatalogSkillOffer =
   | { readonly kind: 'add' }
   | { readonly kind: 'plugin' }
+  | { readonly kind: 'package' }
   | { readonly kind: 'listed' }
   | { readonly kind: 'installed' }
   | { readonly kind: 'held' };
@@ -143,6 +145,10 @@ const catalogSkillOfferSpec = spec<(item: CatalogChoice, listed: readonly string
     pluginExactlyForAPlugin: {
       description: 'An item is said a plugin exactly where it is one: a plugin is never installed from the Add box',
       condition: ({ input: [item], output }) => (output.kind === 'plugin') === (item.kind === 'plugin'),
+    },
+    packageExactlyForNeitherSkillNorPlugin: {
+      description: 'An item is said a package exactly where it is neither a skill nor a plugin: a factory takes it, not its skill list',
+      condition: ({ input: [item], output }) => (output.kind === 'package') === (item.kind !== 'skill' && item.kind !== 'plugin'),
     },
     listedExactlyForASkillTheListHolds: {
       description: "A skill is said listed exactly where the factory's list has a row of its name",

@@ -18,12 +18,7 @@ The second shows the add-on's manifest as written (the steps it inserts, what it
 its status, the workflows, agents, skills, and programs it brings, with every problem that stops it from being read. The board shows
 the same on the add-on's page, under Library, Add-ons. The API serves both: `GET /api/addons` and `GET /api/addons/<name>`.
 
-Nemia ships two, both for sdlc 17:
-
-- **approve-candidates** inserts a step after review in build and quick. It runs your `approveCommand` setting on the files the
-  review approved, such as pictures or snapshots your checks compare against, and commits them before the landing.
-- **security-review** inserts a step before review in build and quick, with an agent of its own that reads each change for what it
-  opens to an attacker. Review then weighs each risk it found.
+The add-ons Nemia ships are listed on [Nemia's catalog](/docs/catalog/), each with what it needs.
 
 ## Preview the attach
 

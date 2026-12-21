@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { INSPECT, LEDGER, packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { forgetStored } from '@/lib/stored';
+import { DOCS_PAGES } from '@/lib/docs';
 import { AddOnsPage } from './AddOnsPage';
 
 /** The Library's Add-ons, their reads seeded: `inspect` for `mill`, and `ledger` for any factory; one story a state. */
@@ -42,7 +43,21 @@ export const Grid: Story = {
       'inspect before pack, in cast',
     );
     await expect(canvasElement.querySelector('[data-add-on="ledger"]')).toHaveTextContent('Any factory');
+    await expect(canvasElement.querySelector('[data-add-on="inspect"] [data-trust="official"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-catalog-line] a')?.getAttribute('href')).toBe(DOCS_PAGES.catalog);
   },
+};
+
+/** The same at 360 px: the cards stack, and the catalog line wraps above the layout choice. */
+export const Narrow: Story = {
+  decorators: seededWith(),
+  render: () => (
+    <Suspense>
+      <div className="@container/page" style={{ width: 360 }}>
+        <AddOnsPage />
+      </div>
+    </Suspense>
+  ),
 };
 
 /** List pressed: the same add-ons as rows, and the choice kept. */

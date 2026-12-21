@@ -227,13 +227,22 @@ const unresolved = (entry: StoredEvent) =>
   (entry.kind === 'input' && entry.text === undefined);
 
 /**
- * How many bytes of UTF-8 the resolver keeps of the texts it reads back, least-recently-used: 32 MiB, a few times the briefs of
- * the tasks open at once.
+ * What a string's characters cost in memory, as V8 holds a flat string: a byte a character when every UTF-16 code unit is at most
+ * 0xFF, else two bytes a character. The payload alone; the string's header is left out, as the cache leaves out its Map entries.
+ * Exported only for the tests that import it.
+ * @param text The text to count.
+ */
+export const heldBytes = (text: string) => (/[\u{100}-\u{10ffff}]/u.test(text) ? 2 * text.length : text.length);
+
+/**
+ * What the resolver's cache of texts read back may hold, in bytes of memory as V8 holds them (`heldBytes`), least-recently-used:
+ * 32 MiB, a few times the briefs of the tasks open at once. It is for a pass that reads the open tasks' journals to read each
+ * body from disk once rather than on every pass, while the daemon's resident memory does not grow with the store.
  */
 const BODY_CACHE_BYTES = 32 * 1024 * 1024;
 
 /**
- * A cache of values by key, bounded by the bytes it is told each holds, the least recently used going first. It is not Effect's
+ * A cache of values by key, bounded by the bytes of memory it is told each holds, the least recently used going first. It is not Effect's
  * `Cache`, which bounds by entry count: a count says no bound in bytes when one brief is 1 KB and the next 1 MB.
  * @param bound The most bytes it keeps; a value over it is not kept at all.
  */
@@ -275,7 +284,7 @@ const keptTexts = (bound: number) => {
  * Refuses, with a `BodyError` saying what to do, a body missing or whose text is not the one its reference names, a reference read
  * from a store that keeps no bodies, and a `filed` event with no brief or an `input` with no text.
  * @param bodies Where the store keeps its bodies, or undefined for a store that keeps none.
- * @param cacheBytes The most bytes of text it keeps, `BODY_CACHE_BYTES` where none is given.
+ * @param cacheBytes The most bytes of memory its texts may hold, by `heldBytes`; `BODY_CACHE_BYTES` where none is given.
  */
 export const resolver = (bodies: BodyOps | undefined, cacheBytes: number = BODY_CACHE_BYTES) => {
   const cache = keptTexts(cacheBytes);
@@ -297,7 +306,7 @@ export const resolver = (bodies: BodyOps | undefined, cacheBytes: number = BODY_
           }),
         );
       }
-      cache.keep(`body:${ref}`, got, Buffer.byteLength(got));
+      cache.keep(`body:${ref}`, got, heldBytes(got));
       return Effect.succeed(got);
     });
   };
@@ -312,7 +321,7 @@ export const resolver = (bodies: BodyOps | undefined, cacheBytes: number = BODY_
               message: `names ${where(ref)}, whose text is no JSON, where the schema of a session's final answer is: restore it from a backup of the store.`,
             }),
         ),
-        Effect.tap((decoded) => Effect.sync(() => cache.keep(`schema:${ref}`, decoded, Buffer.byteLength(json)))),
+        Effect.tap((decoded) => Effect.sync(() => cache.keep(`schema:${ref}`, decoded, heldBytes(json)))),
       ),
     );
   };
@@ -326,7 +335,7 @@ export const resolver = (bodies: BodyOps | undefined, cacheBytes: number = BODY_
       Effect.forEach(parts, (part) => (typeof part === 'string' ? Effect.succeed(part) : text(part.body))),
       (texts) => {
         const joined = texts.join('');
-        cache.keep(key, joined, Buffer.byteLength(joined));
+        cache.keep(key, joined, heldBytes(joined));
         return joined;
       },
     );

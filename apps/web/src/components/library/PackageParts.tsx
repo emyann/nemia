@@ -1,14 +1,36 @@
 import type { ReactNode } from 'react';
-import { Glyph, type GlyphName } from '@/components/look';
-import { Body, Tag, Title, Label } from '@/components/ui/ds';
+import { Glyph, TEXT_LINK, type GlyphName } from '@/components/look';
+import { ExternalLink } from 'lucide-react';
+import { Body, Title, Label } from '@/components/ui/ds';
+import { cn } from '@/components/ui/ds/utils';
+import { DOCS_PAGES } from '@/lib/docs';
+import { TrustTag } from './TrustTag';
 import { countWords, type Brought } from '@/lib/packages';
 
 /** The glyph of each kind of block a package brings. */
 const KIND_GLYPHS: Record<Brought['kind'], GlyphName> = { workflows: 'workflows', agents: 'agents', skills: 'skills', programs: 'program' };
 
-/** Where a package comes from: Nemia's own, the one source the Library lists today. */
-export function OriginTag() {
-  return <Tag data-package-origin="nemia">Nemia</Tag>;
+/** The mark of a package that comes with Nemia: the trust word `official`, drawn as a catalog's is, with its own meaning on hover. */
+export function OfficialTag() {
+  return <TrustTag trust="official" meaning="Comes with Nemia." />;
+}
+
+/** One line on a tab of Nemia's packages: they are the official ones, and the docs page that lists them. */
+export function CatalogLine() {
+  return (
+    <Body size="small" component="p" className="m-0 text-on-surface-variant" data-catalog-line>
+      Nemia's official packages, in every release.{' '}
+      <a
+        href={DOCS_PAGES.catalog}
+        target="_blank"
+        rel="noreferrer noopener"
+        className={cn(TEXT_LINK, 'inline-flex items-center gap-1 underline')}
+      >
+        The catalog
+        <ExternalLink aria-hidden className="size-3.5" />
+      </a>
+    </Body>
+  );
 }
 
 /** What a package brings, each kind with its glyph and its count, or `none` where it brings nothing. */
@@ -60,7 +82,7 @@ export function PackageHead({
               {version}
             </Body>
           )}
-          <OriginTag />
+          <OfficialTag />
         </div>
         {line !== undefined && (
           <Body size="large" component="p" className="max-w-3xl">

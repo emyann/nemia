@@ -1,0 +1,30 @@
+---
+title: Nemia's catalog
+description: The templates and add-ons Nemia ships, what each needs and the command that takes it. How to use another catalog.
+---
+
+These are the packages Nemia ships with each release: its official catalog. You add no catalog for them. New ones come with a new
+Nemia release. [Templates and add-ons](/docs/packages/) says what a package is.
+
+```catalog
+
+```
+
+## Use another catalog
+
+Nemia lists only its own packages for now. A repository you choose can be a catalog too. It is one when it holds folders with a
+nemia.yaml, each a template or an add-on, as [Catalogs](/docs/agents/#catalogs) says. Add it with a source you pick, and set its label:
+
+```bash
+nemia catalogs add OWNER/REPO
+nemia catalogs trust REPO trusted
+```
+
+The label is your word and changes nothing an install does. To attach an add-on from it, read [From a catalog](/docs/attach-an-add-on/#from-a-catalog);
+to write a package of your own, [Write your own](/docs/attach-an-add-on/#write-your-own).
+
+## Sources
+
+This page is drawn from `apps/docs/src/catalog.ts`, which reads each template's manifest (`packages/templates/sdlc/nemia.yaml`), each
+add-on's (`packages/templates/add-ons/security-review/nemia.yaml`) and the needs of its workflows
+(`packages/templates/sdlc/workflows/build/WORKFLOW.md`).

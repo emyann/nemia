@@ -631,7 +631,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
    * append is traced and logged (`appendSaid`); and where each event is handed to the store as JSON holds it (`asStored`), so
    * a store keeps, and gives back, only what JSON can hold.
    * @param ops The store the engine reads and writes through.
-   * @param options What a test shortens: `bodyCacheBytes`, the bytes of body text the resolver keeps (`BODY_CACHE_BYTES` if none).
+   * @param options What a test shortens: `bodyCacheBytes`, the bytes of memory the resolver's texts may hold (`BODY_CACHE_BYTES` if none).
    */
   static layer = (ops: StoreOps, options: { bodyCacheBytes?: number } = {}) => {
     const bodied = ops.bodies ? ops : undefined;

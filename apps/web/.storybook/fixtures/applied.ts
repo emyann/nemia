@@ -4,7 +4,8 @@
  * skill, a program, a trigger, an access file, and files of its own, one of them not text. Each is what the api serves of its kind, with
  * the keys the tab reads; the story's query client holds each under its query's key (`appliedSeeded`).
  */
-import type { AgentList, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
+import { http, HttpResponse } from 'msw';
+import type { AgentList, FactoryUpgradePlan, FactoryUpgraded, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
 import type { Factory } from '../../src/lib/api/factories';
 import { ReadRefusal } from '../../src/lib/api/read';
 import {
@@ -213,3 +214,45 @@ export const appliedSeeded = (
 };
 
 export { seeded };
+
+/** The plan the api's dry run answers for `mill` from 2.0.0 to 2.1.0: three files merged cleanly, nothing installed, nothing in the way. */
+export const upgradePlan = (over: Partial<FactoryUpgradePlan> = {}) => ({
+  kind: 'upgrade',
+  name: 'mill',
+  from: '2.0.0',
+  to: '2.1.0',
+  merge: {
+    base: 'common',
+    merged: [
+      { at: 'agents/smith.md', from: 'template' },
+      { at: 'workflows/ship/WORKFLOW.md', from: 'factory' },
+      { at: 'rules.md', from: 'both' },
+    ],
+    conflicts: [],
+  },
+  next: { line: 'nemia factory upgrade mill --to 2.1.0 --plan sha256-fixture', digest: 'sha256-fixture', dropped: [] },
+  ...over,
+}) satisfies FactoryUpgradePlan;
+
+/** The body a story's filing of the upgrade was sent with, as the handler of `upgradeHandler` last read it. */
+export const filed: { body: unknown } = { body: null };
+
+/**
+ * The api's upgrade endpoint for a story: the plan under `?dryRun=All`, the filing otherwise, whose body it keeps in `filed`.
+ * @param plan What the dry run answers.
+ * @param refusal The api's words refusing the filing; none files it.
+ */
+export const upgradeHandler = (plan: FactoryUpgradePlan, refusal?: string) =>
+  http.post('*/api/factories/:name/upgrade', async ({ request }) => {
+    if (new URL(request.url).searchParams.get('dryRun') === 'All') return HttpResponse.json(plan);
+    filed.body = await request.json();
+    if (refusal !== undefined) return HttpResponse.json({ kind: 'Status', status: 'Failure', message: refusal, code: 409 }, { status: 409 });
+    const done: FactoryUpgraded = {
+      name: plan.name,
+      to: plan.to,
+      file: 'factories/mill.yaml',
+      dropped: [],
+      conflicts: plan.merge.conflicts.length,
+    };
+    return HttpResponse.json(done);
+  });

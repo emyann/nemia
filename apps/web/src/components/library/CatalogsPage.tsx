@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type Catalog, type CatalogTrust } from 'objects';
 import { CutFrame, CutPress, CutTextField, Glyph, Moving, MovingGroup, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { Body, Segment, SegmentedButton, Title } from '@/components/ui/ds';
+import { Body, Label, Segment, SegmentedButton, Title } from '@/components/ui/ds';
 import { catalogCounts } from '@/lib/catalogCounts';
 import { addCatalog, CATALOGS_KEY, catalogsQuery } from '@/lib/api/catalogs';
 import { Instant } from '@/components/time/Instant';
@@ -22,7 +22,7 @@ const KIND_WORDS = {
 /** What a catalog holds, in words: `2 add-ons · 1 agent`, or `No items`. */
 const countsLine = (catalog: Catalog) => {
   const rows = catalogCounts(catalog.status.items.map((item) => item.kind));
-  return rows.length === 0 ? 'No items' : rows.map(({ kind, count }) => `${count} ${KIND_WORDS[kind][count === 1 ? 0 : 1]}`).join(' · ');
+  return rows.length === 0 ? 'No items' : rows.map(({ kind, count }) => `${count}\xa0${KIND_WORDS[kind][count === 1 ? 0 : 1]}`).join(' · ');
 };
 
 /** The form that adds a catalog from its source, with the label to give it (unreviewed first). A refusal is said in the api's words. */
@@ -41,19 +41,24 @@ function AddCatalog() {
         Add a catalog
       </Title>
       <CutTextField label="Source" value={source} onChange={setSource} placeholder="owner/repo or a URL" />
-      <SegmentedButton
-        aria-label="Trust"
-        data-add-catalog-trust
-        disallowEmptySelection
-        selectedKeys={[trust]}
-        onSelectionChange={(keys) => setTrust(CATALOG_TRUSTS.find((one) => keys.has(one)) ?? trust)}
-      >
-        {CATALOG_TRUSTS.map((one) => (
-          <Segment key={one} id={one} classNames={{ icon: 'hidden' }} className="flex-1 capitalize">
-            {one}
-          </Segment>
-        ))}
-      </SegmentedButton>
+      <div className="flex flex-col gap-1.5">
+        <Label size="large" component="span" id="add-catalog-trust-label" className="text-on-surface-variant">
+          Trust
+        </Label>
+        <SegmentedButton
+          aria-labelledby="add-catalog-trust-label"
+          data-add-catalog-trust
+          disallowEmptySelection
+          selectedKeys={[trust]}
+          onSelectionChange={(keys) => setTrust(CATALOG_TRUSTS.find((one) => keys.has(one)) ?? trust)}
+        >
+          {CATALOG_TRUSTS.map((one) => (
+            <Segment key={one} id={one} classNames={{ icon: 'hidden' }} className="flex-1 capitalize">
+              {one}
+            </Segment>
+          ))}
+        </SegmentedButton>
+      </div>
       <div>
         <CutPress
           data-add-catalog-press

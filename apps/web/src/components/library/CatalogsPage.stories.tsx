@@ -52,7 +52,7 @@ export const Wide: Story = {
     await expect(canvasElement.querySelector('[data-catalog="acme-market"] [data-trust]')?.getAttribute('data-trust')).toBe('trusted');
     await expect(canvasElement.querySelector('[data-catalog="my-skills"] [data-trust]')?.getAttribute('data-trust')).toBe('unreviewed');
     await expect(canvasElement.querySelector('[data-catalog="nemia-packages"] [data-catalog-counts]')?.textContent).toBe(
-      '1 template · 2 add-ons · 3 workflows · 1 agent · 4 skills',
+      '1\xa0template · 2\xa0add-ons · 3\xa0workflows · 1\xa0agent · 4\xa0skills',
     );
     await expect(within(canvasElement).getByRole('link', { name: 'acme-market' }).getAttribute('href')).toBe('/catalogs/acme-market');
   },
@@ -92,6 +92,7 @@ export const AddedArrives: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
+    sent.length = 0;
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Source' }), 'nemia/packages');
     await userEvent.click(form.getByRole('radio', { name: 'trusted' }));

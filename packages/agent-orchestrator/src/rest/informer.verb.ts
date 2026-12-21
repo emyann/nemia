@@ -24,6 +24,12 @@
  * A run the pass advanced without acting was judged off the views that advance read (`made`, `judgementOfRead`), so the pass reads its
  * tasks once; any other is judged off a listing.
  *
+ * A run at rest keeps its summary alone (`RunSummary`, the list's row of it: a few KB) and its whole judgement only while it is one of the
+ * `WHOLE_KEPT` asked whole most lately (`InformerMemo.whole`): the readers of many runs (the list, the cards' runs, a run's phase) read
+ * the summary (`informedSummaries`), and the run's object and the pass read the whole judgement (`informedJudgements`), judged again
+ * where the entry no longer holds it. So what the informer holds of the runs that are not moving does not grow with the store by a
+ * judgement a run; `informedOf` (rest.ts) says what serves which reader.
+ *
  * `WF_VERIFY_REST=1` judges each run the informer answers afresh too, and a read whose answer differs is refused (`answered`): a change
  * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
@@ -32,6 +38,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Context, Effect, Latch, Layer } from 'effect';
+import type { InformedShape } from '../../contracts/informed.contract.ts';
 import type { Engine } from '../runtime-client.ts';
 import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index.ts';
 import type { Refusal } from '../refusal/refusal.ts';
@@ -40,13 +47,16 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
+import { type RunSummary, summaryOf } from '../summary/run-summary.verb.ts';
+import { runStartedAt } from '../timeline/index.ts';
 import { followedFeed } from './rest.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
 import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
 
 /**
  * One run's kept value and what it was judged on: the run as it was read, which `given` hands back in place of its record; whether it was
- * at rest; and the pass that judged it, none where no pass had started.
+ * at rest; and the pass that judged it, none where no pass had started. A run at rest holds its `summary` and no `value`, its whole
+ * judgement kept by `InformerMemo.whole` while it is among the latest asked; any other holds its `value` alone.
  */
 type Entry<T> = {
   stamp: string;
@@ -59,8 +69,15 @@ type Entry<T> = {
    * held on those readings, so a reading changed since is judged again. None for any other run.
    */
   needs?: number | undefined;
-  value: T;
+  summary: RunSummary | undefined;
+  value: T | undefined;
 };
+
+/** How many whole judgements of runs at rest the informer keeps beside their summaries: the latest asked; any other is judged again. */
+export const WHOLE_KEPT = 16;
+
+/** What a read of the informer is served: the run's whole judgement, or its summary. */
+export type Kept<T> = { readonly judgement: T } | { readonly summary: RunSummary };
 
 /**
  * The informer's memory: each run's entry, where on the engine's feed it has read to (undefined until a read has read the feed), the
@@ -77,6 +94,8 @@ export type InformerMemo<T = Judgement> = {
   cards: CardReads;
   cursor?: number;
   runs: Map<string, Entry<T>>;
+  /** The whole judgements of runs at rest kept beside their entries, the one asked longest ago first: at most `WHOLE_KEPT`. */
+  whole: Map<string, T>;
   pass?: number;
   hits: number;
   /** Open unless the first pass of a process that ticks is still to end: `informerRead` waits at it, `informerReadNow` does not. */
@@ -85,7 +104,13 @@ export type InformerMemo<T = Judgement> = {
 
 /** An informer that holds nothing: what a serving process starts with. */
 export const informerMemo = <T = Judgement>() =>
-  ({ runs: new Map(), hits: 0, cards: cardReadsMemo(), firstPass: Latch.makeUnsafe(true) }) satisfies InformerMemo<T> as InformerMemo<T>;
+  ({
+    runs: new Map(),
+    whole: new Map(),
+    hits: 0,
+    cards: cardReadsMemo(),
+    firstPass: Latch.makeUnsafe(true),
+  }) satisfies InformerMemo<T> as InformerMemo<T>;
 
 /**
  * This process's informer, a `Context.Reference` whose default is none: a daemon gives one (`informerLayer`) that its passes fill and its
@@ -140,6 +165,7 @@ export const informerFilling = <A, E, R>(memo: InformerMemo<unknown>, pass: Effe
  */
 export const dropInformed = (memo: InformerMemo<unknown>, id: string) => {
   memo.runs.delete(id);
+  memo.whole.delete(id);
 };
 
 /** What a read reads the informer through: the store stamped and the feed read once, before any record is. */
@@ -147,24 +173,41 @@ export type InformerRead<T> = {
   /** Whether each answer from memory is judged afresh too (`WF_VERIFY_REST=1`). */
   verify: boolean;
   /**
-   * The value kept for `run`, where `informedOf` serves it: its stamp, its tasks' feed and its tips as they were, and it at rest or judged
-   * within this pass. The run is the one `given` handed the store, or a record read afresh that says the same.
+   * The whole value kept for `run`, where `informedOf` serves it: its stamp, its tasks' feed and its tips as they were, it at rest or
+   * judged within this pass, and the entry still holding the whole value. The run is the one `given` handed the store, or a record read
+   * afresh that says the same.
    */
   kept(run: Run): T | undefined;
+  /**
+   * What is kept for `run` where a reader wants its summary alone: its summary where it is at rest, else its whole value, served on the
+   * same terms as `kept`.
+   */
+  keptSummary(run: Run): Kept<T> | undefined;
   /**
    * The run kept for `id`, for the store to list in place of a read of its record, while its files stamp as they did; undefined otherwise,
    * and for every run on a verified read, which judges each kept value against a record read afresh.
    */
   given: (id: string) => Run | undefined;
-  /** Refuses `fresh`, `run` judged afresh, where this read answered `run` from memory otherwise (`same` says whether two agree). */
-  answered(run: Run, fresh: T): void;
+  /**
+   * Refuses `fresh`, `run` judged afresh, where this read answered `run` from memory otherwise (`same` says whether two agree). A
+   * summary served is compared with `summarize` of `fresh`.
+   */
+  answered(run: Run, fresh: T, summarize?: (fresh: T) => RunSummary): void;
   /**
    * Keep `value` for `run`, judged on its record as read, on the tips of `branches` — the result branches git was asked about for it, and
    * its base branch with them — as `heads` gives them, `atRest` as the judgement says, in the pass now running. Held until `commit`. A
    * run still moving is kept only once a pass has started: kept before, it would be served by nothing. What is not kept takes out what
-   * the informer held for the run.
+   * the informer held for the run. A run at rest keeps `summary` and its `value` goes to the whole judgements held beside.
    */
-  keep(run: Run, value: T, branches: readonly string[], heads: (repo: string) => ReadonlyMap<string, string>, atRest: boolean): void;
+  keep(
+    run: Run,
+    value: T,
+    branches: readonly string[],
+    heads: (repo: string) => ReadonlyMap<string, string>,
+    atRest: boolean,
+    summary: RunSummary | undefined,
+    whole: boolean,
+  ): void;
   /**
    * Put what `keep` held into memory: all of it, where nobody read the feed on past this read; otherwise each run no line of whose tasks
    * is on the feed since this read read it, read again from there; none where the feed cannot be read, or went back.
@@ -199,7 +242,7 @@ const committed = <T>(e: Engine, memo: InformerMemo<T>, held: ReadonlyMap<string
   Effect.gen(function* () {
     if (!held.size || readTo === undefined) return;
     if (memo.cursor === readTo) {
-      for (const [id, entry] of held) memo.runs.set(id, entry);
+      for (const [id, entry] of held) settled(memo, id, entry);
       return;
     }
     const since = yield* Effect.result(e.feed(readTo));
@@ -208,8 +251,26 @@ const committed = <T>(e: Engine, memo: InformerMemo<T>, held: ReadonlyMap<string
       since.success.entries.map((f) => f.taskId),
       new Set(held.keys()),
     );
-    for (const [id, entry] of held) if (!moved.has(id)) memo.runs.set(id, entry);
+    for (const [id, entry] of held) if (!moved.has(id)) settled(memo, id, entry);
   });
+
+/**
+ * Put `entry` into `memo`: a run at rest as its summary alone, its whole judgement the newest of `memo.whole` (the oldest let go past
+ * `WHOLE_KEPT`); any other as it is, with nothing beside it.
+ */
+const settled = <T>(memo: InformerMemo<T>, id: string, entry: Entry<T>) => {
+  memo.whole.delete(id);
+  if (entry.summary === undefined || entry.value === undefined) {
+    memo.runs.set(id, entry);
+    return;
+  }
+  memo.whole.set(id, entry.value);
+  for (const oldest of memo.whole.keys()) {
+    if (memo.whole.size <= WHOLE_KEPT) break;
+    memo.whole.delete(oldest);
+  }
+  memo.runs.set(id, { ...entry, value: undefined });
+};
 
 /**
  * The digest of each run object's JSON compared (`recordDigest`), kept by identity: a run is never changed in place, and the tick's memo
@@ -257,6 +318,63 @@ const stampsOf = Effect.fnUntraced(function* <E, R>(
   return new Map(read.flatMap(([id, one]) => (one === undefined ? [] : [[id, one] as const])));
 });
 
+/** What `serving` reads an entry against: the feed's quiet, the stamps, the needs' readings, the tips now, and what it served. */
+type Standing<T> = {
+  fed: boolean;
+  stamps: ReadonlyMap<string, string>;
+  needsMemo: Parameters<typeof needsVersionOf>[0];
+  now: (repo: string) => ReadonlyMap<string, string>;
+  gave: Map<string, Kept<T>>;
+};
+
+/**
+ * What a read of the informer is served of a run, as `wants` says: the entry where `informedOf` serves it (its summary where the reader
+ * wants that and the entry has it, else its whole value, the newest of `memo.whole` where the reader wants the whole), recorded in
+ * `standing.gave` for the verified read to compare.
+ * @param memo The informer.
+ * @param standing What an entry is read against.
+ */
+const serving =
+  <T>(memo: InformerMemo<T>, standing: Standing<T>) =>
+  (run: Run, wants: InformedShape) => {
+    const entry = memo.runs.get(run.id);
+    if (!entry) return undefined;
+    const whole = entry.value ?? memo.whole.get(run.id);
+    const verdict = informedOf({
+      [INFORMER_CHECKS.stamp]: judgedOn(entry, run, standing.stamps.get(run.id), needsVersionOf(standing.needsMemo, run)),
+      [INFORMER_CHECKS.feed]: standing.fed,
+      [INFORMER_CHECKS.tips]: isDeepStrictEqual(tipsOf(run, Object.keys(entry.tips), standing.now), entry.tips),
+      atRest: entry.atRest,
+      samePass: entry.pass !== undefined && entry.pass === memo.pass,
+      wants,
+      holds: whole === undefined ? 'summary' : 'judgement',
+    });
+    if (verdict === 'judge') return undefined;
+    const served: Kept<T> | undefined =
+      wants === 'summary' && entry.summary !== undefined
+        ? { summary: entry.summary }
+        : whole === undefined
+          ? undefined
+          : { judgement: whole };
+    if (served === undefined) return undefined;
+    if (wants === 'judgement' && entry.value === undefined && whole !== undefined) {
+      memo.whole.delete(run.id);
+      memo.whole.set(run.id, whole);
+    }
+    standing.gave.set(run.id, served);
+    return served;
+  };
+
+/**
+ * Whether what a read was served differs from `fresh`, the run judged afresh: a whole judgement by `same`, a summary by `summarize` of it.
+ * @param was What the read was served.
+ * @param fresh The run judged afresh.
+ * @param summarize The summary of a judgement, where a summary may have been served.
+ * @param same Whether two judgements agree.
+ */
+const differs = <T>(was: Kept<T>, fresh: T, summarize: ((fresh: T) => RunSummary) | undefined, same: (kept: T, fresh: T) => boolean) =>
+  'summary' in was ? summarize === undefined || !isDeepStrictEqual(was.summary, summarize(fresh)) : !same(was.judgement, fresh);
+
 /**
  * The informer brought up to the engine's feed (`followedFeed`) and the store stamped: made before the read takes a record, so what
  * changes between the two is read as changed on the next read, never missed. A read made while the feed cannot be read serves and keeps
@@ -286,48 +404,49 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
     heads.set(at, found);
     return found;
   };
-  const gave = new Map<string, T>();
+  const gave = new Map<string, Kept<T>>();
   const held = new Map<string, Entry<T>>();
+  const serve = serving(memo, { fed, stamps, needsMemo, now, gave });
   const read: InformerRead<T> = {
     verify,
     kept(run) {
-      const entry = memo.runs.get(run.id);
-      if (!entry) return undefined;
-      const verdict = informedOf({
-        [INFORMER_CHECKS.stamp]: judgedOn(entry, run, stamps.get(run.id), needsVersionOf(needsMemo, run)),
-        [INFORMER_CHECKS.feed]: fed,
-        [INFORMER_CHECKS.tips]: isDeepStrictEqual(tipsOf(run, Object.keys(entry.tips), now), entry.tips),
-        atRest: entry.atRest,
-        samePass: entry.pass !== undefined && entry.pass === memo.pass,
-      });
-      if (verdict === 'judge') return undefined;
-      gave.set(run.id, entry.value);
-      return entry.value;
+      const served = serve(run, 'judgement');
+      return served !== undefined && 'judgement' in served ? served.judgement : undefined;
     },
+    keptSummary: (run) => serve(run, 'summary'),
     given: (id) => {
       if (verify) return undefined;
       const entry = memo.runs.get(id);
       return entry && entry.stamp === stamps.get(id) ? entry.run : undefined;
     },
-    answered(run, fresh) {
+    answered(run, fresh, summarize) {
       const was = gave.get(run.id);
-      if (was !== undefined && !same(was, fresh))
+      if (was !== undefined && differs(was, fresh, summarize, same))
         throw new Error(
           `The informer answered ${run.id} differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not watched.`,
         );
     },
-    keep(run, value, branches, heads, atRest) {
+    keep(run, value, branches, heads, atRest, summary, whole) {
       const stamp = stamps.get(run.id);
       if (!fed || stamp === undefined || (!atRest && memo.pass === undefined)) {
-        memo.runs.delete(run.id);
+        dropInformed(memo, run.id);
         return;
       }
       const needs = needsVersionOf(needsMemo, run);
-      held.set(run.id, { stamp, run, tips: tipsOf(run, branches, heads), atRest, pass: memo.pass, needs, value });
+      held.set(run.id, {
+        stamp,
+        run,
+        tips: tipsOf(run, branches, heads),
+        atRest,
+        pass: memo.pass,
+        needs,
+        summary: atRest ? summary : undefined,
+        value: atRest && summary !== undefined && !whole ? undefined : value,
+      });
     },
     commit: () => committed(e, memo, held, readTo),
     drop(run) {
-      memo.runs.delete(run.id);
+      dropInformed(memo, run.id);
       held.delete(run.id);
     },
     hit() {
@@ -335,7 +454,8 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
     },
     only(ids) {
       const present = new Set(ids);
-      for (const id of memo.runs.keys()) if (!present.has(id)) memo.runs.delete(id);
+      for (const id of memo.runs.keys()) if (!present.has(id)) dropInformed(memo, id);
+      for (const id of memo.whole.keys()) if (!present.has(id)) memo.whole.delete(id);
     },
   };
   return read;
@@ -396,29 +516,45 @@ const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs:
   return { ...listed, runs: new Map([...own, ...listed.runs]) } satisfies Judgements;
 });
 
+/** The run not judged, as `judgementsOf` answers it (`JudgedOrWhy`). */
+type Unjudged = Exclude<JudgedOrWhy, { judgement: Judgement }>;
+
 /**
- * `runs` judged through the informer's `read`: each one it serves (`kept`) from memory, the rest judged off one listing
- * (`judgementsOf`) and kept, at rest or not (`restingOf`), in the pass now running — and on a verified read every one judged afresh too
- * and compared (`answered`). A run not judged leaves the informer. What is kept is put into memory once all are judged (`commit`).
+ * A run's summary as the list gives it (`summaryOf`), with its start (`runStartedAt`) off the views of its judgement.
+ * @param home The store's root folder.
+ * @param run The run as the list read it.
+ * @param judgement The run's judgement.
  */
-export const informedJudgements = Effect.fn('informedJudgements')(function* (
+const summarized = (home: string, run: Run, judgement: Judgement) =>
+  ({ ...summaryOf(judgement, home), startedAt: runStartedAt(run, judgement.views) }) satisfies RunSummary;
+
+/**
+ * `runs` judged through the informer's `read`, each answered as `shape` says of its judgement and read as `wants` says: each one it
+ * serves (`kept`, `keptSummary`) from memory, the rest judged off one listing (`judgementsOf`) and kept, at rest or not (`restingOf`),
+ * in the pass now running — and on a verified read every one judged afresh too and compared (`answered`). A run not judged leaves the
+ * informer. What is kept is put into memory once all are judged (`commit`).
+ */
+const informed = Effect.fnUntraced(function* <A>(
   e: Engine,
   home: string,
   runs: readonly Run[],
   read: InformerRead<Judgement>,
   git: BranchReader,
+  serve: (run: Run) => A | undefined,
+  shape: (run: Run, judgement: Judgement) => A,
+  keepWhole: boolean,
   store?: () => readonly Run[],
   made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
 ) {
-  const out = new Map<string, JudgedOrWhy>();
+  const out = new Map<string, A | Unjudged>();
   const toJudge: Run[] = [];
   for (const run of runs) {
-    const kept = read.kept(run);
-    if (kept) {
-      out.set(run.id, { judgement: kept });
+    const kept = serve(run);
+    if (kept !== undefined) {
+      out.set(run.id, kept);
       read.hit();
     }
-    if (!kept || read.verify) toJudge.push(run);
+    if (kept === undefined || read.verify) toJudge.push(run);
   }
   const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify });
   for (const run of toJudge) {
@@ -429,12 +565,85 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
       read.drop(run);
       continue;
     }
-    read.answered(run, one.judgement);
+    read.answered(run, one.judgement, (judgement) => summarized(home, run, judgement));
     if (out.has(run.id)) continue;
-    out.set(run.id, one);
+    out.set(run.id, shape(run, one.judgement));
     const branches = [...one.judgement.asked.branches, ...recheckBranches(run)];
-    read.keep(run, one.judgement, branches, git.heads, yield* restingOf(e, one.judgement));
+    const resting = yield* restingOf(e, one.judgement);
+    read.keep(run, one.judgement, branches, git.heads, resting, resting ? summarized(home, run, one.judgement) : undefined, keepWhole);
   }
   yield* read.commit();
-  return { runs: out, views: fresh.views, unreadable: fresh.unreadable } satisfies Judgements;
+  return { runs: out, views: fresh.views, unreadable: fresh.unreadable };
+});
+
+/**
+ * `runs` judged through the informer's `read`, each as a whole judgement (`informed`): the run's object and the pass read it so.
+ * @param e The engine.
+ * @param home The store's root folder.
+ * @param runs The runs to judge.
+ * @param read The informer's read.
+ * @param git Where branches stand.
+ * @param store The store's runs, where a read of them is wanted once.
+ * @param made What the pass made of a run, where it advanced it without acting.
+ */
+export const informedJudgements = Effect.fn('informedJudgements')(function* (
+  e: Engine,
+  home: string,
+  runs: readonly Run[],
+  read: InformerRead<Judgement>,
+  git: BranchReader,
+  store?: () => readonly Run[],
+  made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
+) {
+  const judged = yield* informed(
+    e,
+    home,
+    runs,
+    read,
+    git,
+    (run) => {
+      const judgement = read.kept(run);
+      return judgement === undefined ? undefined : { judgement };
+    },
+    (_run, judgement) => ({ judgement }),
+    true,
+    store,
+    made,
+  );
+  return judged satisfies Judgements;
+});
+
+/**
+ * `runs` as summaries through the informer's `read` (`informed`): what the readers of many runs ask, so a run at rest is answered from
+ * the summary the informer keeps of it and its whole judgement is not kept for each.
+ * @param e The engine.
+ * @param home The store's root folder.
+ * @param runs The runs to summarize.
+ * @param read The informer's read.
+ * @param git Where branches stand.
+ * @param store The store's runs, where a read of them is wanted once.
+ */
+export const informedSummaries = Effect.fn('informedSummaries')(function* (
+  e: Engine,
+  home: string,
+  runs: readonly Run[],
+  read: InformerRead<Judgement>,
+  git: BranchReader,
+  store?: () => readonly Run[],
+) {
+  const shape = (run: Run, judgement: Judgement) => ({ summary: summarized(home, run, judgement) });
+  return yield* informed(
+    e,
+    home,
+    runs,
+    read,
+    git,
+    (run) => {
+      const kept = read.keptSummary(run);
+      return kept === undefined ? undefined : 'summary' in kept ? kept : shape(run, kept.judgement);
+    },
+    shape,
+    false,
+    store,
+  );
 });

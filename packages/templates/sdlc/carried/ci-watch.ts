@@ -7,7 +7,7 @@
  *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, brought up to the base.
  * - `base-ci`, CI at the merge commit the run landed as on the base branch, where `--wait-on-ci` is true (`landingWaitsOnCi`).
  *
- * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
+ * Each pass, woken by a frame of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
  * the factory's runs not finished (`nemia get runs --field-selector
  * status.state!=finished`, the same set the watch follows), and for each step that is checking and waits on one of the conditions it asks
  * `conditionDue` (`ci-write.ts`):

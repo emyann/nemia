@@ -232,11 +232,6 @@
       "meaning": "a folded record at the foot of a run's page, read when a person wants to check rather than act: its timeline, its checks, its specs, its tokens, and where it ran."
     },
     {
-      "term": "Field widget",
-      "meaning": "what draws a declared field of a step's output, chosen once per field from its schema and the shape its `x-shape` marks, never from its value, so the field looks the same before its step runs (a dash) and on every run: `widgetOf` (`apps/web/src/lib/fieldWidget.ts`, proved by `apps/web/contracts/field-widget.contract.ts`).",
-      "type": "FieldWidget"
-    },
-    {
       "term": "Viewer",
       "meaning": "what draws a step's file in a sheet with an address of its own (`?view=<step>/<path>`, `apps/web/src/lib/viewAddress.ts`), which Back closes: a picture, markdown, JSON or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `apps/web/src/lib/viewers.ts`, proved by `apps/web/contracts/artifact-viewer.contract.ts`).",
       "type": "Viewer"

@@ -314,4 +314,16 @@ test("a run's spec says each step's declared fields in order, with their shapes,
   await advanced(id);
   const closeout = await viaRoot(stepTry(id, 'work'));
   assert.deepEqual(closeout.closeout?.shapes, { pr: 'link', head: 'commit' });
+  assert.deepEqual(
+    closeout.closeout?.view,
+    {
+      root: 'root',
+      elements: {
+        root: { type: 'Stack', props: {}, children: ['field:pr', 'field:notes'] },
+        'field:pr': { type: 'Link', props: { href: 'https://x.test/pr/1' }, children: [] },
+        'field:notes': { type: 'Prose', props: { text: 'n' }, children: [] },
+      },
+    },
+    'its view is each field it gave, by the part its shape or its type picks',
+  );
 });

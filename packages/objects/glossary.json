@@ -577,6 +577,16 @@
       "type": "FieldShape"
     },
     {
+      "term": "Field widget",
+      "meaning": "what draws a declared field of a step's output, chosen once per field from its schema and the shape its `x-shape` marks, never from its value, so the field looks the same before its step runs (a dash) and on every run: `widgetOf` (`packages/objects/src/field-widget.ts`, proved by `packages/objects/contracts/field-widget.contract.ts`).",
+      "type": "FieldWidget"
+    },
+    {
+      "term": "View part",
+      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, or its JSON); each surface draws a part with its own component (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
+      "type": "ViewPart"
+    },
+    {
       "term": "Card act",
       "meaning": "what a card node did to one card of its list, or why it left it, as the node's record says it (`StepRecord.sent.cards`): it filed, wrote or removed the card, or the card was filed already, read so already, gone, the run's own, started, written since the step read it, or declined by the person at the gate before it (`CARD_ACTS`, `packages/objects/src/words.ts`).",
       "type": "CardAct"
@@ -590,7 +600,12 @@
       "term": "Change action",
       "meaning": "what one item of a step's changes asks of the card it names: `create` it, `patch` it or `delete` it, the item's `action` (`CHANGE_ACTIONS`, `packages/objects/src/words.ts`).",
       "type": "ChangeAction",
-      "retired": [{ "spelling": "NodeCard", "card": "gates: A gate takes a yes or no on each card a step proposes" }]
+      "retired": [
+        {
+          "spelling": "NodeCard",
+          "card": "gates: A gate takes a yes or no on each card a step proposes"
+        }
+      ]
     },
     {
       "term": "Change kind",

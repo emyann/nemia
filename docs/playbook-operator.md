@@ -416,6 +416,34 @@ the rest. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_K
 4. **Restart the daemon** (`systemctl --user daemon-reload`, then `systemctl --user restart nemia.service`), and read `nemia doctor`
    again: its `memory-fit` and `sessions-slice` pieces are met.
 
+### A heap snapshot of the live daemon
+
+The service's daemon writes a heap snapshot when sent `SIGUSR2`: `nemia service install` writes node's
+`--heapsnapshot-signal=SIGUSR2` and `--diagnostic-dir=<folder>` between the node and the entry (flags, not `NODE_OPTIONS`, so no node
+the daemon starts inherits them), and makes the folder. The folder is outside the checkout and the store: `~/.local/state/<name>/heap`
+on systemd (`~/.local/state/nemia/heap` for the default service), `~/Library/Logs/<name>/heap` on launchd; `nemia service install`
+names it. A unit written before this change carries no flag: install the service again, with the `--env` it was installed with, to
+add it.
+
+1. **Take one**: `systemctl --user kill --kill-whom=main --signal=SIGUSR2 nemia.service` (on macOS, `launchctl kill SIGUSR2
+   gui/<uid>/nemia`). Send it to the main process alone: the sessions and checks in the service's group would end on `SIGUSR2`. Node
+   names the file `Heap.<date>.<time>.<pid>.0.<n>.heapsnapshot`.
+2. **What it costs**: the daemon stops while it writes, for as long as its heap takes to walk (tens of seconds for a heap of a GB or
+   more), and needs about that much memory again; the file is as large as the heap in use. Take one when nothing waits on the
+   daemon, and remove it once read. Do not remove the folder: a signal into a folder that is not there ends the daemon (systemd starts it
+   again five seconds on).
+3. **Read it**: `node --max-old-space-size=8192 tools/store-measure/snapshot.ts <file>` in a checkout, on any machine with the memory:
+   each holder's retained size, the largest objects no registry names, and the strings of 4 KB or more (`tools/store-measure/`).
+
+**No heap ceiling yet.** The unit sets no `--max-old-space-size`. Measured 2026-12-21: Node's default on the VPS, read in the
+service's own cgroup, is 4288 MiB; the live daemon held 2545 MiB resident (2841 MiB at its high-water mark). On a copy of the store
+(`tools/store-measure/start.ts`, two boards), the start peaked at 1187 MB of used heap and 1857 MB resident at the default, and at 886 MB
+used and 1613 MB resident under a 2048 MB ceiling: 13% less resident, with 1.7 times the default's peak as headroom. That gain does not
+pay for the risk of a daemon ended by a ceiling while what the live daemon holds beyond the copy (telemetry batches, board streams,
+watch clients) is unmeasured; and one number written for every install would raise the ceiling of a machine with less memory, where
+Node's default is lower. Take a snapshot of the live daemon first; a ceiling, if any, is sized from what it holds, well above every
+peak (a stats read reached 763 MB, a start 1187 MB).
+
 ## Moving the factory onto a release
 
 A checklist, run once per machine whose daemon runs a checkout, by the operator after the owner says go: it touches the live store and

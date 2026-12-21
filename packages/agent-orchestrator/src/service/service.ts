@@ -123,7 +123,8 @@ export function nameRefusal(name: string | undefined, root: string, defaultRoot:
 
 /**
  * What a service is made of: its `name`, the `node` that runs `entry` in `cwd`, the checkout `entry` is of, and its environment in the
- * order written. `logs` is where launchd writes what the daemon prints; systemd keeps it in its journal.
+ * order written. `logs` is where launchd writes what the daemon prints; systemd keeps it in its journal. `snapshots` is the folder the
+ * daemon writes a heap snapshot into when sent `HEAP_SNAPSHOT_SIGNAL`.
  */
 export type ServiceSpec = {
   readonly name: string;
@@ -133,14 +134,42 @@ export type ServiceSpec = {
   readonly checkout: string;
   readonly env: readonly (readonly [string, string])[];
   readonly logs: string;
+  readonly snapshots: string;
 };
+
+/**
+ * The signal the service's daemon writes a heap snapshot on (Node's `--heapsnapshot-signal`). SIGUSR1 is Node's inspector, and nothing
+ * of Nemia sends `SIGUSR2`, so only a person asking for a snapshot does.
+ */
+export const HEAP_SNAPSHOT_SIGNAL = 'SIGUSR2';
+
+/**
+ * The folder the daemon of the service `name` writes its heap snapshots into: under the user's state on systemd
+ * (`~/.local/state/<name>/heap`), beside its log on launchd (`~/Library/Logs/<name>/heap`); never the checkout, whose folder the daemon
+ * runs in, nor the store. A snapshot is as large as the heap, so it is kept apart from both.
+ * @param system The system that starts the service.
+ * @param name The service's name.
+ * @param home The user's home folder.
+ */
+export const snapshotsDirOf = (system: ServiceSystem, name: string, home: string) =>
+  system === 'systemd' ? `${home}/.local/state/${name}/heap` : `${home}/Library/Logs/${name}/heap`;
+
+/**
+ * Node's flags for the daemon, before its entry: a heap snapshot on `HEAP_SNAPSHOT_SIGNAL`, written into the spec's `snapshots` folder
+ * (`--diagnostic-dir`), never the folder the daemon runs in. Flags, not `NODE_OPTIONS`, so no node the daemon spawns inherits them.
+ * @param spec The service, whose snapshots folder is named.
+ */
+export const nodeFlags = (spec: Pick<ServiceSpec, 'snapshots'>) => [
+  `--heapsnapshot-signal=${HEAP_SNAPSHOT_SIGNAL}`,
+  `--diagnostic-dir=${spec.snapshots}`,
+];
 
 /**
  * Why a path of the spec cannot be written into a unit, or null: one holding a control character, which would end its line.
  * @param spec The spec's paths: its node, its entry and the folder it runs in.
  */
-export const specRefusal = (spec: Pick<ServiceSpec, 'node' | 'entry' | 'cwd'>) => {
-  const bad = (['node', 'entry', 'cwd'] as const).find((k) => CONTROL.test(spec[k]));
+export const specRefusal = (spec: Pick<ServiceSpec, 'node' | 'entry' | 'cwd' | 'snapshots'>) => {
+  const bad = (['node', 'entry', 'cwd', 'snapshots'] as const).find((k) => CONTROL.test(spec[k]));
   return bad
     ? `nemia service install: the ${bad} path ${JSON.stringify(spec[bad])} holds a control character: move it to a path without one.`
     : null;
@@ -164,7 +193,7 @@ const rootOf = (spec: ServiceSpec) => spec.env.find(([k]) => k === 'WF_ROOT')?.[
 /**
  * The systemd user unit for `spec`: started at login (`default.target`), restarted on failure five seconds on but never after a refusal
  * (exit 2), and a stop by a signal counted as a clean one. A stop signals the main process alone (`KillMode=process`), so the sessions and
- * checks the runtime started detached live on.
+ * checks the runtime started detached live on. Its node runs with `nodeFlags`, so a person can take a heap snapshot of the live daemon.
  *
  * `TimeoutStopSec` stands above the runtime's own let-go of its attached sessions, so a `systemctl stop` or `restart` of a daemon
  * whose session is in a call that never ends is not killed in the middle of it: the daemon parks each session with the call it cut,
@@ -181,7 +210,7 @@ export const unitText = (spec: ServiceSpec) =>
     '[Service]',
     'Type=simple',
     `WorkingDirectory=${percent(spec.cwd)}`,
-    `ExecStart=${argWord(spec.node)} ${argWord(spec.entry)}`,
+    `ExecStart=${[spec.node, ...nodeFlags(spec), spec.entry].map(argWord).join(' ')}`,
     ...spec.env.map(([k, v]) => `Environment=${quoted(`${k}=${v}`)}`),
     'Restart=on-failure',
     'RestartSec=5',
@@ -215,7 +244,7 @@ export const plistText = (spec: ServiceSpec) =>
     '<plist version="1.0">',
     '<dict>',
     `  <key>Label</key>${str(spec.name)}`,
-    `  <key>ProgramArguments</key><array>${str(spec.node)}${str(spec.entry)}</array>`,
+    `  <key>ProgramArguments</key><array>${[spec.node, ...nodeFlags(spec), spec.entry].map(str).join('')}</array>`,
     `  <key>WorkingDirectory</key>${str(spec.cwd)}`,
     '  <key>EnvironmentVariables</key>',
     '  <dict>',
@@ -305,6 +334,18 @@ export const logsLine = (system: ServiceSystem, name: string, home: string) =>
 export const startLine = (system: ServiceSystem, name: string, file: string, uid: number) =>
   system === 'systemd' ? `systemctl --user start ${unitName(system, name)}` : `launchctl bootstrap gui/${uid} ${file}`;
 
+/**
+ * How a person asks the service's daemon for a heap snapshot: `HEAP_SNAPSHOT_SIGNAL` to its main process alone, never to the sessions
+ * and checks in its group, which the signal would end.
+ * @param system The system that starts the service.
+ * @param name The service's name.
+ * @param uid The user's id, whose GUI domain the launchd agent is in.
+ */
+export const snapshotLine = (system: ServiceSystem, name: string, uid: number) =>
+  system === 'systemd'
+    ? `systemctl --user kill --kill-whom=main --signal=${HEAP_SNAPSHOT_SIGNAL} ${unitName(system, name)}`
+    : `launchctl kill ${HEAP_SNAPSHOT_SIGNAL} gui/${uid}/${name}`;
+
 /** A unit's double-quoted word read back: its escapes undone, `$$` too where it is a word of `ExecStart=`. */
 const unquoted = (word: string, exec: boolean) => {
   const inner = word.replace(/^"|"$/g, '').replaceAll('%%', '%');
@@ -319,13 +360,15 @@ const words = (line: string) => [...line.matchAll(/"(?:[^"\\]|\\.)*"/g)].map((m)
 type UnitRead = { node?: string; entry?: string; cwd?: string; env: [string, string][] };
 
 /**
- * A unit's text read back (`unitText`): its `ExecStart=`, `WorkingDirectory=` and each `Environment=`, as the values were given.
+ * A unit's text read back (`unitText`): its `ExecStart=` (its node first and its entry last, Node's flags between), `WorkingDirectory=`
+ * and each `Environment=`, as the values were given.
  * @param text The unit's text.
  */
 export function unitRead(text: string) {
   const lines = text.split('\n');
   const value = (key: string) => lines.find((l) => l.startsWith(`${key}=`))?.slice(key.length + 1);
-  const [node, entry] = words(value('ExecStart') ?? '').map((w) => unquoted(w, true));
+  const args = words(value('ExecStart') ?? '').map((w) => unquoted(w, true));
+  const [node, entry] = [args[0], args.length > 1 ? args.at(-1) : undefined];
   const cwd = value('WorkingDirectory')?.replaceAll('%%', '%');
   const env = lines
     .filter((l) => l.startsWith('Environment='))
@@ -339,13 +382,15 @@ const unxml = (text: string) =>
   text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&amp;', '&');
 
 /**
- * A plist's text read back (`plistText`): its program's two arguments, its folder and its environment.
+ * A plist's text read back (`plistText`): its program's arguments (its node first and its entry last, Node's flags between), its folder
+ * and its environment.
  * @param text The plist's text.
  */
 export function plistRead(text: string) {
   const strings = (block: string) =>
     [...block.matchAll(/<string>([\s\S]*?)<\/string>/g)].flatMap(([, inner]) => (inner === undefined ? [] : [unxml(inner)]));
-  const [node, entry] = strings(/<key>ProgramArguments<\/key><array>([\s\S]*?)<\/array>/.exec(text)?.[1] ?? '');
+  const args = strings(/<key>ProgramArguments<\/key><array>([\s\S]*?)<\/array>/.exec(text)?.[1] ?? '');
+  const [node, entry] = [args[0], args.length > 1 ? args.at(-1) : undefined];
   const cwd = strings(/<key>WorkingDirectory<\/key>(<string>[\s\S]*?<\/string>)/.exec(text)?.[1] ?? '')[0];
   const envBlock = /<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/.exec(text)?.[1] ?? '';
   const env = [...envBlock.matchAll(/<key>([\s\S]*?)<\/key><string>([\s\S]*?)<\/string>/g)].flatMap(

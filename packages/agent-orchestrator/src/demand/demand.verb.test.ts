@@ -81,6 +81,7 @@ const specOf = (name: string, root: string) => ({
   checkout: PACKAGE,
   env: [['WF_ROOT', root] as const, ['PATH', '/usr/bin'] as const],
   logs: path.join(HOME, 'Library', 'Logs', `${name}.log`),
+  snapshots: path.join(HOME, '.local', 'state', name, 'heap'),
 });
 
 /** A systemd unit named `name` for the store `root`. */

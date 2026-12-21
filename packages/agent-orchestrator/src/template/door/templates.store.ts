@@ -317,7 +317,10 @@ const builtinAt = Effect.fn('builtinAt')(function* (what: 'template' | 'add-on',
   if (catalogNamed(source) !== undefined)
     return yield* Effect.fail(
       new Invalid({
-        message: `${source} names a ${what} a catalog lists, and a ${what} is taken from a catalog only as an add-on yet: name a builtin ${what}, or its folder by its path.`,
+        message:
+          what === 'template'
+            ? `${source} names a template a catalog lists, which only nemia factory add --template and nemia factory upgrade --template take: here, name a builtin template, or its folder by its path.`
+            : `${source} names an add-on a catalog lists, and a ${what} is taken from a catalog only as an add-on yet: name a builtin ${what}, or its folder by its path.`,
         details: { kind: 'Template', name: source, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
       }),
     );

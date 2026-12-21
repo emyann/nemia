@@ -76,7 +76,7 @@ test('attached together, build and quick are read for security before the review
       return typeof agent === 'object' ? agent.name : agent;
     };
     assert.deepEqual([agentOf('security-review'), agentOf('approve-candidates')], ['security-reviewer', 'grace'], workflow);
-    assert.match(step('approve-candidates').run ?? '', /approve\.ts" --github false --command "node x\/approve\.ts"/);
+    assert.match(step('approve-candidates').run ?? '', /approve\.ts" --command "node x\/approve\.ts"/);
     const review = fs.readFileSync(path.join(factoryOf('both').tree, 'workflows', workflow, 'review.md'), 'utf8');
     for (const said of ['**Risks:', '**Candidates:']) assert.ok(review.includes(said), `${workflow}: the review is told ${said}`);
   }

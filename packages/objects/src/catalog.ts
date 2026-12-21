@@ -18,7 +18,8 @@ export const CatalogSpec = Schema.Struct({
     Schema.String.annotate({ description: 'The branch or tag the catalog follows; the default branch where none is given.' }),
   ),
   trust: Schema.Literals(CATALOG_TRUSTS).annotate({
-    description: "The person's trust label: official, trusted or unreviewed. It is shown, and changes nothing an install does.",
+    description:
+      "The person's trust label: official, trusted or unreviewed. It is shown, and a factory's upgrade or make that takes code to run from an unreviewed catalog is filed by a person alone.",
   }),
 }).annotate({ description: 'Where a catalog is read from and the trust label the person gave it.' });
 export type CatalogSpec = typeof CatalogSpec.Type;

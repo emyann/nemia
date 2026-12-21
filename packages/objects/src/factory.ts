@@ -650,6 +650,12 @@ export const FactoryAddPlan = Schema.Struct({
       description: 'The trust label the person gave the catalog the template comes from; absent where it comes from none held.',
     }),
   ),
+  personOnly: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        'True where only a person makes the factory, since the template runs code from a catalog nobody vouched for; absent otherwise.',
+    }),
+  ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
   line: Schema.String.annotate({ description: "The line that makes the factory, with the plan's digest." }),
 });
@@ -765,6 +771,12 @@ export const FactoryUpgradePlan = Schema.Struct({
     }),
   ),
   installs: Schema.optionalKey(Installs),
+  personOnly: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        'True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for; absent otherwise.',
+    }),
+  ),
   breaks: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:

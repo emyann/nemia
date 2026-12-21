@@ -96,17 +96,21 @@ export const installsLines = (installs: FactoryUpgradePlan['installs'] | Factory
  * @param plan The preview, as the api answers it.
  */
 export function addPlanLines(plan: FactoryAddPlan) {
-  const { name, template, installs, trust, digest, line } = plan;
+  const { name, template, installs, trust, digest, line, personOnly } = plan;
   const at = template.from === undefined ? '' : ` from ${template.from.repository}@${template.from.commit.slice(0, 7)}`;
   return [
     `${name}: made from ${template.source} at ${template.version}${at}`,
     ...(trust === undefined ? [] : [`catalog trust: ${trust}`]),
+    ...(personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...startedLines(template.addOns),
     ...installsLines(installs),
     `plan: ${digest}`,
     `${line} makes it; the daemon renders its tree on its next pass.`,
   ];
 }
+
+/** What a plan says where an agent's session cannot file it. */
+const PERSON = 'only a person files it: it runs code from a catalog nobody vouched for, so type the line below yourself';
 
 /** Where a person gives the factory what it lacks, by its kind. */
 const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;
@@ -175,6 +179,7 @@ export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
   const lines = [
     ...headLines(plan),
+    ...(plan.personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...addOnLines(plan.addOns),
     ...breaksLines(plan.breaks),
     ...installsLines(plan.installs),

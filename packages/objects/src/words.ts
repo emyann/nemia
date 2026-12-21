@@ -493,9 +493,10 @@ export type AccessMode = (typeof ACCESS_MODES)[number];
 /**
  * Why the api refuses a call (a 403, a cause code of the `Status`): no role grants it (`Ungranted`), it would grant more than its caller
  * holds (`Escalates`), it mints or retires a credential that signs in `owner` for a caller that is not `owner` (`OwnerCredential`), or
- * it asks of a caller with no user what only a user can do (`NoUser`).
+ * it asks of a caller with no user what only a user can do (`NoUser`), or it files what only a person files, an agent's session asking
+ * (`PersonOnly`).
  */
-export const ACCESS_REFUSALS = ['Ungranted', 'Escalates', 'OwnerCredential', 'NoUser'] as const;
+export const ACCESS_REFUSALS = ['Ungranted', 'Escalates', 'OwnerCredential', 'NoUser', 'PersonOnly'] as const;
 
 /** One of `ACCESS_REFUSALS`. */
 export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
@@ -1037,6 +1038,7 @@ export const CAUSE_CODES = [
   'OwnerCredential',
   'NeedUnmet',
   'NoUser',
+  'PersonOnly',
   'LinkLeaves',
 ] as const;
 
@@ -1520,7 +1522,8 @@ export type SkillSourceType = (typeof SKILL_SOURCE_TYPES)[number];
 /**
  * How far the person trusts a catalog, their word and nothing a check made: `official` (the vendor's own), `trusted` (read and
  * relied on) or `unreviewed` (a repository nobody has looked at, the one every catalog starts as). It is shown on the catalog and on each
- * skill installed from it, and changes nothing an install does.
+ * skill installed from it. A skill's or a server's install is the same whatever it says; a factory's upgrade or first make that takes
+ * code to run from a catalog nobody vouched for (`unreviewed`, or a catalog since removed) is filed by a person alone.
  */
 export const CATALOG_TRUSTS = ['official', 'trusted', 'unreviewed'] as const;
 

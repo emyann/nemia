@@ -2,8 +2,8 @@
  * The catalogs as entries of the command table and the programs the api calls: `CATALOGS_ADD` fetches a repository's commit through the git
  * place (`snapshot`), reads it as a plugin marketplace, a repository of packages or a skill repository (`catalogOf`) and keeps its items;
  * `CATALOGS_UPDATE` reads it again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the
- * record alone, never the network. The label changes nothing an install does. Whether the person may write is the api's to say, as for
- * `skills add`.
+ * record alone, never the network. A factory upgrade that takes code to run from an unreviewed catalog is filed by a person alone
+ * (`person-files.ts`). Whether the person may write is the api's to say, as for `skills add`.
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -160,7 +160,7 @@
     },
     {
       "term": "Trust label",
-      "meaning": "official, trusted or unreviewed: the person's word on a catalog, shown on it and on every skill installed from it, and changing nothing an install does.",
+      "meaning": "official, trusted or unreviewed: the person's word on a catalog, shown on it and on every skill installed from it, and where it is `unreviewed` (or the catalog is gone), a factory upgrade or make that takes code to run from it is filed by a person alone.",
       "type": "CatalogTrust"
     },
     {

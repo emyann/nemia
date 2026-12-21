@@ -47,6 +47,13 @@ export const worksOnLine = (volumes: readonly { readonly path: string; readonly 
     .map((v) => v.path)
     .join(', ') || 'works on no repository yet';
 
+/**
+ * The line `nemia factory add` prints of the add-ons the factory started with, none where it started with none.
+ * @param addOns The add-ons the template's listing attached, as the api answers the factory's template.
+ */
+export const startedLines = (addOns: readonly { readonly name: string; readonly version: string }[] | undefined) =>
+  addOns === undefined || addOns.length === 0 ? [] : [`with the add-ons ${addOns.map((one) => `${one.name} ${one.version}`).join(', ')}`];
+
 /** The command that asks the trust of a factory's places again. */
 const trustCommandOf = (factory: string) => `nemia factory trust ${factory}`;
 

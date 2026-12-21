@@ -32,7 +32,7 @@ import { FactoryName } from '../factory.model.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { planAskedOf } from './plan-asked.ts';
-import { personAskedOf } from './person-files.ts';
+import { movesPersonOnly } from './person-asked.ts';
 import { filedByAPerson } from './filer.verb.ts';
 import { Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
@@ -394,28 +394,6 @@ const runsNew = (asked: Asked) => {
   const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
   return installs.runs.length > 0;
 };
-
-/**
- * Whether `moves` take a package from a catalog nobody vouched for, by `addOns`, the add-ons wanted (a catalog's carries its pin, so a
- * catalog since removed still counts), and, with `runs`, something new on the machine: filed only by a person (`personAskedOf`).
- */
-const movesPersonOnly = (
-  moves: readonly AddOnMove[],
-  addOns: readonly FactoryAddOn[],
-  runs: boolean,
-  template?: Asked['at'] & { trust: CatalogTrust | null },
-) =>
-  personAskedOf({
-    packages: [
-      ...(template === undefined ? [] : [{ catalog: template.from !== undefined, trust: template.trust }]),
-      ...moves.flatMap((move) =>
-        move.to === undefined
-          ? []
-          : [{ catalog: addOns.find((one) => one.name === move.name)?.from !== undefined, trust: move.trust ?? null }],
-      ),
-    ],
-    runs,
-  });
 
 /** Whether the upgrade `asked` is filed only by a person: it takes a package from a catalog nobody vouched for and runs something new. */
 const personOnlyOf = (asked: Asked) =>

@@ -18,6 +18,8 @@ import { story } from 'test-kit/checkpoints';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { factoryText } from 'agent-orchestrator/testing';
+import { startedLines } from '../src/commands/factories/lines.ts';
+import { addPlanLines } from '../src/commands/factories/plan.ts';
 import { type Said, servedStore, write } from './served.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
@@ -216,4 +218,27 @@ test('a plan only a person files says so, in the add and the upgrade preview, an
   } as const;
   assert.equal(said(addPlanLines({ ...add, personOnly: true })), true);
   assert.equal(said(addPlanLines(add)), false);
+});
+
+test('the add-ons a new factory started with are said in one line naming each with its version, and none where it started with none', () => {
+  const pinned = (name: string, version: string) => ({ name, source: name, version, digest: 'sha256:0' });
+  const [line] = startedLines([pinned('proof', '1.0.0'), pinned('audit', '2.1.0')]);
+  assert.ok(line?.includes('proof 1.0.0') && line.includes('audit 2.1.0'), line);
+  assert.deepEqual(startedLines(undefined), []);
+  assert.deepEqual(startedLines([]), []);
+});
+
+test('the preview of an add names the add-ons the factory would start with, so the plan a person approves shows them', () => {
+  const pinned = { name: 'proof', source: 'proof', version: '1.0.0', digest: 'sha256:0' };
+  const plan = (addOns: (typeof pinned)[]) =>
+    ({
+      kind: 'add',
+      name: 'made',
+      template: { source: 'press', version: '0.1.0', addOns },
+      installs: { runs: [], roles: [], servers: [], steps: [], reads: [], settings: [] },
+      digest: 'sha256:1',
+      line: 'nemia factory add made',
+    }) as unknown as Parameters<typeof addPlanLines>[0];
+  assert.ok(addPlanLines(plan([pinned])).some((line) => line.includes('proof 1.0.0')));
+  assert.ok(!addPlanLines(plan([])).some((line) => line.includes('with the add-ons')));
 });

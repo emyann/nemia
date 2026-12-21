@@ -45,6 +45,29 @@ export const TemplateParameter = Schema.Struct({
 });
 export type TemplateParameter = typeof TemplateParameter.Type;
 
+/** An add-on a template lists as its factory's start (`spec.addOns`). */
+export const TemplateAddOn = Schema.Struct({
+  name: Schema.String.annotate({ description: 'The name of the add-on Nemia ships that the factory starts with.' }),
+  settings: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])).annotate({
+      description: "The values the factory starts with for the add-on's own settings, by name.",
+    }),
+  ),
+  whenOrigin: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "A host: the add-on is attached only where the factory's first writable volume was cloned from it.",
+    }),
+  ),
+  unlessOrigin: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "A host: the add-on is attached everywhere but where the factory's first writable volume was cloned from it.",
+    }),
+  ),
+}).annotate({
+  description: 'An add-on a factory made from the template starts with, and the origin it is attached under, where it has one.',
+});
+export type TemplateAddOn = typeof TemplateAddOn.Type;
+
 /** The manifest's spec, as written; a key it does not give is absent. */
 export const TemplateSpec = Schema.Struct({
   version: Schema.optionalKey(Schema.String.annotate({ description: "The content's version." })),
@@ -61,8 +84,14 @@ export const TemplateSpec = Schema.Struct({
   revisions: Schema.optionalKey(
     Schema.Literals(REVISIONS_POLICIES).annotate({ description: "Whether the factory's runs follow merged revisions." }),
   ),
+  addOns: Schema.optionalKey(
+    Schema.Array(TemplateAddOn).annotate({
+      description: 'The add-ons Nemia ships that a factory made from the template starts with, in order.',
+    }),
+  ),
 }).annotate({
-  description: "The template's manifest as written: its version, description, instruction, rules, parameters, hires and revisions policy.",
+  description:
+    "The template's manifest as written: its version, description, instruction, rules, parameters, hires, revisions policy and the add-ons a factory starts with.",
 });
 export type TemplateSpec = typeof TemplateSpec.Type;
 
@@ -138,7 +167,7 @@ const TemplateListed = Schema.Struct({
   ...Template.fields,
   spec: TemplateSpec.mapFields(Struct.omit(['instruction', 'rules'])).annotate({
     description:
-      "The template's manifest without its instruction or rules, which a read of the template answers: its version, description, parameters, hires and revisions policy.",
+      "The template's manifest without its instruction or rules, which a read of the template answers: its version, description, parameters, hires, revisions policy and starting add-ons.",
   }),
 }).annotate({ description: "A template as a list serves it, without its files' content (LISTED_WITHOUT)." });
 type TemplateListed = typeof TemplateListed.Type;

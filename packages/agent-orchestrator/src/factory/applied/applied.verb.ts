@@ -19,7 +19,9 @@ import { DRY_RUN_ALL, type CatalogTrust } from 'objects';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
-import { originSetsAt } from './declared.verb.ts';
+import { firstOriginOf, originSetsAt } from './declared.verb.ts';
+import { startingHolds } from '../../template/index.ts';
+import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import type {
@@ -32,10 +34,10 @@ import type {
   Volume,
 } from '../factory.ts';
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
-import { assembledAt } from './add-ons.verb.ts';
+import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
-import { catalogPackage, catalogTrust } from './from-catalog.verb.ts';
+import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
+import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
@@ -93,7 +95,7 @@ import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
-import { personAskedOf } from '../upgrade/person-files.ts';
+import { movesPersonOnly } from '../upgrade/person-asked.ts';
 import { filedByAPerson } from '../upgrade/filer.verb.ts';
 
 /**
@@ -889,6 +891,38 @@ const manyOf = (args: Args, key: string) => {
 };
 
 /**
+ * The add-ons the template at `at` lists as its factory's start that are attached to the factory `name` made with `volumes`
+ * (those whose origin condition holds on `firstOriginOf`), pinned as `nemia factory upgrade --add-on` pins them (`addOnsWanted`), and the
+ * `--set` words they give, in order. Refused `Invalid`, nothing filed, where the listing does not pass (`startingProblems`).
+ * @param at The template's source and, taken from a catalog, its pin.
+ * @param name The factory's name, said in a refusal.
+ * @param volumes The volumes the factory is given, in order.
+ */
+export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, name: string, volumes: readonly Volume[]) {
+  const starting = yield* startingOf(yield* templateRead(at));
+  if (starting.problems.length) return yield* Effect.fail(refusedMaking(at.source, name, starting.problems));
+  const origin = firstOriginOf(volumes);
+  const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin));
+  const addOns = started.length
+    ? yield* addOnsWanted([], {
+        factory: name,
+        attach: started.map(({ entry }) => entry.name),
+        detach: [],
+        verb: 'nemia factory add',
+        notDone: 'Nothing was filed.',
+      })
+    : [];
+  return { addOns, sets: started.flatMap(({ values }) => values.map((one) => `${one.key}=${String(one.value)}`)) };
+});
+
+/** `Invalid`: `source` cannot make `name`, each of `problems` a line, nothing filed. */
+const refusedMaking = (source: string, name: string, problems: readonly string[]) =>
+  new Invalid({
+    message: `${source} cannot make ${name}, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\nNothing was filed.`,
+    details: { kind: 'Factory', name },
+  });
+
+/**
  * What `nemia factory add --template` filed: the factory, its repositories, its file, the template it was made from and the folder or
  * archive it was read at, and the tree it runs from.
  */
@@ -969,11 +1003,13 @@ const addRefused = (name: string, given: string, args: Args, plan: string | unde
 };
 
 /**
- * The factory `args` name, made from the template `given` with `--set`'s settings, after those its first writable volume sets
- * (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes (`volumesGiven`); a template that does not
- * pass its check, a setting not declared, of the wrong type or required and not given, and what the render refuses (`Invalid`, every one
- * at once); a template a catalog lists with no `--plan` (`Invalid`) or the plan of another (`Conflict`), each naming the preview; then
- * as `addFactory` refuses. Under `--dry-run` it writes nothing and answers the preview (`AddPlanned`).
+ * The factory `args` name, made from the template `given` with the add-ons it lists as its start where their origin condition holds
+ * (`startedFor`), attached as an upgrade's `--add-on` attaches them, and with `--set`'s settings, after those the starting add-ons give
+ * and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes
+ * (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required and not given,
+ * and what the render refuses (`Invalid`, every one at once); a template a catalog lists with no `--plan` (`Invalid`) or the plan of
+ * another (`Conflict`), each naming the preview; then as `addFactory` refuses. Under `--dry-run` it writes nothing and answers the
+ * preview (`AddPlanned`).
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
@@ -984,20 +1020,21 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   });
   const at = yield* templateTaken(given, name, 'Nothing was filed.');
   const { source } = at;
-  const read = yield* renderedAt(at, [...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')]);
-  if ('problems' in read)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${source} cannot make ${name}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}:\n${read.problems.join('\n')}\nNothing was filed.`,
-        details: { kind: 'Factory', name },
-      }),
-    );
-  const template = { source, version: read.version, ...(at.from === undefined ? {} : { from: at.from }) } satisfies FactoryTemplate;
+  const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
+  const read = yield* renderedAt(at, [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')], undefined, addOns);
+  if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, read.problems));
+  const template = {
+    source,
+    version: read.version,
+    ...(at.from === undefined ? {} : { from: at.from }),
+    ...(addOns.length ? { addOns } : {}),
+  } satisfies FactoryTemplate;
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
   const digest = addPlanDigest(name, read, template);
   const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, otherwise: false });
   const installs = installsOfAdd(read);
-  const personOnly = personAskedOf({ packages: [{ catalog: at.from !== undefined, trust }], runs: installs.runs.length > 0 });
+  const moves = yield* trustedMoves(addOnMoves([], addOns), addOns);
+  const personOnly = movesPersonOnly(moves, addOns, installs.runs.length > 0, { from: at.from, trust });
   if (args.dryRun === DRY_RUN_ALL)
     return {
       kind: 'add',

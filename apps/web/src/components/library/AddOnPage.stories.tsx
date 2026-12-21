@@ -10,6 +10,7 @@ import { AddOnPage } from './AddOnPage';
 /** An add-on's page in the Library, its reads seeded: `inspect`, for `mill`, and `ledger`, for any factory. */
 const meta: Meta<ComponentProps<typeof AddOnPage> & { width: number }> = {
   title: 'Pages/AddOnPage',
+  tags: ['network'],
   component: AddOnPage,
   args: { name: 'inspect', width: 1100 },
   parameters: { msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', to: '1.2.0' }] }))] } },
@@ -58,8 +59,8 @@ export const Offers: Story = {
   play: async ({ canvasElement }) => {
     await expect(rowOf(canvasElement, 'forge')).toHaveAttribute('data-offer', 'add');
     await expect(rowOf(canvasElement, 'bench')).toHaveAttribute('data-offer', 'add');
-    await expect(rowOf(canvasElement, 'mill')).toHaveAttribute('data-offer', 'remove');
-    await expect(rowOf(canvasElement, 'mill')).toHaveTextContent('1.2.0');
+    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveAttribute('data-offer', 'remove');
+    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveTextContent('1.2.0');
   },
 };
 
@@ -80,13 +81,13 @@ export const AddToFactory: Story = {
 /** The same, in a narrow column. */
 export const AddToFactoryNarrow: Story = { ...AddToFactory, args: { name: 'inspect', width: 360 } };
 
-/** Remove on `mill`: what it detaches, and the filing asks to detach alone. */
+/** Remove on the factory that has it: what it detaches, and the filing asks to detach alone. */
 export const RemoveFromFactory: Story = {
   parameters: { msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', from: '1.2.0' }] }))] } },
   play: async ({ canvasElement, userEvent }) => {
     filed.body = null;
-    await userEvent.click(within(rowOf(canvasElement, 'mill')).getByRole('button', { name: 'Remove' }));
-    const sheet = await within(document.body).findByRole('dialog', { name: 'Remove inspect from mill' });
+    await userEvent.click(within(rowOf(canvasElement, MILL_FACTORY.name)).getByRole('button', { name: 'Remove' }));
+    const sheet = await within(document.body).findByRole('dialog', { name: `Remove inspect from ${MILL_FACTORY.name}` });
     await waitFor(() => expect(sheet.querySelector('[data-plan-section="addons"]')).toHaveTextContent('Detach inspect 1.2.0'));
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ detach: ['inspect'], plan: 'sha256-fixture' }));

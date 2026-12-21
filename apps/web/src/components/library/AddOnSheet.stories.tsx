@@ -14,6 +14,7 @@ import { AddOnSheet } from './AddOnSheet';
  */
 const meta: Meta<typeof AddOnSheet> = {
   title: 'Pages/AddOnSheet',
+  tags: ['network', 'overlay'],
   component: AddOnSheet,
   parameters: { layout: 'fullscreen', msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', to: '1.2.0' }] }))] } },
   args: { addOn: 'inspect', factory: 'forge', offer: addOnOffer('inspect', { template: null }), onClose: fn() },

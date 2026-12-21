@@ -14,10 +14,10 @@ const ADD_ON = 'security-review';
 export default {
   /**
    * An add-on's page lists every factory with its press, a factory made by hand included: Add opens the sheet with its note, which asks
-   * the api's real dry run. It is pressed on a page of its own, since the board is told the api's 409. The api says this add-on goes into sdlc and the factory is made from blank, and the sheet shows those
-   * words and offers no press: the board validates nothing. Cancel closes it. (A dry run that succeeds, and its filing, are held by
-   * the story with the api's answers faked, and by the orchestrator's own tests of the upgrade: a real attach needs a factory the
-   * daemon rendered.)
+   * the api's real dry run. The api says this add-on goes into sdlc and the factory is made from blank, and the sheet shows those words
+   * and offers no press: the board validates nothing. The sheet's close shuts it. It is pressed on a page of its own, since the board is
+   * told the api's 409. (A dry run that succeeds, and its filing, are held by the story with the api's answers faked, and by the
+   * orchestrator's own tests of the upgrade: a real attach needs a factory the daemon rendered.)
    */
   name: 'add-on-factories',
   route: '/',

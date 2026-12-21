@@ -102,7 +102,23 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     placeholderData: keepPreviousData,
   });
   const tick = (start: string, checked: boolean) => setAccepted(checked ? [...accepted, start] : accepted.filter((one) => one !== start));
-  return { names, factory, setPicked, draft, setDraft, commit: () => setGiven(draft.trim()), accepted, tick, ask, preview };
+  return {
+    names,
+    factory,
+    setPicked,
+    draft,
+    setDraft,
+    commit: () => {
+      if (draft.trim() === given) return;
+      setGiven(draft.trim());
+      setAccepted([]);
+    },
+    edited: draft.trim() !== given,
+    accepted,
+    tick,
+    ask,
+    preview,
+  };
 }
 
 /** The plan's sections, each drawn only where the plan has something to say. */
@@ -201,7 +217,7 @@ export function CatalogAddSheet({
     onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
   });
   const plan = preview.data;
-  const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching;
+  const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching && !flow.edited;
   return (
     <SideSheet variant="modal" title={`Add ${item.name}`} isOpen onClose={onClose} className={AT_THE_RIGHT}>
       <div className="flex min-w-0 flex-col gap-4" data-catalog-add-sheet>

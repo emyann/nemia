@@ -220,6 +220,26 @@ export const TickRenameAdd: Story = {
   },
 };
 
+/** A start ticked is let go when the workflow is renamed: its name follows the workflow's, so the next dry run accepts none. */
+export const RenameAfterTick: Story = {
+  parameters: { msw: { handlers: [upgrade(withStart)] } },
+  play: async ({ userEvent }) => {
+    const open = await shows();
+    await userEvent.click(await within(open).findByRole('checkbox', { name: /writer/ }));
+    await waitFor(() => expect(sent.asks.at(-1)?.accept).toEqual(['writer']));
+    const name = within(open).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'weekly');
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(sent.asks.at(-1)).toEqual({
+        addOns: [{ name: 'workflow/writer@nemia-packages' }],
+        renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
+      }),
+    );
+  },
+};
+
 /** Cancel closes the sheet and files nothing. */
 export const Cancelled: Story = {
   play: async ({ args, userEvent }) => {

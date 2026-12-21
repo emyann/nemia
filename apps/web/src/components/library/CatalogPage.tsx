@@ -36,50 +36,52 @@ function ItemsTable({
   onAdd: (item: CatalogItem) => void;
 }) {
   return (
-    <Table aria-label="Items" density="dense" className="table-fixed">
-      <TableHeader>
-        <Column id="name" isRowHeader className={HEAD}>
-          Name
-        </Column>
-        <Column id="kind" className={`${HEAD} w-24`}>
-          Kind
-        </Column>
-        <Column id="description" className={HEAD}>
-          Description
-        </Column>
-        <Column id="installed" className={`${HEAD} w-28`}>
-          Installed
-        </Column>
-        <Column id="used" className={`${HEAD} w-24`}>
-          Used by
-        </Column>
-        <Column id="add" className="w-24">
-          Add
-        </Column>
-      </TableHeader>
-      <TableBody>
-        {items.map((item) => (
-          <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
-            <Cell className="break-all">
-              <Body size="medium" component="span" className="font-mono">
-                {item.name}
-              </Body>
-            </Cell>
-            <Cell>{item.kind}</Cell>
-            <Cell className="break-words">{item.description ?? ''}</Cell>
-            <Cell>{item.installed ? 'yes' : 'no'}</Cell>
-            <Cell>{item.factories === undefined ? '' : item.factories.length}</Cell>
-            <Cell>
-              {offered(item) && (
-                <Button variant="outlined" aria-label={`Add ${item.name}`} onPress={() => onAdd(item)}>
-                  Add
-                </Button>
-              )}
-            </Cell>
-          </Row>
-        ))}
-      </TableBody>
-    </Table>
+    <div className="overflow-x-auto" data-items-box>
+      <Table aria-label="Items" density="dense" className="min-w-160 table-fixed">
+        <TableHeader>
+          <Column id="name" isRowHeader className={HEAD}>
+            Name
+          </Column>
+          <Column id="kind" className={`${HEAD} w-24`}>
+            Kind
+          </Column>
+          <Column id="description" className={HEAD}>
+            Description
+          </Column>
+          <Column id="installed" className={`${HEAD} w-28`}>
+            Installed
+          </Column>
+          <Column id="used" className={`${HEAD} w-24`}>
+            Used by
+          </Column>
+          <Column id="add" className="w-24">
+            Add
+          </Column>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
+              <Cell className="break-all">
+                <Body size="medium" component="span" className="font-mono">
+                  {item.name}
+                </Body>
+              </Cell>
+              <Cell>{item.kind}</Cell>
+              <Cell className="break-words">{item.description ?? ''}</Cell>
+              <Cell>{item.installed ? 'yes' : 'no'}</Cell>
+              <Cell>{item.factories === undefined ? '' : item.factories.length}</Cell>
+              <Cell>
+                {offered(item) && (
+                  <Button variant="outlined" aria-label={`Add ${item.name}`} onPress={() => onAdd(item)}>
+                    Add
+                  </Button>
+                )}
+              </Cell>
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 

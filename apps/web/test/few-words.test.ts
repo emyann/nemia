@@ -26,7 +26,7 @@ const KEPT: Readonly<Record<string, string>> = {
   'apps/web/src/components/library/AddOnSheet.tsx#Adding or removing it files a change you approve. Runs already started keep what they have.':
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
   'apps/web/src/components/library/CatalogAddSheet.tsx#A person approves this: it runs code from a catalog nobody vouched for.':
-    "the one warning of the Add sheet, in the owner's own words: why only a person files it",
+    'the one warning of the Add sheet, in the words design gave it and a person approved: why only a person files it',
 };
 
 /**

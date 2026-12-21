@@ -68,6 +68,31 @@ export const TemplateAddOn = Schema.Struct({
 });
 export type TemplateAddOn = typeof TemplateAddOn.Type;
 
+/** An add-on a template version attaches on an upgrade from an older major (`spec.upgrade.addOns`). */
+export const TemplateUpgradeAddOn = Schema.Struct({
+  name: Schema.String.annotate({ description: 'The name of the add-on Nemia ships that the upgrade attaches.' }),
+  whenSetting: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])).annotate({
+      description:
+        'The values the factory held of these settings before the upgrade: the add-on is attached only where it held each; absent attaches it always.',
+    }),
+  ),
+}).annotate({ description: 'An add-on an upgrade attaches, and the settings the factory held that it is picked by, where it has any.' });
+export type TemplateUpgradeAddOn = typeof TemplateUpgradeAddOn.Type;
+
+/** What an upgrade onto a template version from an older major does (`spec.upgrade`). */
+export const TemplateUpgrade = Schema.Struct({
+  addOns: Schema.optionalKey(
+    Schema.Array(TemplateUpgradeAddOn).annotate({
+      description: 'The add-ons the upgrade attaches, each picked by the settings the factory held.',
+    }),
+  ),
+  removedSettings: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({ description: 'The settings the version removes: an upgrade says them removed, not dropped.' }),
+  ),
+}).annotate({ description: 'What an upgrade onto the version from an older major attaches and removes.' });
+export type TemplateUpgrade = typeof TemplateUpgrade.Type;
+
 /** The manifest's spec, as written; a key it does not give is absent. */
 export const TemplateSpec = Schema.Struct({
   version: Schema.optionalKey(Schema.String.annotate({ description: "The content's version." })),
@@ -89,6 +114,7 @@ export const TemplateSpec = Schema.Struct({
       description: 'The add-ons Nemia ships that a factory made from the template starts with, in order.',
     }),
   ),
+  upgrade: Schema.optionalKey(TemplateUpgrade),
 }).annotate({
   description:
     "The template's manifest as written: its version, description, instruction, rules, parameters, hires, revisions policy and the add-ons a factory starts with.",

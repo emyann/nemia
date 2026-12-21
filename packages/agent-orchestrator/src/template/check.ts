@@ -19,7 +19,9 @@ import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
+import { declaredSettings } from './declared.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
+import { removedRefusals } from './upgrade-add-ons.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
 import {
   documentFile,
@@ -1003,6 +1005,7 @@ export function checkTemplate(
     ...firstWorkflowRefusals(held),
     ...originRefusals(held),
     ...startingOriginRefusals(held.manifest),
+    ...removedRefusals(held.manifest, Object.keys(declaredSettings(folder, text))),
     ...groupRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),

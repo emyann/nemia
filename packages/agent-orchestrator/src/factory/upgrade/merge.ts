@@ -555,7 +555,7 @@ function sideLines(name: string, text: string | null) {
 }
 
 /** What files the upgrade a preview printed: its line, the plan's digest, and the settings it drops from the factory's file. */
-export type PlanNext = { line: string; digest: string; dropped: readonly string[] };
+export type PlanNext = { line: string; digest: string; dropped: readonly string[]; removed?: readonly string[] };
 
 /** The templates of a switch, by name: the one the base holds, and the one it switches onto. */
 export type Switched = { from: string; to: string };
@@ -591,6 +591,7 @@ export function planLines(name: string, from: string, to: string, merge: TreeMer
       ...sideLines('ours', conflict.ours),
       ...sideLines('theirs', conflict.theirs),
     );
+  if (next.removed?.length) lines.push(`removed: ${next.removed.join(', ')}`);
   if (next.dropped.length) lines.push(`dropped: ${next.dropped.join(', ')}`);
   lines.push(`plan: ${next.digest}`);
   if (!merge.conflicts.length) return [...lines, `${next.line} files it; the daemon merges it on its next pass.`];

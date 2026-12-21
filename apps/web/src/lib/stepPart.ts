@@ -197,8 +197,8 @@ const ranNote = (step: StepView, ranMs: number | null) =>
 
 /**
  * The time box of each kind: at work for how long and since when, but queued, at rest, where its session or its check waits for room
- * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or failed at its end and how long
- * it ran, and to come after the steps it waits for.
+ * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or
+ * failed at its end and how long it ran, and to come after the steps it waits for.
  */
 function timeOf(step: StepView, kind: StepKind, now: Date) {
   const { start, end, ranMs } = sessionOf(step);

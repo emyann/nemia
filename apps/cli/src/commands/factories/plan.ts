@@ -81,7 +81,7 @@ const INSTALLS = {
  * What an upgrade installs beyond what the factory had, a line per part that holds anything, for the person to approve.
  * @param installs What it installs, as the api answers it; undefined where it installs nothing new.
  */
-export const installsLines = (installs: FactoryUpgradePlan['installs']) =>
+export const installsLines = (installs: FactoryUpgradePlan['installs'] | FactoryAddPlan['installs']) =>
   installs === undefined
     ? []
     : (Object.keys(INSTALLS) as (keyof typeof INSTALLS)[]).flatMap((part) =>
@@ -93,7 +93,8 @@ export const installsLines = (installs: FactoryUpgradePlan['installs']) =>
  * its commit, its trust label, what it installs, the plan's digest and the line that makes the factory.
  * @param plan The preview, as the api answers it.
  */
-export function addPlanLines({ name, template, installs, trust, digest, line }: FactoryAddPlan) {
+export function addPlanLines(plan: FactoryAddPlan) {
+  const { name, template, installs, trust, digest, line } = plan;
   const at = template.from === undefined ? '' : ` from ${template.from.repository}@${template.from.commit.slice(0, 7)}`;
   return [
     `${name}: made from ${template.source} at ${template.version}${at}`,

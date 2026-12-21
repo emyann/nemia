@@ -3,6 +3,7 @@
  * (`addOnMoves`), and the lock file its tree carries (`lockText`), which says exactly what was assembled. A factory with no add-on
  * carries none, so its tree is the template's render alone.
  */
+import type { CatalogTrust } from 'objects';
 import { frontmatterValues, withValuesAt } from '../../frontmatter/frontmatter.ts';
 import { isMap } from '../../template/index.ts';
 import type { FactoryAddOn } from '../factory.ts';
@@ -31,8 +32,11 @@ export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryA
     );
   });
 
-/** An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name. */
-export type AddOnMove = { name: string; from?: string; to?: string };
+/**
+ * An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name; one taken from a catalog with
+ * the trust label the person gave that catalog.
+ */
+export type AddOnMove = { name: string; from?: string; to?: string; trust?: CatalogTrust };
 
 /**
  * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name, one from a catalog said at its

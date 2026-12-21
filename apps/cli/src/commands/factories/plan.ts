@@ -42,15 +42,38 @@ function sideLines(name: string, text: string | null) {
  * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
  */
 export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
-  (moves ?? []).map(({ name, from, to }) =>
-    from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`,
-  );
+  (moves ?? []).map(({ name, from, to, trust }) => {
+    const line =
+      from === undefined ? `attaches: ${name} ${to}` : to === undefined ? `detaches: ${name} ${from}` : `moves: ${name} ${from} → ${to}`;
+    return trust === undefined ? line : `${line} (${trust})`;
+  });
 
 /**
  * What the first add-ons of a factory made from no template leave as it is.
  * @param name The factory's name.
  */
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
+
+/** The heading of each part of what an upgrade installs, in the order a person reads them. */
+const INSTALLS = {
+  runs: 'runs on the machine',
+  roles: 'can do in Nemia',
+  servers: 'connects to',
+  steps: 'changes',
+  reads: 'agents reading new text',
+  settings: 'new settings',
+} as const;
+
+/**
+ * What an upgrade installs beyond what the factory had, a line per part that holds anything, for the person to approve.
+ * @param installs What it installs, as the api answers it; undefined where it installs nothing new.
+ */
+const installsLines = (installs: FactoryUpgradePlan['installs']) =>
+  installs === undefined
+    ? []
+    : (Object.keys(INSTALLS) as (keyof typeof INSTALLS)[]).flatMap((part) =>
+        installs[part].length ? [`${INSTALLS[part]}: ${installs[part].join(', ')}`] : [],
+      );
 
 /** Where a person gives the factory what it lacks, by its kind. */
 const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;
@@ -117,7 +140,13 @@ function headLines({ name, from, to, switched, addOns, first }: FactoryUpgradePl
  */
 export function planLines(plan: FactoryUpgradePlan) {
   const { name, merge, next } = plan;
-  const lines = [...headLines(plan), ...addOnLines(plan.addOns), ...reliesLines(plan.name, plan.relies), ...suggestLines(plan.suggests)];
+  const lines = [
+    ...headLines(plan),
+    ...addOnLines(plan.addOns),
+    ...installsLines(plan.installs),
+    ...reliesLines(plan.name, plan.relies),
+    ...suggestLines(plan.suggests),
+  ];
   lines.push(`merges cleanly: ${merge.merged.length}`);
   for (const merged of merge.merged) lines.push(`  ${merged.at}  from ${FROM[merged.from]}`);
   lines.push(`conflicts: ${merge.conflicts.length}`);

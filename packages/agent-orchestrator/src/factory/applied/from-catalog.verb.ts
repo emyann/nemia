@@ -16,7 +16,9 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';
 import { sameRepository } from '../../skills/catalog/index.ts';
 import { snapshotted } from '../../skills/snapshot.store.ts';
-import type { PackageFrom } from '../factory.ts';
+import type { FactoryAddOn, PackageFrom } from '../factory.ts';
+import type { AddOnMove } from './packages.ts';
+import { CatalogDoor } from '../../skills/catalog.store.ts';
 import { catalogNamed, type BlockKind } from '../../template/door/templates.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
@@ -124,4 +126,22 @@ export const fetchedBlock = Effect.fn('fetchedBlock')(function* (from: PackageFr
     fs.renameSync(staging, folder);
   }
   return folder;
+});
+
+/**
+ * `moves` with the trust label the person gave the catalog each add-on attached or moved was taken from, by `addOns`, the add-ons wanted;
+ * one of Nemia or of a folder, or of a catalog since removed, carries none.
+ * @param moves How the add-ons change.
+ * @param addOns The add-ons wanted, by whose source a move is found.
+ */
+export const trustedMoves = Effect.fn('trustedMoves')(function* (moves: readonly AddOnMove[], addOns: readonly FactoryAddOn[]) {
+  const door = (yield* CatalogDoor).catalogs;
+  return yield* Effect.forEach(moves, (move) =>
+    Effect.gen(function* () {
+      const catalog = catalogNamed(addOns.find((one) => one.name === move.name)?.source ?? '')?.catalog;
+      if (move.to === undefined || catalog === undefined) return move;
+      const record = yield* door.read(catalog);
+      return record === undefined ? move : { ...move, trust: record.spec.trust };
+    }),
+  );
 });

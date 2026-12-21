@@ -100,6 +100,35 @@ describe('an upgrade into a major attaches the add-ons the version declares, pic
     );
     assert.equal(record('off').settings.proofCommand, 'y');
   });
+  test('a factory that never set the setting is picked at the default the version it leaves declared', async () => {
+    const dir = await made('unset');
+    millAfter(dir, REMOTE_PICKS);
+    const plan = await filed('unset', '--to', '1.0.0');
+    assert.deepEqual(plan.addOns, [{ name: 'rival', to: '1.0.0', when: 'remote=false' }]);
+    assert.deepEqual(
+      record('unset').template.addOns?.map((one) => one.name),
+      ['rival'],
+    );
+  });
+  test('the add-ons the declaration picks come before those the factory has', async () => {
+    const dir = await made('first', ['remote=true'], false);
+    const extra = path.join(builtins, 'add-ons', 'extra');
+    if (!fs.existsSync(extra)) {
+      fs.cpSync(path.join(builtins, 'add-ons', 'proof'), extra, { recursive: true });
+      fs.renameSync(path.join(extra, 'steps/proof.md'), path.join(extra, 'steps/extra.md'));
+      fs.renameSync(path.join(extra, 'agents/proof-agent'), path.join(extra, 'agents/extra-agent'));
+      for (const file of ['nemia.yaml', 'agents/extra-agent/agent.yaml'])
+        fs.writeFileSync(path.join(extra, file), fs.readFileSync(path.join(extra, file), 'utf8').replaceAll('proof-agent', 'extra-agent').replace(/name: proof/, 'name: extra').replace('dev/proof', 'dev/extra').replace('node: proof', 'node: extra').replace(/  settings:\n.*\n/, ''));
+    }
+    await filed('first', '--add-on', 'extra');
+    await reconciled(readFactoryAt(ROOT, 'first') as never);
+    millAfter(dir, { addOns: [{ name: 'proof' }], removedSettings: ['remote'] });
+    await filed('first', '--to', '1.0.0');
+    assert.deepEqual(
+      record('first').template.addOns?.map((one) => one.name),
+      ['proof', 'extra'],
+    );
+  });
   test('the declaration is held to the preview: filing it without the plan is refused, nothing written', async () => {
     const dir = await made('held', ['remote=true']);
     millAfter(dir, REMOTE_PICKS);

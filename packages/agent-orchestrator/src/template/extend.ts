@@ -1,5 +1,5 @@
 /**
- * What an add-on adds to one step of the template (`extended`): its instructions, its closeout, its checks, its skills, what it reads
+ * What an add-on adds to one step of the template (`extended`): its instructions, its closeout, its checks, its skills, its MCP servers, what it reads
  * and what it is denied. Each is an addition: a name the step has already is refused, and nothing of the step is changed or taken out.
  * Pure, on the files' texts.
  */
@@ -141,6 +141,7 @@ export function extended(at: Extended, extend: Extend, files: Files) {
     } satisfies Extension as Extension;
   addNames(draft, file, 'consumes', extend.consumes);
   addNames(draft, file, 'skills', extend.skills);
+  addNames(draft, file, 'mcp', extend.mcp);
   addChecks(draft, file, extend.checks);
   addDenies(draft, file, at.harness, extend.deny);
   const schema = extend.output === undefined ? undefined : addOutput(draft, at, files, extend.output.path);

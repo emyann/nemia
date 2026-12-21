@@ -57,6 +57,7 @@ export const AddOnExtend = Schema.Struct({
     ).annotate({ description: 'The named checks it adds.' }),
   ),
   skills: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The skills it adds.' })),
+  mcp: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The MCP servers it adds.' })),
   consumes: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'What the step now reads from an earlier one.' })),
   deny: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: 'The tools the step is denied besides.' })),
 }).annotate({ description: 'What it adds to one step of the template.' });

@@ -18,7 +18,7 @@ import { runReadingOf, stepsReadingOf } from '../object/read.verb.ts';
 import { framed, framedPartsOf, unjudgedStateOf } from '../runlist/runlist.verb.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { folderReader } from '../summary/reads.verb.ts';
-import { summaryOf, unjudgedFields } from '../summary/summary.verb.ts';
+import { summaryOf, unjudgedFields } from '../summary/run-summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
 import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';

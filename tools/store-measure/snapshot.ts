@@ -18,6 +18,9 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { essentialOf, NONE, retainedOf, snapshotRead, targetOf, type Graph } from './graph.ts';
 
+/** The holder whose entries' fields are walked (`Findings.fields`). */
+export const FIELDS_OF = 'informer.runs';
+
 /** The property of the global object a measure fills with its holders, by the names it wants them read under. */
 export const REGISTRY = 'storeMeasureHolders';
 
@@ -45,8 +48,12 @@ export type TextGroup = {
 /** A variable of a closure's context, by its label: the most one value of it retains, and how many values are held under that label. */
 export type Closure = { holder: string; retainedMb: number; instances: number };
 
+/** One property path of a holder's entries (`value.judged.phase`): what its values retain together, and under how many entries. */
+export type Field = { path: string; retainedMb: number; entries: number };
+
 /** What a snapshot said. */
 export type Findings = {
+  fields?: { holder: string; entries: number; fields: Field[] };
   closures: Closure[];
   nodes: number;
   edges: number;
@@ -57,7 +64,7 @@ export type Findings = {
 };
 
 /** What `heapFindings` is asked: the registry's property name, the least a text is to be grouped, and how many retainers to keep. */
-export type FindOptions = { registry?: string; minTextBytes?: number; top?: number };
+export type FindOptions = { registry?: string; minTextBytes?: number; top?: number; fields?: string };
 
 type Label = { text: string; registry: boolean };
 type Chains = { parent: Uint32Array; via: Uint32Array; label: Uint32Array; labels: Label[] };
@@ -344,6 +351,84 @@ const groupOf = (g: Acc) => {
   } satisfies TextGroup;
 };
 
+/** How many property names deep a field's path goes, below an entry; `value.judged` is read one deeper (a judgement's parts). */
+const FIELD_DEPTH = 2;
+
+/** The path an edge from a node labelled `here` gives its target: the property's name below the depth asked, else the node's own. */
+function fieldPath(graph: Graph, edge: number, here: string) {
+  const depth = here === '' ? 0 : here.split('.').length;
+  if (edgeType(graph, edge) === 'property' && (depth < FIELD_DEPTH || here === 'value.judged'))
+    return here === '' ? edgeName(graph, edge) : `${here}.${edgeName(graph, edge)}`;
+  return here === '' ? '(internal)' : here;
+}
+
+/**
+ * Every node `entry` dominates, each labelled by the shortest chain from the entry that reaches it, `credit`ed to that path. A node is
+ * taken once its dominator is, which the chain from the entry reaches first.
+ */
+function creditedFrom(
+  graph: Graph,
+  dom: ReturnType<typeof retainedOf>,
+  entry: number,
+  owned: (edge: number) => boolean,
+  credit: (path: string, node: number) => void,
+) {
+  const label = new Map<number, string>([[entry, '']]);
+  const queue = [entry];
+  for (let head = 0; head < queue.length; head++) {
+    const n = queue[head];
+    const here = label.get(n) as string;
+    const [from, to] = edgesOf(graph, n);
+    for (let e = from; e < to; e++) {
+      const target = targetOf(graph, e);
+      if (label.has(target) || !owned(e) || !label.has(dom.idom[target])) continue;
+      const next = fieldPath(graph, e, here);
+      label.set(target, next);
+      credit(next, target);
+      queue.push(target);
+    }
+  }
+}
+
+/**
+ * What each property of the entries of the Map held at `holder` holds, by path from the entry (`run.steps`, `value.views`,
+ * `value.judged.read`): every node an entry dominates, so what freeing it would free, is counted once, under the path of the
+ * shortest chain from the entry that reaches it, so the rows add up to the entries' retained size and an object two fields share is
+ * named for the first. Only the entries' own property edges are walked and nothing is registered, so the dominators stay the measure's
+ * own.
+ * @param graph The snapshot.
+ * @param dom Each node's dominator and retained size.
+ * @param holder The Map's node.
+ */
+function fieldsOf(graph: Graph, dom: ReturnType<typeof retainedOf>, holder: number) {
+  const entries: number[] = [];
+  const [from, to] = edgesOf(graph, holder);
+  for (let e = from; e < to; e++) {
+    if (edgeType(graph, e) !== 'internal' || edgeName(graph, e) !== 'table') continue;
+    const [tf, tt] = edgesOf(graph, targetOf(graph, e));
+    for (let k = tf; k < tt; k++) if (typeName(graph, targetOf(graph, k)) === 'object') entries.push(targetOf(graph, k));
+  }
+  const owned = ownedOf(graph);
+  const found = new Map<string, { bytes: number; count: number }>();
+  const credit = (at: string, node: number) => {
+    const one = found.get(at) ?? { bytes: 0, count: 0 };
+    one.bytes += sizeOf(graph, node);
+    one.count++;
+    found.set(at, one);
+  };
+  for (const entry of entries) {
+    credit('(entry itself)', entry);
+    creditedFrom(graph, dom, entry, owned, credit);
+  }
+  return {
+    entries: entries.length,
+    fields: [...found.entries()]
+      .map(([at, one]) => ({ path: at, retainedMb: mb(one.bytes), entries: one.count }))
+      .sort((x, y) => y.retainedMb - x.retainedMb)
+      .slice(0, 40),
+  };
+}
+
 /**
  * What `graph` holds, named.
  * @param graph The snapshot, read by `snapshotRead`.
@@ -362,7 +447,9 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
     reachableMb: mb(reachableOf(graph, owned, h.node, stamp, i + 1)),
   }));
   const { consStrings, groups } = textsOf(graph, chains, minTextBytes);
+  const walked = registry?.holders.find((h) => h.name === options.fields);
   return {
+    ...(walked ? { fields: { holder: walked.name, ...fieldsOf(graph, dom, walked.node) } } : {}),
     nodes: graph.count,
     edges: graph.firstEdge[graph.count],
     holders,
@@ -384,8 +471,8 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
  *   shared over the runs, `—` where there are none.
  */
 export function findingsRendered(
-  findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts'>,
-  before?: Pick<Findings, 'holders' | 'closures' | 'texts'>,
+  findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts' | 'fields'>,
+  before?: Pick<Findings, 'holders' | 'closures' | 'texts' | 'fields'>,
   runs?: { now: number; before?: number },
 ) {
   const perRun = (mb: number | undefined, count: number | undefined) =>
@@ -401,6 +488,18 @@ export function findingsRendered(
         const cells = [h.name, beside(was?.retainedMb, h.retainedMb), beside(was?.reachableMb, h.reachableMb), String(h.entries ?? '—')];
         if (runs) cells.push(beside2(perRun(was?.retainedMb, runs.before), perRun(h.retainedMb, runs.now)));
         return cells;
+      }),
+    ),
+    rows(
+      `| field of ${findings.fields?.holder ?? ''} | retained MB | KB / entry |\n|---|---|---|`,
+      (findings.fields?.fields ?? []).map((f) => {
+        const was = before?.fields?.fields.find((x) => x.path === f.path);
+        const per = (mb: number | undefined, n: number | undefined) => (mb === undefined || !n ? '—' : ((mb * 1000) / n).toFixed(1));
+        return [
+          f.path,
+          beside(was?.retainedMb, f.retainedMb),
+          beside2(per(was?.retainedMb, before?.fields?.entries), per(f.retainedMb, findings.fields?.entries)),
+        ];
       }),
     ),
     rows(
@@ -452,7 +551,7 @@ export async function main(args: readonly string[]) {
     process.stderr.write(`store-measure snapshot: ${args[0]} is not there: name a file v8.writeHeapSnapshot wrote. ${usage}\n`);
     return 2;
   }
-  const findings = heapFindings(await snapshotRead(args[0]), { registry: REGISTRY });
+  const findings = heapFindings(await snapshotRead(args[0]), { registry: REGISTRY, fields: FIELDS_OF });
   if (json !== undefined) fs.writeFileSync(json, `${JSON.stringify(findings)}\n`);
   else process.stdout.write(`${findingsRendered(findings)}\n`);
   return 0;

@@ -37,6 +37,7 @@ const preview = async (canvasElement: HTMLElement, userEvent: { click: (el: Elem
 const sections = (root: HTMLElement) => [...root.querySelectorAll('[data-plan-section]')].map((s) => s.getAttribute('data-plan-section'));
 
 const newer = (width: number, plan: ReturnType<typeof upgradePlan>, refusal?: string) => ({
+  tags: ['network'],
   parameters: { msw: { handlers: [upgradeHandler(plan, refusal)] } },
   render: ({ width }: Width) => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), width),
 });

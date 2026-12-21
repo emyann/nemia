@@ -21,7 +21,7 @@ import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken, startsAccepted } from './blank.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
-import { startsWanted, suggestedBy, type Suggested } from './suggested.ts';
+import { acceptedAtOf, startsWanted, suggestedBy, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
 import { reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
@@ -34,7 +34,7 @@ import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/tem
 import { planAskedOf } from './plan-asked.ts';
 import { movesPersonOnly } from './person-asked.ts';
 import { filedByAPerson } from './filer.verb.ts';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
@@ -663,7 +663,9 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
     version: to,
     ...(asked.at.from === undefined ? {} : { from: asked.at.from }),
     ...(addOns.length ? { addOns } : {}),
-    ...(accepts.length ? { accepts } : {}),
+    ...(accepts.length
+      ? { accepts, acceptedAt: acceptedAtOf(factory.template.acceptedAt, accepts, new Date(yield* Clock.currentTimeMillis).toISOString()) }
+      : {}),
   };
   const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
   const suggests = yield* tried(() => suggestsSaid(base, render.entries, accepts));

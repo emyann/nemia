@@ -3,7 +3,7 @@
  * template (`BLANK`) with the add-on in it, and keeps what it had, its workflows where they are (`blank.ts`). What it would change is
  * read whole before anything is written (`firstAddOnsAsked`), and written by `firstAddOnsTaken`.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
@@ -12,7 +12,7 @@ import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { addOnMoves } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { acceptedOf, offeredBy } from '../applied/accepted.ts';
-import { startsJudged, startsWanted } from './suggested.ts';
+import { acceptedAtOf, startsJudged, startsWanted } from './suggested.ts';
 import type { AcceptAsked } from '../../../contracts/accepted-triggers.contract.ts';
 import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import { renderedAt } from '../applied/applied.verb.ts';
@@ -133,7 +133,14 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   const left = leftovers(home, name, render.entries, tree);
   if (left.length)
     return yield* Effect.fail(new Conflict({ message: `${verb}: ${leftoverRefusal(name, left)} ${notDone}`, details: about }));
-  const template = { source: BLANK, version: render.version, addOns, ...(accepts.length ? { accepts } : {}) } satisfies FactoryTemplate;
+  const template = {
+    source: BLANK,
+    version: render.version,
+    addOns,
+    ...(accepts.length
+      ? { accepts, acceptedAt: acceptedAtOf(undefined, accepts, new Date(yield* Clock.currentTimeMillis).toISOString()) }
+      : {}),
+  } satisfies FactoryTemplate;
   const { schedules: _accepted, ...kept } = wiring;
   const { triggers: all, ...others } = kept;
   const accepted = acceptedOf(offeredBy(render.entries), { held: accepts, accept: [], decline: [] }).triggers.map((t) => t.name);

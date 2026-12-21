@@ -26,6 +26,7 @@ import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { schedulesListed } from '../schedule/listed.store.ts';
+import { FACTORY_UNSCHEDULE } from '../schedule/schedule.verb.ts';
 import { appliedDir, cardTriggersOf, schedulesOf, treeDir } from '../applied/applied.store.ts';
 import { appliedKey } from '../door/index.ts';
 import { CATALOGS_ADD, CATALOGS_UPDATE, catalogRemove } from '../../skills/catalog.verb.ts';
@@ -314,6 +315,53 @@ describe('an add-on attached, moved and detached: the packages assembled again a
       'detached by the add-on name, whatever name its workflow took',
     );
   });
+  test('an agent a package brings is used by the factory that took the package, whoever it took', async () => {
+    await made('brought');
+    const shelf = scratch('wf-add-ons-brought-');
+    stand().world.repository(shelf, {});
+    const files = {
+      'kit/agents/writer/agent.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'Agent',
+        metadata: { name: 'writer' },
+        spec: { role: 'Writer', description: 'Writes plainly.' },
+      }),
+      'kit/agents/writer/instructions.md': 'You write plainly.\n',
+      'kit/add-ons/notes/nemia.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'notes', description: 'Brings the writer.' },
+        spec: { version: '1.0.0', blocks: { agents: ['writer'] } },
+      }),
+    };
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(shelf, file)), { recursive: true });
+      fs.writeFileSync(path.join(shelf, file), text);
+    }
+    stand().world.commit(shelf, 'the writer and notes');
+    await handled(CATALOGS_ADD, { source: shelf, name: 'brought-shelf' }, { place: stand().place, env: ENV });
+    await filed('brought', '--add-on', 'notes@brought-shelf');
+    assert.equal((await pass('brought')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('brought', WRITER) ?? '', /You write plainly/);
+    const read = await handled(CATALOGS_UPDATE, { name: 'brought-shelf' }, { place: stand().place, env: ENV });
+    const users = Object.fromEntries(read.status.items.map((item) => [`${item.kind}/${item.name}`, item.factories]));
+    assert.deepEqual([users['agent/writer'], users['add-on/notes']], [['brought'], ['brought']]);
+  });
+  test('REFUSED, nothing written: a name for a workflow that is no folder name, and a rename of a block this filing does not attach', async () => {
+    await made('badname');
+    const bad = await Promise.all(
+      ['../../x', '', 'Weekly', 'a/b'].map((name) =>
+        factory('upgrade', 'badname', '--block', 'workflow/notes@shelf', '--rename', `workflow/notes@shelf=${name}`, '--dry-run').then(
+          () => undefined,
+          (err: { _tag?: string; details?: { causes?: { field: string }[] } }) => [err._tag, err.details?.causes?.[0]?.field],
+        ),
+      ),
+    );
+    assert.deepEqual(
+      bad,
+      [0, 1, 2, 3].map(() => ['Invalid', 'renames']),
+    );
+  });
   test('REFUSED, nothing written: a rename of a block this filing does not attach', async () => {
     await made('unattached');
     const before = factoryText(ROOT, 'unattached');
@@ -372,7 +420,15 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     const before = factoryText(ROOT, 'plugged');
     await assert.rejects(factory('upgrade', 'plugged', '--add-on', 'translate@others', '--dry-run'), refusedAbout('Invalid', about));
     assert.equal(factoryText(ROOT, 'plugged'), before, 'the workflow is never added for it');
-    await filed('plugged', '--block', 'workflow/release-notes@release-shelf');
+    const block = 'workflow/release-notes@release-shelf';
+    const lost = { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'renames' }] };
+    await assert.rejects(
+      factory('upgrade', 'plugged', '--block', block, '--rename', `${block}=news`, '--add-on', 'translate@others', '--dry-run'),
+      refusedAbout('Conflict', lost),
+      'an add-on that plugs into the workflow by its own name would lose it',
+    );
+    assert.equal(factoryText(ROOT, 'plugged'), before);
+    await filed('plugged', '--block', block);
     await filed('plugged', '--add-on', 'translate@others');
     assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /after: write[\s\S]*Translate the notes/);
@@ -567,6 +623,7 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     assert.deepEqual([schedulesOf(ROOT, templated('suggested')), cardTriggersOf(ROOT, templated('suggested'))], [{}, []]);
     const wiring = JSON.parse(inTree('suggested', 'factory.json') ?? '{}') as Record<string, unknown>;
     assert.deepEqual([wiring.schedules, wiring.triggers], [undefined, undefined], 'a factory that accepts nothing renders as it did');
+    assert.doesNotMatch(inTree('suggested', 'nemia.lock.yaml') ?? '', /\bas:|accepts/, 'the lock says nothing of the new fields');
   });
   test('accepted with the workflow, a start lands in the same merge, is kept by the factory and is taken back by declining it', async () => {
     await plain('accepting');
@@ -595,16 +652,26 @@ describe('a factory made from no template takes an add-on, and keeps what it had
       [['accepting', 'notes', time.cron]],
       'a start the tree holds is listed, and fires',
     );
+    await assert.rejects(
+      handled(FACTORY_UNSCHEDULE, { factory: 'accepting', workflow: 'notes' }, { place: stand().place, env: ENV }),
+      refusedAbout('Invalid', { kind: 'Schedule', name: 'notes' }),
+      'a start the factory accepted is taken back by declining it, not unscheduled',
+    );
     const before = recordText(ROOT, appliedKey('accepting'));
     await pass('accepting');
     assert.equal(recordText(ROOT, appliedKey('accepting')), before, 'a second pass changes nothing');
+    await filed('accepting', '--decline', 'notes-cards');
+    assert.equal((await pass('accepting')).conditions[0]?.reason, 'Upgraded');
+    const later = templated('accepting');
+    assert.deepEqual(
+      [cardTriggersOf(ROOT, later).length, schedulesOf(ROOT, later).notes?.since],
+      [0, held?.since],
+      'a later write keeps when it began',
+    );
     await filed('accepting', '--decline', 'notes');
     assert.equal((await pass('accepting')).conditions[0]?.reason, 'Upgraded');
     const left = templated('accepting');
-    assert.deepEqual(
-      [left.template.accepts, Object.keys(schedulesOf(ROOT, left)), cardTriggersOf(ROOT, left).length],
-      [['notes-cards'], [], 1],
-    );
+    assert.deepEqual([left.template.accepts, Object.keys(schedulesOf(ROOT, left)), cardTriggersOf(ROOT, left).length], [undefined, [], 0]);
   });
   test('REFUSED, nothing written: a start no workflow suggests is accepted', async () => {
     await plain('unknown');

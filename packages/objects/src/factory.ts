@@ -203,6 +203,11 @@ export const FactoryTemplate = Schema.Struct({
       description: 'The suggested starts the factory accepted, by the names an upgrade plan gives them; absent for none.',
     }),
   ),
+  acceptedAt: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String).annotate({
+      description: 'When the factory accepted each start, by the same names, as a time; a time start begins from it.',
+    }),
+  ),
 });
 export type FactoryTemplate = typeof FactoryTemplate.Type;
 

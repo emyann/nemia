@@ -40,6 +40,10 @@
               "why": "the starts a factory accepts of those a workflow suggests, written into its wiring"
             },
             {
+              "path": "packages/agent-orchestrator/src/factory/applied/accepted-wiring.store.ts",
+              "why": "the starts a factory accepted of those a workflow suggests, written into its wiring"
+            },
+            {
               "path": "packages/agent-orchestrator/src/factory/applied/applied.verb.ts",
               "why": "the starts a factory accepted, which its render writes into the wiring"
             },

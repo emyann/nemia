@@ -159,6 +159,7 @@ const FactoryFileSchema = Schema.StructWithRest(
             ),
           ),
           accepts: Schema.optionalKey(Schema.Array(Schema.String)),
+          acceptedAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
           params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
         }),
         [Schema.Record(Schema.String, Schema.Unknown)],
@@ -244,13 +245,14 @@ const settingsHeldOf = (content: FactoryFile) => {
 /** The template a factory file names: its source, version, pin where a catalog's and add-ons where it has any; none where it names none. */
 function templateHeldOf({ template }: FactoryFile) {
   if (template === undefined) return undefined;
-  const { source, version, from, addOns = [], accepts = [] } = template;
+  const { source, version, from, addOns = [], accepts = [], acceptedAt } = template;
   return {
     source,
     version,
     ...(from === undefined ? {} : { from }),
     ...(addOns.length ? { addOns } : {}),
     ...(accepts.length ? { accepts } : {}),
+    ...(accepts.length && acceptedAt !== undefined ? { acceptedAt } : {}),
   };
 }
 
@@ -450,6 +452,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
     params: _formerSettings,
     addOns: _formerAddOns,
     accepts: _formerAccepts,
+    acceptedAt: _formerAcceptedAt,
     from: _formerFrom,
     ...templateKept
   } = content?.template ?? {};

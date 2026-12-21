@@ -90,7 +90,14 @@ const TreeWiringSchema = Schema.StructWithRest(
     ),
     firstWorkflow: Schema.optionalKey(Schema.String),
     schedules: Schema.optionalKey(
-      Schema.Record(Schema.String, Schema.Struct({ cron: Schema.String, brief: Schema.String, tz: Schema.optionalKey(Schema.String) })),
+      Schema.Record(
+        Schema.String,
+        Schema.Struct({
+          cron: Schema.String,
+          brief: Schema.String,
+          tz: Schema.optionalKey(Schema.String),
+        }),
+      ),
     ),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
@@ -578,8 +585,8 @@ export function cardTriggersOf(home: string, factory: Pick<Factory, 'name' | 'te
 }
 
 /**
- * The schedules of `factory`: the time starts it accepted, from its tree's wiring where it reads, each from when the tree last took them
- * in, then its own over them by workflow.
+ * The schedules of `factory`: the time starts it accepted, from its tree's wiring where it reads, each from when the filing accepted it
+ * (`acceptedAt`), else from when the wiring was last written, then its own over them by workflow.
  * @param home The store's root.
  * @param factory The factory as read.
  */
@@ -587,9 +594,14 @@ export function schedulesOf(home: string, factory: Pick<Factory, 'name' | 'templ
   const out: Record<string, Schedule> = {};
   const tree = factory.template === undefined ? undefined : readTreeWiring(home, factory.name);
   if (tree !== undefined && 'wiring' in tree && Object.keys(tree.wiring.schedules ?? {}).length) {
-    const since = fs.statSync(wiringFile(home, factory.name)).mtime.toISOString();
+    const written = fs.statSync(wiringFile(home, factory.name)).mtime.toISOString();
     for (const [workflow, s] of Object.entries(tree.wiring.schedules ?? {}))
-      out[workflow] = { cron: s.cron, brief: s.brief, ...(s.tz === undefined ? {} : { tz: s.tz }), since };
+      out[workflow] = {
+        cron: s.cron,
+        brief: s.brief,
+        ...(s.tz === undefined ? {} : { tz: s.tz }),
+        since: factory.template?.acceptedAt?.[workflow] ?? written,
+      };
   }
   return { ...out, ...factory.schedules } satisfies Record<string, Schedule>;
 }

@@ -240,6 +240,7 @@ export type FactoryTemplate = {
   addOns?: readonly FactoryAddOn[];
   from?: PackageFrom;
   accepts?: readonly string[];
+  acceptedAt?: Readonly<Record<string, string>>;
 };
 
 /** Where a package taken from a catalog is read: its repository, its folder there, and the commit it is pinned to. */

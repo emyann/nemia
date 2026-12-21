@@ -59,3 +59,12 @@ export function startsJudged(entries: readonly TreeFile[], asked: AcceptAsked) {
  */
 export const startsWanted = (asked: AcceptAsked) =>
   [...new Set([...asked.held, ...asked.accept])].filter((n) => !asked.decline.includes(n));
+
+/**
+ * When each start of `accepts` was accepted: the time `held` says where it has one, else `at`.
+ * @param held The times the factory already holds, by name.
+ * @param accepts The names of the starts accepted.
+ * @param at Now, as a time.
+ */
+export const acceptedAtOf = (held: Readonly<Record<string, string>> | undefined, accepts: readonly string[], at: string) =>
+  Object.fromEntries(accepts.map((name) => [name, held?.[name] ?? at]));

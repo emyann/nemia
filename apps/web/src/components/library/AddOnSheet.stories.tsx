@@ -8,7 +8,10 @@ import { Body } from '@/components/ui/ds';
 import { addOnOffer } from '@/lib/addOnOffer';
 import { AddOnSheet } from './AddOnSheet';
 
-/** The sheet that previews and files an add-on's attach or detach for one factory, over the api's dry run. The kit's sheet slides in; nothing else moves. */
+/**
+ * The sheet that previews and files an add-on's attach or detach for one factory, over the api's dry run. The kit's sheet slides in;
+ * nothing else moves.
+ */
 const meta: Meta<typeof AddOnSheet> = {
   title: 'Pages/AddOnSheet',
   component: AddOnSheet,

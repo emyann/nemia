@@ -23,10 +23,19 @@ import { pathToFileURL } from 'node:url';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { BuiltinTemplates, addFactory, factoryText, testPlace } from 'agent-orchestrator/testing';
-import { reconcileOnce, sentTemplatesDir, StoreRoot, templateGiven, volumeBase } from 'agent-orchestrator';
+import {
+  RoleDoor,
+  TokenDoor,
+  reconcileOnce,
+  sentTemplatesDir,
+  StoreRoot,
+  templateGiven,
+  tokenDoorAt,
+  volumeBase,
+} from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
-import { appOver, eachTest } from '../../test/placed.ts';
+import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
 type FactoryCreated = import('objects').FactoryCreated;
@@ -434,5 +443,65 @@ describe('a person attaches an add-on sent packed and detaches it by its name; i
     assert.equal(JSON.parse(fileOf('proofed') ?? '{}').template.addOns, undefined);
     await reconciled();
     assert.equal(fs.existsSync(step()), false);
+  });
+});
+
+describe("an agent's session is refused what only a person files, whatever its roles grant", () => {
+  const session = () => {
+    Effect.runSync(engineFor(standIn()).file({ id: 't-person-only', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+    Effect.runSync(
+      Effect.gen(function* () {
+        yield* (yield* RoleDoor).clusterBindings.write({
+          namespace: null,
+          name: 'worker-edits',
+          since: '2026-10-02T09:00:00.000Z',
+          spec: { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'Agent', name: 'worker' }] },
+        });
+      }).pipe(Effect.provideService(StoreRoot, root)),
+    );
+    return Effect.runSync(
+      Effect.gen(function* () {
+        return yield* (yield* TokenDoor).tokens.mint({
+          agent: 'worker',
+          holds: 'agent',
+          asks: false,
+          factory: 'default',
+          run: null,
+          workflow: null,
+          step: null,
+          attempt: 1,
+          task: 't-person-only',
+        });
+      }).pipe(Effect.provide(tokenDoorAt(root))),
+    );
+  };
+  test('an add-on that runs a command from a catalog nobody vouched for: the plan says so, the agent is refused, the person files it', async () => {
+    const shelf = scratch('nemia-api-templated-shelf-');
+    stand().world.repository(shelf, {});
+    const at = path.join(shelf, 'kit', 'add-ons', 'proof');
+    write(
+      path.join(at, 'nemia.yaml'),
+      'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: proof\n  description: Reads a draft again.\nspec:\n  version: 1.0.0\n  needs: { template: { name: mill } }\n  hires:\n    press/proof: drafter\n  insert:\n    - { workflow: [press], node: proof, after: draft }\n',
+    );
+    write(path.join(at, 'steps', 'proof.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nRead the draft again.\n');
+    stand().world.commit(shelf, 'the proof add-on');
+    await answered(send('POST', '/api/catalogs', { source: shelf, name: 'wild' }), 201);
+    await answered(send('POST', '/api/factories', { name: 'guarded', template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }));
+    await reconciled();
+    const addOns = [{ name: 'proof@wild' }];
+    const plan = await answered<FactoryUpgradePlan>(send('POST', '/api/factories/guarded/upgrade?dryRun=All', { addOns }));
+    assert.equal(plan.personOnly, true);
+    const agent = { ...json, authorization: `Bearer ${session()}` };
+    const asked = () =>
+      app().request('/api/factories/guarded/upgrade', {
+        method: 'POST',
+        headers: agent,
+        body: JSON.stringify({ addOns, plan: plan.next.digest }),
+      });
+    await refused('guarded', asked, 403);
+    const body = (await (await asked()).json()) as { details?: { causes?: { reason?: string }[] } };
+    assert.equal(body.details?.causes?.[0]?.reason, 'PersonOnly');
+    await answered<FactoryUpgraded>(send('POST', '/api/factories/guarded/upgrade', { addOns, plan: plan.next.digest }));
+    assert.equal(JSON.parse(fileOf('guarded') ?? '{}').template.addOns.length, 1);
   });
 });

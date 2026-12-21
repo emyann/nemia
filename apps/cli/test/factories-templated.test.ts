@@ -192,3 +192,28 @@ test('an upgrade whose merge would leave a workflow that does not load says so i
   assert.ok(at >= 0, 'the heading says the upgrade would be held');
   assert.equal(lines[at + 1], '  workflows/dev: notes waits on review, which no step is', 'the refusal under it');
 });
+
+test('a plan only a person files says so, in the add and the upgrade preview, and a plan with no such rule does not', async () => {
+  const { planLines, addPlanLines } = await import('../src/commands/factories/plan.ts');
+  const upgrade = {
+    kind: 'upgrade',
+    name: 'team',
+    from: '0.1.0',
+    to: '0.2.0',
+    merge: { base: 'common', merged: [], conflicts: [] },
+    next: { line: 'nemia factory upgrade team --to 0.2.0', digest: 'd', dropped: [] },
+  } as const;
+  const said = (lines: readonly string[]) => lines.some((line) => line.startsWith('person only: '));
+  assert.equal(said(planLines({ ...upgrade, personOnly: true })), true);
+  assert.equal(said(planLines(upgrade)), false);
+  const add = {
+    kind: 'add',
+    name: 'team',
+    template: { source: 'x@y', version: '1.0.0' },
+    installs: { runs: ['a'], roles: [], servers: [], steps: [], reads: [], settings: [] },
+    digest: 'd',
+    line: 'nemia factory add team --template x@y --plan d',
+  } as const;
+  assert.equal(said(addPlanLines({ ...add, personOnly: true })), true);
+  assert.equal(said(addPlanLines(add)), false);
+});

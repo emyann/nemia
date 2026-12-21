@@ -56,9 +56,12 @@ export type Queue = 'none' | 'merge' | 'other';
  * decided; `parallel`, write `True` with the code that says the run holds no slot (it lands through the base's merge queue and changes no
  * path the factory derives), so no other run waits behind it; `wait`, write `Unknown` with why; `refresh`, bring the head up to its base
  * (merge it in, the factory's install and refresh where it names them, and push the merge whether or not they changed anything, so `ci`
- * judges the tree that lands), then write `True`, or `False` where the merge or the refresh refuses; `refuse`, write `False`.
+ * judges the tree that lands), then write `True`, or `False` where the merge or the refresh refuses; `push`, push the tip of the run's
+ * result branch here to its pull request's branch on `origin`, never forced (a commit made after the head GitHub shows, as the
+ * approve-candidates add-on's), then write `Unknown` with the code that says it was pushed, or `False` where git rejects the push;
+ * `refuse`, write `False`.
  */
-export type TurnAct = 'nothing' | 'pass' | 'parallel' | 'wait' | 'refresh' | 'refuse';
+export type TurnAct = 'nothing' | 'pass' | 'parallel' | 'wait' | 'refresh' | 'push' | 'refuse';
 
 /**
  * What the program does for the condition `landed` on GitHub: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why, and
@@ -93,6 +96,16 @@ export type TurnRead = {
   readonly pull: Pull;
   /** The open pull request's head is the tip of the run's result branch, not a draft, and based on the base branch. */
   readonly ours: boolean;
+  /**
+   * The open pull request would be the run's own but for its head: not a draft, based on the base branch, and its head an ancestor of
+   * the tip of its result branch here, the tip being past it: a commit made on the branch after its last push. Never with `ours`.
+   */
+  readonly ahead: boolean;
+  /**
+   * With `ahead`, `origin` already holds the tip here: the push is made, and GitHub has not shown it on the pull request yet. Never
+   * without `ahead`.
+   */
+  readonly pushing: boolean;
   /**
    * The head does not hold the base branch's tip, after a fetch: CI judged a tree that is not the one GitHub's merge commit would hold.
    * Read where the open pull request is the run's own, whether or not the factory names a refresh.
@@ -178,7 +191,11 @@ const queued = (r: LandRead) => r.entry || (r.enqueued && !r.removed);
 const refusedByTheQueue = (r: LandRead) =>
   r.queue !== 'none' && wholeOurs(r) && !queued(r) && (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red');
 
+/** The run's open pull request is behind the tip of its result branch here, which `origin` does not hold yet. */
+const unpushed = (r: TurnRead) => isOpen(r) && r.ahead && !r.pushing;
+
 const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
+  requires: ({ input: [r] }) => !(r.ahead && r.ours) && (!r.pushing || r.ahead),
   ensures: {
     nothingBeforeItIsDueOrOnceDecided: {
       description: 'Nothing is written or done before the step reaches the condition, or once True or False is written for its try',
@@ -201,17 +218,23 @@ const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
       condition: ({ input: [r], output }) =>
         (output === 'refresh') === (live(r) && !unserialized(r) && !r.held && openOurs(r) && r.lacksBase),
     },
-    waitsBehindTheHolderOrForAPullRequest: {
+    pushesATipPastTheHeadGitHubShowsBeforeAnythingElse: {
       description:
-        'The step waits exactly where no pull request of the run is open nor merged, or the run is serialized, its pull request is open and another run holds the slot',
+        "The tip of the run's result branch is pushed exactly where its open pull request is otherwise its own, its head is behind that tip, and origin does not hold the tip yet, whoever holds the slot and whatever the queue: a commit made after the last push is judged by ci and landed, never refused for a person",
+      condition: ({ input: [r], output }) => (output === 'push') === (live(r) && unpushed(r)),
+    },
+    waitsBehindTheHolderForAPullRequestOrForGitHubToShowThePush: {
+      description:
+        "The step waits exactly where no pull request of the run is open nor merged; or the run's pull request is open, its tip is pushed, and GitHub still shows the head before it; or the run is serialized, its pull request is open, its tip is not ahead of its head, and another run holds the slot",
       condition: ({ input: [r], output }) =>
-        (output === 'wait') === (live(r) && (r.pull === 'none' || (!unserialized(r) && r.held && isOpen(r)))),
+        (output === 'wait') ===
+        (live(r) && (r.pull === 'none' || (isOpen(r) && r.ahead && r.pushing) || (!unserialized(r) && r.held && isOpen(r) && !r.ahead))),
     },
     refusesAPullRequestThatIsNotTheRunsOwn: {
       description:
-        "False is written exactly where the open pull request is not the run's own at its tip and the run may act on it (it takes no slot, or the slot is free), or the run has several pull requests or one merged other than by a merge commit",
+        "False is written exactly where the open pull request is not the run's own at its tip, nor behind a tip of its branch, and the run may act on it (it takes no slot, or the slot is free), or the run has several pull requests or one merged other than by a merge commit",
       condition: ({ input: [r], output }) =>
-        (output === 'refuse') === (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && (unserialized(r) || !r.held)))),
+        (output === 'refuse') === (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && !r.ahead && (unserialized(r) || !r.held)))),
     },
   },
 });

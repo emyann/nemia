@@ -1,7 +1,7 @@
 /**
  * What the heap, start, warm and seed measures share: the api's serving layer over a copy as the daemon builds it (`serving`), the pass the
- * daemon runs on that app's own engine (`passOf`), Claude Code's config folder held in the copy (`inClaudeConfig`), the run list read a
- * page at a time (`listedWithin`) and the tasks counted (`tasksIn`).
+ * daemon runs on that app's own engine (`passOf`), Claude Code's config folder and the temp folder held in the copy (`inClaudeConfig`,
+ * `inTempDir`), the run list read a page at a time (`listedWithin`) and the tasks counted (`tasksIn`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,6 +123,23 @@ export function recordingOf(s: Served, fence: Fence) {
       Effect.provideContext(s.context),
     );
   return () => s.orch.runWith(passEngine(s.engine, fence) as never, program);
+}
+
+/**
+ * `run` with the temp folder (`TMPDIR`, which `os.tmpdir()` reads at each call) at `dir`, made, then as it was.
+ * @param dir The folder every temp file of the measure is made in meanwhile: inside the copy, where the fence lets it write.
+ * @param run What is measured.
+ */
+export async function inTempDir<T>(dir: string, run: () => Promise<T>) {
+  const was = process.env.TMPDIR;
+  fs.mkdirSync(dir, { recursive: true });
+  process.env.TMPDIR = dir;
+  try {
+    return await run();
+  } finally {
+    if (was === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = was;
+  }
 }
 
 /**

@@ -3,7 +3,8 @@
  * holders, then writes the snapshot to `<file>`. Under `planted`, four briefs of 8192 characters: three of one text, each built apart so no
  * two share a string, and one that agrees with it to its 5000th character; a body of 6000; a text too short to be grouped. Under
  * `closure`, a function whose Map holds a text of 300 KB; under `strong`, an object (in a holder of its own) that a `WeakRef` under
- * `weakly` also points at. Under `fielded`, a Map of three entries of a run, a value holding views of 20 KB and steps of 2 KB, and a summary.
+ * `weakly` also points at. Under `fielded`, a Map of three entries, each a run, a value holding views of 20 KB and steps of 2 KB, and a
+ * summary.
  */
 import v8 from 'node:v8';
 import { exactStrings, REGISTRY } from '../../../store-measure/snapshot.ts';

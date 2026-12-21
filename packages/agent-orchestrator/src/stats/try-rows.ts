@@ -5,7 +5,7 @@
  * tries and checks it names (`filedOf`), and a fact as its rows and back (`tryRowOf`, `checkRowsOf`, `runFactsRowOf`, `factsOfRows`).
  * A figure with a column of its own is a column; the rest of a fact is JSON in `doc`. Pure.
  */
-import type { FiledDue, SettleDue } from '../../contracts/try-rows.contract.ts';
+import type { FiledDue, RunFactsDue, SettleDue } from '../../contracts/try-rows.contract.ts';
 import type { CheckEnding } from '../check/index.ts';
 import { checkTasksOf, type CheckRow, type Run, type RunFactsRow, type TryRow } from '../record/record.ts';
 import type { RunFrozen } from './marks.ts';
@@ -28,6 +28,13 @@ export const filedDue: FiledDue = (named, held) =>
  */
 export const settleDue: SettleDue = (tries) =>
   tries.filter((t) => (t.ended && !t.written) || t.checks.some((c) => c.settled && !c.written) || t.gateTimedNow).map((t) => t.key);
+
+/**
+ * Whether the pass writes the run's `run_facts` row: once the run is over, and again with each later write
+ * of its tries, as the contract proves.
+ * @param run The run as the pass read it: over, its row held, and how many of its tries are written now.
+ */
+export const runFactsDue: RunFactsDue = (run) => run.over && (!run.held || run.triesDue > 0);
 
 /**
  * The key of a try's row.

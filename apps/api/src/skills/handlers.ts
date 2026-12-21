@@ -306,7 +306,7 @@ async function libraryObjectsOf(s: Served, served: ReturnType<typeof servedOf<Ro
 type SkillNamed = Parameters<SkillDoorShape['skills']['there']>[0];
 
 /**
- * The folder of Nemia's builtin skills that holds `name`: its own (`BUILTIN_SKILLS`), else the skills of the workflows it ships
+ * The folder of Nemia's builtin skills that holds `name`: its own (`BUILTIN_SKILLS`), else the skills of its builtin workflows
  * (`BUILTIN_WORKFLOW_SKILLS`); its own where neither does, which a read then refuses as it refuses a name Nemia builds in none of.
  */
 const builtinFolderOf = (name: string) =>

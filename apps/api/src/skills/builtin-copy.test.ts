@@ -63,7 +63,7 @@ test('a builtin copy recorded in copies.json reads back from the lock with the s
   assert.equal(lock().skills['grill-me'].computedHash, 'v-before-the-builtin-moved');
 });
 
-test('a skill of a workflow Nemia ships is copied as any builtin is, from its own folder', async () => {
+test("a skill of one of Nemia's builtin workflows is copied as any builtin is, from its own folder", async () => {
   await copy('read-the-stats');
   assert.equal(lock().skills['read-the-stats']?.sourceType, 'builtin', 'the copy is recorded in the lock as a builtin');
   const now = await read('read-the-stats');

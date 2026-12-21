@@ -55,7 +55,7 @@ const BUILTIN = BUILTIN_SKILLS;
 /** The skills in `folder`, by name: each folder of it that holds a SKILL.md. */
 const skillsIn = (folder: string) =>
   fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => fs.existsSync(path.join(folder, name, 'SKILL.md'))) : [];
-/** Every skill Nemia builds in, sorted: its own, then those of the workflows it ships. */
+/** Every skill Nemia builds in, sorted: its own, then those of its builtin workflows. */
 const builtin = [...new Set([...skillsIn(BUILTIN), ...skillsIn(BUILTIN_WORKFLOW_SKILLS)])].sort();
 /** The tests' team's skills, standing in for a builtin place where a row's `found` is read. */
 const TEAM_SKILLS = path.join(TEAM, 'skills');
@@ -427,7 +427,7 @@ test("one of Nemia's builtin skills is Nemia's builtin, and no folder of the rep
   assert.equal(foundInOf(skill, repo, root), null);
 });
 
-test("a skill of the workflows Nemia ships is Nemia's builtin too, and its page is served, so an agent of theirs names no skill that is not found", async () => {
+test("a skill of Nemia's builtin workflows is Nemia's builtin too, and its page is served, so an agent of theirs names no skill that is not found", async () => {
   const skill = path.join(BUILTIN_WORKFLOW_SKILLS, 'read-the-stats');
   assert.equal(sourceOf(skill, repo, root), 'builtin');
   const res = await pageOf('builtin', 'read-the-stats');

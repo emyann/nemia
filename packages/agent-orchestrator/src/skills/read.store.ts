@@ -123,7 +123,7 @@ export function entriesOf(dir: string) {
 export const BUILTIN_SKILLS = path.join(import.meta.dirname, '..', '..', SKILLS_FOLDER);
 
 /**
- * The folder of the skills of the workflows Nemia ships (`workflows/skills/`), beside their agents in the same root: found by those
+ * The folder of the skills of Nemia's builtin workflows (`workflows/skills/`), beside their agents in the same root: found by those
  * workflows' own steps first, as any root's skills are, and listed as Nemia's builtin skills beside `BUILTIN_SKILLS`, so a page that
  * names one of them finds it.
  */

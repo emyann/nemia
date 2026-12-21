@@ -112,8 +112,8 @@ export type YourSkills = {
  * What `listSkills` lists, read through the Agent and Skill doors on the program's services: `YourSkills`.
  * @param repo The repository whose places are read, or undefined where the request reads none.
  * @param home The store's root folder, whose library is read.
- * @param builtin The folders of Nemia's builtin skills, the place's own first: BUILTIN_SKILLS, then the skills of the workflows Nemia
- * ships (BUILTIN_WORKFLOW_SKILLS), by default. A name the first holds is its.
+ * @param builtin The folders of Nemia's builtin skills, the place's own first: BUILTIN_SKILLS, then the skills of Nemia's
+ * builtin workflows (BUILTIN_WORKFLOW_SKILLS), by default. A name the first holds is its.
  */
 export const yourSkillsRead = (
   repo: string | undefined,

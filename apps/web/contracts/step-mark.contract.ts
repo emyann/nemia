@@ -5,8 +5,8 @@
  * The meanings are the rail's, as its bars drew them, moved onto a node: a session or its check at work is alive; a state that waits on
  * a person is yours; a failure is failure; a step done, by its check or its own word, or a workflow node that filed its card, is done; a
  * step not started is drawn by its four corners where it waits on something now and hollow where it only waits its turn — a held step
- * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off; and the rest (paused, called off,
- * unknown) is at rest.
+ * among them, drawn as not started (the person's rule of 1 Nov); a node its route passed by is off; and the rest (paused, queued for room
+ * on the machine, called off, unknown) is at rest.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepState } from '../src/lib/status.ts';
@@ -41,8 +41,8 @@ const doneState = (s: StepState) => s === 'verified' || s === 'unverified' || s 
 /** The step has not started: waiting its turn or a run slot, or held by a person. */
 const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot' || s === 'held';
 
-/** The rest, at rest: paused between two calls, called off, or a state the engine does not know. */
-const atRest = (s: StepState) => s === 'paused' || s === 'cancelled' || s === 'unknown';
+/** The rest, at rest: paused between two calls, filed and waiting for room to start, called off, or a state the engine does not know. */
+const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'cancelled' || s === 'unknown';
 
 const stepMarkSpec = spec<(state: StepState, waits: boolean) => StepMark>({
   ensures: {
@@ -75,7 +75,7 @@ const stepMarkSpec = spec<(state: StepState, waits: boolean) => StepMark>({
       condition: ({ input: [state], output }) => (output === 'off') === (state === 'skipped'),
     },
     restExactlyForTheRest: {
-      description: 'A step paused, called off or unknown is drawn at rest, and no other is',
+      description: 'A step paused, queued for room, called off or unknown is drawn at rest, and no other is',
       condition: ({ input: [state], output }) => (output === 'rest') === atRest(state),
     },
   },

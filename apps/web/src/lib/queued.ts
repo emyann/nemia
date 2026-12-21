@@ -31,6 +31,18 @@ export const queuedSaid = (wait: QueuedFor, what = 'It') => {
 };
 
 /**
+ * Why a step is queued, in the few words a runs-page row says after `queued`: for memory, with what its session or its check needs,
+ * what is free and what is kept for a person's turn; for a slot, with its pool's ceiling; or while the server is paused.
+ * @param queued The step's `queuedFor`: which task waits, and why.
+ */
+export const queuedWords = ({ task, wait }: { task: QueuedTask; wait: QueuedFor }) => {
+  if (wait.for === 'paused') return 'while the server is paused';
+  if (wait.for === 'slot') return `for a slot: ${wait.pool} has ${wait.ceiling} at work`;
+  const kept = wait.keptBytes === null ? '' : `, ${memoryWord(wait.keptBytes)} kept`;
+  return `for memory: its ${task} needs ${memoryWord(wait.needBytes)}, ${memoryWord(wait.roomBytes)} free${kept}`;
+};
+
+/**
  * Why a step waits to start, as its head and the band over its talk say it: its session's wait, or its check's.
  * @param queued The step's `queuedFor`: which task waits, and why.
  */

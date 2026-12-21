@@ -33,6 +33,7 @@ type FactoryCreated = import('objects').FactoryCreated;
 type Volume = import('objects').Volume;
 type FactoryMade = Required<import('objects').FactoryCreated>;
 type FactoryAdopted = import('objects').FactoryAdopted;
+type FactoryAddPlan = import('objects').FactoryAddPlan;
 type FactoryPreview = import('objects').FactoryUpgradePlan | import('objects').FactoryAdoptPlan;
 type FactoryUpgradePlan = import('objects').FactoryUpgradePlan;
 type FactoryUpgraded = import('objects').FactoryUpgraded;
@@ -290,6 +291,20 @@ describe('a person applies a template sent packed, and a builtin by its name; th
       422,
     );
     assert.deepEqual(sent(), before);
+  });
+});
+
+describe('a person previews a factory made from a template', () => {
+  const s = story(test);
+  s.test('a dry-run create answers the plan and its digest, files nothing and keeps no archive', async () => {
+    const before = sent();
+    const plan = await answered<FactoryAddPlan>(
+      send('POST', '/api/factories?dryRun=All', { name: 'previewed', template: await given(press), volumes: [`${repo}:rw`] }),
+    );
+    assert.deepEqual([plan.kind, plan.name, plan.template.version], ['add', 'previewed', '0.1.0']);
+    assert.match(plan.digest, /^sha256:/);
+    assert.equal(fileOf('previewed'), null);
+    assert.deepEqual(sent(), before, 'a preview keeps none of what it was sent');
   });
 });
 

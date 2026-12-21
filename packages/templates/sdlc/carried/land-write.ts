@@ -34,6 +34,7 @@ export const turnWrite: TurnWrite = (r) => {
   if (r.pull === 'merged') return 'pass';
   if (r.pull === 'other') return 'refuse';
   if (r.pull === 'none') return 'wait';
+  if (r.ahead) return r.pushing ? 'wait' : 'push';
   if (r.queue && !r.derives) return r.ours ? 'parallel' : 'refuse';
   if (r.held) return 'wait';
   if (!r.ours) return 'refuse';

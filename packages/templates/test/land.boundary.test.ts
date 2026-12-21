@@ -313,6 +313,47 @@ test('a pull request that is not the run’s own, or leaves a result branch out,
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
+test('a commit made after the pull request’s last push is pushed at the turn, waited on until GitHub shows it, and landed at that head once ci is green', () => {
+  const w = world('held');
+  const old = w.runs['r-1'].tip;
+  const approved = commit(w.runs['r-1'].run, { 'approved.txt': 'moved\n' }, 'approve the candidates');
+  const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old, 'origin holds the reviewed head only');
+
+  const first = pass([run(w, 'r-1', '00')], rules(old));
+  const pushedNow = only(first);
+  assert.deepEqual([pushedNow.name, pushedNow.status], ['turn', 'Unknown'], pushedNow.message);
+  assert.equal(pushedNow.reason, 'AwaitingPush');
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'the tip is pushed, never forced');
+  assert.equal(asked(first.calls, 'pr', 'merge').length, 0);
+
+  const waiting = { turn: { status: 'Unknown' as const, message: pushedNow.message, reason: 'AwaitingPush' } };
+  const second = pass([run(w, 'r-1', '00', waiting)], rules(old));
+  assert.deepEqual(
+    [only(second).name, only(second).status],
+    ['turn', 'Unknown'],
+    'GitHub still showing the old head is waited on, not refused',
+  );
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'nothing is pushed again');
+
+  const third = only(pass([run(w, 'r-1', '00', waiting)], rules(approved)));
+  assert.deepEqual([third.name, third.status], ['turn', 'True'], third.message);
+
+  const last = pass([run(w, 'r-1', '00', TURNED)], rules(approved));
+  assert.deepEqual([only(last).name, only(last).status], ['landed', 'True'], last.err);
+  const merges = asked(last.calls, 'pr', 'merge');
+  assert.equal(merges.length, 1);
+  assert.equal(merges[0].argv[5], approved, 'merged at the head ci was read at');
+});
+
+test('a branch origin already holds at the head GitHub shows is not pushed again: the turn is given as before', () => {
+  const w = world('held');
+  const tipNow = w.runs['r-1'].tip;
+  const r = pass([run(w, 'r-1', '00')], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', tipNow)]) }]);
+  assert.deepEqual([only(r).name, only(r).status], ['turn', 'True']);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tipNow);
+});
+
 test('with no remote, the result is merged in the checkout once the local check passes: one merge commit, the brief’s line and the commits’ subjects', () => {
   const w = world('held');
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();

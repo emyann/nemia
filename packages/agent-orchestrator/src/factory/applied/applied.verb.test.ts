@@ -815,7 +815,7 @@ describe('a factory made from a template starts with the add-ons it lists, those
     const startedOn = (volume: { path: string; readOnly: boolean; origin?: string }) =>
       runEngine(
         noEngine(),
-        withBuiltins(startedFor('mill', 'by-origin', [volume]), s.builtins).pipe(
+        withBuiltins(startedFor({ source: 'mill' }, 'by-origin', [volume]), s.builtins).pipe(
           Effect.provide(stand().layer),
           Effect.provide(configGiven(ROOT, ENV)),
         ),

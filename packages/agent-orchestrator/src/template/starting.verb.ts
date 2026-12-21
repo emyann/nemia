@@ -11,7 +11,7 @@ import { tried } from '../runtime-client.ts';
 import { VERSION } from '../version/version.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import { TemplateSource } from './door/templates.model.ts';
-import { BuiltinTemplates, TemplateDoor, builtinTemplatesIn, templatePlace, type TemplateTree } from './door/templates.store.ts';
+import { BuiltinTemplates, TemplateDoor, builtinTemplatesIn, type TemplateTree } from './door/templates.store.ts';
 import { declaredSettings, isAddOn } from './index.ts';
 import {
   startingAddOnsIn,
@@ -120,12 +120,12 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
 });
 
 /**
- * The add-ons the template at `source` lists as its factory's start, each with its place in the list, and why they are refused
+ * The add-ons the template in the folder `place` lists as its factory's start, each with its place in the list, and why they are refused
  * (`startingProblems`).
- * @param source The template, a folder or an archive by its whole path or a builtin template's name.
+ * @param place The template's folder or archive, as read (`templateRead`).
  */
-export const startingOf = Effect.fn('startingOf')(function* (source: string) {
-  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(yield* templatePlace(source)));
+export const startingOf = Effect.fn('startingOf')(function* (place: string) {
+  const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   const listed = startingAddOnsIn(checkedTree(tree, packageSkillNames()).folder);
   return { listed, problems: listed.length ? yield* startingProblems(tree) : [] } satisfies { listed: typeof listed; problems: string[] };
 });

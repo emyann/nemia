@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import type { Args } from '../../command/command.ts';
-import { Invalid } from '../../refusal/refusal.ts';
+import { Conflict as Conflicted, Invalid } from '../../refusal/refusal.ts';
+import { DRY_RUN_ALL, type CatalogTrust } from 'objects';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
@@ -23,17 +24,30 @@ import { startingHolds } from '../../template/index.ts';
 import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
-import type { Factory, FactoryAddOn, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
+import type {
+  Factory,
+  FactoryAddOn,
+  FactoryConditionReason,
+  FactoryConditionType,
+  FactoryTemplate,
+  TemplateAt,
+  Volume,
+} from '../factory.ts';
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { LOCK_FILE, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
+import { catalogPackage, catalogTrust, templateRead } from './from-catalog.verb.ts';
+import { planAskedOf } from '../upgrade/plan-asked.ts';
+import { installedBy, type Installed } from '../upgrade/installed.ts';
+import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
-import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
+import { builtinPlace, catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { declaredSettings, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
   digestOf,
+  programsOf,
   templateDigestOf,
   entriesIn,
   readResolutions,
@@ -109,29 +123,35 @@ export const setsOf = (params: Settings) => Object.entries(params).map(([key, va
 export type Unrendered = { problems: string[]; version?: string; name?: string };
 
 /**
- * The template at `source`, a folder or an archive by its whole path or the name of a builtin template (`templatePlace`), read
+ * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template
+ * (`templatePlace`), or, taken from a catalog, in its repository at its commit (`templateRead`), read
  * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own settings,
  * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
  * problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
- * line, with the template's version where it was read. With `addOns`, the template and they are assembled first (`assembledAt`), and the
- * files hold the lock file that says so, and a workflow of the result that does not load is a problem too (`loadRefusals`). Nothing is
+ * line, with the template's version where it was read. With `addOns`, or for a template taken from a catalog, the template and they are
+ * assembled first (`assembledAt`), and the files hold the lock file that says so, and a workflow of the result that does not load is a
+ * problem too (`loadRefusals`). Nothing is
  * written. Refused as `templatePlace` refuses a name, and as the door
  * refuses a read.
  */
 export const renderedAt = Effect.fn('renderedAt')(function* (
-  source: string,
+  template: TemplateAt,
   sets: readonly string[],
   held?: Settings,
   addOns: readonly FactoryAddOn[] = [],
 ) {
-  const read = yield* assembledAt(source, addOns);
+  const read = yield* assembledAt(template, addOns);
   if ('problems' in read) return read satisfies RenderedAt | Unrendered;
   const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
-  if (!addOns.length) return rendered satisfies RenderedAt | Unrendered;
+  if (!addOns.length && template.from === undefined) return rendered satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
   if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
-  const lock = lockText({ name: rendered.name, source, version: rendered.version, digest: read.digest }, addOns);
+  const { source, from } = template;
+  const lock = lockText(
+    { name: rendered.name, source, version: rendered.version, digest: read.digest, ...(from === undefined ? {} : { from }) },
+    addOns,
+  );
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
   return { ...rendered, entries } satisfies RenderedAt | Unrendered;
 });
@@ -140,18 +160,18 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
  * The digest of what `base` held when the status `last` was written, judged by the packages as they are now: the template at `source`
  * rendered with the settings and the add-ons `last` recorded. Where they no longer render, an add-on's old version gone from its place,
  * the base's own digest where its lock file names the template `now` was rendered from, so the template did not change under it; else none.
- * @param source The template's source, as the factory records it.
+ * @param template The template's source, as the factory records it, and its pin where a catalog's.
  * @param last The status, by the settings and the add-ons it recorded.
  * @param base The files of the base.
  * @param now The factory as it is to be, rendered.
  */
 export const recordedDigest = Effect.fn('recordedDigest')(function* (
-  source: string,
+  template: TemplateAt,
   last: Pick<Status, 'params' | 'addOns'>,
   base: readonly Entry[],
   now: RenderedAt,
 ) {
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(last.params), undefined, last.addOns));
+  const read = yield* renderedOrNot(renderedAt(template, setsOf(last.params), undefined, last.addOns));
   if (!('problems' in read)) return templateDigestOf(read.entries);
   const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
   return locked === now.digest ? templateDigestOf(base) : undefined;
@@ -235,8 +255,10 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { template: FactoryTemplate }) {
   const { source, version } = factory.template;
   const params = factory.settings ?? {};
-  const fix = `nemia template lint ${builtinPlace(source, yield* BuiltinTemplates)}`;
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(params), undefined, factory.template.addOns));
+  const catalog = catalogNamed(source)?.catalog;
+  const fix =
+    catalog === undefined ? `nemia template lint ${builtinPlace(source, yield* BuiltinTemplates)}` : `nemia catalogs update ${catalog}`;
+  const read = yield* renderedOrNot(renderedAt(factory.template, setsOf(params), undefined, factory.template.addOns));
   return { now: conditionOf(factory, version, fix, read), named: read.name ?? nameOfSource(source) };
 });
 
@@ -760,7 +782,7 @@ const recordedOf = Effect.fn('recordedOf')(function* (
 ) {
   if ('type' in now || last?.version !== factory.template.version || sameAsked(factory, last)) return undefined;
   if (mergeBaseOf(last.template, now.name) === 'none') return undefined;
-  return yield* recordedDigest(factory.template.source, last, entriesIn(appliedDir(yield* StoreRoot, factory.name)), now);
+  return yield* recordedDigest(factory.template, last, entriesIn(appliedDir(yield* StoreRoot, factory.name)), now);
 });
 
 /**
@@ -867,16 +889,16 @@ const manyOf = (args: Args, key: string) => {
 };
 
 /**
- * The add-ons the template at `source` lists as its factory's start that are attached to the factory `name` made with `volumes`
+ * The add-ons the template at `at` lists as its factory's start that are attached to the factory `name` made with `volumes`
  * (those whose origin condition holds on `firstOriginOf`), pinned as `nemia factory upgrade --add-on` pins them (`addOnsWanted`), and the
  * `--set` words they give, in order. Refused `Invalid`, nothing filed, where the listing does not pass (`startingProblems`).
- * @param source The template, a folder or an archive by its whole path or a builtin template's name.
+ * @param at The template's source and, taken from a catalog, its pin.
  * @param name The factory's name, said in a refusal.
  * @param volumes The volumes the factory is given, in order.
  */
-export const startedFor = Effect.fn('startedFor')(function* (source: string, name: string, volumes: readonly Volume[]) {
-  const starting = yield* startingOf(source);
-  if (starting.problems.length) return yield* Effect.fail(refusedMaking(source, name, starting.problems));
+export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, name: string, volumes: readonly Volume[]) {
+  const starting = yield* startingOf(yield* templateRead(at));
+  if (starting.problems.length) return yield* Effect.fail(refusedMaking(at.source, name, starting.problems));
   const origin = firstOriginOf(volumes);
   const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin));
   const addOns = started.length
@@ -905,11 +927,86 @@ const refusedMaking = (source: string, name: string, problems: readonly string[]
 type Applied = { name: string; volumes: readonly Volume[]; file: string; template: FactoryTemplate; place: string; tree: string };
 
 /**
+ * What `nemia factory add --template --dry-run` previews: the factory and the template it would be made from, pinned where a
+ * catalog's, what it installs on the machine, the trust label of its catalog, the plan's digest and the line that makes it.
+ */
+export type AddPlanned = {
+  kind: 'add';
+  name: string;
+  template: FactoryTemplate;
+  installs: Installed;
+  trust?: CatalogTrust;
+  digest: string;
+  line: string;
+};
+
+/**
+ * The template `given`, as the factory records it: a catalog's `<name>@<catalog>` kept as typed and pinned to the commit its catalog read,
+ * else the builtin's name or the folder's whole path. Refused `Invalid` for a block, which is no template, and as `catalogPackage` refuses.
+ * @param given The `--template` word as typed.
+ * @param name The factory's name, said in a refusal.
+ * @param notDone What a refusal says was not done.
+ */
+export const templateTaken = Effect.fn('templateTaken')(function* (given: string, name: string, notDone: string) {
+  if (catalogNamed(given)?.block !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${given} is a ${catalogNamed(given)?.block} a catalog lists, not a template: name a template, <name>@<catalog>, or take the block with nemia factory upgrade --block. ${notDone}`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
+      }),
+    );
+  const from = yield* catalogPackage(given, 'template');
+  return {
+    source: from === undefined ? sourceGiven(given) : given,
+    ...(from === undefined ? {} : { from }),
+  } satisfies TemplateAt;
+});
+
+/** What a factory made from `render` installs, all of it new: the preview of an add. */
+const installsOfAdd = (render: RenderedAt) =>
+  installedBy([], render.entries, render.hires, { before: {}, now: render.params }, { before: new Map(), now: programsOf(render.entries) });
+
+/**
+ * The line that makes the factory `name` from `given` as `args` ask it, with `last` words after: its volumes, each `--set`, `--no-trust`.
+ */
+const addLine = (name: string, given: string, args: Args, last: readonly string[]) =>
+  `nemia factory add ${[
+    name,
+    '--template',
+    given,
+    ...manyOf(args, 'volumes').flatMap((volume) => ['--volume', volume]),
+    ...manyOf(args, 'sets').flatMap((set) => ['--set', set]),
+    ...(args.noTrust === true ? ['--no-trust'] : []),
+    ...last,
+  ]
+    .map(shellArg)
+    .join(' ')}`;
+
+/**
+ * The refusal of an add of `name` from the catalog's template `given` with no plan, or the plan `plan` of another, naming the preview.
+ */
+const addRefused = (name: string, given: string, args: Args, plan: string | undefined) => {
+  const preview = addLine(name, given, args, ['--dry-run']);
+  const details = { kind: 'Factory', name } as const;
+  return plan === undefined
+    ? new Invalid({
+        message: `nemia factory add: ${given} comes from a catalog's repository and brings code the factory's steps run, so it is made only by a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. Nothing was filed.`,
+        details,
+      })
+    : new Conflicted({
+        message: `nemia factory add: --plan ${plan} is not the plan of ${name} now: the catalog's commit, the template or its settings changed since it was previewed: preview it again, ${preview}. Nothing was filed.`,
+        details,
+      });
+};
+
+/**
  * The factory `args` name, made from the template `given` with the add-ons it lists as its start where their origin condition holds
- * (`startingOf`), attached as an upgrade's `--add-on` attaches them (`addOnsWanted`), and with `--set`'s settings, after those the
- * starting add-ons give and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is
- * written: the volumes (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required
- * and not given, and what the render refuses (`Invalid`, every one at once); then as `addFactory` refuses.
+ * (`startedFor`), attached as an upgrade's `--add-on` attaches them, and with `--set`'s settings, after those the starting add-ons give
+ * and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes
+ * (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required and not given,
+ * and what the render refuses (`Invalid`, every one at once); a template a catalog lists with no `--plan` (`Invalid`) or the plan of
+ * another (`Conflict`), each naming the preview; then as `addFactory` refuses. Under `--dry-run` it writes nothing and answers the
+ * preview (`AddPlanned`).
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
@@ -918,16 +1015,31 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     refuseName(name, 'add');
     return volumesGiven(home, name, manyOf(args, 'volumes'), process.cwd());
   });
-  const source = sourceGiven(given);
-  const { addOns, sets: startingSets } = yield* startedFor(source, name, volumes);
-  const read = yield* renderedAt(
-    source,
-    [...startingSets, ...(yield* originSetsAt(source, volumes)), ...manyOf(args, 'sets')],
-    undefined,
-    addOns,
-  );
+  const at = yield* templateTaken(given, name, 'Nothing was filed.');
+  const { source } = at;
+  const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
+  const read = yield* renderedAt(at, [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')], undefined, addOns);
   if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, read.problems));
-  const template = { source, version: read.version, ...(addOns.length ? { addOns } : {}) } satisfies FactoryTemplate;
+  const template = {
+    source,
+    version: read.version,
+    ...(at.from === undefined ? {} : { from: at.from }),
+    ...(addOns.length ? { addOns } : {}),
+  } satisfies FactoryTemplate;
+  const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
+  const digest = addPlanDigest(name, read, template);
+  const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, otherwise: false });
+  if (args.dryRun === DRY_RUN_ALL)
+    return {
+      kind: 'add',
+      name,
+      template,
+      installs: installsOfAdd(read),
+      ...(trust === null ? {} : { trust }),
+      digest,
+      line: addLine(name, given, args, asked ? ['--plan', digest] : []),
+    } satisfies AddPlanned;
+  if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, args, textOf(args, 'plan')));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);
   yield* writableRooted(volumes, 'Nothing was filed.');
@@ -949,11 +1061,12 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
 
 /**
  * `nemia factory add --template`: a factory filed from the template `given`, its writable volumes then trusted unless `--no-trust`
- * (`volumesTrusted`); the daemon renders its tree.
- * @param args What `factory add` was handed: the name, volumes, `--set` words and `--no-trust`.
- * @param given The template's name, folder or archive.
+ * (`volumesTrusted`); the daemon renders its tree. Under `--dry-run`, the preview of it, nothing written.
+ * @param args What `factory add` was handed: the name, volumes, `--set` words, `--no-trust`, `--plan` and `--dry-run`.
+ * @param given The template's name, folder, archive, or `<name>@<catalog>`.
  */
 export const filedFromTemplate = Effect.fn('filedFromTemplate')(function* (args: Args, given: string) {
   const filed = yield* applied(args, given);
+  if ('kind' in filed) return filed;
   return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true, filed.name) };
 });

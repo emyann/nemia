@@ -380,19 +380,27 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
  * The findings as markdown tables.
  * @param findings What `heapFindings` said.
  * @param before The findings of an earlier snapshot: each size is then written `before → now`, `—` where the earlier had none.
+ * @param runs How many runs the store held, now and in `before`: the holders table then has a `KB / run` column, a holder's retained size
+ *   shared over the runs, `—` where there are none.
  */
 export function findingsRendered(
   findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts'>,
   before?: Pick<Findings, 'holders' | 'closures' | 'texts'>,
+  runs?: { now: number; before?: number },
 ) {
+  const perRun = (mb: number | undefined, count: number | undefined) =>
+    mb === undefined || !count ? '—' : ((mb * 1000) / count).toFixed(1);
   const beside = (earlier: number | undefined, now: number) => (before === undefined ? String(now) : `${earlier ?? '—'} → ${now}`);
+  const beside2 = (earlier: string, now: string) => (before === undefined ? now : `${earlier} → ${now}`);
   const rows = (head: string, lines: string[][]) => (lines.length ? [head, ...lines.map((l) => `| ${l.join(' | ')} |`)].join('\n') : '');
   return [
     rows(
-      '| holder | retained MB | reachable MB | entries |\n|---|---|---|---|',
+      `| holder | retained MB | reachable MB | entries${runs ? ' | KB / run' : ''} |\n|---|---|---|---|${runs ? '---|' : ''}`,
       findings.holders.map((h) => {
         const was = before?.holders.find((x) => x.name === h.name);
-        return [h.name, beside(was?.retainedMb, h.retainedMb), beside(was?.reachableMb, h.reachableMb), String(h.entries ?? '—')];
+        const cells = [h.name, beside(was?.retainedMb, h.retainedMb), beside(was?.reachableMb, h.reachableMb), String(h.entries ?? '—')];
+        if (runs) cells.push(beside2(perRun(was?.retainedMb, runs.before), perRun(h.retainedMb, runs.now)));
+        return cells;
       }),
     ),
     rows(

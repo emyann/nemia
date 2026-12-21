@@ -2502,12 +2502,21 @@ nemia factory upgrade <factory> --detach <name> --dry-run
 - **Pinned.** The factory's record lists each add-on with its source, version and digest (`template.addOns`), in the order they are
   assembled, and its tree carries `nemia.lock.yaml`, which names the template and the add-ons it was assembled from. An add-on whose folder
   holds another version, or other files under the same version, moves nothing: the factory keeps what it runs, and its `Applied` condition says
-  which add-on and the command that moves it. A factory with no add-on has no lock file.
+  which add-on and the command that moves it. A factory with no add-on and a template that is no catalog's has no lock file.
 - **From a catalog**, `--add-on <name>@<catalog>` takes the add-on a catalog lists (`catalogPackage`,
   `src/factory/applied/from-catalog.verb.ts`), pinned to the commit the catalog read: the record and the lock file name its repository, its
   folder there and the commit (`from`). The store keeps that commit's tree under `sources/` (`fetchedPackage`), fetched again by its name
   where it is gone, so a pass reads the same files with no network, the catalog read again or removed. The catalog's name is only how it
   was typed. A move names the version and the commit, since the commit pins it.
+- **A template from a catalog**, `nemia factory add <name> --template <name>@<catalog>`, is pinned as an add-on is: `template.from` holds its
+  repository, its folder and the commit the catalog read (`catalogPackage`, `templateRead`), and the lock file's `template` holds them with the
+  digest. Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
+  filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). A factory reads the pinned commit again with
+  no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
+  follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last
+  read (`catalogFollowing`; `nemia catalogs update` reads it again); `--template <name>@<catalog>` names the catalog instead. A template at the
+  same version with other files is refused as any is, and an upgrade that runs something new from a catalog that is neither `official` nor
+  `trusted` is held to its `--plan` even where nothing else would hold it. `nemia template lint` and `nemia factory adopt` take no catalog's template.
 - **A block alone**, `--block <kind>/<name>@<catalog>`, is attached as the add-on of that one block (`fetchedBlock`), named
   `<kind>-<name>`, at version `0.0.0`: a block an add-on lists too is kept once, and stays while either has it.
 - **Into a shared workflow**, an add-on names `needs.workflow: { name, source }` in place of a template and inserts only there. The

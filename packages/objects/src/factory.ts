@@ -88,6 +88,16 @@ const FactoryAddOn = Schema.Struct({
   ),
 });
 
+/** Where a package taken from a catalog is read: its repository, its folder there and the commit it is pinned to. */
+const PackageFrom = Schema.Struct({
+  repository: Schema.String.annotate({ description: 'The repository the template was taken from.' }),
+  path: Schema.String.annotate({ description: "The template's folder in the repository." }),
+  commit: Schema.String.annotate({ description: 'The commit it is pinned to.' }),
+}).annotate({
+  description:
+    'Where a template taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
+});
+
 /** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another. */
 const AddOnMove = Schema.Struct({
   name: Schema.String.annotate({ description: "The add-on's name." }),
@@ -164,8 +174,11 @@ const AddOnMoves = Schema.optionalKey(
  * extend it.
  */
 export const FactoryTemplate = Schema.Struct({
-  source: Schema.String.annotate({ description: "The template's source: a path, or a builtin template's name." }),
+  source: Schema.String.annotate({
+    description: "The template's source: a path, a builtin template's name, or <name>@<catalog> for one a catalog lists.",
+  }),
   version: Schema.String.annotate({ description: 'The version of the template wanted.' }),
+  from: Schema.optionalKey(PackageFrom),
   addOns: Schema.optionalKey(
     Schema.Array(FactoryAddOn).annotate({ description: 'The add-ons that extend it, in the order they are assembled; absent for none.' }),
   ),
@@ -607,8 +620,34 @@ export const FactoryCreate = Schema.Struct({
     }),
   ),
   noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
+  plan: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.',
+    }),
+  ),
 });
 export type FactoryCreate = typeof FactoryCreate.Type;
+
+/**
+ * The preview of a factory made from a template (`?dryRun=All` on `POST /api/factories`): the template and where it is pinned, what it
+ * installs on the machine, the trust label of the catalog it comes from, the plan's digest and the line that makes the factory.
+ */
+export const FactoryAddPlan = Schema.Struct({
+  kind: Schema.Literal('add').annotate({ description: 'Which preview this is: a factory made from a template.' }),
+  name: Schema.String.annotate({ description: 'The factory to make.' }),
+  template: FactoryTemplate.annotate({
+    description: 'The template it is made from: its source, its version and, from a catalog, its commit.',
+  }),
+  installs: Installs,
+  trust: Schema.optionalKey(
+    Schema.Literals(CATALOG_TRUSTS).annotate({
+      description: 'The trust label the person gave the catalog the template comes from; absent where it comes from none held.',
+    }),
+  ),
+  digest: Schema.String.annotate({ description: "The plan's digest." }),
+  line: Schema.String.annotate({ description: "The line that makes the factory, with the plan's digest." }),
+});
+export type FactoryAddPlan = typeof FactoryAddPlan.Type;
 
 /**
  * What a filing answers: the factory, its volumes, its record's key, and what was asked for each of its places' trust; where it was made

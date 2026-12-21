@@ -128,7 +128,11 @@ describe('a catalog read from a repository: its items listed, its trust label se
 
   test('a repository of packages lists its templates and add-ons, then the blocks beside its add-ons/ folder, and no stray SKILL.md', async () => {
     const shelf = repository('shelf', (repo) => {
-      put(repo, 'kit/team/nemia.yaml', 'apiVersion: nemia.dev/v1alpha1\nkind: Template\nmetadata:\n  name: team\n  description: A team.\n');
+      put(
+        repo,
+        'kit/team/nemia.yaml',
+        'apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: team\n  description: A team.\n',
+      );
       put(repo, 'kit/team/skills/inner/SKILL.md', '---\nname: inner\ndescription: Inside the template.\n---\nIn.\n');
       put(repo, 'kit/add-ons/notes/nemia.yaml', 'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: notes\n');
       put(repo, 'kit/workflows/digest/WORKFLOW.md', '---\ndescription: A weekly digest.\n---\nDigest.\n');

@@ -2,13 +2,12 @@
  * The approve-candidates add-on's node (`add-ons/approve-candidates/carried/approve.ts`), driven as the run drives it: in a scratch
  * repository on a run's branch whose `origin` is a bare repository, with a closeout of review in `WF_CLOSEOUT` and a recording command
  * standing for the factory's
- * `approveCommand`. A closeout naming two candidates runs the command with exactly those paths, commits once, and on GitHub pushes the
- * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command
- * that changes nothing commits nothing; a command that exits 1 fails the node with no commit; a dirty workspace is a person's refusal,
- * exit 78, and the command is not run. An approval of so many candidates that their paths pass the runtime's 4096 bytes answers in one
- * JSON object well under them, its summary, the count and the commit, which a command node with no `output:` reads `done`; and a try
- * after it, the candidates moved, runs the command no more and answers the same commit. The summary says the count and the commit, or
- * that nothing was named.
+ * `approveCommand`. A closeout naming two candidates runs the command with exactly those paths, commits once and pushes nothing, on
+ * GitHub or not: the landing pushes the commit. No name and a command that changes nothing commits nothing; a command that exits 1
+ * fails the node with no commit; a dirty workspace is a person's refusal, exit 78, and the command is not run. An approval of so
+ * many candidates that their paths pass the runtime's 4096 bytes answers in one JSON object well under them, its summary, the count
+ * and the commit, which a command node with no `output:` reads `done`; and a try after it, the candidates moved, runs the command no
+ * more and answers the same commit. The summary says the count and the commit, or that nothing was named.
  *
  * Its subject is git and a spawned script: a boundary file.
  */
@@ -86,14 +85,14 @@ const commits = (repo: string) => Number(gitIn(repo, 'rev-list', '--count', 'HEA
 
 const NAMES = ['apps/web/test/candidates/a.png', "apps/web/test/candidates/it's.png"];
 
-test('a closeout naming two candidates runs the command with exactly those paths, commits once and pushes the branch on GitHub', () => {
+test('a closeout naming two candidates runs the command with exactly those paths, commits once and pushes nothing', () => {
   const at = placed();
   const before = commits(at.repo);
-  const ran = approve(at, NAMES, ['--github', 'true', '--command', at.command]);
+  const ran = approve(at, NAMES, ['--command', at.command]);
   assert.equal(ran.code, 0);
   assert.deepEqual(fs.readFileSync(at.record, 'utf8').trim().split('\n'), NAMES);
   assert.equal(commits(at.repo), before + 1);
-  assert.equal(tip(at.bare, BRANCH), gitIn(at.repo, 'rev-parse', 'HEAD').trim());
+  assert.equal(tip(at.bare, BRANCH), null);
   const head = gitIn(at.repo, 'rev-parse', 'HEAD').trim();
   assert.deepEqual(ran.answer, { summary: `Approved 2 candidates at ${head}`, approved: NAMES.length, commit: head });
 });
@@ -109,46 +108,38 @@ test('an approval of candidates whose paths pass the 4096 bytes the runtime keep
   gitIn(at.repo, 'add', '-A');
   gitIn(at.repo, 'commit', '-qm', 'candidates');
   assert.ok(Buffer.byteLength(JSON.stringify(many)) > KEPT_BYTES, 'the paths alone pass what the runtime keeps');
-  const first = approve(at, many, ['--github', 'true', '--command', at.command]);
+  const first = approve(at, many, ['--command', at.command]);
   assert.equal(first.code, 0);
   const head = gitIn(at.repo, 'rev-parse', 'HEAD').trim();
   assert.ok(Buffer.byteLength(first.text ?? '') < KEPT_BYTES / 8, first.text);
   assert.deepEqual(first.answer, { summary: `Approved 150 candidates at ${head}`, approved: many.length, commit: head });
   const before = commits(at.repo);
   const recorded = fs.readFileSync(at.record, 'utf8');
-  const again = approve(at, many, ['--github', 'true', '--command', at.command]);
+  const again = approve(at, many, ['--command', at.command]);
   assert.equal(again.code, 0);
   assert.deepEqual(again.answer, { summary: `Approved 150 candidates at ${head}`, approved: many.length, commit: head });
   assert.equal(commits(at.repo), before);
   assert.equal(fs.readFileSync(at.record, 'utf8'), recorded, 'the command is not run again');
-  assert.equal(tip(at.bare, BRANCH), head);
+  assert.equal(tip(at.bare, BRANCH), null);
 });
 
 test('a try whose candidates are still there runs the command, though an approval of the same names was committed before', () => {
   const at = placed();
-  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, 0);
+  assert.equal(approve(at, NAMES, ['--command', at.command]).code, 0);
   fs.mkdirSync(path.join(at.repo, 'apps/web/test/candidates'), { recursive: true });
   fs.writeFileSync(path.join(at.repo, NAMES[0]), 'drawn again\n');
   gitIn(at.repo, 'add', '-A');
   gitIn(at.repo, 'commit', '-qm', 'drawn again');
   const before = commits(at.repo);
-  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, 0);
+  assert.equal(approve(at, NAMES, ['--command', at.command]).code, 0);
   assert.equal(commits(at.repo), before + 1);
   assert.equal(fs.readFileSync(at.record, 'utf8').trim().split('\n').length, NAMES.length * 2);
-});
-
-test('in the checkout it commits and pushes nothing', () => {
-  const at = placed();
-  const before = commits(at.repo);
-  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, 0);
-  assert.equal(commits(at.repo), before + 1);
-  assert.equal(tip(at.bare, BRANCH), null);
 });
 
 test('no name and a command that changes nothing makes no commit, exit 0', () => {
   const at = placed();
   const before = commits(at.repo);
-  const ran = approve(at, [], ['--github', 'true', '--command', 'true']);
+  const ran = approve(at, [], ['--command', 'true']);
   assert.equal(ran.code, 0);
   assert.equal(commits(at.repo), before);
   assert.deepEqual(ran.answer, { summary: 'Nothing to approve', approved: 0, commit: null });
@@ -157,19 +148,19 @@ test('no name and a command that changes nothing makes no commit, exit 0', () =>
 test('a command that exits 1 fails the node with no commit', () => {
   const at = placed();
   const before = commits(at.repo);
-  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', 'false']).code, 1);
+  assert.equal(approve(at, NAMES, ['--command', 'false']).code, 1);
   assert.equal(commits(at.repo), before);
 });
 
 test("a closeout that is not JSON is a person's refusal and the command is not run", () => {
   const at = placed();
-  const ran = spawnSync(process.execPath, [SCRIPT, '--github', 'false', '--command', at.command], {
+  const ran = spawnSync(process.execPath, [SCRIPT, '--command', at.command], {
     cwd: at.repo,
     env: { PATH: process.env.PATH ?? '', HOME: at.repo, WF_CLOSEOUT: path.join(at.aside, 'closeout.json') },
     encoding: 'utf8',
   });
   fs.writeFileSync(path.join(at.aside, 'closeout.json'), 'not json');
-  const again = spawnSync(process.execPath, [SCRIPT, '--github', 'false', '--command', at.command], {
+  const again = spawnSync(process.execPath, [SCRIPT, '--command', at.command], {
     cwd: at.repo,
     env: { PATH: process.env.PATH ?? '', HOME: at.repo, WF_CLOSEOUT: path.join(at.aside, 'closeout.json') },
     encoding: 'utf8',
@@ -182,6 +173,6 @@ test("a closeout that is not JSON is a person's refusal and the command is not r
 test("a dirty workspace is a person's refusal and the command is not run", () => {
   const at = placed();
   fs.writeFileSync(path.join(at.repo, 'dirty.txt'), 'x\n');
-  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, PERSONS);
+  assert.equal(approve(at, NAMES, ['--command', at.command]).code, PERSONS);
   assert.equal(fs.existsSync(at.record), false);
 });

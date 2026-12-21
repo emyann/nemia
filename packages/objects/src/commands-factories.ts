@@ -4,7 +4,7 @@
  * cut by concept into the files beside it (`commands-factories-<concept>.ts`). Pure.
  */
 import { type CommandWords, type Spec } from './command.ts';
-import { answerSpec, leftOut, NO_TRUST } from './commands-flags.ts';
+import { answerSpec, DRY_RUN, leftOut, NO_TRUST } from './commands-flags.ts';
 import { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 import { FACTORY_MANUAL } from './commands-factories-manual.ts';
 import { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
@@ -31,21 +31,29 @@ const ADD_SPEC: Spec = {
       kind: 'text',
       key: 'template',
       takes:
-        "--template takes the name of a builtin template, a template's folder, the one that holds its nemia.yaml, or an archive nemia template pack wrote: nemia factory add <name> --template <name|folder|archive>",
+        "--template takes the name of a builtin template, a template's folder, the one that holds its nemia.yaml, an archive nemia template pack wrote, or a template a catalog lists: nemia factory add <name> --template <name|folder|archive|name@catalog>",
       twice: 'nemia factory add takes --template once: a factory is made from one template.',
     },
     VOLUMES,
     SET,
     NO_TRUST,
+    {
+      flag: '--plan',
+      kind: 'text',
+      key: 'plan',
+      takes: '--plan takes the digest nemia factory add --dry-run printed for a template a catalog lists: --plan sha256:<hex>',
+      twice: 'take --plan once: a factory is made by the one plan it was previewed by.',
+    },
+    DRY_RUN,
   ],
   unknown: (arg) =>
     retiredRepo(arg) ??
     (arg.startsWith('-')
-      ? `nemia factory add does not take ${arg}. It takes the factory's name, --template <name|folder|archive>, --volume <path|url>:ro|:rw once per volume, --set <key>=<value> once per setting, and --no-trust.`
-      : `nemia factory add files one factory, and ${arg} is a second: nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...], once per factory.`),
+      ? `nemia factory add does not take ${arg}. It takes the factory's name, --template <name|folder|archive|name@catalog>, --volume <path|url>:ro|:rw once per volume, --set <key>=<value> once per setting, --no-trust, --plan <digest> and --dry-run.`
+      : `nemia factory add files one factory, and ${arg} is a second: nemia factory add <name> [--template <name|folder|archive|name@catalog>] [--volume <path|url>:ro|:rw ...], once per factory.`),
   apart: () => VOLUMES.takes,
   missing:
-    "nemia factory add takes the factory's name, first: nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...]. Nothing was filed.",
+    "nemia factory add takes the factory's name, first: nemia factory add <name> [--template <name|folder|archive|name@catalog>] [--volume <path|url>:ro|:rw ...]. Nothing was filed.",
 };
 
 /**
@@ -55,18 +63,20 @@ const ADD_SPEC: Spec = {
 export const FACTORY_ADD_WORDS = {
   name: 'factory add',
   served: [{ endpoint: 'factories.create' }],
-  usage: '<name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]',
+  usage:
+    '<name> [--template <name|folder|archive|name@catalog>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust] [--dry-run | --plan <digest>]',
   help: [
     'file a factory: a lowercase slug, with none or several volumes, each a folder or',
     'a git URL, cloned; each writable one trusted for its steps unless --no-trust;',
     'with --template, made from a template that passes its check, its settings',
-    'given with --set; the daemon renders its tree',
+    'given with --set; the daemon renders its tree; a template a catalog',
+    'lists is made only by the --plan its --dry-run printed',
   ],
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
   manual: FACTORY_MANUAL,
   writes: true,
-  class: 'ask',
+  class: { bare: 'ask', readsUnder: '--dry-run' },
   asksAlways: true,
   only: {
     side: 'cli',

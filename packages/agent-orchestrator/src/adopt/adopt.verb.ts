@@ -23,7 +23,7 @@ import { treeDir } from '../factory/applied/applied.store.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import { adopted, adoptPlan, adoptRefusal, templatedAdoptRefusal, type AdoptPlan } from './adopt.ts';
 import type { AdoptRefusal } from '../../contracts/adopt.contract.ts';
-import { adoptionAt, planDigest, stageAdoption } from './adopt.store.ts';
+import { adoptionAt, planDigest, shellArg, stageAdoption } from './adopt.store.ts';
 
 /** The cause each kind of `adoptRefusal`'s answer is refused as: what the takeover would strand is told from what it would leave behind. */
 const ADOPT_CAUSES = {
@@ -43,12 +43,6 @@ const manyOf = (args: Args, key: string) => {
   const value = args[key];
   return Array.isArray(value) ? value.map(String) : [];
 };
-
-/**
- * An argument of a command line, quoted for a shell where it holds anything but plain characters.
- * @param arg The argument as it is, unquoted.
- */
-export const shellArg = (arg: string) => (/^[\w./:=@+-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);
 
 /** The line that takes `name` over by the template at `source` with `sets`, carrying the plan's `digest`. */
 const adoptLine = (name: string, source: string, sets: readonly string[], digest: string) =>
@@ -99,7 +93,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt(source, sets);
+  const render = yield* renderedAt({ source }, sets);
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({

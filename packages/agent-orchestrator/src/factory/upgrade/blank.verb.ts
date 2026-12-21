@@ -61,7 +61,7 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   const { attach, sets, verb, notDone } = asked;
   const about = { kind: 'Factory', name } as const;
   const addOns = yield* addOnsWanted([], { factory: name, attach, detach: [], verb, notDone });
-  const render = yield* renderedAt(BLANK, sets, factory.settings ?? {}, addOns);
+  const render = yield* renderedAt({ source: BLANK }, sets, factory.settings ?? {}, addOns);
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({ message: `${verb}: ${name} cannot take it:\n${render.problems.join('\n')}\n${notDone}`, details: about }),

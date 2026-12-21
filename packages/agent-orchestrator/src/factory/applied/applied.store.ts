@@ -149,6 +149,17 @@ export function treeWiringOf(entries: readonly Entry[]) {
   return read;
 }
 
+/**
+ * The programs the wiring of the tree `files` names (`factory.json`), each by name with its spec as text, to compare: none where its
+ * wiring does not read.
+ * @param files The files of a tree or a render.
+ */
+export function programsOf(files: readonly Entry[]) {
+  const read = treeWiringOf(files);
+  const programs = 'wiring' in read ? (read.wiring.programs ?? {}) : {};
+  return new Map(Object.entries(programs).map(([name, spec]) => [name, JSON.stringify(spec)]));
+}
+
 /** The wiring `text`, read at `file`, holds, or why it does not read. */
 function wiringOfText(file: string, text: string) {
   let raw: unknown;

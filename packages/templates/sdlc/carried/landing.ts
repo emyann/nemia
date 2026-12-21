@@ -137,6 +137,20 @@ const workflowsAt = (rev: string) =>
   git(`the files of ${rev.slice(0, 12)}`, 'ls-tree', '-r', '--name-only', rev, '--', '.github/workflows').split('\n');
 
 /**
+ * Whether `pr` would be the run's own but for its head: not a draft, on the base, its head an ancestor of the tip of its result branch
+ * here and the tip past it, as after a commit made on the branch since its last push.
+ * @param pr The pull request.
+ * @param onto The base branch.
+ * @param named The run's result branches here.
+ */
+export function pastHeadOf(pr: Pr, onto: string, named: readonly Branch[]) {
+  if (pr.isDraft || pr.baseRefName !== onto) return false;
+  const mine = named.find((it) => it.branch === pr.headRefName);
+  if (!mine || mine.tip === pr.headRefOid) return false;
+  return run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status === 0;
+}
+
+/**
  * Whether `pr`'s head is not the tip of its result branch here only because GitHub has not shown a push yet: `origin` holds the tip, and
  * the tip descends from the head GitHub still shows, as after the landing's own push.
  * @param pr The pull request.

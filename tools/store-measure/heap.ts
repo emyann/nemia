@@ -1,22 +1,24 @@
 /**
  * What the daemon's heap holds and which memo holds it, measured on a copy of the store: `node --expose-gc tools/store-measure/heap.ts
- * [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]`.
+ * [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>] [--reader-mb N]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`) and builds the api's
  * serving layer as the daemon does (`liveOf`: one app, with its engine, its tick memo, `ReadMemo` and the informer), and runs its passes
  * on that app's own engine with the app's context given (`up(e, …)` in the api's `main.ts`), not on an engine of its own, fenced as
- * its reads are, and with Claude Code's own config folder (`CLAUDE_CONFIG_DIR`) in the copy, where a read that trusts a folder writes
- * it. One pass
+ * its reads are, and with Claude Code's own config folder (`CLAUDE_CONFIG_DIR`) and the temp folder (`TMPDIR`, where a pass renders an
+ * agent's files) in the copy, where a read that trusts a folder writes it. One pass
  * first, then `--passes` − 1 rounds of a pass and the board's reads (`HEAP_READS`: the run list, a run's page, a step's recent runs, the
  * stats), with a gc between rounds. While each pass and read runs, the heap is sampled (`sample.ts`: `heapPeakMb` is a lower bound
- * where `blindMs` is large; `maxRssMb` is the whole process's exact mark). After the last round it puts the app's holders on
+ * where `blindMs` is large; `maxRssMb` is the whole process's exact mark). After the last round it reads the process's resident memory
+ * by kind (`resident`, from `/proc/self/smaps`, null where that does not read: `smaps.ts`), puts the app's holders on
  * `globalThis[REGISTRY]` under readable names, writes a V8 heap snapshot (outside the checkout and both stores: the temp folder, or
  * `--snapshot`, which a person deletes, since it holds the stores' text), removes the registry and reads the snapshot in a child
  * process (`snapshot.ts`): each holder's retained size, the largest objects no holder names, and the strings of 4 KB or more by the field
  * that points at them, with how many copies of one text there are.
  *
  * It prints, and with `--json` writes, the report; with `--compare`, each value beside the earlier report's. The snapshot needs about twice
- * the heap's size: run it alone, with `--max-old-space-size` raised (`node --expose-gc --max-old-space-size=8192`). The report keeps
+ * the heap's size: run it alone, with `--max-old-space-size` raised (`node --expose-gc --max-old-space-size=8192`); the child that reads
+ * it is held to `--reader-mb` (8192 by default). The report keeps
  * the first 24 characters of a text at most. It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be
  * called with.
  */
@@ -26,12 +28,13 @@ import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
-import { inClaudeConfig, listedWithin, passOf, serving, tasksIn, type Served } from './served.ts';
+import { inClaudeConfig, inTempDir, listedWithin, passOf, serving, tasksIn, type Served } from './served.ts';
 import { commitHere, FINISHED, getJson, machineNow, rootAsWritten } from './report.ts';
 import { spreadOf } from './loop.ts';
 import { sampled, type Sampled } from './sample.ts';
 import { removedStore } from './clean.ts';
 import { findingsRendered, REGISTRY, type Findings } from './snapshot.ts';
+import { residentOf, residentRendered, type Resident } from './smaps.ts';
 
 /** The passes and reads the measure samples, in the order a round runs them. */
 export const HEAP_READS = [
@@ -88,14 +91,15 @@ export type HeapMeasure = {
   closures: Findings['closures'];
   texts: Findings['texts'];
   consStrings: number;
+  resident: Resident | null;
   snapshot: { mb: number; nodes: number; edges: number; ms: number; kept: string | null };
   refusals: Fence['refusals'];
 };
 
 const USAGE =
-  'usage: node --expose-gc tools/store-measure/heap.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]';
+  'usage: node --expose-gc tools/store-measure/heap.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>] [--reader-mb N]';
 
-const FLAGS = ['--from', '--engine', '--passes', '--json', '--compare', '--snapshot'];
+const FLAGS = ['--from', '--engine', '--passes', '--json', '--compare', '--snapshot', '--reader-mb'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -123,7 +127,18 @@ export function heapArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const raw = given['--passes'] ?? '6';
   if (!/^\d+$/.test(raw) || Number(raw) < 2) return `--passes ${raw} is not a whole number from 2: --passes 6. ${USAGE}`;
   const at = (flag: string) => (given[flag] === undefined ? undefined : path.resolve(given[flag]));
-  return { from, engine, passes: Number(raw), json: at('--json'), compare: at('--compare'), snapshot: at('--snapshot') };
+  const reader = given['--reader-mb'] ?? '8192';
+  if (!/^\d+$/.test(reader) || Number(reader) < 512)
+    return `--reader-mb ${reader} is not a whole number of MB from 512: --reader-mb 3500. ${USAGE}`;
+  return {
+    from,
+    engine,
+    passes: Number(raw),
+    json: at('--json'),
+    compare: at('--compare'),
+    snapshot: at('--snapshot'),
+    readerMb: Number(reader),
+  };
 }
 
 /** The newest run of `listing`, by its creation, finished or not; null where there is none. */
@@ -268,17 +283,26 @@ function registered(s: Served) {
 const SNAPSHOT_CHILD = path.join(import.meta.dirname, 'snapshot.ts');
 
 /** The findings of the snapshot at `file`, read in a child that has the room to hold it. */
-function readSnapshot(file: string, into: string) {
+function readSnapshot(file: string, into: string, readerMb: number) {
   const out = path.join(into, 'findings.json');
-  const ran = spawnSync(process.execPath, ['--max-old-space-size=8192', SNAPSHOT_CHILD, file, '--json', out], {
+  const ran = spawnSync(process.execPath, [`--max-old-space-size=${readerMb}`, SNAPSHOT_CHILD, file, '--json', out], {
     encoding: 'utf8',
     maxBuffer: 1 << 24,
   });
   if (ran.status !== 0)
     throw new Error(
-      `reading the snapshot failed (${ran.status ?? ran.signal}): ${ran.stderr.slice(-600)}\nread it again alone: node --max-old-space-size=8192 ${SNAPSHOT_CHILD} ${file}`,
+      `reading the snapshot failed (${ran.status ?? ran.signal}): ${ran.stderr.slice(-600)}\nread it again alone: node --max-old-space-size=${readerMb} ${SNAPSHOT_CHILD} ${file}`,
     );
   return JSON.parse(fs.readFileSync(out, 'utf8')) as Findings;
+}
+
+/** This process's resident memory by kind, null where `/proc/self/smaps` does not read. */
+function residentNow() {
+  try {
+    return residentOf(fs.readFileSync('/proc/self/smaps', 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 /** The measure of the copy at `root`: the rounds, then the snapshot written and read. */
@@ -287,11 +311,13 @@ async function measured(asked: HeapAskedArgs, root: string, fence: Fence) {
   const s = await serving(root, fence);
   let numbers: Awaited<ReturnType<typeof rounded>>;
   let entries: Record<string, number>;
+  let resident: Resident | null = null;
   const file = asked.snapshot ?? path.join(root, 'heap.heapsnapshot');
   let snapshotMs: number;
   try {
     numbers = await rounded(s, fence, choice.asked, asked.passes);
     fence.disarm();
+    resident = residentNow();
     entries = registered(s);
     const { exactStrings } = await import('./snapshot.ts');
     exactStrings();
@@ -304,12 +330,21 @@ async function measured(asked: HeapAskedArgs, root: string, fence: Fence) {
     await s.built.runtime.dispose();
   }
   const heapLimitMb = v8.getHeapStatistics().heap_size_limit / 1e6;
-  return { ...choice, ...numbers, heapLimitMb, file, entries, snapshotMs, kept: asked.snapshot === undefined ? null : rootAsWritten(file) };
+  return {
+    ...choice,
+    ...numbers,
+    heapLimitMb,
+    resident,
+    file,
+    entries,
+    snapshotMs,
+    kept: asked.snapshot === undefined ? null : rootAsWritten(file),
+  };
 }
 
 /** The snapshot `done` wrote, read: its findings with each Map's entries, and the snapshot's own figures. */
-function snapshotOf(done: Awaited<ReturnType<typeof measured>>, root: string) {
-  const findings = readSnapshot(done.file, root);
+function snapshotOf(done: Awaited<ReturnType<typeof measured>>, root: string, readerMb: number) {
+  const findings = readSnapshot(done.file, root, readerMb);
   for (const h of findings.holders) if (done.entries[h.name] !== undefined) h.entries = done.entries[h.name];
   const snapshot = {
     mb: fs.statSync(done.file).size / 1e6,
@@ -354,7 +389,9 @@ export function heapRendered(report: HeapMeasure, before?: HeapMeasure) {
       },
     ]),
   );
-  return [heap, reads, findingsRendered(report, before)].join('\n\n');
+  const resident = report.resident ? residentRendered(report.resident, before?.resident) : '';
+  const runs = { now: report.counts.runs, before: before?.counts.runs };
+  return [heap, reads, resident, findingsRendered(report, before, runs)].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -399,11 +436,13 @@ export async function main(args: readonly string[]) {
     const fence = installFence([root]);
     let numbers: Awaited<ReturnType<typeof measured>>;
     try {
-      numbers = await inClaudeConfig(path.join(root, 'claude'), () => measured(asked, root, fence));
+      numbers = await inTempDir(path.join(root, 'tmp'), () =>
+        inClaudeConfig(path.join(root, 'claude'), () => measured(asked, root, fence)),
+      );
     } finally {
       fence.uninstall();
     }
-    const { findings, snapshot } = snapshotOf(numbers, root);
+    const { findings, snapshot } = snapshotOf(numbers, root, asked.readerMb);
     const { file: _file, entries: _entries, snapshotMs: _ms, kept: _kept, ...rest } = numbers;
     const report: HeapMeasure = {
       machine: machineNow(),

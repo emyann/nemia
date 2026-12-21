@@ -35,20 +35,22 @@ export const sameAddOns = (a: readonly FactoryAddOn[] = [], b: readonly FactoryA
 export type AddOnMove = { name: string; from?: string; to?: string };
 
 /**
- * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name; none where nothing moved.
+ * How the add-ons `was` become `now`: each attached, detached, or at another version or place, by name, one from a catalog said at its
+ * version and commit; none where nothing moved.
  * @param was The add-ons the factory has; undefined for none.
  * @param now The add-ons it is to have; undefined for none.
  */
 export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly FactoryAddOn[] = []) {
+  const at = (one: FactoryAddOn) => (one.from === undefined ? one.version : `${one.version} at ${one.from.commit.slice(0, 7)}`);
   const held = new Map(was.map((one) => [one.name, one]));
   const wanted = new Set(now.map((one) => one.name));
   const moves: AddOnMove[] = [];
   for (const one of now) {
     const before = held.get(one.name);
-    if (before === undefined) moves.push({ name: one.name, to: one.version });
-    else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: before.version, to: one.version });
+    if (before === undefined) moves.push({ name: one.name, to: at(one) });
+    else if (!sameAddOns([before], [one])) moves.push({ name: one.name, from: at(before), to: at(one) });
   }
-  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: one.version });
+  for (const one of was) if (!wanted.has(one.name)) moves.push({ name: one.name, from: at(one) });
   return moves;
 }
 

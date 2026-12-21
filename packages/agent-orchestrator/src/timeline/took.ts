@@ -9,7 +9,7 @@ import { runTasks, type Run } from '../record/record.ts';
 import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
 import { sessionTasks } from '../status/status.ts';
 import { count, type Consumed } from '../usage/usage.ts';
-import type { StepSpec } from '../step/step.ts';
+import { stepChecks, type StepSpec } from '../step/step.ts';
 import { signedAndHeld, taskUsage, type AttemptClock, type TaskClock, type Timeline, type TimelineTry } from './timeline.ts';
 
 /**
@@ -195,4 +195,73 @@ export function gateWaitOf(run: Pick<Run, 'approvals'>, tl: Timeline, step: Pick
     .sort()
     .at(-1);
   return msBetween(before ?? null, approval.at);
+}
+
+/**
+ * A check's wait on its condition (`condition:`), which runs nothing while it waits: a program or a person decides it, and only then is a
+ * task filed for it. `from` is when it could first be decided — the latest end of the checks it comes after, or, where it comes after
+ * none, the end of the try's session — never before the try behind ended; `to` its task's filing, null while it still waits. In epoch
+ * milliseconds.
+ */
+export type ConditionWait = { step: string; try: number; name: string; from: number; to: number | null };
+
+/** The latest of `ats`, in epoch milliseconds, null where one is missing or there is none. */
+const latestOf = (ats: ReadonlyArray<string | null | undefined>) => {
+  const known = ats.filter((at): at is string => typeof at === 'string');
+  return ats.length && known.length === ats.length ? Math.max(...known.map((at) => Date.parse(at))) : null;
+};
+
+/** The latest end of any check of a try, in epoch milliseconds; null where none ended. */
+const checksEndOf = (t: TimelineTry | undefined) => {
+  const ends = [t?.check, ...(t?.checks ?? []).map((c) => c.span)].flatMap((s) => (s?.endedAt ? [Date.parse(s.endedAt)] : []));
+  return ends.length ? Math.max(...ends) : null;
+};
+
+/**
+ * Every wait of a check on its condition (`ConditionWait`), off the run's timeline: a try whose condition was decided waited until its
+ * task was filed; the try a step is on waits still where the checks it comes after all passed and none was filed for it. A try left
+ * behind with its condition undecided waited a time nobody dated, and is left out. Pure.
+ * @param run The run's steps: whether the step's try has its checks on the record.
+ * @param tl The run's timeline (`timeline`).
+ * @param steps The workflow the run is judged by, whose checks say which wait on a condition and after what.
+ * @param passed Whether a check's task passed, which a wait still open needs; left out, only waits that ended are read.
+ */
+export function conditionWaitsOf(run: Pick<Run, 'steps'>, tl: Timeline, steps: readonly StepSpec[], passed?: (taskId: string) => boolean) {
+  return steps.flatMap((step) => {
+    const tries = tl.steps[step.name] ?? [];
+    const laid = run.steps[step.name]?.check !== undefined;
+    return stepChecks(step).flatMap((c) =>
+      c.condition === undefined
+        ? []
+        : tries.flatMap((t, i) => {
+            const spans = t.checks ?? [];
+            const before = c.after.map((name) => spans.find((s) => s.name === name)?.span);
+            const ready = c.after.length ? latestOf(before.map((s) => s?.endedAt)) : latestOf([t.session?.endedAt]);
+            if (ready === null) return [];
+            const from = Math.max(ready, checksEndOf(tries[i - 1]) ?? ready);
+            const own = spans.find((s) => s.name === c.name)?.span;
+            const decided = own ? latestOf([own.filedAt ?? own.spawnedAt ?? own.endedAt]) : null;
+            const wait = (to: number | null) => [{ step: step.name, try: t.try, name: c.name, from, to }] satisfies ConditionWait[];
+            if (own) return decided === null ? [] : wait(Math.max(from, decided));
+            const open = i === tries.length - 1 && laid && passed !== undefined && before.every((s) => s !== undefined && passed(s.taskId));
+            return open ? wait(null) : [];
+          }),
+    ) satisfies ConditionWait[];
+  });
+}
+
+/**
+ * How long a try's checks were at work, together: the union of its check tasks' runs that ended and its waits on a condition that ended
+ * (`conditionWaitsOf`), two at once counted once; null where none of them is measured.
+ * @param t The try, on the timeline.
+ * @param waits The run's waits on a condition (`conditionWaitsOf`); those of other tries are passed over.
+ * @param step The try's step.
+ */
+export function checksMsOf(t: TimelineTry, waits: readonly ConditionWait[], step: string) {
+  const ran = [t.check, ...(t.checks ?? []).map((c) => c.span)].flatMap((s) =>
+    s?.at === 'ended' && s.spawnedAt && s.endedAt ? [{ from: Date.parse(s.spawnedAt), to: Date.parse(s.endedAt) }] : [],
+  );
+  const waited = waits.flatMap((w) => (w.step === step && w.try === t.try && w.to !== null ? [{ from: w.from, to: w.to }] : []));
+  const spans = [...ran, ...waited];
+  return spans.length ? unionMs(spans) : null;
 }

@@ -243,14 +243,15 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
  * name and version, its digest the assembled content's. Where a package does not pass by itself, or an add-on has no place in the
  * template, the tree stays the template's and its problems say so, an add-on's under its name: `<add-on>/nemia.yaml`. Pure.
  * @param template The template's tree as read.
- * @param addOns Each add-on's tree as read, in the order the factory lists them.
+ * @param addOns Each add-on's tree as read, in the order the factory lists them, with where it is kept (a shared workflow's source is
+ * matched against it).
  * @param nemia This Nemia's version, which an add-on's `needs` are read against.
  * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
  * @param lists The models each harness lists, as the store recorded them; none where undefined.
  */
 export function assembledTree(
-  template: TemplateTree,
-  addOns: readonly TemplateTree[],
+  template: TemplateTree & { source?: string },
+  addOns: readonly (TemplateTree & { source?: string })[],
   nemia: string,
   packageSkills: readonly string[],
   lists?: ModelLists,
@@ -259,7 +260,7 @@ export function assembledTree(
   const own = addOns.map((addOn) => {
     const read = checkedTree(addOn, packageSkills, lists);
     const kind = isAddOn(read.folder) ? [] : [{ file: 'nemia.yaml', message: 'is no add-on: its kind is AddOn.' }];
-    return { ...read, problems: [...kind, ...read.problems] };
+    return { ...read, problems: [...kind, ...read.problems], ...(addOn.source !== undefined && { source: addOn.source }) };
   });
   const under = (name: string, problem: Problem) => ({ ...problem, file: `${name}/${problem.file}` });
   const alone = [...checked.problems, ...own.flatMap((addOn) => addOn.problems.map((problem) => under(addOn.name, problem)))];
@@ -267,7 +268,12 @@ export function assembledTree(
   const texts = new Map(template.files.map((file) => [file.path, file]));
   const text = (file: string) => Buffer.from(texts.get(file)?.bytes ?? []).toString('utf8');
   const declared = new Set(Object.keys(declaredSettings(checked.folder, text)));
-  const { files, refusals } = assembled(checked, own, nemia, declared);
+  const { files, refusals } = assembled(
+    { ...checked, ...(template.source !== undefined && { source: template.source }) },
+    own,
+    nemia,
+    declared,
+  );
   if (refusals.length) {
     const problems = refusals.map(({ addOn, at, message }) => {
       const manifest = addOns.find((one) => one.name === addOn)?.files.find((file) => file.path === 'nemia.yaml');

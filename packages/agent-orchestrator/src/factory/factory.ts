@@ -307,6 +307,7 @@ export const FACTORY_CONDITION_REASONS = [
   'Rendered',
   'ParamsChanged',
   'ContentChanged',
+  'MergeBreaks',
   'VersionUnknown',
   'Upgraded',
   'Merged',

@@ -17,7 +17,8 @@ import { inRange } from './range.ts';
 import { keysIn, namesIn, withStepKey } from './step-text.ts';
 
 /** A package as read: its folder's files and its documents, parsed. */
-export type Package = { folder: ReadFolder; files: readonly TreeFile[] };
+/** A package: its folder as read, its files, and where it is kept (a repository's URL, a folder, a builtin's name), where known. */
+export type Package = { folder: ReadFolder; files: readonly TreeFile[]; source?: string };
 
 /** Why an add-on does not go in: the add-on, the keys of its manifest that ask for what cannot be, and the words. */
 export type AddOnRefusal = { addOn: string; at: ReadonlyArray<string | number>; message: string };
@@ -92,6 +93,45 @@ function needRefusals(addOn: string, spec: AddOnSpec, template: Package, nemia: 
   else if (wanted.version !== undefined && !inRange(version, wanted.version))
     refusals.push({ addOn, at, message: `it needs ${wanted.name} ${wanted.version}, and this factory's is ${version}.` });
   return refusals;
+}
+
+/** The address of a repository, so one typed with or without a trailing `/` or `.git` is one. */
+const repositoryOf = (source: string) => source.replace(/\/+$/, '').replace(/\.git$/, '');
+
+/**
+ * Why the shared workflow `addOn` plugs into (`needs.workflow`) is not this factory's: missing, or brought from another source. The
+ * workflow is never added for it: the person attaches it first, and it cannot be detached while an add-on plugs into it.
+ */
+function sharedRefusals(
+  draft: Draft,
+  addOn: Package,
+  spec: AddOnSpec,
+  template: Package,
+  read: readonly (readonly [Package, AddOnSpec])[],
+) {
+  const wanted = spec.needs?.workflow;
+  if (wanted === undefined) return [];
+  const at = ['spec', 'needs', 'workflow'];
+  const name = addOn.folder.name;
+  const bringer = draft.brought.get(`workflows/${wanted.name}`);
+  const from = bringer === undefined ? undefined : read.find(([one]) => one.folder.name === bringer)?.[0];
+  if (!draft.workflows.has(wanted.name))
+    return [
+      {
+        addOn: name,
+        at,
+        message: `it plugs into the workflow ${wanted.name} from ${wanted.source}, which this factory has not: attach it first, as a block of a catalog of that repository (--block workflow/${wanted.name}@<catalog>), and the add-on after it.`,
+      },
+    ];
+  const source = from?.source ?? template.source;
+  if (source !== undefined && repositoryOf(source) === repositoryOf(wanted.source)) return [];
+  return [
+    {
+      addOn: name,
+      at,
+      message: `it plugs into the workflow ${wanted.name} from ${wanted.source}, and this factory's ${wanted.name} is ${bringer === undefined ? "the template's" : `${bringer}'s`}, from ${source ?? 'a source not recorded'}.`,
+    },
+  ];
 }
 
 /** Whether the files of `block` in `addOn` are the tree's, file for file. */
@@ -319,8 +359,11 @@ export function assembled(template: Package, addOns: readonly Package[], nemia: 
   };
   const read = addOns.map((addOn) => [addOn, addOnSpec(addOn.folder)] as const);
   for (const [addOn, spec] of read) draft.refusals.push(...needRefusals(addOn.folder.name, spec, template, nemia));
+  for (const [addOn] of read) carry(draft, addOn);
+  for (const [workflow, nodes] of workflowsIn({ folder: template.folder, files: [...draft.files.values()] }))
+    if (!draft.workflows.has(workflow)) draft.workflows.set(workflow, nodes);
+  for (const [addOn, spec] of read) draft.refusals.push(...sharedRefusals(draft, addOn, spec, template, read));
   for (const [addOn, spec] of read) {
-    carry(draft, addOn);
     (spec.insert ?? []).forEach((insert, i) => {
       for (const workflow of insert.workflow) insertOne(draft, addOn, insert, workflow, ['spec', 'insert', i]);
     });

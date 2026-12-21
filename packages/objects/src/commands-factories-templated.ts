@@ -148,17 +148,28 @@ const ADD_ON: Flag = {
     "--add-on takes the name of a builtin add-on, <name>@<catalog> for one a catalog lists, an add-on's folder, the one that holds its nemia.yaml, or an archive of one",
 };
 
+/** `--block`, once per workflow, agent or skill a catalog lists, taken alone, to attach or to move to the commit the catalog read. */
+const BLOCK: Flag = {
+  flag: '--block',
+  kind: 'text',
+  key: 'blocks',
+  many: true,
+  takes:
+    '--block takes a block a catalog lists, by its kind, its name and the catalog: --block agent/writer@alice, and workflow/ or skill/ alike',
+};
+
 /** `--detach`, once per add-on to take off. */
 const DETACH: Flag = {
   flag: '--detach',
   kind: 'text',
   key: 'detach',
   many: true,
-  takes: '--detach takes the name of an add-on the factory has: --detach <name>',
+  takes: '--detach takes the name of an add-on the factory has, or of a block it took alone, as agent-writer: --detach <name>',
 };
 
 /**
- * `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, an `--add-on` or a `--detach` per add-on, a `--set` per setting,
+ * `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, an `--add-on` or a `--detach` per add-on, a `--block` per block, a
+ * `--set` per setting,
  * `--plan`, `--downgrade` and `--dry-run`.
  */
 const UPGRADE_SPEC: Spec = {
@@ -167,6 +178,7 @@ const UPGRADE_SPEC: Spec = {
     TO,
     FROM_TEMPLATE,
     ADD_ON,
+    BLOCK,
     DETACH,
     SET,
     {

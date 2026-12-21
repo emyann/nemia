@@ -78,7 +78,7 @@ function blockRefusals(folder: ReadFolder, spec: AddOnSpec) {
 /** An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, and where it goes. */
 export type AddOnSpec = {
   version: string;
-  needs?: { nemia?: string; template?: { name: string; version?: string } };
+  needs?: { nemia?: string; template?: { name: string; version?: string }; workflow?: { name: string; source: string } };
   settings?: Readonly<Record<string, TemplateSetting>>;
   blocks?: BlocksListed;
   hires?: Readonly<Record<string, string>>;
@@ -192,7 +192,10 @@ function extendRefusals(folder: ReadFolder, spec: AddOnSpec) {
   });
 }
 
-/** What `spec.needs` breaks: a range that does not read, and no template named by an add-on that goes into one. */
+/**
+ * What `spec.needs` breaks: a range that does not read, no template named by an add-on that goes into one, and a step put anywhere but
+ * the shared workflow it names.
+ */
 function needsRefusals(spec: AddOnSpec) {
   const needs = isMap(spec.needs) ? spec.needs : {};
   const ranges: Array<[string[], string | undefined]> = [
@@ -203,7 +206,24 @@ function needsRefusals(spec: AddOnSpec) {
     const why = typeof range === 'string' ? rangeRefusal(range) : undefined;
     return why === undefined ? [] : [{ file: 'nemia.yaml', at, message: why }];
   });
+  const sharedName = isMap(needs.workflow) && typeof needs.workflow.name === 'string' ? needs.workflow.name : undefined;
   const placed = (spec.insert ?? []).length > 0 || Object.keys(spec.extend ?? {}).length > 0;
+  if (sharedName !== undefined && needs.template === undefined) {
+    const elsewhere = [
+      ...(spec.insert ?? []).flatMap((insert, i) =>
+        insert.workflow.filter((workflow) => workflow !== sharedName).map(() => ['spec', 'insert', i]),
+      ),
+      ...Object.keys(spec.extend ?? {}).map((key) => ['spec', 'extend', key]),
+    ];
+    return [
+      ...unread,
+      ...elsewhere.map((at) => ({
+        file: 'nemia.yaml',
+        at,
+        message: `the add-on plugs into the shared workflow ${sharedName} alone, and inserts only there, extending nothing: name ${sharedName}, or name a template in needs.`,
+      })),
+    ] satisfies Refusal[];
+  }
   if (!placed || needs.template !== undefined) return unread satisfies Refusal[];
   return [
     ...unread,
@@ -211,7 +231,7 @@ function needsRefusals(spec: AddOnSpec) {
       file: 'nemia.yaml',
       at: ['spec', 'needs'],
       message:
-        'the add-on inserts or extends steps of a template and names none: write needs: { template: { name: <template>, version: "<range>" } }.',
+        'the add-on inserts or extends steps of a template and names none: write needs: { template: { name: <template>, version: "<range>" } }, or needs: { workflow: { name: <workflow>, source: <repository> } } for a shared workflow.',
     },
   ] satisfies Refusal[];
 }

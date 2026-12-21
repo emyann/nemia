@@ -75,6 +75,9 @@ async function made(name: string) {
 
 const STEP = 'workflows/dev/audit.md';
 
+/** Where the agent `writer` is rendered in a factory's tree. */
+const WRITER = 'workflows/agents/writer.md';
+
 /** An add-on `audit`, in a folder of its own: a step before the team's ship, and a section at the end of its review. */
 function audit() {
   const dir = path.join(scratch('wf-add-ons-own-'), 'audit');
@@ -163,7 +166,7 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     fs.cpSync(audit(), path.join(shelf, 'kit/add-ons/audit'), { recursive: true });
     const commit = stand().world.commit(shelf, 'the audit add-on');
     await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
-    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: '1.0.0' }]);
+    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: `1.0.0 at ${commit.slice(0, 7)}` }]);
     const [pin] = templated('listed').template.addOns ?? [];
     assert.deepEqual([pin?.source, pin?.from], ['audit@shelf', { repository: shelf, path: 'kit/add-ons/audit', commit }]);
     await handled({ handler: () => catalogRemove('shelf') }, undefined, { place: stand().place, env: ENV });
@@ -173,6 +176,111 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     assert.match(inTree('listed', STEP) ?? '', /Audit the change/);
     const lock = parse(inTree('listed', 'nemia.lock.yaml') ?? '') as { addOns: unknown[] };
     assert.deepEqual(lock.addOns, [pin]);
+  });
+  test('a block taken alone is kept once beside an add-on that lists it, and stays when that add-on is detached', async () => {
+    await made('blocks');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    const writer = {
+      'agents/writer/agent.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'Agent',
+        metadata: { name: 'writer' },
+        spec: { role: 'Writer', description: 'Writes plainly.' },
+      }),
+      'agents/writer/instructions.md': 'You write plainly.\n',
+    };
+    for (const [file, text] of Object.entries(writer)) {
+      fs.mkdirSync(path.dirname(path.join(shelf, 'kit', file)), { recursive: true });
+      fs.writeFileSync(path.join(shelf, 'kit', file), text);
+    }
+    const notes = path.join(shelf, 'kit/add-ons/notes');
+    fs.mkdirSync(notes, { recursive: true });
+    fs.writeFileSync(
+      path.join(notes, 'nemia.yaml'),
+      stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'notes', description: 'Brings the writer.' },
+        spec: { version: '1.0.0', blocks: { agents: ['writer'] } },
+      }),
+    );
+    const commit = stand().world.commit(shelf, 'the writer and notes');
+    await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
+    const at = `0.0.0 at ${commit.slice(0, 7)}`;
+    assert.deepEqual((await filed('blocks', '--block', 'agent/writer@shelf')).addOns, [{ name: 'agent-writer', to: at }]);
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
+    const both = await filed('blocks', '--add-on', 'notes@shelf');
+    assert.deepEqual([both.addOns, both.merge.conflicts], [[{ name: 'notes', to: `1.0.0 at ${commit.slice(0, 7)}` }], []]);
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    await filed('blocks', '--detach', 'notes');
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/, 'the block taken alone stays');
+    await filed('blocks', '--detach', 'agent-writer');
+    assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
+    assert.equal(inTree('blocks', WRITER), undefined);
+  });
+  test('an add-on of one repository plugs into a workflow shared from another, which stays while it plugs in', async () => {
+    await made('plugged');
+    const shelf = scratch('wf-add-ons-shelf-');
+    stand().world.repository(shelf, {});
+    const shared = {
+      'kit/workflows/release-notes/WORKFLOW.md': '---\ndescription: Writes the release notes.\n---\n# release-notes\n\nWrites them.\n',
+      'kit/workflows/release-notes/write.md': '---\nkind: step\nplace: git\nbudget: 2\n---\nWrite the notes.\n',
+      'kit/add-ons/notes/nemia.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'notes', description: 'Lists the workflow.' },
+        spec: { version: '1.0.0', blocks: { workflows: ['release-notes'] } },
+      }),
+    };
+    const others = scratch('wf-add-ons-others-');
+    stand().world.repository(others, {});
+    const translate = {
+      'add-ons/translate/nemia.yaml': stringify({
+        apiVersion: 'nemia.dev/v1alpha1',
+        kind: 'AddOn',
+        metadata: { name: 'translate', description: 'Translates the notes.' },
+        spec: {
+          version: '1.0.0',
+          needs: { workflow: { name: 'release-notes', source: shelf } },
+          insert: [{ workflow: ['release-notes'], node: 'translate', after: 'write' }],
+        },
+      }),
+      'add-ons/translate/steps/translate.md': '---\nkind: step\nplace: git\nbudget: 2\n---\nTranslate the notes.\n',
+    };
+    for (const [root, files] of [
+      [shelf, shared],
+      [others, translate],
+    ] as const)
+      for (const [file, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), text);
+      }
+    stand().world.commit(shelf, 'the release notes');
+    stand().world.commit(others, 'the translation');
+    for (const [source, name] of [
+      [shelf, 'release-shelf'],
+      [others, 'others'],
+    ])
+      await handled(CATALOGS_ADD, { source, name }, { place: stand().place, env: ENV });
+    const about = { kind: 'Factory', name: 'plugged' };
+    const before = factoryText(ROOT, 'plugged');
+    await assert.rejects(factory('upgrade', 'plugged', '--add-on', 'translate@others', '--dry-run'), refusedAbout('Invalid', about));
+    assert.equal(factoryText(ROOT, 'plugged'), before, 'the workflow is never added for it');
+    await filed('plugged', '--block', 'workflow/release-notes@release-shelf');
+    await filed('plugged', '--add-on', 'translate@others');
+    assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded');
+    assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /after: write[\s\S]*Translate the notes/);
+    await assert.rejects(
+      factory('upgrade', 'plugged', '--detach', 'workflow-release-notes', '--dry-run'),
+      refusedAbout('Invalid', about),
+      'the workflow stays while translate plugs into it',
+    );
+    await filed('plugged', '--add-on', 'notes@release-shelf', '--detach', 'workflow-release-notes');
+    assert.equal((await pass('plugged')).conditions[0]?.reason, 'Upgraded', 'the same workflow from the same source, by another add-on');
+    assert.match(inTree('plugged', 'workflows/release-notes/translate.md') ?? '', /Translate the notes/);
   });
   test('a name no catalog lists is refused, naming what the catalog lists', async () => {
     await made('unlisted');
@@ -206,6 +314,26 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     assert.deepEqual([inTree('detached', STEP), inTree('detached', 'nemia.lock.yaml')], [undefined, undefined]);
     assert.deepEqual(templated('detached').template, { source: template, version: '0.1.0' });
   });
+});
+
+test("an upgrade that would break a workflow once merged with the person's edits leaves the tree as it is, and says which", async () => {
+  const template = await made('breaking');
+  const own = path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/notes.md');
+  fs.writeFileSync(own, '---\nkind: step\nafter: review\nplace: git\nbudget: 2\n---\nWrite notes of the review.\n');
+  assert.equal((await pass('breaking')).conditions[0]?.reason, 'Rendered');
+  const hires = (parse(fs.readFileSync(path.join(template, 'nemia.yaml'), 'utf8')) as { spec: { hires: Record<string, string> } }).spec
+    .hires;
+  released(template, { version: '0.2.0', hires: Object.fromEntries(Object.entries(hires).filter(([at]) => at !== 'dev/review')) });
+  fs.rmSync(path.join(template, 'workflows/dev/review.md'));
+  setKey(template, 'workflows/dev/ship.md', 'after', 'implement');
+  const before = fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8');
+  await factory('upgrade', 'breaking', '--to', '0.2.0');
+  const applied = (await pass('breaking')).conditions[0];
+  assert.equal(applied?.reason, 'MergeBreaks', applied?.message);
+  assert.match(applied?.message ?? '', /review/);
+  assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'breaking'), 'workflows/dev/ship.md'), 'utf8'), before, 'the tree is left as it is');
+  fs.rmSync(own);
+  assert.equal((await pass('breaking')).conditions[0]?.reason, 'Upgraded', 'once the tree loads merged, the upgrade goes in');
 });
 
 test('REFUSED, nothing written: no plan, no add-on, other files under its version, a place the template lacks, and a detach of none', async () => {

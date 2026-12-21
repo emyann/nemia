@@ -167,7 +167,7 @@ function Part({
   if (field === undefined) return null;
   return (
     <div
-      className={`space-y-3 ${WIDE.has(field.widget) ? 'sm:w-max sm:max-w-6xl' : 'sm:max-w-lg'}`}
+      className={`space-y-3 ${WIDE.has(field.widget) ? 'w-max max-w-6xl' : 'max-w-lg'}`}
       data-reader-wide={WIDE.has(field.widget) ? '' : undefined}
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">

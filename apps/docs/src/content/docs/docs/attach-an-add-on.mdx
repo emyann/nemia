@@ -96,7 +96,7 @@ or extends a template, since this factory has none, and an add-on that brings a 
 ## With the API
 
 Each command is one request, `POST /api/factories/<factory>/upgrade`. Its body names `addOns` to attach or move (each as
-`{ "name": "security-review" }`, or a folder or archive) and `detach` by name. With `?dryRun=All` it answers the preview and writes
+`{ "name": "security-review" }`, `{ "name": "changelog@alice" }` for one a catalog lists, or a folder or archive) and `detach` by name. With `?dryRun=All` it answers the preview and writes
 nothing; without it, the body carries the `plan` digest the preview gave.
 
 ## Write your own
@@ -132,9 +132,25 @@ nemia factory upgrade myapp --add-on ./changelog --dry-run
 - **A new version** is a new `spec.version`. The factory keeps the files it was given until you move it, even if you edit the folder.
 - **On a remote store**, the command packs the folder and sends it, so the daemon's machine needn't have it.
 
+## From a catalog
+
+An add-on someone else keeps in a git repository is attached from a [catalog](/docs/agents/#catalogs) of it, by
+`<name>@<catalog>`:
+
+```bash
+nemia catalogs add alice/nemia-packages --name alice
+nemia factory upgrade myapp --add-on changelog@alice --dry-run
+```
+
+The factory pins the add-on to the commit the catalog read, and records the repository, the add-on's folder there and that commit
+beside its version and digest, in its file and in nemia.lock.yaml. The daemon keeps that commit's files on its machine, so the factory
+reads the same files on every pass, with no network, even once the catalog is read again or removed. To move to what the repository
+holds now, read the catalog again (`nemia catalogs update alice`) and give the same `--add-on`.
+
 ## Sources
 
 This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a package that extends a template_),
 `packages/objects/src/commands-factories-templated.ts`, `packages/objects/src/add-on-api.ts`, `packages/objects/src/factory-api.ts`,
 `apps/cli/src/commands/factories/plan.ts`, `apps/cli/src/commands/factories/templated.ts`,
-`packages/agent-orchestrator/src/template/template.verb.ts`, and `packages/templates/add-ons/`.
+`packages/agent-orchestrator/src/template/template.verb.ts`, `packages/agent-orchestrator/src/factory/applied/from-catalog.verb.ts`,
+and `packages/templates/add-ons/`.

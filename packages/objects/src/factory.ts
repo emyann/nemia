@@ -70,9 +70,21 @@ export type FactoryVolume = typeof FactoryVolume.Type;
 /** An add-on a factory has: its name, where it is read, and the version and digest it is pinned to. */
 const FactoryAddOn = Schema.Struct({
   name: Schema.String.annotate({ description: "The add-on's name." }),
-  source: Schema.String.annotate({ description: "Where the add-on is read: a path, or a builtin add-on's name." }),
+  source: Schema.String.annotate({
+    description: "Where the add-on is read: a path, a builtin add-on's name, or <name>@<catalog> for one taken from a catalog.",
+  }),
   version: Schema.String.annotate({ description: 'The version it is pinned to.' }),
   digest: Schema.String.annotate({ description: 'The digest of its files at that version.' }),
+  from: Schema.optionalKey(
+    Schema.Struct({
+      repository: Schema.String.annotate({ description: 'The repository the add-on was taken from.' }),
+      path: Schema.String.annotate({ description: "The add-on's folder in the repository." }),
+      commit: Schema.String.annotate({ description: 'The commit it is pinned to.' }),
+    }).annotate({
+      description:
+        'Where an add-on taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
+    }),
+  ),
 });
 
 /** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another. */
@@ -536,7 +548,9 @@ export type AllFactoryCommands = typeof AllFactoryCommands.Type;
  * base64 (`{ archive }`), or a folder or archive of the api's machine by its whole path, read again on every pass (`{ path }`).
  */
 export const TemplateGiven = Schema.Union([
-  Schema.Struct({ name: Schema.String.annotate({ description: "A builtin template's name." }) }),
+  Schema.Struct({
+    name: Schema.String.annotate({ description: "A builtin template's name, or <name>@<catalog> for a package a catalog lists." }),
+  }),
   Schema.Struct({
     archive: Schema.String.annotate({ description: 'A folder or archive packed as `nemia template pack` packs one, in base64.' }),
   }),

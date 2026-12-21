@@ -236,8 +236,14 @@ export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => 
  */
 export type FactoryTemplate = { source: string; version: string; addOns?: readonly FactoryAddOn[] };
 
-/** An add-on that extends a factory's template: its name, where it is read, as a template is, and its pinned version and digest. */
-export type FactoryAddOn = { name: string; source: string; version: string; digest: string };
+/** Where a package taken from a catalog is read: its repository, its folder there, and the commit it is pinned to. */
+export type PackageFrom = { repository: string; path: string; commit: string };
+
+/**
+ * An add-on that extends a factory's template: its name, where it is read, as a template is, and its pinned version and digest; one taken
+ * from a catalog (`<name>@<catalog>` its source as typed) is read from its repository at its commit (`from`).
+ */
+export type FactoryAddOn = { name: string; source: string; version: string; digest: string; from?: PackageFrom };
 
 /**
  * Where a factory's instruction is read: a file in its first folder (`folder`, `path` its path there), or the store's file for it.

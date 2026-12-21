@@ -228,7 +228,15 @@ const StatusSchema = Schema.StructWithRest(
     digest: Schema.NullOr(Schema.String),
     params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
     addOns: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ name: Schema.String, source: Schema.String, version: Schema.String, digest: Schema.String })),
+      Schema.Array(
+        Schema.Struct({
+          name: Schema.String,
+          source: Schema.String,
+          version: Schema.String,
+          digest: Schema.String,
+          from: Schema.optionalKey(Schema.Struct({ repository: Schema.String, path: Schema.String, commit: Schema.String })),
+        }),
+      ),
     ),
     conditions: Schema.Array(ConditionSchema),
     upgrade: Schema.optionalKey(UpgradeSchema),

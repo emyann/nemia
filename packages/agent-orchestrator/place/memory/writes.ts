@@ -256,9 +256,10 @@ export function cloned(held: Held, { url, into }: PlaceRequests['clone']) {
 }
 
 /**
- * `snapshot`: the tree of the repository the URL's folder holds at `ref` (a branch or a tag; the branch the folder is on where none is
- * given) written into `into`, with no history; answers the commit and the ref. Refused for a relative `into`, an `into` that holds
- * anything, a ref the repository lacks, and a URL the place holds no repository at, each leaving `into` as it was.
+ * `snapshot`: the tree of the repository the URL's folder holds at `ref` (a branch, a tag or a commit by its id, as a host serves one by
+ * its name; the branch the folder is on where none is given) written into `into`, with no history; answers the commit and the ref. Refused
+ * for a relative `into`, an `into` that holds anything, a ref the repository lacks, and a URL the place holds no repository at, each
+ * leaving `into` as it was.
  */
 export function snapshotted(held: Held, { url, ref, into }: PlaceRequests['snapshot']) {
   if (!path.isAbsolute(into)) return refused(`${into} is not an absolute path: name the folder to write the tree into from the root`);
@@ -272,8 +273,8 @@ export function snapshotted(held: Held, { url, ref, into }: PlaceRequests['snaps
     );
   const { repo, checkout } = origin;
   const named = ref ?? checkout.branch;
-  const id = repo.branches.get(named) ?? repo.tags.get(named);
-  if (id === undefined) return refused(`${url} at ${named} could not be fetched: it has no such branch or tag`);
+  const id = repo.branches.get(named) ?? repo.tags.get(named) ?? (repo.commits.has(named) ? named : undefined);
+  if (id === undefined) return refused(`${url} at ${named} could not be fetched: it has no such branch, tag or commit`);
   writeChanges(into, {}, commitOf(repo, id).tree);
   return { commit: id, ref: named };
 }

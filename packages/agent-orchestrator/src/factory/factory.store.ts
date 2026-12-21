@@ -146,7 +146,15 @@ const FactoryFileSchema = Schema.StructWithRest(
           source: Schema.String,
           version: Schema.String,
           addOns: Schema.optionalKey(
-            Schema.Array(Schema.Struct({ name: Schema.String, source: Schema.String, version: Schema.String, digest: Schema.String })),
+            Schema.Array(
+              Schema.Struct({
+                name: Schema.String,
+                source: Schema.String,
+                version: Schema.String,
+                digest: Schema.String,
+                from: Schema.optionalKey(Schema.Struct({ repository: Schema.String, path: Schema.String, commit: Schema.String })),
+              }),
+            ),
           ),
           params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
         }),

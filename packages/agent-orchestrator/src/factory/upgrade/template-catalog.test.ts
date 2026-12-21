@@ -23,6 +23,13 @@ import { handled } from '../../../test/typed.ts';
 import type { Env } from '../../config/config.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { treeDir } from '../applied/applied.store.ts';
+import { Effect } from 'effect';
+import { DRY_RUN_ALL } from 'objects';
+import { configGiven } from '../../../test/config-given.ts';
+import { listing, millBuiltins } from '../../../test/starting.ts';
+import { withBuiltins } from '../../../test/templated.ts';
+import { runWith as runEngine } from '../../runtime-client.ts';
+import { filedFromTemplate } from '../applied/applied.verb.ts';
 import { CATALOGS_ADD, CATALOGS_TRUST, CATALOGS_UPDATE, catalogRemove } from '../../skills/catalog.verb.ts';
 
 const ROOT = scratch('wf-template-catalog-');
@@ -149,5 +156,38 @@ describe('a template a catalog lists', () => {
     await catalogs.update();
     await factory('upgrade', 'made', '--to', '0.3.0');
     assert.equal(templated('made').template.from?.commit, third, 'a trusted catalog files with no plan');
+  });
+});
+
+describe('a template a catalog lists, with starting add-ons', () => {
+  test('a factory made from it, by its plan, starts with the add-ons it lists, pinned and in its plan', async () => {
+    const volume = scratch('wf-template-catalog-start-volume-');
+    stand().world.repository(volume, {});
+    stand().world.commit(volume, 'base');
+    const builtins = millBuiltins((dir, from) => exportTemplate({ dir, from }));
+    const shelf = scratch('wf-template-catalog-start-shelf-');
+    stand().world.repository(shelf, {});
+    fs.cpSync(listing(builtins, [{ name: 'proof' }]), path.join(shelf, 'kit/templates/mill'), { recursive: true });
+    stand().world.commit(shelf, 'the template');
+    await catalogs.remove().catch(() => undefined);
+    await catalogs.add(shelf);
+    const made = (extra: object) =>
+      runEngine(
+        engineOf(stood().layer),
+        withBuiltins(
+          filedFromTemplate({ name: 'started', volumes: [`${volume}:rw`], sets: [], noTrust: true, ...extra }, 'mill@scratch'),
+          builtins,
+        ).pipe(Effect.provide(stand().layer), Effect.provide(configGiven(ROOT, ENV))),
+      );
+    const preview = (await made({ dryRun: DRY_RUN_ALL })) as unknown as { digest: string; template: { addOns?: { name: string }[] } };
+    assert.deepEqual(
+      preview.template.addOns?.map((one) => one.name),
+      ['proof'],
+    );
+    await made({ plan: preview.digest });
+    assert.deepEqual(
+      templated('started').template.addOns?.map((one) => one.name),
+      ['proof'],
+    );
   });
 });

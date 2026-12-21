@@ -6,6 +6,7 @@
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
  */
 import { stringify } from 'yaml';
+import { startedLines } from './lines.ts';
 import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
 
 /** The version a base holds where no status names it, as the plan and the upgrade print it. */
@@ -99,6 +100,7 @@ export function addPlanLines(plan: FactoryAddPlan) {
   return [
     `${name}: made from ${template.source} at ${template.version}${at}`,
     ...(trust === undefined ? [] : [`catalog trust: ${trust}`]),
+    ...startedLines(template.addOns),
     ...installsLines(installs),
     `plan: ${digest}`,
     `${line} makes it; the daemon renders its tree on its next pass.`,

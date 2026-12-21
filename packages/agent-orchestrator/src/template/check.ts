@@ -19,6 +19,7 @@ import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
+import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
 import {
   documentFile,
@@ -170,9 +171,6 @@ const stringsOf = (value: unknown) =>
   (Array.isArray(value)
     ? value.flatMap((item, i) => (typeof item === 'string' ? [[item, i]] : []) satisfies Array<[string, number]>)
     : []) satisfies Array<[string, number]>;
-
-/** A bare lower-case host name: labels of letters, digits and hyphens, joined by dots. */
-const BARE_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 
 /**
  * Each setting's `whenOrigin` that is not a bare lower-case host on a boolean, and each that the template also asks (`ask: true`),
@@ -1004,6 +1002,7 @@ export function checkTemplate(
     ...accessRefusals(folder),
     ...firstWorkflowRefusals(held),
     ...originRefusals(held),
+    ...startingOriginRefusals(held.manifest),
     ...groupRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),

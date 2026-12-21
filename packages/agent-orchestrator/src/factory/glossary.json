@@ -226,6 +226,11 @@
       }
     },
     {
+      "term": "Starting add-on",
+      "meaning": "an add-on a template lists under `spec.addOns` that a factory made from it starts with, by the name of an add-on Nemia ships, with the values it starts its settings at, and an origin condition (`whenOrigin` or `unlessOrigin`, a host) that says where it is attached, on the rule a setting's `whenOrigin` follows. Judged where the template is written, on each origin a factory could be made on, and attached when the factory is made as an upgrade attaches one: `packages/agent-orchestrator/src/template/starting.ts`.",
+      "type": "StartingAddOn"
+    },
+    {
       "term": "Block",
       "meaning": "one building piece a factory uses: a workflow, an agent, a skill or an MCP server. A template is mostly blocks, an add-on may bring whole ones, and an add-on lists under `spec.blocks` those it shares with other add-ons, kept once beside the add-ons' folder (`blocksListed`, `packages/agent-orchestrator/src/template/add-on.ts`): a factory has one copy of each, and detaching one add-on keeps a block another lists.",
       "see": {

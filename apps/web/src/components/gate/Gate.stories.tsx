@@ -49,7 +49,7 @@ export const WideningWaits: Story = {
         accepted: false,
         widenedBy: ['allow Bash(git diff *)'],
         message: null,
-        objects: [{ kind: 'Agent', name: 'implementer', verb: 'update' }],
+        objects: [{ kind: 'Agent', name: 'implementer', verb: 'update', access: null, fields: null }],
       },
     ],
   },

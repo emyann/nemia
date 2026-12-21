@@ -36,9 +36,9 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { LOCK_FILE, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
+import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedOf, offeredBy } from './accepted.ts';
-import { catalogPackage, catalogTrust, templateRead } from './from-catalog.verb.ts';
+import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
@@ -96,6 +96,8 @@ import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
+import { movesPersonOnly } from '../upgrade/person-asked.ts';
+import { filedByAPerson } from '../upgrade/filer.verb.ts';
 
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
@@ -977,6 +979,7 @@ export type AddPlanned = {
   template: FactoryTemplate;
   installs: Installed;
   trust?: CatalogTrust;
+  personOnly?: true;
   digest: string;
   line: string;
 };
@@ -1070,16 +1073,21 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
   const digest = addPlanDigest(name, read, template);
   const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, otherwise: false });
+  const installs = installsOfAdd(read);
+  const moves = yield* trustedMoves(addOnMoves([], addOns), addOns);
+  const personOnly = movesPersonOnly(moves, addOns, installs.runs.length > 0, { from: at.from, trust });
   if (args.dryRun === DRY_RUN_ALL)
     return {
       kind: 'add',
       name,
       template,
-      installs: installsOfAdd(read),
+      installs,
       ...(trust === null ? {} : { trust }),
+      ...(personOnly ? { personOnly: true as const } : {}),
       digest,
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
+  yield* filedByAPerson(personOnly, name, addLine(name, given, args, ['--plan', digest]), 'Nothing was filed.');
   if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, args, textOf(args, 'plan')));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);

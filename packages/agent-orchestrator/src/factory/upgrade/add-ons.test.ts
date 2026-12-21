@@ -30,6 +30,9 @@ import { appliedDir, cardTriggersOf, schedulesOf, treeDir } from '../applied/app
 import { appliedKey } from '../door/index.ts';
 import { CATALOGS_ADD, CATALOGS_UPDATE, catalogRemove } from '../../skills/catalog.verb.ts';
 import { handled } from '../../../test/typed.ts';
+import type { Args } from '../../command/command.ts';
+import { FACTORY_UPGRADE } from './upgrade.verb.ts';
+import { withUpgradeCaller } from './filer.verb.ts';
 
 const ROOT = scratch('wf-add-ons-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -638,5 +641,67 @@ describe('a factory made from no template takes an add-on, and keeps what it had
       { kind: 'server', name: 'wiki', workflows, has: false },
       { kind: 'need', name: 'gh', workflows, message: 'the GitHub CLI' },
     ]);
+  });
+});
+
+/** The add-on in `dir` made to run a command at `step`. */
+function checked(dir: string, step: string) {
+  setKey(dir, step, 'check', 'npm test');
+  return dir;
+}
+
+/** An add-on, which runs a command, listed by a catalog `name` the person gave the trust `trust`. */
+async function vaulted(name: string, trust: 'unreviewed' | 'trusted', dir = checked(audit(), 'steps/audit.md')) {
+  const vault = scratch('wf-add-ons-vault-');
+  stand().world.repository(vault, {});
+  fs.cpSync(dir, path.join(vault, 'kit/add-ons', path.basename(dir)), { recursive: true });
+  stand().world.commit(vault, 'the audit add-on');
+  await handled(CATALOGS_ADD, { source: vault, name, trust }, { place: stand().place, env: ENV });
+}
+
+/** What a refusal of a filing only a person makes says: its class and its cause, never its sentence. */
+function personOnly(err: Error & { _tag?: string; details?: { causes?: { reason?: string }[] } }) {
+  assert.equal(err._tag, 'Forbidden', err.message);
+  assert.equal(err.details?.causes?.[0]?.reason, 'PersonOnly', err.message);
+  return true;
+}
+
+/** The upgrade `args` as a store-wide agent's session files it. */
+const asAgent = (args: Args) =>
+  handled(
+    { handler: (given: Args) => withUpgradeCaller({ kind: 'agent', agent: 'worker', factory: null })(FACTORY_UPGRADE.handler(given)) },
+    args,
+    { e: engineOf(stood().layer), place: stand().place, env: ENV },
+  );
+
+describe('an add-on that runs code from a catalog nobody vouched for', () => {
+  test("is a person's to attach: the plan says so, and an agent's session is refused", async () => {
+    await made('vaulted');
+    await vaulted('vault-a', 'unreviewed');
+    const plan = (await factory('upgrade', 'vaulted', '--add-on', 'audit@vault-a', '--dry-run')) as Plan & { personOnly?: true };
+    assert.equal(plan.personOnly, true);
+    await assert.rejects(asAgent({ factory: 'vaulted', addOns: ['audit@vault-a'], plan: plan.next.digest }), personOnly);
+    assert.equal(templated('vaulted').template.addOns, undefined, 'an agent attaches nothing');
+    await factory('upgrade', 'vaulted', '--add-on', 'audit@vault-a', '--plan', plan.next.digest);
+    assert.equal(templated('vaulted').template.addOns?.length, 1);
+  });
+  test("is nobody's to hold once the catalog is trusted", async () => {
+    await made('vouched');
+    await vaulted('vault-b', 'trusted');
+    const plan = (await factory('upgrade', 'vouched', '--add-on', 'audit@vault-b', '--dry-run')) as Plan & { personOnly?: true };
+    assert.equal(plan.personOnly, undefined);
+    await asAgent({ factory: 'vouched', addOns: ['audit@vault-b'], plan: plan.next.digest });
+    assert.equal(templated('vouched').template.addOns?.length, 1);
+  });
+  test("is a person's as a factory's first add-on too", async () => {
+    await vaulted('vault-c', 'unreviewed', checked(notes(), 'workflows/notes/write.md'));
+    const volume = scratch('wf-add-ons-hand-');
+    stand().world.repository(volume, {});
+    stand().world.commit(volume, 'base');
+    await factory('add', 'handmade', '--volume', `${volume}:rw`);
+    const plan = (await factory('upgrade', 'handmade', '--add-on', 'notes@vault-c', '--dry-run')) as Plan & { personOnly?: true };
+    assert.equal(plan.personOnly, true);
+    await assert.rejects(asAgent({ factory: 'handmade', addOns: ['notes@vault-c'], plan: plan.next.digest }), personOnly);
+    assert.equal(readFactoryAt(ROOT, 'handmade').template, undefined, 'an agent attaches nothing');
   });
 });

@@ -442,8 +442,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                CLI only: the api serves it as the Catalog's `update` verb of `objects`' Api (`POST /api/catalogs/:name/update`), which calls this entry's handler: no route of its own
   nemia catalogs trust <name> <trust>
                                the trust label of a catalog set to official, trusted or unreviewed. It is
-                               shown on the catalog and on each skill installed from it, and changes
-                               nothing an install does
+                               shown on the catalog and on each skill installed from it. A factory upgrade
+                               that takes code to run from an unreviewed catalog is filed by a person alone
                                CLI only: the api serves it as the Catalog's `put` verb of `objects`' Api (`PUT /api/catalogs/:name`), which calls this entry's handler: no route of its own
   nemia plugins add <plugin>@<catalog>
                                a plugin of a marketplace catalog installed into your library: its skills and

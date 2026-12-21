@@ -32,6 +32,8 @@ import { FactoryName } from '../factory.model.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
 import { planAskedOf } from './plan-asked.ts';
+import { movesPersonOnly } from './person-asked.ts';
+import { filedByAPerson } from './filer.verb.ts';
 import { Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
@@ -416,6 +418,13 @@ const runsNew = (asked: Asked) => {
   return installs.runs.length > 0;
 };
 
+/** Whether the upgrade `asked` is filed only by a person: it takes a package from a catalog nobody vouched for and runs something new. */
+const personOnlyOf = (asked: Asked) =>
+  movesPersonOnly(asked.moves, asked.addOns, runsNew(asked), { ...asked.at, trust: asked.at.from === undefined ? null : asked.trust });
+
+/** What a plan says where it is a person's alone: left out where it is not. */
+const personSaid = (personOnly: boolean) => (personOnly ? { personOnly: true as const } : {});
+
 /**
  * Whether the upgrade `asked` as `args` give it is held to its preview's `--plan`: for the reasons `planReasons` says, and besides where
  * it takes a catalog's template that runs something new, and nobody vouched for the catalog (`planAskedOf`).
@@ -475,6 +484,7 @@ type Planned = {
   switched?: Switched;
   addOns?: readonly AddOnMove[];
   first?: true;
+  personOnly?: true;
   suggests?: readonly Suggested[];
 };
 
@@ -535,6 +545,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     next,
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
+    ...personSaid(yield* tried(() => personOnlyOf(asked))),
     ...(yield* tried(() => suggestsSaid(base, render.entries, asked.accepts))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
@@ -576,6 +587,8 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const line = (...last: string[]) => `nemia factory upgrade ${[name, ...askedWords(args, BLANK), ...last].map(shellArg).join(' ')}`;
   const to = template.version;
   const suggests = yield* tried(() => suggestsSaid([], render.entries, template.accepts ?? []));
+  const installs = yield* tried(() => installsSaid(factory, [], render));
+  const personOnly = movesPersonOnly(moves, template.addOns, (installs.installs?.runs.length ?? 0) > 0);
   if (dry) {
     const next = { line: line('--plan', digest), digest, dropped: render.dropped };
     const relies = yield* reliesSaid(factory, [], render.entries);
@@ -590,9 +603,11 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
       first: true,
       ...suggests,
       ...relies,
-      ...(yield* tried(() => installsSaid(factory, [], render))),
+      ...installs,
+      ...personSaid(personOnly),
     } satisfies Planned;
   }
+  yield* filedByAPerson(personOnly, name, line('--plan', digest), notDone);
   const plan = textOf(args, 'plan');
   if (plan !== digest)
     return yield* Effect.fail(
@@ -634,6 +649,9 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const notDone = 'Nothing was upgraded.';
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, verb, notDone);
+  const personOnly = yield* tried(() => personOnlyOf(asked));
+  const line = personOnly ? yield* tried(() => nextOf(home, asked, args).line) : '';
+  yield* filedByAPerson(personOnly, asked.factory.name, line, notDone);
   const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );

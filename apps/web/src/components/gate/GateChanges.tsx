@@ -12,6 +12,9 @@ export type GateChanges = NonNullable<NonNullable<StepView['gate']>['changes']>;
 /** What a person unchecked, by `<node>/<name>`. */
 export type Unchecked = ReadonlySet<string>;
 
+/** No change unchecked: every change a yes. */
+const NONE: Unchecked = new Set<string>();
+
 /** The key of a change among the rows: its node and its name. */
 const keyOf = (c: { node: string; name: string }) => `${c.node}/${c.name}`;
 
@@ -31,7 +34,7 @@ export const declinedOf = (changes: Frozen<GateChanges> | null | undefined, unch
 export function GateChangeRows({
   step,
   changes,
-  unchecked = new Set<string>(),
+  unchecked = NONE,
   onUnchecked,
 }: {
   step: string;

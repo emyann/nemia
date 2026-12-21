@@ -91,7 +91,7 @@ test('--decline node/name reads into declined; a value that is not a node and a 
 
 test('nemia approve prints each change declined, after the line of the try', () => {
   const lines = approveLines(
-    { step: 'next', try: 1, at: 't', file: 'f', next: 'step' as const, declined: [{ node: 'file-cards', name: 'foo' }] },
+    { step: 'next', try: 1, at: 't', message: null, file: 'f', next: 'step' as const, declined: [{ node: 'file-cards', name: 'foo' }] },
     'r-1',
     false,
   );

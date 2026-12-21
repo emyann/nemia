@@ -1,11 +1,12 @@
 /**
- * The changes a gate lists (`gate-changes.ts`), read off a workflow of intake's shape: a list signed off before a gated condition, the card
- * node that applies it on the routes after the gate. The wiring that the gate finds the node behind a condition's routes, and the gates that
- * list nothing; which declines are taken is `contracts/change-choice.contract.ts`'s.
+ * The changes a gate lists (`gate-changes.ts`), read off a workflow of intake's shape: a list signed off before a gated condition, the
+ * card node that applies it on the routes after the gate. The wiring that the gate finds the node behind a condition's routes, and the
+ * gates that list nothing; which declines are taken is `contracts/change-choice.contract.ts`'s.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Closeout } from '../closeout/closeout.ts';
+import type { Run } from '../record/record.ts';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
 import { run } from '../../test/assessed.ts';
 import { gateChanges, gatesChanges, declinesFor } from './gate-changes.ts';
@@ -38,9 +39,9 @@ const change = (name: string) => ({
   labels: [] as string[],
   files: [] as string[],
 });
-const said = (changes: unknown[]): Closeout => ({ outcome: 'done', summary: 's', artifacts: [], output: { changes } });
+const said = (changes: unknown[]) => ({ outcome: 'done', summary: 's', artifacts: [], output: { changes } }) satisfies Closeout;
 const closeoutOf = (changes: unknown[]) => (step: string) => (step === 'intent' ? said(changes) : undefined);
-const at = (approvals?: Parameters<typeof run>[1]['approvals']) => run({ intent: 'i1', next: 'n1' }, { approvals });
+const at = (approvals?: Run['approvals']) => run({ intent: 'i1', next: 'n1' }, { approvals });
 
 describe('a gate lists the items of the applying nodes behind it, each a yes unless its approval declined it', () => {
   test('a gate on a condition lists the node on its routes, from a list signed off before it', () => {

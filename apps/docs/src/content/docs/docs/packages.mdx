@@ -197,7 +197,7 @@ nemia factory upgrade myapp --detach security-review --dry-run
   need a workflow declares. For a repository and a server it says whether the factory has one, and how to give it one. A need is
   checked once the workflow is in the factory. None of this refuses the attach.
 - **It says what a new workflow suggests starts it**: a schedule, or the cards a label selects, as its page's `suggests` says. A
-  suggestion starts nothing. The command prints the Trigger that accepts it, for you to apply.
+  suggestion starts nothing. The preview prints the command that accepts it, `--accept <name>`, and the upgrade writes it with the workflow.
 - **Detaching** assembles the template and the add-ons left, and merges as before. A file of the add-on you changed is a conflict
   for you to choose. A run already started finishes on its own files.
 - `nemia factory move` refuses a factory with add-ons: detach them, move it, and attach them again on the other store.
@@ -213,7 +213,7 @@ The board's **Library** shows the packages and blocks of your store, in four tab
 - **Add-ons** lists each add-on Nemia ships, marked official, as a grid or a list. Its page shows the steps it inserts and where, what it adds to
   each step of the template, the blocks it brings, its settings, the template it works with, and the factories that have it.
 - **Blocks** lists the store's library: the workflows, agents, skills, and MCP servers in your library, then those Nemia comes with.
-- **Catalogs** lists the repositories Nemia reads for skills and plugins, as [Catalogs](/docs/agents/#catalogs) explains.
+- **Catalogs** lists the repositories Nemia reads for skills and plugins, as [Catalogs](/docs/agents/#catalogs) explains. Each item of a repository of packages names the factories that use it: ones that took it, and ones whose tree holds a block that came with a package taken from that repository.
 
 The Templates and Add-ons tabs are read-only. Attach or detach an add-on with `nemia factory upgrade`, or with the API
 (`POST /api/factories/<factory>/upgrade`). The API also serves the add-ons Nemia ships: `GET /api/addons` and `GET /api/addons/<name>`,

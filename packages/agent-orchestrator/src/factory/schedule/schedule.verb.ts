@@ -11,10 +11,11 @@ import { type Handled } from '../../command/entry.verb.ts';
 import type { Run } from '../../record/record.ts';
 import { isDue, schedulesRead, type Read } from './listed.store.ts';
 import { workflowFolder } from '../../folder/folder.store.ts';
-import { FactoryDoor, scheduleOf, scheduleRefused } from '../door/factories.store.ts';
+import { FactoryDoor, filedFactory, scheduleOf, scheduleRefused } from '../door/factories.store.ts';
+import { schedulesOf } from '../applied/applied.store.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { unscheduledRefusal } from '../factory.ts';
-import { NotFound } from '../../refusal/refusal.ts';
+import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import type { Schedule } from '../factory.ts';
 import { startRun, wiredRepoFor } from '../../start/start.verb.ts';
 import { putScheduleTry } from './schedule.store.ts';
@@ -134,6 +135,15 @@ export const FACTORY_UNSCHEDULE: Handled<{ file: string; cleared: Schedule }, Un
   input: UnscheduleInput,
   handler: ({ factory, workflow }) => {
     return Effect.gen(function* () {
+      const home = yield* StoreRoot;
+      const held = yield* filedFactory(factory, 'unschedule');
+      if (held.schedules[workflow] === undefined && schedulesOf(home, held)[workflow] !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${factory} schedules ${workflow} from a start it accepted, which is not its own schedule to delete: take it back with nemia factory upgrade ${factory} --decline ${workflow}. Nothing was unscheduled.`,
+            details: { kind: 'Schedule', name: workflow },
+          }),
+        );
       const { was, file } = yield* wire(factory, { verb: 'unschedule', workflow });
       const cleared = was.schedules[workflow];
       if (cleared === undefined)

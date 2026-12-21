@@ -36,7 +36,8 @@ import type {
 import { accessIn, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAddOns } from './packages.ts';
+import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
+import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
@@ -146,7 +147,7 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
   if ('problems' in read) return read satisfies RenderedAt | Unrendered;
   const rendered = yield* tried(() => renderOpened(read.opened, read.digest, sets, held));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
-  if (!addOns.length && template.from === undefined) return rendered satisfies RenderedAt | Unrendered;
+  if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
   if (problems.length) return { problems, version: rendered.version, name: rendered.name } satisfies RenderedAt | Unrendered;
   const { source, from } = template;
@@ -155,7 +156,7 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
     addOns,
   );
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
-  return { ...rendered, entries } satisfies RenderedAt | Unrendered;
+  return acceptedInto({ ...rendered, entries }, template.accepts) satisfies RenderedAt | Unrendered;
 });
 
 /**
@@ -169,11 +170,12 @@ export const renderedAt = Effect.fn('renderedAt')(function* (
  */
 export const recordedDigest = Effect.fn('recordedDigest')(function* (
   template: TemplateAt,
-  last: Pick<Status, 'params' | 'addOns'>,
+  last: Pick<Status, 'params' | 'addOns' | 'accepts'>,
   base: readonly Entry[],
   now: RenderedAt,
 ) {
-  const read = yield* renderedOrNot(renderedAt(template, setsOf(last.params), undefined, last.addOns));
+  const at = { source: template.source, from: template.from, accepts: last.accepts } satisfies TemplateAt;
+  const read = yield* renderedOrNot(renderedAt(at, setsOf(last.params), undefined, last.addOns));
   if (!('problems' in read)) return templateDigestOf(read.entries);
   const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
   return locked === now.digest ? templateDigestOf(base) : undefined;
@@ -646,17 +648,24 @@ function withAccess(status: Status, access: Condition, last: Status | undefined,
 }
 
 /** The settings and the add-ons `last` recorded, as a status that keeps its base says them again. */
-const heldOf = ({ params, addOns }: Status) => ({ params, ...(addOns === undefined ? {} : { addOns }) });
+const heldOf = ({ params, addOns, accepts }: Status) => ({
+  params,
+  ...(addOns === undefined ? {} : { addOns }),
+  ...(accepts === undefined ? {} : { accepts }),
+});
 
 /** The settings and the add-ons `factory` asks, as the status of a base that holds them says. */
-const askedOf = ({ settings = {}, template: { addOns } }: Factory & { template: FactoryTemplate }) => ({
+const askedOf = ({ settings = {}, template: { addOns, accepts } }: Factory & { template: FactoryTemplate }) => ({
   params: settings,
   ...(addOns === undefined ? {} : { addOns }),
+  ...(accepts === undefined ? {} : { accepts }),
 });
 
 /** Whether `factory` asks the settings and the add-ons `last` recorded. */
 const sameAsked = (factory: Factory & { template: FactoryTemplate }, last: Status) =>
-  sameParams(last.params, factory.settings ?? {}) && sameAddOns(last.addOns, factory.template.addOns);
+  sameParams(last.params, factory.settings ?? {}) &&
+  sameAddOns(last.addOns, factory.template.addOns) &&
+  sameAccepts(last.accepts, factory.template.accepts);
 
 /** The `Applied` condition of a pass that merges nothing: the render's problem, else a version no status names, else `appliedOf`'s. */
 function observedOf(
@@ -908,6 +917,7 @@ export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, nam
         factory: name,
         attach: started.map(({ entry }) => entry.name),
         detach: [],
+        renames: [],
         verb: 'nemia factory add',
         notDone: 'Nothing was filed.',
       })

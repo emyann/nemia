@@ -19,9 +19,9 @@ import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
-import { firstAddOnsAsked, firstAddOnsTaken } from './blank.verb.ts';
+import { firstAddOnsAsked, firstAddOnsTaken, startsAccepted } from './blank.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
-import { suggestedBy, type Suggested } from './suggested.ts';
+import { acceptedAtOf, startsWanted, suggestedBy, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
 import { reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
@@ -30,11 +30,11 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryDoor, filedFactory } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
-import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
+import { catalogNamed, nameOfSource } from '../../template/door/templates.ts';
 import { planAskedOf } from './plan-asked.ts';
 import { movesPersonOnly } from './person-asked.ts';
 import { filedByAPerson } from './filer.verb.ts';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { templateRead } from '../applied/from-catalog.verb.ts';
@@ -44,7 +44,9 @@ import { checkedTree, packageSkillNames } from '../../template/template.store.ts
 import { upgradeDeclaredIn } from '../../template/index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
-import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';
+import { addOnMoves, sameAccepts, sameAddOns, type AddOnMove } from '../applied/packages.ts';
+import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
+import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
 import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
@@ -120,6 +122,7 @@ type Asked = {
   same?: SameVersionKind;
   addOns: readonly FactoryAddOn[];
   moves: readonly AddOnMove[];
+  accepts: readonly string[];
   removed: readonly string[];
 };
 
@@ -138,7 +141,7 @@ const sameVersionOf = Effect.fn('sameVersionOf')(function* (
 ) {
   if (status === undefined || status.version !== render.version || switched !== undefined) return undefined;
   const [held, wanted] = [templateDigestOf(base), templateDigestOf(render.entries)];
-  if (sameParams(status.params, render.params) && sameAddOns(status.addOns, addOns))
+  if (sameParams(status.params, render.params) && sameAddOns(status.addOns, addOns) && sameAccepts(status.accepts, at.accepts))
     return sameVersionChange({ base: held, recorded: wanted, wanted });
   return sameVersionChange({ base: held, recorded: yield* recordedDigest(at, status, base, render), wanted });
 });
@@ -195,32 +198,6 @@ type Declared = { picks: readonly { name: string; when: string }[]; holding: rea
 
 /** The declaration of an upgrade that reads none. */
 const NO_DECLARATION = { picks: [], holding: [], removed: [] } satisfies Declared;
-
-/** The words under `key`, or none. */
-const textOf = (args: Args, key: string) => {
-  const value = args[key];
-  return typeof value === 'string' ? value : undefined;
-};
-
-/** The words `args` give under `key`, a flag that takes many, in order. */
-const wordsGiven = (args: Args, key: string) => {
-  const given = args[key];
-  return Array.isArray(given) ? given.map(String) : [];
-};
-
-/** The add-ons and blocks `args` attach or move, in order: each `--add-on`, then each `--block`. */
-const attachGiven = (args: Args) => [...wordsGiven(args, 'addOns'), ...wordsGiven(args, 'blocks')];
-
-/** The `--set` words `args` give, in order. */
-const setsGiven = (args: Args) => wordsGiven(args, 'sets');
-
-/** The words of `args` an upgrade's line says again: the template where one was given, each add-on, and each `--set`. */
-const askedWords = (args: Args, source: string) => [
-  ...(textOf(args, 'template') === undefined ? [] : ['--template', source]),
-  ...attachGiven(args).flatMap((given) => [catalogNamed(given)?.block === undefined ? '--add-on' : '--block', sourceGiven(given)]),
-  ...wordsGiven(args, 'detach').flatMap((name) => ['--detach', name]),
-  ...setsGiven(args).flatMap((set) => ['--set', set]),
-];
 
 /** A version as a template declares it: three numbers, `x.y.z`. */
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -328,7 +305,7 @@ type RenderAsked = {
   status: Status | undefined;
   at: TemplateAt;
   args: Args;
-  asks: { attach: readonly string[]; detach: readonly string[] };
+  asks: { attach: readonly string[]; detach: readonly string[]; renames: readonly Rename[] };
   verb: string;
   notDone: string;
 };
@@ -349,13 +326,22 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
     factory: factory.name,
     attach: asks.attach,
     detach: asks.detach.filter((name) => !skipped.includes(name)),
+    renames: asks.renames,
     verb,
     notDone,
   });
   const picked = declared.picks.length
-    ? yield* addOnsWanted([], { factory: factory.name, attach: declared.picks.map((one) => one.name), detach: [], verb, notDone })
+    ? yield* addOnsWanted([], {
+        factory: factory.name,
+        attach: declared.picks.map((one) => one.name),
+        detach: [],
+        renames: [],
+        verb,
+        notDone,
+      })
     : [];
   const attached = [...picked, ...addOns.filter((one) => !picked.some((other) => other.name === one.name))];
+
   const render = yield* renderTo(verb, factory, at, to, notDone, setsGiven(args), attached).pipe(
     Effect.mapError((error) =>
       error instanceof Invalid && declared.picks.length
@@ -385,8 +371,11 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const filed = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(filed.name));
   const { factory, from, base, status } = yield* tried(() => rendered(home, filed, last, verb, notDone));
-  const asks = { attach: attachGiven(args), detach: wordsGiven(args, 'detach') };
-  const to = textOf(args, 'to') ?? (asks.attach.length + asks.detach.length ? factory.template.version : undefined);
+  const asks = { attach: attachGiven(args), detach: wordsGiven(args, 'detach'), renames: renamesGiven(args) };
+  const starts = { accept: wordsGiven(args, 'accept'), decline: wordsGiven(args, 'decline') };
+  const to =
+    textOf(args, 'to') ??
+    (asks.attach.length + asks.detach.length + starts.accept.length + starts.decline.length ? factory.template.version : undefined);
   if (to === undefined || !VERSION.test(to))
     return yield* Effect.fail(
       new Invalid({
@@ -399,10 +388,14 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
       }),
     );
   const given = textOf(args, 'template');
-  const at = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, verb, notDone);
+  const taken = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, verb, notDone);
+  const held = factory.template.accepts ?? [];
+  const wanted = startsWanted({ held, ...starts });
+  const at = { ...taken, ...(wanted.length ? { accepts: wanted } : {}) } satisfies TemplateAt;
   const { source } = at;
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
   const { attached, render, declared } = yield* renderedWith({ factory, from, to, status, at, args, asks, verb, notDone });
+  const accepts = yield* startsAccepted(render.entries, { held, ...starts, factory: factory.name, verb, notDone });
   if (given !== undefined && typeof status?.version === 'string' && status.template === undefined && status.upgrade === undefined)
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);
@@ -426,6 +419,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
         switched,
         addOns: attached,
         moves,
+        accepts,
         removed: declared.removed,
         ...(same ? { same } : {}),
       },
@@ -507,7 +501,11 @@ function nextOf(home: string, asked: Asked, args: Args) {
  * switch, whose every line asks a choice (`planReasons`).
  */
 const planReasons = (asked: Asked, args: Args) =>
-  asked.switched !== undefined || asked.moves.length > 0 || setsGiven(args).length > 0 || asked.render.dropped.length > 0;
+  asked.switched !== undefined ||
+  asked.moves.length > 0 ||
+  setsGiven(args).length > 0 ||
+  asked.render.dropped.length > 0 ||
+  !sameAccepts(asked.factory.template.accepts, asked.accepts);
 
 /** Whether the upgrade `asked` runs something new on the machine: what its install summary lists under `runs`. */
 const runsNew = (asked: Asked) => {
@@ -591,8 +589,8 @@ type Planned = {
 const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
 
 /** What the workflows an upgrade brings suggest starts them, as its answers say them: left out where none suggests any. */
-const suggestsSaid = (base: readonly Entry[], now: readonly Entry[]) => {
-  const suggests = suggestedBy(base, now);
+const suggestsSaid = (base: readonly Entry[], now: readonly Entry[], accepts: readonly string[]) => {
+  const suggests = suggestedBy(base, now, accepts);
   return suggests.length ? { suggests } : {};
 };
 
@@ -645,7 +643,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
     ...personSaid(yield* tried(() => personOnlyOf(asked))),
-    ...(yield* tried(() => suggestsSaid(base, render.entries))),
+    ...(yield* tried(() => suggestsSaid(base, render.entries, asked.accepts))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
     ...(yield* tried(() => breaksSaid(merge, entriesIn(treeDir(home, factory.name)), render))),
@@ -671,13 +669,21 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const dry = args.dryRun === DRY_RUN_ALL;
   const verb = `nemia factory upgrade${dry ? ' --dry-run' : ''}`;
   const notDone = dry ? 'Nothing was written.' : 'Nothing was upgraded.';
-  const asked = yield* firstAddOnsAsked(factory, { attach: attachGiven(args), sets: setsGiven(args), verb, notDone });
+  const asked = yield* firstAddOnsAsked(factory, {
+    attach: attachGiven(args),
+    renames: renamesGiven(args),
+    accept: wordsGiven(args, 'accept'),
+    decline: wordsGiven(args, 'decline'),
+    sets: setsGiven(args),
+    verb,
+    notDone,
+  });
   const { render, template, moves, merge } = asked;
   const { name } = factory;
   const digest = planDigest(factory, render, BLANK);
   const line = (...last: string[]) => `nemia factory upgrade ${[name, ...askedWords(args, BLANK), ...last].map(shellArg).join(' ')}`;
   const to = template.version;
-  const suggests = yield* tried(() => suggestsSaid([], render.entries));
+  const suggests = yield* tried(() => suggestsSaid([], render.entries, template.accepts ?? []));
   const installs = yield* tried(() => installsSaid(factory, [], render));
   const personOnly = movesPersonOnly(moves, template.addOns, (installs.installs?.runs.length ?? 0) > 0);
   if (dry) {
@@ -744,7 +750,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const personOnly = yield* tried(() => personOnlyOf(asked));
   const line = personOnly ? yield* tried(() => nextOf(home, asked, args).line) : '';
   yield* filedByAPerson(personOnly, asked.factory.name, line, notDone);
-  const { factory, from, to, source, render, base, switched, addOns, moves } = yield* tried(() =>
+  const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );
   const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
@@ -755,9 +761,12 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
     version: to,
     ...(asked.at.from === undefined ? {} : { from: asked.at.from }),
     ...(addOns.length ? { addOns } : {}),
+    ...(accepts.length
+      ? { accepts, acceptedAt: acceptedAtOf(factory.template.acceptedAt, accepts, new Date(yield* Clock.currentTimeMillis).toISOString()) }
+      : {}),
   };
   const file = yield* door.factories.rewrite({ ...now, template, settings: render.params });
-  const suggests = yield* tried(() => suggestsSaid(base, render.entries));
+  const suggests = yield* tried(() => suggestsSaid(base, render.entries, accepts));
   const removed = render.dropped.filter((key) => asked.removed.includes(key));
   const dropped = render.dropped.filter((key) => !asked.removed.includes(key));
   return {

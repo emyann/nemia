@@ -58,7 +58,7 @@ The daemon merges on its next pass. Where your own edits and the add-on changed 
 take the new step. A run already started finishes on its own files.
 
 - **Attach several at once** with one `--add-on` for each. Two that insert at the same place run in the order you give them.
-- **Accept a suggestion** by applying the Trigger the command printed for it. Leave it, and the workflow starts only when asked.
+- **Accept a suggestion** with `--accept <name>` in the same upgrade, naming it as the preview does. It is written with the workflow, so nothing names a workflow that is not there yet. Leave it, and the workflow starts only when asked. `--decline <name>` takes an accepted one back.
 - **Set an add-on's settings** with `--set`, as for the template's: approve-candidates reads `approveCommand`, for one.
 - **No `--to` is needed.** The factory stays on its template's version.
 
@@ -169,7 +169,7 @@ beside its version and digest, in its file and in nemia.lock.yaml. The daemon ke
 reads the same files on every pass, with no network, even once the catalog is read again or removed. To move to what the repository
 holds now, read the catalog again (`nemia catalogs update alice`) and give the same `--add-on`.
 
-A workflow, an agent or a skill the catalog lists beside its add-ons is a block, and is taken alone with `--block`:
+A workflow, an agent or a skill the catalog lists beside its add-ons is a block, and is taken alone with `--block`. A workflow block can take another name in your factory, `--rename workflow/<name>@<catalog>=<new name>`: it is still the same block, and `--detach workflow-<name>` takes it off:
 
 ```bash
 nemia factory upgrade myapp --block agent/writer@alice --dry-run

@@ -75,34 +75,42 @@ export default {
   expect: async (page) => {
     const api = (route: string) => new URL(route, page.url()).href;
     const repo = path.join(store!, CATALOG);
+    let there: Page | undefined;
+    const sources = path.join(store!, 'sources');
+    const had = new Set(fs.existsSync(sources) ? fs.readdirSync(sources) : []);
     repository(repo);
     try {
       await madeFactory(page);
       const added = await page.request.post(api('/api/catalogs'), { headers: JSON_BODY, data: { source: repo, trust: 'unreviewed' } });
       if (added.status() !== 201 && added.status() !== 200)
         throw new Refused(`the scratch catalog is added — the api answered ${added.status()}`);
-      await page.goto(api(`/catalogs/${CATALOG}`), { waitUntil: 'load' });
-      await idle(page);
-      const row = page.locator(`[data-item="${BLOCK}"]`);
+      there = await page.context().newPage();
+      await there.goto(api(`/catalogs/${CATALOG}`), { waitUntil: 'load' });
+      await idle(there);
+      const row = there.locator(`[data-item="${BLOCK}"]`);
       await expectVisible(row, 'the block is listed on its catalog');
-      const first = dryRun(page);
+      const first = dryRun(there);
       await row.getByRole('button', { name: `Add ${BLOCK}`, exact: true }).click();
-      const sheet = page.locator('[data-catalog-add-sheet]');
+      const sheet = there.locator('[data-catalog-add-sheet]');
       await expectVisible(sheet, 'the sheet opens');
       await first;
+      const picked = dryRun(there);
+      await sheet.getByRole('button', { name: /Factory/ }).click();
+      await there.getByRole('option', { name: FACTORY, exact: true }).click();
+      await picked;
       await expectVisible(sheet.locator('[data-add-section="brings"]'), "the real dry run's brings");
       await expectVisible(sheet.locator('[data-add-section="starts"]'), 'the start the workflow suggests');
-      await photographBothWidths(page, OUT, 'catalog-add', 'sheet');
-      const renamed = dryRun(page);
+      await photographBothWidths(there, OUT, 'catalog-add', 'sheet');
+      const renamed = dryRun(there);
       const name = sheet.getByRole('textbox', { name: 'Name' });
       await name.fill(RENAMED);
       await name.blur();
       await renamed;
-      const ticked = dryRun(page);
+      const ticked = dryRun(there);
       await sheet.getByRole('checkbox').check({ force: true });
       await ticked;
-      await page.waitForFunction(() => document.querySelector('[data-add-on-reading]') === null);
-      const filed = page.waitForResponse(
+      await there.waitForFunction(() => document.querySelector('[data-add-on-reading]') === null);
+      const filed = there.waitForResponse(
         (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
       );
       await sheet.locator('[data-upgrade-press]').click();
@@ -113,18 +121,21 @@ export default {
       if (body.renames?.[0]?.name !== RENAMED || body.accept?.length !== 1 || body.plan === undefined)
         throw new Refused(`the filing carries the rename, the accepted start and the digest, it carries ${JSON.stringify(body)}`);
       storeReconciled();
-      await page.goto(api('/library'), { waitUntil: 'load' });
-      await idle(page);
-      const card = page.locator(`[data-block="workflow/${BLOCK}@${CATALOG}"]`);
+      await there.goto(api('/library'), { waitUntil: 'load' });
+      await idle(there);
+      const card = there.locator(`[data-block="workflow/${BLOCK}@${CATALOG}"]`);
       await expectVisible(card, 'the Blocks tab lists the block');
       await expectVisible(card.locator(`[data-block-catalog="${CATALOG}"]`), 'with its catalog as its source');
       await expectVisible(card.locator('[data-used-by="1"]'), 'used by the factory it was added to');
-      await photographBothWidths(page, OUT, 'catalog-add', 'blocks');
+      await photographBothWidths(there, OUT, 'catalog-add', 'blocks');
     } finally {
+      await there?.close();
       await page.request.delete(api(`/api/catalogs/${CATALOG}`), { headers: JSON_BODY }).catch(() => undefined);
       dropStoredFactory(FACTORY);
       fs.rmSync(path.join(store!, 'factories', FACTORY), { recursive: true, force: true });
       fs.rmSync(repo, { recursive: true, force: true });
+      for (const read of fs.existsSync(sources) ? fs.readdirSync(sources) : [])
+        if (!had.has(read)) fs.rmSync(path.join(sources, read), { recursive: true, force: true });
       await idle(page);
     }
   },

@@ -51,7 +51,7 @@ export default {
   route: '/library',
   expect: async (page) => {
     const { seeded, made } = AGENTS;
-    await expectVisible(page.locator('[data-library-page]'), 'the Library page');
+    await expectVisible(page.locator('[data-blocks-page]'), 'the Library page');
     await expectVisible(
       page.locator(`[data-block-source="user"][data-library-item="Agent.${seeded.name}"]`),
       `${seeded.name} listed as the user library's`,

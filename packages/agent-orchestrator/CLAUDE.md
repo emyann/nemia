@@ -284,8 +284,10 @@ of its kind, never from an older file that looks alike:
   (`src/engine-verbs/engine-verbs.verb.ts`), which the typecheck demands; an admitted task starts on the runtime's next pass.
 - **Every test file that ticks a store sets `WF_VERIFY_REST=1`**, and a new input of a finished run's pass goes into the run's stamp (`stampsOf`, `src/runs/records.store.ts`) (and
   into the informer's read of it, `informerRead` in `src/rest/informer.verb.ts`, whose `informedOf` decides): what the stamps miss is
-  missed for good. The informer beside it (`src/rest/`) holds every
-  run's judgement for a daemon, filled by the pass and read by the api's run object and sub-resources, checked against the same
+  missed for good. The informer beside it (`src/rest/`) holds each run's
+  judgement for a daemon, a run at rest as its summary alone (`RunSummary`, `src/summary/run-summary.verb.ts`) with its whole judgement
+  only among the `WHOLE_KEPT` asked latest: the readers of many runs read summaries (`informedSummaries`), the run's object and the pass
+  the whole judgement (`informedJudgements`), and `informedOf` says which entry serves which. Filled by the pass and read by the api's run object and sub-resources, checked against the same
   inputs before it is served and rebuilt on a restart: a new input of a run's judgement goes into what it checks too. A judgement's
   views are those of its own run's tasks and its parents', each task's brief left out (`BRIEF_LEFT_OUT`, `src/summary/judgement.verb.ts`):
   read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads

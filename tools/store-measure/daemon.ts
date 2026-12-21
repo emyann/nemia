@@ -706,7 +706,8 @@ const OWNER_CONCURRENT = 50;
 
 /**
  * The environment the child runs in: this process's, less what would reach the person's account or telemetry or a session's own
- * variables, with the home folders and the temp folder of the copy in its place (the daemon renders agents into a temp folder, and the fence allows writes only inside the copy).
+ * variables, with the home folders and the temp folder of the copy in its place (the daemon renders agents into a temp folder,
+ * and the fence allows writes only inside the copy).
  * @param root The folder holding the copy.
  * @param sessionVariables The variables a session is given, which a child that is none is not.
  */

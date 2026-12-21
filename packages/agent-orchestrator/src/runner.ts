@@ -187,7 +187,15 @@ export {
   workflowsIn,
 } from './folder/folder.store.ts';
 export { cardSkills, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
-export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
+export {
+  BUILTIN_SKILLS,
+  BUILTIN_WORKFLOW_SKILLS,
+  type Places,
+  volumeSkillsOf,
+  homeSkillsOff,
+  type HeldSkill,
+  type LibraryVolume,
+} from './skills/read.store.ts';
 export { givenToRunOf, offeredNamesOf, skillGetsOf, skillUseRefusal, skillUseStateOf } from './skills/index.ts';
 export {
   dropSkillUse,

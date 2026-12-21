@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { refusedIn } from 'objects';
-import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError, type FileCause } from '../step/step.ts';
+import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError, WORKFLOWS_FOLDER, type FileCause } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { agentsDir } from '../folder/folder.ts';
 import { ownSkill, type Agent, type SkillsFound } from '../agents/agents.ts';
@@ -121,6 +121,13 @@ export function entriesOf(dir: string) {
  * and no root has its name (`skillsFor`), and offered on the board to copy into a person's library to change it.
  */
 export const BUILTIN_SKILLS = path.join(import.meta.dirname, '..', '..', SKILLS_FOLDER);
+
+/**
+ * The folder of the skills of the workflows Nemia ships (`workflows/skills/`), beside their agents in the same root: found by those
+ * workflows' own steps first, as any root's skills are, and listed as Nemia's builtin skills beside `BUILTIN_SKILLS`, so a page that
+ * names one of them finds it.
+ */
+export const BUILTIN_WORKFLOW_SKILLS = path.join(import.meta.dirname, '..', '..', WORKFLOWS_FOLDER, SKILLS_FOLDER);
 
 /**
  * Whether the skill folder `dir` is one of Nemia's builtin skills (`BUILTIN_SKILLS`).

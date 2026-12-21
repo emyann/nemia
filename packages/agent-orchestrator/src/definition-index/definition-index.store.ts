@@ -28,7 +28,7 @@ import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
 import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
-import { BUILTIN_SKILLS, entriesOf, homeSkillsOf, REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import { BUILTIN_SKILLS, BUILTIN_WORKFLOW_SKILLS, entriesOf, homeSkillsOf, REPOSITORY_HOLDER } from '../skills/read.store.ts';
 import { BuiltinTemplates, builtinTemplatesIn } from '../template/door/templates.store.ts';
 
 /** The kinds the index holds: the definitions, the builtin templates, and what a factory's rules and instruction hold. */
@@ -166,14 +166,20 @@ const definitionsIn = Effect.fn('definitionsIn')(function* (scope: string, folde
 /** The record's text: the JSON of its keys in order. */
 const textOf = (found: DefinitionFound) => JSON.stringify({ digest: found.digest, path: found.path });
 
-/** What Nemia has built in (its skills, its builtin templates), read once by the process: it changes with a release, which restarts it. */
+/**
+ * What Nemia has built in (its skills and its workflows' skills, its builtin templates), read once by the process: it changes with a
+ * release, which restarts it.
+ */
 const BUILTIN = new Map<string, readonly DefinitionFound[]>();
 
 /** The definitions Nemia has built in, found once per folder of builtin templates. */
 const builtinFound = Effect.fn('builtinFound')(function* (templates: string) {
   const kept = BUILTIN.get(templates);
   if (kept !== undefined) return kept;
-  const found: DefinitionFound[] = [...(yield* skillsIn(BUILTIN_SCOPE, BUILTIN_SKILLS))];
+  const found: DefinitionFound[] = [
+    ...(yield* skillsIn(BUILTIN_SCOPE, BUILTIN_SKILLS)),
+    ...(yield* skillsIn(BUILTIN_SCOPE, BUILTIN_WORKFLOW_SKILLS)),
+  ];
   for (const name of builtinTemplatesIn(templates)) {
     const dir = path.join(templates, name);
     found.push({ scope: BUILTIN_SCOPE, kind: 'template', name, path: dir, digest: treeDigest(dir) });

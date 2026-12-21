@@ -162,6 +162,9 @@ export const AddToHandMade: Story = {
     await waitFor(() => expect(sheet.querySelector('[data-plan-section="first"]')).toHaveTextContent('blank'));
     await userEvent.click(sheet.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() => expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }], plan: 'sha256-fixture' }));
+    await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
+    await frames(3);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };
 

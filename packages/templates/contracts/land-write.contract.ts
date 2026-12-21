@@ -228,15 +228,13 @@ const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
         "The step waits exactly where no pull request of the run is open nor merged; or the run's pull request is open, its tip is pushed, and GitHub still shows the head before it; or the run is serialized, its pull request is open, its tip is not ahead of its head, and another run holds the slot",
       condition: ({ input: [r], output }) =>
         (output === 'wait') ===
-        (live(r) &&
-          (r.pull === 'none' || (isOpen(r) && r.ahead && r.pushing) || (!unserialized(r) && r.held && isOpen(r) && !r.ahead))),
+        (live(r) && (r.pull === 'none' || (isOpen(r) && r.ahead && r.pushing) || (!unserialized(r) && r.held && isOpen(r) && !r.ahead))),
     },
     refusesAPullRequestThatIsNotTheRunsOwn: {
       description:
         "False is written exactly where the open pull request is not the run's own at its tip, nor behind a tip of its branch, and the run may act on it (it takes no slot, or the slot is free), or the run has several pull requests or one merged other than by a merge commit",
       condition: ({ input: [r], output }) =>
-        (output === 'refuse') ===
-        (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && !r.ahead && (unserialized(r) || !r.held)))),
+        (output === 'refuse') === (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && !r.ahead && (unserialized(r) || !r.held)))),
     },
   },
 });

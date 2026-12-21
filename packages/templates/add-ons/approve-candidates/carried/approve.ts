@@ -1,9 +1,9 @@
 /**
- * `node approve.ts --github <true|false> --command "<command>"` — what the approve-candidates node of `build` and `quick` runs
+ * `node approve.ts --command "<command>"` — what the approve-candidates node of `build` and `quick` runs
  * after review has passed and before the landing: it has the repository's own command approve the candidates review named,
- * commits what the command changed, and, on GitHub, pushes the commit through `pull-request.ts branch` so the condition `ci`
- * judges it. It runs with no session, in the workspace of its first parent, told that parent's closeout (`WF_CLOSEOUT`) and the
- * file it answers in (`WF_ANSWER`).
+ * and commits what the command changed. It pushes nothing: on GitHub the landing pushes a commit made after the pull request's last
+ * push, so the condition `ci` judges it, and with no remote it takes the branch from the checkout. It runs with no session, in the
+ * workspace of its first parent, told that parent's closeout (`WF_CLOSEOUT`) and the file it answers in (`WF_ANSWER`).
  *
  * A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a
  * snapshot), which the step may not write over. Review's closeout names each it approves, `approved[].candidate`, a path
@@ -13,15 +13,13 @@
  * on a person. Where it changes nothing, nothing is committed.
  *
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
- * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, the template's, beside this file in a run,
- * so the pull request the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing
- * takes the branch from the checkout. It answers `{ "summary": <a line>, "approved": <count>, "commit": <sha or null> }` (`answerOf`),
+ * paths in its body. It answers `{ "summary": <a line>, "approved": <count>, "commit": <sha or null> }` (`answerOf`),
  * the summary being what the run shows of the try, never the paths, which its commit already holds: the runtime keeps 4096 bytes of
  * an answer, and one cut there leaves the node unsigned.
  *
- * A try after one that committed the approval and then ended unsigned or failed (its push refused, say) runs the command no more,
+ * A try after one that committed the approval and then ended unsigned or failed runs the command no more,
  * since the candidates it named are moved and the command would refuse them: where the branch holds a commit of exactly this
- * approval and none of the named candidates is left (`approvedAt`), it pushes and answers that commit.
+ * approval and none of the named candidates is left (`approvedAt`), it answers that commit.
  *
  * Refuses, exit 78 (`PERSONS_EXIT`), a try of the step answers nothing for: a workspace with uncommitted changes, which the
  * command would commit as its own; and a closeout that is not there or not JSON.
@@ -119,25 +117,11 @@ function approvedAt(at: string, paths: readonly string[]) {
   return undefined;
 }
 
-/**
- * Push the branch where the node lands on GitHub, through `pull-request.ts branch` beside this file.
- * @param github Whether the factory lands on GitHub.
- */
-function pushed(github: boolean) {
-  if (!github) return;
-  const ran = run('node', [path.join(import.meta.dirname, 'pull-request.ts'), 'branch']);
-  if (ran.status !== 0)
-    throw new Refusal(`pull-request.ts branch refused the push: ${ran.err || ran.out}`, {
-      cause: ran.status === PERSONS_EXIT ? PERSONS_EXIT : undefined,
-    });
-}
-
 function main(argv: string[]) {
   const at = (flag: string) => argv[argv.indexOf(flag) + 1];
   const command = at('--command');
-  const github = at('--github') === 'true';
   if (argv.indexOf('--command') < 0 || command === undefined)
-    throw new Refusal('name the factory\'s approve command: node approve.ts --github <true|false> --command "<command>"');
+    throw new Refusal('name the factory\'s approve command: node approve.ts --command "<command>"');
   const closeout = process.env.WF_CLOSEOUT;
   if (!closeout || !fs.existsSync(closeout))
     throw new Refusal(`WF_CLOSEOUT names no closeout (${closeout ?? 'unset'}): run this node in a run, after review`, {
@@ -154,7 +138,6 @@ function main(argv: string[]) {
     console.log(
       `approve: the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} is already committed at ${already}: the command is not run again`,
     );
-    pushed(github);
     if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, answerOf(named, already));
     return;
   }
@@ -170,7 +153,6 @@ function main(argv: string[]) {
     commit = git('the commit made', 'rev-parse', 'HEAD');
     console.log(`approve: committed the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} at ${commit}`);
   } else console.log('approve: the command changed nothing');
-  pushed(github);
   if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, answerOf(named, commit));
 }
 

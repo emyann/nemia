@@ -33,6 +33,7 @@ import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { rowsDue } from '../src/stats/try-rows.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
@@ -673,6 +674,46 @@ describe('A run measured as its record says: a lone gate approved, a run called 
         [after.settlesCounted, after.gatesTimed, after.deniedCounted, after.runTimed],
         [undefined, undefined, undefined, undefined],
       );
+    },
+  );
+  const overPass = (run: ReturnType<typeof runRecord>) =>
+    stage.runWith(
+      b.e,
+      Effect.gen(function* () {
+        const e = yield* EngineService;
+        const { views } = yield* taskPhasesRead(run);
+        return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+      }),
+    );
+  const handed = (run: ReturnType<typeof runRecord>, rows: NonNullable<Awaited<ReturnType<typeof overPass>>>) =>
+    stage.runWith(
+      b.e,
+      Effect.gen(function* () {
+        yield* (yield* RunDoor).runs.settle(run, { write: false, asks: [], rounds: [], rows });
+      }),
+    );
+  s.test('an over run whose task never settled has its facts row written once, and written again when the task settles', async () => {
+    const { id } = await start(ONE);
+    await tick();
+    spawn(`${id}-work`);
+    const run = runRecord(ROOT, id);
+    const first = await overPass(run);
+    assert.ok(first !== undefined && 'runFacts' in first, 'the first pass writes the run row though its task is unsettled');
+    await handed(run, first);
+    assert.equal(await overPass(run), undefined, 'the row is held and no try is due: the run is not read again');
+    sign(`${id}-work`, SIGNED);
+    const late = await overPass(run);
+    assert.ok(late !== undefined && late.tries.length === 1 && 'runFacts' in late, 'the late try row comes with a rewritten run row');
+  });
+  s.test(
+    'an over run that filed nothing and froze no steps has its facts row written on one pass, and is not read again on the next',
+    async () => {
+      const { id } = await start(ONE);
+      const { stepsFiles: _, ...older } = runRecord(ROOT, id);
+      const first = await overPass(older);
+      assert.ok(first !== undefined && 'runFacts' in first, 'the first pass writes the run row though the record froze no steps');
+      await handed(older, first);
+      assert.equal(await overPass(older), undefined, 'not read again');
     },
   );
 });

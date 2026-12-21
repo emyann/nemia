@@ -81,6 +81,12 @@ describe("under this machine's context a person makes a factory from a template'
     assert.equal(fileOf(store.root, 'pressed').template?.source, press);
     assert.match(await out(['get', 'factories', '-o', 'wide']), new RegExp(`${press} 0\\.1\\.0, not rendered yet`));
   });
+  s.test('`factory add --template --dry-run` prints the template, its plan and the line that makes it, and files nothing', async () => {
+    const plan = await out(['factory', 'add', 'previewed', '--template', './press', '--volume', 'mill:rw', '--dry-run']);
+    assert.match(plan, new RegExp(`^previewed: made from ${press} at 0\\.1\\.0`, 'm'));
+    assert.match(plan, /^plan: sha256:\S+$/m);
+    assert.equal(factoryText(store.root, 'previewed'), undefined);
+  });
   s.test('`factory adopt --dry-run` previews a hand-made factory taken over; `adopt` by the digest it printed takes it over', async () => {
     await out(['factory', 'add', 'plain', '--volume', 'mill:rw', '--no-trust']);
     const plan = await out(['factory', 'adopt', 'plain', '--template', './press', '--dry-run']);

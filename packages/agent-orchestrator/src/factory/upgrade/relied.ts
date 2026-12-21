@@ -22,14 +22,14 @@ export type FactoryHas = { readonly repository: boolean; readonly servers: reado
 const IN_WORKFLOW = /^workflows\/([^/]+)\/([^/]+\.md)$/;
 
 /** The frontmatter of a file's bytes, empty where it has none. */
-function keysOf(bytes: Buffer | undefined) {
+export function keysOf(bytes: Buffer | undefined) {
   const block = FRONTMATTER.exec(bytes?.toString('utf8') ?? '')?.[1];
   const values: unknown = block === undefined ? undefined : frontmatterValues(block);
   return (values !== null && typeof values === 'object' ? values : {}) as Readonly<Record<string, unknown>>;
 }
 
 /** The names an `mcp:` line gives, as a list or as words between commas. */
-const namesIn = (line: unknown) =>
+export const namesIn = (line: unknown) =>
   (Array.isArray(line) ? line.map(String) : typeof line === 'string' ? line.split(',') : []).map((name) => name.trim()).filter(Boolean);
 
 /** How a tree is read past its frontmatters: the needs a page's text declares, and the hires of the tree, by `<workflow>/<step>`. */

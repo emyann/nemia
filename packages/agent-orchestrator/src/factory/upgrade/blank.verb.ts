@@ -10,6 +10,7 @@ import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { addOnMoves } from '../applied/packages.ts';
+import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import { renderedAt } from '../applied/applied.verb.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
@@ -89,7 +90,14 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
     return yield* Effect.fail(new Conflict({ message: `${verb}: ${leftoverRefusal(name, left)} ${notDone}`, details: about }));
   const template = { source: BLANK, version: render.version, addOns } satisfies FactoryTemplate;
   const next: Factory = { ...factory, ...wiring, template, tree: treeDir(home, name), settings: render.params };
-  return { render, tree, template, next, moves: addOnMoves([], addOns), merge: mergeTrees([], wordsOwn(words), tree) };
+  return {
+    render,
+    tree,
+    template,
+    next,
+    moves: yield* trustedMoves(addOnMoves([], addOns), addOns),
+    merge: mergeTrees([], wordsOwn(words), tree),
+  };
 });
 
 /**

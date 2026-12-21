@@ -112,7 +112,12 @@ function audit() {
   return dir;
 }
 
-type Plan = { next: { line: string; digest: string }; addOns?: unknown; merge: { conflicts: { at: string }[] } };
+type Plan = {
+  next: { line: string; digest: string };
+  addOns?: unknown;
+  merge: { conflicts: { at: string }[] };
+  installs?: Readonly<Record<'runs' | 'roles' | 'servers' | 'steps' | 'reads' | 'settings', readonly string[]>>;
+};
 
 /** The upgrade `words` of `name` previewed, then filed with the plan it printed: the preview. */
 async function filed(name: string, ...words: string[]) {
@@ -129,6 +134,9 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     const dir = audit();
     const plan = await filed('attached', '--add-on', dir);
     assert.deepEqual([plan.addOns, plan.merge.conflicts], [[{ name: 'audit', to: '1.0.0' }], []]);
+    assert.deepEqual(plan.installs?.steps, ['adds dev/audit', 'changes dev/review', 'changes dev/ship'], 'what it changes, from the files');
+    assert.ok(plan.installs?.reads.includes('auditor'), 'the agent it brings reads new text');
+    assert.deepEqual(plan.installs?.runs, [], 'nothing of it runs on the machine');
     const [pin] = templated('attached').template.addOns ?? [];
     assert.deepEqual([pin?.name, pin?.source, pin?.version], ['audit', dir, '1.0.0']);
     assert.equal((await pass('attached')).conditions[0]?.reason, 'Upgraded');
@@ -149,8 +157,15 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     await pass('moved');
     released(dir, { version: '1.1.0' });
     fs.appendFileSync(path.join(dir, 'steps/audit.md'), 'Read its tests too.\n');
+    setKey(dir, 'steps/audit.md', 'check', 'npm test');
     assert.equal((await pass('moved')).conditions[0]?.reason, 'TemplateInvalid', 'nothing moves by itself');
-    assert.deepEqual((await filed('moved', '--add-on', dir)).addOns, [{ name: 'audit', from: '1.0.0', to: '1.1.0' }]);
+    const moved = await filed('moved', '--add-on', dir);
+    assert.deepEqual(moved.addOns, [{ name: 'audit', from: '1.0.0', to: '1.1.0' }]);
+    assert.deepEqual(
+      [moved.installs?.steps, moved.installs?.runs],
+      [['changes dev/audit'], ['a command of dev/audit']],
+      'an update says only what it asks for beyond the version held: the command it now runs',
+    );
     assert.equal((await pass('moved')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('moved', STEP) ?? '', /Read its tests too/);
     released(template, { version: '0.2.0' });
@@ -166,7 +181,9 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     fs.cpSync(audit(), path.join(shelf, 'kit/add-ons/audit'), { recursive: true });
     const commit = stand().world.commit(shelf, 'the audit add-on');
     await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
-    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [{ name: 'audit', to: `1.0.0 at ${commit.slice(0, 7)}` }]);
+    assert.deepEqual((await filed('listed', '--add-on', 'audit@shelf')).addOns, [
+      { name: 'audit', to: `1.0.0 at ${commit.slice(0, 7)}`, trust: 'unreviewed' },
+    ]);
     const [pin] = templated('listed').template.addOns ?? [];
     assert.deepEqual([pin?.source, pin?.from], ['audit@shelf', { repository: shelf, path: 'kit/add-ons/audit', commit }]);
     await handled({ handler: () => catalogRemove('shelf') }, undefined, { place: stand().place, env: ENV });
@@ -208,11 +225,16 @@ describe('an add-on attached, moved and detached: the packages assembled again a
     const commit = stand().world.commit(shelf, 'the writer and notes');
     await handled(CATALOGS_ADD, { source: shelf, name: 'shelf' }, { place: stand().place, env: ENV });
     const at = `0.0.0 at ${commit.slice(0, 7)}`;
-    assert.deepEqual((await filed('blocks', '--block', 'agent/writer@shelf')).addOns, [{ name: 'agent-writer', to: at }]);
+    assert.deepEqual((await filed('blocks', '--block', 'agent/writer@shelf')).addOns, [
+      { name: 'agent-writer', to: at, trust: 'unreviewed' },
+    ]);
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     assert.match(inTree('blocks', WRITER) ?? '', /You write plainly/);
     const both = await filed('blocks', '--add-on', 'notes@shelf');
-    assert.deepEqual([both.addOns, both.merge.conflicts], [[{ name: 'notes', to: `1.0.0 at ${commit.slice(0, 7)}` }], []]);
+    assert.deepEqual(
+      [both.addOns, both.merge.conflicts],
+      [[{ name: 'notes', to: `1.0.0 at ${commit.slice(0, 7)}`, trust: 'unreviewed' }], []],
+    );
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');
     await filed('blocks', '--detach', 'notes');
     assert.equal((await pass('blocks')).conditions[0]?.reason, 'Upgraded');

@@ -26,6 +26,7 @@ import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
 import {
   ACCESS_MODES,
+  CATALOG_TRUSTS,
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
   FACTORY_CONDITION_TYPES,
@@ -92,6 +93,12 @@ const AddOnMove = Schema.Struct({
   name: Schema.String.annotate({ description: "The add-on's name." }),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The version the factory has; absent where it is attached.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
+  trust: Schema.optionalKey(
+    Schema.Literals(CATALOG_TRUSTS).annotate({
+      description:
+        'The trust label the person gave the catalog it is taken from: official, trusted or unreviewed; absent for one of Nemia or a folder.',
+    }),
+  ),
 });
 
 /** Whether the factory was made from no template and takes its first add-ons: present, and true, only then. */
@@ -127,6 +134,24 @@ const ReliedOn = Schema.Struct({
     }),
   ),
   message: Schema.optionalKey(Schema.String.annotate({ description: 'What a need is, in its words; absent for the others.' })),
+});
+
+/** A list of lines of what an upgrade installs, each said as a person reads it. */
+const InstallLines = (description: string) => Schema.Array(Schema.String).annotate({ description });
+
+/**
+ * What an upgrade installs beyond what the factory had, worked out from the files before and after, never from an author's words: what
+ * the person approves before it is written.
+ */
+const Installs = Schema.Struct({
+  runs: InstallLines('What it runs on the machine that the factory did not: each carried file, program and step command new or changed.'),
+  roles: InstallLines('The roles and bindings it gives, new or changed: what it can do in Nemia.'),
+  servers: InstallLines('The MCP servers its sessions load that no session of the factory loaded.'),
+  steps: InstallLines('The steps it adds, changes or removes, each as `<verb> <workflow>/<step>`.'),
+  reads: InstallLines('The agents that read new text: of their own, or of a step they are hired into.'),
+  settings: InstallLines('The settings it adds, each `<key>=<value>` as it renders with them.'),
+}).annotate({
+  description: 'What it installs beyond what the factory had, for the person to approve; absent where it installs nothing new.',
 });
 
 /** The add-ons an upgrade attaches, detaches or moves, absent where it changes none. */
@@ -689,6 +714,7 @@ export const FactoryUpgradePlan = Schema.Struct({
       description: 'What the steps and workflows it brings rely on, and whether the factory has it; absent where they rely on nothing.',
     }),
   ),
+  installs: Schema.optionalKey(Installs),
 });
 export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 

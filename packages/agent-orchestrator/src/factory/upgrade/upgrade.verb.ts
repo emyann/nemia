@@ -34,7 +34,9 @@ import { catalogNamed, nameOfSource, sourceGiven } from '../../template/door/tem
 import { Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
+import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAddOns, type AddOnMove } from '../applied/packages.ts';
+import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
   recordedDigest,
@@ -266,7 +268,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
     return yield* Effect.fail(yield* unnamedBase(verb, factory, given, notDone));
   const switched = switchOf(status, render);
   const same = yield* sameVersionOf(source, status, base, render, switched, addOns);
-  const moves = addOnMoves(factory.template.addOns, addOns);
+  const moves = yield* trustedMoves(addOnMoves(factory.template.addOns, addOns), addOns);
   return yield* tried(() =>
     upgradeChecked(
       { factory, from, to, source, render, base, switched, addOns, moves, ...(same ? { same } : {}) },
@@ -390,6 +392,7 @@ type Planned = {
   merge: TreeMerge;
   next: PlanNext;
   relies?: readonly Relied[];
+  installs?: Installed;
   switched?: Switched;
   addOns?: readonly AddOnMove[];
   first?: true;
@@ -403,6 +406,15 @@ const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: mov
 const suggestsSaid = (base: readonly Entry[], now: readonly Entry[]) => {
   const suggests = suggestedBy(base, now);
   return suggests.length ? { suggests } : {};
+};
+
+/**
+ * What an upgrade installs beyond what the factory had, as its preview says it for the person to approve: left out where it installs
+ * nothing new.
+ */
+const installsSaid = (factory: Factory, base: readonly Entry[], render: RenderedAt) => {
+  const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params });
+  return installsNothing(installs) ? {} : { installs };
 };
 
 /** What the steps and workflows an upgrade brings rely on, as its preview says it: left out where they rely on nothing. */
@@ -433,6 +445,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     ...movesSaid(moves),
     ...(yield* tried(() => suggestsSaid(base, render.entries))),
     ...(yield* reliesSaid(factory, base, render.entries)),
+    ...(yield* tried(() => installsSaid(factory, base, render))),
   } satisfies Planned;
 });
 
@@ -476,6 +489,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
       first: true,
       ...suggests,
       ...relies,
+      ...(yield* tried(() => installsSaid(factory, [], render))),
     } satisfies Planned;
   }
   const plan = textOf(args, 'plan');

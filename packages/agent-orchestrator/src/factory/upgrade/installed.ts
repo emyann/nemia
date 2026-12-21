@@ -1,0 +1,129 @@
+/**
+ * What an upgrade installs, as the person approves it: what runs on the machine, the roles it is given, the MCP servers its sessions
+ * load, the steps it adds, changes or removes, the agents that read new text and the settings it adds. Worked out from the files of the
+ * tree before and after, never from an author's words, so an update says only what it asks for beyond what the factory had. Pure.
+ */
+import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, isWorkflowPage } from '../../step/step.ts';
+import { treeWiringOf } from '../applied/applied.store.ts';
+import type { Settings } from '../applied/settings.ts';
+import type { TreeFile } from './merge.ts';
+import { keysOf, namesIn } from './relied.ts';
+
+/** What an upgrade installs beyond what the factory had, each a line a person reads; every list empty where it installs nothing. */
+export type Installed = {
+  readonly runs: readonly string[];
+  readonly roles: readonly string[];
+  readonly servers: readonly string[];
+  readonly steps: readonly string[];
+  readonly reads: readonly string[];
+  readonly settings: readonly string[];
+};
+
+/** A file of a workflow, by its place in a tree: the workflow, then the file. */
+const IN_WORKFLOW = /^workflows\/([^/]+)\/([^/]+)\.md$/;
+
+/** The folders of a tree whose files give access in Nemia, each a role or a binding of one. */
+const ACCESS = /^(roles|rolebindings|clusterrolebindings)\/([^/]+)\//;
+
+/** The step keys whose value is a command run on the machine. */
+const COMMANDS = ['run', 'check', 'checks'] as const;
+
+/** The text of a file past its frontmatter: what a session of the step or the agent reads. */
+const bodyOf = (bytes: Buffer | undefined) => (bytes === undefined ? undefined : bytes.toString('utf8').replace(FRONTMATTER, ''));
+
+/** The commands a step's keys run, as one text to compare: empty where it runs none. */
+const commandsOf = (keys: Readonly<Record<string, unknown>>) =>
+  COMMANDS.some((key) => keys[key] !== undefined) ? JSON.stringify(COMMANDS.map((key) => keys[key] ?? null)) : '';
+
+/** The programs a tree's wiring names (`factory.json`), each as its text, to compare: none where its wiring does not read. */
+function programsOf(files: readonly TreeFile[]) {
+  const read = treeWiringOf(files);
+  const programs = 'wiring' in read ? (read.wiring.programs ?? {}) : {};
+  return new Map(Object.entries(programs).map(([name, spec]) => [name, JSON.stringify(spec)]));
+}
+
+/** The servers a tree's steps and agents load, each once. */
+function serversIn(files: ReadonlyMap<string, Buffer>) {
+  const names = new Set<string>();
+  for (const [path, bytes] of files)
+    if (IN_WORKFLOW.test(path) && !isWorkflowPage(path.slice(path.lastIndexOf('/') + 1)))
+      for (const name of namesIn(keysOf(bytes).mcp)) names.add(name);
+  return names;
+}
+
+/** The lines an install says of a tree's files, gathered as its files are read. */
+type Found = { runs: string[]; roles: Set<string>; steps: string[]; reads: Set<string> };
+
+/** What the step at `path` of `now` says it installs, `before` the file it was, into `found`. */
+function stepFound(path: string, before: Buffer | undefined, bytes: Buffer, hires: Readonly<Record<string, string>>, found: Found) {
+  const [, workflow, leaf] = IN_WORKFLOW.exec(path) ?? [];
+  if (workflow === undefined || leaf === undefined || workflow === CARRIED_FOLDER || isWorkflowPage(`${leaf}.md`)) return;
+  const newText = bodyOf(before) !== bodyOf(bytes);
+  if (workflow === AGENTS_FOLDER) {
+    if (newText) found.reads.add(leaf);
+    return;
+  }
+  const step = `${workflow}/${leaf}`;
+  const keys = keysOf(bytes);
+  found.steps.push(`${before === undefined ? 'adds' : 'changes'} ${step}`);
+  const command = commandsOf(keys);
+  if (command !== '' && command !== commandsOf(keysOf(before))) found.runs.push(`a command of ${step}`);
+  const agent = hires[step] ?? (typeof keys.agent === 'string' ? keys.agent : undefined);
+  if (agent !== undefined && newText) found.reads.add(agent);
+}
+
+/** What the file at `path` of `now` says it installs, `before` the file it was, into `found`: nothing where it did not change. */
+function fileFound(path: string, before: Buffer | undefined, bytes: Buffer, hires: Readonly<Record<string, string>>, found: Found) {
+  if (before?.equals(bytes) === true) return;
+  if (path.startsWith(`workflows/${CARRIED_FOLDER}/`)) found.runs.push(`carried file ${path.slice(`workflows/${CARRIED_FOLDER}/`.length)}`);
+  const access = ACCESS.exec(path);
+  if (access !== null) found.roles.add(`${access[1]?.replace(/s$/, '')} ${access[2]}`);
+  stepFound(path, before, bytes, hires, found);
+}
+
+/** The steps of `was` that `is` has not, each as it is removed. */
+const removedSteps = (was: ReadonlyMap<string, Buffer>, is: ReadonlyMap<string, Buffer>) =>
+  [...was.keys()].flatMap((path) => {
+    const [, workflow, leaf] = IN_WORKFLOW.exec(path) ?? [];
+    if (workflow === undefined || leaf === undefined || is.has(path) || workflow === AGENTS_FOLDER || workflow === CARRIED_FOLDER)
+      return [];
+    return isWorkflowPage(`${leaf}.md`) ? [] : [`removes ${workflow}/${leaf}`];
+  });
+
+/**
+ * What the tree `now` installs that `base` did not have, as the person approves it before it is written.
+ * @param base The files the factory's base holds; none for a factory that had no base.
+ * @param now The files of the render it is to take.
+ * @param hires The agent hired into each step of `now`, by `<workflow>/<step>`.
+ * @param settings The factory's settings before, and those it renders with now.
+ */
+export function installedBy(
+  base: readonly TreeFile[],
+  now: readonly TreeFile[],
+  hires: Readonly<Record<string, string>>,
+  settings: { before: Settings; now: Settings },
+) {
+  const was = new Map(base.map(({ path, bytes }) => [path, bytes]));
+  const is = new Map(now.map(({ path, bytes }) => [path, bytes]));
+  const found: Found = { runs: [], roles: new Set(), steps: [], reads: new Set() };
+  for (const [path, bytes] of is) fileFound(path, was.get(path), bytes, hires, found);
+  const programs = programsOf(base);
+  for (const [name, spec] of programsOf(now)) if (programs.get(name) !== spec) found.runs.push(`the program ${name}`);
+  const servers = serversIn(was);
+  return {
+    runs: found.runs,
+    roles: [...found.roles],
+    servers: [...serversIn(is)].filter((name) => !servers.has(name)),
+    steps: [...found.steps, ...removedSteps(was, is)].sort(),
+    reads: [...found.reads].sort(),
+    settings: Object.keys(settings.now)
+      .filter((key) => !(key in settings.before))
+      .map((key) => `${key}=${String(settings.now[key])}`),
+  } satisfies Installed;
+}
+
+/**
+ * Whether `installed` says nothing: an upgrade that installs nothing new.
+ * @param installed What an upgrade installs.
+ */
+export const installsNothing = (installed: Installed) => Object.values(installed).every((lines) => lines.length === 0);

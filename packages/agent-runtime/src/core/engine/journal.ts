@@ -134,9 +134,10 @@ export type PlainJournalOps = {
    */
   readonly subscribe?: (onChange: () => void) => () => void;
   /**
-   * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass, told as the pass ends. A store may keep
-   * their journals in memory, and those of the tasks read on two passes running (the tasks the layers above view on
-   * every pass, settled or not) until a pass ends that read them no more, and keeps no other. Given whole after each pass, so a call missed is corrected by the next.
+   * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass, told as the pass ends. A store may
+   * keep their journals in memory, and those of the tasks read on two passes running (the tasks the layers above view on every pass,
+   * settled or not) until a pass ends that read them no more, and keeps no other. Given whole after each pass, so a call missed is
+   * corrected by the next.
    */
   readonly warm?: (taskIds: readonly string[]) => void;
   /**
@@ -481,9 +482,10 @@ type Kept = { dev: number; ino: number; offset: number; mtimeMs: number; entries
  * A reader of journal files that reads each held file only for what was appended since it last read it: it keeps, per held file, the
  * file's identity (`dev`, `ino`), the byte offset of the end of its last complete line, its `mtimeMs` there and the entries up to it.
  * A file is held while it is named warm, or while it is read again in the pass after the one that read it (each `warm` ends a pass):
- * the settled tasks of the runs in flight, which the layers above view on every pass, are read whole on the second pass that reads them
- * and held from then on, and a file read on one pass alone (a listing of the whole store, one view) is read whole and not kept. A file neither named warm nor read during the pass
- * that just ended is dropped at the `warm` that ends it, and before the first `warm` none is held.
+ * the settled tasks of the runs in flight, which the layers above view on every pass, are read whole on the second pass that reads
+ * them and held from then on, and a file read on one pass alone (a listing of the whole store, one view) is read whole and not kept.
+ * A file neither named warm nor read during the pass that just ended is dropped at the `warm` that ends it, and before the first
+ * `warm` none is held.
  * One `stat` per read decides:
  *
  * - the same file, of the size and time kept: the kept entries, nothing read;
@@ -666,7 +668,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
   static layer = (ops: StoreOps, options: { bodyCacheBytes?: number } = {}) => {
     const bodied = ops.bodies ? ops : undefined;
     const bodies = resolver(bodied?.bodies, options.bodyCacheBytes);
-    const checked = new WeakSet<object>();
+    const checked = new WeakSet();
     return Layer.succeed(Journal)(
       Journal.of({
         list: ops.list.pipe(Effect.map((ids) => ids.map(TaskId.read))),
@@ -716,9 +718,9 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
   /**
    * The same implementation as a plain value, for a caller that needs its optional `subscribe`. A line is read as its JSON,
    * or as its text where it is none — a write cut short — for the decoder to refuse by place. A task's journal is read through
-   * one `journalReader`, which keeps only the journals the engine's pass names warm (`warm`) and those read on two passes running, until
-   * a pass ends that read them no more: a read of one costs a `stat` and the bytes appended since this value last read it, and a read of any other costs the
-   * whole file.
+   * one `journalReader`, which keeps only the journals the engine's pass names warm (`warm`) and those read on two passes running,
+   * until a pass ends that read them no more: a read of one costs a `stat` and the bytes appended since this value last read it, and a
+   * read of any other costs the whole file.
    *
    * `lockWaitMs` is how long a write waits for the feed's lock before it refuses naming its holder, by default the shipped
    * `FEED_LOCK_WAIT_MS`: a parameter so that a test of what a held lock does can shorten it rather than wait the shipped one out.

@@ -6,7 +6,9 @@
  *
  * This file speaks plain types and imports nothing of the runtime (`test/boundary.test.ts`): the runtime client adapts `taskEventRows` to
  * the runtime's journal. An append is one transaction that reads the task's row first, so it is refused `not-filed` or `filed-twice`
- * with nothing written. A read of a task the engine holds warm (`warm`) reads only the rows past the ones this process holds.
+ * with nothing written. A read of a task this process holds reads only the rows past the ones it holds: a task the engine's last pass
+ * named warm (`warm`), or one read on two passes running (the settled tasks of the runs in flight, viewed on every pass), until a pass
+ * ends that read it no more.
  *
  * The journals of before (`<store>/engine/tasks/<id>.jsonl`, `feed.jsonl`, `feed.sealed.jsonl`, `settled.jsonl`) are imported once,
  * at the daemon's start (`journalsImported`): level-triggered, from the files and the rows, so a task already imported is skipped and a
@@ -54,8 +56,17 @@ const chunks = <A>(items: readonly A[]) => {
 const kindOf = (entry: unknown) =>
   typeof entry === 'object' && entry !== null && 'kind' in entry && typeof entry.kind === 'string' ? entry.kind : undefined;
 
-/** What a process keeps between calls: the entries of the tasks the engine's last pass named warm, and which those are. */
-type Kept = { readonly entries: Map<string, unknown[]>; readonly firsts: Map<string, number>; warm: ReadonlySet<string> };
+/**
+ * What a process keeps between calls: the entries of the tasks it holds, the tasks the engine's last pass named warm, those read in
+ * the pass before (`before`) and those read in this one (`now`). Each `warm` ends a pass.
+ */
+type Kept = {
+  readonly entries: Map<string, unknown[]>;
+  readonly firsts: Map<string, number>;
+  warm: ReadonlySet<string>;
+  before: ReadonlySet<string>;
+  now: Set<string>;
+};
 
 /** A JSON text as the value it holds. */
 const jsonOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -69,7 +80,7 @@ const entriesAfter = (open: Effect.Effect<Keyspace, Invalid>, task: string, from
     ),
   );
 
-/** What the layer reads of a task: the ids, a task's entries (the warm ones past what this process holds), and which are warm. */
+/** What the layer reads of a task: the ids, a task's entries (a held one's past what this process holds), and which are warm. */
 const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
   /** Every task's id, in order. */
   list: Effect.flatMap(open, (keyspace) =>
@@ -81,7 +92,8 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
    */
   read: (taskId: string) =>
     Effect.gen(function* () {
-      if (!kept.warm.has(taskId)) {
+      kept.now.add(taskId);
+      if (!kept.warm.has(taskId) && !kept.before.has(taskId)) {
         kept.entries.delete(taskId);
         kept.firsts.delete(taskId);
         return yield* entriesAfter(open, taskId, 0);
@@ -103,13 +115,16 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
       return [...entries];
     }),
   /**
-   * The tasks the engine's last pass left unsettled, which it reads again: kept in memory from now on, every other dropped.
+   * Ends a pass: the tasks the engine's last pass left unsettled, which it reads again, are kept in memory from now on, beside those
+   * read during the pass it ends; every other is dropped.
    * @param taskIds The tasks to keep.
    */
   warm: (taskIds: readonly string[]) => {
     kept.warm = new Set(taskIds);
+    kept.before = kept.now;
+    kept.now = new Set();
     for (const id of kept.entries.keys())
-      if (!kept.warm.has(id)) {
+      if (!kept.warm.has(id) && !kept.before.has(id)) {
         kept.entries.delete(id);
         kept.firsts.delete(id);
       }
@@ -249,11 +264,12 @@ const marksOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
 });
 
 /**
- * The rows layer over a keyspace. It keeps, per process, the entries of the tasks the engine's last pass named warm.
+ * The rows layer over a keyspace. It keeps, per process, the entries of the tasks the engine's last pass named warm, and of those read
+ * on two passes running.
  * @param open Opens the keyspace the rows are in.
  */
 export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
-  const kept: Kept = { entries: new Map(), firsts: new Map(), warm: new Set() };
+  const kept: Kept = { entries: new Map(), firsts: new Map(), warm: new Set(), before: new Set(), now: new Set() };
   return { ...readsOver(open, kept), ...writesOver(open, kept), ...feedOver(open), ...marksOver(open) };
 };
 

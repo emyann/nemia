@@ -1,6 +1,7 @@
 /**
  * The runtime's tasks as rows (`taskEventRows`), over a scratch store's keyspace: the order of a task's rows, what an append refuses and
- * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, and a warm task read past what a process holds.
+ * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, and a warm task, or one read on two passes running,
+ * read past what a process holds.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -114,4 +115,23 @@ test('a warm task reads the rows another writer appended since, and a task forgo
     [refiled, event(1), event(2)],
     'forgotten and filed again between two reads, with more rows than were held, it reads the new rows alone',
   );
+});
+
+test('a task read on two passes running is held, read past what it holds, until a pass ends that read it no more', () => {
+  const s = rows();
+  for (const entry of [filed, event(1)]) done(s.rows.append('a', entry));
+  const first = done(s.rows.read('a'));
+  s.rows.warm([]);
+  const second = done(s.rows.read('a'));
+  assert.notEqual(second[0], first[0], 'read on one pass alone, it was not held');
+  s.rows.warm([]);
+  const third = done(s.rows.read('a'));
+  assert.equal(third[0], second[0], 'read on two passes running, it is held');
+  done(s.another.append('a', event(2)));
+  const grown = done(s.rows.read('a'));
+  assert.deepEqual(grown, [filed, event(1), event(2)], 'held, it reads the rows appended since');
+  assert.equal(grown[0], second[0], 'past what it holds');
+  s.rows.warm([]);
+  s.rows.warm([]);
+  assert.notEqual(done(s.rows.read('a'))[0], second[0], 'a pass that did not read it let it go');
 });

@@ -394,7 +394,19 @@ describe('a hand daemon handed to the service: install, --take-over <pid>, resta
       'systemctl --user start nemia.service',
     ]);
     const text = fs.readFileSync(UNIT, 'utf8');
-    assert.match(text, /^ExecStart="\/usr\/bin\/node" "\/srv\/nemia\/apps\/api\/src\/main\.ts"$/m);
+    const snapshots = path.join(HOME, '.local', 'state', 'nemia', 'heap');
+    assert.ok(
+      text
+        .split('\n')
+        .includes(
+          `ExecStart="/usr/bin/node" "--heapsnapshot-signal=SIGUSR2" "--diagnostic-dir=${snapshots}" "/srv/nemia/apps/api/src/main.ts"`,
+        ),
+      text,
+    );
+    assert.ok(fs.statSync(snapshots).isDirectory(), 'the snapshots folder is made, since a snapshot asked into none ends the daemon');
+    assert.ok(
+      done.lines.some((l) => l.includes(snapshots) && l.includes('systemctl --user kill --kill-whom=main --signal=SIGUSR2 nemia.service')),
+    );
     assert.match(text, /^WorkingDirectory=\/srv\/nemia\/apps\/api$/m);
     assert.deepEqual(
       text.split('\n').filter((l) => l.startsWith('Environment=')),

@@ -3,7 +3,8 @@
  * repository and a repository of packages, each typed by `objects`' own Catalog, so a key the api adds or renames fails the typecheck
  * here first.
  */
-import type { Catalog } from 'objects';
+import type { Catalog, FactoryUpgradePlan } from 'objects';
+import { upgradePlan } from './applied';
 
 /** The instant every fixture is read at, so a story draws the same words whatever day it is drawn on. */
 const AT = '2026-12-04T10:00:00.000Z';
@@ -72,7 +73,79 @@ export const PACKAGES = {
       { name: 'shadcn', kind: 'skill', description: null, path: 'skills/shadcn', source: null, installed: false },
       { name: 'tsverify', kind: 'skill', description: null, path: 'skills/tsverify', source: null, installed: false },
       { name: 'grilling', kind: 'skill', description: null, path: 'skills/grilling', source: null, installed: false },
+      { name: 'writer', kind: 'workflow', description: 'Drafts a piece, has it reviewed and files it.', path: 'workflows/writer', source: null, installed: false, factories: ['forge'] },
       { name: 'sdlc', kind: 'template', description: null, path: 'templates/sdlc', source: null, installed: false },
     ],
   },
 } satisfies Catalog;
+
+/** A second repository of packages, unreviewed, holding another workflow named writer: two blocks of one name, two sources. */
+export const OTHER_PACKAGES = {
+  apiVersion: 'nemia/v1',
+  kind: 'Catalog',
+  metadata: { name: 'alice-packages', creationTimestamp: AT, resourceVersion: '44' },
+  spec: { source: 'alice/packages', trust: 'unreviewed' },
+  status: {
+    url: 'https://github.com/alice/packages',
+    sourceType: 'github',
+    shape: 'packages',
+    ref: 'main',
+    commit: '1234567890abcdef1234567890abcdef12345678',
+    readAt: AT,
+    items: [
+      { name: 'writer', kind: 'workflow', description: 'Writes a long piece in four passes.', path: 'workflows/writer', source: null, installed: false, factories: [] },
+      { name: 'editor', kind: 'agent', description: 'Reads a draft and marks what is weak.', path: 'agents/editor', source: null, installed: false, factories: ['forge', 'mill'] },
+    ],
+  },
+} satisfies Catalog;
+
+/** The start the workflow writer suggests: a weekly time start. */
+const WEEKLY = {
+  name: 'writer',
+  spec: { when: { kind: 'time', cron: '0 9 * * 1', brief: 'Write the weekly piece.' }, target: { kind: 'Workflow', name: 'writer' } },
+} as const;
+
+/**
+ * What the api's dry run answers for adding the workflow writer of nemia-packages to a factory: the block it attaches, the steps and
+ * agents it brings, a program it runs on the machine, and what it relies on, each overridable.
+ * @param over What the plan says other than this.
+ */
+export const addPlan = (over: Partial<FactoryUpgradePlan> = {}) =>
+  upgradePlan({
+    name: 'forge',
+    addOns: [{ name: 'workflow/writer@nemia-packages', to: '1.0.0' }],
+    installs: {
+      runs: ['carried/spell-check.ts'],
+      roles: [],
+      servers: [],
+      steps: ['add writer/draft', 'add writer/review'],
+      reads: ['editor'],
+      settings: [],
+    },
+    relies: [
+      { kind: 'repository', name: 'repository', workflows: ['writer'], has: true },
+      { kind: 'server', name: 'github', workflows: ['writer'], has: true },
+      { kind: 'need', name: 'a spelling dictionary', workflows: ['writer'] },
+    ],
+    ...over,
+  });
+
+/**
+ * The plan of addPlan with the start the workflow suggests.
+ * @param accepted Whether the ask accepted it.
+ */
+export const addPlanWithStart = (accepted: boolean) => addPlan({ suggests: [accepted ? { ...WEEKLY, accepted: true } : WEEKLY] });
+
+/**
+ * The plan of addPlan where the factory lacks a server the workflow relies on.
+ * @param over What the plan says other than this.
+ */
+export const addPlanMissing = (over: Partial<FactoryUpgradePlan> = {}) =>
+  addPlan({
+    relies: [
+      { kind: 'repository', name: 'repository', workflows: ['writer'], has: true },
+      { kind: 'server', name: 'github', workflows: ['writer'], has: false },
+      { kind: 'need', name: 'a spelling dictionary', workflows: ['writer'] },
+    ],
+    ...over,
+  });

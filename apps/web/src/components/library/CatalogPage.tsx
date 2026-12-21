@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogShape } from 'objects';
+import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
 import { CutSelect } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Instant } from '@/components/time/Instant';
-import { Body, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
+import { catalogAddAsk } from '@/lib/catalogAdd';
+import { CatalogAddSheet } from './CatalogAddSheet';
 import { TrustTag } from './TrustTag';
 
 /** A catalog's shape as the head of a sentence. */
@@ -22,6 +25,66 @@ const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word)
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
+/** The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add where it has one. */
+function ItemsTable({
+  items,
+  offered,
+  onAdd,
+}: {
+  items: readonly CatalogItem[];
+  offered: (item: CatalogItem) => boolean;
+  onAdd: (item: CatalogItem) => void;
+}) {
+  return (
+    <div className="overflow-x-auto" data-items-box>
+      <Table aria-label="Items" density="dense" className="min-w-160 table-fixed">
+        <TableHeader>
+          <Column id="name" isRowHeader className={HEAD}>
+            Name
+          </Column>
+          <Column id="kind" className={`${HEAD} w-24`}>
+            Kind
+          </Column>
+          <Column id="description" className={HEAD}>
+            Description
+          </Column>
+          <Column id="installed" className={`${HEAD} w-28`}>
+            Installed
+          </Column>
+          <Column id="used" className={`${HEAD} w-24`}>
+            Used by
+          </Column>
+          <Column id="add" className="w-24">
+            Add
+          </Column>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
+              <Cell className="break-all">
+                <Body size="medium" component="span" className="font-mono">
+                  {item.name}
+                </Body>
+              </Cell>
+              <Cell>{item.kind}</Cell>
+              <Cell className="break-words">{item.description ?? ''}</Cell>
+              <Cell>{item.installed ? 'yes' : 'no'}</Cell>
+              <Cell>{item.factories === undefined ? '' : item.factories.length}</Cell>
+              <Cell>
+                {offered(item) && (
+                  <Button variant="outlined" aria-label={`Add ${item.name}`} onPress={() => onAdd(item)}>
+                    Add
+                  </Button>
+                )}
+              </Cell>
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 /**
  * One catalog: where it is read from, the commit it was read at and when, its trust label, which the person sets here, and its items,
  * each with what it says it is for and whether it is installed. A write the api refuses is said in its words.
@@ -30,6 +93,8 @@ const HEAD = 'uppercase';
 export function CatalogPage({ name }: { name: string }) {
   const queryClient = useQueryClient();
   const { data: catalog } = useSuspenseQuery(catalogQuery(name));
+  const [adding, setAdding] = useState<CatalogItem | null>(null);
+  const offered = (item: CatalogItem) => catalogAddAsk(catalog.status.shape, name, item, { name: item.name, accepted: [] }) !== null;
   const set = useMutation({
     mutationFn: setCatalogTrust,
     onSettled: () => queryClient.invalidateQueries({ queryKey: CATALOGS_KEY }),
@@ -66,36 +131,8 @@ export function CatalogPage({ name }: { name: string }) {
         />
         {set.isError && <Refusal error={set.error} not="Not set" />}
       </div>
-      <Table aria-label="Items" density="dense" className="table-fixed">
-        <TableHeader>
-          <Column id="name" isRowHeader className={HEAD}>
-            Name
-          </Column>
-          <Column id="kind" className={`${HEAD} w-24`}>
-            Kind
-          </Column>
-          <Column id="description" className={HEAD}>
-            Description
-          </Column>
-          <Column id="installed" className={`${HEAD} w-36`}>
-            Installed
-          </Column>
-        </TableHeader>
-        <TableBody>
-          {catalog.status.items.map((item) => (
-            <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
-              <Cell className="break-all">
-                <Body size="medium" component="span" className="font-mono">
-                  {item.name}
-                </Body>
-              </Cell>
-              <Cell>{item.kind}</Cell>
-              <Cell className="break-words">{item.description ?? ''}</Cell>
-              <Cell>{item.installed ? 'yes' : 'no'}</Cell>
-            </Row>
-          ))}
-        </TableBody>
-      </Table>
+      <ItemsTable items={catalog.status.items} offered={offered} onAdd={setAdding} />
+      {adding !== null && <CatalogAddSheet shape={catalog.status.shape} catalog={name} item={adding} onClose={() => setAdding(null)} />}
     </article>
   );
 }

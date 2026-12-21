@@ -1,6 +1,6 @@
 /**
  * How sdlc's two programs, `land.ts` and `ci-watch.ts`, follow the factory's unfinished runs: the api's watch of the runs list, opened
- * with `fetch` in the program's own process at `$NEMIA_SERVER` (the url of the api ticking the store, which the daemon puts in the
+ * with `fetch` in the program's own process at `NEMIA_SERVER` (the url of the api ticking the store, which the daemon puts in the
  * program's environment) with the program's session token, the program's clock and the wait for the next pass (`pace.ts` decides when).
  * The watch is narrowed to the runs the passes read, so it holds on a store whose full list is past the api's answer bound; a run that
  * finishes leaves it as a frame (DELETED). A frame says only that something moved (`wakes`: all but a BOOKMARK): each pass reads the

@@ -5,6 +5,7 @@ import { pauseQuery } from '@/lib/api/pause';
 import { quotaQuery } from '@/lib/api/quota';
 import { openRunsQuery } from '@/lib/api/runs';
 import { versionQuery } from '@/lib/api/version';
+import { wallQuery } from '@/lib/api/wall';
 import type { Bar } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, type DaemonTone, daemonDot, FEED_WORDS, quotaShort, tickWord, versionWords } from '@/lib/footer';
@@ -12,8 +13,10 @@ import type { Presence } from '@/lib/presence';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
+import { wallShown } from '@/lib/wall';
 import { useNemiaPresence } from '../nemia/useNemiaPresence';
 import { PauseButton } from './PauseButton';
+import { WallMark } from './WallMark';
 
 /** What the line opens in the frame's side sheet: the machine's gauges, whole. */
 const GAUGES: Bar = { kind: 'gauges' };
@@ -45,7 +48,8 @@ export function presenceWord(presence: Presence) {
  * short, the kit's `Pressable`, the line pressed whole, that opens and closes its gauges in the side sheet (`GaugesBar`, `?bar=gauges`),
  * the daemon's state said on hover — the daemon's dot and whether the store ticks or is paused, the runs and sessions at work, the feed
  * (`feed`), Nemia's session at the page at `path`, the quota (marked by weight while it nears its limit) and the version the api
- * runs — then Pause every factory (`PauseButton`).
+ * runs — then, while sessions run with no wall, the mark that says so (`WallMark`), and Pause every factory (`PauseButton`). A narrow
+ * window has no room for both the mark and the quota: the quota gives its place, and stays in the line's name and in the gauges.
  */
 export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
   const now = new Date(useNow(30_000));
@@ -54,6 +58,8 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
   const runs = useQuery(openRunsQuery());
   const version = useQuery(versionQuery);
   const pause = useQuery(pauseQuery);
+  const wall = useQuery(wallQuery).data;
+  const yields = wall !== undefined && wallShown(wall.state, wall.bare !== null).word === 'bare' ? 'max-sm:hidden' : undefined;
   const presence = useNemiaPresence(path);
   const { open, toggle } = useBar();
   const dot = daemonDot(daemon.data, daemon.error, now);
@@ -86,11 +92,13 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
         <span title={dot.title} className="flex h-full min-w-0 flex-1 items-center gap-2 px-2">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[dot.tone]}`} />
           <span className="min-w-0 truncate">{parts.join(' · ')}</span>
-          <span aria-hidden>·</span>
+          <span aria-hidden className={yields}>
+            ·
+          </span>
           <span
             data-quota-line
             data-quota-mark={short.marked ? '' : undefined}
-            className={cn('shrink-0', short.marked && 'font-semibold text-on-surface')}
+            className={cn('shrink-0', short.marked && 'font-semibold text-on-surface', yields)}
           >
             {short.text}
           </span>
@@ -101,6 +109,7 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
           )}
         </span>
       </Pressable>
+      <WallMark />
       <PauseButton />
     </footer>
   );

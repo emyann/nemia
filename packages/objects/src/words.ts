@@ -274,6 +274,7 @@ export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link',
  */
 export const VIEW_PARTS = [
   'Stack',
+  'Group',
   'Prose',
   'Tag',
   'Figure',
@@ -328,6 +329,12 @@ export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];
+
+/** Who wrote a closeout's view: Nemia's default one, or the step's author. */
+export const VIEW_SOURCES = ['default', 'authored'] as const;
+
+/** One of `VIEW_SOURCES`. */
+export type ViewSource = (typeof VIEW_SOURCES)[number];
 
 /** One of `VIEW_PARTS`. */
 export type ViewPart = (typeof VIEW_PARTS)[number];

@@ -338,8 +338,8 @@ test("each question a pass asks its place is one call of its place phase, and ea
   assert.deepEqual(filed.advanced.filed, ['implement']);
   assert.equal(
     filed.calls,
-    3,
-    "three questions: the standing, the follow of the checkout before implement is cut, and the make of implement's worktree",
+    4,
+    "four questions: the standing, the follow of the checkout before implement is cut, the make of implement's worktree, and what it needs besides itself",
   );
   assert.ok(filed.git >= 3, `each of them ran git: ${filed.git}`);
   assert.deepEqual(
@@ -348,14 +348,17 @@ test("each question a pass asks its place is one call of its place phase, and ea
     'every git process is counted once, in the place phase, and nothing else is',
   );
 
+  b.settle(`${run.id}-implement`, 'running');
+  assert.equal((await placed()).calls, 1, 'a pass over a step in flight asks the standing alone, and not what its workspace needs');
+
   fs.writeFileSync(path.join(runRecord(ROOT, run.id).steps.implement.workspace!, 'flag.ts'), 'export const flag = true;\n');
   b.settle(`${run.id}-implement`, 'succeeded', SIGNED);
   const handed = await placed();
   assert.equal(runRecord(ROOT, run.id).steps.implement.handedOff, `${run.id}-implement`, 'implement was handed off on this pass');
   assert.equal(
     handed.calls,
-    3,
-    'three questions: the standing, the hand-off of what implement left, and the heads read again since the hand-off moved its branch',
+    4,
+    'four questions: the standing, the hand-off of what implement left, the heads read again since the hand-off moved its branch, and what the checkout ship is filed in needs besides itself',
   );
   assert.deepEqual([handed.spawned, handed.all], [handed.git, handed.git]);
 });

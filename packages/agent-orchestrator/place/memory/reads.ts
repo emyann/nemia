@@ -1,7 +1,7 @@
 /**
- * The verbs of the test place that read and change nothing: `root`, `open`, `standing`, `report`, `trial` and `inventory`,
- * each over what the place holds (`Held`) and answering as its twin of the git place does for a repository it holds, refusing in its
- * own words.
+ * The verbs of the test place that read and change nothing: `root`, `open`, `beside`, `standing`, `report`, `trial` and
+ * `inventory`, each over what the place holds (`Held`) and answering as its twin of the git place does for a repository it holds,
+ * refusing in its own words.
  */
 import fs from 'node:fs';
 import { checkoutAt, dirty, headOf, repositoryAt, treeOf, type Found } from './acts.ts';
@@ -38,6 +38,19 @@ export function root(held: Held, { dir }: PlaceRequests['root']) {
   for (const repo of held.repositories.values())
     for (const checkout of repo.checkouts.values()) if (checkout.dir === at || inside(checkout.dir, at)) return { root: repo.root };
   return { root: null };
+}
+
+/**
+ * `beside`: the root of the repository a workspace was cut from, written, as the git place names the folder it keeps a repository in; none
+ * for the main checkout, or a folder in no repository. It holds no configuration, so it names no file to read.
+ */
+export function beside(held: Held, { workspace }: PlaceRequests['beside']) {
+  if (!isDirectory(workspace))
+    return refused(`${workspace} is not a directory, so nothing is beside it: name a workspace that is there`) satisfies Reply<'beside'>;
+  const rooted = root(held, { dir: workspace });
+  const at = 'root' in rooted ? rooted.root : null;
+  if (at === null || at === real(workspace) || inside(at, real(workspace))) return { beside: [] } satisfies Reply<'beside'>;
+  return { beside: [{ path: at, access: 'write' }] } satisfies Reply<'beside'>;
 }
 
 /** `open`: the repository at `root`, the commit and the branch it is on. */

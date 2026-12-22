@@ -3,7 +3,8 @@
  * factory freezes every repository of it but its own on its record, read-only (`factoryMounts`); a step's `writable:` folder is filed
  * writable for that step alone (`stepMounts`); a step whose `reads:` names the inbox is filed the store's inbox (`readsMounts`); a run
  * given an input files its inputs folder (`inputsMounts`); a step whose mode writes outside its directory only by rule its own files
- * directory (`ownMounts`); and a step after another the folder each step before it handed over (`handedMounts`). Each is read-only but the
+ * directory (`ownMounts`), and any other step that directory for the system that runs it alone (`backendOnly`), with the repository its
+ * worktree is cut from; and a step after another the folder each step before it handed over (`handedMounts`). Each is read-only but the
  * writable one, on the first filing, a try and a round, and named on the brief as it is mounted (`mountsLine`, `unnamed`); a later step
  * reads what was handed and writes none of it, as Claude Code holds a mount (`readsAt`, `writesAt`, in `mounted.ts`). Then where a run
  * mounts less: the default factory, a factory of one repository, a folder gone at start, a folder team, a remote agent, a run given no
@@ -26,7 +27,7 @@ import { scratch } from 'test-kit/scratch';
 import { TEAM_DEV, teamCopy } from './team.ts';
 import { names, refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
-import { CARD, filedOf, handedBy, INBOX, INPUT_FILE, INPUTS, mountHolds, readsAt, RUN_ARTIFACTS, writesAt, type Filed } from './mounted.ts';
+import { CARD, filedOf, handedBy, INBOX, INPUT_FILE, INPUTS, readsAt, RUN_ARTIFACTS, writesAt, type Filed } from './mounted.ts';
 import { factoryMounts, stepMounts } from '../src/factory/factory.ts';
 import { mountsLine } from '../src/start/index.ts';
 import { inputsMounts, readsMounts } from '../src/filed/filed.ts';
@@ -61,11 +62,16 @@ const typedOrMain = (argv: string[], e?: Engine, _demand?: unknown, place?: Plac
     : main(argv, e, undefined, place, env)) satisfies Promise<unknown>;
 const stage = staged({ runWith, main: typedOrMain, engineOf, env: ENV });
 
-type Mount = { path: string; readOnly: boolean };
+type Mount = { path: string; readOnly: boolean; backendOnly?: true; ruled?: true };
 type Refusal = Error & { _tag?: string; exitCode?: number; details?: { causes?: readonly { reason: string; field?: string }[] } };
 
 /** Read-only mounts of `paths`, as a record and a filing hold them. */
 const readOnly = (...paths: string[]) => paths.map((p) => ({ path: p, readOnly: true })) satisfies Mount[];
+
+/** Writable mounts of `paths` the system that runs the session is given, and its harness told nothing of. */
+const walledOnly = (...paths: string[]) => paths.map((p) => ({ path: p, readOnly: false, backendOnly: true as const })) satisfies Mount[];
+/** A step's own files directory as a mode that writes outside its directory only by rule is filed it. */
+const ruledOwn = (own: string) => ({ path: own, readOnly: false, ruled: true as const }) satisfies Mount;
 
 /** A repository with one commit on `main`, in a folder named from `prefix`. */
 function aRepo(prefix = 'repo-') {
@@ -141,13 +147,15 @@ const runFiles = () => [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
 
 /**
  * The folders a filing mounts that its brief does not name as it mounts them: a writable one on the line that says it may be written, a
- * read-only one on a line that says it must not be. Each by its path.
+ * read-only one on a line that says it must not be. Each by its path. One only the system that runs the session is given is no news to it.
  */
 const unnamed = (filing: { brief: string; config?: { mounts?: unknown } }) => {
   const lines = filing.brief.split('\n');
   const mounts = (filing.config?.mounts ?? []) as Mount[];
   return mounts
-    .filter((m) => !lines.some((l) => l.includes(`\`${m.path}\``) && (m.readOnly ? /must not write/ : /you may write/).test(l)))
+    .filter(
+      (m) => !m.backendOnly && !lines.some((l) => l.includes(`\`${m.path}\``) && (m.readOnly ? /must not write/ : /you may write/).test(l)),
+    )
     .map((m) => m.path) satisfies string[];
 };
 
@@ -195,7 +203,11 @@ describe('mounts on every filing: a factory run whose implement writes one folde
       assert.equal(out.notMounted, undefined, 'and none left out');
       frozen = frozenDir(ROOT, String(run.workflowFiles));
       assert.equal(out.facts.workflowFiles, frozen, "the start says where it copied its workflow's files");
-      writes = [{ path: web, readOnly: false }, ...readOnly(docs, inbox, inputs, frozen)];
+      writes = [
+        { path: web, readOnly: false },
+        ...readOnly(docs, inbox, inputs, frozen),
+        ...walledOnly(artifactsDir(ROOT, { id }, 'implement'), own),
+      ];
     },
   );
   s.test(
@@ -238,20 +250,26 @@ describe('mounts on every filing: a factory run whose implement writes one folde
       const ownDir = artifactsDir(ROOT, { id }, 'review');
       assert.deepEqual(
         review.config?.mounts,
-        readOnly(web, docs, ownDir, handed, inputs, frozen),
-        "review runs in dontAsk: its own folder, read-only, and the run's copy of its workflow folder",
+        [...readOnly(web, docs), ruledOwn(ownDir), ...readOnly(handed, inputs, frozen), { path: own, readOnly: true, backendOnly: true }],
+        "review runs in dontAsk: its own folder, by its rules, and the run's copy of its workflow folder",
       );
       assert.ok(fs.statSync(handed).isDirectory(), "implement's folder is there when the step after it is filed");
       const config = review.config as Filed;
-      const own = path.join(ownDir, 'page.yml');
-      for (const file of [path.join(web, 'a.ts'), path.join(docs, 'a.ts'), own, path.join(handed, 'shot.png'), path.join(inputs, 'x.md')]) {
+      const page = path.join(ownDir, 'page.yml');
+      for (const file of [
+        path.join(web, 'a.ts'),
+        path.join(docs, 'a.ts'),
+        page,
+        path.join(handed, 'shot.png'),
+        path.join(inputs, 'x.md'),
+      ]) {
         assert.ok(readsAt(config, file), file);
         assert.equal(writesAt(config, file), false, file);
       }
       assert.deepEqual(unnamed(review), [], review.brief);
       names(review.brief, `\`${handed}\` (implement's)`, '`template-draft.md`');
       assert.doesNotMatch(review.brief, /Folders of this factory[^\n]*artifacts/, 'no handed folder said as a factory folder');
-      assert.doesNotMatch(review.brief, /you may write/);
+      assert.doesNotMatch(review.brief, /you may write(?! there)/);
       assert.equal(review.brief.includes(inbox), false, 'told no inbox');
     },
   );
@@ -314,14 +332,18 @@ describe('where a run mounts less: the default factory and a factory of one repo
         await pass(run.id);
         const first = filedFor(run.id, 'implement');
         const frozen = frozenDir(ROOT, String(runRecord(ROOT, run.id).workflowFiles));
-        assert.deepEqual(first.config?.mounts, readOnly(frozen), `${String(factory)}: the run's copy of its workflow folder alone`);
+        assert.deepEqual(
+          first.config?.mounts,
+          [...readOnly(frozen), ...walledOnly(artifactsDir(ROOT, run, 'implement'))],
+          `${String(factory)}: the run's copy of its workflow folder alone, and its own for the system that runs it`,
+        );
         assert.doesNotMatch(first.brief, /Folders of this factory|nemia start --input/, String(factory));
         stage.board().settle(first.id, 'succeeded', SIGNED);
         await pass(run.id);
         const review = filedFor(run.id, 'review');
         assert.deepEqual(
           review.config?.mounts,
-          readOnly(artifactsDir(ROOT, run, 'review'), artifactsDir(ROOT, run, 'implement'), frozen),
+          [ruledOwn(artifactsDir(ROOT, run, 'review')), ...readOnly(artifactsDir(ROOT, run, 'implement'), frozen)],
           `${String(factory)}: review's own folder, implement's and the workflow's files alone`,
         );
         assert.doesNotMatch(review.brief, /Folders of this factory/, String(factory));
@@ -590,8 +612,10 @@ describe('the folders a step is filed, read by their pure functions and by the m
     const ruled = [...filed.keys()].filter((name) => writesOutsideByRule(team.find((s) => s.name === name)!.permissionMode));
     assert.ok(ruled.includes('review') && !ruled.includes('implement'), ruled.join(', '));
     for (const [name, config] of filed) {
-      assert.equal(mountHolds(config, handedBy(name), true), ruled.includes(name), `${name}'s own folder, read-only`);
-      assert.equal(mountHolds(config, handedBy(name), false), false, `${name}'s own folder, writable by none`);
+      assert.equal(readsAt(config, handedBy(name)), ruled.includes(name), `${name}'s own folder, told to its harness`);
+      assert.equal(writesAt(config, handedBy(name)), false, `${name}'s own folder, no write its harness allows unasked`);
+      const own = config.mounts?.find((m) => m.path === path.join(RUN_ARTIFACTS, name));
+      assert.equal(own?.readOnly, false, `${name}'s own folder, writable to its session on a machine that walls`);
     }
   });
   test('REFUSED: a step does not read the folder of a step it does not come after; it reads those it does, in the order of the workflow', () => {
@@ -608,7 +632,11 @@ describe('the folders a step is filed, read by their pure functions and by the m
     const review = team.find((s) => s.name === 'review')!;
     const codex = { ...review, harness: 'codex', permissionMode: 'read-only' };
     assert.deepEqual(handedMounts(codex, team, RUN_ARTIFACTS), [], 'codex reads the disk in its sandbox already');
-    assert.equal(Object.hasOwn(filedOf(team.map((s) => (s.name === 'review' ? codex : s))).get('review')!, 'mounts'), false, 'no key');
+    assert.deepEqual(
+      filedOf(team.map((s) => (s.name === 'review' ? codex : s))).get('review')!.mounts,
+      walledOnly(path.join(RUN_ARTIFACTS, 'review')),
+      'its own folder alone, for the system that runs it',
+    );
     assert.deepEqual(handedMounts({ ...review, harness: 'a2a:peer' }, team, RUN_ARTIFACTS), [], 'a remote agent');
     assert.deepEqual(handedMounts({ ...review, harness: 'claude' }, team, RUN_ARTIFACTS), readOnly(path.join(RUN_ARTIFACTS, 'implement')));
     const reading = { harness: 'claude', reads: ['inbox'] };

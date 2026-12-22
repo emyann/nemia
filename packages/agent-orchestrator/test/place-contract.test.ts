@@ -29,6 +29,7 @@ const LIES: { readonly [V in PlaceVerb]: (answer: PlaceAnswers[V]) => PlaceAnswe
   open: (answer) => ({ ...answer, repo: `${answer.repo}.elsewhere` }),
   follow: (answer) => (answer.state === 'no-upstream' ? { state: 'up-to-date', upstream: 'origin/main' } : { state: 'no-upstream' }),
   make: (answer) => ({ ...answer, conflicts: [] }),
+  beside: () => ({ beside: [] }),
   handoff: () => ({ commit: null }),
   report: (answer) => ({ ...answer, files: Object.fromEntries(Object.keys(answer.files).map((branch) => [branch, []])) }),
   standing: (answer) => ({ ...answer, tips: Object.fromEntries(Object.entries(answer.tips).slice(1)) }),

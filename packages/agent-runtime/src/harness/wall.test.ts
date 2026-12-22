@@ -51,6 +51,15 @@ describe('seatbeltProfileOf: the grants laid as Seatbelt rules', () => {
   test("a read-only mount's writes are denied after the folder around it allowed them", () => {
     assert.ok(profile.indexOf('(allow file-write* (subpath "/work"))') < profile.indexOf('(deny file-write* (subpath "/work/mount"))'));
   });
+  test("the folders of the home above a grant give their metadata alone, and a linked mount's own path is read", () => {
+    const inHome = seatbeltProfileOf([{ path: '/Users/me/code/repo', mode: 'write' }], ['/Users/me'], [['/opt/dot', '/Users/me/.dot']]);
+    const given = inHome.split('\n').filter((rule) => rule.includes('literal "/Users'));
+    assert.deepEqual(given, [
+      '(allow file-read* (literal "/Users/me/.dot"))',
+      '(allow file-read-metadata (literal "/Users/me/code"))',
+      '(allow file-read-metadata (literal "/Users/me"))',
+    ]);
+  });
   test('no rule touches the network', () => {
     assert.equal(
       profile.some((rule) => rule.includes('network')),

@@ -88,14 +88,14 @@ export const CONTRACTS_TOOL = '$TURBO_ROOT$/tools/contracts/**';
  * visits the board, served by the api it spawns (`apps/web/test/e2e/served.ts`), whose orchestrator finds the builtin templates by
  * path; `e2e-look` runs the look's browser tests over the board's stories, and `e2e-stories` draws every story; `design-system`
  * builds the board's Design System artifact with its producer; each contracts leg proves the files `tools/contracts/legs.ts` gives it,
- * which lie in these workspaces (`test/due.test.ts` holds it).
+ * which lie in these workspaces (`test/due.test.ts` holds it); `wall-macos` walls the runtime's processes, and a step's git.
  */
 export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   e2e: ['web', 'api', 'templates'],
   'e2e-look': ['web'],
   'e2e-stories': ['web'],
   'design-system': ['design-system', 'web'],
-  'wall-macos': ['agent-runtime'],
+  'wall-macos': ['agent-runtime', 'agent-orchestrator'],
   'contracts observe': ['agent-runtime'],
   'contracts approval-refusal': ['agent-orchestrator'],
   'contracts orchestrator-1': ['agent-orchestrator'],

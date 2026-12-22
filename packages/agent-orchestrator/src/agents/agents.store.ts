@@ -320,6 +320,7 @@ export type AgentSchema = AgentSidecar;
  */
 const SIDECARS = [
   { key: 'output' as const, what: 'result schema', a: 'the result schema', suggest: (name: string) => `${name}.schema.json` },
+  { key: 'view' as const, what: 'closeout view', a: 'the closeout view', suggest: (name: string) => `${name}.view.json` },
 ];
 
 /**
@@ -516,7 +517,11 @@ function agentWriteJudged(
     refuseRepoUsers(home, at, old, repo, `renaming it to ${name}`);
   }
   const text = renderAgent(keptOffer(draft, version, file(old)));
-  const given = SIDECARS.map((kind) => ({ ...kind, sidecar: schema ?? null, named: frontmatterKey(text, kind.key) }));
+  const given = SIDECARS.map((kind) => ({
+    ...kind,
+    sidecar: kind.key === 'output' ? (schema ?? null) : null,
+    named: frontmatterKey(text, kind.key),
+  }));
   refuseSidecars(given, at, name, old);
   const sending = given.flatMap(({ sidecar }) => sidecar ?? []);
   const read = (f: string) => {

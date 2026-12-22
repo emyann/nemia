@@ -10,7 +10,8 @@ import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import type { ViewElement } from 'objects';
 import type { View, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
-import { Body, Tag } from '@/components/ui/ds';
+import { Body, Label, Tag } from '@/components/ui/ds';
+import { partTitle } from '@/lib/closeoutDigest';
 import {
   Budgets,
   ChangeList,
@@ -40,6 +41,10 @@ export type Made = {
   changes: ViewChanges | null;
   value: unknown;
   headed: boolean;
+  /** Each field's value by its name, for a view that draws several fields: a node `field:<name>` reads its own field's value. */
+  values?: Readonly<Record<string, unknown>>;
+  /** Whether a node `field:<name>` is headed by its field's title, as in a view drawn whole. */
+  titled?: boolean;
 };
 
 /** What a part's component is handed: its props, what the machinery made of the step, and the nodes it holds, drawn. */
@@ -64,6 +69,14 @@ function QuestionsPart({ props, made }: Drawn<'Questions'>) {
  */
 const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Stack: ({ children }) => <div className="flex min-w-0 flex-col gap-6">{children}</div>,
+  Group: ({ props, children }) => (
+    <section className="flex min-w-0 flex-col gap-3" data-view-group={props.title}>
+      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+        {props.title}
+      </Label>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    </section>
+  ),
   Prose: ({ props }) => <Prose>{props.text}</Prose>,
   Tag: ({ props }) => (
     <Tag color="neutral" variant="outlined" data-words className="font-mono">
@@ -101,11 +114,22 @@ export function ViewNode({ view, at, made }: { view: View; at: string; made: Mad
       </Body>
     );
   const Part = PARTS[node.type] as (drawn: { props: unknown; made: Made; children: ReactNode }) => ReactNode;
-  return (
-    <Part props={node.props} made={made}>
+  const field = at.startsWith('field:') ? at.slice('field:'.length) : null;
+  const mine = field !== null && made.values !== undefined ? { ...made, value: made.values[field] } : made;
+  const drawn = (
+    <Part props={node.props} made={mine}>
       {node.children.map((key) => (
         <ViewNode key={key} view={view} at={key} made={made} />
       ))}
     </Part>
+  );
+  if (field === null || !made.titled) return drawn;
+  return (
+    <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
+      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+        {partTitle(field)}
+      </Label>
+      <div className="min-w-0 max-w-full overflow-x-auto">{drawn}</div>
+    </div>
   );
 }

@@ -33,7 +33,8 @@ export type AgentRoleKey =
   | 'disallowedTools'
   | 'allowedTools'
   | 'remote'
-  | 'output';
+  | 'output'
+  | 'view';
 
 /** Every role key, in its order. */
 const ROLE_KEYS: readonly AgentRoleKey[] = [
@@ -48,6 +49,7 @@ const ROLE_KEYS: readonly AgentRoleKey[] = [
   'allowedTools',
   'remote',
   'output',
+  'view',
 ];
 
 /** A node that names an agent: the step of a workflow in the agent's own place. */

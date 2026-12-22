@@ -10,7 +10,7 @@ const RUN = shapedRun();
 const CLOSEOUT = RUN.step.closeout!;
 
 /** The view of the reviewing step's closeout, which holds a node of every part. */
-const VIEW = CLOSEOUT.view as View;
+const VIEW = CLOSEOUT.view as unknown as View;
 
 /** What the machinery made of the reviewing step's shaped fields, for the node of the field `field`. */
 const madeOf = (field: string) =>
@@ -72,5 +72,30 @@ export const Served: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-words]')?.textContent).toBe('two rules disagree');
     await expect(canvasElement.querySelector('[data-view-undrawn]')?.textContent).toBe('The board draws no `Chart` yet.');
+  },
+};
+
+/** A group: its children under a title, in a column that holds at a phone's width. */
+export const Group: Story = {
+  args: {
+    view: {
+      root: 'root',
+      elements: {
+        root: { type: 'Stack', props: {}, children: ['group'] },
+        group: { type: 'Group', props: { title: 'Findings' }, children: ['field:one', 'field:two'] },
+        'field:one': {
+          type: 'Prose',
+          props: { text: 'The first thing, said in a sentence long enough to wrap in a narrow column.' },
+          children: [],
+        },
+        'field:two': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
+      },
+    } as unknown as View,
+  },
+  play: async ({ canvasElement }) => {
+    const group = canvasElement.querySelector('[data-view-group]');
+    await expect(group).toHaveAttribute('data-view-group', 'Findings');
+    await expect(group?.querySelector('h3')?.textContent).toBe('Findings');
+    await expect(canvasElement.querySelector('[data-words]')?.textContent).toBe('two rules disagree');
   },
 };

@@ -119,5 +119,5 @@ const SHAPED_VIEW = defaultViewOf(
 export const shapedRun = () => {
   const run = closeoutRun(SHAPED);
   const closeout = { ...run.step.closeout, view: SHAPED_VIEW };
-  return { ...run, step: { ...run.step, closeout, gate: SHAPED_GATE } as StepView };
+  return { ...run, step: { ...run.step, closeout, gate: SHAPED_GATE } as unknown as StepView };
 };

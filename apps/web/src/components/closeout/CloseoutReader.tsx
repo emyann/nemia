@@ -15,6 +15,7 @@ import { Body, Label, Select, SelectItem, SideSheet, Tab, TabList, TabPanel, Tab
 import { CutTag } from '@/components/look';
 import type { View } from '@/lib/viewParts';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
+import { ViewNode } from './ViewNode';
 import { Replies } from '../step/Outcome';
 import { Values } from '../run/Artifacts';
 
@@ -86,6 +87,7 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
 export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
   const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
+  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} replies={replies} />;
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
   const parts = partsOf(outline);
   const [picked, pick] = useState<string | null>(null);
@@ -121,6 +123,51 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
             <Part part={shown} step={step} gave={gave} replies={replies} />
           </TabPanel>
         </Tabs>
+      )}
+      <Notes empty={outline.empty} missing={outline.missing} />
+    </div>
+  );
+}
+
+/**
+ * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
+ * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width and a wide part scrolls inside its
+ * own box.
+ */
+function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; replies: ReadonlyArray<Record<string, unknown>> }) {
+  const closeout = step.closeout;
+  const view = closeout?.view as View | undefined;
+  const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
+  if (view === undefined) return null;
+  const made = {
+    step: step.name,
+    awaiting: step.gate?.awaiting ?? false,
+    questions: (field: string) => closeout?.questions.find((q) => q.field === field)?.questions ?? null,
+    budgets: step.gate?.budgets ?? null,
+    changes: step.gate?.changes ?? null,
+    value: null,
+    headed: false,
+    values: Object.fromEntries(gave.fields.map((field) => [field.name, field.value])),
+    titled: true,
+  };
+  return (
+    <div data-closeout-reader={step.name} data-closeout-view="authored" className="flex w-full min-w-0 max-w-6xl flex-col gap-6">
+      <ViewNode view={view} at={view.root} made={made} />
+      {replies.length > 0 && (
+        <div className="space-y-2">
+          <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+            Replies
+          </Label>
+          <Replies replies={replies} />
+        </div>
+      )}
+      {gave.values.length > 0 && (
+        <div className="space-y-2">
+          <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+            Values
+          </Label>
+          <Values values={gave.values} />
+        </div>
       )}
       <Notes empty={outline.empty} missing={outline.missing} />
     </div>

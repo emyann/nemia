@@ -27,6 +27,7 @@ import {
   tryNote,
 } from '../run.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
+import type { StepView } from '../step/step.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import { viewServed } from '../view/view.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
@@ -40,7 +41,7 @@ import type { CommandPrintedRead } from '../command-node/command-node.verb.ts';
 import { commandAnswer } from '../script/script.store.ts';
 import { artifactOf, valueOf, workFolderOf, type StepArtifact, type StepValue } from './files.store.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
-import { defaultViewOf, type Actor, type FieldShape, type Outcome } from 'objects';
+import { authoredViewOf, defaultViewOf, fieldNodeOf, type Actor, type FieldShape, type Outcome, type ViewSource } from 'objects';
 
 /**
  * A person's approval of the try a gated step is on (`approvalOf`), off their file (`nemia approve`): the try, when, and the words given
@@ -93,8 +94,9 @@ export type StepReply = { finding: string; answer: string; why: string };
  * of questions and whose value decodes as them, in the schema's order. Empty for a closeout that asks none; a field that does not decode
  * is in `output` alone, drawn as any other, and `refused` says why.
  *
- * `view` is what a surface draws of it (`viewServed`): the default view of its given fields (objects' `defaultViewOf`), checked and
- * resolved; absent where it draws nothing.
+ * `view` is what a surface draws of it (`viewServed`): the view its step's author wrote (`StepView`), filled for this closeout (objects'
+ * `authoredViewOf`), or else the default view of its given fields (`defaultViewOf`), checked and resolved, with its `source`; absent where
+ * it draws nothing.
  */
 export type StepCloseout = {
   apiVersion: string | null;
@@ -113,7 +115,7 @@ export type StepCloseout = {
   tallies: { tally: string; value: number | null }[];
   questions: Asked[];
   raw: unknown;
-  view?: NonNullable<ReturnType<typeof viewServed>>;
+  view?: NonNullable<ReturnType<typeof viewServed>> & { source: ViewSource };
 };
 
 /**
@@ -257,7 +259,7 @@ export function closeoutIn(
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
-    ...viewOf(fields, declared, step.output?.shapes ?? {}, given, questions),
+    ...viewOf(fields, declared, step.output?.shapes ?? {}, given, questions, step.output?.view),
   } satisfies StepCloseout | null;
 }
 
@@ -306,11 +308,23 @@ function viewOf(
   shapes: Readonly<Record<string, FieldShape>>,
   given: Readonly<Record<string, unknown>>,
   questions: readonly Asked[],
+  written: StepView | undefined,
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: shapes[name] ?? null, value: given[name] }));
+  const authored =
+    written === undefined
+      ? null
+      : viewServed(
+          authoredViewOf(
+            written.spec,
+            read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) })),
+          ),
+          given,
+        );
+  if (authored !== null) return { view: { ...authored, source: 'authored' as const } };
   const view = viewServed(defaultViewOf(read, asked), given);
-  return view === null ? {} : { view };
+  return view === null ? {} : { view: { ...view, source: 'default' as const } };
 }
 
 /** The shape of each of `fields` its step's output marked (`StepOutput.shapes`), as a closeout serves it: none where it marked none. */

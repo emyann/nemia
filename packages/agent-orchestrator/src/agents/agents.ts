@@ -86,6 +86,7 @@ export const AGENT_KEYS = [
   'allowedTools',
   'remote',
   'output',
+  'view',
 ] as const;
 export type AgentKey = (typeof AGENT_KEYS)[number];
 /**

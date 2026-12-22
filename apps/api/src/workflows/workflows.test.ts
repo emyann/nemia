@@ -153,6 +153,7 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   checkFailurePolicy: null,
   gate: null,
   output: null,
+  view: null,
   tally: [],
   loop: null,
   rounds: null,
@@ -296,6 +297,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               layers: null,
               mcp: [],
               output: null,
+              view: null,
             },
             {
               name: 'review',
@@ -360,6 +362,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               layers: null,
               mcp: [],
               output: null,
+              view: null,
             },
           ],
           graph: { roots: ['plan'], edges: [], nodes: [{ name: 'plan', kind: 'step' }] },

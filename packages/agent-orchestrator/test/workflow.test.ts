@@ -316,6 +316,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     Exclude<
       NodeKey,
       | 'workspace'
+      | 'view'
       | 'slot'
       | 'agent'
       | 'skills'

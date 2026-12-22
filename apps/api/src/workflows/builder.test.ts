@@ -240,6 +240,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     checkFailurePolicy: null,
     gate: null,
     output: null,
+    view: null,
     tally: [],
     loop: null,
     rounds: null,
@@ -769,6 +770,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         },
         mcp: [],
         output: null,
+        view: null,
       });
 
       let res = await put('with-agent', { steps: [build] });

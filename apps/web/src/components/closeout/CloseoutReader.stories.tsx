@@ -161,3 +161,64 @@ export const Changes: Story = {
     await expect(sheet.querySelector('[data-reader-wide]')).not.toBeNull();
   },
 };
+
+/**
+ * A review's closeout as its author arranged it: the report, then findings under a title, and a field the view does not place added at
+ * the end.
+ */
+const AUTHORED = {
+  output: {
+    report: 'Two texts a step reads cannot both be followed.',
+    findings: ['The rules say push; the fence refuses it.', 'A skill names a file that is gone.'],
+    notes: 'Added by Nemia at the end: the view placed no field of this name.',
+  },
+  schema: { report: { type: 'string' }, findings: { type: 'array', items: { type: 'string' } }, notes: { type: 'string' } },
+  shapes: {},
+  view: {
+    source: 'authored',
+    root: 'root',
+    elements: {
+      root: { type: 'Stack', props: {}, children: ['field:report', 'group', 'field:notes'] },
+      'field:report': { type: 'Prose', props: { text: 'Two texts a step reads cannot both be followed.' }, children: [] },
+      group: { type: 'Group', props: { title: 'Findings' }, children: ['field:findings'] },
+      'field:findings': {
+        type: 'List',
+        props: { items: ['The rules say push; the fence refuses it.', 'A skill names a file that is gone.'] },
+        children: [],
+      },
+      'field:notes': { type: 'Prose', props: { text: 'Added by Nemia at the end: the view placed no field of this name.' }, children: [] },
+    },
+  },
+};
+
+/** An authored view drawn whole, wide: every field present under its title, the group's title over its field, the unplaced field last. */
+export const Authored: Story = {
+  args: { run: closeoutRun(AUTHORED) },
+  play: async () => {
+    const sheet = await opened();
+    await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
+    await expect(sheet.querySelectorAll('[data-view-field]').length).toBe(3);
+    await expect(sheet.querySelector('[data-view-group]')).toHaveAttribute('data-view-group', 'Findings');
+    const fields = [...sheet.querySelectorAll('[data-view-field]')].map((field) => field.getAttribute('data-view-field'));
+    await expect(fields.at(-1), 'the field the view did not place closes it').toBe('notes');
+    await expect(sheet.querySelector('[role="tablist"]'), 'no outline: the view is drawn whole').toBeNull();
+  },
+};
+
+/** The same in a phone's window: one column, nothing clipped, and no sideways scroll. */
+export const AuthoredNarrow: Story = {
+  args: { run: closeoutRun(AUTHORED) },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(360, 800);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  play: async () => {
+    const sheet = await opened();
+    await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+    await expect(sheet.querySelectorAll('[data-view-field]').length).toBe(3);
+  },
+};

@@ -8,6 +8,8 @@
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
 import { fieldKey, VIEW_PARTS, type ViewPart, type ViewPartProps } from 'objects';
 import { z } from 'zod';
+import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
+import { viewRefusals } from './refusals.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
 const VIEW_SCHEMA = defineSchema((s) => ({
@@ -40,6 +42,7 @@ const NONE = z.object({});
 /** The props each part takes, in zod, each held to the props objects declares for the part. */
 const PROPS = {
   Stack: NONE,
+  Group: z.object({ title: z.string() }),
   Prose: z.object({ text: z.string() }),
   Tag: z.object({ word: z.string() }),
   Figure: z.object({ value: z.string() }),
@@ -59,6 +62,7 @@ const PROPS = {
 /** What each part is for, in a line a view's author reads. */
 const SAID: Record<ViewPart, string> = {
   Stack: 'Its children in a column.',
+  Group: 'Its children in a column, under a title.',
   Prose: 'A text, read as markdown.',
   Tag: 'A word as a tag.',
   Figure: 'A number, alone.',
@@ -78,10 +82,104 @@ const SAID: Record<ViewPart, string> = {
 /** The catalog: every part a view may name, display only, with no action. */
 const CATALOG = defineCatalog(VIEW_SCHEMA, {
   components: Object.fromEntries(
-    VIEW_PARTS.map((part) => [part, { props: PROPS[part], slots: part === 'Stack' ? ['default'] : [], description: SAID[part] }]),
+    VIEW_PARTS.map((part) => [
+      part,
+      { props: PROPS[part], slots: part === 'Stack' || part === 'Group' ? ['default'] : [], description: SAID[part] },
+    ]),
   ),
   actions: {},
 });
+
+/** Whether `value` is a json-render expression (`{ "$state": … }`, `{ "$cond": … }`) and not a literal. */
+const expression = (value: unknown) => typeof value === 'object' && value !== null && Object.keys(value).some((key) => key.startsWith('$'));
+
+/** The `$state` paths a node's props bind at their top level. */
+const boundBy = (props: Record<string, unknown>) =>
+  Object.values(props).flatMap((value) =>
+    typeof value === 'object' && value !== null && '$state' in value && typeof value.$state === 'string' ? [value.$state] : [],
+  );
+
+/** One node of a view's file as the refusals' contract reads it; null where the file wrote it as no node (not an object). */
+const writtenNodeOf = (key: string, element: unknown) => {
+  if (typeof element !== 'object' || element === null) return null;
+  const node = element as Record<string, unknown>;
+  const props = typeof node.props === 'object' && node.props !== null ? (node.props as Record<string, unknown>) : {};
+  return {
+    key,
+    type: typeof node.type === 'string' ? node.type : '',
+    children: Array.isArray(node.children) ? node.children.filter((child): child is string => typeof child === 'string') : [],
+    acts: node.on !== undefined || node.watch !== undefined,
+    bound: boundBy(props),
+    props,
+  };
+};
+
+/** The causes of a literal prop the catalog does not take: a prop no part names, or a value of the wrong type. */
+const propCauses = (step: string, file: string, node: NonNullable<ReturnType<typeof writtenNodeOf>>) => {
+  const shape = (PROPS as Record<string, z.ZodObject<z.ZodRawShape> | undefined>)[node.type]?.shape;
+  if (shape === undefined) return [];
+  return Object.entries(node.props).flatMap(([prop, value]) => {
+    const taken = shape[prop] as z.ZodType | undefined;
+    if (taken === undefined)
+      return [
+        {
+          reason: 'FieldValueInvalid' as const,
+          field: 'view',
+          message: `${step}: \`view: ${file}\`, node \`${node.key}\`: a \`${node.type}\` takes no prop \`${prop}\` (it takes ${
+            Object.keys(shape)
+              .map((k) => `\`${k}\``)
+              .join(', ') || 'none'
+          }). Delete it.`,
+        },
+      ];
+    if (expression(value) || taken.safeParse(value).success) return [];
+    return [
+      {
+        reason: 'FieldValueInvalid' as const,
+        field: 'view',
+        message: `${step}: \`view: ${file}\`, node \`${node.key}\`: prop \`${prop}\` of a \`${node.type}\` is not what the part takes (${taken.description ?? 'see the catalog'}). Give it a value of that kind, or bind it with \`{ "$state": "/output/<field>" }\`.`,
+      },
+    ];
+  });
+};
+
+/**
+ * Refuses `view`, a step's view, unless it is a view of the step's output: Nemia's own rules (`viewRefusals`, proved) and what the
+ * catalog says of each literal prop (json-render's side, held in zod). A prop bound to the output by `$state` is read at serving, where
+ * a value the part does not take falls back to the field's JSON. Throws a `WorkflowError` with a cause per refusal, each naming the step,
+ * the view's file, the node and the fix.
+ * @param step The step's name, which a refusal starts with.
+ * @param view The view and its file.
+ * @param output The step's joined output: the fields the view places.
+ */
+export function viewChecked(step: string, view: StepView, output: StepOutput) {
+  const nodes = Object.entries(view.spec.elements).flatMap(([key, element]) => writtenNodeOf(key, element) ?? []);
+  const fields = Object.keys(output.schema.properties).map((name) => ({ name, shaped: output.shapes?.[name] !== undefined }));
+  const refusals = viewRefusals({ root: view.spec.root, nodes }, fields);
+  const causes: FileCause[] = [
+    ...refusals.map((refusal) => ({
+      reason: 'FieldValueInvalid' as const,
+      field: 'view',
+      message: `${step}: \`view: ${view.file}\`: ${refusal.message}`,
+    })),
+    ...nodes.flatMap((node) => propCauses(step, view.file, node)),
+  ];
+  const [first, ...rest] = causes;
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
+}
+
+/**
+ * The catalog as a person reads it: each part with what it is for, whether it holds other nodes, and the props it takes, as JSON Schema.
+ * What the docs' catalog page is written from (`test/view-catalog.ts`).
+ * @public
+ */
+export const catalogRead = () =>
+  VIEW_PARTS.map((part) => ({
+    part,
+    said: SAID[part],
+    holds: part === 'Stack' || part === 'Group',
+    props: z.toJSONSchema(PROPS[part]) as { properties?: Record<string, unknown>; required?: string[] },
+  }));
 
 /** The most nodes a served view may hold: a view that repeats over a long list is cut there. */
 const MAX_NODES = 500;

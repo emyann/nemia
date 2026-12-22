@@ -164,6 +164,8 @@ with `consumes`, as data. Once a step signs off, the run saves its whole closeou
 directory, where later steps read it. Claude Code returns the answer through its `StructuredOutput` tool, and Codex through its
 output schema. When a step signs off `blocked`, everything waiting on it stops, and the person is told.
 
+To arrange the fields yourself, write a view: see [Closeout views](/docs/closeout-views/).
+
 The board displays each field of `output` according to its schema: text, a list, a table, a yes or no, or a number. A field can name a
 shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the shape to its schema before the harness
 reads it, and the board displays the field as that shape:

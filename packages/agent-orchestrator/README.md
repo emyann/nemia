@@ -1357,6 +1357,16 @@ files*, below). A loop's replies travel on its target's closeout instead, to the
 `wf decide`.
 
 
+### A closeout's view: `view:`
+
+`view: <file>.json`, beside `output:` (on a step, or on its agent as `<agent>.view.json`; in a template `agents/<name>/view.json`), names a json-render spec that
+says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`), and `Group`, which heads its
+children with a `title`. A field is placed by naming `field:<name>` as a child; Nemia draws it with the part its schema picks, and a shaped field
+(`Parts`, `Changes`, `Questions`, `Budgets`) only so, since the machinery derives its props. A field that holds something and is not placed is added at
+the root's end, in the schema's order. The step's `view:` replaces its agent's whole, and a step may write one exactly where `overridable:` lets it write
+`output:`. It is checked where the workflow is (`viewChecked`, view/view.ts; Nemia's own refusals are `viewRefusals`, proved) over the step's joined
+output, frozen with the step as `output.view`, and served by `resolved` with its `source`: `authored`, or `default` where the step wrote none.
+
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 
 A workflow's page, `WORKFLOW.md`, says what a run of it takes and what it hands back, in its frontmatter:

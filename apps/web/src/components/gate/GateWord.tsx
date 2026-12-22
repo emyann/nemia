@@ -22,7 +22,7 @@ function PressWords({ press }: { press: GatePress }) {
   const { before, count, after } = pressWords(press);
   if (count === null) return before;
   return (
-    <span className="whitespace-nowrap">
+    <span>
       {before} <RollingCount value={count} /> {after}
     </span>
   );
@@ -156,7 +156,7 @@ export function GateWord({
       >
         <TextField aria-label={`A word for the steps after ${step}`} multiline value={words} onChange={setWords} />
         <div className="flex flex-wrap items-center gap-3">
-          <CutPress data-gate-press pending={approving.isPending} type="submit" isDisabled={busy || waits.length > 0}>
+          <CutPress data-gate-press wraps pending={approving.isPending} type="submit" isDisabled={busy || waits.length > 0}>
             {approving.isPending ? 'Approving…' : <PressWords press={press} />}
           </CutPress>
           <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => setOpened(!opened)}>

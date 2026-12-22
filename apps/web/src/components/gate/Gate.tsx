@@ -1,7 +1,8 @@
 /**
  * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, what there
- * is to do, the questions, what it hands on, the budgets, the person's earlier answer, then their word and the one press, with Send back
- * beside it. The place says only which of those sections it draws (`SECTIONS`), so no page composes a gate of its own.
+ * is to do, the questions, what it hands on, the budgets, the person's earlier answer, what the steps after it wait for, then their word
+ * and the one press, with Send back beside it. The place says only which of those sections it draws (`SECTIONS`), so no page composes a
+ * gate of its own.
  *
  * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
  * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted
@@ -13,7 +14,7 @@
  * recommends none holds it. A send-back carries the answers once the person has changed one, and none until then: what they never touched
  * is not their word on a try they refuse. What was typed belongs to one try: the next one opens a gate of its own.
  */
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { type Question } from '../../lib/api/tries.ts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
@@ -28,16 +29,18 @@ import { QuestionSeries } from './Questions';
 import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
+import type { AskPlace, AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
 import { budgetsGiven, GateBudgetRows, GateBudgetTable, type Amounts, type GateBudgets, type GivenBudget } from './GateBudgets';
 import { acceptedOf, declinedOf, GateChangeRows, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
+import { WaitRow, DoRow } from './AskRows';
 import { GateAnswer } from './GateAnswer';
 import { GateHandsOn } from './GateHandsOn';
 import { GateHead } from './GateHead';
 import { GateSection } from './GateSection';
 import { GateToDo } from './GateToDo';
 import { GateWord } from './GateWord';
-import { Body } from '@/components/ui/ds';
+import { Body, Label } from '@/components/ui/ds';
 import { Actor } from '../actor/Actor';
 
 /** A gated step's gate, as its object's status holds it. */
@@ -109,11 +112,37 @@ function Decide({ questions, draft, onDraft }: { questions: readonly Frozen<Ques
   );
 }
 
+/** The changes as the press reads them: what each does, and how it stands as the person has answered so far. */
+const pressChanges = (changes: Frozen<GateChanges>, unchecked: Unchecked, accepted: Unchecked) =>
+  changes.map((c) => ({
+    kind: c.kind,
+    action: c.action,
+    standing: standingOf(widens(c), unchecked.has(keyOf(c)), accepted.has(keyOf(c))),
+  }));
+
+/** The asks of one kind, in the order the step wrote them. */
+const asksOf = (asks: readonly AskView[] | undefined, kind: AskView['kind']) => (asks ?? []).filter((ask) => ask.kind === kind);
+
+/** The waits of a step, a line each. */
+function Waits({ waits, place }: { waits: readonly AskView[]; place: AskPlace }) {
+  return (
+    <ul className="space-y-3">
+      {waits.map((ask) => (
+        <li key={ask.name}>
+          <WaitRow ask={ask} place={place} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The gate of one try: what the person has answered so far, and what each press sends of it. */
 function GateOfTry({ run, step, place, onClose, now }: GateProps) {
   const questions = askedIn(step.closeout);
   const budgets = step.gate?.budgets?.from === 'proposed' ? step.gate.budgets : null;
   const changes = step.gate?.changes ?? [];
+  const things = asksOf(step.stepAsks, 'do');
+  const waits = asksOf(step.stepAsks, 'wait');
   const [draft, setDraft] = useState<Draft>(() => recommendedDraft(questions, {}));
   const [touched, setTouched] = useState(false);
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
@@ -129,22 +158,17 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
 
   const shows = SECTIONS[place];
   const { given, unread } = budgetsGiven(budgets, amounts);
-  const press = pressOf(
-    questions.length > 0,
-    changes.map((c) => ({
-      kind: c.kind,
-      action: c.action,
-      standing: standingOf(widens(c), unchecked.has(keyOf(c)), accepted.has(keyOf(c))),
-    })),
-  );
+  const press = pressOf(questions.length > 0, pressChanges(changes, unchecked, accepted), waits);
   const open = new Set(unansweredOf(changes, unchecked, accepted));
   const said = { step: step.name, to: step.name, questions, draft: touched ? draft : {} };
   return (
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         {shows.has('head') && <GateHead step={step} head={part.head} title={shows.has('title') ? titleOf(run) : null} onClose={onClose} />}
-        {changes.length > 0 && (
+        {changes.length + things.length > 0 && (
           <GateToDo
+            things={things}
+            at={{ run: run.id, step: step.name, try: step.current?.try ?? 1 }}
             changes={changes}
             unchecked={unchecked}
             accepted={accepted}
@@ -165,6 +189,11 @@ function GateOfTry({ run, step, place, onClose, now }: GateProps) {
         {shows.has('hands-on') && part.gave !== 'none' && <GateHandsOn step={step} gave={part.gave} next={nextOf(run, step.name)} />}
         {budgets && <GateBudgetTable budgets={budgets} amounts={amounts} onAmounts={setAmounts} />}
         {shows.has('answer') && <GateAnswer step={step} />}
+        {waits.length > 0 && (
+          <GateSection name="waits" title="What it waits for" quiet>
+            <Waits waits={waits} place="gate" />
+          </GateSection>
+        )}
         <GateWord
           step={step.name}
           press={press}
@@ -307,47 +336,86 @@ export const takenOf = (taken: { approved: number } | { asked: { try: number; st
 export const gateWord = (gate: StepGate) =>
   gate.approval ? `approved, try ${gate.approval.try}` : gate.awaiting ? 'awaiting approval' : 'holds once it has signed off';
 
+/** What an approval's asks are headed by, parted from what is above them by a hairline. */
+function AskedAfter({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-3 border-t border-outline-variant pt-3">
+      <Label size="medium" component="h3" colorRole="on-surface-variant">
+        {title}
+      </Label>
+      {children}
+    </section>
+  );
+}
+
 /**
  * A gated step's approval, under the step: the try approved, when, and the words given with it, as the person wrote them — what every step
- * after the gate is handed under `## Approved`.
- *
- * `budgets`, where the step's gate carries the caps its approval set (`from: 'approved'`), are drawn under the words, read only.
+ * after the gate is handed under `## Approved` — then what the step asks around its gate as it stands now, a thing still to do ticked here
+ * as at the gate, then the caps the approval set and the changes it left. One slot of what holds it, with no box of its own.
+ * @param props.run The run's id, where a thing to do is ticked.
+ * @param props.step The step's name.
+ * @param props.approval The approval.
+ * @param props.asks What the step asks around its gate; none where it asks nothing.
+ * @param props.budgets The step's gate's budgets: drawn once they are the caps the approval set (`from: 'approved'`).
+ * @param props.changes The step's gate's changes, each declined one said so.
  */
 export function Approved({
+  run,
   step,
   approval,
+  asks,
   budgets,
   changes,
 }: {
+  run: string;
   step: string;
   approval: StepApproval;
-  /** The step's gate's changes: drawn under the approval, each declined one said so. */
-  changes?: Frozen<GateChanges> | null;
-  /** The step's gate's budgets: drawn under the approval once they are the caps it set (`from: 'approved'`). */
+  asks?: readonly AskView[] | undefined;
   budgets?: Frozen<GateBudgets> | null;
+  changes?: Frozen<GateChanges> | null;
 }) {
+  const things = asksOf(asks, 'do');
+  const waits = asksOf(asks, 'wait');
   return (
     <Body size="medium" component="div" className="contents">
       <section
         aria-label={`The approval of ${step}`}
         data-approval={approval.try}
-        className="space-y-1 border border-sage bg-surface-container px-3 py-2 text-on-surface-variant"
+        className="@container/gate min-w-0 space-y-3 text-on-surface-variant"
       >
-        <p>
-          <span className="font-medium text-on-surface">Approved</span>{' '}
-          <span className="text-on-surface-variant">
-            try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
-          </span>
-        </p>
-        <Actor actor={approval.actor} />
-        {approval.message === null ? (
-          <p data-words="none" className="text-on-surface-variant">
-            with no words
+        <div className="space-y-1">
+          <p>
+            <span className="font-medium text-on-surface">Approved</span>{' '}
+            <span className="text-on-surface-variant">
+              try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
+            </span>
           </p>
-        ) : (
-          <p data-words className="whitespace-pre-wrap break-words">
-            {approval.message}
-          </p>
+          <Actor actor={approval.actor} />
+          {approval.message === null ? (
+            <p data-words="none" className="text-on-surface-variant">
+              with no words
+            </p>
+          ) : (
+            <p data-words className="whitespace-pre-wrap break-words">
+              {approval.message}
+            </p>
+          )}
+        </div>
+        {things.length > 0 && (
+          <AskedAfter title="For you to do">
+            <ul className="space-y-4">
+              {things.map((ask) => (
+                <li key={ask.name}>
+                  <DoRow ask={ask} at={{ run, step, try: approval.try }} />
+                </li>
+              ))}
+            </ul>
+          </AskedAfter>
+        )}
+        {waits.length > 0 && (
+          <AskedAfter title="It waits for">
+            <Waits waits={waits} place="after" />
+          </AskedAfter>
         )}
         {budgets?.from === 'approved' && <GateBudgetRows step={step} budgets={budgets} />}
         {changes && changes.length > 0 && <GateChangeRows step={step} changes={changes} />}

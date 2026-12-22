@@ -1,10 +1,11 @@
 /** What the gate's story files share: the gate in the frame its place gives it, and what a play function reads of it. */
 import type { StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useState, useSyncExternalStore } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { Gate, type GatePlace } from '@/components/gate/Gate';
 import { CutFrame } from '@/components/look';
-import { budgets, CARDS, gateRun, KEEP, TOLD, type GateAsks } from './fixtures/gate';
+import { askedAgain, budgets, CARDS, gateRun, KEEP, TOLD, tickedNow, type GateAsks } from './fixtures/gate';
 import { clientFor } from './fixtures/runPage';
 import { NOW } from './fixtures/steps';
 
@@ -12,11 +13,13 @@ import { NOW } from './fixtures/steps';
 export type GateArgs = GateAsks & { place: GatePlace; width: number };
 
 /** The gate in the frame its place gives it; a step's part draws it in its own, so here in none. */
-export function Placed({ place, width, ...asks }: GateArgs) {
-  const run = gateRun(asks);
+export function Placed({ place, width, ...told }: GateArgs) {
+  const done = useSyncExternalStore(tickedNow.subscribe, tickedNow.read);
+  const run = gateRun({ ...told, asks: askedAgain(told.asks ?? [], done) });
+  const [client] = useState(() => clientFor(run));
   const gate = <Gate run={run} step={run.steps[0]} place={place} now={NOW} {...(place === 'sheet' ? { onClose: () => undefined } : {})} />;
   return (
-    <QueryClientProvider client={clientFor(run)}>
+    <QueryClientProvider client={client}>
       <div style={{ width, maxWidth: '100%' }}>
         {place === 'part' ? (
           gate

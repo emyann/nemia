@@ -14,8 +14,8 @@ export type AskShown = {
 };
 
 /**
- * What the ask's line says: a thing `toDo` or `done`; a wait that is `met`, `never` met without the person, on work that itself asks the
- * person (`yours`), or that ends by itself (`waits`).
+ * What the ask's line says: a thing only a person can do, open or `done`; a wait that is `met`, `never` met without the person, on
+ * work that itself asks the person (`yours`), or that ends by itself (`waits`).
  */
 export type AskStands = 'toDo' | 'done' | 'met' | 'never' | 'yours' | 'waits';
 

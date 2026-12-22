@@ -5,6 +5,7 @@
 import { defaultViewOf, fieldChanges, proposedOf, type FieldShape, type StepAsk } from 'objects';
 import type { StepView } from '../../src/lib/runView';
 import { closeoutRun } from './closeout';
+import { ASKS } from './gate';
 import { definitionsNow, reviewGrown, toolsChanged } from './proposals';
 
 /** The one question the reviewing step leaves open. */
@@ -58,42 +59,8 @@ const SHAPED_GATE = {
   ],
 };
 
-/** One ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
-const ask = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
-  ({ name, field: 'asks', kind: 'do', words, why, state: 'open', metAt: null, metBy: null, on: null, holds: false, command: null, ...over }) satisfies StepAsk;
-
-/** What a wait is on, at work unless `over` says otherwise. */
-const on = (name: string, message: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>
-  ({ kind: 'Run', name, run: name, title: null, status: 'running', step: null, costUsd: null, needsYou: false, message, ...over }) satisfies StepAsk['on'];
-
 /** What the reviewing step asks around its gate: a wait at work, one met, one never met on its own, a thing to do open and one done. */
-const ASKED: readonly StepAsk[] = [
-  ask('pictures', 'Wait on run build-7c2f', 'It adds the pictures this change reads.', {
-    kind: 'wait',
-    holds: true,
-    on: on('build-7c2f', 'build-7c2f is running'),
-    command: 'nemia release build-7c2f',
-  }),
-  ask('fences', 'Wait on card fences-read-only', 'Review is read-only once it lands.', {
-    kind: 'wait',
-    state: 'met',
-    on: on('fences-read-only', 'its work succeeded', { kind: 'Card', run: 'quick-3e8b', status: 'succeeded' }),
-  }),
-  ask('names', 'Wait on run the-long-named-run-that-renames-every-picture-of-the-board-9a1d', 'Both change the same names.', {
-    kind: 'wait',
-    on: on('the-long-named-run-that-renames-every-picture-of-the-board-9a1d', 'it failed: retry it, or release what waits on it', {
-      status: 'failed',
-      needsYou: true,
-    }),
-    command: 'nemia release the-long-named-run-that-renames-every-picture-of-the-board-9a1d',
-  }),
-  ask('protect', 'Require the review on the main branch', 'Only an owner of the repository can set it.'),
-  ask('token', 'Renew the token the pictures are read with', 'It ends this week.', {
-    state: 'met',
-    metAt: '2026-10-01T09:12:00.000Z',
-    metBy: { kind: 'user' },
-  }),
-];
+const ASKED: readonly StepAsk[] = [ASKS.open, ASKS.met, ASKS.never, ASKS.toDo, ASKS.done];
 
 /** A reviewing step's closeout with a field of every kind a schema can say, shaped or plain, and no view of its author's. */
 const SHAPED = {

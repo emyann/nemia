@@ -166,11 +166,14 @@ test('the slots come out in one order at every size, a smaller size leaving some
     slotsOf(part, 'L').map((s) => s.slot),
     [...PART_SLOTS],
   );
+  const drawn = sizes.filter((size) => slotsOf(part, size).some((s) => s.slot === 'approved'));
+  assert.deepEqual(drawn, ['L'], 'an approval, with what is still to do, is drawn where the part is whole');
 });
 
 test('a slot that does not apply says none, the head never', () => {
   const part = stepPartOf(run(), 'review', NOW);
   assert.equal(part.asks, 'none');
+  assert.equal(part.approved, 'none');
   assert.equal(part.got, 'none');
   assert.equal(part.said, 'none');
   assert.equal(part.head.check, 'none', 'a step whose try has no check says none in its place');

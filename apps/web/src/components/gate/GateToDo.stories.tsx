@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect } from 'storybook/test';
-import { CARDS, WIDENING } from '../../../.storybook/fixtures/gate';
+import { ASKS, CARDS, gateRun, WIDENING } from '../../../.storybook/fixtures/gate';
+import { clientFor } from '../../../.storybook/fixtures/runPage';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
 import type { Unchecked } from './GateChanges';
 import { GateToDo } from './GateToDo';
@@ -25,28 +27,36 @@ const EVERY = [
 function Rows({ width }: { width: number }) {
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [accepted, setAccepted] = useState<Unchecked>(new Set());
+  const [client] = useState(() => clientFor(gateRun({})));
   return (
-    <div className="@container/gate" style={{ width, maxWidth: '100%' }}>
-      <GateToDo
-        changes={EVERY}
-        unchecked={unchecked}
-        accepted={accepted}
-        onAnswer={(no, yes) => {
-          setUnchecked(no);
-          setAccepted(yes);
-        }}
-      />
-    </div>
+    <QueryClientProvider client={client}>
+      <div className="@container/gate" style={{ width, maxWidth: '100%' }}>
+        <GateToDo
+          things={[ASKS.toDo, ASKS.done]}
+          at={{ run: 'r-1', step: 'design', try: 1 }}
+          changes={EVERY}
+          unchecked={unchecked}
+          accepted={accepted}
+          onAnswer={(no, yes) => {
+            setUnchecked(no);
+            setAccepted(yes);
+          }}
+        />
+      </div>
+    </QueryClientProvider>
   );
 }
 
-/** What a gate asks a person to do, a row a change; each is a yes until it is unticked, but one that widens access. */
+/** What a gate asks a person to do, a row a thing; each change is a yes until it is unticked, but one that widens access. */
 const meta: Meta<typeof Rows> = { title: 'Run/GateToDo', component: Rows, args: { width: 680 } };
 export default meta;
 
 type Story = StoryObj<typeof Rows>;
 
-/** Every kind of change: why one cannot apply is said on its row, a definition's diff is folded, and what widens is unanswered. */
+/**
+ * Things to do, then every kind of change: why one cannot apply is said on its row, a definition's diff is folded, and what widens is
+ * unanswered.
+ */
 export const EveryKind: Story = {
   play: async ({ canvasElement, canvas }) => {
     await expect(canvasElement.querySelectorAll('[data-change]')).toHaveLength(EVERY.length);

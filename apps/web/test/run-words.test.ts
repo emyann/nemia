@@ -96,6 +96,14 @@ const tasked = (row: RunView, name: string, taskId: string | null) =>
     steps: row.steps.map((step) => (step.name === name ? { ...step, taskId } : step)),
   }) satisfies RunView;
 
+test('an approval is said with what its step asks besides, by the counts served for that step, and alone where it asks nothing', () => {
+  const gate = landing('awaiting approval');
+  const asking = [{ step: 'land', waits: 1, toDo: 0, toFile: 2 }];
+  assert.deepEqual(nowOf({ ...gate, asking })?.words, ['approve land · 1 wait, 2 to file']);
+  assert.deepEqual(nowOf({ ...gate, asking: [{ ...asking[0], step: 'design' }] })?.words, ['approve land']);
+  assert.deepEqual(nowOf(gate)?.words, ['approve land']);
+});
+
 describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the button's words of each kind of wait", () => {
   test('each kind of wait says its one sentence, over a row of the light answer', () => {
     for (const kind of WAIT_KINDS) {

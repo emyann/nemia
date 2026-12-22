@@ -90,7 +90,9 @@ import {
   type McpServerWrite,
   Run,
   RunApproved,
+  RunConditionWritten,
   type RunApprove,
+  type RunConditionWrite,
   RunAsked,
   RunHeld,
   type RunHold,
@@ -432,6 +434,9 @@ export const runs = {
   /** A step approved at its gate, or a loop out of rounds taken as it stands. */
   approve: (namespace: string, name: string, step: string, how: RunApprove, may: string) =>
     call((c) => c.runs.approve({ params: { namespace, name, step }, payload: how }), write(RunApproved, may)),
+  /** A condition of a step written: a thing to do it asks around its gate said done, or open again. */
+  condition: (namespace: string, name: string, step: string, condition: string, how: RunConditionWrite, may: string) =>
+    call((c) => c.runs.condition({ params: { namespace, name, step, condition }, payload: how }), write(RunConditionWritten, may)),
   /** Words said to a step's running session. */
   say: (namespace: string, name: string, step: string, text: string, may: string) =>
     call((c) => c.runs.say({ params: { namespace, name, step }, payload: { text } }), write(RunSaid, may)),

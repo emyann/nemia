@@ -3,6 +3,7 @@
  * changes behind it, its questions, its budgets, an earlier answer), and the api's answers to an approval and a send-back.
  */
 import { http, HttpResponse } from 'msw';
+import type { StepAsk } from 'objects';
 import type { Question, StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from '../../src/lib/frozen';
 import type { StepView } from '../../src/lib/runView';
@@ -133,8 +134,97 @@ const SPEC: StepCloseout = {
   },
 };
 
+/** An ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
+export const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
+  ({
+    name,
+    field: 'asks',
+    kind: 'do',
+    words,
+    why,
+    state: 'open',
+    metAt: null,
+    metBy: null,
+    on: null,
+    before: [],
+    holds: false,
+    command: null,
+    ...over,
+  }) satisfies StepAsk;
+
+/** What a wait is on: a run at work, unless `over` says otherwise. */
+export const waitedOn = (name: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>
+  ({
+    kind: 'Run',
+    name,
+    run: name,
+    title: null,
+    status: 'running',
+    step: null,
+    costUsd: null,
+    needsYou: false,
+    never: false,
+    message: 'it has not succeeded yet',
+    ...over,
+  }) satisfies StepAsk['on'];
+
+/** A person, as the api names who met an ask. */
+const KIM = { kind: 'user', user: 'kim' } as const;
+
+/** What a step can ask around its gate, one of each way it stands. */
+export const ASKS = {
+  open: askOf('place', 'quick-7c2f succeeds', 'It builds on the git folder that run adds.', {
+    kind: 'wait',
+    before: ['implement'],
+    command: 'nemia release quick-7c2f',
+    on: waitedOn('quick-7c2f', { title: 'place: A walled session can commit in its git worktree', step: 'implement', costUsd: 3.11 }),
+  }),
+  yours: askOf('names', 'the work of card rename-the-pictures succeeds', 'Both change the same names.', {
+    kind: 'wait',
+    before: ['implement'],
+    command: 'nemia release quick-3e8b',
+    on: waitedOn('rename-the-pictures', {
+      kind: 'Card',
+      run: 'quick-3e8b',
+      title: 'board: Rename every picture',
+      status: 'awaiting approval',
+      step: 'review',
+      costUsd: 6.4,
+      needsYou: true,
+    }),
+  }),
+  met: askOf('fences', 'quick-9a1d succeeds', 'Review is read-only once it lands.', {
+    kind: 'wait',
+    before: ['implement'],
+    state: 'met',
+    metAt: '2026-10-12T15:02:00.000Z',
+    on: waitedOn('quick-9a1d', { title: 'agents: Review is read-only', status: 'succeeded', message: 'it succeeded' }),
+  }),
+  never: askOf('keys', 'quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7 succeeds', 'It reads the keys that run moves.', {
+    kind: 'wait',
+    before: ['implement'],
+    command: 'nemia retry quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7 implement',
+    on: waitedOn('quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7', {
+      title: 'store: Move every key of the store',
+      status: 'failed',
+      needsYou: true,
+      never: true,
+      message: 'it failed, so it is not met without you',
+    }),
+  }),
+  toDo: askOf('protect', 'Require the review on the main branch', 'Only an owner of the repository can set it.', {
+    command: 'nemia condition r-1 design protect --status True',
+  }),
+  done: askOf('token', 'Renew the token the pictures are read with', 'It ends this week.', {
+    state: 'met',
+    metAt: '2026-10-12T16:40:00.000Z',
+    metBy: KIM,
+  }),
+} satisfies Record<string, StepAsk>;
+
 /** What a story's gate asks: each is none unless it is given. */
 export type GateAsks = {
+  asks?: readonly StepAsk[];
   changes?: Gated['changes'];
   questions?: readonly Frozen<Question>[];
   budgets?: Gated['budgets'];
@@ -142,7 +232,7 @@ export type GateAsks = {
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ changes = [], questions = [], budgets: caps, answered }: GateAsks) {
+export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, answered }: GateAsks) {
   const closeout = { ...SPEC, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
@@ -156,6 +246,7 @@ export function gateRun({ changes = [], questions = [], budgets: caps, answered 
     spec: specOf('planner', ['idea'], 'spec', 'opus', 'high'),
     spent: { usd: 4.4, measured: 1, unmeasured: 0, said: '$4.40' },
     budget: { usd: 12, said: '$12', of: '$4.40 of $12', over: false },
+    ...(asks.length > 0 ? { stepAsks: asks } : {}),
     gate: { awaiting: true, approval: null, changes, ...(caps ? { budgets: caps } : {}) },
   } as unknown as StepView;
   const implement = { ...stepOf(CODES.come, []), name: 'implement', spec: specOf('builder', ['spec'], 'change', null, null) } as StepView;
@@ -163,13 +254,55 @@ export function gateRun({ changes = [], questions = [], budgets: caps, answered 
 }
 
 /** What each press of the gate sent, by its verb, as the last one left it. */
-export const gateSent: { approve: unknown; retry: unknown } = { approve: null, retry: null };
+export const gateSent: { approve: unknown; retry: unknown; ticks: { ask: string; body: unknown }[] } = { approve: null, retry: null, ticks: [] };
+
+/** The things to do said done in a story since it began, by name, and who draws them (`Placed`). */
+let ticked: ReadonlySet<string> = new Set();
+const drawers = new Set<() => void>();
+
+/** Reads `ticked` as a store React follows. */
+export const tickedNow = {
+  subscribe: (drawn: () => void) => {
+    drawers.add(drawn);
+    return () => drawers.delete(drawn);
+  },
+  read: () => ticked,
+};
+
+/** Forgets what a story before sent and ticked. */
+export const forgetSent = () => {
+  Object.assign(gateSent, { approve: null, retry: null, ticks: [] });
+  ticked = new Set();
+};
+
+/** `asks` with each thing said done in the story met, as the api would serve them again. */
+export const askedAgain = (asks: readonly StepAsk[], done: ReadonlySet<string>) =>
+  asks.map((ask) => (done.has(ask.name) ? { ...ask, state: 'met' as const, metAt: '2026-10-12T17:10:00.000Z', metBy: KIM } : ask));
+
+/** The words the api refuses a tick with, where a story asks for it. */
+export const TICK_REFUSED = 'design is on try 2, and this speaks of try 1. Read the run again.';
 
 /** The words the api refuses an approval with, where a story asks for it. */
 export const REFUSED = 'design is not waiting for an approval: it is running. Read the run again.';
 
-/** The api's answers to an approval and a send-back, each kept in `gateSent`; `refused`, the approval is refused. */
+/** The api's answers to an approval, a send-back and a tick, each kept in `gateSent`; `refused`, the approval and the tick are refused. */
 export const gateHandlers = (refused = false) => [
+  http.put<{ condition: string }, { status: 'True' | 'Unknown'; try: number }>(
+    '/api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition',
+    async ({ params: { condition: ask }, request }) => {
+      const body = await request.json();
+      gateSent.ticks.push({ ask, body });
+      if (refused) return HttpResponse.json(refusal(409, TICK_REFUSED), { status: 409 });
+      const next = new Set(ticked);
+      if (body.status === 'True') next.add(ask);
+      else next.delete(ask);
+      ticked = next;
+      for (const drawn of drawers) drawn();
+      const at = '2026-10-12T17:10:00.000Z';
+      const written = { name: ask, try: body.try, status: body.status, message: '', writtenAt: at, lastTransitionTime: at };
+      return HttpResponse.json({ condition: { ...written, reason: null, unblock: null, by: KIM } });
+    },
+  ),
   http.get('/api/runs/:name', () => HttpResponse.json(TARGET_RUNS['1sw7'])),
   http.post('/api/namespaces/:namespace/runs/:name/steps/:step/approve', async ({ request }) => {
     gateSent.approve = await request.json();

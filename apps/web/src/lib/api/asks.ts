@@ -123,6 +123,26 @@ export const approveStep = (
     .then(({ try: n, at, message, file }) => ({ try: n, at, message, file }));
 
 /**
+ * Say that a thing a step asks a person to do is done, or open it again, as the CLI's `condition` does (`PUT …/conditions/:ask`): the api
+ * writes it for the try the step is on, with who and when, and takes it from a person alone. Resolves with the condition as it stands;
+ * rejects with the api's refusal in full, or an answer the board does not read, saying it may be written. It is no part of an approval.
+ * @param namespace The namespace of the run: its factory's, `default` for a run of none.
+ * @param runId The run's id.
+ * @param step The step that asks it.
+ * @param ask The ask's name.
+ * @param how The try the step is on, and whether the thing is done.
+ */
+export const tickAsk = (namespace: string, runId: string, step: string, ask: string, how: { try: number; done: boolean }) =>
+  runs.condition(
+    namespace,
+    runId,
+    step,
+    ask,
+    { status: how.done ? 'True' : 'Unknown', try: how.try, message: '' },
+    "It may be written: look at the step on the run's page before pressing again.",
+  );
+
+/**
  * Tell a step's running session something, as the CLI's `say` does: the api calls the package's `say()`, which hands the words to the
  * session through the engine, and the engine journals them on the step's task. Resolves with that entry; rejects with the api's refusal in
  * full — the package's words or the engine's, verbatim — or the api's own about the request; and an answer the board does not read, saying

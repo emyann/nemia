@@ -10,8 +10,9 @@ const meta: Meta<typeof Asks> = {
   component: Asks,
   args: { asks: shapedRun().step.stepAsks ?? [] },
   play: async ({ canvasElement }) => {
-    const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-ask]')];
-    await expect(rows.map((row) => row.querySelector('[data-slot="tag"]')?.textContent)).toEqual(['open', 'met', 'open', 'open', 'done']);
+    const rows = [...canvasElement.querySelectorAll('[data-ask]')];
+    await expect(rows.map((row) => row.getAttribute('data-ask-stands'))).toEqual(['waits', 'met', 'never', 'toDo', 'done']);
+    await expect(canvasElement.querySelector('[role="checkbox"], input'), 'read only').toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

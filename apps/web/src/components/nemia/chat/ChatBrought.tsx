@@ -100,7 +100,16 @@ function Settled({ run, step }: { run: RunDetail; step: StepView }) {
         <StatusChip codes={step} runCancelled={run.cancelledAt !== null} runHeld={run.holding != null} />
         <StepNote note={step.note} />
       </div>
-      {step.gate?.approval && <Approved step={step.name} approval={step.gate.approval} />}
+      {step.gate?.approval && (
+        <Approved
+          run={run.id}
+          step={step.name}
+          approval={step.gate.approval}
+          asks={step.stepAsks}
+          budgets={step.gate.budgets}
+          changes={step.gate.changes}
+        />
+      )}
     </div>
   );
 }

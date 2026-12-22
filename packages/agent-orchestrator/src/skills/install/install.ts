@@ -137,6 +137,7 @@ const isPageName = (name: string) =>
 /**
  * What a page of skills.sh names, by the segments of its path: the repository on GitHub, and the skill where the page is a skill's.
  * @param segments The segments of the page's path, its host left out.
+ * @public The contract `skill-install` proves it by its name.
  */
 export const skillsShSourceOf: SkillsShSourceOf = (segments) => {
   const [owner = '', repo = '', skill] = segments;

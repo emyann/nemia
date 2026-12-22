@@ -9,11 +9,13 @@ import { root } from '../../test/harness.ts';
 import { keepSteps, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { Effect, Schema } from 'effect';
 import { statsRecorded, statsRun as flowNumbers } from 'agent-orchestrator';
+import { Stats as StatsServed, StatsGroup } from 'objects';
 import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
 import { app, runtime } from '../app.ts';
@@ -238,7 +240,70 @@ function topical(id: string, topics: object[]) {
 
 topical('t-topics', Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, () => ({ name: `topic-${i + 1}` }))).flat());
 
+const MEMORY_DAY = '2026-09-30';
+
+/**
+ * A finished run of one step in the factory `memory` on `MEMORY_DAY`, its try's row holding `memory` as written: a row written before
+ * v1.92.0 holds no `inUsePeakBytes`, so the row is rewritten in place as that version left it.
+ */
+function remembered(id: string, memory: object) {
+  const hour = (h: number) => `${MEMORY_DAY}T${String(h).padStart(2, '0')}:00:00.000Z`;
+  taskJournalWritten(
+    root,
+    `${id}-implement`,
+    jsonl([
+      { kind: 'filed', at: hour(10), brief: 'Do it.', cwd: root, maxAttempts: 1, harness: 'codex' },
+      { kind: 'starting', at: hour(10), attempt: 1 },
+      { kind: 'spawned', at: hour(10), attempt: 1 },
+      {
+        kind: 'ended',
+        at: hour(11),
+        attempt: 1,
+        sessionId: `ae/${id}-implement/1`,
+        observed: 'done',
+        reason: 'harness',
+        closeout: { outcome: 'done', summary: 'Did it.', needs: null, artifacts: [] },
+      },
+      { kind: 'settled', at: hour(11), outcome: 'succeeded' },
+    ]),
+  );
+  plantRun(
+    root,
+    id,
+    JSON.stringify({
+      id,
+      repo: '/repos/memory',
+      baseRef: 'abc',
+      workspace: '/repos/memory',
+      branch: 'main',
+      isolate: true,
+      brief: `The brief of ${id}`,
+      createdAt: hour(9),
+      workflowDir: '/repos/memory/build',
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }]),
+      steps: { implement: { taskId: `${id}-implement` } },
+      factory: 'memory',
+    }),
+  );
+  return () => {
+    const db = new DatabaseSync(path.join(root, 'db', 'state.db'));
+    try {
+      db.prepare("UPDATE tries SET doc = json_set(doc, '$.memory', json(?)) WHERE run = ?").run(JSON.stringify(memory), id);
+    } finally {
+      db.close();
+    }
+  };
+}
+
+const GI = 1024 ** 3;
+const memoryRows = [
+  remembered('r-before-in-use', { peakBytes: 2 * GI, askedBytes: GI }),
+  remembered('r-in-use', { peakBytes: 3 * GI, inUsePeakBytes: 2 * GI, askedBytes: GI }),
+];
+
 await runWith(e, statsRecorded());
+
+for (const rewritten of memoryRows) rewritten();
 
 const asked = async (query: string) => {
   const res = await app.request(`/api/stats${query}`);
@@ -253,6 +318,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
       body.groups.map((g) => [g.key, g.total.tries, g.steps[0]?.costUsd]),
       [
         ['default', 1, 1],
+        ['memory', 0, undefined],
         ['other', 1, 2],
         ['tallies', 0, undefined],
       ],
@@ -455,4 +521,30 @@ test('GET /api/stats opens no journal: a label put on a run sends no read to a j
   const labelled = await journalsAsked(() => asked('?from=2026-09-28&to=2026-09-28&selector=team%3Dinfra'));
   assert.equal(labelled.asked, 0, 'a label is read where it lives');
   assert.equal(labelled.value.body.all.total.tries, 1, 'the run is taken by the label it was given after its rows were written');
+});
+
+describe('GET /api/stats over a session recorded before the in-use figure, and one after', () => {
+  const read = async (query: string) => {
+    const res = await app.request(`/api/stats?from=${MEMORY_DAY}&to=${MEMORY_DAY}&ofFactory=memory${query}`);
+    const body: unknown = await res.json();
+    return { status: res.status, body };
+  };
+  const inUseOf = (group: unknown) => Schema.decodeUnknownSync(StatsGroup)(group).memory?.map((m) => [m.step, m.tries, m.inUse]);
+  const ONE_MEASURED = [['implement', 2, { measured: 1, medianBytes: 2 * GI, p90Bytes: 2 * GI, maxBytes: 2 * GI, aboveAsked: 1 }]];
+  test('the whole read answers 200, as the served schema decodes it, the earlier session counted as not measured in use', async () => {
+    const { status, body } = await read('');
+    assert.equal(status, 200, JSON.stringify(body));
+    const answer = Schema.decodeUnknownSync(StatsServed)(body);
+    assert.equal(answer.view, 'all');
+    assert.deepEqual(inUseOf((answer as { all: unknown }).all), ONE_MEASURED);
+  });
+  test('the whole read by workflow answers 200, each group decoded as the served schema reads it', async () => {
+    const { status, body } = await read('&by=workflow');
+    assert.equal(status, 200, JSON.stringify(body));
+    const answer = Schema.decodeUnknownSync(StatsServed)(body) as { groups: readonly { key: string }[] };
+    assert.deepEqual(
+      answer.groups.map((g) => [g.key, inUseOf(g)]),
+      [['build', ONE_MEASURED]],
+    );
+  });
 });

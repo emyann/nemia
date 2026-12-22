@@ -114,7 +114,7 @@ export const Removed: Story = {
 /** Give to… tells its caller the skill's name; a missing skill has none. */
 export const Given: Story = {
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give tidy to…' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give to… tidy' }));
     await expect(args.onGive).toHaveBeenCalledWith('tidy');
     await expect(canvasElement.querySelector('[data-skill-give="lost-skill"]')).toBeNull();
   },

@@ -270,7 +270,7 @@ function SkillRow({
           <Button
             variant="outlined"
             size="xsmall"
-            aria-label={`Give ${skill.name} to…`}
+            aria-label={`Give to… ${skill.name}`}
             data-skill-give={skill.name}
             onPress={() => onGive(skill.name)}
           >

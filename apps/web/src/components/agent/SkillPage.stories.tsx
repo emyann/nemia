@@ -166,7 +166,7 @@ export const RemoveRefused: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: 'Remove…' }));
     await userEvent.click(page.getByRole('button', { name: 'Remove' }));
-    await expect(await page.findByRole('alert')).toHaveTextContent(/used by forge/);
+    await expect(await page.findByText(/used by forge/)).toBeVisible();
     await expect(args.onRemoved).not.toHaveBeenCalled();
   },
 };

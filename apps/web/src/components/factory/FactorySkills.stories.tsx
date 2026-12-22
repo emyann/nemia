@@ -96,10 +96,12 @@ const SKILLS = [
 
 /**
  * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is
- * stored stays in its column, and the choice of who gets it is no wider than its word asks, with a few
- * pixels of its column to spare: a screen that draws text at fractions of a pixel draws the word wider than this browser does.
+ * stored stays in its column, and the choice of who gets it is no wider than its word asks, with a few pixels of
+ * its column to spare: a screen that draws text at fractions of a pixel draws the word wider than this browser does. It is measured once
+ * the board's face is loaded, since the first story of the file is drawn before it, in a wider one.
  */
 async function expectReadable(canvasElement: HTMLElement) {
+  await document.fonts.ready;
   const names = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.firstElementChild?.firstElementChild);
   for (const name of names) await expect(name?.scrollWidth).toBeLessThanOrEqual(name?.clientWidth ?? 0);
   for (const namer of canvasElement.querySelectorAll('[data-skill-namer]')) {

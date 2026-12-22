@@ -12,7 +12,7 @@ type MachineRead =
   | { readonly kind: 'walls' }
   | {
       readonly kind: 'missing';
-      readonly words: string;
+      readonly why: string;
       readonly fixes: readonly { readonly message: string; readonly command: string }[];
     };
 
@@ -50,7 +50,7 @@ export const carryVerdict: CarryVerdictOf = (need, warned) => (need === 'missing
 export const wallServed = (read: MachineRead, bare: BareAllowed | undefined) =>
   ({
     state: read.kind,
-    message: read.kind === 'walls' ? 'every session runs inside the wall' : read.words,
+    message: read.kind === 'walls' ? 'every session runs inside the wall' : read.why,
     fixes: read.kind === 'walls' ? [] : read.fixes.map(({ message, command }) => ({ message, command })),
     bare: bare ?? null,
   }) satisfies Wall as Wall;
@@ -97,6 +97,7 @@ export const carryWords = (wall: Wall) =>
   [
     'this release starts a session only inside a wall, and this machine cannot make one, so every run would wait.',
     wall.message,
+    ...wall.fixes.map((f) => `To ${f.message}: \`${f.command}\`.`),
     'Do that, then type the upgrade again.',
     'Or go on with no wall, in this order:',
     '(1) `nemia pause`: nothing new starts, and each session parks when its tool call ends;',

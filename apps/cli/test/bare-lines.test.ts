@@ -1,5 +1,5 @@
 /**
- * What `nemia bare` prints (`bareLines`): of a machine that cannot wall, each command that mends it and the one that lets sessions run
+ * What `nemia bare` prints (`bareLines`): of a machine that cannot wall, why, each command that mends it and the one that lets sessions run
  * with no wall; of a store a person allowed, who, since when and why, and the command that takes it back.
  */
 import assert from 'node:assert/strict';
@@ -16,7 +16,8 @@ const MISSING: Wall = {
 const ANN = { at: '2026-12-01T00:00:00.000Z', by: 'ann', why: 'a spare machine' };
 const text = (wall: Wall) => bareLines(wall).join('\n');
 
-test('a machine that cannot wall: the commands that mend it, and the one that allows bare', () => {
+test('a machine that cannot wall: why, the commands that mend it, and the one that allows bare', () => {
+  assert.ok(text(MISSING).includes(MISSING.message), 'why, beside the commands');
   assert.ok(text(MISSING).includes('install-the-wall'));
   assert.ok(text(MISSING).includes('nemia bare allow'));
   assert.ok(text({ ...MISSING, fixes: [] }).includes(MISSING.message), 'with no command to type, what is wrong');

@@ -211,7 +211,7 @@ test("a run already begun is judged again when the machine's wall reads otherwis
   const memo = needsMemo(ROOT);
   await over(asIs);
   assert.equal(await judges(over), 0, 'served as judged while the wall reads the same');
-  engine().plantWall({ kind: 'missing', words: 'no wall here', fixes: [] });
+  engine().plantWall({ kind: 'missing', why: 'no wall here', words: 'no wall here', fixes: [] });
   assert.equal(await judges(over), 1, 'judged again');
   assert.equal(await judges(over), 0, 'and kept');
 });

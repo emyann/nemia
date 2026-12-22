@@ -12,9 +12,9 @@ import { lastLineFrom } from '../release/release.store.ts';
 import { ALLOW_LINE, carryWords, wallServed } from './wall.ts';
 
 test('the carry says, in one line an upgrade hands on whole, what to install and then each command in its order', () => {
-  const words = 'no wall here: `install-the-wall`';
+  const why = 'no wall here.';
   const said = carryWords(
-    wallServed({ kind: 'missing', words, fixes: [{ message: 'install the wall', command: 'install-the-wall' }] }, undefined),
+    wallServed({ kind: 'missing', why, fixes: [{ message: 'install the wall', command: 'install-the-wall' }] }, undefined),
   );
   const log = path.join(scratch('wf-wall-words-'), 'build.log');
   fs.writeFileSync(log, `carrying the harnesses\n${said}\n`);

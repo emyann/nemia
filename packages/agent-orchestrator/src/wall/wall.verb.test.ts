@@ -29,7 +29,12 @@ const ROOT = scratch('wf-wall-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const stage = staged({ runWith, main: onHandler, engineOf, env: ENV });
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
-const NO_WALL: WallRead = { kind: 'missing', words: 'no wall here', fixes: [{ message: 'install the wall', command: 'install-the-wall' }] };
+const NO_WALL: WallRead = {
+  kind: 'missing',
+  why: 'no wall here',
+  words: 'no wall here: `install-the-wall`',
+  fixes: [{ message: 'install the wall', command: 'install-the-wall' }],
+};
 
 /** A workflow of two steps, the second after the first. */
 const twoSteps = () => {

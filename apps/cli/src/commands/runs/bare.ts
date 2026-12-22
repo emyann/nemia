@@ -10,7 +10,8 @@ import { said, textArg } from '../requests.ts';
 const allowedWords = ({ at, by, why }: NonNullable<Wall['bare']>) => `${by} allowed it ${at}${why ? `: ${why}` : ''}`;
 
 /**
- * What `nemia bare` prints of the api's answer: how the machine stands and what follows for its sessions, then each command that mends it.
+ * What `nemia bare` prints of the api's answer: how the machine stands and what follows for its sessions, then why it cannot wall and each
+ * command that mends it.
  */
 export const bareLines = ({ state, message, fixes, bare }: Wall) => {
   if (state === 'walls')
@@ -24,7 +25,8 @@ export const bareLines = ({ state, message, fixes, bare }: Wall) => {
     bare === null
       ? 'no session starts: this machine cannot wall one, and nobody allowed them to run with no wall'
       : `sessions run with no wall: ${allowedWords(bare)}; nemia bare off takes it back`,
-    ...(fixes.length ? fixes.map((f) => `   ${f.message}: ${f.command}`) : [`   ${message}`]),
+    `   ${message}`,
+    ...fixes.map((f) => `   ${f.message}: ${f.command}`),
     ...(bare === null ? ['   or let every session of this store run with no wall: nemia bare allow'] : []),
   ];
 };

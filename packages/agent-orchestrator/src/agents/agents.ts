@@ -39,7 +39,7 @@ import {
   type StepSpec,
   type WorkflowError,
 } from '../step/step.ts';
-import { bareSkillOf, composedRefusal, serverNamesOf, serversRefusal, SKILL_NAME, skillNamesOf } from '../keys/index.ts';
+import { bareSkillOf, composedRefusal, serverNamesOf, serversRefusal, SKILL_NAME, skillNamesOf, viewFileOf } from '../keys/index.ts';
 import {
   codexModeWritten,
   codexSandboxNamed,
@@ -332,7 +332,9 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
   if (listed !== undefined && isCardFile(listed))
     refuse({ reason: 'FieldValueNotSupported', field: 'skills', message: cardRetired(file, 'skills', listed) });
   const keys = codexSandboxNamed(file, written as Partial<Record<RoleKey, string>>, written.harness);
-  const step = stepFrom(file, keys, body, read, spelled);
+  const { view, ...others } = keys;
+  viewFileOf(file, view, read);
+  const step = stepFrom(file, others, body, read, spelled);
   const skills = skillNamesOf(file, listed);
   const harnessPrompt = harnessPromptOf(file, prompt, former);
   if (harnessPrompt === 'replace' && !body.trim()) {

@@ -67,16 +67,17 @@ test('the nodes together give each law, for every small view and field list', ()
 });
 
 test('a view that breaks several rules is refused for each, naming its node', () => {
-  const refusals = viewRefusals({ root: 'root', nodes: [node('root', 'Stack', { children: ['x'] }), node('x', 'Chart', { acts: true })] }, [
-    { name: 'a', shaped: false },
-  ]);
+  const refusals = viewRefusals(
+    { root: 'root', nodes: [node('root', 'Stack', { children: ['x', 'gone'] }), node('x', 'Chart', { acts: true })] },
+    [{ name: 'a', shaped: false }],
+  );
   assert.deepEqual(
     refusals.map((r) => [r.key, r.reason]),
     [
       ['root', 'ChildUnknown'],
       ['x', 'PartUnknown'],
       ['x', 'Acts'],
-    ].filter(([key]) => key !== 'root'),
+    ],
   );
 });
 

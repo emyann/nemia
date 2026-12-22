@@ -348,6 +348,17 @@ describe("closeoutIn: a step's closeout view", () => {
     assert.equal(view?.elements.group?.type, 'Group');
     assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
   });
+  test('a group whose title is bound to a field that holds nothing is left out, and the field it held closes the root', () => {
+    const root = { type: 'Stack', props: {}, children: ['group'] };
+    const group = { type: 'Group', props: { title: { $state: '/output/unset' } }, children: ['field:report'] };
+    const view = viewOf({
+      ...STEP,
+      output: { ...OUTPUT, view: { file: 'x.view.json', spec: { root: 'root', elements: { root, group } } } },
+    });
+    assert.equal(view?.source, 'authored');
+    assert.deepEqual(view?.elements.root?.children, ['field:extra', 'field:report']);
+    assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
+  });
   test("a step that wrote none, as every run frozen before views is, is served the default view, source 'default'", () => {
     const view = viewOf({ ...STEP, output: OUTPUT });
     assert.equal(view?.source, 'default');

@@ -29,7 +29,7 @@ import {
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import type { StepView } from '../step/step.ts';
 import { closeoutRefusals } from '../question/index.ts';
-import { viewServed } from '../view/index.ts';
+import { viewServed, withHeld } from '../view/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import type { SpendOf } from '../status/status.ts';
@@ -312,17 +312,11 @@ function viewOf(
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: shapes[name] ?? null, value: given[name] }));
-  const authored =
-    written === undefined
-      ? null
-      : viewServed(
-          authoredViewOf(
-            written.spec,
-            read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) })),
-          ),
-          given,
-        );
-  if (authored !== null) return { view: { ...authored, source: 'authored' as const } };
+  if (written !== undefined) {
+    const nodes = read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
+    const authored = viewServed(authoredViewOf(written.spec, nodes), given);
+    if (authored !== null) return { view: { ...withHeld(authored, nodes), source: 'authored' as const } };
+  }
   const view = viewServed(defaultViewOf(read, asked), given);
   return view === null ? {} : { view: { ...view, source: 'default' as const } };
 }

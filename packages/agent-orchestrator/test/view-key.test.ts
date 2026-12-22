@@ -17,6 +17,14 @@ const SCHEMA = JSON.stringify({
   additionalProperties: false,
 });
 
+/** A schema of one field, `note`, which `SCHEMA` has not. */
+const NOTE = JSON.stringify({
+  type: 'object',
+  properties: { note: { type: 'string' } },
+  required: ['note'],
+  additionalProperties: false,
+});
+
 /** A view with a root stack holding `children`, and the nodes `more`. */
 const viewOf = (children: string[], more: Record<string, unknown> = {}) =>
   JSON.stringify({ root: 'root', elements: { root: { type: 'Stack', props: {}, children }, ...more } });
@@ -54,6 +62,32 @@ describe("a step's view", () => {
   });
 });
 
+describe('REFUSED: an element that is no node, or that could hide a field, each a cause on `view`', () => {
+  const prose = { type: 'Prose', props: { text: 'x' }, children: [] };
+  const group = (title: unknown) => ({ type: 'Group', props: { title }, children: ['field:report'] });
+  const ROWS: Record<string, unknown> = {
+    'no children': { type: 'Prose', props: { text: 'x' } },
+    'children that are no list': { ...prose, children: 'field:report' },
+    'a child that is no key': { type: 'Stack', props: {}, children: [3] },
+    'an element that is null': null,
+    'an element that is a list': [],
+    'no type': { props: {}, children: [] },
+    'no props': { type: 'Stack', children: [] },
+    'a required prop missing': { type: 'Group', props: {}, children: ['field:report'] },
+    'a prop the part does not take': { ...prose, props: { text: 'x', color: 'red' } },
+    'visible set': { ...prose, visible: false },
+    'repeat set': { ...prose, repeat: { statePath: '/output/none' } },
+    'a condition in a prop': group({ $cond: { $state: '/output/zzz' }, $then: 'a', $else: 'b' }),
+    'a template in a prop': group({ $template: 'All of ${/output/zzz}' }),
+    'an expression inside a value': { type: 'List', props: { items: [{ $state: '/output/report' }] }, children: [] },
+    'a node that holds itself': { type: 'Stack', props: {}, children: ['x'] },
+  };
+  for (const [row, element] of Object.entries(ROWS))
+    test(row, () =>
+      refusesView(() => parseWorkflow('a', STEP, reading({ 'x.schema.json': SCHEMA, 'x.view.json': viewOf(['x'], { x: element }) }))),
+    );
+});
+
 describe("an agent's view and its step's", () => {
   const files = {
     'x.schema.json': SCHEMA,
@@ -71,6 +105,13 @@ describe("an agent's view and its step's", () => {
     const replaced = parseWorkflow('a', stepText(true), reading(files), agents('output'));
     assert.deepEqual(replaced.output?.view?.spec.elements.root, { type: 'Stack', props: {}, children: ['field:report'] });
     assert.equal(replaced.view, 'step.view.json');
+  });
+  test("an agent's view may place a field only its step declares, and is refused on a step that declares it not", () => {
+    const held = { ...files, 'agent.view.json': viewOf(['field:note']), 'step.schema.json': NOTE };
+    const agent = new Map([['rev', parseAgent('rev', agentText('output'), reading(held))]]);
+    const adding = stepText(false).replace('agent: rev\n', 'agent: rev\noutput: step.schema.json\n');
+    assert.equal(parseWorkflow('a', adding, reading(held), agent).output?.view?.file, 'agent.view.json');
+    refusesView(() => parseWorkflow('a', stepText(false), reading(held), agent));
   });
   test("REFUSED: a step's view where its agent does not let it write an output", () =>
     assert.throws(

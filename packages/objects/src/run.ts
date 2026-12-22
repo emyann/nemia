@@ -261,25 +261,31 @@ export const StepRaise = Schema.Struct({
 }).annotate({ identifier: 'StepRaise' });
 export type StepRaise = typeof StepRaise.Type;
 
+/** A filed task's wait for the machine's memory: its need, the room left to it and the memory kept from it, each in bytes. */
+export const WaitForMemory = Schema.Struct({
+  for: Schema.Literal('memory').annotate({ description: "The machine's memory has no room for the task." }),
+  needBytes: describedNumber('What the task needs of the memory, in bytes: its request, else its limit.'),
+  roomBytes: describedNumber('The room the machine has left to it, in bytes, at least nothing.'),
+  keptBytes: Schema.NullOr(Schema.Number).annotate({
+    description: "The memory kept free for a person's turn and withheld from this task, in bytes; null where none is withheld.",
+  }),
+});
+
+/** A filed task's wait for a slot: its pool, at its ceiling. */
+export const WaitForSlot = Schema.Struct({
+  for: Schema.Literal('slot').annotate({ description: 'Its pool has as many sessions at work as its ceiling allows.' }),
+  pool: Schema.String.annotate({ description: 'The pool whose ceiling it waits under.' }),
+  ceiling: describedNumber('The sessions the pool may have at work at once (WF_MAX_CONCURRENT).'),
+});
+
 /**
  * Why a task filed to start has not, as the engine last judged it: the machine's memory has no room for it (its need, the room left to
  * it and the memory kept for a person's turn, each in bytes), its pool is at its ceiling (the pool and the ceiling), or the server is
- * paused. Served on a step (`RunStepStatus.queuedFor`) and on an upgrade (`Upgrade.queuedFor`).
+ * paused. Served on a step (`RunStepStatus.queuedFor`); an upgrade, which no pause holds, takes the first two (`Upgrade.queuedFor`).
  */
 export const QueuedFor = Schema.Union([
-  Schema.Struct({
-    for: Schema.Literal('memory').annotate({ description: "The machine's memory has no room for the task." }),
-    needBytes: describedNumber('What the task needs of the memory, in bytes: its request, else its limit.'),
-    roomBytes: describedNumber('The room the machine has left to it, in bytes, at least nothing.'),
-    keptBytes: Schema.NullOr(Schema.Number).annotate({
-      description: "The memory kept free for a person's turn and withheld from this task, in bytes; null where none is withheld.",
-    }),
-  }),
-  Schema.Struct({
-    for: Schema.Literal('slot').annotate({ description: 'Its pool has as many sessions at work as its ceiling allows.' }),
-    pool: Schema.String.annotate({ description: 'The pool whose ceiling it waits under.' }),
-    ceiling: describedNumber('The sessions the pool may have at work at once (WF_MAX_CONCURRENT).'),
-  }),
+  WaitForMemory,
+  WaitForSlot,
   Schema.Struct({
     for: Schema.Literal('paused').annotate({ description: 'The server is paused: nothing filed starts until it resumes.' }),
   }),

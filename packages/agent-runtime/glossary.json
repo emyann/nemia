@@ -28,7 +28,7 @@
     },
     {
       "term": "Admission wait",
-      "meaning": "why a pass left a queued task waiting, journalled as a `waits` entry when it changes and said on its view while it is queued: its pool at the ceiling (`slot`, with the pool and the ceiling), the machine's memory (`memory`, with its need, the room there was, less the memory held ahead of it, and the kept memory withheld from it), or the engine `unschedulable`, said of every queued task while it admits nothing, as a Pod's PodScheduled condition says Unschedulable. A status: no rule reads it (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/engine.ts`).",
+      "meaning": "why a pass left a queued task waiting, journalled as a `waits` entry when it changes and said on its view while it is queued: its pool at the ceiling (`slot`, with the pool and the ceiling), the machine's memory (`memory`, with its need, the room there was, less the memory held ahead of it, and the kept memory withheld from it), or the engine `unschedulable` for its pool, said of every queued task of the pool while it admits nothing into it, as a Pod's PodScheduled condition says Unschedulable. A status: no rule reads it (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/engine.ts`).",
       "type": "AdmissionWait"
     },
     {

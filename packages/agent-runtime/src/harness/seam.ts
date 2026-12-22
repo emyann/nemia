@@ -76,7 +76,8 @@ export type SpawnRequest = {
    * The file a session reads the access token of each remote MCP server of the task signed in to by a code from, by the server's name: each
    * alone in a folder of its own, which a wall grants whole, to read, and holding no refresh token. Paths, never tokens, set by an engine
    * at each spawn (`tokened`, `mcp-token.ts`), never on `config`, which is journalled. A harness that hands servers
-   * to its session lays each as a `headersHelper` that reads the current token from its file (`withTokenHelpers`). Absent: no server has one.
+   * to its session lays each as a `headersHelper` that reads the current token from its file (`withTokenHelpers`).
+   * Absent: no server has one.
    */
   mcpTokenFiles?: Readonly<Record<string, string>>;
   /**

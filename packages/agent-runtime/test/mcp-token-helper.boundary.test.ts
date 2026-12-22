@@ -224,7 +224,7 @@ describe('the helper, run by Claude Code as a child process', () => {
     const from = { tokenEndpoint: provider.url, clientId: 'cid' };
     holdToken(root, 'github', server, grant, from);
     const handed = handedFileOf(tokenFileOf(root, 'github', server));
-    const marked = { accessToken: ACCESS_1, expiresAt: Date.now() + HOUR, refreshingUntil: Date.now() + HOUR };
+    const marked = { accessToken: ACCESS_1, expiresAt: null, refreshingUntil: Number.MAX_SAFE_INTEGER };
     fs.writeFileSync(handed, JSON.stringify(marked));
     const helper = spawn(process.execPath, [HELPER, handed], { stdio: ['ignore', 'pipe', 'inherit'] });
     const printed = text(helper.stdout);

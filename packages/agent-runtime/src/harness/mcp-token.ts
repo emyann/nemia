@@ -9,8 +9,9 @@
  *
  * A session is handed the path of `token.json` (`mcp-handed.ts`), which this module derives from the record and which holds the access
  * token alone, and a `headersHelper`, `bin/ae-mcp-headers.ts`, which Claude Code runs at each connection and when a call is refused, and
- * which prints the token that file holds: so a session that outlives its token reads the new one. The path rides `SpawnRequest.mcpTokenFiles`
- * (`tokened`), never the task's `config`, which is journalled; the token rides no argv, run file or request file.
+ * which prints the token that file holds: so a session that outlives its token reads the new one. The path rides
+ * `SpawnRequest.mcpTokenFiles` (`tokened`), never the task's `config`, which is journalled; the token rides no argv, run file or
+ * request file.
  *
  * The host refreshes (`heldToken`), before a session starts and on the engine's tick while sessions run (`service/mcp-refresh.ts`), under a
  * lock beside the record, since a refresh token is used once. A refresh the provider refuses removes the record and `token.json`, and the
@@ -84,7 +85,7 @@ const removeHeld = (file: string) => {
 };
 
 /** Whether what a session reads says what the record `held` in `file` says, with no refresh marked. */
-const inStep = (file: string, held: HeldFile) => {
+const agrees = (file: string, held: HeldFile) => {
   const handed = readHanded(handedFileOf(file));
   return handed?.accessToken === held.accessToken && handed.expiresAt === held.expiresAt && handed.refreshingUntil === undefined;
 };
@@ -247,7 +248,7 @@ const refreshed = async (file: string, held: HeldFile, now: number, timeoutMs: n
   } satisfies HeldFile);
 };
 
-/** What a session reads brought in step with the record `file` as it is now, gone where there is none; the token to hand. */
+/** What a session reads made to agree with the record `file` as it is now, gone where there is none; the token to hand. */
 const settled = (file: string, now: number) => {
   const held = readHeld(file);
   if (held === undefined) return void fs.rmSync(handedFileOf(file), { force: true });
@@ -271,7 +272,7 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * What a process holding the lock `id` does with `held`: refreshes it where it is due and still the record's token, says `again` where the
- * record holds another, and brings what a session reads in step.
+ * record holds another, and makes what a session reads agree.
  */
 const settledHolding = async (
   file: string,
@@ -317,7 +318,7 @@ const heldOrGone = (file: string, now: number) => {
 
 /**
  * The access token held in the record `file`, or `undefined` where none is held or the held one is gone: the host's own ask, which brings
- * what a session reads (`token.json`) in step with it. One due within `REFRESH_MARGIN_MS` is refreshed first (`tokenDueOf`), by one
+ * what a session reads (`token.json`) to agree with it. One due within `REFRESH_MARGIN_MS` is refreshed first (`tokenDueOf`), by one
  * process at a time under the lock beside the record, because a provider that rotates its refresh token takes each once and ends the old
  * access token with it. A process that finds the lock taken waits, breaks a lock its holder left, or hands the token as read once its wait
  * is spent (`refreshLockOf`). A token whose refresh the provider refuses, or whose refresh token lapsed, is removed; one whose refresh
@@ -333,7 +334,7 @@ export const heldToken = async (file: string, now: number = Date.now(), bounds: 
   for (;;) {
     const held = heldOrGone(file, now);
     if (held === undefined) return undefined;
-    if (dueOf(held, now) === 'fresh' && inStep(file, held)) return held.accessToken;
+    if (dueOf(held, now) === 'fresh' && agrees(file, held)) return held.accessToken;
     const spent = Math.max(0, elapsedMs(began, instantNow()));
     if (spent >= bounds.totalMs) return asRead(held, now);
     const id = takeLock(lock);
@@ -348,14 +349,14 @@ export const heldToken = async (file: string, now: number = Date.now(), bounds: 
 
 /**
  * How long until the token held in the record `file` is due a refresh, in milliseconds, none or less once it is: none too where what a
- * session reads is out of step with the record, which `heldToken` mends; null where no token is held or it never lapses.
+ * session reads differs from the record, which `heldToken` mends; null where no token is held or it never lapses.
  * @param file The token's record (`tokenFileOf`).
  * @param now The time, in milliseconds since the epoch.
  */
 export const tokenLeftMs = (file: string, now: number) => {
   const held = readHeld(file);
   if (held === undefined) return fs.existsSync(handedFileOf(file)) ? 0 : null;
-  if (!inStep(file, held)) return 0;
+  if (!agrees(file, held)) return 0;
   return held.expiresAt === null ? null : Math.round(held.expiresAt) - REFRESH_MARGIN_MS - Math.round(now);
 };
 

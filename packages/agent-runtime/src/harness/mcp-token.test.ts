@@ -320,7 +320,7 @@ describe('heldToken: what a session reads follows the record', () => {
     const root = scratch('ae-mcp-token-');
     holdToken(root, 'github', GITHUB, grant('at-1'), FROM);
     const file = handedFileOf(tokenFileOf(root, 'github', GITHUB));
-    fs.writeFileSync(file, JSON.stringify({ ...handed(root), refreshingUntil: Date.now() + HOUR }));
+    fs.writeFileSync(file, JSON.stringify({ ...handed(root), refreshingUntil: Number.MAX_SAFE_INTEGER }));
     assert.equal(await tokenHanded(file, { waitMs: 20, pollMs: 5 }), 'at-1');
     const waiting = tokenHanded(file, { waitMs: 9000, pollMs: 5 });
     holdToken(root, 'github', GITHUB, grant('at-2'), FROM);

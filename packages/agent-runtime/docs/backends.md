@@ -80,6 +80,15 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`.
 
+## A git worktree's common folder is not granted
+
+A walled session whose folder is a git worktree finds the repository's shared git folder, which lies outside the worktree, under no grant:
+on Linux it is not bound into the wall, and on macOS it lies in the denied home or store. `git status` and `git commit` then fail there
+with "not a git repository". The runtime does not grant it, because naming git's folder is the place's work, not the runtime's
+(`packages/agent-orchestrator/test/git-calls.test.ts`), and the wall's `need` does not say it, since detecting it would read that folder
+too. The layer above must hand it as a writable mount: the git place declares its common folder and the filing mounts it, which is its own
+change, not yet made. Until it lands, a machine that can wall must not run steps that commit in a worktree.
+
 ## The network field, and the Pod
 
 A task may file `network: 'open' | 'none'` (absent is open). It is the runtime's, carried on the task as `resources` is, read by the

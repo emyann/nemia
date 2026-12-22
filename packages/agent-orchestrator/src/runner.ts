@@ -688,7 +688,7 @@ export { boardBase, linkClaimed, pairingClaimed, UPLOAD_LINK } from './pairing/c
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
 export { reviewOf } from './token/index.ts';
-export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/ticket.ts';
+export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/index.ts';
 export {
   addressKind,
   addressParsed,

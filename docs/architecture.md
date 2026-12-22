@@ -62,7 +62,7 @@ inbox, factories, stats, agent definitions.
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a
 `machine` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
-store; a file's upload link, a ticket too, mints none, and its claim answers who asked for it. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
+store; a file's upload link and a factory's export link, tickets too, mint none, and their claim answers who asked for them. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
 door) and read above it only through `HARNESS_DECLARATIONS` (`harnessNeedsOf`, `src/needs/harness.ts`): the orchestrator, the api, the
 client and the board name no harness. Where a harness's program is run from is the runtime's, by the Kubernetes test (a container's
 command): `EngineOptions.harnessBin`, the tools folder's `bin`, looked in first at every spawn. The runtime adds one read, Codex's
@@ -464,8 +464,9 @@ entry of the command table names the endpoints that serve it (`served`, an `Endp
 `commandBreaks`), and each link is a tool, its input the
 endpoint's Schema and its call that endpoint, made in-process with the caller's own `Authorization`. The table says what each seat has of
 the other: a verb with no tool says why (`port.off`), each flag and positional is the tool's key of its own name, the key its `port` names,
-or none for a reason, and a tool or key no word gives has its reason in the verb's `port.own`. `objects`' `portBreaks` refuses a gap either
-way, on the whole table (`packages/agent-orchestrator/test/port-words.test.ts`), but for the debt its baseline names, which only shrinks. The general tools (`get`, `apply`,
+or none for a reason, and a tool or key no word gives has its reason in the verb's `port.own`. A verb a general tool already serves has no
+tool of its own and names that one (`port.through`), which holds only while that tool reaches the verb's endpoint. `objects`' `portBreaks` refuses a gap either
+way, on the whole table (`packages/agent-orchestrator/test/port-words.test.ts`), with no exception. The general tools (`get`, `apply`,
 `delete`, `label`, `copy`, `propose`) link none: each finds, at the call, the endpoint of the kind it is given among the routes discovery
 reads off the `Api` (`objects`' `kindRouteOf`, proved by its contract), and calls it as that endpoint's own tool, so the floor and every
 bound judge it as they do the endpoint's. `apply` takes an object whole, as `get` answers it: it reads the one served first, then follows the
@@ -483,11 +484,13 @@ which need no token: the board's page asks for one where a read is refused for i
 HttpOnly cookie (`POST /api/session`, `TOKEN_COOKIE`), read after a bearer and let past the write guard's host but not its site. A
 form of files by that cookie (a file the board uploads for a start) passes the guard only with the header a script sets
 (`SCRIPTED_HEADER`, `X-Requested-With`), which no form sends and a page of another origin cannot set without a CORS preflight: the api
-answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it. One route takes a credential
-that is no token: a file's upload (`POST /api/namespaces/<namespace>/files`) sent an upload link's secret (`?link=`) with no bearer. The
+answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it. Two routes take a credential
+that is no token, a one-use link's secret (`?link=`) sent with no bearer: a file's upload (`POST /api/namespaces/<namespace>/files`) and
+a factory's export (`GET /api/factories/<name>/export`), each by a link of its own kind. The
 gate claims the link before anything else of the request is read, and the request is then whoever asked for the link, so the roles, the
-limit and the record apply as to any upload; the guard lets its form pass from any host and site, since no page of another site knows the
-secret. A client asks for one by the MCP port's `upload_link`, for a file no call can carry.
+limit and the record apply as to any such request; the guard lets an upload's form pass from any host and site, since no page of another site knows the
+secret. A client asks for one by the MCP port's `upload_link`, for a file no call can carry, and by `factory_export`, for an export no
+answer can. A factory moves between two ports so: neither store is asked to reach the other, and neither is given a credential of it.
 
 **What a harness can do is the runtime's**: each harness declares it once (`HarnessDeclaration`, agent-runtime's
 `src/harness/declaration.ts`), and every check above that used to name a harness reads the declaration — the orchestrator through

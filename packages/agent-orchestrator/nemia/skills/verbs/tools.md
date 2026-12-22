@@ -906,6 +906,130 @@ Its arguments:
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
 - words (--file, --clear at a shell): What the agent is told after its own instructions; the last write wins. null removes them.
 
+## skills_add
+
+```text
+  nemia skills add <source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]
+    a skill installed from its source into your library: its whole folder at
+    one commit, scripts and pictures too, with its license, pinned. The source
+    is owner/repo on GitHub, a GitHub folder URL, a page of skills.sh
+    (https://www.skills.sh/<owner>/<repo>/<skill>), a git URL, or the absolute
+    path of a git repository on this machine. With --dry-run it prints the
+    commit and license an install would pin and writes nothing; --commit
+    refuses the install where the ref names another commit now. Use it in a factory with
+    nemia skills use <name> --gets named --factory <factory>
+```
+
+Installs a skill from its source into the person's library: its whole folder at one commit, pinned, with its license beside it. Refused with a 409 where the library holds that name already, or where a commit is given that the ref no longer names. With dryRun it writes nothing and answers the SkillInstallPlan: the commit, license and digest an install would pin.
+
+Calls `POST /api/skills/install`.
+
+Its arguments:
+
+- source (<source> at a shell): Where the skill is: owner/repo on GitHub, a GitHub folder URL, a page of skills.sh, a git URL, or the absolute path of a git repository on the machine Nemia runs on.
+- skill (--skill at a shell): The skill to install where the source holds several.
+- ref (--ref at a shell): The branch or tag to install from; the source's default branch where left out.
+- dryRun (--dry-run at a shell): Whether to say what the install would pin, and write nothing: the answer is a SkillInstallPlan.
+- commit (--commit at a shell): The commit the person was shown: the install is refused with a 409 where the ref names another commit now.
+
+## skills_update
+
+```text
+  nemia skills update [<name>] [--discard-edits]
+    an installed skill updated to the commit its ref names now, listing the
+    files it changed. A skill you edited is kept, and the update refused,
+    unless you add --discard-edits. With no name, lists each installed skill
+    and what an update would change, and writes nothing
+```
+
+Updates an installed skill to the commit its ref names now, and answers the files it changed; with dryRun it writes nothing. Refused with a 409 naming the edited files where the person's library holds an edit, unless discardEdits is set.
+
+Calls `POST /api/skills/:name/update`.
+
+Its arguments:
+
+- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
+- discardEdits (--discard-edits at a shell): Whether an edit made in the library may be written over; an edited skill is refused otherwise.
+- dryRun: Whether to say what an update would do, and write nothing.
+
+## catalogs_add
+
+```text
+  nemia catalogs add <source> [--ref <ref>] [--name <name>] [--trust <trust>]
+    a catalog added: a repository read for its items, a Claude Code plugin
+    marketplace or a repository of skills. The source is owner/repo on GitHub,
+    a git URL, or the absolute path of a git repository on this machine.
+    It starts unreviewed unless you say --trust official, trusted or unreviewed
+```
+
+Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers 201 with the Catalog.
+
+Calls `POST /api/catalogs`.
+
+Its arguments:
+
+- source (<source> at a shell): owner/repo on GitHub, a git URL, or the absolute path of a git repository on the machine Nemia runs on.
+- ref (--ref at a shell): The branch or tag to follow, the default branch where none is given.
+- name (--name at a shell): The name to keep it under, else the marketplace's own name, else the repository's last segment.
+- trust (--trust at a shell): The trust label to give it, unreviewed where none is given.
+
+## catalogs_update
+
+```text
+  nemia catalogs update <name>
+    a catalog's repository read again at the tip of its ref: its items are
+    listed again and its trust label kept
+```
+
+Reads the catalog's repository again at the tip of its ref, by the person alone, keeping its trust label. Answers the Catalog.
+
+Calls `POST /api/catalogs/:name/update`.
+
+Its arguments:
+
+- name (<name> at a shell): The catalog's name, unique store-wide.
+
+## plugins_add
+
+```text
+  nemia plugins add <plugin>@<catalog>
+    a plugin of a marketplace catalog installed into your library: its skills and
+    the remote MCP servers the library takes, each pinned at one commit with its
+    origin. Its hooks, commands, agents, language servers and the rest are not
+    installed, and each is named with its reason. Add the catalog first with
+    nemia catalogs add <source>
+```
+
+Installs a plugin of a marketplace catalog into the library, by the person alone: its skills and the remote MCP servers the library takes, each pinned with its origin. Its hooks, commands, agents, language servers and every other part are left out, each named with its reason. Refused where a name is held, and nothing is written. Answers 201 with what was installed and what was left out.
+
+Calls `POST /api/catalogs/:name/install`.
+
+Its arguments:
+
+- name (<plugin> at a shell): The catalog's name, unique store-wide.
+- plugin (<plugin> at a shell): The plugin's name, as the catalog's marketplace lists it.
+
+## plugins_update
+
+```text
+  nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
+    an installed plugin updated to what its catalog holds now (move the catalog
+    with nemia catalogs update), part by part. A part you edited is kept, and the
+    update refused, unless you add --discard-edits. --dry-run says what each part
+    would do and writes nothing, as does an update with no id, for every plugin
+```
+
+Updates an installed plugin to the commit its catalog holds now, by the person alone, and answers each part's change; with dryRun it writes nothing. Refused with a 409 where a part was edited in the library, unless discardEdits is set, or a name the plugin now brings is held.
+
+Calls `POST /api/catalogs/:name/plugins/:plugin/update`.
+
+Its arguments:
+
+- name (<plugin> at a shell): The catalog's name, unique store-wide.
+- plugin (<plugin> at a shell): The plugin's name in the catalog.
+- dryRun (--dry-run at a shell): Whether to say what an update would do, and write nothing.
+- discardEdits (--discard-edits at a shell): Whether an edit made in the library may be written over; an edited part is refused otherwise.
+
 ## agents_run
 
 ```text
@@ -1430,6 +1554,41 @@ Its arguments:
 
 - name (<name> at a shell): The name of the token to retire.
 
+## auth_whoami
+
+```text
+  nemia auth whoami
+    the user you are, as the api knows you: your name and groups
+```
+
+Answers who the api takes the caller to be: its name and groups, as Kubernetes' SelfSubjectReview does. A GET where Kubernetes creates one, since it writes nothing. Answers SelfSubjectReview.
+
+Calls `GET /api/selfsubjectreview`.
+
+## audit
+
+```text
+  nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
+    the writes the api recorded, newest first: who made each, when, the
+    endpoint, what it was aimed at, how it was answered and its take-back
+    where one exists. --user keeps one user's writes, --since 12h (s, m,
+    h or d) or --since-time <ISO time> keeps the writes after a time.
+    Reads are not recorded, and nor are the writes of nemia --local
+```
+
+Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.
+
+Calls `GET /api/auditevents`.
+
+Its arguments:
+
+- limit (--limit at a shell): The most entries a page holds, a whole number from 1.
+- continue: The token the page before answered, to read the page after it; absent, the first page.
+- user (--user at a shell): Keeps one user's writes, by the username; absent, every caller's.
+- since (--since, --since-time at a shell): Keeps the writes made at or after this ISO 8601 time; absent, every write kept.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
 ## pairings_ls
 
 ```text
@@ -1914,6 +2073,49 @@ Its arguments:
 - namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
 - name (<server> at a shell): The object's name, unique in its namespace for its kind.
 
+## factory_export
+
+```text
+  nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
+    move a factory to the store another context names: its file, its tree's
+    edits and its unstarted cards; its volumes given there, left
+    untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+    two tools: factory_export on the server it leaves, whose link gives the file,
+    then upload_link and factory_import on the server it goes to
+```
+
+Makes a link that reads this factory's export with no token, as whoever asks for it here: used once, within ten minutes. The export is made first, so a factory no move takes is refused here and no link is made. Answers FactoryExportLink, once: its url, when it lapses, the command line that saves the export as a file, and what stays on this store. To move the factory, save the export, send that file to the namespace default of the other store (upload_link there), then import it there by the File's id. Nothing of this store is changed: remove the factory here once it runs there, and delete the saved file, which holds its whole folder.
+
+Calls `POST /api/factories/:name/export/link`.
+
+Its arguments:
+
+- name (<name> at a shell): The factory's name.
+- cards (--cards at a shell): Whether the factory's cards follow it to another store (follow, the default) or stay on the source (stay).
+- base: The http or https address you reach this api at, https://nemia.example.org, which the link is made under. Left out, the address this request came by; give it where a proxy in front hides its public name and the link answered is one you cannot reach.
+
+## factory_import
+
+```text
+  nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
+    move a factory to the store another context names: its file, its tree's
+    edits and its unstarted cards; its volumes given there, left
+    untrusted; the source kept until nemia delete factories/<name>. Over MCP it is
+    two tools: factory_export on the server it leaves, whose link gives the file,
+    then upload_link and factory_import on the server it goes to
+```
+
+Files a factory exported from another store under the name in the path, from the export sent to the namespace default first as a File, its repositories and volumes given as this machine's folders or git URLs. All of it is checked before anything is written; where it is refused or fails, nothing is left here, the other store is as it was, and the File can be named again. Answers FactoryImported, with the places a harness does not trust yet.
+
+Calls `POST /api/factories/:name/import`.
+
+Its arguments:
+
+- name (<name> at a shell): The factory's name.
+- file: The id, file_…, of the File that holds the export as the source answered it, sent first to this store's namespace default: the factory's own namespace is not there yet.
+- volumes (--volume at a shell): The value for each volume by its name, or by its path on the source where it has no name: a git URL to clone or a folder of this machine by its whole path, writable or read-only as the volume says.
+- from (--from at a shell): The store the factory came from, as the moved cards' line names it.
+
 ## workflows_keys
 
 ```text
@@ -1925,3 +2127,20 @@ Its arguments:
 The builder's form: every key a step takes, with its kind and what it means.
 
 Calls `GET /api/workflow-keys`.
+
+## inbox_files
+
+```text
+  nemia inbox files <name> [--get <file> [--out <path>]]
+    list the files a card carries; --get writes one of them out,
+    to --out or to a file of its own name where the command is typed
+```
+
+Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.
+
+Calls `GET /api/namespaces/:namespace/files/:id/content`.
+
+Its arguments:
+
+- namespace: The namespace, a factory (default for none), whose starts may name the file.
+- id (--get at a shell): The file's id, file_….

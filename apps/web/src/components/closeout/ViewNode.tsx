@@ -3,17 +3,18 @@
  * taken through the catalog's door (`components/catalog`). A node names its field and holds no value: its props are read from
  * the closeout's output (objects' `partPropsOf`), and where the output holds none for them the field's JSON is drawn. A part of
  * a shaped field is drawn from what the machinery made of the field, which the board reads where it is served: the questions of
- * the closeout, the gate's budgets, the gate's changes with each definition's diff; where there is none, the step's own list, or
- * the field's JSON. A part the board has no component for is a quiet line saying so.
+ * the closeout, the gate's budgets, the step's asks with their state, the gate's changes with each definition's diff; where there is
+ * none, the step's own list, or the field's JSON. A part the board has no component for is a quiet line saying so.
  */
 import type { ReactNode } from 'react';
 import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import { partPropsOf, type ViewPartProps } from 'objects';
-import type { View, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
+import type { View, ViewAsks, ViewBudgets, ViewChanges, ViewPart } from '@/lib/viewParts';
 import { Body, Label, Tag } from '@/components/ui/ds';
 import { partTitle } from '@/lib/closeoutDigest';
 import {
+  Asks,
   Budgets,
   ChangeList,
   Changes,
@@ -32,7 +33,8 @@ import {
 
 /**
  * What a view is drawn from beside its nodes: the step's name, whether its gate waits, the questions read of each field, the gate's
- * budgets and changes, the closeout's output, which every node reads its field from, and whether a part of questions is headed.
+ * budgets and changes, the step's asks, the closeout's output, which every node reads its field from, and whether a part of questions is
+ * headed.
  */
 export type Made = {
   step: string;
@@ -40,6 +42,7 @@ export type Made = {
   questions: (field: string) => readonly Frozen<Question>[] | null;
   budgets: ViewBudgets | null;
   changes: ViewChanges | null;
+  asks: ViewAsks | null;
   output: Readonly<Record<string, unknown>>;
   headed: boolean;
   /** Whether a node `field:<name>` is headed by its field's title, as in a view drawn whole. */
@@ -93,6 +96,8 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Changes: ChangesPart,
   Questions: QuestionsPart,
   Budgets: ({ value, made }) => (made.budgets === null ? <Json value={value} /> : <Budgets step={made.step} budgets={made.budgets} />),
+  Asks: ({ props, value, made }) =>
+    made.asks === null ? <Json value={value} /> : <Asks asks={made.asks.filter((ask) => ask.field === props.field)} />,
   Json: ({ props }) => <Json value={props.value} />,
 };
 

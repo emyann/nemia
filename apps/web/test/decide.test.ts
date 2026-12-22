@@ -1,10 +1,10 @@
 /**
- * What a run's decision says on the board (src/lib/decide.ts): the Factory card's line of what it changed and its bars, when the
+ * What a run's decision says on the board (src/lib/decide.ts): the bars of what it changed, when the
  * decision is asked for and read again, a diff's lines, and the step `accept` is pressed on.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines, touchedSummary } from '../src/lib/decide.ts';
+import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../src/lib/decide.ts';
 import { type Decidable, type Radius, type Touched } from '../src/lib/api/decision.ts';
 import { type RunStatus } from '../src/lib/api/judged.ts';
 import { coded, type Word } from './run.fixture.ts';
@@ -27,66 +27,7 @@ const radius: Radius = {
 const read: Touched = { branch: 'wf/r/implement', radius };
 const unread = (branch: string) => ({ branch, radius: { error: `git could not diff abc...${branch}` } });
 
-describe("touchedSummary, barOf, mostLines: the Factory card's line of what a run changed, and its bars", () => {
-  test("the Factory card's line: every group once, each change's lines once — a rename across packages is not counted twice", () => {
-    assert.equal(touchedSummary([read]), 'touched 3 packages · +12 −3');
-    assert.equal(
-      touchedSummary([
-        {
-          branch: 'wf/r/one',
-          radius: { ...radius, groups: [group('apps/web', 1, 4, 1)], changes: [{ path: 'apps/web/a.ts', added: 4, removed: 1 }] },
-        },
-      ]),
-      'touched 1 package · +4 −1',
-    );
-    assert.equal(
-      touchedSummary([read, read, unread('wf/r/gone')]),
-      'touched 3 packages · +12 −3 · 1 not known',
-      'two branches with the same changes count each package and each file once, and a branch that could not be read is said, not dropped',
-    );
-    assert.equal(touchedSummary([unread('wf/r/gone')]), 'touched not known — what its branch changed was not said');
-    assert.equal(touchedSummary([unread('a'), unread('b')]), 'touched not known — what its 2 branches changed was not said');
-    assert.equal(touchedSummary([]), 'touched nothing — no branch to read');
-  });
-  test("REFUSED: a fan-out's result branches each carry the parent's changes, and the card counts them once — not once per branch", () => {
-    const branch = (name: string, changes: Radius['changes'], groups: Radius['groups']) => ({
-      branch: `wf/r/${name}`,
-      radius: { changes, groups, agentFacing: [], checkAffecting: [], lessons: [] },
-    });
-    const api = branch(
-      'api',
-      [
-        { path: 'packages/a/src/x.ts', added: 100, removed: 0 },
-        { path: 'packages/a/src/y.ts', added: 5, removed: 0 },
-      ],
-      [group('packages/a', 2, 105, 0)],
-    );
-    const web = branch(
-      'web',
-      [
-        { path: 'packages/a/src/x.ts', added: 120, removed: 4 },
-        { path: 'apps/web/z.ts', added: 7, removed: 1 },
-      ],
-      [group('packages/a', 1, 120, 4), group('apps/web', 1, 7, 1)],
-    );
-    assert.equal(
-      touchedSummary([api, web]),
-      'touched 2 packages · +132 −5',
-      "api and web each started from plan's branch, which added x.ts's +100: x.ts once, as web changed it most (+120 −4), then y.ts +5 and z.ts +7 −1",
-    );
-    assert.notEqual(touchedSummary([api, web]), 'touched 2 packages · +232 −5', "plan's +100 counted once per result branch");
-    assert.equal(
-      touchedSummary([web, api]),
-      'touched 2 packages · +132 −5',
-      "the larger change is the file's, whichever branch is read first",
-    );
-    const bin = branch('bin', [{ path: 'packages/a/src/x.ts', added: null, removed: null }], [group('packages/a', 1, 0, 0, 1)]);
-    assert.equal(
-      touchedSummary([bin, api]),
-      'touched 1 package · +105 −0',
-      'a binary file on both adds no lines, and does not stand in for a counted change of the same path',
-    );
-  });
+describe('barOf, mostLines: the bars of what a run changed', () => {
   test("a bar is its group's share of the most lines a group on the branch changed: the largest fills the track, a binary-only group has none", () => {
     const groups = [group('packages/a', 1, 60, 20), group('packages/b', 1, 30, 10), group('(root)', 1, 0, 0, 1)];
     const most = mostLines(groups);

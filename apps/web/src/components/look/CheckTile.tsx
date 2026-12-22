@@ -16,17 +16,18 @@
  */
 import { Body, Checkbox, CheckboxGroup, Title } from '@/components/ui/ds';
 import type { ComponentProps, ReactNode } from 'react';
+import { TILE_LAYOUT, type TileLayout } from './RadioTile';
 
 type CheckTileGroupProps = ComponentProps<typeof CheckboxGroup> & {
-  /** Tiles side by side, wrapping (the default), or one under another. */
-  layout?: 'row' | 'column';
+  /** Tiles side by side, wrapping (the default); one under another; or in columns of 18rem at least, as many as fit. */
+  layout?: TileLayout;
 };
 
 /** The group of tiles, the kit's checkbox group: its value the list of the tiles chosen, laid out by `layout`. */
 export function CheckTileGroup({ layout = 'row', className = '', children, ...props }: CheckTileGroupProps) {
   return (
     <CheckboxGroup {...props} className={className}>
-      <div className={layout === 'row' ? 'flex flex-wrap gap-3' : 'flex flex-col gap-3'}>{children}</div>
+      <div className={TILE_LAYOUT[layout]}>{children}</div>
     </CheckboxGroup>
   );
 }

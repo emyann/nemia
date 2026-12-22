@@ -36,10 +36,10 @@ export default {
       const panel = await openChat(page);
       const gate = panel.locator(`[data-chat-brought="gate"][data-run="${id}"][data-step="${gated}"]`);
       await expectVisible(
-        gate.locator(`section[aria-label="What ${gated} asks of you"]`),
-        "the gated step's gate, as the inspector draws it",
+        gate.locator(`section[aria-label="The gate of ${gated}"]`),
+        "the gated step's gate, the one the run's page draws",
       );
-      const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
+      const asked = gate.locator('[data-gate-questions]');
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question the step asks');
       const bubble = panel.locator('[data-chat-bubble="agent"]');
       for (const title of [cut.title, where.title])
@@ -51,7 +51,7 @@ export default {
         'the step over its budget, the Decide row that raises it',
       );
 
-      const approve = gate.getByRole('button', { name: 'Approve', exact: true });
+      const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
       if (await approve.isEnabled()) throw new Refused('Approve waits for every answer, as on the run page');
       await gate.scrollIntoViewIfNeeded();
       await settled(page);
@@ -69,7 +69,6 @@ export default {
       }
       await page.setViewportSize(size);
 
-      await asked.getByRole('button', { name: 'Use recommended' }).click();
       await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
       const [approved] = await Promise.all([
         page.waitForResponse(

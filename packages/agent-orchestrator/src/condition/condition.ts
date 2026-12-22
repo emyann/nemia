@@ -10,6 +10,7 @@ import type { ConditionStanding } from '../../contracts/condition-standing.contr
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
 import type { CheckUnblock, ConditionReason } from 'objects';
+import type { Actor } from 'objects';
 import type { ConditionWritten, Run, StepRecord } from '../record/record.ts';
 
 /**
@@ -63,6 +64,10 @@ export const REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/;
  */
 export const conditionAsk = (step: string, n: number, name: string) => `condition-${step}~${n}~${name}`;
 
+/** Whether what a condition's record keeps under `actor` says who wrote it: a user or an agent, as the api names its caller. */
+const isActor = (value: unknown): value is Actor =>
+  typeof value === 'object' && value !== null && 'kind' in value && (value.kind === 'user' || value.kind === 'agent');
+
 /**
  * The conditions written for a run's steps, from the names in its asks and a reader of each: a file that does not read as a condition
  * written conditions nothing. Never consumed: read on every pass, as an approval is.
@@ -74,7 +79,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
     if (!name.startsWith('condition-')) return [];
     const held = read(name);
     const said = 'read' in held && typeof held.read === 'object' && held.read !== null ? (held.read as Record<string, unknown>) : {};
-    const { step, name: condition, status, message, at, transitionedAt, by, unblock, reason } = said;
+    const { step, name: condition, status, message, at, transitionedAt, by, actor, unblock, reason } = said;
     const [wrote, tried] = [said.try, typeof said.try === 'number' && Number.isInteger(said.try) && said.try >= 1];
     if (typeof step !== 'string' || typeof condition !== 'string' || typeof wrote !== 'number' || !tried) return [];
     if (!STATUSES.some((s) => s === status) || typeof message !== 'string' || typeof at !== 'string') return [];
@@ -88,6 +93,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
         at,
         transitionedAt: typeof transitionedAt === 'string' ? transitionedAt : at,
         by: typeof by === 'string' ? by : null,
+        ...(isActor(actor) ? { actor } : {}),
         ...(UNBLOCKS.some((u) => u === unblock) ? { unblock: unblock as CheckUnblock } : {}),
         ...(typeof reason === 'string' && REASON_FORM.test(reason) ? { reason: reason as ConditionReason } : {}),
       } satisfies WrittenFor,

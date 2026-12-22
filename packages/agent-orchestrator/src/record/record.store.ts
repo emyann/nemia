@@ -68,6 +68,7 @@ const StepRecordSchema = Kept({
   tries: Schema.optional(Schema.mutable(Schema.Array(EarlierTrySchema))),
   handedOff: Schema.optional(Schema.String),
   filesRead: Schema.optional(Kept({ taskId: Schema.String, lacked: Schema.Record(Schema.String, Schema.String) })),
+  asksRead: Schema.optional(Kept({ taskId: Schema.String, refused: Schema.Record(Schema.String, Schema.String) })),
   pinned: Pins,
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Strings),
@@ -321,11 +322,14 @@ export function prunedIn(text: string) {
  */
 export function holdIn(text: string) {
   const json = jsonOr(text);
-  const [at, until] = [fieldOf(json, 'at'), fieldOf(json, 'until')];
+  const [at, until, cards, gate] = [fieldOf(json, 'at'), fieldOf(json, 'until'), fieldOf(json, 'cards'), fieldOf(json, 'gate')];
+  const [step, n] = [fieldOf(gate, 'step'), fieldOf(gate, 'try')];
   const [why, by] = [wordsOf(fieldOf(json, 'why'), WHY_CAP), wordsOf(fieldOf(json, 'by'), BY_CAP)];
   return {
     at: isText(at) ? at : '',
     until: isList(until) ? until.filter(isText) : [],
+    ...(isList(cards) && cards.length ? { cards: cards.filter(isText) } : {}),
+    ...(isText(step) && typeof n === 'number' ? { gate: { step, try: n } } : {}),
     ...(why ? { why } : {}),
     ...(by ? { by } : {}),
     ...actorIn(fieldOf(json, 'actor')),

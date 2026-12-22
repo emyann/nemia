@@ -23,6 +23,7 @@ const RESTING: RestFacts = {
   waiting: [],
   inFlight: false,
   held: false,
+  openWait: false,
 };
 
 const PRUNED = { at: '2026-09-25T10:00:00.000Z', worktrees: [] };

@@ -11,7 +11,7 @@ import type { Closeout } from '../closeout/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { modeWord, spentAsks, type CheckKillOf, type Retry, type RetryAsk } from '../retry/index.ts';
 import { standing, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
-import { gated, holdWord } from '../wait/wait.ts';
+import { gated, heldOn, holdWord } from '../wait/wait.ts';
 import { assess, type Assessment } from '../tick/assess.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { inside } from '../workspace/workspace.ts';
@@ -246,7 +246,7 @@ function factsOf(f: Forgetting, others: readonly Run[]) {
       .filter((o) => o.id !== id && !o.cancelledAt && holdOf(o)?.until.includes(id))
       .map((o) => o.id)
       .sort(),
-    lifts: hold ? `, once the hold lifts — it is ${holdWord(hold.until.map((u) => ({ run: u })))}` : '',
+    lifts: hold ? `, once the hold lifts — it is ${holdWord(heldOn(hold))}` : '',
   };
 }
 

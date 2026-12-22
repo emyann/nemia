@@ -17,8 +17,11 @@ const AT_ITS_GATE: Run = {
   ...TARGET_RUNS['1sw7'],
   status: {
     ...TARGET_RUNS['1sw7'].status,
+    waitingOnYou: [TARGET_RUNS['1sw7'].status.steps[0].name],
     steps: TARGET_RUNS['1sw7'].status.steps.map((step, i) =>
-      i === 0 ? { ...step, phase: 'waiting', reason: 'AwaitingApproval', message: 'awaiting approval' } : step,
+      i === 0
+        ? { ...step, phase: 'waiting', reason: 'AwaitingApproval', message: 'awaiting approval', approve: `approve ${step.name}` }
+        : step,
     ),
   },
 };
@@ -93,8 +96,8 @@ const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTr
 };
 
 /**
- * A waiting card's Approve or Answer and the modal it opens: the step's part at M, read from the run's answers, seeded. The gate's own
- * Approve and Send back are the e2e page's, which answers them against the api.
+ * A waiting card's Approve or Answer and the modal it opens, read from the run's answers, seeded: the gate, or the step's part at M where
+ * it waits on an answer. The modal grows out of its press; the gate's own states are `Run/Gate`.
  */
 const meta: Meta<{ step: string }> = {
   title: 'Run/ApproveModal',
@@ -114,22 +117,25 @@ export const Button: StoryObj<{ step: string }> = {
 };
 
 /**
- * A press opens the modal over the page, named for the step: one cut frame, the step's, in its hue, the title and the Close button
- * inside it above the step's part, and no surface of the kit's dialog drawn around it.
+ * A press opens the gate over the page, named for the step: one cut frame, its head and its Close inside it, no surface of the kit's
+ * dialog drawn around it, and its panel grown from the middle of the press.
  */
 export const Open: StoryObj<{ step: string }> = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Approve ${args.step}` }));
     const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name: `Approve ${args.step}` }));
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Close' })).toBeVisible());
-    await waitFor(() => expect(dialog.querySelector('[data-step-part="M"]')).not.toBeNull());
+    await waitFor(() => expect(dialog.querySelector('[data-gate-place="sheet"]')).not.toBeNull());
     const frames = dialog.querySelectorAll('[data-cut-frame]');
     await expect(frames).toHaveLength(1);
     const frame = frames[0];
     await expect(frame.getAttribute('data-cut-frame')).toBe('yours');
-    await expect(frame.contains(within(dialog).getByRole('heading', { name: `Approve ${args.step}` }))).toBe(true);
+    await expect(frame.querySelector('[data-gate-eyebrow]')).toHaveTextContent(`Approve ${args.step}`);
     await expect(frame.contains(within(dialog).getByRole('button', { name: 'Close' }))).toBe(true);
-    await expect(frame.contains(dialog.querySelector('[data-step-part="M"]'))).toBe(true);
+    const press = canvasElement.querySelector('[data-approve]')!.getBoundingClientRect();
+    const overlay = getComputedStyle(document.body.querySelector('[data-slot="modal-overlay"]') as Element);
+    await expect(parseFloat(overlay.getPropertyValue('--press-x'))).toBeCloseTo(press.left + press.width / 2 - innerWidth / 2, 0);
+    await expect(parseFloat(overlay.getPropertyValue('--press-y'))).toBeCloseTo(press.top + press.height / 2 - innerHeight / 2, 0);
     const surface = getComputedStyle(dialog.querySelector('[data-slot="dialog-content"]') as Element);
     const seen = (colour: string) => !colour.endsWith(', 0)');
     await expect(seen(surface.backgroundColor)).toBe(false);

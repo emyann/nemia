@@ -3,9 +3,8 @@
  * each is drawn apart, as the run froze it when it started — the agent's instructions with its own skills, the person's custom
  * instructions, the rules of the factory it was started in where it froze some, the step's policy with the skills its line adds and the
  * fence lines it tightens, and the task; a run that froze none shows its brief whole. Each is drawn as the markdown it is written in
- * (`Words`). At a gate, the step's policy is drawn open on its own (`StepPolicy`), the layer a person judges the step by. The task is
- * drawn in its parts where the api split it (`TaskParts`): each run it was handed a block of its own, headed by how it was handed and
- * linked to that run.
+ * (`Words`). The task is drawn in its parts where the api split it (`TaskParts`): each run it was handed a block of its own, headed by
+ * how it was handed and linked to that run.
  *
  */
 import type { ReactNode } from 'react';
@@ -142,27 +141,6 @@ export function StepBody({ body, layers }: { body: string | null; layers: Frozen
     <Body size="medium" component="div" className="contents">
       <Markdown>{body}</Markdown>
     </Body>
-  );
-}
-
-/**
- * The step's policy, drawn open at its gate: its own words, the skills it adds and the fence lines it tightens, then what it was told
- * before (`toldBefore`) — its agent's instructions, then the person's custom instructions and the factory's rules where there are any —
- * over which it wins where they conflict, and where every layer is. Nothing for a step with no agent, whose own words are all it was told
- * and are its policy layer in the fold, nor for a run that froze no layers (`layers` null).
- */
-export function StepPolicy({ layers }: { layers: Frozen<StepLayers> | null }) {
-  const agent = layers?.agent ?? null;
-  if (layers === null || agent === null) return null;
-  return (
-    <div data-gate-policy className="flex flex-col gap-2 border border-outline-variant p-3">
-      <Layer name="policy" title={STEP_POLICY}>
-        <Words text={layers.policy || null} none={`None: only ${agent}'s instructions.`} />
-        <Skills word="Adds the skills:" skills={layers.addedSkills} />
-        <Fence agent={agent} fence={layers.fence} />
-      </Layer>
-      <Body size="small">Told after {toldBefore(agent, layers)}; wins where they conflict.</Body>
-    </div>
   );
 }
 

@@ -832,6 +832,15 @@ export const library = {
     everyPage((asked) =>
       call((c) => c.skills.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(SkillList)),
     ).then((l) => [...l.items]),
+  /** The library's skill `name` of `origin`, with the factories that use it. */
+  skill: (name: string, origin: 'user' | 'builtin') =>
+    call((c) => c.skills.getLibrary({ params: { name }, query: { origin } }), read(Skill)),
+  /** The skill `name` of your library removed, its folder with it, against the `resourceVersion` it was read at. */
+  removeSkill: (name: string, resourceVersion: string) =>
+    call(
+      (c) => c.skills.deleteLibrary({ params: { name }, query: { resourceVersion } }).pipe(Effect.flatMap(whole(Skill))),
+      write(Skill, 'The folder may be removed: read the skills again before removing it again.'),
+    ),
   agents: (origin?: 'builtin') =>
     everyPage((asked) =>
       call((c) => c.agents.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(AgentList)),
@@ -1190,6 +1199,12 @@ export const agents = {
     call(
       (c) => c.agents.tryLibrary({ params: { name }, payload: { brief } }),
       write(AgentTried, 'The try may have started: look on the Runs page before trying the agent again.', undefined, refuse),
+    ),
+  /** The factory `namespace`'s own agent `name` saved as a proposal approved in one call. */
+  save: (namespace: string, name: string, body: AgentWrite, refuse?: Refuse) =>
+    call(
+      (c) => c.agents.replace({ params: { namespace, name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Agent))),
+      write(Agent, AGENT_WRITTEN, undefined, refuse),
     ),
   card: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.card({ params: { namespace, name }, query: originOf(at) }), read(AgentCard, repoOf(at))),

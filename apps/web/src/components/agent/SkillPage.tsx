@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Button, Switch } from '@/components/ui/ds';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
+import { LibraryUse } from './LibraryUse';
 import { SkillForm } from './SkillForm';
 import { TrustTag } from '@/components/library/TrustTag';
 import { saveSkill, SkillRefusal, skillQuery, switchPreload, type SkillDetail, type SkillDraft, type SkillSaved } from '@/lib/api/skills';
@@ -27,13 +28,28 @@ const SKILL_FILE = 'border-b border-outline-variant pb-2 font-mono text-body-sma
  * write refused as stale reads the skill again: a form with unsaved words keeps them and says the file moved; one without shows the file as
  * it now reads, and says beside the refusal that it has been read again since.
  *
+ * Outside a factory, a skill of the library says which factories use it, and yours is removed once none does (`LibraryUse`).
+ *
  * In a factory's page, given a `range`, the skill's stats for the range come under the header.
  * @param props.from Where the skill is read from.
  * @param props.name The skill's name.
  * @param props.place The factory and the repository it is read in.
  * @param props.range The days its stats cover, from the address.
+ * @param props.onRemoved Called once the skill is removed from the library, to leave its page.
  */
-export function SkillPage({ from, name, place, range }: { from: string; name: string; place: PagePlace; range?: StatsRange }) {
+export function SkillPage({
+  from,
+  name,
+  place,
+  range,
+  onRemoved = () => {},
+}: {
+  from: string;
+  name: string;
+  place: PagePlace;
+  range?: StatsRange;
+  onRemoved?: () => Promise<void> | void;
+}) {
   const { data: detail } = useSuspenseQuery(skillQuery(from, name, place));
   const queryClient = useQueryClient();
   const mine = detail.skill.from === 'user';
@@ -79,6 +95,9 @@ export function SkillPage({ from, name, place, range }: { from: string; name: st
           </p>
         )}
         <GivenBy detail={detail} place={place} />
+        {place.factory === undefined && (skill.from === 'user' || skill.from === 'builtin') && (
+          <LibraryUse origin={skill.from} name={skill.name} onRemoved={onRemoved} />
+        )}
         <Elsewhere detail={detail} />
       </header>
 

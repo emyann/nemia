@@ -1,6 +1,8 @@
 import type { LineOf, WithLine } from '../../contracts/skill-line.contract.ts';
 import type { OfferOf } from '../../contracts/skill-offer.contract.ts';
-import type { CatalogSkillOfferOf, SkillAddOfferOf, SkillRemoveOf } from '../../contracts/skill-add.contract.ts';
+import type { SkillAddOfferOf, SkillRemoveOf } from '../../contracts/skill-add.contract.ts';
+import type { CatalogSkillOfferOf, LibrarySkillRemoveOf } from '../../contracts/library-skill.contract.ts';
+import type { SkillGiveOf } from '../../contracts/skill-give.contract.ts';
 import type { GivenSkill, SkillCost, SkillSource } from './api/library.ts';
 import type { SkillDetail, SkillPlace, SkillUser } from './api/skills.ts';
 
@@ -76,21 +78,81 @@ export const skillAddOfferOf: SkillAddOfferOf = (skill, listed) => {
 };
 
 /**
- * What the Add box does with one item of a catalog: a plugin is installed on its catalog's page; a package goes to a factory; a skill the
- * list holds is listed; one your library has from there is offered under Your library; one whose name your library holds from elsewhere is
- * held; any other is offered.
+ * What the Library's Add does with one item of a catalog: a plugin is installed on its catalog's page; a package goes to a factory; a
+ * skill your library has from there is installed; one whose name your library holds from elsewhere is held; any other is offered.
  * @param item The catalog's item: its name, its kind, and whether your library has it from there.
- * @param listed The names of the rows the factory's list holds.
  * @param library The names of the skills your library holds.
  */
-export const catalogSkillOfferOf: CatalogSkillOfferOf = (item, listed, library) => {
+export const catalogSkillOfferOf: CatalogSkillOfferOf = (item, library) => {
   if (item.kind === 'plugin') return { kind: 'plugin' };
   if (item.kind !== 'skill') return { kind: 'package' };
-  if (listed.includes(item.name)) return { kind: 'listed' };
   if (item.installed) return { kind: 'installed' };
   if (library.includes(item.name)) return { kind: 'held' };
   return { kind: 'add' };
 };
+
+/**
+ * Whether a skill's page offers to remove it from the library, or why it is kept: Nemia's own is never removed, and yours stays while a
+ * factory uses it.
+ * @param skill The skill: whose it is, and the factories that use it.
+ */
+export const librarySkillRemoveOf: LibrarySkillRemoveOf = (skill) => {
+  if (skill.origin === 'builtin') return { kind: 'kept', why: 'builtin' };
+  return skill.factories.length === 0 ? { kind: 'remove' } : { kind: 'kept', why: 'used' };
+};
+
+/**
+ * What the Give sheet offers for one agent or step: a factory's own is given the skill or has it taken back, your library's is changed on
+ * its page, and a repository's or Nemia's own has nothing to press.
+ * @param holder The agent or step: where it is read from, and whether its own `skills:` line names the skill.
+ */
+export const skillGiveOf: SkillGiveOf = (holder) => {
+  if (holder.origin === 'user') return 'page';
+  if (holder.origin !== 'factory') return 'none';
+  return holder.named ? 'take-back' : 'give';
+};
+
+/** A step's file opened by its frontmatter: its opening line, what it says, and the rest from its closing line on. */
+const FRONTMATTER = /^(---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$)[\s\S]*)$/m;
+
+/** A `skills:` line of a frontmatter: its key, its value, its comment and its line end. */
+const SKILLS_LINE = /^(skills:[ \t]*)(.*?)([ \t]+#.*|[ \t]*)(\r?\n)/m;
+
+/** The names a `skills:` value lists, between its brackets where it has them, each without its quotes. */
+const namesOn = (value: string) =>
+  value
+    .replace(/^\[(.*)\]$/, '$1')
+    .split(',')
+    .map((name) => name.trim().replace(/^(['"])(.*)\1$/, '$2'))
+    .filter(Boolean);
+
+/**
+ * A step's file with `skill` named by its `skills:` line, or no longer: the line changed, written last in the frontmatter where there is
+ * none, or taken out with its last name, and every other byte as it was. The text unchanged where the line says so already. Throws where
+ * the file has no frontmatter, or the value runs over several lines, saying to edit the file.
+ * @param text The step's file as read.
+ * @param skill The skill's name.
+ * @param given Whether the line is to name it.
+ */
+export function withSkillsLine(text: string, skill: string, given: boolean) {
+  const parts = text.startsWith('---') ? FRONTMATTER.exec(text) : null;
+  if (parts === null) throw new Error('The file has no frontmatter: edit the file.');
+  const [, open = '', front = '', rest = ''] = parts;
+  const line = SKILLS_LINE.exec(front);
+  if (line === null) return given ? `${open}${front}skills: ${skill}${open.endsWith('\r\n') ? '\r\n' : '\n'}${rest}` : text;
+  const [whole, key = '', value = '', comment = '', end = ''] = line;
+  const before = front.slice(0, line.index);
+  const after = front.slice(line.index + whole.length);
+  if (/^(?:[ \t]+\S|-[ \t])/.test(after) || (value.startsWith('[') && !value.endsWith(']')))
+    throw new Error('Its skills: value runs over several lines: edit the file.');
+  const names = namesOn(value);
+  if (names.includes(skill) === given) return text;
+  const next = given ? [...names, skill] : names.filter((name) => name !== skill);
+  if (next.length === 0) return `${open}${before}${after}${rest}`;
+  const listed = next.join(', ');
+  const said = `${key.trimEnd()} ${value.startsWith('[') ? `[${listed}]` : listed}`;
+  return `${open}${before}${said}${comment}${end}${after}${rest}`;
+}
 
 /**
  * Whether a row of the factory's list has Remove, or why it is kept: a skill of the factory's folders is never removed, a named one

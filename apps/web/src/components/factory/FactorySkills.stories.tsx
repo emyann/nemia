@@ -82,7 +82,7 @@ const SKILLS = [
 const meta: Meta<typeof SkillsTable> = {
   title: 'Factory/FactorySkills',
   component: SkillsTable,
-  args: { skills: SKILLS, factory: 'acme', repositories: ['api', 'web'], onChange: fn(), onRemove: fn() },
+  args: { skills: SKILLS, factory: 'acme', repositories: ['api', 'web'], onChange: fn(), onRemove: fn(), onGive: fn() },
 };
 export default meta;
 
@@ -108,6 +108,15 @@ export const Removed: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove grilling' }));
     await expect(args.onRemove).toHaveBeenCalledWith('grilling');
+  },
+};
+
+/** Give to… tells its caller the skill's name; a missing skill has none. */
+export const Given: Story = {
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give tidy to…' }));
+    await expect(args.onGive).toHaveBeenCalledWith('tidy');
+    await expect(canvasElement.querySelector('[data-skill-give="lost-skill"]')).toBeNull();
   },
 };
 

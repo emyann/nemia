@@ -128,3 +128,34 @@ export const AddRefused: Story = {
     await expect(canvasElement.querySelectorAll('[data-catalog]')).toHaveLength(1);
   },
 };
+
+/** A skills.sh link to one skill: a catalog refuses it, and one press takes the link to the Library's Add. */
+export const OneSkillRefused: Story = {
+  tags: ['network'],
+  decorators: seededWith([]),
+  parameters: {
+    msw: [
+      http.get('/api/catalogs', () =>
+        HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: { resourceVersion: '41' }, items: [] }),
+      ),
+      http.post('/api/catalogs', () =>
+        HttpResponse.json(
+          refusal(422, 'That page is one skill, and a catalog is a whole repository.', {
+            causes: [{ reason: 'FieldValueNotSupported', field: 'source' }],
+          }),
+          { status: 422 },
+        ),
+      ),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const form = within(canvasElement);
+    const link = 'https://www.skills.sh/acme/team-skills/tidy';
+    await userEvent.type(form.getByRole('textbox', { name: 'Source' }), link);
+    await userEvent.click(form.getByRole('button', { name: 'Add' }));
+    const way = await form.findByRole('link', { name: 'Add this skill to the Library' });
+    const to = new URL(way.getAttribute('href') ?? '', document.baseURI);
+    await expect(to.pathname).toBe('/library');
+    await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', link });
+  },
+};

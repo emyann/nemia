@@ -178,7 +178,38 @@ export const librarySkillChoicesQuery = () =>
       })) satisfies LibrarySkillChoice[],
   });
 
-/** What the Add box asks of a source: the text typed, the skill's name where it holds several, and the commit shown. */
+/** A skill of the store's library as its page says who uses it: whose it is, its folder, its version, and the factories that use it. */
+export type LibrarySkill = { origin: 'user' | 'builtin'; dir: string; version: string; factories: string[] };
+
+/**
+ * One skill of the store's library with the factories that use it, read from disk now. Keyed under `['skills']`, so a write of a skill or
+ * of a factory's list reads it again.
+ * @param origin Whose it is: yours, or Nemia's own.
+ * @param name The skill's name, its folder's.
+ */
+export const librarySkillQuery = (origin: 'user' | 'builtin', name: string) =>
+  queryOptions({
+    queryKey: ['skills', 'library', origin, name],
+    queryFn: async () => {
+      const skill = await library.skill(name, origin);
+      return {
+        origin,
+        dir: skill.status.dir,
+        version: skill.metadata.resourceVersion,
+        factories: [...(skill.status.factories ?? [])],
+      } satisfies LibrarySkill;
+    },
+  });
+
+/**
+ * Removes a skill of your library, its folder with it. Rejects with a `WriteRefusal` in the package's words: one changed since it was
+ * read, or one a factory uses.
+ * @param name The skill's name, its folder's.
+ * @param version The version it was read at (`LibrarySkill.version`).
+ */
+export const removeLibrarySkill = (name: string, version: string) => library.removeSkill(name, version);
+
+/** What the Library's Add asks of a source: the text typed, the skill's name where it holds several, and the commit shown. */
 export type InstallSource = { source: string; skill?: string; commit?: string };
 
 /** The install a source typed in the box asks for: trimmed, with the skill's name only where one is given. */

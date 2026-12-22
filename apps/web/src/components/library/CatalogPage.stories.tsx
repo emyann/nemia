@@ -95,6 +95,10 @@ export const Packages: Story = {
     await expect(canvasElement.querySelector('[data-item="sdlc"]')?.querySelector('button')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
     await expect(canvasElement.querySelector('[data-item="writer"]')).toHaveTextContent('1');
+    const heads = within(canvasElement).getAllByRole('columnheader');
+    await expect(heads.map((head) => head.textContent)).toEqual(['Name', 'Kind', 'Description', 'Installed', 'Used by', 'Add']);
+    for (const head of heads) await expect(head).toHaveClass('uppercase');
+    await expect(within(canvasElement).getByRole('link', { name: 'Catalogs' })).toHaveAttribute('href', '/catalogs');
   },
 };
 

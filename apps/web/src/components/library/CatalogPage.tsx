@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
-import { CutSelect } from '@/components/look';
+import { CutSelect, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Instant } from '@/components/time/Instant';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
@@ -54,7 +54,7 @@ function ItemsTable({
           <Column id="used" className={`${HEAD} w-24`}>
             Used by
           </Column>
-          <Column id="add" className="w-24">
+          <Column id="add" className={`${HEAD} w-24`}>
             Add
           </Column>
         </TableHeader>
@@ -86,8 +86,9 @@ function ItemsTable({
 }
 
 /**
- * One catalog: where it is read from, the commit it was read at and when, its trust label, which the person sets here, and its items,
- * each with what it says it is for and whether it is installed. A write the api refuses is said in its words.
+ * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust
+ * label, which the person sets here, and its items, each with what it says it is for and whether it is installed. A write the api
+ * refuses is said in its words.
  * @param props.name The catalog's name.
  */
 export function CatalogPage({ name }: { name: string }) {
@@ -102,6 +103,9 @@ export function CatalogPage({ name }: { name: string }) {
   return (
     <article className="flex flex-col gap-6" data-catalog-page={name}>
       <header className="flex flex-col gap-1">
+        <Body size="small" component="div" data-catalog-back>
+          <TextLink to="/catalogs">Catalogs</TextLink>
+        </Body>
         <div className="flex flex-wrap items-center gap-2">
           <Title size="large" component="h1">
             <Body size="large" component="span" className="font-mono">

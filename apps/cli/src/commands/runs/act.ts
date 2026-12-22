@@ -87,7 +87,10 @@ export async function resend(args: Args) {
   return 0;
 }
 
-/** Runs named in a sentence: `a`, `a and b`, `a, b and c`. */
+/**
+ * Runs named in a sentence: `a`, `a and b`, `a, b and c`.
+ * @param ids The names, in the order said.
+ */
 export const runList = (ids: readonly string[]) => (ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}` : (ids[0] ?? ''));
 
 /**

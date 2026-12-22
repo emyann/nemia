@@ -9,10 +9,7 @@ import type { ViewAsks } from '@/lib/viewParts';
 /** An ask's state in a word: a wait is met, a thing to do is done. */
 const stateWord = ({ kind, state }: ViewAsks[number]) => (state === 'open' ? 'open' : kind === 'do' ? 'done' : 'met');
 
-/**
- * The list of a step's asks.
- * @param asks The step's asks, as the api serves them.
- */
+/** The list of a step's asks, as the api serves them. */
 export function Asks({ asks }: { asks: ViewAsks }) {
   return (
     <ul data-asks className="@container min-w-0 divide-y divide-outline-variant">

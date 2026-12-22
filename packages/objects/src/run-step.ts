@@ -7,6 +7,7 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
+  RUN_STATUSES,
   ACCESS_CHANGES,
   CHANGE_ACTIONS,
   CHANGE_KINDS,
@@ -677,7 +678,9 @@ const StepAskOn = Schema.Struct({
   title: NullString.annotate({
     description: "The first line of the run's brief or of the card, for a person to read; null where unknown.",
   }),
-  status: NullString.annotate({ description: 'The run in one word, as nemia get runs says it; null where there is none to say.' }),
+  status: Schema.NullOr(Schema.Literals(RUN_STATUSES)).annotate({
+    description: 'The run in one word, as nemia get runs says it; null where there is none to say.',
+  }),
   step: NullString.annotate({ description: 'The step of that run at work now; null where none is, and where the read is a list.' }),
   costUsd: Schema.NullOr(Schema.Finite).annotate({
     description: 'What that run has cost so far, in dollars; null where none was measured, and where the read is a list.',

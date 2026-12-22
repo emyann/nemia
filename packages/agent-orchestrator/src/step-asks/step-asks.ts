@@ -101,7 +101,6 @@ export const askLine = (ask: Pick<StepAsk, 'kind' | 'words' | 'why' | 'state' | 
 
 /**
  * What a gate's waiting line says besides the approval, only the counts that are not zero: `1 wait, 1 to do, 2 to file`; empty for none.
- * @param asking The counts.
  */
 export const askingWords = ({ waits, toDo, toFile }: Omit<GateAsking, 'asks'>) =>
   [waits ? `${waits} wait${waits === 1 ? '' : 's'}` : '', toDo ? `${toDo} to do` : '', toFile ? `${toFile} to file` : '']

@@ -142,7 +142,7 @@ test("a skill's row says which agent and which step name it, the step as <workfl
   assert.equal(namedBy('skipped'), undefined, "a plugin's skill is no row of this list");
 });
 
-test("a skill a built-in workflow ships, named by its agent, reads found and built in, even beside the library's copy of it", async () => {
+test("a skill a built-in workflow holds, named by its agent, reads found and built in, even beside the library's copy of it", async () => {
   addFactory({ name: 'counted', volumes: [`${scratch('nemia-api-uses-builtin-')}:rw`] });
   attachWorkflow({ factory: 'counted', workflow: 'stats-review' });
   const named = () => answered<SkillUse>(app.request('/api/namespaces/counted/skilluses/read-the-stats'));

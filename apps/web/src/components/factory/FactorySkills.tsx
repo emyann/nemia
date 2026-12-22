@@ -66,18 +66,19 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
 
 /** What to do about a missing skill, by why no run finds it: held but not added here, or held nowhere, named or only on the list. */
 const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy'>) => {
-  if (skill.storedIn !== null) return 'Not added here. Press Add a skill, or take it off the agent or step.';
-  return skill.namedBy.length > 0 ? 'Add it in the Library, or take it off the agent or step.' : 'Add it in the Library, or remove it.';
+  if (skill.namedBy.length === 0) return 'Add it in the Library, or remove it.';
+  const namer = skill.namedBy.length === 1 ? skill.namedBy[0] : 'what names it';
+  return skill.storedIn === null ? `Add it in the Library, or take it off ${namer}.` : `Add it here, or take it off ${namer}.`;
 };
 
 /** Whether a repository stores the skill, so the runs that get it are that repository's and none is to be chosen. */
 const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.storedIn === 'repository' || skill.storedIn === 'dependency';
 
 /** A column's heading, shown where the rows are laid out as a table. */
-const HEAD = 'hidden uppercase @4xl:block';
+const HEAD = 'hidden uppercase @3xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
-const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_12rem_minmax(0,1.3fr)_5.5rem]';
+const COLUMNS = 'grid grid-cols-1 gap-x-3 gap-y-2 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10.75rem_minmax(0,1.3fr)_5.25rem]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
@@ -125,7 +126,7 @@ function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string 
 function StoredCell({ skill }: { skill: FactorySkillRow }) {
   return (
     <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
-      <Label size="small" component="span" className="uppercase @4xl:hidden">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
         Stored in
       </Label>
       <Body size="medium" component="span">
@@ -137,7 +138,7 @@ function StoredCell({ skill }: { skill: FactorySkillRow }) {
         </Body>
       )}
       {skill.installed?.catalog !== undefined && (
-        <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
+        <span data-skill-catalog={skill.installed.catalog.name} className="flex flex-wrap items-center gap-1.5">
           <Body size="small" component="span" colorRole="on-surface-variant">
             {`Catalog ${skill.installed.catalog.name}`}
           </Body>
@@ -155,7 +156,7 @@ function StoredCell({ skill }: { skill: FactorySkillRow }) {
 function NamedCell({ skill }: { skill: FactorySkillRow }) {
   return (
     <div data-skill-named className="flex min-w-0 flex-col gap-0.5">
-      <Label size="small" component="span" className="uppercase @4xl:hidden">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
         Named by
       </Label>
       <Body size="medium" component="span" colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}>
@@ -201,7 +202,7 @@ function GetsCell({
   const held = pending || skill.homeOff;
   return (
     <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
-      <Label size="small" component="span" className="uppercase @4xl:hidden">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
         Who gets it
       </Label>
       <CutSelect
@@ -221,7 +222,7 @@ function GetsCell({
       {needsRepository && (
         <div data-skill-repository={skill.name} className="min-w-0">
           <CutSelect
-            label={`Repository that gets ${bare}`}
+            label={`Repository for ${bare}`}
             isLabelHidden
             choices={repositories.map((one) => ({ id: one, label: one }))}
             value={skill.repository ?? ''}
@@ -269,7 +270,7 @@ function SkillRow({
       <StoredCell skill={skill} />
       <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
       <NamedCell skill={skill} />
-      <div className="flex min-w-0 items-start @4xl:justify-end">
+      <div className="flex min-w-0 items-start @3xl:justify-end">
         {removeOf(skill).kind === 'remove' && (
           <Button
             variant="outlined"

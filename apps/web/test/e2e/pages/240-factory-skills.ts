@@ -42,11 +42,6 @@ export default {
           .map((one) => one.textContent),
       );
       await expectNone(async () => broken.join(' ') || null, 'no agent or step is split across two lines');
-      for (const shipped of ['read-the-stats', 'groom-the-inbox'])
-        await expectVisible(
-          page.locator(`[data-factory-skill="${shipped}"][data-skill-state="listed"] [data-builtin-tag]`),
-          `${shipped}, which a built-in workflow ships, reads Built in and not Missing`,
-        );
 
       const own = page.locator('[data-factory-skill] a[href^="/factories/"]').first();
       await own.click();

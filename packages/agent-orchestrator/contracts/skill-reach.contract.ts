@@ -123,13 +123,13 @@ export type GivenToRunOf = Implementation<typeof givenToRunSpec>;
 /**
  * A skill's name as the list is drawn: where the factory's lookup finds it (a library or Nemia's own skill whether added or not), or null
  * where it finds it nowhere; whether the list has a row of it; whether an agent or a step of the factory gives it; and whether a
- * built-in workflow ships it beside its agents, where its steps find it with nothing to add.
+ * built-in workflow holds it beside its agents, where its steps find it with nothing to add.
  */
 export type SkillUseInput = {
   readonly storedIn: SkillHeldIn | null;
   readonly remembered: boolean;
   readonly named: boolean;
-  readonly shipped: boolean;
+  readonly byWorkflow: boolean;
 };
 
 /** Whether a name is a row of the list (`listed`), a row whose skill is missing (`missing`), or no row (`absent`). */
@@ -146,13 +146,13 @@ const skillUseStateSpec = spec<(skill: SkillUseInput) => SkillUseShown>({
       condition: ({ input: [s], output }) => s.storedIn === null || !outside(s.storedIn) || !s.remembered || output === 'listed',
     },
     outsideNamedUnaddedMissing: {
-      description: "A library or Nemia's own skill an agent or a step gives, with no row and no built-in workflow shipping it, is missing",
+      description: "A library or Nemia's own skill an agent or a step gives, with no row and no built-in workflow holding it, is missing",
       condition: ({ input: [s], output }) =>
-        s.storedIn === null || !outside(s.storedIn) || s.remembered || !s.named || s.shipped || output === 'missing',
+        s.storedIn === null || !outside(s.storedIn) || s.remembered || !s.named || s.byWorkflow || output === 'missing',
     },
-    shippedNamedListed: {
-      description: 'A skill found that a built-in workflow ships is listed once an agent or a step gives it, with no row',
-      condition: ({ input: [s], output }) => s.storedIn === null || !s.shipped || !s.named || output === 'listed',
+    workflowsNamedListed: {
+      description: 'A skill found that a built-in workflow holds is listed once an agent or a step gives it, with no row',
+      condition: ({ input: [s], output }) => s.storedIn === null || !s.byWorkflow || !s.named || output === 'listed',
     },
     outsideUnaddedAbsent: {
       description: "A library or Nemia's own skill nobody added or names is no row",

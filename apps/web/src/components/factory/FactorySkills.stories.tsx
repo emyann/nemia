@@ -36,7 +36,7 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
 
 /**
  * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
- * off, one whose folder is gone, one of the library named and not added, one a built-in workflow ships, and one several steps name.
+ * off, one whose folder is gone, one of the library named and not added, one a built-in workflow holds, and one several steps name.
  */
 const SKILLS = [
   skill('review-a-change'),
@@ -83,7 +83,7 @@ const SKILLS = [
 ] satisfies FactorySkillRow[];
 
 /**
- * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, and the choice
+ * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is stored stays in its column, and the choice
  * of who gets it is no wider than its word asks.
  */
 async function expectReadable(canvasElement: HTMLElement) {
@@ -93,6 +93,8 @@ async function expectReadable(canvasElement: HTMLElement) {
     const line = Number.parseFloat(getComputedStyle(namer).lineHeight);
     await expect(namer.getBoundingClientRect().height).toBeLessThan(line * 1.5);
   }
+  for (const stored of canvasElement.querySelectorAll('[data-skill-stored]'))
+    await expect(stored.scrollWidth).toBeLessThanOrEqual(stored.clientWidth);
   for (const button of canvasElement.querySelectorAll('[data-skill-gets-control] button'))
     await expect(button.getBoundingClientRect().width).toBeLessThanOrEqual(192);
 }
@@ -163,6 +165,21 @@ export const Wide: Story = {
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
+    await expectReadable(canvasElement);
+  },
+};
+
+/** The same list at the page's own width (768 px): the narrowest table, where a long name takes a second line and no step is split. */
+export const PageWidth: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 768 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-stored] > span')).not.toBeVisible();
     await expectReadable(canvasElement);
   },
 };

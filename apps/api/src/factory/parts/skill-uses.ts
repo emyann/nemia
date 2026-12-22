@@ -39,8 +39,8 @@ const routeOf = (method: string, namespace: string, name: string) => `${method} 
 /** Where a skill held outside the factory's folders is stored: the library's or Nemia's own, which a row adds to the list. */
 const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || storedIn === 'builtin';
 
-/** Where a skill a built-in workflow ships is stored: beside its agents, where its steps look before the library. */
-const SHIPPED = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
+/** Where a skill a built-in workflow holds is stored: beside its agents, where its steps look before the library. */
+const WITH_WORKFLOW = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
 
 /** The words a missing skill says, naming the fix. */
 const missingFix = (namespace: string, name: string, remembered: boolean) =>
@@ -50,7 +50,7 @@ const missingFix = (namespace: string, name: string, remembered: boolean) =>
 
 /**
  * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
- * agent or a step names, each by name. A name a built-in workflow ships is found there while the list holds no row of it.
+ * agent or a step names, each by name. A name a built-in workflow holds is found there while the list holds no row of it.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
  * @param list The list the rows are read over, the factory's own as it is where none is given.
@@ -67,10 +67,10 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
       ...namers.flatMap(({ skills }) => skills),
     ]),
   ].sort();
-  const shipped = new Set(skillFoldersIn(BUILTIN_WORKFLOW_SKILLS));
+  const withWorkflow = new Set(skillFoldersIn(BUILTIN_WORKFLOW_SKILLS));
   const heldAs = (name: string) => {
     const held = found.get(name);
-    return held !== undefined && outside(held.heldIn) && list[name] === undefined && shipped.has(name) ? SHIPPED : held;
+    return held !== undefined && outside(held.heldIn) && list[name] === undefined && withWorkflow.has(name) ? WITH_WORKFLOW : held;
   };
   const born = skillListStamp(s.home, namespace);
   const startOf = (held: ReturnType<typeof found.get>) =>
@@ -87,7 +87,7 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
       storedIn: held?.heldIn ?? null,
       remembered: row !== undefined,
       named: namedBy.length > 0,
-      shipped: shipped.has(name),
+      byWorkflow: withWorkflow.has(name),
     });
     if (state === 'absent') return [];
     return [

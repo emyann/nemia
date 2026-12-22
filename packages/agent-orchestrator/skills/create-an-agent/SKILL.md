@@ -40,7 +40,7 @@ Frontmatter, then its instructions. The other keys are how its sessions run — 
 ---
 role: Code reviewer
 harness: claude
-model: claude-opus-5-5
+model: claude-opus-5-6
 overridable: output, fence
 claude:
   fence:
@@ -56,7 +56,7 @@ claude:
   `[Read, Grep]`; the board writes the first.
 - Say `effort:` and `context:` (`200k`): a job reads no user settings, and a session left unbounded reads up to a million tokens on every
   call.
-- `model:` names the id the harness lists (`claude-opus-5-5`), never an alias (`opus`): the daemon records each harness's list, and a load refuses an alias, naming the id it resolves to, and a word the harness does not list, naming the ids. Where no list is recorded, any word passes.
+- `model:` names the id the harness lists (`claude-opus-5-6`), never an alias (`opus`): the daemon records each harness's list, and a load refuses an alias, naming the id it resolves to, and a word the harness does not list, naming the ids. Where no list is recorded, any word passes.
 - `auto` is refused at load on a model whose harness row says it does not keep it; name `dontAsk` with rules there.
 
 ## Its instructions

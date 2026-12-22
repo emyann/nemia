@@ -60,12 +60,14 @@ export function First({
       </ul>
       {cut && onAll !== undefined && (
         <Pressable
-          className="min-h-6 text-body-medium underline underline-offset-4"
+          className="min-h-6 underline underline-offset-4"
           data-first-all
           aria-label={`All ${items.length}, ${title}`}
           onPress={onAll}
         >
-          All {items.length}
+          <Body size="medium" component="span">
+            All {items.length}
+          </Body>
         </Pressable>
       )}
     </div>

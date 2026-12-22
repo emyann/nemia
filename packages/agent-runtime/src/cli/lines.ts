@@ -179,7 +179,7 @@ const EXTRAS: { [K in Event['kind']]?: (event: Extract<Event, { kind: K }>) => s
     wait === undefined
       ? '  no longer judged: admission has no ceiling'
       : wait.for === 'unschedulable'
-        ? '  for the engine to be schedulable again: it admits nothing while unschedulable'
+        ? '  for the engine to be schedulable again: it admits nothing into the pool while unschedulable'
         : wait.for === 'slot'
           ? `  for a slot of ${wait.pool}: ${wait.ceiling} at work (maxConcurrent)`
           : `  for memory: needs ${gib(wait.needBytes)}, ${gib(wait.roomBytes)} free${wait.keptBytes === undefined ? '' : `, ${gib(wait.keptBytes)} kept (keptRoom)`}`,

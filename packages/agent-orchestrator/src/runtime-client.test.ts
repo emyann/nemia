@@ -69,7 +69,7 @@ describe("`storeAdmission`: the floor the engine admits above is WF_MEMORY_RESER
     const admission = storeAdmission(root, settingsOf({ WF_MEMORY_RESERVED: 'half', WF_MAX_CONCURRENT: '3' }), totalOf(16 * GI));
     assert.equal('reserved' in admission, false);
     assert.equal(admission.maxConcurrent, 3);
-    assert.equal(admission.unschedulable(), false);
+    assert.equal(admission.unschedulable('claude'), false);
   });
 });
 

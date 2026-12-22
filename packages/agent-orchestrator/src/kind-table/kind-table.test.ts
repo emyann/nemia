@@ -356,7 +356,17 @@ test('a skill list as a table: who gets each skill, where it is stored, who name
       kind: 'SkillUse',
       metadata: meta(name),
       spec: { gets: 'named' },
-      status: { state: 'listed', storedIn: 'library', volume: null, gets: 'named', chosen: true, homeOff: false, namedBy: [], ...status },
+      status: {
+        state: 'listed',
+        storedIn: 'library',
+        volume: null,
+        gets: 'named',
+        chosen: true,
+        workflowOnly: false,
+        homeOff: false,
+        namedBy: [],
+        ...status,
+      },
     }) satisfies SkillUse;
   const table = skillUseTable(
     page('SkillUseList', [

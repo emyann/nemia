@@ -5,6 +5,7 @@
   "description": "The objects Nemia serves: their shapes and the HttpApi that serves them.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "scripts": {
     "test": "vp test run"
   },

@@ -15,7 +15,8 @@ export const CHOICE =
 
 /**
  * One choice among a few, in the look's one field, the cut field: the label above it, the chosen word in the field with a chevron, and
- * the choices in a list on a surface beside it. `value` is the id chosen, `''` for none, and `onChange` is given the id picked.
+ * the choices in a list on a surface beside it. Where a column's heading already says the label, `isLabelHidden` keeps it for a screen
+ * reader alone. `value` is the id chosen, `''` for none, and `onChange` is given the id picked.
  */
 export function CutSelect({
   label,
@@ -24,6 +25,7 @@ export function CutSelect({
   onChange,
   placeholder = 'Choose',
   isDisabled,
+  isLabelHidden = false,
   className,
 }: {
   label: string;
@@ -32,6 +34,7 @@ export function CutSelect({
   onChange: (id: string) => void;
   placeholder?: string;
   isDisabled?: boolean;
+  isLabelHidden?: boolean;
   className?: string;
 }) {
   return (
@@ -42,7 +45,7 @@ export function CutSelect({
       isDisabled={isDisabled}
       className={cn('flex flex-col gap-1.5', className)}
     >
-      <FieldLabel className={FIELD_LABEL}>
+      <FieldLabel className={isLabelHidden ? 'sr-only' : FIELD_LABEL}>
         <Label size="large" component="span">
           {label}
         </Label>

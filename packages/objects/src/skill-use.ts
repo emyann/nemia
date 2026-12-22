@@ -49,6 +49,10 @@ export const SkillUseStatus = Schema.Struct({
   chosen: Schema.Boolean.annotate({
     description: 'Whether someone chose who gets it (the list holds a row), rather than the starting value.',
   }),
+  workflowOnly: Schema.Boolean.annotate({
+    description:
+      "Whether only the steps of Nemia's built-in workflows find the skill, beside their agents: no row gives it to anyone else, who needs a copy of it in the library.",
+  }),
   homeOff: Schema.Boolean.annotate({ description: "Whether the home's own settings turn the skill off, which wins over the row." }),
   namedBy: Schema.Array(SkillUseNamedBy).annotate({ description: 'The agents and the steps that name the skill; none where nobody does.' }),
   message: Schema.optionalKey(

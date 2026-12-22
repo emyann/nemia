@@ -92,6 +92,14 @@ export const catalogSkillOfferOf: CatalogSkillOfferOf = (item, library) => {
 };
 
 /**
+ * The names the Add box holds as in the factory's list already: every row's but a missing one's that adding mends, as it
+ * does not one a built-in workflow alone holds.
+ * @param rows The rows of the factory's list, each with its name, whether it is missing and whether a built-in workflow alone holds it.
+ */
+export const listedNamesOf = (rows: ReadonlyArray<{ readonly name: string; readonly missing: boolean; readonly workflowOnly: boolean }>) =>
+  rows.filter((row) => !row.missing || row.workflowOnly).map((row) => row.name);
+
+/**
  * Whether a skill's page offers to remove it from the library, or why it is kept: Nemia's own is never removed, and yours stays while a
  * factory uses it.
  * @param skill The skill: whose it is, and the factories that use it.

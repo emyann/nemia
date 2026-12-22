@@ -179,7 +179,7 @@ and its harness's pool, the highest priority first (`agent-runtime/src/core/admi
 (`WF_MAX_CONCURRENT`) and files each step's momentum as its task's priority, and keeps its run slots (`src/cap/cap.ts`, `WF_MAX_RUNS`). A
 turn carries a priority of its own where its answer gives one (`Engine.answer`'s `priority`), and the engine keeps room for the turns
 at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone; while it is
-`unschedulable`, every queued task's wait says so. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
+`unschedulable` for a pool, the wait of every queued task there says so: a pause is so for every pool but `machine`, the server's own jobs. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
 is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 
 **A call's admission** is split: running a command before a session's call and rendering it per harness is the runtime's
@@ -362,8 +362,9 @@ deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
 it and on the feed. A program run in-process, which reaches no api, is the owner (`OWNER`). Nemia's fence and the stats
 reviewer's still deny any assignment before `nemia`, `Bash(*=* nemia *)` (`ASSIGNED`, `src/admission/fence.ts`; the planted lines of
-`packages/agent-orchestrator/test/agent-fences.test.ts`), and sdlc's agents each spelling that changes the session's token
-(`packages/templates/sdlc/fences/machine.deny.yaml`, `packages/templates/test/fences.test.ts`).
+`packages/agent-orchestrator/test/agent-fences.test.ts`). sdlc's agents deny no such spelling: the wall their sessions run behind hides
+the store's credential (`storeWall`, `packages/agent-orchestrator/test/check-wall.boundary.test.ts`), so one that drops its token has none
+to present.
 
 **A local install signs in with no token typed, and nothing is weakened for it** (a security change, reviewed as one, 2026-11-18). On a
 person's own machine the token machinery stays whole and is never shown: the installer keeps the store's credential for the person's

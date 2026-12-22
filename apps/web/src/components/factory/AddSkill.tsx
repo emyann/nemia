@@ -16,7 +16,7 @@ import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, T
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from '@/components/ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
-import { skillAddOfferOf } from '@/lib/skills';
+import { listedNamesOf, skillAddOfferOf } from '@/lib/skills';
 import { factorySkillTableQuery, librarySkillChoicesQuery, setSkillGets, type LibrarySkillChoice } from '@/lib/api/skills';
 
 /** The two choices the box asks, who gets the skill; the third, the runs in one repository, is the row's own control. */
@@ -167,7 +167,7 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
       onClose();
     },
   });
-  const listed = (table.data ?? []).map((row) => row.name);
+  const listed = listedNamesOf(table.data ?? []);
   const close = () => {
     add.reset();
     onClose();

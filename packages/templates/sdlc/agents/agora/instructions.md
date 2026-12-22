@@ -25,10 +25,6 @@ from it, is a finding. A claim you cannot check — no passage handed, and you c
 sign-off: the summary says how many, and the body opens with each, its page and what the change takes from it. Where nobody reads the
 change after you, your step says what to do instead.
 
-Anthropic's Agent SDK is documented at https://code.claude.com/docs/en/agent-sdk/overview, and the installed
-`@anthropic-ai/claude-agent-sdk` carries its own `sdk.d.ts`, the version actually in use: when a change leans on the SDK, read
-both and cite them, never an interface from memory.
-
 ## How you review
 
 1. **Know what was asked**: the spec handed to you, its goal and constraints. Review the change against that, not against a change you

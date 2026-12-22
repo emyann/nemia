@@ -15,7 +15,8 @@ import { scratch } from 'test-kit/scratch';
 import { staged, story } from '../../test/story.ts';
 import { typed as onHandler } from '../../test/typed.ts';
 import type { Env } from '../config/config.store.ts';
-import { NeedsMemory, needsMemo } from '../needs/needs.verb.ts';
+import { NeedsMemory, needsMemo, runNeeds } from '../needs/needs.verb.ts';
+import type { Run } from '../record/record.ts';
 import { Forbidden } from '../refusal/refusal.ts';
 import { advanceRun, list, runWith, startRun } from '../runner.ts';
 import { engineOf } from '../runtime-client.ts';
@@ -94,6 +95,16 @@ describe('on a machine that cannot wall no session of a run is filed until a per
     await pass(id);
     assert.deepEqual(stage.board().filings, [`${id}-one`, `${id}-two`]);
   });
+});
+
+test('a run pruned or called off before it began waits on no wall', async () => {
+  const memo = needsMemo(ROOT, 2_000);
+  const e = stage.board().e;
+  stage.board().plantWall(NO_WALL);
+  const run = { id: 'r-over', steps: {} } as unknown as Run;
+  const waits = (marks: object) => stage.runWith(e, runNeeds(memo, { ...run, ...marks }, [], e));
+  assert.deepEqual(await waits({ pruned: { at: '2026-12-01T00:00:00.000Z', worktrees: [] } }), []);
+  assert.deepEqual(await waits({ cancelledAt: '2026-12-01T00:00:00.000Z' }), []);
 });
 
 describe('only a person says whether sessions run with no wall, and the store keeps the first word', () => {

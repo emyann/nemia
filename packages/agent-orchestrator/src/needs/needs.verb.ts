@@ -21,7 +21,7 @@ import { carriedDirOf } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { untrustedPlaces } from '../trust/untrusted.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
-import { isRepositoryRun, type Run } from '../record/record.ts';
+import { endedForGood, isRepositoryRun, type Run } from '../record/record.ts';
 import { isScript } from '../script/script.store.ts';
 import { loadClaudeToken, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -441,7 +441,8 @@ export const runNeedNames = (
  * nothing, so a process that never sweeps holds no run on a harness. A workflow's own need of `scope: repository` is checked in the run's
  * repository (`ownCheckOf`), and reads missing for a run in none, saying so (`noRepositoryMessage`).
  *
- * After them, the machine's wall (`wallNeedRead`), the one need of every session: of any run nobody called off, begun or not.
+ * After them, the machine's wall (`wallNeedRead`), the one need of every session: of any run that may still file, begun or not:
+ * one called off or pruned waits on nothing.
  * @param memo The process's memory of its needs, or undefined where none is kept.
  * @param run The run's record.
  * @param steps The run's frozen steps.
@@ -453,7 +454,7 @@ export const runNeeds = Effect.fnUntraced(function* (
   steps: readonly StepSpec[],
   e: Pick<Engine, 'wall'>,
 ) {
-  if (memo === undefined || run.cancelledAt) return [] as NeedHeld[];
+  if (memo === undefined || endedForGood(run)) return [] as NeedHeld[];
   return [...(yield* startNeeds(memo, run, steps)), yield* wallNeedRead(memo, e)] satisfies NeedHeld[];
 });
 

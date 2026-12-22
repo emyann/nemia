@@ -696,7 +696,7 @@ const ioHere = (observedNow: () => Record<string, ObserveCount>) => {
 
 /** `Engine.io` over this engine's observes, and `Engine.tallied`. */
 const ioVerbsOf = (observedNow: () => Record<string, ObserveCount>) => ({
-  wall: () => Effect.promise(wallNow),
+  wall: () => wallNow,
   io: () => Effect.sync(() => ioHere(observedNow)),
   tallied: talliedVerb,
 });
@@ -977,7 +977,7 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
   );
 
 /** The machine's wall read once before a pass starts anything, waited for where nobody has: a start is chosen by it (`chosenBackend`). */
-const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.promise(wallNow) : Effect.void));
+const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid(wallNow) : Effect.void));
 
 /**
  * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other

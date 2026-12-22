@@ -14,10 +14,11 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import { pathWithWall } from 'test-kit/unwalled';
+import { Effect } from 'effect';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 
 process.env.PATH = pathWithWall();
-const machine = await wallNow();
+const machine = await Effect.runPromise(wallNow);
 const cannot = machine.kind === 'missing' ? machine.words : undefined;
 if (cannot !== undefined && !process.env.CI) console.warn(`wall.boundary.test.ts is skipped: ${cannot}`);
 

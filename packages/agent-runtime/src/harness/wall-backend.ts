@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Effect } from 'effect';
 import type { Grant } from '../../contracts/wall.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
@@ -204,7 +205,7 @@ const machine = wallMemory(() => wallFound());
 export const wallLast = machine.last;
 
 /** The machine's wall, the first reading waited for (`wallMemory`). */
-export const wallNow = machine.now;
+export const wallNow = Effect.promise(machine.now);
 
 /** What a start is refused with before the machine's wall was read once. */
 export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';

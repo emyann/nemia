@@ -213,7 +213,7 @@ const DOCTOR_FIX: Command<Fix> = {
  * would be held.
  */
 const carriedOverWall = Effect.fnUntraced(function* (home: string) {
-  const wall = wallServed(yield* Effect.promise(wallNow), readBare(home));
+  const wall = wallServed(yield* wallNow, readBare(home));
   const need = wallNeedState(wall.state, wall.bare !== null);
   if (need !== 'missing') removeWallWarned(home);
   if (carryVerdict(need, wallWarned(home)) === 'goes') return;

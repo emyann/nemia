@@ -67,23 +67,25 @@ export const LongNameOfAPage: StoryObj = {
 };
 
 /** A name of two words in the frame's head at a phone's width: one line, a title's size, whole. */
-export const TwoWordsInAHead: StoryObj = {
-  render: () => (
-    <div className="@container/head" style={{ width: 236 }}>
+export const TwoWordsInAHead: StoryObj<{ width: number }> = {
+  args: { width: 236 },
+  render: ({ width }) => (
+    <div className="@container/head" style={{ width }}>
       <PageName inHead>New factory</PageName>
     </div>
   ),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const name = canvasElement.querySelector<HTMLElement>('[data-page-name-text]')!;
-    await expect(name.offsetWidth, 'the name fits the head').toBeLessThanOrEqual(236);
+    await expect(name.offsetWidth, 'the name fits the head').toBeLessThanOrEqual(args.width);
     await expect(name.offsetHeight, 'on one line').toBeLessThan(40);
   },
 };
 
 /** The same name in a wide head: a headline's size, as every page's name there. */
-export const TwoWordsInAWideHead: StoryObj = {
-  render: () => (
-    <div className="@container/head" style={{ width: 800 }}>
+export const TwoWordsInAWideHead: StoryObj<{ width: number }> = {
+  args: { width: 800 },
+  render: ({ width }) => (
+    <div className="@container/head" style={{ width }}>
       <PageName inHead>New factory</PageName>
     </div>
   ),

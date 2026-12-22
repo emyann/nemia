@@ -124,8 +124,6 @@ export const templateRefused = answering([SDLC], { status: 422, body: refusal(42
 /** sdlc served, and every write refused: the person's role may not create a factory. */
 export const createRefused = answering([SDLC], { status: 403, body: refusal(403, NOT_ALLOWED) });
 
-/** sdlc and a template Nemia cannot read. */
-export const oneBroken = answering([SDLC, BROKEN]);
 
 /** The factory `name` as the api serves it, on no volume. */
 const factoryNamed = (name: string) => ({

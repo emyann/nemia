@@ -28,6 +28,7 @@ Start with:
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
 - `nemia inbox add` to file a card, `nemia start <card>` to start a run from one.
+- `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
 
@@ -587,7 +588,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                copy a builtin item into the person's library, by its name (nemia copy --help)
                                each tool's words: tools.md#copy
                                on the port: copy
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
                                each tool's words: tools.md#propose, tools.md#propose_undo
                                on the port: propose, propose_undo
@@ -790,7 +791,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                each tool's words: tools.md#apply
                                on the port: apply
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
-                               remove one object of a resource the api serves, by its name (nemia delete --help)
+                               remove one object of a resource the api serves, by its name; a run is
+                               forgotten whole, with every step's tries (nemia delete --help)
                                each tool's words: tools.md#delete
                                on the port: delete
   nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]

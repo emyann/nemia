@@ -1596,8 +1596,10 @@ Its arguments:
 - limit (--limit at a shell): The most items a list page holds, a whole number from 1.
 - continue (--continue at a shell): The token of the next page, as the last page named it.
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
-- fieldSelector (--field-selector at a shell): The fields the items must hold, in the kind's own terms, as `explain <resource>` says.
+- fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
 - keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
+- search (--search at a shell): Cards only: the words a card's title or name must hold.
+- orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
@@ -1610,26 +1612,26 @@ Its arguments:
     --dry-run checks the file and writes nothing (nemia apply --help)
 ```
 
-Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is, and dryRun, is the object's body. With dryRun: true every check runs and nothing is written: the answer is the object as it would be, or the same refusal.
+Writes one object whole, given under object as get answers it: made where it is missing and its kind allows it, written where it changes what is served, left alone where it does not. To change one, get it, edit it and send it back whole, a card for instance as { "object": { "apiVersion": "nemia/v1", "kind": "Card", "metadata": { "name": "my-card", "namespace": "default" }, "spec": { "body": "The idea.", "from": ["a-run"] } }, "dryRun": true }. The spec replaces the one served, so send every field you mean to keep. status may stay in and is ignored. metadata.resourceVersion, where it is there, refuses the write if another changed the object since. An object of a list, or a write's answer, lacks its files' content and is refused: get it by its name. A kind's fields are read with explain (resource: "card.spec"). The last line of the answer says what was done, <plural>/<name> created, configured or unchanged, ending (dry run) where nothing was written.
 
-Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+Calls the endpoint that makes or writes the object's kind, found by its kind when it is called (`explain` lists the kinds).
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name.
-- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- object (-f, --filename at a shell): The object whole, as get answers one: apiVersion, kind, metadata (its name, and its namespace where its kind has one) and spec.
+- namespace (-n, --namespace at a shell): The namespace of an object whose metadata names none: the name of its factory. default where neither does.
 - dryRun (--dry-run at a shell): Check the write without making it: every check runs, nothing is written, and the answer is the object as it would be, or the refusal the write would get.
+- noTrust (--no-trust at a shell): Leave a writable Volume it makes untrusted, as the harness asks; it can be trusted later.
 
 ## delete
 
 ```text
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
-    remove one object of a resource the api serves, by its name (nemia delete --help)
+    remove one object of a resource the api serves, by its name; a run is
+    forgotten whole, with every step's tries (nemia delete --help)
 ```
 
-Removes one object of a kind, by its name: the kind's own delete, found through discovery.
+Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
 
 Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
 
@@ -1639,6 +1641,8 @@ Its arguments:
 - name (<names> at a shell): The object's name.
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- deleteBranches (--delete-branches at a shell): Runs only: delete the run's branches merged into its base too.
+- forceUnmerged (--force-unmerged at a shell): Runs only, beside deleteBranches: delete the unmerged ones too, with their work.
 
 ## label
 
@@ -1677,11 +1681,13 @@ Its arguments:
 - name (<name> at a shell): The object's name.
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- file (--file at a shell): Agents only, and needed there: the agent file to copy, a path on the daemon's machine as `agents_sources` lists it.
+- keep (--keep at a shell): Agents only: each skill or schema of the copy whose library's version stays, by name.
 
 ## propose
 
 ```text
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1692,7 +1698,7 @@ Calls `POST /api/namespaces/:namespace/proposals`.
 Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
-- dryRun: All previews the call: nothing is written, and the answer is the plan.
+- dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - objects (-f, --filename, --objects at a shell): The objects the proposal applies, each as apply takes it.
 - applyAt (--at at a shell): When the proposal applies; absent: at approval.
 - title (--title at a shell): The title: one line that says what the proposal changes.
@@ -1701,7 +1707,7 @@ Its arguments:
 ## propose_undo
 
 ```text
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1758,9 +1764,13 @@ Its arguments:
     what a resource the api serves is, and each of its fields (nemia explain --help)
 ```
 
-Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.
+Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them; with ?resource=, that one alone and its fields, each with its type and what it means. Answers APIResourceList.
 
 Calls `GET /api`.
+
+Its arguments:
+
+- resource (<resource> at a shell): One resource to answer alone with its fields, by its plural or singular, and a field of it to answer that field and those under it: skilluses, skilluses.spec. Left out, every resource is listed, without its fields.
 
 ## record
 

@@ -17,6 +17,7 @@ import {
   CATALOGS_UPDATE_WORDS,
   type Catalog,
   type CatalogTrust,
+  DRY_RUN_ALL,
 } from 'objects';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
@@ -206,7 +207,7 @@ type CatalogUpdateInput = typeof CatalogUpdateInput.Type;
 
 /**
  * What `catalogs trust`'s handler takes: the catalog's name and its new label, and, where the write is a spec read before, its source, its
- * ref and the resourceVersion it read, which must be the ones held.
+ * ref and the resourceVersion it read, which must be the ones held; `dryRun`, that every check runs and nothing is written.
  */
 const CatalogTrustInput = Schema.Struct({
   name: Schema.String,
@@ -214,6 +215,7 @@ const CatalogTrustInput = Schema.Struct({
   source: Schema.optionalKey(Schema.String),
   ref: Schema.optionalKey(Schema.String),
   resourceVersion: Schema.optionalKey(Schema.String),
+  dryRun: Schema.optionalKey(Schema.Literal(DRY_RUN_ALL)),
 });
 type CatalogTrustInput = typeof CatalogTrustInput.Type;
 
@@ -403,12 +405,13 @@ export const CATALOGS_UPDATE: Served<Catalog, CatalogUpdateInput> = {
 
 /**
  * A catalog's trust label written, at the resourceVersion read where one is given. Its source and ref are the catalog's own: a write
- * naming others is refused as `Invalid`, naming remove and add; a resourceVersion that is not the held one as `Conflict`.
+ * naming others is refused as `Invalid`, naming remove and add; a resourceVersion that is not the held one as `Conflict`. Under `dryRun`,
+ * after those checks, the catalog as it would be is answered and nothing is written.
  */
 export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
   ...CATALOGS_TRUST_WORDS,
   input: CatalogTrustInput,
-  handler: ({ name, trust, source, ref, resourceVersion }) =>
+  handler: ({ name, trust, source, ref, resourceVersion, dryRun }) =>
     Effect.gen(function* () {
       const record = yield* heldCatalog(name);
       const home = yield* StoreRoot;
@@ -426,7 +429,9 @@ export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
             details: { kind: 'Catalog', name },
           }),
         );
-      const written = yield* (yield* CatalogDoor).catalogs.write({ ...record, spec: { ...record.spec, trust } });
+      const labelled = { ...record, spec: { ...record.spec, trust } };
+      if (dryRun === DRY_RUN_ALL) return yield* served(labelled);
+      const written = yield* (yield* CatalogDoor).catalogs.write(labelled);
       return yield* served(written);
     }),
 };

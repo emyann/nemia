@@ -4,10 +4,11 @@
  * helps by, with what each word is on the MCP port. `get`'s are `commands-general-get.ts`'s, `apply`'s `commands-apply.ts`'s. Pure.
  */
 import type { Args, CommandWords, Spec } from './command.ts';
+import { DRY_RUN } from './commands-flags.ts';
 import { dashedRefusal, generalUnknown, namespaceFlags, RESOURCE_WORD } from './commands-general-flags.ts';
 
 /** Why a verb on one object asks no `allNamespaces` at a shell. */
-export const ALL_NAMESPACES_OWN = 'the shell asks outside a namespace first where -n is left out, as the port does';
+const ALL_NAMESPACES_OWN = 'the shell asks outside a namespace first where -n is left out, as the port does';
 
 /** `nemia delete --help`. */
 const DELETE_MANUAL = `nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--delete-branches [--force-unmerged]]
@@ -35,7 +36,10 @@ const DELETE_SPEC: Spec = {
 export const DELETE_WORDS = {
   name: 'delete',
   usage: '<resource>[/<name>] [<name>] [-n <namespace>]',
-  help: ['remove one object of a resource the api serves, by its name (nemia delete --help)'],
+  help: [
+    'remove one object of a resource the api serves, by its name; a run is',
+    "forgotten whole, with every step's tries (nemia delete --help)",
+  ],
   manual: DELETE_MANUAL,
   spec: DELETE_SPEC,
   check: (args) => dashedRefusal(DELETE_SPEC, args),
@@ -119,8 +123,8 @@ export const COPY_WORDS = {
 } as const satisfies CommandWords;
 
 /** `nemia propose --help`. */
-const PROPOSE_MANUAL = `nemia propose -f <file|-> --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
-nemia propose --objects '<json>' --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
+const PROPOSE_MANUAL = `nemia propose -f <file|-> --title <line> [-n <factory>] [--at approval|run-end] [--body <text>] [--dry-run]
+nemia propose --objects '<json>' --title <line> [-n <factory>] [--at approval|run-end] [--body <text>] [--dry-run]
 nemia propose --undo <proposal> [-n <factory>] [--title <line>] [--body <text>]
 
 Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
@@ -134,7 +138,8 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
       --title <line>           what the proposal changes, in one line of 120 characters at most (needed, but with --undo)
       --body <text>            why, in your words, as Markdown, shown beside the change
       --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
-      --undo <proposal>        propose undoing a proposal that applied`;
+      --undo <proposal>        propose undoing a proposal that applied
+      --dry-run                check the proposal as filing it would, and file nothing; not with --undo`;
 
 /** A value flag of `nemia propose`, once: its value is the word after it, whatever it starts with. */
 const proposeFlag = (flag: string, key: string) => ({
@@ -161,6 +166,7 @@ const PROPOSE_SPEC: Spec = {
     { ...proposeFlag('--body', 'body'), port: { keys: ['body'], on: PROPOSE_TOOLS } },
     proposeFlag('--objects', 'objects'),
     { ...proposeFlag('--undo', 'undo'), port: { tool: 'propose_undo', keys: ['name'] } },
+    DRY_RUN,
   ],
   unknown: (arg) => `nemia propose: ${arg} is no option of propose; see \`nemia propose --help\``,
 };
@@ -168,10 +174,14 @@ const PROPOSE_SPEC: Spec = {
 /** `nemia propose`: a change of a factory's definitions asked for a person to approve, or the undo of one that applied. */
 export const PROPOSE_WORDS = {
   name: 'propose',
-  usage: '-f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]',
+  usage: '-f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]',
   help: ['propose the objects a file holds to a factory, for a person to approve (nemia propose --help)'],
   manual: PROPOSE_MANUAL,
   spec: PROPOSE_SPEC,
+  check: ({ undo, dryRun }) =>
+    undo !== undefined && dryRun !== undefined
+      ? 'nemia propose: an undo takes no --dry-run: drop it, `nemia propose --undo <proposal>`; it waits to be approved before it changes anything'
+      : null,
   writes: true,
   class: 'act',
   served: [{ endpoint: 'proposals.create' }, { endpoint: 'proposals.undo', as: 'propose_undo' }],

@@ -63,7 +63,7 @@ export function FrameHeader({ path }: { path: string }) {
         {narrow && <MenuButton />}
         {narrow && <HerFace path={path} />}
         {name && factory !== undefined && <FactoryCrumb factory={factory} />}
-        {name && <PageName>{name}</PageName>}
+        {name && <PageName inHead={name.includes(' ')}>{name}</PageName>}
         {inbox && (
           <span className="ml-auto shrink-0 self-end">
             <NewCard factory={inbox.factory} />

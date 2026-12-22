@@ -37,6 +37,21 @@ export {
   resourcesOf,
   routeOf,
 } from './discovery.ts';
+export {
+  APPLY_RULES,
+  applyPlanOf,
+  applyReadOf,
+  type ApplyEndpoint,
+  type ApplyObject,
+  type ApplyRequests,
+  type ApplyServed,
+  type ApplyUnplanned,
+  type ApplyUnread,
+  type ApplyWrite,
+  type MadeBy,
+} from './apply.ts';
+export { deleteSwitchesOf, runDeleteQuery } from './delete-switches.ts';
+export { type FieldRow, fieldRowsOf } from './explain.ts';
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export { METADATA_ACCEPT, PartialAnswer, PartialObjectMetadata, wholeOf } from './partial.ts';
 export { keysPicked, keysWith, keyUnknown } from './keys-asked.ts';

@@ -1,5 +1,5 @@
 /**
- * What the welcome's template form asks of a template's parameters, off `Template.spec.parameters` as the api serves it: where each
+ * What the form that creates a factory asks of a template's parameters, off `Template.spec.parameters` as the api serves it: where each
  * parameter is drawn (`parameterFieldOf`, src/lib/templateParameters.ts) — open among those the template asks, folded under More
  * parameters, or not at all where the factory's first writable volume sets it (`whenOrigin`) — and the `--set` word each field sends
  * (`setWordOf`): none for a field left blank or at its default, so the template's default fills it as at the command line, and

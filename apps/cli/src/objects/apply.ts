@@ -1,17 +1,14 @@
 /**
  * `nemia apply -f <file|->`, as `kubectl apply` reads a file: YAML or JSON, one object, a stream of documents, or a `List` (what `nemia
- * get -o yaml` prints of a page). Each object is read first where it is served, its kind's resource resolved among those discovery lists;
- * `applyOf` (`contracts/apply.contract.ts`) then says what to do with it by whether it was found, whether its spec and, where the kind's
- * write carries them, its labels are those served, and what the kind takes over the api (`KIND_CALLS`). Each prints
- * `<plural>/<name> created|configured|unchanged`. Under `--dry-run` each write is sent as a dry run (`dryRun=All`): the api runs
- * every check the write would and writes nothing, and each line ends `(dry run)`, or is the refusal the write gets.
+ * get -o yaml` prints of a page). What is done with each object is `objects`' one rule, which the MCP port follows too: the object is read
+ * (`applyReadOf`, its kind's resource found among those discovery lists), read where it is served, and planned (`applyPlanOf`), and a write
+ * planned is sent through the typed client (`writes.ts`). This file holds what is the shell's: the file, the lines printed and the words
+ * of each refusal. Each object prints `<plural>/<name> created|configured|unchanged`. Under `--dry-run` each write is sent as a dry run
+ * (`dryRun=All`): the api runs every check the write would and writes nothing, and each line ends `(dry run)`, or is the refusal the
+ * write gets.
  *
- * Refused, exit 2, each naming the command to type next: an item of a List the api served, which lacks its files' content (`partial`:
- * `nemia get <resource> <name> -o yaml` prints it whole); an object of a kind that is made no other way than its own (the Card's `nemia
- * inbox add`, the Proposal's `nemia propose`) or takes no create, missing; one of a kind that takes no write, changed (`nemia explain`
- * says the kind's verbs, and the Proposal's refusal names `nemia propose`); an `apiVersion` other than `nemia/v1`; a kind the api does
- * not serve; a namespace in the file other than `-n`'s; a spec that is not the kind's. A refusal of one object does not stop the next:
- * the command exits 2 once every object was tried.
+ * Each refusal is exit 2 and names the command to type next (`unread`, `unplanned`). A refusal of one object does not stop the next: the
+ * command exits 2 once every object was tried.
  */
 import fs from 'node:fs';
 import { parseAllDocuments } from 'yaml';
@@ -19,65 +16,30 @@ import {
   API_VERSION,
   type APIResource,
   APPLY_WORDS,
+  type ApplyObject,
+  applyPlanOf,
+  applyReadOf,
+  type ApplyUnplanned,
+  type ApplyUnread,
   DEFAULT_NAMESPACE,
   DRY_RUN_ALL,
-  filesHeld,
-  filesLeftOut,
-  LISTED_WITHOUT,
 } from 'objects';
-import type { ApplyOf } from '../../contracts/apply.contract.ts';
 import { asked, discovered, MINIMAL } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { typedOf } from './typed.ts';
-import { KIND_CALLS, orNone, type Prepared, type Served } from './kinds.ts';
+import { KIND_CALLS, orNone } from './kinds.ts';
+import { sendOf } from './writes.ts';
 import { isObject } from 'effect/Predicate';
 
 /**
- * What apply does with one object, by what its read found, what its kind takes, and whether the file holds it whole
- * (`contracts/apply.contract.ts`).
- * @param found What the object's read found: whether it is served and, where it is, whether the file says what is served.
- * @param writes What the object's kind takes over the api: a create, an update, and whether its update makes one missing.
- * @param whole Whether the file holds the object whole, its files' content in its spec: false for one copied from a list.
- * @public
- */
-export const applyOf: ApplyOf = (found, writes, whole) => {
-  if (!whole) return 'partial';
-  if (!found.exists) return writes.create ? 'create' : writes.upsert && writes.update ? 'update' : 'no-create';
-  if (found.same) return 'unchanged';
-  return writes.update ? 'update' : 'no-update';
-};
-
-/**
- * A value as JSON with its keys in order and a key that holds null left out, so two objects that say the same compare equal: a file
- * that leaves out a key the api serves as null (a workflow's `body`) says what it says.
- * @param value The value to write as JSON.
- */
-const canonical = (value: unknown) =>
-  JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === 'object' && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v)
-            .filter(([, inner]) => inner !== null)
-            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : v,
-  );
-
-/** A record of strings, or undefined where `value` is none. */
-const stringsOf = (value: unknown) =>
-  isObject(value) && Object.values(value).every((v) => typeof v === 'string')
-    ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, String(v)]))
-    : undefined;
-
-/**
- * The objects of `text`, each document's, a `List`'s items in its place, each saying whether it was an item of a List (`listed`);
- * refused where a document does not parse, naming the verb that read it (`apply`, `propose`).
+ * The objects of `text`, each document's, a `List`'s items in its place; refused where a document does not parse, naming the verb that
+ * read it (`apply`, `propose`).
  * @param text The file's text: YAML or JSON, one document or several.
  * @param file The file's name as typed, named in the refusal.
  * @param verb The verb that read it, named in the refusal: `apply` where it is left out.
  */
-function documentsOf(text: string, file: string, verb = 'apply') {
-  const objects: { object: unknown; listed: boolean }[] = [];
+export function objectsOf(text: string, file: string, verb = 'apply') {
+  const objects: unknown[] = [];
   for (const doc of parseAllDocuments(text)) {
     if (!('errors' in doc)) continue;
     const [error] = doc.errors;
@@ -88,19 +50,11 @@ function documentsOf(text: string, file: string, verb = 'apply') {
     const value: unknown = doc.toJS();
     if (value === null || value === undefined) continue;
     if (isObject(value) && typeof value.kind === 'string' && value.kind.endsWith('List') && Array.isArray(value.items))
-      objects.push(...value.items.map((object: unknown) => ({ object, listed: true })));
-    else objects.push({ object: value, listed: false });
+      objects.push(...value.items);
+    else objects.push(value);
   }
   return objects;
 }
-
-/**
- * The objects of `text`, each document's, a `List`'s items in its place (`documentsOf`).
- * @param text The file's text: YAML or JSON, one document or several.
- * @param file The file's name as typed, named in the refusal.
- * @param verb The verb that read it, named in the refusal: `apply` where it is left out.
- */
-export const objectsOf = (text: string, file: string, verb = 'apply') => documentsOf(text, file, verb).map(({ object }) => object);
 
 /**
  * The proposal a write was recorded as, where its answer says one (`status.savedAs`: a factory's workflow, saved as an applied proposal).
@@ -112,9 +66,6 @@ const savedAs = (answered: unknown) => {
   return typeof filed === 'string' ? filed : undefined;
 };
 
-/** What happened to one object, as apply prints it. */
-type Said = 'created' | 'configured' | 'unchanged';
-
 /** The kinds' own resources of `resources`, by their kinds: what a refusal names. */
 const kindsOf = (resources: readonly APIResource[]) =>
   resources
@@ -122,54 +73,51 @@ const kindsOf = (resources: readonly APIResource[]) =>
     .map((r) => r.kind)
     .join(', ');
 
-/** An object of the file, read: its resource, its name, its metadata, its spec, and the namespace it or `-n` names. */
-export type Read = {
-  resource: APIResource;
-  name: string;
-  meta: Record<string, unknown>;
-  spec: unknown;
-  where: string | undefined;
-};
+/** Why `verb` reads no object to write, as `why` says, naming what to type. */
+function unread(why: ApplyUnread, resources: readonly APIResource[], verb: string) {
+  switch (why.reason) {
+    case 'no-object':
+      return new Refused(`nemia ${verb}: a document is no object: each holds apiVersion, kind, metadata and spec`);
+    case 'version':
+      return new Refused(
+        `nemia ${verb}: apiVersion ${why.said} is not served: set \`apiVersion: ${API_VERSION}\`, the one version \`nemia explain <resource>\` says`,
+      );
+    case 'kind':
+      return new Refused(
+        `nemia ${verb}: the api serves no kind ${why.said}. It serves ${kindsOf(resources)}: see one with \`nemia explain <resource>\``,
+      );
+    case 'name':
+      return new Refused(
+        `nemia ${verb}: a ${why.resource.kind} names itself by metadata.name: set it; see \`nemia explain ${why.resource.singularName}.metadata\``,
+      );
+    case 'namespace':
+      return new Refused(
+        `nemia ${verb}: ${why.resource.name}/${why.name} is in namespace ${why.filed} in the file, and -n says ${why.asked}: drop -n, or type \`nemia ${verb} -f <file> -n ${why.filed}\``,
+      );
+  }
+}
 
 /**
- * `object` read against `resources` and `-n`'s `namespace`; refused, naming what to type, where it is not one the verb (`apply`,
- * `propose`) writes.
+ * `object` read against `resources` and `-n`'s `namespace` (`applyReadOf`); refused, naming what to type, where it is not one the verb
+ * (`apply`, `propose`) writes.
  * @param object One object of the file, as parsed.
  * @param resources The resources discovery lists, its kind's resolved among them.
  * @param namespace The namespace `-n` names, undefined where it names none.
  * @param verb The verb that reads it, named in a refusal: `apply` where it is left out.
  */
 export function readOf(object: unknown, resources: readonly APIResource[], namespace: string | undefined, verb = 'apply') {
-  if (!isObject(object)) throw new Refused(`nemia ${verb}: a document is no object: each holds apiVersion, kind, metadata and spec`);
-  const { apiVersion, kind, metadata, spec } = object;
-  if (apiVersion !== API_VERSION)
-    throw new Refused(
-      `nemia ${verb}: apiVersion ${String(apiVersion)} is not served: set \`apiVersion: ${API_VERSION}\`, the one version \`nemia explain <resource>\` says`,
-    );
-  const resource = resources.find((r) => r.kind === kind && !r.name.includes('/'));
-  if (resource === undefined)
-    throw new Refused(
-      `nemia ${verb}: the api serves no kind ${String(kind)}. It serves ${kindsOf(resources)}: see one with \`nemia explain <resource>\``,
-    );
-  const meta = isObject(metadata) ? metadata : {};
-  const name = meta.name;
-  if (typeof name !== 'string' || name === '')
-    throw new Refused(
-      `nemia ${verb}: a ${resource.kind} names itself by metadata.name: set it; see \`nemia explain ${resource.singularName}.metadata\``,
-    );
-  const filed = typeof meta.namespace === 'string' ? meta.namespace : undefined;
-  if (resource.namespaced && filed !== undefined && namespace !== undefined && filed !== namespace)
-    throw new Refused(
-      `nemia ${verb}: ${resource.name}/${name} is in namespace ${filed} in the file, and -n says ${namespace}: drop -n, or type \`nemia ${verb} -f <file> -n ${filed}\``,
-    );
-  return { resource, name, meta, spec, where: filed ?? namespace };
+  const read = applyReadOf(object, resources, namespace);
+  if (read.kind === 'refused') throw unread(read, resources, verb);
+  return read.read;
 }
 
 /**
  * The object `read` names as it is served, or null where none is: in its namespace, else across all where the kind is read so.
+ * @param read The object read: its resource, its name and the namespace it names.
  * @param verb The verb that asks, named in a refusal: `apply` where it is left out.
  */
-export async function servedOf({ resource, name, where }: Read, verb = 'apply') {
+export async function servedOf(read: ApplyObject, verb = 'apply') {
+  const { resource, name, where } = read;
   const calls = KIND_CALLS[resource.kind];
   const call =
     !resource.namespaced || (where === undefined && calls.get.all !== undefined)
@@ -179,100 +127,50 @@ export async function servedOf({ resource, name, where }: Read, verb = 'apply') 
   return asked(verb, orNone(call));
 }
 
-/**
- * Why apply does not write `read`, as `action` says, naming the command that does (`madeBy`: the Card's `nemia inbox add`, the
- * Proposal's `nemia propose`) or that says the kind's verbs.
- */
-function refusal({ resource, name }: Read, action: 'no-create' | 'no-update', madeBy: string | undefined) {
-  if (action === 'no-update')
-    return new Refused(
-      madeBy !== undefined
-        ? `nemia apply: ${resource.name}/${name} differs from what is served, and a ${resource.kind} is not written by apply: make another with \`${madeBy}\``
-        : `nemia apply: ${resource.name}/${name} differs from what is served, and the api writes no ${resource.kind}: see what it takes, \`nemia explain ${resource.name}\``,
-    );
-  return new Refused(
-    madeBy !== undefined
-      ? `nemia apply: ${resource.name}/${name} is not served, and a ${resource.kind} is not made by apply: make it with \`${madeBy}\`, then apply its file`
-      : `nemia apply: ${resource.name}/${name} is not served, and the api makes no ${resource.kind}: see what it takes, \`nemia explain ${resource.name}\``,
-  );
+/** Why apply does not write `read`, as its plan says, naming the command that does or that says what the kind takes. */
+function unplanned({ resource, name }: ApplyObject, why: ApplyUnplanned) {
+  const at = `${resource.name}/${name}`;
+  switch (why.reason) {
+    case 'partial':
+      return new Refused(
+        `nemia apply: ${at} lacks ${why.lacks.join(', ')}, which a list leaves out: read it whole with \`nemia get ${resource.name} ${name} -o yaml\`, then apply that. Where the content is meant to be gone, leave \`status\` out of the file`,
+      );
+    case 'spec':
+      return new Refused(
+        `nemia apply: the spec of ${at} is not a ${resource.kind}'s (${why.message}): see its fields, \`nemia explain ${resource.singularName}.spec\``,
+      );
+    case 'step-file':
+      return new Refused(
+        `nemia apply: a workflow is not made in a factory's namespace, and a step sent as its file is no step of a new one: propose it, nemia propose -f <file> -n ${why.namespace} --title '<one line>'`,
+      );
+    case 'no-update':
+      return new Refused(
+        why.madeBy !== undefined
+          ? `nemia apply: ${at} differs from what is served, and a ${resource.kind} is not written by apply: make another with \`nemia ${why.madeBy.command} ${why.madeBy.words}\``
+          : `nemia apply: ${at} differs from what is served, and the api writes no ${resource.kind}: see what it takes, \`nemia explain ${resource.name}\``,
+      );
+    case 'no-create':
+      return new Refused(
+        why.madeBy !== undefined
+          ? `nemia apply: ${at} is not served, and a ${resource.kind} is not made by apply: make it with \`nemia ${why.madeBy.command} ${why.madeBy.words}\`, then apply its file`
+          : `nemia apply: ${at} is not served, and the api makes no ${resource.kind}: see what it takes, \`nemia explain ${resource.name}\``,
+      );
+  }
 }
-
-/** The paths of `read`'s kind's spec that hold a file's content (`LISTED_WITHOUT`). */
-const filePathsOf = ({ resource }: Read) => LISTED_WITHOUT[resource.kind].filter((path) => path.startsWith('spec.'));
-
-/** The paths of a file's content `read`'s spec could hold and lacks: those a list left out. */
-const leftOutOf = (read: Read) => filesLeftOut(filePathsOf(read), { spec: read.spec });
-
-/**
- * Whether the file holds `read` whole. Only an item of a List the api served (`listed`, carrying the `status` it served) can be a list's
- * copy: one lacking its files' content and holding none of it is not whole. A document of its own is whole, written by hand or printed by
- * a read of one, whatever optional file key it leaves out (an agent with no instructions, a proposal that only removes).
- */
-const wholeOf = (read: Read, listed: boolean, object: unknown) =>
-  !(listed && isObject(object) && isObject(object.status)) ||
-  leftOutOf(read).length === 0 ||
-  filesHeld(filePathsOf(read), { spec: read.spec }).length > 0;
-
-/** Why apply does not write `read`, an object copied from a list: its files' content is not in it, and the read of one holds it. */
-const partial = (read: Read) =>
-  new Refused(
-    `nemia apply: ${read.resource.name}/${read.name} lacks ${leftOutOf(read).join(', ')}, which a list leaves out: read it whole with \`nemia get ${read.resource.name} ${read.name} -o yaml\`, then apply that`,
-  );
-
-/** Whether what the file says of `read` is what `served` holds: its spec, and its labels where the kind's write carries them. */
-const sameAs = (read: Read, spec: unknown, served: Served, labels: boolean) => {
-  const said = stringsOf(read.meta.labels);
-  return (
-    canonical(spec) === canonical(served.spec) &&
-    (!labels || said === undefined || canonical(said) === canonical(served.metadata.labels ?? {}))
-  );
-};
-
-/**
- * What a write of `read` names: its name, the namespace it is served in (else the one it or `-n` names, else `default`), its labels, and
- * the version the file says it was read at, else the one just read: with none in the file, the last writer wins, as `kubectl apply`'s.
- */
-const appliedAt = ({ name, meta, where }: Read, served: Served | null) => ({
-  name,
-  namespace: served?.metadata.namespace ?? where ?? DEFAULT_NAMESPACE,
-  labels: stringsOf(meta.labels),
-  resourceVersion: typeof meta.resourceVersion === 'string' ? meta.resourceVersion : served?.metadata.resourceVersion,
-});
 
 /** `object` applied, among `resources`, with `-n`'s `namespace`: what happened to it, or a `Refused` naming what to type. */
 async function applied(
-  { object, listed }: { object: unknown; listed: boolean },
+  object: unknown,
   resources: readonly APIResource[],
   namespace: string | undefined,
-  noTrust: boolean,
-  dryRun: boolean,
+  options: { readonly noTrust: boolean; readonly dryRun: boolean },
 ) {
   const read = readOf(object, resources, namespace);
-  const { resource, name } = read;
-  const served = await servedOf(read);
-  const whole = wholeOf(read, listed, object);
-  if (!whole) throw partial(read);
-  const writes = KIND_CALLS[resource.kind].writes;
-  const prepared: Prepared | string = writes === undefined ? { spec: read.spec } : writes.prepared(read.spec, served);
-  if (typeof prepared === 'string')
-    throw new Refused(
-      `nemia apply: the spec of ${resource.name}/${name} is not a ${resource.kind}'s (${prepared}): see its fields, \`nemia explain ${resource.singularName}.spec\``,
-    );
-  const { create, update } = prepared;
-  const action = applyOf(
-    served === null ? { exists: false } : { exists: true, same: sameAs(read, prepared.spec, served, writes?.labels === true) },
-    { create: create !== undefined, update: update !== undefined, upsert: writes?.upsert === true },
-    whole,
-  );
-  const at = { ...appliedAt(read, served), noTrust, dryRun };
-  const said = (word: Said) => `${resource.name}/${name} ${word}`;
-  if (action === 'no-create' || action === 'no-update') throw refusal(read, action, writes?.madeBy);
-  if (action === 'create' && create !== undefined) await asked('apply', create(at), undefined, undefined, MINIMAL);
-  const written = action === 'update' && update !== undefined ? await asked('apply', update(at), undefined, undefined, MINIMAL) : undefined;
-  const filed = savedAs(written);
-  const word = action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created';
-  const line = filed === undefined ? said(word) : `${said(word)} (proposal ${filed})`;
-  return dryRun ? `${line} (dry run)` : line;
+  const plan = applyPlanOf(read, await servedOf(read), options);
+  if (plan.kind === 'refused') throw unplanned(read, plan);
+  const filed = plan.kind === 'write' ? savedAs(await asked('apply', sendOf(plan.write), undefined, undefined, MINIMAL)) : undefined;
+  const line = `${read.resource.name}/${read.name} ${plan.kind === 'write' ? plan.done : 'unchanged'}`;
+  return `${line}${filed === undefined ? '' : ` (proposal ${filed})`}${options.dryRun ? ' (dry run)' : ''}`;
 }
 
 /**
@@ -301,15 +199,14 @@ export async function apply(args: readonly string[]) {
   const file = typeof words.file === 'string' ? words.file : undefined;
   if (file === undefined) throw new Refused('nemia apply: name the file to write, `nemia apply -f <file>`, or `-f -` for stdin');
   const namespace = typeof words.namespace === 'string' ? words.namespace : undefined;
-  const noTrust = words.noTrust === true;
-  const dryRun = words.dryRun === DRY_RUN_ALL;
-  const objects = documentsOf(textOf(file), file);
+  const options = { noTrust: words.noTrust === true, dryRun: words.dryRun === DRY_RUN_ALL };
+  const objects = objectsOf(textOf(file), file);
   if (objects.length === 0) throw new Refused(`nemia apply: ${file} holds no object: write one, then \`nemia apply -f ${file}\``);
   const resources = await discovered('apply');
   let code = 0;
   for (const object of objects) {
     try {
-      process.stdout.write(`${await applied(object, resources, namespace, noTrust, dryRun)}\n`);
+      process.stdout.write(`${await applied(object, resources, namespace, options)}\n`);
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
       process.stderr.write(`${err.message}\n`);

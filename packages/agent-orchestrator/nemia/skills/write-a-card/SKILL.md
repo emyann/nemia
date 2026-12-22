@@ -65,7 +65,8 @@ files, and answers it as missing (`labelsMissing`, with the values the factory t
   keeping its name: `nemia edit cards/<name>`, the card's whole text; its labels with `nemia label cards/<name> key=value`.
 - **Queue**: `nemia inbox queue <name>`. The tick starts it once a run slot is free.
 - **Start**: `nemia start <store>/inbox/<name>.md`, the card's own file, with `--after <run>` where it waits on one. It runs in the
-  card's factory and workflow, and stays in the inbox, listed as started. To hand it runs as context, set its `from:` first: `nemia get cards/<name> -o yaml`, then `nemia apply -f`.
+  card's factory and workflow, and stays in the inbox, listed as started. To hand it runs as context, set its `from:` first: `nemia get cards/<name> -o yaml`, then
+  `nemia apply -f`; on the MCP port, `get` the card, then `apply` it whole under the key `object`, its `spec.from` set.
 
 Each is yours. After any of them, say the card's state in one line — parked, queued, or started as `<run>` and the phase that run is in now — and offer the next step:
 queue it, start it, or what it waits on.

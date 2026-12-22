@@ -5,7 +5,7 @@
  * each, and once every one has had its say the verb exits 2 naming those left, or 1 where one failed otherwise.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, DELETE_WORDS, NotFound } from 'objects';
+import { DEFAULT_NAMESPACE, DELETE_WORDS, deleteSwitchesOf, NotFound } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { forgottenLine } from '../commands/runs/forgotten.ts';
@@ -21,14 +21,12 @@ const lineOf = (resource: string, name: string, answer: unknown) => {
   return 'id' in answer ? forgottenLine(answer as Parameters<typeof forgottenLine>[0]) : `${resource}/${name} deleted`;
 };
 
-/** What a run's branch switches refuse where they are given: another kind, or a forced one beside no `--delete-branches`. */
-function switchesRefusal(kind: string, flags: { deleteBranches: boolean; forceUnmerged: boolean }) {
-  if ((flags.deleteBranches || flags.forceUnmerged) && kind !== 'Run')
-    return 'nemia delete: --delete-branches and --force-unmerged are for runs: `nemia delete runs/<id> --delete-branches`';
-  if (flags.forceUnmerged && !flags.deleteBranches)
-    return 'nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`';
-  return undefined;
-}
+/** The refusal of a run's branch switches given where they may not be (`deleteSwitchesOf`), by why. */
+const SWITCHES_REFUSED = {
+  'runs-only': 'nemia delete: --delete-branches and --force-unmerged are for runs: `nemia delete runs/<id> --delete-branches`',
+  'forced-alone':
+    'nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`',
+} as const;
 
 /**
  * `nemia delete`, on the words after `delete`: answers the exit code, or throws its refusal.
@@ -41,8 +39,8 @@ export async function remove(args: readonly string[]) {
   const flags = { deleteBranches: switchArg(typed, 'deleteBranches'), forceUnmerged: switchArg(typed, 'forceUnmerged') };
   const names = [one.name, ...one.rest];
   const { resource } = one;
-  const wrong = switchesRefusal(resource.kind, flags);
-  if (wrong !== undefined) throw new Refused(wrong);
+  const judged = deleteSwitchesOf(resource.kind === 'Run', flags);
+  if (judged !== 'taken') throw new Refused(SWITCHES_REFUSED[judged]);
   const left: string[] = [];
   let failed = false;
   for (const name of names) {

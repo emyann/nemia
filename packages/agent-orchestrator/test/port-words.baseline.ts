@@ -8,7 +8,7 @@
 export type PortDebt = {
   readonly entry: string;
   readonly word: string | null;
-  readonly part: 'upload' | 'apply' | 'verbs';
+  readonly part: 'upload' | 'verbs';
 };
 
 /** The rows `part` closes in `entry`: each of `words`. */
@@ -22,10 +22,4 @@ export const PORT_DEBT: readonly PortDebt[] = [
   ),
   ...['auth whoami', 'audit', 'inbox files', 'factory move'].flatMap((verb) => owed('verbs', verb, null)),
   ...['skills use', 'skills drop', 'library add', 'library rm'].flatMap((verb) => owed('verbs', verb, null)),
-  ...owed('apply', 'get', '--all', '--search', '--phase', '--sort'),
-  ...owed('apply', 'apply', '--no-trust'),
-  ...owed('apply', 'delete', '--delete-branches', '--force-unmerged'),
-  ...owed('apply', 'copy', '--file', '--keep'),
-  ...owed('apply', 'propose', 'propose.dryRun'),
-  ...owed('apply', 'explain', '<resource>'),
 ];

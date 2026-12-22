@@ -9,8 +9,7 @@ import type { CodeModeStartOf } from '../../../contracts/code-mode.contract.ts';
 import { CLAUDE_RULES } from './rules.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
-import { passRefusal } from '../pass.ts';
-import { harnessMounts } from '../mounts.ts';
+import { harnessMounts, passRefusal } from '../pass.ts';
 
 /**
  * Claude Code's long-lived token, for a machine with no browser: the subscription token `claude setup-token` prints (`maker`), which

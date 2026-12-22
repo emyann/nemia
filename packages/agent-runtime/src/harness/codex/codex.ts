@@ -12,7 +12,7 @@ import { CODEX_DECLARATION, CODEX_DEFAULT_SANDBOX, CODEX_EFFORTS, CODEX_SANDBOXE
 import { codexRolloutEvents, codexRolloutFile } from './transcript.ts';
 import { codexMcpServerNames, codexMcpServers, mcpFolderOf, mcpRefuses, pickedProjectMcp } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
-import { harnessMounts } from '../mounts.ts';
+import { harnessMounts } from '../pass.ts';
 import { withoutTelemetry } from '../telemetry.ts';
 import { quote, WORDS_QUOTE } from '../../core/quote.ts';
 

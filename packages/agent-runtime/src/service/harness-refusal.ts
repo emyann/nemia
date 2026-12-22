@@ -7,7 +7,7 @@ import { bridgeAsked, claudeRefuses } from '../harness/claude/index.ts';
 import { remoteRefuses } from '../a2a/index.ts';
 import { own } from '../core/index.ts';
 import { misplacedOf, takersOf, type Capability } from '../harness/declaration.ts';
-import { harnessMounts } from '../harness/mounts.ts';
+import { harnessMounts } from '../harness/pass.ts';
 import { declarationOf, isRemote, isSpec, type HarnessConfig, type TaskSpec } from './options.ts';
 
 type Filed = TaskSpec & { harness: string };

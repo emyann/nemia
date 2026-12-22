@@ -37,7 +37,7 @@ import { everyMcpServer } from '../mcp.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
 import { claudeFolderEnv } from './folder.ts';
 import { withoutTelemetry } from '../telemetry.ts';
-import { harnessMounts } from '../mounts.ts';
+import { harnessMounts } from '../pass.ts';
 
 /** The options of `Options` this file sets: what `query()` is given, beside its prompt and the runner's own callbacks. */
 type AttachedOptions = Pick<

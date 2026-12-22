@@ -4,7 +4,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import type { HarnessSpec } from '../detached/detached.ts';
-import { harnessMounts } from '../mounts.ts';
+import { harnessMounts } from '../pass.ts';
 import { COMMAND_DECLARATION } from './vocabulary.ts';
 
 /** The arguments of a task the command harness reads; any other is refused (`commandHarness.refuses`). */

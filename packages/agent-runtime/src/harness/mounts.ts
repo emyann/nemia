@@ -83,9 +83,3 @@ export const mountsRefusalOf = (mounts: unknown) => {
   const twice = paths.find((at, i) => paths.indexOf(at) !== i);
   return twice === undefined ? undefined : `\`mounts\` names ${twice} twice. Give each folder once, with the one mode it is mounted in.`;
 };
-
-/**
- * The mounts a harness is told of: every one but those that are the backend's alone (`Mount.backendOnly`).
- * @param mounts The task's `config.mounts`; undefined where it is left out, which is none.
- */
-export const harnessMounts = (mounts: readonly Mount[] | undefined) => (mounts ?? []).filter((m) => m.backendOnly !== true);

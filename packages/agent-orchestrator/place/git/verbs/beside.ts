@@ -9,9 +9,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Beside } from '../../../contracts/beside-mounts.contract.ts';
 import { git, gitSays, isDirectory, refused } from '../git.ts';
-import type { PlaceRequests } from '../../../src/place/place.ts';
+import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
+
+/** One path beside a workspace, and whether its programs read it or write it. */
+type Beside = PlaceAnswers['beside']['beside'][number];
 
 /** Whether `file` is a regular file, a link to one included. */
 const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;

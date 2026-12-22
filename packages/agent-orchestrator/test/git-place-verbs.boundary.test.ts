@@ -478,11 +478,17 @@ test('snapshot of a named tag writes that commit, and refuses an unknown ref and
   assert.ok('refused' in held, JSON.stringify(held));
 });
 
-/** The git place with `home` as the person's home, reading their configuration there, and what it answers beside `workspace`. */
-const besideIn = (home: string, workspace: string) => {
+/**
+ * The git place with `home` as the person's home, reading their configuration there or in the folder `config` where it is given
+ * (`XDG_CONFIG_HOME`, never the machine's own), and what it answers beside `workspace`.
+ */
+const besideIn = (home: string, workspace: string, config?: string) => {
   const { GIT_CONFIG_GLOBAL: _global, ...env } = ENV;
-  const place = gitPlace({ env: { ...env, HOME: home, XDG_CONFIG_HOME: undefined } });
-  return answerOf(place.askNow('beside', { workspace })).beside;
+  vi.stubEnv('XDG_CONFIG_HOME', config);
+  const place = gitPlace({ env: { ...env, HOME: home, XDG_CONFIG_HOME: config } });
+  const { beside } = answerOf(place.askNow('beside', { workspace }));
+  vi.unstubAllEnvs();
+  return beside;
 };
 
 test("beside names each file git read its configuration from once, by the name git reads it by, and the person's ignore file", () => {
@@ -501,6 +507,9 @@ test("beside names each file git read its configuration from once, by the name g
   assert.deepEqual(besideIn(home, tree), [common, ...configured]);
   fs.writeFileSync(at('.config/git/ignore'), '*.log\n');
   assert.deepEqual(besideIn(home, tree), [common, ...configured, { path: at('.config/git/ignore'), access: 'read' }]);
+  fs.mkdirSync(at('elsewhere/git'), { recursive: true });
+  fs.writeFileSync(at('elsewhere/git/ignore'), '*.bak\n');
+  assert.deepEqual(besideIn(home, tree, at('elsewhere')), [common, ...configured, { path: at('elsewhere/git/ignore'), access: 'read' }]);
   fs.appendFileSync(at('dotfiles/gitconfig'), '[core]\n\texcludesFile = ~/mine\n');
   fs.writeFileSync(at('mine'), '*.tmp\n');
   assert.deepEqual(

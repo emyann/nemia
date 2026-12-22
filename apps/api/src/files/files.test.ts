@@ -174,6 +174,21 @@ test('a .json file uploads as the cli sends it and as curl -F sends it, kept und
   }
 });
 
+test('a picture curl sends with no type it knows is kept and served as its extension says, and a type a part does say is kept', async () => {
+  const bytes = crypto.randomBytes(200);
+  for (const [name, said, kept] of [
+    ['shot.WEBP', 'application/octet-stream', 'image/webp'],
+    ['shot.webp', 'image/png', 'image/png'],
+  ] as const) {
+    const res = await curled(name, bytes, said);
+    assert.equal(res.status, 201, await res.clone().text());
+    const file = (await res.json()) as FileObject;
+    assert.equal(file.mediaType, kept);
+    const content = await app().request(`/api/namespaces/acme/files/${file.id}/content`);
+    assert.equal(content.headers.get('content-type'), kept);
+  }
+});
+
 test('REFUSED: a file a byte past its cap is a 413 `RequestEntityTooLarge`, and nothing of it is kept', async () => {
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));

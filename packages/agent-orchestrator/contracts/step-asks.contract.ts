@@ -252,3 +252,48 @@ const approvalHoldLiftsSpec = spec<(approval: GateTry, heldBy: GateTry | null) =
 });
 /** `approvalHoldLifts`' type: whether taking `approval` back lifts the hold, `heldBy` the approval that put it, null for a person's. */
 export type ApprovalHoldLifts = Implementation<typeof approvalHoldLiftsSpec>;
+
+/**
+ * A node that comes after a gate, as an open wait's line reads it: its name; what it is, a node that carries out the changes the approval
+ * accepts (`applies`), a condition that routes (`routes`) or any other (`works`); whether the gated step's own closeout already routes
+ * past it (`passed`); and whether it comes, directly or through another, after some work or some condition behind the same gate.
+ */
+export type NodeBehind = {
+  readonly name: string;
+  readonly role: 'applies' | 'routes' | 'works';
+  readonly passed: boolean;
+  readonly afterWork: boolean;
+  readonly afterRoute: boolean;
+};
+
+/** Whether `node` is the first work on its way from the gate, and not on a way the closeout routes past. */
+const firstWork = (node: NodeBehind) => node.role === 'works' && !node.passed && !node.afterWork;
+
+/** Whether `node` is the first condition on its way from the gate. */
+const firstRoute = (node: NodeBehind) => node.role === 'routes' && !node.afterRoute;
+
+const heldFirstSpec = spec<(behind: readonly NodeBehind[]) => readonly string[]>({
+  ensures: {
+    theFirstWorkIsNamed: {
+      description: 'What waits is named by the first work behind the gate, on each way the closeout does not already route past',
+      condition: ({ input: [behind], output }) => behind.every((b) => !firstWork(b) || output.includes(b.name)),
+    },
+    onlyThatWorkWhereThereIsSome: {
+      description: 'Where some work comes first behind the gate, nothing else is named: no later step, no condition, no node that applies',
+      condition: ({ input: [behind], output }) =>
+        !behind.some(firstWork) || output.every((name) => behind.some((b) => b.name === name && firstWork(b))),
+    },
+    elseTheConditionIsNamed: {
+      description: 'Where no work is known to come, the first condition behind the gate is named, since the approval holds it too',
+      condition: ({ input: [behind], output }) =>
+        behind.some(firstWork) || behind.every((b) => !firstRoute(b) || output.includes(b.name)),
+    },
+    nothingElseIsNamed: {
+      description: 'Every name is of the first work or the first condition, so a gate with nothing but accepted changes behind it names none',
+      condition: ({ input: [behind], output }) =>
+        output.every((name) => behind.some((b) => b.name === name && (firstWork(b) || firstRoute(b)))),
+    },
+  },
+});
+/** `heldFirst`'s type: the nodes an open wait holds first, once its gate is approved. */
+export type HeldFirst = Implementation<typeof heldFirstSpec>;

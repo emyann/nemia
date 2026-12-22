@@ -142,6 +142,17 @@ test("a skill's row says which agent and which step name it, the step as <workfl
   assert.equal(namedBy('skipped'), undefined, "a plugin's skill is no row of this list");
 });
 
+test("a skill a built-in workflow ships, named by its agent, reads found and built in, even beside the library's copy of it", async () => {
+  addFactory({ name: 'counted', volumes: [`${scratch('nemia-api-uses-builtin-')}:rw`] });
+  attachWorkflow({ factory: 'counted', workflow: 'stats-review' });
+  const named = () => answered<SkillUse>(app.request('/api/namespaces/counted/skilluses/read-the-stats'));
+  const found = ({ status }: SkillUse) => [status.state, status.storedIn, status.message, status.namedBy];
+  const listed = ['listed', 'builtin', undefined, [{ by: 'agent', name: 'argus' }]];
+  assert.deepEqual(found(await named()), listed);
+  assert.equal((await send('POST', '/api/skills/read-the-stats/copy')).ok, true, 'copied into the library');
+  assert.deepEqual(found(await named()), listed);
+});
+
 test('the default namespace serves the whole library of skills, whatever list the daemon wrote for it', async () => {
   const file = path.join(root, 'factories', 'default', 'skills.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });

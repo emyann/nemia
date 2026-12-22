@@ -8,6 +8,7 @@
  */
 import path from 'node:path';
 import {
+  BUILTIN_WORKFLOW_SKILLS,
   dropSkillUse,
   homeSkillsOff,
   putSkillUse,
@@ -29,6 +30,7 @@ import { wantsTable } from '../../objects/table.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
 import { listed } from '../../definitions/served.ts';
 import { skillsFoundIn } from '../../skills/handlers.ts';
+import { skillFoldersIn } from '../../workflows/builder.ts';
 import { factoryNamed, queryOf } from './parts.ts';
 
 /** The route of the row `name` of `namespace`, as a refusal says it. */
@@ -36,6 +38,9 @@ const routeOf = (method: string, namespace: string, name: string) => `${method} 
 
 /** Where a skill held outside the factory's folders is stored: the library's or Nemia's own, which a row adds to the list. */
 const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || storedIn === 'builtin';
+
+/** Where a skill a built-in workflow ships is stored: beside its agents, where its steps look before the library. */
+const SHIPPED = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
 
 /** The words a missing skill says, naming the fix. */
 const missingFix = (namespace: string, name: string, remembered: boolean) =>
@@ -45,8 +50,7 @@ const missingFix = (namespace: string, name: string, remembered: boolean) =>
 
 /**
  * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
- * agent or
- * a step names that are found nowhere, each by name.
+ * agent or a step names, each by name. A name a built-in workflow ships is found there while the list holds no row of it.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
  * @param list The list the rows are read over, the factory's own as it is where none is given.
@@ -63,6 +67,11 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
       ...namers.flatMap(({ skills }) => skills),
     ]),
   ].sort();
+  const shipped = new Set(skillFoldersIn(BUILTIN_WORKFLOW_SKILLS));
+  const heldAs = (name: string) => {
+    const held = found.get(name);
+    return held !== undefined && outside(held.heldIn) && list[name] === undefined && shipped.has(name) ? SHIPPED : held;
+  };
   const born = skillListStamp(s.home, namespace);
   const startOf = (held: ReturnType<typeof found.get>) =>
     held === undefined ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
@@ -71,10 +80,15 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
       ? (chosen ?? 'named')
       : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen, homeOff: off.has(name) });
   return names.flatMap((name) => {
-    const held = found.get(name);
+    const held = heldAs(name);
     const row = list[name];
     const namedBy = namers.filter(({ skills }) => skills.includes(name)).map(({ by, name: who }) => ({ by, name: who }));
-    const state = skillUseStateOf({ storedIn: held?.heldIn ?? null, remembered: row !== undefined, named: namedBy.length > 0 });
+    const state = skillUseStateOf({
+      storedIn: held?.heldIn ?? null,
+      remembered: row !== undefined,
+      named: namedBy.length > 0,
+      shipped: shipped.has(name),
+    });
     if (state === 'absent') return [];
     return [
       {

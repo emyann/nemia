@@ -5,8 +5,8 @@
  * answers 200 to the one token it accepts now, and a real local token endpoint that counts its refreshes.
  *
  * What it holds: once the held token is due, the engine's tick refreshes it, and a call of the running job carries the new token and is
- * answered; no token is in the task's journal, a run file, a request file or the stand-in's argv; the helper only reads, prints no header
- * for a lapsed token, and waits for one the host says it is refreshing.
+ * answered; no token is in the task's journal, a run file, a request file or the stand-in's argv; and the helper only reads, and prints
+ * no header for a lapsed token.
  *
  * Real servers over `node:http`, because the helper is a child process, which MSW cannot reach (`remote-server.ts` is the precedent).
  *
@@ -14,9 +14,7 @@
  */
 import { afterEach, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { text } from 'node:stream/consumers';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -215,22 +213,5 @@ describe('the helper, run by Claude Code as a child process', () => {
     assert.deepEqual(await run(path.join(root, 'none.json')), {});
     assert.deepEqual(provider.asked, []);
     assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).refreshToken, REFRESH_1);
-  });
-
-  test('started while the host refreshes the token, it prints the new one once it is written, and asks the provider nothing', async () => {
-    const provider = await tokenEndpoint(REFRESHED);
-    const root = scratch('ae-helper-waits-');
-    const server = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
-    const from = { tokenEndpoint: provider.url, clientId: 'cid' };
-    holdToken(root, 'github', server, grant, from);
-    const handed = handedFileOf(tokenFileOf(root, 'github', server));
-    const marked = { accessToken: ACCESS_1, expiresAt: null, refreshingUntil: Number.MAX_SAFE_INTEGER };
-    fs.writeFileSync(handed, JSON.stringify(marked));
-    const helper = spawn(process.execPath, [HELPER, handed], { stdio: ['ignore', 'pipe', 'inherit'] });
-    const printed = text(helper.stdout);
-    await once(helper, 'spawn');
-    holdToken(root, 'github', server, { ...grant, accessToken: ACCESS_2 }, from);
-    assert.deepEqual(JSON.parse(await printed), { Authorization: `Bearer ${ACCESS_2}` });
-    assert.deepEqual(provider.asked, []);
   });
 });

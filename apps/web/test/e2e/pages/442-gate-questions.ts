@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, openFold, photograph, readCloseout, themeOf, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, readCloseout, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -100,10 +100,10 @@ export default {
       if (!approval.actor || approval.message !== words.join('\n\n'))
         throw new Refused(`the approval's words are the answers, in the package's words — it holds ${JSON.stringify(approval)}`);
       await expectVisible(
-        (await openFold(await openedPart(page, gated), 'detail')).locator(`section[aria-label="The approval of ${gated}"] [data-words]`, {
+        (await openedPart(page, gated)).locator(`section[aria-label="The approval of ${gated}"] [data-words]`, {
           hasText: `The person's answers to ${gated}'s questions:`,
         }),
-        `the approval shows in ${gated}'s Detail, its words the answers`,
+        `the approval shows in ${gated}'s part, its words the answers`,
       );
 
       dropStoredAsks(id);

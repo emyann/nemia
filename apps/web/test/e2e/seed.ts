@@ -3706,3 +3706,156 @@ export function writeChanging(root: string, id = CHANGING.id, now = Date.now()) 
   storeRecord(id, changingRecord(root, id, false, now));
   return { files: [home, path.join(root, 'runs', id)], tasks: [task] } satisfies { files: string[]; tasks: string[] };
 }
+
+/** The shape of what a step asks around its gate, whole, as its `output:` declares it: a wait on a run or a card, or a thing to do. */
+const AROUND = {
+  type: 'array',
+  items: {
+    anyOf: [
+      {
+        type: 'object',
+        description: 'Work what comes after the gate waits for: it is held until that work succeeds.',
+        properties: {
+          kind: { type: 'string', enum: ['wait'] },
+          name: { type: 'string', description: 'A lowercase word this ask is found by.' },
+          on: {
+            type: 'object',
+            properties: {
+              kind: { type: 'string', enum: ['Run', 'Card'], description: 'Whether `name` is a run or a card.' },
+              name: { type: 'string', description: "The run's id, or the card's name, as Nemia lists it." },
+            },
+            required: ['kind', 'name'],
+            additionalProperties: false,
+          },
+          why: { type: 'string', description: 'Why it waits, in one line a person reads.' },
+        },
+        required: ['kind', 'name', 'on', 'why'],
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        description: 'Something only a person can do, outside Nemia. A person says when it is done.',
+        properties: {
+          kind: { type: 'string', enum: ['do'] },
+          name: { type: 'string', description: 'A lowercase word this ask is found by.' },
+          what: { type: 'string', description: 'What the person does, in one line.' },
+          why: { type: 'string', description: 'Why it is needed, in one line a person reads.' },
+        },
+        required: ['kind', 'name', 'what', 'why'],
+        additionalProperties: false,
+      },
+    ],
+  },
+} as const;
+
+/**
+ * A run whose gated step asks more than its approval, written by its page for its visit and taken back before it ends (`writeAround`):
+ * `plan → file-cards` and `plan → build`, gated at plan, which signed off asking for a wait on HELD, a run in flight, for a thing only a
+ * person can do, and proposing two cards. The page declines one card, approves, and then reads the run as a pass leaves it: the other
+ * card filed, and build held until HELD lands.
+ */
+export const AROUND_THE_GATE = {
+  id: 'gate-asks-e2e',
+  title: 'What a gate asks besides',
+  gated: 'plan',
+  node: 'file-cards',
+  held: 'build',
+  wait: { kind: 'wait', name: 'the-other-run', on: { kind: 'Run', name: HELD.id }, why: 'It builds on what that run changes.' },
+  toDo: { kind: 'do', name: 'set-the-secret', what: 'Set the deploy secret', why: 'Only an owner of the repository can.' },
+  cards: [
+    { name: 'tidy-the-inbox', title: 'Tidy the inbox' },
+    { name: 'move-the-reads', title: 'Move the reads' },
+  ],
+  declined: 'move-the-reads',
+} as const;
+
+/** The record of AROUND_THE_GATE's run, or, where `filed`, as it is once a pass has filed the card that was not declined. */
+export function aroundRecord(root: string, filed: boolean, now = Date.now()) {
+  const { id, title, gated, node, held, cards, declined } = AROUND_THE_GATE;
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const schema = {
+    type: 'object',
+    properties: { asks: AROUND, changes: CHANGED },
+    required: ['asks', 'changes'],
+    additionalProperties: false,
+  };
+  const output = { file: `${gated}.schema.json`, schema, shapes: { asks: 'asks', changes: 'changes' } };
+  const acts = cards.map((c) => ({ card: `${id}-${node}-${c.name}`, act: c.name === declined ? 'declined' : 'create' }));
+  return JSON.stringify(
+    {
+      id,
+      repo: '/code/hkb-v2',
+      workspace: '/code/hkb-v2',
+      baseRef: '19c9365',
+      branch: 'main',
+      isolate: true,
+      brief: `${title}\n\nA run written by the gate's asks page of npm run e2e, and taken back when it leaves.`,
+      workflowDir: path.join(root, `workflow-${id}`, 'build'),
+      stepsFiles: keptStepsAt(root, [
+        { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output },
+        { name: node, kind: 'card', place: 'git', after: [gated], body: 'File them.', forEach: `${gated}.changes` },
+        { name: held, after: [gated], body: `Do ${held}.`, harness: 'claude' },
+      ]),
+      gates: [gated],
+      createdAt: ago(10),
+      steps: {
+        [gated]: { taskId: `${id}-${gated}` },
+        [node]: { taskId: null, ...(filed ? { sent: { cards: acts, at: ago(1) } } : {}) },
+        [held]: { taskId: null },
+      },
+      factory: 'nemia',
+    },
+    null,
+    2,
+  );
+}
+
+/**
+ * Writes AROUND_THE_GATE into the store at `root`: its record, its folder and plan's task, ended once with the closeout it gave. Answers
+ * every path written, to take back; its record is taken back by `dropStoredRun`.
+ */
+export function writeAround(root: string, now = Date.now()) {
+  const { id, gated, node, held, wait, toDo, cards } = AROUND_THE_GATE;
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const home = path.join(root, `workflow-${id}`);
+  const dir = path.join(home, 'build');
+  const task = `${id}-${gated}`;
+  const changes = cards.map((c) => ({
+    kind: 'Card',
+    action: 'create',
+    name: c.name,
+    resourceVersion: null,
+    body: `${c.title}\n\nDo it.`,
+    labels: [],
+    files: [],
+  }));
+  const closeout = {
+    outcome: 'done',
+    summary: 'The plan, and what it asks besides.',
+    needs: null,
+    artifacts: [],
+    asks: [wait, toDo],
+    changes,
+  };
+  taskJournalWritten(
+    root,
+    task,
+    lines([
+      { kind: 'filed', at: ago(9), brief: `Do ${gated}.`, cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
+      { kind: 'starting', at: ago(8.9), attempt: 1 },
+      { kind: 'spawned', at: ago(8.9), attempt: 1 },
+      { kind: 'ended', at: ago(7), attempt: 1, sessionId: `ae/${task}/1`, observed: 'done', reason: 'harness', closeout },
+      { kind: 'settled', at: ago(7), outcome: 'succeeded' },
+    ]),
+  );
+  write(path.join(dir, `${gated}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: ${gated}.schema.json\n---\nDo ${gated}.\n`);
+  write(path.join(dir, `${node}.md`), `---\nkind: card\nplace: git\nafter: ${gated}\nforEach: ${gated}.changes\n---\nFile them.\n`);
+  write(path.join(dir, `${held}.md`), `---\nkind: step\nplace: git\nafter: ${gated}\nharness: claude\n---\nDo ${held}.\n`);
+  const properties = { asks: { 'x-shape': 'asks' }, changes: { 'x-shape': 'changes' } };
+  write(
+    path.join(dir, `${gated}.schema.json`),
+    `${JSON.stringify({ type: 'object', properties, required: ['asks', 'changes'], additionalProperties: false }, null, 2)}\n`,
+  );
+  storeRecord(id, aroundRecord(root, false, now));
+  return { files: [home, path.join(root, 'runs', id)], tasks: [task] } satisfies { files: string[]; tasks: string[] };
+}

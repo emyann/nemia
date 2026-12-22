@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, passTaken, photograph, themeOf, openedPart, backToRun } from '../board.ts';
+import { fed, passTaken, photograph, themeOf, openedPart, backToRun } from '../board.ts';
 import { expectTexts, idle, settled } from '../checks.ts';
 import { HELD, REGATED, takeBackRegated, writeRegated } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -17,7 +17,7 @@ export default {
   /**
    * Who made a write is drawn beside it, in objects' words of the actor: REGATED is written with plan's approval made by the user owner on
    * the token `laptop`, and held until HELD by the user `operator` on its token `ops`, each as its file keeps the actor. The run's page
-   * says each under the write — plan's approval, in its part's Detail, `owner, on laptop`, and the hold, `operator, on
+   * says each under the write — plan's approval, in its part, `owner, on laptop`, and the hold, `operator, on
    * ops` — then both files are taken back, from the runs page so no read finds the run gone, its record before its files
    * (`takeBackRegated`), and the feed told: every page after reads the store as seeded.
    */
@@ -36,8 +36,8 @@ export default {
       fed(REGATED.id, 'held');
       await page.goto(new URL(`/runs/${REGATED.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const detail = await openFold(await openedPart(page, 'plan'), 'detail');
-      const byPerson = detail.locator('section[aria-label="The approval of plan"] [data-actor="user"]');
+      const part = await openedPart(page, 'plan');
+      const byPerson = part.locator('section[aria-label="The approval of plan"] [data-actor="user"]');
       await expectTexts(byPerson, ['owner, on laptop'], "plan's approval says the owner made it, on the token laptop");
       await backToRun(page);
       const byAgent = page.locator('section[aria-label="Held"] [data-actor="user"]');

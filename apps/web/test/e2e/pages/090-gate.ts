@@ -211,14 +211,19 @@ export default {
     if (storedRecordText(id) !== seededRecord)
       throw new Refused(`the api writes nothing of the run's record — the store's record of ${id} changed`);
 
-    const approval = (await openFold(section, 'detail')).locator(`section[aria-label="The approval of ${gated}"]`);
+    const approval = section.locator(`section[aria-label="The approval of ${gated}"]`);
     await expectVisible(approval, `the approval shows under ${gated} once the run is read again`);
     const words = await approval.locator('[data-words]').textContent();
     if (words !== GATED.words) throw new Refused(`the approval's words are shown as they were written — it shows ${JSON.stringify(words)}`);
     await expectVisible(approval.locator(`time[datetime="${took.at}"]`), 'with when it was given');
     await expectCount(gateOf(page), 0, 'and the gate is gone: nothing to approve');
     await expectCount(page.locator('[data-run-ask]'), 0, 'and the one ask with it: nobody is waited on');
-    await expectVisible(section.locator('dd', { hasText: /^approved, try 1$/ }), "the step's facts say its gate is approved");
+    const detail = await openFold(section, 'detail');
+    await expectVisible(
+      detail.locator('dd', { hasText: /^approved, try 1$/ }),
+      "the step's facts, in its Detail, say its gate is approved",
+    );
+    await expectCount(detail.locator('section[aria-label^="The approval of"]'), 0, 'and the approval itself is no part of it');
     await settled(page);
     await photograph(page, path.join(OUT, `gate-approved-${await themeOf(page)}.png`), { fullPage: true });
 

@@ -404,3 +404,30 @@ test('REFUSED: the count in a press rolls once when a press changes it, and chan
     }
   }
 });
+
+test('REFUSED: a thing to do says it is done by one line that comes with its tick, and at once under reduced motion', WAITED, async () => {
+  const id = ids.find((one) => one === 'run-approved--every-ask');
+  assert.ok(id, 'the story of an approval with everything asked is built');
+  for (const still of [false, true]) {
+    const page = await openStory(browser, served.at, 'dark', id, { still });
+    try {
+      const moves = (at: string) =>
+        page
+          .locator(at)
+          .first()
+          .evaluate((element) =>
+            element.getAnimations({ subtree: true }).map((one) => Number(one.effect?.getComputedTiming().duration ?? 0)),
+          );
+      assert.deepEqual(await moves('[data-approval]'), [], 'at rest nothing of the approval moves');
+      await page.locator('[data-ask="protect"] label').click();
+      await page.locator('[data-ask="protect"] [data-ask-done]').waitFor({ state: 'attached' });
+      const came = await moves('[data-ask="protect"]');
+      if (still) assert.deepEqual(came, [], 'nothing moves for a person who asked for that');
+      else assert.ok(came.length > 0 && came.every((ms) => ms <= 350), `the line comes in, in 350 ms at most: ${came}`);
+      for (const wait of ['waits', 'met', 'never'])
+        assert.deepEqual(await moves(`[data-ask-stands="${wait}"]`), [], `a wait that ${wait} does not move with it`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});

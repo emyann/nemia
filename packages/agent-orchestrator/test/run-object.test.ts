@@ -321,10 +321,10 @@ test("a run's spec says each step's declared fields in order, with their shapes,
       root: 'root',
       elements: {
         root: { type: 'Stack', props: {}, children: ['field:pr', 'field:notes'] },
-        'field:pr': { type: 'Link', props: { href: 'https://x.test/pr/1' }, children: [] },
-        'field:notes': { type: 'Prose', props: { text: 'n' }, children: [] },
+        'field:pr': { type: 'Link', props: { href: { $state: '/output/pr' } }, children: [] },
+        'field:notes': { type: 'Prose', props: { text: { $state: '/output/notes' } }, children: [] },
       },
     },
-    'its view is each field it gave, by the part its shape or its type picks',
+    'its view names each field it gave, by the part its shape or its type picks, and repeats no value',
   );
 });

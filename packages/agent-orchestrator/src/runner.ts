@@ -703,6 +703,7 @@ export {
 export { OWNER, actorOf, grantCallerOf, type Caller, type ProposalCaller } from './caller/index.ts';
 export { proposeProgram, undoProgram } from './propose/propose.verb.ts';
 export { saveApprovedFor, saveProgram } from './propose/save.verb.ts';
+export { agentWouldBe } from './apply/write.verb.ts';
 export { workflowStepsWritten } from './propose/current.verb.ts';
 export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';
@@ -751,6 +752,7 @@ export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } f
 export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';
 export { TIMEOUT as PAUSE_TIMEOUT } from './pause/pause-timeout.verb.ts';
+export { allowBare, disallowBare, wallNowRead } from './wall/wall.verb.ts';
 export { passesNow } from './meter/passes.verb.ts';
 export { SERIES } from './series/commands.verb.ts';
 export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';
@@ -769,6 +771,7 @@ export {
   libraryAddList,
   libraryAddNamed,
   libraryAddWritten,
+  librarySkillUsers,
   libraryUsers,
   refOf,
   skillNamers,

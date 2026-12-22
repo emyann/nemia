@@ -20,7 +20,6 @@ card
 workflow-step
 agents
 factory-skills
-factory-skills-source
 factory-agents
 factory-permissions
 quota-unanswered
@@ -176,3 +175,4 @@ factory-upgrade
 catalogs
 catalog-add
 new-factory
+library-skill

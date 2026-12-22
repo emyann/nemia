@@ -27,6 +27,8 @@ import { addPass, summaryDue, summaryLine, type Interval, type Reading } from '.
 import { PASS_SERIES } from '../meter/meter.verb.ts';
 import { seriesBorn } from '../telemetry/telemetry.store.ts';
 import { heldLines, pausedWords, RESUMED } from '../pause/pause.ts';
+import { bareWarning } from '../wall/wall.ts';
+import { wallOf } from '../wall/read.verb.ts';
 import { refusalLines, type Pass } from '../tick/tick.verb.ts';
 import { freshWorkingSet, workingSetGiven } from '../tick/working-set.verb.ts';
 import { runController } from '../controller/run.verb.ts';
@@ -330,6 +332,20 @@ export const logPass = Effect.fn('logPass')(function* (pass: Pass, was: UpSaid) 
 });
 
 /**
+ * Warns that sessions run with no wall (`bareWarning`) where they do, once at the daemon's first pass and again each time its words
+ * change, and says once that they no longer do. Answers what stands said.
+ * @param e The engine the daemon runs its sessions on.
+ * @param home The store's root.
+ * @param was The warning said last, or undefined where none stands.
+ */
+const bareLogged = Effect.fnUntraced(function* (e: Engine, home: string, was: string | undefined) {
+  const now = bareWarning(yield* wallOf(e, home));
+  if (now === was) return now;
+  yield* now === undefined ? Effect.logInfo('no session runs with no wall any more') : Effect.logWarning(now);
+  return now;
+});
+
+/**
  * The feed's line that this daemon has taken the store, saying how the one before it ended (`startedLine`); a line it could not write is
  * a warning, never a failed start.
  */
@@ -516,6 +532,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     if (onTaken) yield* onTaken(taken);
     yield* Effect.forkScoped(over(e)(programController()));
     let said = NOTHING_SAID;
+    let bareSaid: string | undefined;
     return yield* runController(
       { repo, workingSet: ws, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },
       stillOwned(home, taken.held, holder),
@@ -524,6 +541,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
           passed(home, taken.held);
           yield* Deferred.succeed(answered, undefined);
           said = yield* logPass(pass, said);
+          bareSaid = yield* bareLogged(e, home, bareSaid);
         }),
     ).pipe(Effect.provideService(NeedsMemory, memo), over(e));
   }) satisfies Effect.Effect<never, unknown, Scope.Scope | PlaceService | StoreRoot | StoreConfig>;

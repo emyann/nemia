@@ -49,7 +49,9 @@ importing it.
 The runtime owns how a session runs; the layers above own what it means. The Kubernetes test settles a new field on the runtime's
 task: if the Pod spec (`core/v1`) has one — a container's command, args, env, volumes, restart policy, resources, priority — it is the
 runtime's. Where a session runs is the runtime's too, a backend it chooses alone (`packages/agent-runtime/src/harness/backend.ts`,
-`packages/agent-runtime/docs/backends.md`): no task, step or workflow names one.
+`packages/agent-runtime/docs/backends.md`): no task, step or workflow names one. It walls
+wherever the machine can; whether a session may start where it cannot is asked of the layer above at each start
+(`EngineOptions.wall.bare`), which answers with a person's word on the store (`nemia bare`, `packages/agent-orchestrator/src/wall/`).
 
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
@@ -386,7 +388,8 @@ is `the person, on board-<day>`; from their terminal, `the person, on local`; fr
 **Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
 old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, and
 the writes of the machine, `MACHINE_RESOURCES`, in `objects`' `request-attributes.ts`); the api refuses such a call at every access mode
-unless a role grants it (`adminAlone`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
+unless a role grants it (`adminAlone`). One write no agent makes whatever its roles: letting sessions run with no wall, and taking that
+back (`PUT` and `DELETE /api/wall/bare`, `bareChange`, refused `PersonOnly`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
 `escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
 it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it

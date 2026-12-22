@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { until, WAITED } from 'agent-runtime/testing';
 import { testPlace } from '../place/memory/index.ts';
 import { runGiven, runOver } from './placed.ts';
@@ -25,7 +26,7 @@ import { sdkArgValue } from './sdk-argv.ts';
 import { decideRun, engine, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import type { Env } from '../src/config/config.store.ts';
 
-const ROOT = scratch('wf-terminal-skill-');
+const ROOT = allowBare(scratch('wf-terminal-skill-'));
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 const BIN = scratch('wf-terminal-skill-bin-');
 const RECORD = scratch('wf-terminal-skill-record-');

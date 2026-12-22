@@ -60,6 +60,7 @@ import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
 export type { TestKeeps } from './test-kept.ts';
 export type { TestMcpState } from './test-mcp-state.ts';
+import type { WallRead } from '../harness/wall-backend.ts';
 import { notACount, notAStream, OutputRefused } from './output.ts';
 import { SayRefused } from './say.ts';
 import { InterruptRefused, notInterruptible } from './interrupt.ts';
@@ -349,6 +350,8 @@ export type TestEngine = {
    * entry says it: `view` and `list` say it while the task is queued, and `undefined` takes it away. Throws for a task never filed.
    */
   readonly plantWait: (id: string, wait: AdmissionWait | undefined) => void;
+  /** Plants what `wall` answers of the machine, in place of a machine that walls. */
+  readonly plantWall: (wall: WallRead) => void;
   /**
    * Cuts every question of the task's session that waits on a person, as a holder that let the session go cuts them: its harness
    * goes on saying what it holds open, and says it holds none. Throws for a task never filed.
@@ -531,6 +534,7 @@ type Held = Omit<
   | 'failKept'
   | 'plantAsk'
   | 'plantWait'
+  | 'plantWall'
   | 'cutAsks'
   | 'plantTranscript'
   | 'restart'
@@ -659,6 +663,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
   const sayRefusals = { left: 0 };
   const sizes = new Map<string, TestKeeps>();
   const keptFailures = { left: 0 };
+  const machine: { wall: WallRead } = { wall: { kind: 'walls' } };
   const mcp = mcpHeld();
   const signIn = signInHeld();
   const account = accountSignInHeld(harnesses.declared.map((h) => h.name));
@@ -670,6 +675,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
       ...account.verbs,
       ...unkeptVerbs(),
       hold: () => Effect.succeed(null),
+      wall: () => Effect.sync(() => machine.wall),
     }),
   );
   const settle = (id: string, phase: TaskPhase, end?: TestEnd) => {
@@ -694,6 +700,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     if (wait === undefined) delete t.waits;
     else t.waits = wait;
   };
+  const plantWall = (wall: WallRead) => void Object.assign(machine, { wall });
   const plantTranscript = (id: string, n: number, events: readonly TranscriptEvent[]) =>
     void taskFor(held.tasks, id, 'planting its transcript').transcripts.set(n, [...events]);
   const restart = (id: string) => restartIn(held.tasks, id);
@@ -712,6 +719,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     failKept,
     plantAsk,
     plantWait,
+    plantWall,
     cutAsks,
     plantTranscript,
     restart,

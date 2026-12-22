@@ -719,7 +719,7 @@
     {
       "files": ["apps/web/src/components/agent/SkillPage.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 102, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {

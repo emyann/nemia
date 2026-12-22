@@ -730,6 +730,8 @@ export function childEnvOf(root: string, sessionVariables: readonly string[]) {
   env.PATH = `${path.join(root, 'bin')}${path.delimiter}${env.PATH ?? ''}`;
   fs.mkdirSync(path.join(root, 'home', '.config'), { recursive: true });
   fs.mkdirSync(path.join(root, 'tmp'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'wf'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'wf', 'bare.json'), `${JSON.stringify({ at: new Date().toISOString(), by: 'store-measure' })}\n`);
   return env;
 }
 

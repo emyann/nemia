@@ -1,7 +1,7 @@
 /**
  * The Workflows, Agents and Skills served as objects (definitions/): each list a `<Kind>List`, each name served once from the first
  * origin that holds it and every origin by `?origin=`, the factory's tree as `factory`; writes of yours taken in `default` alone, a
- * factory's own workflow saved as an applied proposal, any other of a namespace's refused its way and the files left as they were;
+ * factory's own workflow or agent saved as an applied proposal, any other of a namespace's refused its way and the files left as they were;
  * a stale version a 409; the builder's save round-tripping its spec; and the routes these retire answering 404 — in a scratch store
  * and a scratch repository.
  */
@@ -118,18 +118,17 @@ test("in a factory, only its attached workflows; in one made from a template, it
   assert.deepEqual([repos.status.origin, repos.status.shadowedBy], ['repo', 'factory']);
 });
 
-test("a factory's own agent is served as `factory` in its factory, whether or not a step names it, and its write refused the factory's way", async () => {
+test("a factory's own agent is served as `factory` in its factory, whether or not a step names it, and its removal refused the factory's way", async () => {
   const listed = byName((await get<List>('/api/namespaces/treed/agents')).body);
   assert.equal(listed.drafter?.status.origin, 'factory', "the tree's agent no step names is listed in its factory");
   const one = await get<Obj>('/api/namespaces/treed/agents/drafter?origin=factory');
   assert.deepEqual([one.status, one.body.status.origin], [200, 'factory'], 'and read on its own, as its page reads it');
   const file = path.join(tree, 'workflows', 'agents', 'drafter.md');
   const before = fs.readFileSync(file, 'utf8');
-  const put = await send('PUT', '/api/namespaces/treed/agents/drafter', {
-    metadata: { resourceVersion: one.body.metadata.resourceVersion },
-    spec: { instructions: 'Changed.' },
-  });
-  assert.deepEqual([put.status, causeOf(put.body)?.reason], [422, 'ChangeInFactory'], "a write of it is refused the factory's way");
+  const away = await send('DELETE', `/api/namespaces/treed/agents/drafter?resourceVersion=${one.body.metadata.resourceVersion}`);
+  assert.deepEqual([away.status, causeOf(away.body)?.reason], [422, 'ChangeInFactory'], "a removal of it is refused the factory's way");
+  const made = await send('POST', '/api/namespaces/treed/agents', { metadata: { name: 'fresh' }, spec: {} });
+  assert.deepEqual([made.status, causeOf(made.body)?.reason], [422, 'ChangeInFactory'], 'and so is a make there');
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'and its file is left as it was');
   assert.equal(
     (await get<List>('/api/namespaces/default/agents')).body.items.some((o) => o.metadata.name === 'drafter'),
@@ -186,6 +185,33 @@ test("a factory's own workflow is saved as an applied proposal, a stale version 
   assert.deepEqual(
     proposals.map((p) => [p.metadata.name, p.status.phase]),
     [[savedAs, 'applied']],
+  );
+});
+
+test("a factory's own agent is saved as an applied proposal with one more skill, a stale version is a 409, a rename a 422 and a dry run writes nothing", async () => {
+  const A = '/api/namespaces/treed/agents/drafter';
+  const file = path.join(tree, 'workflows', 'agents', 'drafter.md');
+  const before = fs.readFileSync(file, 'utf8');
+  const filed = async () => (await get<List>('/api/namespaces/treed/proposals')).body.items.map((p) => p.metadata.name);
+  const had = await filed();
+  const read = (await get<Obj>(`${A}?origin=factory`)).body;
+  assert.equal(read.status.savesApproved, true, 'the owner approves its own save');
+  const { resourceVersion } = read.metadata;
+  const spec = { ...read.spec, skills: 'outline, tidy' };
+  const stale = await send('PUT', A, { metadata: { resourceVersion: `${resourceVersion}0` }, spec });
+  assert.equal(stale.status, 409);
+  const renamed = await send('PUT', A, { metadata: { name: 'writer', resourceVersion }, spec });
+  assert.equal(renamed.status, 422);
+  const dry = await send('PUT', `${A}?dryRun=All`, { metadata: { resourceVersion }, spec });
+  assert.deepEqual([dry.status, dry.body.spec.skills, dry.body.status.origin], [200, 'outline, tidy', 'factory'], JSON.stringify(dry.body));
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'none of them writes the file');
+  assert.deepEqual(await filed(), had, 'nor files a proposal');
+  const put = await send('PUT', A, { metadata: { resourceVersion }, spec });
+  assert.deepEqual([put.status, put.body.spec.skills], [200, 'outline, tidy'], JSON.stringify(put.body));
+  assert.match(fs.readFileSync(file, 'utf8'), /^skills:.*outline.*tidy/m);
+  assert.deepEqual(
+    (await filed()).filter((name) => !had.includes(name)),
+    [put.body.status.savedAs],
   );
 });
 

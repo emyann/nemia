@@ -165,22 +165,42 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
     return yield* counted('Workflow', factory, object);
   });
 
-/** An Agent of the factory's tree written or removed, the result schema its spec's `output` carries written beside it. */
-const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
+/**
+ * The Agent door's write of the agent `object` in the factory's tree, the result schema its spec's `output` carries beside it; under
+ * `dryRun` every check of the door is made and nothing is written.
+ */
+const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObject, dryRun: boolean) =>
   Effect.gen(function* () {
     const dir = yield* treeDir(place.home, factory, 'agents');
     const name = AgentName.read(object.metadata.name);
-    const door = (yield* AgentDoor).agents;
-    if (verbOf(object) === 'delete') {
-      yield* door.remove(name, yield* digestNow(place, factory, object), { dir, anywhere: true });
-      return uncounted(object);
-    }
     const spec = object.spec as AgentSpec;
-    yield* door.write(name, agentDraftOf(name, spec), yield* digestNow(place, factory, object), {
+    return yield* (yield* AgentDoor).agents.write(name, agentDraftOf(name, spec), yield* digestNow(place, factory, object), {
       dir,
       anywhere: true,
       ...(spec.output !== undefined && { schema: spec.output }),
+      ...(dryRun && { dryRun }),
     });
+  });
+
+/**
+ * The agent `object` as the apply of its proposal would leave it in the factory's tree, checked as that apply checks it and nothing
+ * written: what the Agent door's dry-run write answers, refused as the write would be.
+ * @param place Where the definitions are read.
+ * @param factory The factory whose tree holds the agent.
+ * @param object The Agent as a proposal carries it.
+ */
+export const agentWouldBe = (place: ProposalPlace, factory: string, object: ProposedObject) => agentWrite(place, factory, object, true);
+
+/** An Agent of the factory's tree written or removed, the result schema its spec's `output` carries written beside it. */
+const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
+  Effect.gen(function* () {
+    if (verbOf(object) === 'delete') {
+      const dir = yield* treeDir(place.home, factory, 'agents');
+      const name = AgentName.read(object.metadata.name);
+      yield* (yield* AgentDoor).agents.remove(name, yield* digestNow(place, factory, object), { dir, anywhere: true });
+      return uncounted(object);
+    }
+    yield* agentWrite(place, factory, object, false);
     return yield* counted('Agent', factory, object);
   });
 

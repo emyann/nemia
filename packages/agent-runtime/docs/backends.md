@@ -1,10 +1,23 @@
 # Backends: where a session runs
 
 A **backend** is where a session's process runs, and what the runtime does at its start with each thing the session asks of that place.
-The runtime alone chooses it: the engine builds one (`runnersOf`, `attachedSessions`), and a task, a step, an agent or a workflow never
-names one. The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
-proved in `contracts/backend.contract.ts`. The engine builds the wall backend where the machine can wall (`wallRefusal` is undefined) and the host
-backend elsewhere.
+The runtime alone chooses it, and a task, a step, an agent or a workflow never names one. The code is `src/harness/backend.ts` (the
+seam), `src/harness/host.ts` (the host backend), `src/harness/wall-backend.ts` (the wall backend) and `src/harness/chosen-backend.ts` (the
+choice); what a backend does with a request is proved in `contracts/backend.contract.ts`, and the choice in `contracts/wall-start.contract.ts`.
+
+## The choice, at each start
+
+The engine builds one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the session starts
+inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
+what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed(harness)`, asked at each start with
+the task's harness, and `words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
+`ae` does. The orchestrator gives one, which reads a person's word (`storeWall`).
+
+**What the machine can do is read by one probe** (`wallNow`), which starts the wall's program in a child of its own, never in the
+engine's loop, and gives it five seconds: one that hangs reads missing and holds nothing else up. An answer that the machine walls is kept
+for the process. A missing one is asked again once it is ten seconds old, so a wall installed while the engine runs is used at the next
+start, with no restart. The first pass waits for the first answer. `Engine.wall()` is the same read for the layer above (`WallRead`):
+`walls`, or `missing` with the words and each command that mends it.
 
 ## What a backend is given
 
@@ -43,9 +56,11 @@ word it gives to the harness's own rules (a read-only mount is a deny rule of th
 (`declared.walls` is false) and refuses `network: 'none'`, which it cannot hold: a task filed with it ends `unstartable` naming the fix.
 Nothing else changed for a task filed before this.
 
-It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met, except where the engine fell back to it because the machine cannot wall: then it reads missing, with the words of `wallRefusal` (the exact commands, the root step included).
-
-`AE_WALL=off` in the engine's environment makes the engine build the host backend even where the machine can wall. It is the test suite's switch (`tools/test-kit/seat.ts`): a test's stand-in harness writes its files in the test's scratch, which a walled session cannot reach. A daemon is not started with it.
+It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met: whether a session may start
+on it is the choice's to say. No variable turns the wall off, and Seatbelt's program is run by its one path, `/usr/bin/sandbox-exec`, never looked up
+on PATH. The test suite runs with stand-ins first on PATH that make the probe find no wall (`tools/test-kit/unwalled.ts`: a `bwrap` that
+fails, and the `true` the probe runs inside Seatbelt), since a test's stand-in harness writes its files in the test's scratch, which a walled
+session cannot reach.
 
 ## The wall backend
 
@@ -73,7 +88,7 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
   and written, the later rule winning. Seatbelt has no pid namespace, so a session still sees the host's processes
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
-- **The need.** `declared.need` reads missing where `wallRefusal` is not undefined, with the exact commands: `sudo apt-get install
+- **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
   bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, `sudo sysctl -w
   kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.

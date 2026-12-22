@@ -217,7 +217,7 @@ const filled = (path: string) => path.replace(/:[A-Za-z]+/g, 'nothing-here');
 test('needOf: exactly three routes of the Api need no token, each named by its method and path; every other one needs a token', () => {
   const none = ROUTES.filter((route) => {
     const [method = '', path = ''] = route.split(' ');
-    return needOf(method, filled(path)) !== 'token';
+    return needOf(method, filled(path), false) !== 'token';
   });
   assert.deepEqual([...none].sort(), [...OPEN_ROUTES].sort());
 });

@@ -990,7 +990,8 @@ export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 /**
  * Why a call is refused where the caller may not make it: a proposal's (a 403), or a run step's that is not waiting (`NotWaiting`, a
  * 409: an approval, retry, round, acceptance or merge of a step that does not wait for it). A proposal's: an approval refused
- * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant
+ * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`; `OtherFactory` says an upload link sent to another
+ * factory's files too), an approval the caller's roles do not grant
  * (`Ungranted`), or one that would grant a Role or a binding past what the caller holds (`Escalates`).
  */
 export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
@@ -1472,8 +1473,8 @@ export const MILESTONE_STATES = ['done', 'next', 'later'] as const;
 export type MilestoneState = (typeof MILESTONE_STATES)[number];
 
 /**
- * Where a ticket stands (`ticketState`, agent-orchestrator's src/pairing/ticket.ts) — a pairing, or a first-visit link: waiting on the
- * person's approval, claimable, claimed for good, or past its time unclaimed.
+ * Where a ticket stands (`ticketState`, agent-orchestrator's src/pairing/ticket.ts) — a pairing, a first-visit link or an upload link:
+ * waiting on the person's approval, claimable, claimed for good, or past its time unclaimed.
  */
 export const TICKET_STATES = ['waiting', 'claimable', 'claimed', 'expired'] as const;
 

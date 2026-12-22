@@ -7,11 +7,14 @@
  * cap is `RequestEntityTooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`;
  * one that does not parse,
  * `BadRequest`. What was written of a file refused is let go of (`drop`).
+ *
+ * And the one-use link by which a client with no token sends one (`linked`): made here for a caller who may upload, claimed by the caller
+ * gate (caller/caller.ts) as the upload it is sent with arrives, which is then answered as any other, as whoever asked for the link.
  */
 import path from 'node:path';
 import { ByteSize, Cause, Effect, Exit, Stream } from 'effect';
-import { HttpServerResponse, Multipart } from 'effect/http';
-import { type FileBegun, FileDoor, fileBytes } from 'agent-orchestrator';
+import { type HttpServerRequest, HttpServerResponse, Multipart } from 'effect/http';
+import { type FileBegun, FileDoor, fileBytes, UPLOAD_LINK } from 'agent-orchestrator';
 import {
   Api,
   BadRequest,
@@ -23,6 +26,7 @@ import {
   type PictureMediaType,
   RequestEntityTooLarge,
 } from 'objects';
+import { reachedAt } from '../address/address.ts';
 import { ServedNow } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answeredWriteIn } from '../objects/refused.ts';
@@ -59,7 +63,28 @@ const refusalOf = (failure: unknown) => {
   return new BadRequest({ message: `${ROUTE} was sent a body that does not read as a multipart/form-data form. ${SEND}` });
 };
 
-/** What a form's file part was sent as: its name and media type. */
+/** What a client that knows no type for a file says of it, `curl` and `nemia` among them, and what a file of no known type is kept as. */
+const UNTYPED = 'application/octet-stream';
+
+/** The media type of a file sent as `UNTYPED`, or with none, by its name's extension. */
+const MEDIA_TYPES: Readonly<Record<string, string>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
+  '.md': 'text/markdown',
+  '.txt': 'text/plain',
+  '.json': 'application/json',
+};
+
+/** The media type the file `name` is kept as: the one its part said, `said`, else its extension's, so every client's upload agrees. */
+const mediaTypeOf = (name: string, said: string) =>
+  said !== '' && said !== UNTYPED ? said : (MEDIA_TYPES[path.extname(name).toLowerCase()] ?? UNTYPED);
+
+/** What a form's file part is kept as: its name and media type. */
 type Sent = { readonly name: string; readonly mediaType: string };
 
 /**
@@ -79,7 +104,7 @@ const written = (parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>,
       const name = path.basename(each.name.replaceAll('\\', '/'));
       if (name === '' || name === '.' || name === '..')
         return Effect.fail(new NotOneFile("names each file by its own name, and this part's file has none."));
-      sent = { name, mediaType: each.contentType || 'application/octet-stream' };
+      sent = { name, mediaType: mediaTypeOf(name, each.contentType) };
       return Stream.runForEach(each.content, (chunk) => {
         size += chunk.length;
         if (size > Number(FILE_LIMIT)) return Effect.fail(new PastCap());
@@ -122,6 +147,25 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
   });
 
 /**
+ * A one-use link that uploads one file to `namespace` as the request's caller (`UPLOAD_LINK`), its url under `base` where one is given,
+ * else the address the request itself reached the api by (`reachedAt`), which its caller can reach again. Refused as an upload is where the
+ * namespace names no factory.
+ * @param namespace The namespace the file is to be sent to.
+ * @param base The address the caller says it reaches the api at, or undefined where it says none.
+ * @param request The request, whose url and forwarded headers are read.
+ */
+const linked = (namespace: string, base: string | undefined, request: HttpServerRequest.HttpServerRequest) =>
+  answeredWriteIn(namespace, (s) =>
+    s.inRequest(
+      UPLOAD_LINK.handler({
+        namespace,
+        base: base ?? reachedAt(request.headers['x-forwarded-proto'], request.headers['x-forwarded-host'], request.originalUrl),
+        by: s.caller,
+      }),
+    ),
+  );
+
+/**
  * The kept file `id` of `namespace`, and the path of its bytes: `NotFound` where it was never kept there, or let go of.
  * @param namespace The namespace it was kept in.
  * @param id Its id.
@@ -133,7 +177,7 @@ const keptAt = (namespace: string, id: string) =>
     if (at === undefined)
       return yield* Effect.fail(
         new NotFound({
-          message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files.`,
+          message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files, or by a link the tool upload_link answers.`,
           details: { causes: [{ reason: 'FieldValueNotFound', field: 'params.id' }] },
         }),
       );
@@ -154,7 +198,7 @@ const contentOf = (namespace: string, id: string) =>
     const picture = isPicture(file.mediaType);
     const body = Stream.fromAsyncIterable(fileBytes(at), (cause) => cause);
     return HttpServerResponse.stream(body, {
-      contentType: picture ? file.mediaType : 'application/octet-stream',
+      contentType: picture ? file.mediaType : UNTYPED,
       headers: {
         'content-length': String(file.size),
         'cache-control': 'private, max-age=86400',
@@ -165,9 +209,10 @@ const contentOf = (namespace: string, id: string) =>
     });
   });
 
-/** The files group's handlers: a file uploaded, and a kept one's bytes streamed. */
+/** The files group's handlers: a file uploaded, a link made to upload one, and a kept one's bytes streamed. */
 export const filesHandlers = readsBounded(Api, 'files', (handlers) =>
   handlers
     .handle('upload', ({ params: { namespace }, payload }) => uploaded(namespace, payload))
+    .handle('link', ({ params: { namespace }, payload, request }) => linked(namespace, payload.base, request))
     .handle('content', ({ params: { namespace, id } }) => contentOf(namespace, id)),
 );

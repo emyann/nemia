@@ -31,9 +31,11 @@ const streams = (schema: unknown) => {
 /**
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off. Raised from 79 to 81 once, by the card that asked
- * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`).
+ * the port for the approval and the decline of a proposal, which no tool served (`proposals_approve`, `proposals_decline`); and from 81 to
+ * 82 once, for `upload_link`, a one-use link that uploads a file past what a call can carry: no general verb serves it, since asking for a
+ * link neither reads nor writes an object of a kind.
  */
-const TOOL_CEILING = 81;
+const TOOL_CEILING = 82;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

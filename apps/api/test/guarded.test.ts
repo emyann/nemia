@@ -32,7 +32,7 @@ const asked = async (method: string, path: string, headers: Record<string, strin
 test('every write of the Api is refused before its handler runs: 403 for another site or another host, 415 for a body not JSON', async () => {
   assert.ok(WRITES.length >= 40, `${WRITES.length} writes read off the Api`);
   assert.ok(
-    WRITES.filter((e) => needOf(e.method, filled(e.path)) === 'none').length === 3,
+    WRITES.filter((e) => needOf(e.method, filled(e.path), false) === 'none').length === 3,
     'a pairing asked, a pairing claimed and a link claimed write with no token, so the guard refuses their host itself',
   );
   const open: string[] = [];
@@ -44,7 +44,7 @@ test('every write of the Api is refused before its handler runs: 403 for another
     });
     if (site.status !== 403 || causeOf(site.body)?.reason !== 'OtherSite') open.push(`${at}: another site answered ${site.status}`);
     const host = await asked(method, path, { ...NO_TOKEN, host: 'evil.example' });
-    const [status, reason] = needOf(method, filled(path)) === 'none' ? [403, 'OtherHost'] : [401, 'TokenRequired'];
+    const [status, reason] = needOf(method, filled(path), false) === 'none' ? [403, 'OtherHost'] : [401, 'TokenRequired'];
     if (host.status !== status || causeOf(host.body)?.reason !== reason)
       open.push(`${at}: another host answered ${host.status} ${causeOf(host.body)?.reason}`);
     const media = await asked(method, path, { 'content-type': 'text/plain;charset=UTF-8' });

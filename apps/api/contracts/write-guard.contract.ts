@@ -27,6 +27,11 @@
  * would upload nothing; the site is still refused first where the browser says it. So the cookie's form admits what the board's JSON
  * writes already admit, and no more.
  *
+ * A write let through the gate by an upload link (`link`: a file's upload whose link `needOf` had judged, with no bearer) passes the host
+ * and the site, and sends a form of files, as one with a bearer does and for the same reason: a page on another site cannot know the
+ * link's secret, and behind a proxy the `Host` is the store's public name. The link was judged and spent before the guard, so one
+ * refused never reaches it.
+ *
  * A write that presents a token by the board's cookie alone (`cookie`, `objects`' `TOKEN_COOKIE`: the HttpOnly cookie the api sets
  * (`POST /api/session`) once a person pastes a token of theirs into the board, which no script of the page reads, and the one credential
  * a browser sends on a stream it follows) passes the host, but not the site. The host: a site whose name was pointed at this machine is
@@ -46,8 +51,8 @@ import { saysForm, saysJson } from '../src/media/media.ts';
  * A request as the guard reads it: its method, its `Host`, `Sec-Fetch-Site` and `Content-Type` headers, each absent where not sent,
  * whether it presents a bearer token (`bearer`), whether it presents a token by the board's cookie alone (`cookie`, `TOKEN_COOKIE`,
  * with no bearer beside it), whether its `Host` names a name the store marked exposed is served at (`served`), which no store not
- * marked exposed has, and whether it sends the header a script sets (`scripted`, `objects`' `SCRIPTED_HEADER`, not empty), which no
- * form sends.
+ * marked exposed has, whether it sends the header a script sets (`scripted`, `objects`' `SCRIPTED_HEADER`, not empty), which no
+ * form sends, and whether the gate let it through by an upload link (`link`).
  */
 export type WriteRequest = {
   readonly method: string;
@@ -58,6 +63,7 @@ export type WriteRequest = {
   readonly cookie: boolean;
   readonly served: boolean;
   readonly scripted: boolean;
+  readonly link: boolean;
 };
 
 /** Which refusal a write meets: another host, another site, or a body that is not JSON. */
@@ -94,6 +100,9 @@ const form = (contentType: string | undefined) => contentType !== undefined && s
 /** Whether a write sends a form of files with a bearer token, which no page on another site can send without asking first. */
 const tokenForm = (r: WriteRequest) => r.bearer && form(r.contentType);
 
+/** Whether a write sends a form of files by an upload link, whose secret no page on another site knows. */
+const linkForm = (r: WriteRequest) => r.link && form(r.contentType);
+
 /** Whether a write presents a token by the board's cookie. */
 const byCookie = (r: WriteRequest) => r.cookie;
 
@@ -105,9 +114,9 @@ const boardForm = (r: WriteRequest) => !r.bearer && byCookie(r) && r.scripted &&
 
 /**
  * Whether a write may come from where it says it does: this machine, from no other site; with the board's cookie, from no other site at
- * whatever host; or with a bearer token, from anywhere.
+ * whatever host; or with a bearer token or an upload link, from anywhere.
  */
-const fromWhereItMay = (r: WriteRequest) => r.bearer || ((here(r) || byCookie(r)) && ours(r.site));
+const fromWhereItMay = (r: WriteRequest) => r.bearer || r.link || ((here(r) || byCookie(r)) && ours(r.site));
 
 const writeRefusedSpec = spec<(request: WriteRequest) => WriteRefusal | null>({
   ensures: {
@@ -116,13 +125,15 @@ const writeRefusedSpec = spec<(request: WriteRequest) => WriteRefusal | null>({
       condition: ({ input: [r], output }) => !reads(r.method) || output === null,
     },
     anotherHostIsRefused: {
-      description: 'A write with no token addressed to a name that is not this machine is refused for its host, before anything else',
-      condition: ({ input: [r], output }) => reads(r.method) || r.bearer || byCookie(r) || here(r) || output === 'host',
+      description:
+        'A write with no token and no upload link addressed to a name that is not this machine is refused for its host, before anything else',
+      condition: ({ input: [r], output }) => reads(r.method) || r.bearer || r.link || byCookie(r) || here(r) || output === 'host',
     },
     anotherSiteIsRefused: {
       description:
-        'A write with no bearer token, to this machine or by the board’s cookie, made by a page on another site, same-site included, is refused for its site',
-      condition: ({ input: [r], output }) => reads(r.method) || r.bearer || !(here(r) || byCookie(r)) || ours(r.site) || output === 'site',
+        'A write with no bearer token and no upload link, to this machine or by the board’s cookie, made by a page on another site, same-site included, is refused for its site',
+      condition: ({ input: [r], output }) =>
+        reads(r.method) || r.bearer || r.link || !(here(r) || byCookie(r)) || ours(r.site) || output === 'site',
     },
     aServedNamePassesTheHost: {
       description: 'A write addressed to a name the exposed store is served at is never refused for its host',
@@ -136,15 +147,23 @@ const writeRefusedSpec = spec<(request: WriteRequest) => WriteRefusal | null>({
       description: 'A write that presents a token is never refused for its host or its site',
       condition: ({ input: [r], output }) => !r.bearer || (output !== 'host' && output !== 'site'),
     },
+    aLinkPassesHostAndSite: {
+      description: 'A write let through by an upload link is never refused for its host or its site',
+      condition: ({ input: [r], output }) => !r.link || (output !== 'host' && output !== 'site'),
+    },
     aBodyNotJsonIsRefused: {
       description:
-        'A write from where it may come that does not say a JSON body is refused for its media, a token or none, but a form of files with a bearer token, or by the board’s cookie with the header a script sets',
+        'A write from where it may come that does not say a JSON body is refused for its media, a token or none, but a form of files with a bearer token, by an upload link, or by the board’s cookie with the header a script sets',
       condition: ({ input: [r], output }) =>
-        reads(r.method) || !fromWhereItMay(r) || json(r.contentType) || tokenForm(r) || boardForm(r) || output === 'media',
+        reads(r.method) || !fromWhereItMay(r) || json(r.contentType) || tokenForm(r) || linkForm(r) || boardForm(r) || output === 'media',
     },
     aFormWithATokenPasses: {
       description: 'A write that presents a bearer token and sends a form of files (multipart/form-data) is never refused',
       condition: ({ input: [r], output }) => !tokenForm(r) || output === null,
+    },
+    aFormByALinkPasses: {
+      description: 'A write let through by an upload link that sends a form of files is never refused',
+      condition: ({ input: [r], output }) => !linkForm(r) || output === null,
     },
     aFormFromTheBoardPasses: {
       description:
@@ -152,7 +171,7 @@ const writeRefusedSpec = spec<(request: WriteRequest) => WriteRefusal | null>({
       condition: ({ input: [r], output }) => !boardForm(r) || !ours(r.site) || output === null,
     },
     aJsonWriteFromWhereItMayPasses: {
-      description: 'A write from this machine and no other site, or with a token, saying a JSON body, is never refused',
+      description: 'A write from this machine and no other site, or with a token or an upload link, saying a JSON body, is never refused',
       condition: ({ input: [r], output }) => !(fromWhereItMay(r) && json(r.contentType)) || output === null,
     },
   },

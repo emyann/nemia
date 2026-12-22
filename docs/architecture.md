@@ -62,7 +62,7 @@ inbox, factories, stats, agent definitions.
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a
 `machine` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
-store. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
+store; a file's upload link, a ticket too, mints none, and its claim answers who asked for it. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
 door) and read above it only through `HARNESS_DECLARATIONS` (`harnessNeedsOf`, `src/needs/harness.ts`): the orchestrator, the api, the
 client and the board name no harness. Where a harness's program is run from is the runtime's, by the Kubernetes test (a container's
 command): `EngineOptions.harnessBin`, the tools folder's `bin`, looked in first at every spawn. The runtime adds one read, Codex's
@@ -481,7 +481,11 @@ which need no token: the board's page asks for one where a read is refused for i
 HttpOnly cookie (`POST /api/session`, `TOKEN_COOKIE`), read after a bearer and let past the write guard's host but not its site. A
 form of files by that cookie (a file the board uploads for a start) passes the guard only with the header a script sets
 (`SCRIPTED_HEADER`, `X-Requested-With`), which no form sends and a page of another origin cannot set without a CORS preflight: the api
-answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it.
+answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, since the rule rests on it. One route takes a credential
+that is no token: a file's upload (`POST /api/namespaces/<namespace>/files`) sent an upload link's secret (`?link=`) with no bearer. The
+gate claims the link before anything else of the request is read, and the request is then whoever asked for the link, so the roles, the
+limit and the record apply as to any upload; the guard lets its form pass from any host and site, since no page of another site knows the
+secret. A client asks for one by the MCP port's `upload_link`, for a file no call can carry.
 
 **What a harness can do is the runtime's**: each harness declares it once (`HarnessDeclaration`, agent-runtime's
 `src/harness/declaration.ts`), and every check above that used to name a harness reads the declaration — the orchestrator through

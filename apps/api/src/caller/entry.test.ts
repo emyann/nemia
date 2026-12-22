@@ -230,6 +230,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'POST factories.resolve',
       'POST factories.trust',
       'POST factories.upgrade',
+      'POST files.link',
       'POST files.upload',
       'POST folders.make',
       'POST folders.repository',

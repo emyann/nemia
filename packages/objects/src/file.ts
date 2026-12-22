@@ -55,7 +55,10 @@ export const FileObject = Schema.Struct({
   name: Schema.String.annotate({
     description: "The file's own name, as the form's part named it, no folder in it: what a run's steps find it by.",
   }),
-  mediaType: Schema.String.annotate({ description: "Its media type, as the form's part said it (application/octet-stream where none)." }),
+  mediaType: Schema.String.annotate({
+    description:
+      "Its media type: the one the form's part said, else, where it said none or application/octet-stream, the one its name's extension says, application/octet-stream for an extension not known.",
+  }),
   size: Schema.Int.annotate({ description: 'Its size in bytes, as the api kept it.' }),
   digest: FileDigest,
   createdAt: Schema.String.annotate({

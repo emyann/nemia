@@ -1,8 +1,9 @@
 /**
- * The store of tickets: a pairing a new client asked for, `<home>/pairings/<id>.json`, and a board's first-visit link,
- * `<home>/links/<digest>.json`, each single-use and short-lived (`ticket.ts`). A file holds only digests of what was handed out — a
- * pairing's short code and secret; a link is found by its secret's digest — beside the client's name and the times: never a code, a
- * secret or a token a reader could present.
+ * The store of tickets: a pairing a new client asked for, `<home>/pairings/<id>.json`, a board's first-visit link,
+ * `<home>/links/<digest>.json`, and a file's upload link, `<home>/upload-links/<digest>.json`, each single-use and short-lived
+ * (`ticket.ts`). A file holds only digests of what was handed out — a pairing's short code and secret; a link is found by its secret's
+ * digest — beside the client's name, or the namespace and who asked, and the times: never a code, a secret or a token a reader could
+ * present.
  *
  * A pairing is asked with no token (`pairingAsked`), approved by its code from a place already trusted (`pairingApproved`), and claimed
  * with its secret (`pairingClaimed`); a link is minted by the person (`linkMinted`) and claimed by the browser that opens it
@@ -12,21 +13,27 @@
  * done by the claims of
  * `commands.verb.ts` once the mark is taken: no store file imports another but the tree's (`test/boundary.test.ts`).
  *
+ * An upload link is made for a caller who may upload (`uploadLinkMinted`) and claimed by the upload it lets through
+ * (`uploadLinkClaimed`), marked the same way. Its claim mints no token: it answers who asked for the link, whom the upload is made as.
+ *
  * Each write asks `ticketMove` (`ticket.ts`) first, with the state read afresh from the files: a refusal is thrown, a move that stays
- * answers as it stands, and only an edge writes.
+ * answers as it stands, and only an edge writes. An upload link's claim asks `uploadLinkJudged` (`upload-link.ts`), which reads the
+ * ticket's state beside the namespace it is bound to, and lets through only a ticket that can be claimed.
  *
  * Rooted: every function takes the store's root as `home`, first, with no default (`test/root-given.test.ts`), and its clock as `nowMs`.
  * Refusals are thrown: `NotFound` for a ticket the store does not keep or a wrong secret, `Conflict` for one claimed already or past its
- * time, `Invalid` for a client's name no token would take.
+ * time, `Forbidden` for an upload link sent to another namespace, `Invalid` for a client's name no token would take or a base that is no
+ * address.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
 import type { TicketState } from 'objects';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { codeRead, codeShown, LINK_TTL_MS, PAIRING_TTL_MS, shortCode, TICKET_STANDS, ticketMove, ticketState } from './ticket.ts';
+import { UPLOAD_LINK_TTL_MS, uploadCommand, uploadLinkJudged } from './upload-link.ts';
 
 /** The longest client's name a pairing takes: a token's name, 63 at most, with room for the suffix that makes it unique. */
 const CLIENT_NAME_MAX = 56;
@@ -55,6 +62,12 @@ export const pairingsDir = (home: string) => path.join(home, 'pairings');
  */
 export const linksDir = (home: string) => path.join(home, 'links');
 
+/**
+ * The folder of upload links, under the store `home`.
+ * @param home The store's root.
+ */
+export const uploadLinksDir = (home: string) => path.join(home, 'upload-links');
+
 /** What a pairing's file holds: its id, the client's name, the digests of its code and its secret, and its times in ms. */
 const PairingFiled = Schema.Struct({
   id: Schema.String,
@@ -72,6 +85,34 @@ type PairingFiled = typeof PairingFiled.Type;
 const LinkFiled = Schema.Struct({ createdAtMs: Schema.Number, ttlMs: Schema.Number, by: Schema.optionalKey(Schema.String) });
 type LinkFiled = typeof LinkFiled.Type;
 
+/** The times every ticket's file holds, whatever else it does: what a sweep reads of it. */
+const TimesFiled = Schema.Struct({ createdAtMs: Schema.Number, ttlMs: Schema.Number });
+
+/** A name an agent's session may have or not. */
+const NameOrNone = Schema.optionalKey(Schema.NullOr(Schema.String));
+
+/**
+ * Who asked for an upload link, as its file keeps it: a user by its name, with its token's name, or an agent's session by what the roles
+ * and the record of a write read of it. The caller of the upload the link lets through.
+ */
+export const LinkAsker = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('user'), name: Schema.String, token: NameOrNone }),
+  Schema.Struct({
+    kind: Schema.Literal('agent'),
+    agent: Schema.String,
+    factory: Schema.NullOr(Schema.String),
+    run: NameOrNone,
+    step: NameOrNone,
+    workflow: NameOrNone,
+    holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
+  }),
+]);
+export type LinkAsker = typeof LinkAsker.Type;
+
+/** What an upload link's file holds: its times in ms, its namespace and who asked. Its secret's digest is its file's name. */
+const UploadLinkFiled = Schema.Struct({ ...TimesFiled.fields, namespace: Schema.String, by: LinkAsker });
+type UploadLinkFiled = typeof UploadLinkFiled.Type;
+
 /** What a claim's mark holds: when the ticket was claimed. */
 const ClaimFiled = Schema.Struct({ claimedAtMs: Schema.Number });
 
@@ -83,6 +124,12 @@ const pairingIn = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOp
 
 /** A link's file read, or none where its text does not decode as one. */
 const linkIn = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(LinkFiled))(text));
+
+/** An upload link's file read, or none where its text does not decode as one. */
+const uploadLinkIn = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(UploadLinkFiled))(text));
+
+/** A ticket's times read off its file, whichever kind it is, or none where its text does not hold them. */
+const timesIn = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(TimesFiled))(text));
 
 /** A claim's mark read, or none where its text does not decode as one. */
 const claimIn = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(ClaimFiled))(text));
@@ -175,7 +222,7 @@ function swept(dir: string, nowMs: number) {
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
     const file = path.join(dir, name);
     const text = textOf(file);
-    const times = text === undefined ? undefined : linkIn(text);
+    const times = text === undefined ? undefined : timesIn(text);
     if (times !== undefined && nowMs >= times.createdAtMs + times.ttlMs + KEPT_MS) {
       fs.rmSync(markOf(file), { force: true });
       fs.rmSync(file, { force: true });
@@ -311,6 +358,15 @@ export function pairingApproved(home: string, code: string, user: string, nowMs:
   return pairingShown(approved, claimed, nowMs);
 }
 
+/**
+ * `base`, the address a link is made under, less the slashes it ends with. Refused (`Invalid`), saying `words`: no http or https address.
+ */
+const baseRead = (base: string, words: string) => {
+  if (!/^https?:$/.test(URL.parse(base)?.protocol ?? ''))
+    throw new Invalid({ details: { causes: [{ reason: 'FieldValueInvalid', field: 'base' }] }, message: words });
+  return base.replace(/\/+$/, '');
+};
+
 /** The file of the link whose secret's digest is `digest`, under the store `home`. */
 const linkFile = (home: string, digest: string) => path.join(linksDir(home), `${digest}.json`);
 
@@ -324,15 +380,14 @@ const linkFile = (home: string, digest: string) => path.join(linksDir(home), `${
  * @param nowMs The time it is minted at, in ms since the epoch.
  */
 export function linkMinted(home: string, base: string, user: string, nowMs: number) {
-  if (!/^https?:$/.test(URL.parse(base)?.protocol ?? ''))
-    throw new Invalid({
-      details: { causes: [{ reason: 'FieldValueInvalid', field: 'base' }] },
-      message: `a first-visit link is printed under the board's http or https address, and ${base} is none: --base http://<host>:<port>, as --base http://box:8787.`,
-    });
+  const under = baseRead(
+    base,
+    `a first-visit link is printed under the board's http or https address, and ${base} is none: --base http://<host>:<port>, as --base http://box:8787.`,
+  );
   swept(linksDir(home), nowMs);
   const secret = secretNew();
   filed(linkFile(home, ticketDigest(secret)), { createdAtMs: nowMs, ttlMs: LINK_TTL_MS, by: user } satisfies LinkFiled);
-  return { url: `${base.replace(/\/+$/, '')}/?link=${secret}`, expiresAt: iso(nowMs + LINK_TTL_MS) };
+  return { url: `${under}/?link=${secret}`, expiresAt: iso(nowMs + LINK_TTL_MS) };
 }
 
 /** The name a first-visit link's token takes: `board-` and the day it was claimed, `board-<yyyy-mm-dd>`. */
@@ -365,3 +420,67 @@ const claimedOf = (file: string) => {
   const at = claimedAt(file);
   return at === undefined ? {} : { claimedAtMs: at };
 };
+
+/** The file of the upload link whose secret's digest is `digest`, under the store `home`. */
+const uploadLinkFile = (home: string, digest: string) => path.join(uploadLinksDir(home), `${digest}.json`);
+
+/**
+ * An upload link made at `nowMs` for `by` to send one file to `namespace`: its url under `base`, which carries its secret and is answered
+ * this once, when it lapses, and the command line that sends a file to it. The store keeps the secret's digest alone, as the link's file's
+ * name. Refused (`Invalid`): a base that is no http or https address.
+ * @param home The store's root.
+ * @param base The address the api is reached at, which the url is made under.
+ * @param namespace The one namespace the file may be sent to.
+ * @param by Who asks: the upload is made as them.
+ * @param nowMs The time it is made at, in ms since the epoch.
+ */
+export function uploadLinkMinted(home: string, base: string, namespace: string, by: LinkAsker, nowMs: number) {
+  const under = baseRead(
+    base,
+    `an upload link is made under the http or https address you reach this api at, and ${base} is none: give base as http://<host>:<port>, or leave it out.`,
+  );
+  swept(uploadLinksDir(home), nowMs);
+  const secret = secretNew();
+  const record: UploadLinkFiled = { createdAtMs: nowMs, ttlMs: UPLOAD_LINK_TTL_MS, namespace, by: Schema.decodeSync(LinkAsker)(by) };
+  filed(uploadLinkFile(home, ticketDigest(secret)), record);
+  const url = `${under}/api/namespaces/${encodeURIComponent(namespace)}/files?link=${secret}`;
+  return { url, expiresAt: iso(nowMs + UPLOAD_LINK_TTL_MS), command: uploadCommand(url) };
+}
+
+/** What a caller whose upload link is refused does next. */
+const ASK_ANOTHER =
+  'ask for another, with the tool upload_link or POST /api/namespaces/<namespace>/files/link, and send the file to it once';
+
+/**
+ * The claim of the upload link whose secret is `secret` by an upload to `namespace` at `nowMs`, marked: who asked for the link, whom the
+ * upload is made as. Refused: a link the store does not keep (`NotFound`), one made for another namespace, which stays as it was
+ * (`Forbidden`), and one claimed already or past its time (`Conflict`).
+ * @param home The store's root.
+ * @param secret The link's secret, as the upload presents it.
+ * @param namespace The namespace the file is sent to.
+ * @param nowMs The time of the claim, in ms since the epoch.
+ */
+export function uploadLinkClaimed(home: string, secret: string, namespace: string, nowMs: number) {
+  const file = uploadLinkFile(home, ticketDigest(secret));
+  const text = textOf(file);
+  const link = text === undefined ? undefined : uploadLinkIn(text);
+  const unknown = () =>
+    new NotFound({
+      message: `no upload link is kept under that secret, and nothing was kept of the file: ${ASK_ANOTHER}.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'link' }] },
+    });
+  if (link === undefined) throw unknown();
+  const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);
+  const judged = uploadLinkJudged({ namespace: link.namespace, phase }, namespace);
+  const user = link.by.kind === 'user' ? link.by.name : undefined;
+  if (judged.kind === 'refused') {
+    if (judged.as === 'NotFound') throw unknown();
+    if (judged.as === 'Conflict') throw claimRefusal(phase, 'upload link', `nothing was kept of the file; ${ASK_ANOTHER}`, 'link', user);
+    throw new Forbidden({
+      message: `this upload link was made for another namespace than ${namespace}, and nothing was kept of the file: send it to the url as it was answered, or ask for a link of ${namespace}'s own.`,
+      details: { causes: [{ reason: 'OtherFactory', field: 'link' }] },
+    });
+  }
+  marked(file, nowMs, 'link', user);
+  return link.by;
+}

@@ -52,6 +52,8 @@ runtime's. Where a session runs is the runtime's too, a backend it chooses alone
 `packages/agent-runtime/docs/backends.md`): no task, step or workflow names one. It walls
 wherever the machine can; whether a session may start where it cannot is asked of the layer above at each start
 (`EngineOptions.wall.bare`), which answers with a person's word on the store (`nemia bare`, `packages/agent-orchestrator/src/wall/`).
+A factory's programs and the machine's own jobs (a need's fix, a server's upgrade) run on the host backend always, by the engine's harness
+map alone (`privileged`, `HARNESSES` in `packages/agent-orchestrator/src/runtime-client.ts`).
 
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
@@ -59,7 +61,7 @@ inbox, factories, stats, agent definitions.
 **A machine's needs, the readiness read, fixes and tickets are the orchestrator's** (`src/needs/`, `src/pairing/`): whether a need
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a
-`command` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
+`machine` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
 store. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
 door) and read above it only through `HARNESS_DECLARATIONS` (`harnessNeedsOf`, `src/needs/harness.ts`): the orchestrator, the api, the
 client and the board name no harness. Where a harness's program is run from is the runtime's, by the Kubernetes test (a container's

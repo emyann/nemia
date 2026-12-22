@@ -226,12 +226,17 @@ export const unreadableJournal = (err: unknown) => {
  * (`DEFAULT_HARNESSES`), then the run's `check`: the runtime's command harness, under the name checks have always run under, so the
  * runtime keeps their streams in `runs/check/` and a check filed before it reads the same. It runs a step's `check:` command as the
  * task's `config` gives it (`checkArgv`, `src/check/check.ts`). Then the runtime's command harness under its own name, `command`, on
- * which a need's fix (`startFix`) and a script condition (`fileScripts`) are filed, and the same harness as `program`, on which a factory's
- * programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs never wait behind each other or behind
- * fixes, scripts
- * and checks. Passing `harnesses` REPLACES the engine's default
+ * which a command node (`fileCommand`) and a script condition (`fileScripts`) are filed; the same harness as `program`, on which a
+ * factory's programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs never wait behind each other or behind
+ * scripts and checks; and as `machine`, on which a need's fix (`startFix`) and a server's upgrade (`startUpgrade`) are filed.
+ *
+ * `program` and `machine` are `privileged`: they run on the host where the engine walls the rest. A program is the factory's own and may
+ * hold a sign-in no session is given, and a fix or an upgrade changes the machine from the store's folder, which a wall refuses. No step,
+ * agent or workflow names either: the names a step's `harness:` takes are `STEP_HARNESSES`.
+ *
+ * Passing `harnesses` REPLACES the engine's default
  * map rather than adding to it, so the step harnesses and `command` are named again here — leaving a step's out would quietly send
- * every step to whichever harness came first, and leaving `command` out refuses every fix and script condition at its filing.
+ * every step to whichever harness came first, and leaving `command` out refuses every command node and script condition at its filing.
  *
  * A step runs on the engine's harness of its name as a job, which ends on its own, asks nobody in any mode, and keeps a spend cap. Each
  * harness is a pool of its own, so a fix or a script condition never waits behind a run's checks, nor a check behind them.
@@ -239,7 +244,8 @@ export const unreadableJournal = (err: unknown) => {
 export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
   readonly check: typeof commandHarness & { readonly name: string };
   readonly command: typeof commandHarness;
-  readonly program: typeof commandHarness & { readonly name: string };
+  readonly program: typeof commandHarness & { readonly name: string; readonly privileged: true };
+  readonly machine: typeof commandHarness & { readonly name: string; readonly privileged: true };
 } = {
   ...Object.fromEntries(
     STEP_HARNESSES.flatMap((name) => {
@@ -249,7 +255,8 @@ export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
   ),
   check: { ...commandHarness, name: 'check' },
   command: commandHarness,
-  [PROGRAM_HARNESS]: { ...commandHarness, name: PROGRAM_HARNESS },
+  [PROGRAM_HARNESS]: { ...commandHarness, name: PROGRAM_HARNESS, privileged: true },
+  machine: { ...commandHarness, name: 'machine', privileged: true },
 };
 
 /**
@@ -566,8 +573,8 @@ export const storeLimits = (config: Settings) => {
  * What a walled session may read of the store's own, and what it may not: the file a client finds the daemon by and the folder this code
  * is installed in (a session runs `nemia` and the store's programs), and nothing of the store itself or the client's config
  * (`$XDG_CONFIG_HOME/nemia`, else `~/.config/nemia`), which hold every token.
- * And whether a session may run bare where the machine cannot wall (`bare`): the person's word, read off the store at each start, but for
- * the harnesses let through (`LET_THROUGH`).
+ * And whether a session may run bare where the machine cannot wall (`bare`): the person's word, read off the store at each start. A
+ * privileged harness's task never asks (`HARNESSES`): a fix and an upgrade, which are how a person gets out of it, and the programs.
  * @param root The store's root folder (`WF_ROOT`).
  * @param env The environment read for the client's config folder.
  */
@@ -578,17 +585,11 @@ export const storeWall = (root: string, env: Env) => {
     reads: [path.join(root, 'daemon.json'), installed],
     denied: [root, path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'nemia')],
     bare: {
-      allowed: (harness: string | undefined) => (harness !== undefined && LET_THROUGH.includes(harness)) || readBare(root) !== undefined,
+      allowed: () => readBare(root) !== undefined,
       words: `Or run every session of this store with no wall, which only a person allows: \`${ALLOW_LINE}\`.`,
     },
   };
 };
-
-/**
- * The harnesses let through where a machine cannot wall and nobody allowed bare: a need's fix and an upgrade (`command`), which are how a
- * person gets out of it, and the factory's own programs. A run's own command steps are on the first, and the pass holds them (`runNeeds`).
- */
-const LET_THROUGH: readonly string[] = [commandHarness.name, PROGRAM_HARNESS];
 
 /** What `engine()` says after each refusal of the file or of an entry: that it was left out, and what that means. */
 const LEFT_OUT =

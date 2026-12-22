@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_NAMESPACE, EDIT_WORDS } from 'objects';
+import { APPLY_RULES, DEFAULT_NAMESPACE, EDIT_WORDS } from 'objects';
 import { stringify } from 'yaml';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
@@ -32,7 +32,8 @@ export async function edit(args: readonly string[]) {
   const namespace = await namespaceOf('edit', one);
   const read = resource.namespaced ? calls.get.in?.(namespace, name) : calls.get.all?.(name);
   if (read === undefined) throw new Refused(`nemia edit: ${resource.name} are not read by name: see \`nemia explain ${resource.name}\``);
-  if (calls.writes === undefined || (!calls.writes.update && !calls.writes.create))
+  const rule = APPLY_RULES[resource.kind];
+  if (!rule.update && !rule.create)
     throw new Refused(`nemia edit: ${resource.name} are not written by apply: see \`nemia explain ${resource.name}\``);
   const served = await asked('edit', read);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-edit-'));

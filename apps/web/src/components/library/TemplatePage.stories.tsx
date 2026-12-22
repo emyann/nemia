@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { TemplatePage } from './TemplatePage';
 
@@ -29,12 +29,25 @@ export default meta;
 
 type Story = StoryObj<typeof TemplatePage>;
 
-/** `mill`: its three workflows with their shapes, its agents, the factory made from it and the add-on for it; one way to make a factory. */
+/** `mill`: its three workflows with their shapes, its agents, the factory made from it and the add-on for it; one way to make one more. */
 export const Mill: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-template-workflow]')).toHaveLength(3);
     await expect(canvasElement.querySelectorAll('[data-template-agent]')).toHaveLength(2);
     await expect(canvasElement.querySelector('[data-template-add-on="inspect"] a')?.getAttribute('href')).toBe('/add-ons/inspect');
     await expect(canvasElement.querySelector('[data-made-from]')).toHaveTextContent('2.0.0');
+    await expect(within(canvasElement).getByRole('link', { name: 'Create a factory' })).toHaveAttribute(
+      'href',
+      '/new-factory?template=mill',
+    );
+  },
+};
+
+/** `blank`, the empty template a factory made from none stands on: the form offers it as No template, so its page leads to no form. */
+export const Blank: Story = {
+  args: { name: 'blank' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-template-page="blank"]')).toBeVisible();
+    await expect(within(canvasElement).queryByRole('link', { name: 'Create a factory' })).toBeNull();
   },
 };

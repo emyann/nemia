@@ -181,7 +181,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'rolebindings.get': ONE,
   'clusterrolebindings.listAll': LIST,
   'clusterrolebindings.get': ONE,
-  'discovery.resources': ONE,
+  'discovery.resources': { shape: 'one', narrow: ['resource'] },
   'server.health': ONE,
   'server.series': { shape: 'part', narrow: ['range'] },
   'server.metrics': ONE,

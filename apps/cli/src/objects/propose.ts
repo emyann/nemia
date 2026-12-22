@@ -10,12 +10,14 @@
  */
 import {
   APPLY_AT,
+  type ApplyObject,
   type APIResource,
   type ApplyAt,
   type Args,
   CHANGE_VERBS,
   type ChangeVerb,
   DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
   PROPOSABLE_KINDS,
   PROPOSE_WORDS,
   type Proposal,
@@ -27,7 +29,7 @@ import { textArg } from '../commands/requests.ts';
 import { typedOf } from './typed.ts';
 import { proposalLines } from './proposal-lines.ts';
 import { Refused } from '../refused.ts';
-import { objectsOf, type Read, readOf, servedOf, textOf } from './apply.ts';
+import { objectsOf, readOf, servedOf, textOf } from './apply.ts';
 import { isObject } from 'effect/Predicate';
 
 /** What `args` ask of propose. */
@@ -73,7 +75,7 @@ const metadataOf = (namespaced: boolean, name: string, namespace: string, versio
 });
 
 /** The kind of `read` as a proposal takes it; refused, naming apply, where the kind is not one a proposal changes. */
-function proposable(read: Read) {
+function proposable(read: ApplyObject) {
   const kind = read.resource.kind;
   if (oneOf(PROPOSABLE_KINDS, kind)) return kind;
   throw new Refused(
@@ -159,16 +161,18 @@ export async function propose(args: readonly string[]) {
     title,
     ...(said.body !== undefined ? { body: said.body } : {}),
   };
-  return proposalMade('propose', namespace, payload);
+  return proposalMade('propose', namespace, payload, typed.dryRun === DRY_RUN_ALL);
 }
 
 /**
  * A proposal the api answered, printed as `proposalLines` says it.
  * @param made The proposal as the api answers it.
  * @param namespace The factory it was asked in.
+ * @param dryRun Whether it was asked as a dry run, which filed nothing: its first line alone, there being no page and nothing to approve.
  */
-function printed(made: Pick<Proposal, 'metadata' | 'status'>, namespace: string) {
-  process.stdout.write(proposalLines(made, namespace));
+function printed(made: Pick<Proposal, 'metadata' | 'status'>, namespace: string, dryRun = false) {
+  const lines = proposalLines(made, namespace);
+  process.stdout.write(dryRun ? `${lines.split('\n')[0]} (dry run)\n` : lines);
   return 0;
 }
 
@@ -178,10 +182,18 @@ function printed(made: Pick<Proposal, 'metadata' | 'status'>, namespace: string)
  * @param verb The verb the person typed, named in a refusal.
  * @param namespace The factory the proposal is made in.
  * @param payload The proposal asked: its objects, and when it applies its title and its body.
+ * @param dryRun Whether it is asked as a dry run (`dryRun=All`): checked as filing it would be, and filed nowhere.
  */
-async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
+async function proposalMade(verb: string, namespace: string, payload: ProposalCreate, dryRun: boolean) {
   return printed(
-    await asked(verb, (c) => c.proposals.create({ params: { namespace }, query: {}, payload }), undefined, undefined, MINIMAL),
+    await asked(
+      verb,
+      (c) => c.proposals.create({ params: { namespace }, query: dryRun ? { dryRun: DRY_RUN_ALL } : {}, payload }),
+      undefined,
+      undefined,
+      MINIMAL,
+    ),
     namespace,
+    dryRun,
   );
 }

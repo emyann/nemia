@@ -1,20 +1,20 @@
 /**
- * What the welcome's factory step, `/welcome/factory`, shows (`factoryStepOf`, src/lib/factoryStep.ts): the three ways to make a first
+ * What the welcome's factory step, `/welcome/factory`, shows (`factoryStepOf`, src/lib/factoryStep.ts): the two ways to make a first
  * factory, the way the person chose, or the factory made. Level-triggered: whether the store holds a factory is the store's milestones
  * as the api reads them now, never a flag of this browser, so a factory filed by Nemia in her chat, at a terminal or by another tab moves
  * the step on; the one thing the page keeps is the write it made itself, whose answer is the store's word too.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A way to make a first factory, in the order the step offers them: with Nemia in her chat, from a template, or from scratch. */
-export type FactoryWay = 'nemia' | 'template' | 'scratch';
+/** A way to make a first factory, in the order the step offers them: with Nemia in her chat, or with the form that creates any factory. */
+export type FactoryWay = 'nemia' | 'form';
 
-/** A write the step made that the api answered: a template applied, or an empty factory filed. */
+/** A create of the step's form that the api answered: a factory made from a template, or an empty one. */
 export type FactoryMade = 'template' | 'scratch';
 
 /**
- * What the step shows: `choose` the three tiles with none chosen; `nemia`, `template` or `scratch` the chosen way's panel, its form or
- * her chat's door; `made` the factory made and the next milestone; `guide` an empty factory made, with the short guide to what a workflow,
+ * What the step shows: `choose` the two tiles with none chosen; `nemia` or `form` the chosen way's panel, her chat's door or the
+ * form; `made` the factory made and the next milestone; `guide` an empty factory made, with the short guide to what a workflow,
  * an agent and a hire are.
  */
 export type FactoryScreen = 'choose' | FactoryWay | 'made' | 'guide';
@@ -44,7 +44,7 @@ const factoryStepOfSpec = spec<(facts: FactoryStepFacts) => FactoryScreen>({
       condition: ({ input: [f], output }) => !(f.filed || f.made === 'template') || f.made === 'scratch' || output === 'made',
     },
     theChosenWayBeforeAFactory: {
-      description: 'Before the store holds a factory and before a write here, the step shows the way chosen, or the three tiles for none',
+      description: 'Before the store holds a factory and before a write here, the step shows the way chosen, or the two tiles for none',
       condition: ({ input: [f], output }) => f.filed || f.made !== undefined || output === (f.way ?? 'choose'),
     },
   },

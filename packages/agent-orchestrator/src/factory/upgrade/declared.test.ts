@@ -254,6 +254,29 @@ describe('a closeout field the version removes holds the upgrade while the facto
     fs.writeFileSync(note, before);
     assert.equal(await pass('names'), 'Upgraded');
   });
+  test('REFUSED: a gate view of the factory that reads it, until the view is corrected, and nothing is written', async () => {
+    const tree = await removing('gated');
+    const step = path.join(tree, 'workflows/dev/implement.md');
+    const view = path.join(tree, 'workflows/dev/implement.gate-view.json');
+    const reads = (child: string, elements: object = {}) =>
+      fs.writeFileSync(
+        view,
+        JSON.stringify({ root: 'root', elements: { root: { type: 'Stack', props: {}, children: [child] }, ...elements } }),
+      );
+    reads('said', { said: { type: 'Prose', props: { text: { $state: '/output/address' } }, children: [] } });
+    fs.writeFileSync(
+      step,
+      fs.readFileSync(step, 'utf8').replace('output: implement', 'gateView: implement.gate-view.json\noutput: implement'),
+    );
+    const [refused] = (await preview('gated')).breaks ?? [];
+    for (const named of ['implement', 'implement.gate-view.json', 'said'])
+      assert.ok(refused?.includes(`${named}\``) || refused?.includes(`${named}:`), refused);
+    await filed('gated', '--to', '1.0.0');
+    assert.equal(await pass('gated'), 'MergeBreaks');
+    assert.ok(fs.readFileSync(path.join(tree, SCHEMA), 'utf8').includes('address'), 'the tree is left as it is');
+    reads('field:tests');
+    assert.equal(await pass('gated'), 'Upgraded');
+  });
   test('a factory that never names it is not held, nor is one whose note holds it inside a longer word', async () => {
     const tree = await removing('longer');
     assert.equal((await preview('longer')).breaks, undefined);

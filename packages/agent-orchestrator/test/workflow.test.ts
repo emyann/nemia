@@ -414,16 +414,18 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.equal(commanded.run, 'npm publish', 'a command node: src/command-node/command-node.test.ts reads it too');
   const viewed = parseWorkflow(
     'viewed',
-    '---\nkind: step\nplace: git\noutput: v.schema.json\nview: v.view.json\n---\nDo the work.\n',
+    '---\nkind: step\nplace: git\noutput: v.schema.json\nview: v.view.json\ngateView: v.view.json\n---\nDo the work.\n',
     (file) =>
       file === 'v.view.json'
         ? '{"root":"root","elements":{"root":{"type":"Stack","props":{},"children":[]}}}'
         : '{"type":"object","properties":{"a":{"type":"string"}},"required":["a"],"additionalProperties":false}',
   );
   assert.equal(viewed.output?.view?.file, 'v.view.json', 'a view: src... test/view-key.test.ts reads it too');
+  assert.equal(viewed.output?.gateView?.file, 'v.view.json', 'and its gate view');
   const all = {
     ...w,
     view: viewed.view,
+    gateView: viewed.gateView,
     checks: checked.checks,
     run: commanded.run,
     routes: condition.routes,

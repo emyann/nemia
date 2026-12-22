@@ -234,7 +234,8 @@ export function loadAgents(dir: string) {
  * What an agent's files hold, as one word, or `null` for an agent that is not there: a digest of `<name>.md`, of each file it names beside
  * it — the schema its `output:` names, the views its `view:` and `gateView:` name — and of each skill its `skills:` gives,
  * every file of the skill's folder, each by name with what it holds, so a file that cannot be read counts as what it says. A
- * write of the agent carries it, and is refused when the agent's files hold another (`writeAgent`), rather than written over what changed since it was read. The api's
+ * write of the agent carries it, and is refused when the agent's files hold another (`writeAgent`), rather than written over what
+ * changed since it was read. The api's
  * `versionOf` digests a folder's agents through this, so an edit of a skill moves the folder's version too — and so does its card, which is
  * read off those skills' SKILL.md files (`cardSkills`).
  *

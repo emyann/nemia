@@ -3,6 +3,7 @@
  * changes behind it, its questions, its budgets, an earlier answer), and the api's answers to an approval and a send-back.
  */
 import { http, HttpResponse } from 'msw';
+import { defaultViewOf, gateViewOf } from 'objects';
 import type { Question, StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from '../../src/lib/frozen';
 import type { StepView } from '../../src/lib/runView';
@@ -133,8 +134,56 @@ const SPEC: StepCloseout = {
   },
 };
 
-/** What a story's gate asks: each is none unless it is given. */
+/** What a planning step gave: a text of six lines and more in a narrow gate, and lists of one, a few and many. */
+const PLANNED = {
+  approach:
+    'A finished run keeps what a person reads months later: each closeout, its pictures and what it cost. One pass a night reads the store as it is and removes the transcripts and the worktrees of every run that ended more than a week ago, unless a person pinned it. The page of a run says what went and when, so nobody looks for a transcript that is gone, and the feed gets one line a night for all of them. A run that never ended is left alone until a person ends it, and a store with nothing past its time writes no line at all.',
+  files: Array.from({ length: 25 }, (_, i) => `src/store/file-${i + 1}.ts`),
+  checks: ['a week', 'a pinned run', 'a run that never ended', 'a store with none', 'a restart', 'two passes at once', 'the page'],
+  risks: [
+    'A person may open a transcript the night it goes: the page says **when it goes** a day before.',
+    'The first night removes months of records at once, about 40 GB on a store a year old, and the pass holds the disk while it does; it is cut into batches of a hundred runs, each its own pass, so that a run started that night still gets its turn and the page of a run stays quick to open.',
+    'A clock set back keeps a record a day too long.',
+    ...Array.from({ length: 6 }, (_, i) => `A smaller risk, the ${i + 4}th of nine, said in a line.`),
+  ],
+};
+
+/** A planning step's schema: its text, and its three lists. */
+const PLANNED_SCHEMA = {
+  approach: { type: 'string' },
+  files: { type: 'array', items: { type: 'string' } },
+  checks: { type: 'array', items: { type: 'string' } },
+  risks: { type: 'array', items: { type: 'string' } },
+};
+
+/** A prop bound to the field `name`. */
+const bound = (name: string) => ({ $state: `/output/${name}` });
+
+/** The gate view its author wrote: the approach, how many files and checks, and the first three risks. */
+const PLANNED_VIEW = {
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: {}, children: ['field:approach', 'files', 'checks', 'risks'] },
+    files: { type: 'Count', props: { items: bound('files'), one: 'file', many: 'files' }, children: [] },
+    checks: { type: 'Count', props: { items: bound('checks'), one: 'check', many: 'checks' }, children: [] },
+    risks: { type: 'First', props: { title: 'Risks', items: bound('risks'), most: 3 }, children: [] },
+  },
+};
+
+/** A closeout with a gate view, filled as the api serves it; `empty`, the lists it gave nothing in. */
+export const viewedCloseout = (empty: readonly (keyof typeof PLANNED)[] = []) => {
+  const output = { ...PLANNED, ...Object.fromEntries(empty.map((name) => [name, []])) } satisfies Record<string, unknown>;
+  const picked = defaultViewOf(
+    Object.entries(PLANNED_SCHEMA).map(([name, schema]) => ({ name, schema, shape: null, value: output[name as 'risks'] })),
+    [],
+  ).elements;
+  const fields = Object.keys(PLANNED_SCHEMA).map((name) => ({ name, node: picked[`field:${name}`] ?? null }));
+  return { ...SPEC, output, schema: PLANNED_SCHEMA, gateView: gateViewOf(PLANNED_VIEW, fields, output) } as unknown as StepCloseout;
+};
+
+/** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */
 export type GateAsks = {
+  closeout?: StepCloseout;
   changes?: Gated['changes'];
   questions?: readonly Frozen<Question>[];
   budgets?: Gated['budgets'];
@@ -142,8 +191,8 @@ export type GateAsks = {
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ changes = [], questions = [], budgets: caps, answered }: GateAsks) {
-  const closeout = { ...SPEC, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
+export function gateRun({ changes = [], questions = [], budgets: caps, answered, closeout: said = SPEC }: GateAsks) {
+  const closeout = { ...said, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
     ...tryOf(2, CODES.gate, true, closeout),

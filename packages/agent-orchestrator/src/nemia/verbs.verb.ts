@@ -6,7 +6,7 @@
  * as `nemia/skills/verbs/SKILL.md` and `tools.md`, and held to the table by `test/verbs-skill.test.ts`, which names `REGENERATE` when
  * either drifts.
  */
-import { Api, type DescribedApi, shellGuidance, type Spec, toolLinesOf, toolWordsOf, wordKeysOf } from 'objects';
+import { Api, type DescribedApi, offPortWhy, shellGuidance, type Spec, toolLinesOf, toolWordsOf, wordKeysOf } from 'objects';
 import { agentClassOf, PROPOSED_INSTEAD, type CommandClass } from '../admission/index.ts';
 import { CLI_VERBS, helpOf, toolsOf, type CommandSpec } from '../command/command.ts';
 import { renderFrontmatter } from '../frontmatter/frontmatter.ts';
@@ -65,8 +65,8 @@ const toolNamesOf = (entry: Entry) => [
 function servedLine(entry: Entry) {
   const tools = toolNamesOf(entry);
   if (tools.length > 0) return [`on the port: ${tools.join(', ')}`];
-  if (entry.port !== undefined && 'off' in entry.port) return [`CLI only: ${entry.port.off}`];
-  return entry.only?.side === 'cli' ? [`CLI only: ${entry.only.why}`] : [];
+  const why = offPortWhy(entry.port) ?? (entry.only?.side === 'cli' ? entry.only.why : null);
+  return why === null ? [] : [`CLI only: ${why}`];
 }
 
 /** Where the words of each tool of an entry are, by its section's heading in `tools.md`: none where no tool serves it. */

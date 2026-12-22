@@ -107,6 +107,14 @@
               "why": "another sense: what a command line's `-l` takes, kubectl's word for it, and the key its words parse it under; the query key a client sends it as is `labelSelector`"
             },
             {
+              "path": "packages/objects/src/commands-general-get.ts",
+              "why": "another sense: what `nemia get -l` takes, kubectl's word for it, its long flag `--selector` and `--field-selector` as a person types them; the key each fills is `labelSelector` or `fieldSelector`"
+            },
+            {
+              "path": "packages/objects/src/commands-client.ts",
+              "why": "another sense: what `nemia channel -l` takes, kubectl's word for it, in the usage a person reads"
+            },
+            {
               "path": "packages/objects/src/guidance.ts",
               "why": "another sense: the MCP port's instructions name the value of `labelSelector=<selector>` so, kept byte for byte as the port has always said them"
             }

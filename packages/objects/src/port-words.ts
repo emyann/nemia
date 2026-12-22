@@ -5,7 +5,7 @@
  * the `Api` (`toolWordsOf`), so a verb, a flag or a key added to one seat alone is a break. Pure.
  */
 import type { PairVerdict, PairVerdictOf } from '../contracts/port-pair.contract.ts';
-import type { CommandWords, Flag, Positional, WordPort } from './command.ts';
+import type { CommandWords, Flag, Positional, VerbPort, WordPort } from './command.ts';
 import { type DescribedApi, type ToolWords, toolWordsOf } from './tool-words.ts';
 
 export type { PairVerdict } from '../contracts/port-pair.contract.ts';
@@ -40,8 +40,11 @@ export type PortBreak = {
 /** Why a verb whose command line takes no namespace has none to give, where its tool asks one. */
 const NAMESPACE_FOUND = 'the shell takes no namespace: the client finds it by the name typed';
 
-/** The reason `port` gives for having no counterpart, null where it names one or says nothing. */
-const offOf = (port: WordPort | undefined) => (port !== undefined && 'off' in port ? port.off : null);
+/**
+ * The reason a verb or a word gives for having no counterpart on the MCP port, null where it names one or says nothing.
+ * @param port What the verb or the word says of the port.
+ */
+export const offPortWhy = (port: VerbPort | WordPort | undefined) => (port !== undefined && 'off' in port ? port.off : null);
 
 /** The tool `port` picks among its command's, where it names one. */
 const toolPicked = (port: WordPort | undefined) => (port !== undefined && 'tool' in port ? port.tool : undefined);
@@ -118,7 +121,7 @@ function wordBreaks(entry: string, spec: NonNullable<PortEntry['spec']>, tools: 
   const given = new Set<string>();
   const picked = new Set<string>();
   const breaks = wordsOf(spec).flatMap(({ spelled, word }) => {
-    const off = offOf(word.port);
+    const off = offPortWhy(word.port);
     const named = off === null ? wordKeysOf(word) : filledBy(word);
     const tool = toolPicked(word.port);
     const paired =
@@ -160,8 +163,7 @@ function toolBreaks(
 function entryBreaks(entry: PortEntry, tools: readonly ToolWords[]) {
   const { name, only, port, spec } = entry;
   if (only?.side === 'api') return breakOf(name, null, 'port', pairVerdict(false, only.why), VERB_FIX);
-  const off = port !== undefined && 'off' in port ? port.off : null;
-  const verb = breakOf(name, null, 'cli', pairVerdict(tools.length > 0, off), VERB_FIX);
+  const verb = breakOf(name, null, 'cli', pairVerdict(tools.length > 0, offPortWhy(port)), VERB_FIX);
   if (tools.length === 0) return verb;
   if (spec === undefined)
     return [

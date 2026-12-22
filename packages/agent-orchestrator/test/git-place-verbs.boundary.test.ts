@@ -4,7 +4,7 @@
  * declares denies a landing session the two commands that commit a staged merge. Git runs with no user or system configuration and a
  * fixed identity, so a machine's hooks, default branch or signing change nothing here.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

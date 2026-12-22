@@ -48,7 +48,8 @@ function sdlc17() {
 
 const OLD = sdlc17();
 const NEW = copyOf(SDLC);
-const TO_18 = ['--to', '18.0.0', '--template', NEW];
+const NOW = /^\s*version:\s*(18\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(path.join(NEW, 'nemia.yaml'), 'utf8'))?.[1] ?? '18.0.0';
+const TO_18 = ['--to', NOW, '--template', NEW];
 
 const TREES = await rendered([
   {

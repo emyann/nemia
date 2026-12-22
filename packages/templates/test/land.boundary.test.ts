@@ -17,6 +17,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gitIn } from './origin.ts';
+import { scratch } from 'test-kit/scratch';
 import { BASE_RULE, DERIVED, type World, asked, commit, listed, pass, parents, resultOf, served, stands, world } from './land.ts';
 
 /** The pull request's title and description, which are the merge commit's message on GitHub. */
@@ -344,6 +345,73 @@ test('a commit made after the pull request’s last push is pushed at the turn, 
   const merges = asked(last.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], approved, 'merged at the head ci was read at');
+});
+
+const AHEAD = (w: World) => {
+  const old = w.runs['r-1'].tip;
+  const approved = commit(w.runs['r-1'].run, { 'approved.txt': 'moved\n' }, 'approve the candidates');
+  const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
+  return { old, approved, rules };
+};
+
+test('a tip past the pull request head is pushed under landingParallel and a derived path', () => {
+  const w = world('held');
+  const { old, approved, rules } = AHEAD(w);
+  const r = pass([run(w, 'r-1', '00')], rules(old), { parallel: true, derives: DERIVED });
+  const turned = only(r);
+  assert.deepEqual([turned.name, turned.status, turned.reason], ['turn', 'Unknown', 'AwaitingPush'], turned.message);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved, 'the tip is pushed, never forced');
+  assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+});
+
+test('an ancestry read git fails writes nothing and is read again on the next pass, which pushes', () => {
+  const w = world('held');
+  const { old, approved, rules } = AHEAD(w);
+  const flags = { parallel: true, derives: DERIVED };
+  const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: 'merge-base' });
+  assert.equal(failed.code, 0, failed.err);
+  assert.deepEqual(failed.written, []);
+  assert.ok(failed.err.includes('merge-base'), failed.err);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old, 'nothing is pushed');
+  const next = only(pass([run(w, 'r-1', '00')], rules(old), flags));
+  assert.deepEqual([next.status, next.reason], ['Unknown', 'AwaitingPush']);
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved);
+});
+
+test('an absent-head read git fails, or a folder that is not the repository, writes nothing and says which read', () => {
+  const w = world('held');
+  const { old, rules } = AHEAD(w);
+  const flags = { parallel: true, derives: DERIVED };
+  const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: 'cat-file' });
+  assert.equal(failed.code, 0, failed.err);
+  assert.deepEqual(failed.written, []);
+  assert.ok(failed.err.includes('cat-file'), failed.err);
+  const elsewhere = served('r-1', {
+    repo: scratch('wf-land-notrepo-'),
+    workspace: scratch('wf-land-notrepo-'),
+    startedAt: '2026-11-27T10:00:00Z',
+    github: true,
+    land: {},
+  });
+  const apart = pass([elsewhere], rules(old), flags);
+  assert.equal(apart.code, 0, apart.err);
+  assert.deepEqual(apart.written, []);
+  assert.ok(apart.err.length > 0, 'the read that failed is said');
+});
+
+test('REFUSED: a tip that does not descend from the pull request head, or a head this checkout lacks, is NotOwn and nothing is pushed', () => {
+  const w = world('held');
+  const old = w.runs['r-1'].tip;
+  const dir = w.runs['r-1'].run;
+  gitIn(dir, 'reset', '-q', '--hard', 'HEAD~1');
+  commit(dir, { 'other.txt': 'diverged\n' }, 'something else');
+  const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
+  for (const head of [old, 'f'.repeat(40)]) {
+    const r = pass([run(w, 'r-1', '00')], rules(head), { parallel: true, derives: DERIVED });
+    const refused = only(r);
+    assert.deepEqual([refused.status, refused.reason, refused.unblock], ['False', 'NotOwn', 'person'], refused.message);
+    assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), old, 'nothing is pushed');
+  }
 });
 
 test('a branch origin already holds at the head GitHub shows is not pushed again: the turn is given as before', () => {

@@ -41,7 +41,8 @@
  * - `GET /api/feed/wait` — `nemia wait` (`WAIT`): the feed read from `?from=` (its end where none is given) until the first lines a
  *   `?labelSelector=` takes, given again for another, or `?for=` (4m where none is given) with none, answering
  *   `{ ended, lines, cursor }`, each line an `Event` as the Event lists build one (`eventKept`) and the cursor the next wait starts
- *   from. A long poll: it answers once, at its first match or its bound, never later than 270s. 422 for a selector, a cursor or a
+ *   from. A long poll: it answers once, at its first match or its bound, never later than 270s, and at once with
+ *   `?dryRun=All`, which checks the wait alone. 422 for a selector, a cursor or a
  *   bound refused (`Invalid`), in the words that say the fix.
  *
  * A failure that is no refusal is a 500 in its own words (`Failed`, `answeredWrite`), as on every route the api served on Hono.
@@ -216,6 +217,7 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
               selector: typeof query.labelSelector === 'string' ? [query.labelSelector] : [...(query.labelSelector ?? [])],
               ...(query.from === undefined ? {} : { from: query.from }),
               ...(query.for === undefined ? {} : { for: query.for }),
+              ...(query.dryRun === undefined ? {} : { dryRun: query.dryRun }),
             }),
           ),
         ),

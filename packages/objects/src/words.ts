@@ -1026,8 +1026,8 @@ export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
  * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
- * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
- * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ * so nothing more is filed; the step has no session, between tries or filed and not begun (`NoSession`), so say it once it runs; an
+ * interrupt was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
  */
 export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
 

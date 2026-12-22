@@ -53,7 +53,8 @@ export {
 export { deleteSwitchesOf, runDeleteQuery } from './delete-switches.ts';
 export { type FieldRow, fieldRowsOf } from './explain.ts';
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
-export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
+export { METADATA_ACCEPT, PartialAnswer, PartialObjectMetadata, wholeOf } from './partial.ts';
+export { keysPicked, keysWith, keyUnknown } from './keys-asked.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
 export {
   Gone,

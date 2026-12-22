@@ -270,3 +270,33 @@ test('past the most held, a declared wait is answered as before', WAITED, async 
   await rpc(on, 'tasks/cancel', { taskId: first });
   await until(t, () => port.liveTasks() === 0, 'the held wait is let go');
 });
+
+test('REFUSED at the call, declared or not, and no task held: a bound out of its form or past the most, a bad selector, a bad cursor', async () => {
+  const { on, port } = heldPort({});
+  for (const args of [{ for: 'soon' }, { for: '10m' }, { labelSelector: 'run==' }, { from: 'start' }])
+    for (const declared of [true, false]) {
+      const answer = await call(on, 'wait', args, { declared });
+      const said = `${JSON.stringify(args)}, declared ${declared}`;
+      assert.equal(answer.result?.taskId, undefined, said);
+      assert.equal(answer.result?.isError, true, said);
+      assert.equal((answer.result?.structuredContent as { reason?: string } | undefined)?.reason, 'Invalid', said);
+      assert.equal(port.liveTasks(), 0, said);
+    }
+});
+
+test('a declared wait that is itself a dry run is answered at once and never held', async () => {
+  const { on, port } = heldPort({});
+  const answer = await call(on, 'wait', { labelSelector: 'run=tasks-wait-dry', dryRun: 'All' });
+  assert.equal(answer.result?.taskId, undefined);
+  assert.deepEqual(answer.result?.structuredContent, { ended: 'bound', lines: [], cursor: feedCursorText(feedEnd(root)) });
+  assert.equal(port.liveTasks(), 0);
+});
+
+test('two declared waits at once, with room for one, hold one task and answer the other as before', WAITED, async (t) => {
+  const { on, port } = heldPort({ heldMost: 1 });
+  const wait = () => call(on, 'wait', { labelSelector: 'run=tasks-wait-two', for: '100ms' });
+  const ids = (await Promise.all([wait(), wait()])).flatMap(({ result }) => (typeof result?.taskId === 'string' ? [result.taskId] : []));
+  assert.equal(ids.length, 1);
+  await rpc(on, 'tasks/cancel', { taskId: ids[0] });
+  await until(t, () => port.liveTasks() === 0, 'the held wait is let go');
+});

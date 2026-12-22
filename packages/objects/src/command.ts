@@ -185,6 +185,8 @@ export type FollowedTask = {
 /**
  * A tool the port asks again from where its answer left off: `cursor`, the key of the answer that holds where to read on from; `from`,
  * the query key of the endpoint that takes it; `until`, the key of the answer and its value that end the task (any other asks again).
+ * `check`, the query key and its value that make the endpoint judge the call and answer at once: the port asks once with it before it
+ * holds a task, so a call the endpoint refuses is refused as the call's own answer, and a call that gives the key itself is never held.
  * The port holds the task in its memory while it asks, and loses it at a restart.
  */
 export type AskedAgainTask = {
@@ -192,6 +194,7 @@ export type AskedAgainTask = {
   readonly cursor: string;
   readonly from: string;
   readonly until: { readonly key: string; readonly value: string };
+  readonly check: { readonly key: string; readonly value: string };
 };
 
 /** How a tool answers as an MCP task: it follows what its call started (`follow`), or the port asks it again (`again`). */

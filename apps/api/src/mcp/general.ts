@@ -78,9 +78,14 @@ const scopesOf = (args: Readonly<Record<string, unknown>>) =>
 /** The keys of `get` that a list of cards alone takes. */
 const CARDS_ONLY = ['search', 'orderBy'] as const;
 
-/** The refusal of a `get` given a key a list of cards alone takes, or none where the endpoint takes each it was given. */
+/**
+ * The refusal of a `get` given a key its endpoint does not take, one a list of cards alone takes or the `keys` of one run's read, or none
+ * where the endpoint takes each it was given.
+ */
 const untakenOf = (queryKeys: readonly string[], args: Readonly<Record<string, unknown>>) => {
-  const untaken = CARDS_ONLY.filter((key) => args[key] !== undefined && args[key] !== null && !queryKeys.includes(key));
+  const refused = (key: string) => args[key] !== undefined && args[key] !== null && !queryKeys.includes(key);
+  if (refused('keys')) return "get takes keys for one run by its name alone: give resource runs and the run's name, or leave keys out";
+  const untaken = CARDS_ONLY.filter(refused);
   return untaken.length === 0
     ? undefined
     : `get takes ${untaken.join(' and ')} on a list of cards alone: give resource cards and no name, or leave ${untaken.length === 1 ? 'it' : 'them'} out`;

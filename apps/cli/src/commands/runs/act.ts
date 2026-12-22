@@ -9,6 +9,7 @@ import {
   CHECK_UNBLOCKS,
   isConditionReason,
   DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
   type RunConditionWritten,
   type Event,
   type FeedWait,
@@ -24,6 +25,7 @@ import {
   type RunRefreshed,
   type RunRouted,
   WAIT_WORDS,
+  wholeOf,
 } from 'objects';
 import { asked } from '../../objects.ts';
 import { factoryLine, workflowNamed } from '../inbox/card-lines.ts';
@@ -205,7 +207,7 @@ export const conditionLines = ({ condition: c }: RunConditionWritten, runId: str
 export async function condition(args: Args) {
   const name = runOf(args);
   const step = textArg(args, 'step') ?? '';
-  const run = await asked('condition', (c) => c.runs.show({ params: { name } }));
+  const run = wholeOf(await asked('condition', (c) => c.runs.show({ params: { name }, query: {} })));
   const namespace = run.metadata.namespace ?? DEFAULT_NAMESPACE;
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
@@ -300,13 +302,19 @@ export const waitLines = ({ ended, lines, cursor }: FeedWait) => [
 ];
 
 /**
- * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]`: the feed's next lines `-l` takes, and the cursor after.
+ * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]`: the feed's next lines `-l` takes, and the cursor
+ * after; under `--dry-run` the wait is checked alone, and the cursor it would start from printed at once.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function wait(args: Args) {
   const from = textArg(args, 'from');
   const bound = textArg(args, 'for');
-  const query = { ...selectorQuery(args), ...(from !== undefined ? { from } : {}), ...(bound !== undefined ? { for: bound } : {}) };
+  const query = {
+    ...selectorQuery(args),
+    ...(from !== undefined ? { from } : {}),
+    ...(bound !== undefined ? { for: bound } : {}),
+    ...(args.dryRun === DRY_RUN_ALL ? ({ dryRun: DRY_RUN_ALL } as const) : {}),
+  };
   said(waitLines(await asked(WAIT_WORDS.name, (c) => c.server.wait({ query }), process.env, WAIT_BOUND_MS)));
   return 0;
 }

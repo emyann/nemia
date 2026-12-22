@@ -92,6 +92,18 @@ test('a closeout read with no fields keeps its short output fields and names the
   assert.deepEqual(Object.keys(closeoutNarrowed(closeoutOf(10), ['long']).output), ['long']);
 });
 
+test('a closeout read with its files not asked counts them and lists none; asked, it lists each and counts none', () => {
+  const pruned = (path: string) => ({ path, relativePath: path, pruned: 'removed by a prune', prunedAt: '2026-12-22T00:00:00.000Z' });
+  const raw = { summary: 's', artifacts: ['NOTES.md', 'shot.png'] };
+  const made: StepCloseout = { ...closeoutOf(10), artifacts: [pruned('NOTES.md'), pruned('shot.png')], raw };
+  const counted = closeoutNarrowed(made, undefined);
+  assert.deepEqual([counted.artifacts, counted.artifactsLeftOut], [[], 2]);
+  const listed = closeoutNarrowed(made, undefined, undefined, true);
+  assert.deepEqual([listed.artifacts, 'artifactsLeftOut' in listed], [made.artifacts, false]);
+  assert.deepEqual(closeoutNarrowed(made, ['*']).raw, { summary: 's' }, 'nor does the closeout as it came list them');
+  assert.deepEqual(closeoutNarrowed(made, ['*'], undefined, true).raw, raw);
+});
+
 test('a narrowed closeout keeps the shapes of exactly the fields it keeps; one with no shapes reads with none', () => {
   const shaped: StepCloseout = { ...closeoutOf(10), shapes: { short: 'link', long: 'commit' } };
   assert.deepEqual(closeoutNarrowed(shaped, undefined).shapes, { short: 'link' });

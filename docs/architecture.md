@@ -179,7 +179,7 @@ and its harness's pool, the highest priority first (`agent-runtime/src/core/admi
 (`WF_MAX_CONCURRENT`) and files each step's momentum as its task's priority, and keeps its run slots (`src/cap/cap.ts`, `WF_MAX_RUNS`). A
 turn carries a priority of its own where its answer gives one (`Engine.answer`'s `priority`), and the engine keeps room for the turns
 at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone; while it is
-`unschedulable`, every queued task's wait says so. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
+`unschedulable` for a pool, the wait of every queued task there says so: a pause is so for every pool but `machine`, the server's own jobs. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
 is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 
 **A call's admission** is split: running a command before a session's call and rendering it per harness is the runtime's

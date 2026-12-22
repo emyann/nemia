@@ -4,7 +4,6 @@ apps/web/src/components/settings/ServerRelease.stories.tsx#Phone
 apps/web/src/components/settings/ServerRelease.stories.tsx#Upgrading
 apps/web/src/components/settings/ServerRelease.stories.tsx#WaitingForASlot
 apps/web/src/components/settings/ServerRelease.stories.tsx#WaitingForMemory
-apps/web/src/components/settings/ServerRelease.stories.tsx#WaitingWhilePaused
 apps/web/src/components/settings/ServerRelease.stories.tsx#Restarting
 apps/web/src/components/settings/ServerRelease.stories.tsx#SucceededWithPieces
 apps/web/src/components/settings/ServerRelease.stories.tsx#Failed

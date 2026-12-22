@@ -77,7 +77,7 @@ const skillsInQuery = (namespace: string) =>
 
 /**
  * One row of a factory's Skills page: the skill's name and what it is for, where it is stored (and by which volume), who gets it, whether
- * someone chose that, whether the home's settings turn it off, the agents and steps that name it, and, for a missing skill, the fix.
+ * someone chose that, whether the home's settings turn it off, the agents and steps that name it, and whether it is missing.
  */
 export type FactorySkillRow = {
   name: string;
@@ -90,9 +90,11 @@ export type FactorySkillRow = {
   gets: SkillGets;
   repository: string | null;
   chosen: boolean;
+  /** Whether only the steps of Nemia's built-in workflows find it: no row, and no other agent's line, reaches it. */
+  workflowOnly: boolean;
   homeOff: boolean;
   namedBy: string[];
-  missing: string | null;
+  missing: boolean;
   /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
   installed: SkillInstalled | null;
 };
@@ -137,9 +139,10 @@ export const factorySkillRowOf = (use: SkillUseList['items'][number], served: Re
     gets: use.status.gets,
     repository: use.spec.repository ?? null,
     chosen: use.status.chosen,
+    workflowOnly: use.status.workflowOnly,
     homeOff: use.status.homeOff,
     namedBy: [...new Set(use.status.namedBy.map((who) => who.name))],
-    missing: use.status.state === 'missing' ? (use.status.message ?? 'Not found.') : null,
+    missing: use.status.state === 'missing',
     installed: skill?.status.installed ?? null,
   } satisfies FactorySkillRow;
 };

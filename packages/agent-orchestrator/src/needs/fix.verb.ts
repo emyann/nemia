@@ -270,19 +270,18 @@ function answersOf(found: FixFound, start: FixStart) {
 }
 
 /**
- * Starts the fix `start` asks for, and answers it as a `Fix`, `pending`: found where it was declared (`fixFound`); refused
- * (`Invalid`, naming its command) where it is one a person types (`typed`); refused (`Invalid`, naming `nemia factory trust
- * <factory>`) where a workflow or a repository of a factory whose places are not trusted declares it (`fixRefusal`); refused
- * (`Conflict`, naming `nemia cancel <run>` for each) where it takes a need away (`removes`) that an unfinished run needs
- * (`runsHoldingRemoval`); and refused where an answer it asks is left out (`answersOf`); then filed on the runtime as a
- * command task on the host, outside the wall (`harness: 'machine'`), since it changes the machine, its stdout and stderr one stream, under
- * `FIX_DEADLINE_SECONDS`, in the store's folder (a place's or a workflow's need of `scope: repository` in the factory's
- * first repository), with the tools folder first on its PATH and as `NEMIA_TOOLS`, each answer as `NEMIA_ANSWER_<NAME>`, and
- * a workflow's fix its factory's live folders as a step is told them (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); its record
- * kept under `<home>/fixes/<id>.json`. The runtime runs it on the daemon's next pass. A fix of the same need, factory,
- * workflow and index that is still pending or running, and was started less than twice its deadline ago, is answered as the
- * engine reports it now, its output left to `fixOf`, and nothing is filed: one at a time, whoever asks, and the second
- * start's answers are not used.
+ * Starts the fix `start` asks for, and answers it as a `Fix`, `pending`: found where it was declared (`fixFound`); refused (`Invalid`,
+ * naming its command) where it is one a person types (`typed`); refused (`Invalid`, naming `nemia factory trust <factory>`) where a
+ * workflow or a repository of a factory whose places are not trusted declares it (`fixRefusal`); refused (`Conflict`, naming `nemia
+ * cancel <run>` for each) where it takes a need away (`removes`) that an unfinished run needs (`runsHoldingRemoval`); and refused where
+ * an answer it asks is left out (`answersOf`); then filed on the runtime as a command task on the host, outside the wall
+ * (`MACHINE_HARNESS`), since it changes the machine, its stdout and stderr one stream, under `FIX_DEADLINE_SECONDS`, in the store's
+ * folder (a place's or a workflow's need of `scope: repository` in the factory's first repository), with the tools folder first on its
+ * PATH and as `NEMIA_TOOLS`, each answer as `NEMIA_ANSWER_<NAME>`, and a workflow's fix its factory's live folders as a step is told them
+ * (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); its record kept under `<home>/fixes/<id>.json`. The runtime runs it on the daemon's next
+ * pass, the store paused or not. A fix of the same need, factory, workflow and index that is still pending or running, and was started
+ * less than twice its deadline ago, is answered as the engine reports it now, its output left to `fixOf`, and nothing is filed: one at a
+ * time, whoever asks, and the second start's answers are not used.
  */
 export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
   const home = yield* StoreRoot;

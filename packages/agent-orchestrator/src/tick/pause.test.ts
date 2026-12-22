@@ -5,11 +5,11 @@
  * and approval written meanwhile wait on their files; and the pass after the lift files what waits. Every pass judges afresh what the memo
  * of runs at rest answers (`verifyRest`), and one in the middle starts with no memo at all, as a restarted daemon does.
  *
- * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as working-set.test.ts does, and every
- * filing `queued` as the store's own engine files it (`engineOf`), under the store's own admission (`storeAdmission`), so admission is
- * the runtime's: a task filed waits until a pass admits it (a pass that files one admits it in the same step), and none is admitted while
- * the pause stands — what the engine's stand-in, which has no pass that admits, cannot say. The pause put, put at once and resumed, as a
- * person tells it, is on the stand-ins in `test/pause.test.ts`. A store of its own, since
+ * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as working-set.test.ts does, and
+ * every filing `queued` as the store's own engine files it (`engineOf`), under the store's own admission (`storeAdmission`), so admission
+ * is the runtime's: a task filed waits until a pass admits it (a pass that files one admits it in the same step), and none is admitted
+ * while the pause stands but the server's own jobs (an upgrade) — what the engine's stand-in, which has no pass that admits, cannot say.
+ * The pause put, put at once and resumed, as a person tells it, is on the stand-ins in `test/pause.test.ts`. A store of its own, since
  * `tick` reads every run of its store: at `ROOT`, given as `ENV`.
  */
 import { secretsStandIn } from '../../test/promised.ts';
@@ -39,6 +39,7 @@ import { resumePause, putPause } from '../pause/pause.store.ts';
 import { pausedRead, runsListed } from '../list/list.verb.ts';
 import { PAUSE_WAIT } from '../list/list.ts';
 import { pausedLines, pausedWords, type Finishing } from '../pause/pause.ts';
+import { startUpgrade } from '../release/upgrade-job.verb.ts';
 
 const ROOT = scratch('wf-pause-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -134,7 +135,7 @@ const engine = () => {
       secrets: secretsStandIn,
       root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
       journal: asyncStore(memoryJournal(tasks, starts)),
-      harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },
+      harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner), machine: asyncOps(runner) },
       defaultHarness: 'claude',
       ...storeAdmission(ROOT, settingsOf(ENV), () => 64 * 2 ** 30),
       machine: () => ({ totalBytes: 64 * 2 ** 30, availableBytes: 64 * 2 ** 30 }),
@@ -297,6 +298,24 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   await pass();
   assert.ok(h.spawned.length > before, 'and sessions started again');
   assert.notEqual((await Effect.runPromise(h.e.view(queuedTask))).admission, 'queued', 'the queued task admitted');
+});
+
+test("an upgrade asked while the store is paused starts under the pause, which stands and still admits no run's queued task", async () => {
+  const stage = engine();
+  putPause(ROOT, { why: 'upgrading', by: 'ann' }, new Date(), 900_000);
+  try {
+    const work = await Effect.runPromise(stage.e.file({ brief: "a run's queued task", cwd: REPO, harness: 'codex' }));
+    const upgrade = await runWith(stage.e, startUpgrade({ tag: 'v9.9.9' }));
+    const made = await runWith(stage.e, tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: true }));
+    assert.equal(made.pause?.pause?.why, 'upgrading', 'the pause stands');
+    assert.deepEqual(stage.spawned, [nameFor(upgrade.id, 1)], 'the step that admits the upgrade starts it, and nothing else');
+    const read = await Effect.runPromise(stage.e.view(upgrade.id));
+    assert.deepEqual([read.phase, read.waits], ['working', undefined]);
+    const held = await Effect.runPromise(stage.e.view(work));
+    assert.deepEqual([held.admission, held.waits], ['queued', { for: 'unschedulable' }], "the run's task waits on the resume");
+  } finally {
+    resumePause(ROOT);
+  }
 });
 
 test("each pass sets the sessions' drain from the pause before the engine's tick: a timed pause puts it, no pause lifts it, a pause with no timeout leaves it", async () => {

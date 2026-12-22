@@ -897,9 +897,13 @@ carries it. A rule goes in the repository's `.claude/settings.json` or on the st
 `.claude/settings.local.json`, where "don't ask again" writes, reaches no step's session. Every step on a harness fenced by a permission mode is filed the artifacts folder of each
 step it comes after, through `after:` and on, mounted read-only (`handedMounts`): it reads what they handed over, a picture included,
 and writes none of it in any mode, and its brief names each by its path (`mountsLine`). Its own folder, where `WF_STEP_FILES` points
-and its tools save their snapshots and screenshots, is mounted read-only for a step whose mode writes outside its directory only by
-rule, so its Read, Grep and Glob reach them (`ownMounts`); a step in a wider mode, which writes there already, is filed none, its access
-as it was. The folder of a step it does not come after is not mounted. A step's
+and its tools save their snapshots and screenshots, is mounted for a step whose mode writes outside its directory only by
+rule, so its Read, Grep and Glob reach them, and its own rules say what it writes there (`ownMounts`, `ruled`); a step in a wider mode,
+which writes there already, has it for the wall alone (`backendOnly`), its access as it was. On a machine that walls its sessions the
+folder is writable to its session in every mode. There a repository step's session is given, for the wall alone, what its workspace needs
+besides itself, as the run's place answers it when the session is filed (`beside`, `besideMounts`): a folder the place says is written
+is writable, and read-only for a step whose fence writes nothing; the rest, the person's git configuration among it, is read-only. A
+place that does not answer leaves the step unfiled, and the next pass asks again. The folder of a step it does not come after is not mounted. A step's
 `model:` and `effort:` go on
 the step or its agent, or it gets Claude Code's default rather than whatever the person running `wf up` set. And a repository whose commits
 must carry no `Co-Authored-By` trailer says `attribution` in its settings, as this one does. The skills a step is listed are its plugin's alone: none of Claude
@@ -3894,9 +3898,9 @@ carries them, as a Pod gives a container its configuration.
 The same mounts carry what the steps before a step handed over: the artifacts folder of each step it comes after, read-only, after the
 factory's (`handedMounts`, in `filedConfig`), on a harness fenced by a permission mode. A new session's brief names each by its path
 and step, read-only, and says to list one under its own path, since the run's artifacts folder above it is not mounted (`mountsLine`,
-fed by `filedFolders`, as the filing is). They carry its own artifacts folder too, read-only, before the handed ones, for a step whose
-mode writes outside its directory only by rule (`ownMounts`), and none in a store whose path no permission rule can name, where the
-step runs as it did. A store whose path
+fed by `filedFolders`, as the filing is). They carry its own artifacts folder too, under the step's own rules, before the handed ones, for a step whose
+mode writes outside its directory only by rule (`ownMounts`); any other step, and one in a store whose path no permission rule can name,
+has it for the wall alone (`backendMounts`). A store whose path
 no permission rule can name refuses `wf start` of a workflow with such a later step, in the runtime's words, before anything is written.
 
 ### A factory's home: where a session starts, and the folder it works on

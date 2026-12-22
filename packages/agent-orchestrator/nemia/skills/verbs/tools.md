@@ -1470,6 +1470,25 @@ Its arguments:
 
 - base (--base at a shell): The base the link is printed under; the board's own address where left out.
 
+## upload_link
+
+```text
+  nemia upload link
+    a one-use link that sends one file, of 64 MiB at most, to a namespace,
+    for a card (inbox_add, inbox_attach) or a start (start, inbox_start) to
+    name by the id the upload answers
+    the port's alone: no `nemia` verb runs it at a shell
+```
+
+Makes a link that uploads one file of up to 64 MiB to the namespace, with no token, as whoever asks for it here: used once, within ten minutes, for this namespace alone. Answers UploadLink, once: its url, when it lapses, and the command line that sends a file to it, which prints the File. Name that File by its id, as file, on a card or among the inputs of a start in the same namespace.
+
+Calls `POST /api/namespaces/:namespace/files/link`.
+
+Its arguments:
+
+- namespace: The namespace, a factory (default for none), whose starts may name the file.
+- base: The http or https address you reach this api at, https://nemia.example.org, which the link is made under. Left out, the address this request came by; give it where a proxy in front hides its public name and the link answered is one you cannot reach.
+
 ## upgrade
 
 ```text

@@ -7,7 +7,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
 import { settingsOf } from './config/config.store.ts';
-import { storeAdmission, storeLimits } from './runtime-client.ts';
+import { storeAdmission, storeLimits, storeWall } from './runtime-client.ts';
 import { ASKED_PRIORITY, MOMENTUM } from './status/status.ts';
 import { NEMIA_PRIORITY } from './nemia/keep.verb.ts';
 
@@ -26,6 +26,18 @@ describe("`storeLimits`: WF_MEMORY_REQUEST is the engine's default request, besi
   test('a request refused, as no quantity or above the limit: neither the request nor the limit', () => {
     assert.deepEqual(storeLimits(settingsOf({ WF_MEMORY_LIMIT: '8Gi', WF_MEMORY_REQUEST: 'lots' })), {});
     assert.deepEqual(storeLimits(settingsOf({ WF_MEMORY_LIMIT: '2Gi', WF_MEMORY_REQUEST: '4Gi' })), {});
+  });
+});
+
+describe("`storeWall`: what a walled session may read of the store's own and what it never may", () => {
+  test('the store and the client config are denied, the daemon lease and the install read', () => {
+    const wall = storeWall('/srv/store', { XDG_CONFIG_HOME: '/srv/config' });
+    assert.deepEqual(wall.denied, ['/srv/store', '/srv/config/nemia']);
+    assert.equal(wall.reads[0], '/srv/store/daemon.json');
+    assert.equal(wall.reads.length, 2);
+  });
+  test('without XDG_CONFIG_HOME the client config is under ~/.config', () => {
+    assert.match(storeWall('/srv/store', {}).denied[1] ?? '', /\.config[\\/]nemia$/);
   });
 });
 

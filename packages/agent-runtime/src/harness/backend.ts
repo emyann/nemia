@@ -49,7 +49,7 @@ export type Processes = 'own' | 'shared';
 
 /**
  * @public What the machine must have for a backend to give what it declares: `met`, or the `words` that say what to install or change,
- * the exact commands, the root step included.
+ * the exact commands, the one that needs root included.
  */
 export type Need = { readonly met: true } | { readonly met: false; readonly words: string };
 

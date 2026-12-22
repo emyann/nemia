@@ -656,7 +656,7 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
     ['a cgroup parent that is no slice', { cgroupParent: 'nemia.service' }],
     ['a cgroup parent that is a path', { cgroupParent: '/user.slice/nemia.slice' }],
     ['a wall whose reads are not absolute paths', { wall: { reads: ['relative/path'] } }],
-    ['a wall with a key it does not have', { wall: { writes: ['/abs'] } }],
+    ['a wall whose denied folders are not absolute paths', { wall: { denied: ['not/absolute'] } }],
   ];
   for (const [name, options] of BAD_LIMITS) {
     test(`${name} is refused`, () => {

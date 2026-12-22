@@ -1,7 +1,7 @@
 /**
  * What the wall's proof does not reach: how its grants are rendered for bubblewrap and for Seatbelt, and the words that say what to
- * install where a machine cannot wall. Also `wallOf`'s laws that tsverify leaves `unknown` (`contracts/wall.contract.ts`: the solver runs out
- * of work on the prefix test of paths), held here on rows: the refusal, each mode, the order and the single grant of a path.
+ * install where a machine cannot wall. Also `wallOf`'s laws that tsverify leaves `unknown` (`contracts/wall.contract.ts`: the solver
+ * runs out of work on the prefix test of paths), held here on rows: the refusal, each mode, the order and the single grant of a path.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -15,9 +15,9 @@ const GRANTS: readonly Grant[] = [
 ];
 
 describe('bwrapArgvOf: the grants laid as bubblewrap binds', () => {
-  const argv = bwrapArgvOf(GRANTS, '/home/me', '/work', ['claude', '--print']);
+  const argv = bwrapArgvOf(GRANTS, '/people/me', '/work', ['claude', '--print']);
   test('the home and /tmp are emptied before any grant is bound into them', () => {
-    assert.ok(argv.indexOf('/home/me') < argv.indexOf('--bind'));
+    assert.ok(argv.indexOf('/people/me') < argv.indexOf('--bind'));
     assert.ok(argv.indexOf('/tmp') < argv.indexOf('--bind'));
   });
   test('a read-only mount inside the folder is bound after the folder', () => {
@@ -69,18 +69,18 @@ describe('wallRefusalFrom: what to install or change where the machine cannot wa
   });
 });
 
-const GIVEN = { cwd: '/home/me/work', mounts: [], writes: [], reads: [], denied: ['/home/me', '/srv/store'] };
+const GIVEN = { cwd: '/people/me/work', mounts: [], writes: [], reads: [], denied: ['/people/me', '/srv/store'] };
 
 describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
   test('a folder the session is handed that holds a denied one is refused, naming both', () => {
-    assert.deepEqual(wallOf({ ...GIVEN, cwd: '/home/me' }), { kind: 'refused', path: '/home/me', holds: '/home/me' });
-    assert.deepEqual(wallOf({ ...GIVEN, cwd: '/home' }), { kind: 'refused', path: '/home', holds: '/home/me' });
-    assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/', readOnly: true }] }), { kind: 'refused', path: '/', holds: '/home/me' });
+    assert.deepEqual(wallOf({ ...GIVEN, cwd: '/people/me' }), { kind: 'refused', path: '/people/me', holds: '/people/me' });
+    assert.deepEqual(wallOf({ ...GIVEN, cwd: '/people' }), { kind: 'refused', path: '/people', holds: '/people/me' });
+    assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/', readOnly: true }] }), { kind: 'refused', path: '/', holds: '/people/me' });
     assert.deepEqual(wallOf({ ...GIVEN, writes: ['/srv'] }), { kind: 'refused', path: '/srv', holds: '/srv/store' });
   });
   test('a folder inside a denied one is not refused, and a sibling that only shares a name prefix is not held', () => {
     assert.equal(wallOf({ ...GIVEN, cwd: '/srv/store/worktrees/a' }).kind, 'walled');
-    assert.equal(wallOf({ ...GIVEN, cwd: '/home/me2/work' }).kind, 'walled');
+    assert.equal(wallOf({ ...GIVEN, cwd: '/people/me2/work' }).kind, 'walled');
   });
   test('each mount is given back at its mode, the folder and the writes to write, a read to read', () => {
     const plan = wallOf({
@@ -96,7 +96,7 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
       kind: 'walled',
       grants: [
         { path: '/cfg', mode: 'write' },
-        { path: '/home/me/work', mode: 'write' },
+        { path: '/people/me/work', mode: 'write' },
         { path: '/usr', mode: 'read' },
         { path: '/work/ro', mode: 'read' },
         { path: '/work/rw', mode: 'write' },
@@ -106,7 +106,7 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
   test("a mount that names the session's folder decides its mode, and a path given twice is given once", () => {
     const plan = wallOf({
       ...GIVEN,
-      mounts: [{ path: '/home/me/work', readOnly: true }],
+      mounts: [{ path: '/people/me/work', readOnly: true }],
       writes: ['/cfg'],
       reads: ['/cfg', '/usr', '/usr'],
     });
@@ -114,19 +114,19 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
       kind: 'walled',
       grants: [
         { path: '/cfg', mode: 'write' },
-        { path: '/home/me/work', mode: 'read' },
+        { path: '/people/me/work', mode: 'read' },
         { path: '/usr', mode: 'read' },
       ],
     });
   });
   test('a read that holds a denied folder is dropped, and a folder comes before what lies inside it', () => {
-    const plan = wallOf({ ...GIVEN, mounts: [{ path: '/home/me/work/sub', readOnly: true }], reads: ['/home', '/home/me/work/a-b'] });
+    const plan = wallOf({ ...GIVEN, mounts: [{ path: '/people/me/work/sub', readOnly: true }], reads: ['/people', '/people/me/work/a-b'] });
     assert.deepEqual(plan, {
       kind: 'walled',
       grants: [
-        { path: '/home/me/work', mode: 'write' },
-        { path: '/home/me/work/a-b', mode: 'read' },
-        { path: '/home/me/work/sub', mode: 'read' },
+        { path: '/people/me/work', mode: 'write' },
+        { path: '/people/me/work/a-b', mode: 'read' },
+        { path: '/people/me/work/sub', mode: 'read' },
       ],
     });
   });

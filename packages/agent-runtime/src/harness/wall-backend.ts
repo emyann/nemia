@@ -4,7 +4,7 @@
  * scope's argv is put in front of the worker. Seatbelt (`sandbox-exec`, nothing to install) on macOS, bubblewrap on Linux and WSL2, the
  * mechanisms of Anthropic's sandbox runtime (`@anthropic-ai/sandbox-runtime`), whose profile and argv this renders for one session.
  * What the session may reach is the pure decision `wallOf` (`wall.ts`): its folder, mounts and the harness's own folders, the system's
- * folders and the programs it runs; not the rest of the home, the stores or Nemia's client config. `readOnly` is the system's for every
+ * folders and the programs it runs; not the rest of the home, the stores or the client's config. `readOnly` is the system's for every
  * process. The network is left open. On Linux bubblewrap gives the session a pid namespace of its own and keeps its process group
  * (no `--new-session`, since a detached session has no terminal to inject into), so the worker's SIGTERM to the group still reaches it.
  * The worker is not walled: it writes the run file and the log under the runtime's store. The cgroup scope stays outside the wall, around
@@ -87,7 +87,8 @@ const foundNow = () => {
 let probed: { words: string | undefined } | undefined;
 
 /**
- * Why this machine cannot wall its sessions, in words that name the exact commands to fix it, root step included, or `undefined` where it
+ * Why this machine cannot wall its sessions, in words that name the exact commands to fix it, the one that needs root included, or
+ * `undefined` where it
  * can: bubblewrap run once on Linux and WSL2, `sandbox-exec` on macOS. Asked once a process.
  */
 export const wallRefusal = () => {
@@ -124,28 +125,13 @@ const installRoot = () => {
   return dir;
 };
 
-/** The common folder of a git worktree, read off the `.git` file in `cwd`, or none: it lies outside the worktree and git writes it. */
-const commonDirOf = (cwd: string) => {
-  try {
-    const text = fs.readFileSync(path.join(cwd, '.git'), 'utf8');
-    const gitdir = /^gitdir:\s*(.+)$/m.exec(text)?.[1];
-    if (gitdir === undefined) return [];
-    const at = path.resolve(cwd, gitdir.trim());
-    const marker = `${path.sep}.git${path.sep}worktrees${path.sep}`;
-    const i = at.indexOf(marker);
-    return i === -1 ? [] : [at.slice(0, i + path.sep.length + '.git'.length)];
-  } catch {
-    return [];
-  }
-};
-
 /** What a session reads and writes at the machine's own places, besides what the task and the engine gave. */
 const machineOf = (r: SpawnRequest, own: readonly string[], at: WallAt) => {
   const darwin = process.platform === 'darwin';
   const tokens = Object.values(r.mcpTokenFiles ?? {});
   const tmp = darwin && process.env.TMPDIR ? [realOf(process.env.TMPDIR)] : [];
   return {
-    writes: [...own, ...commonDirOf(r.cwd), ...tmp].filter(exists).map(realOf),
+    writes: [...own, ...tmp].filter(exists).map(realOf),
     reads: [...(darwin ? [] : LINUX_READS), ...programsOf(process.env), installRoot(), ...tokens, ...(at.reads ?? [])].filter(exists),
   };
 };
@@ -261,7 +247,7 @@ export const wallBackend = (at: WallAt) => {
       const first = wallOf(given);
       if (first.kind === 'refused') {
         return {
-          refused: `The wall cannot give a session \`${first.path}\`: it holds \`${first.holds}\`, which a walled session may not read (the home, the stores and Nemia's client config). Give the task a folder inside it, such as its own worktree.`,
+          refused: `The wall cannot give a session \`${first.path}\`: it holds \`${first.holds}\`, which a walled session may not read (the home, the stores and the client's config). Give the task a folder inside it, such as its own worktree.`,
         };
       }
       const wrap: Wrap = (p) => {

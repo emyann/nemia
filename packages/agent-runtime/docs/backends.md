@@ -55,11 +55,11 @@ command it writes into the run file's plan (`detached.ts`), and the attached hol
 `spawnClaudeCodeProcess` door of `sdk.d.ts`; the SDK's `sandbox` option walls Claude Code's commands, not Claude Code, its servers or the other
 harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
 
-**What it grants** (`wallOf`, proved in `contracts/wall.contract.ts`): the session's folder, written; each mount at its mode; what the
-harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home), a git worktree's common folder
+**What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
+harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
 and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, a
 remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps the rest of the home, the runtime's store and the engine's
-`wall.denied` (the orchestrator hands its store root and Nemia's client config). A folder the session is handed that holds one of those is
+`wall.denied` (the orchestrator hands its store root and Nemia's client config). What lies outside the session's folder and its mounts, such as a git worktree's common folder, is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,

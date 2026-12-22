@@ -12,7 +12,7 @@
  * - `cwd`: the session's own folder, written;
  * - `mounts`: the task's mounts, each at its mode;
  * - `writes`: what the harness writes of its own (its configuration and credentials folders, the run's own files the runner hands it by
- *   path, a git worktree's common folder, the temp folder where the platform has no private one);
+ *   path, the temp folder where the platform has no private one);
  * - `reads`: what it reads besides (the system's folders, the folders of `PATH` and of the program it runs, a remote MCP server's token
  *   file, the engine's `wall.reads`);
  * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`.

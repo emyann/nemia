@@ -33,7 +33,7 @@ import { keyOf, skillFoldersIn } from './install.store.ts';
 import type { CatalogPackage, CatalogRead, MarketplaceEntry, MarketplaceRead } from '../../contracts/skill-catalog.contract.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
-import { skillSourceOf } from './install/install.ts';
+import { sourceRead } from './install/install.ts';
 
 /** Where a plugin marketplace keeps its file in the repository. */
 const MARKETPLACE_FILE = path.join(...PLUGIN_MARKETPLACE_FILE);
@@ -278,9 +278,12 @@ const served = (record: CatalogRecord) =>
     return objectOf(record, yield* atRevisions('Catalog', home), home, yield* usesOf(home, record));
   });
 
-/** The repository `source` names as a catalog, or `Invalid` where it is no source, or names a folder. */
+/**
+ * The repository `source` names as a catalog, or `Invalid`: where it is no source, where it is a folder of a repository, or, as
+ * `FieldValueNotSupported`, where it is a skill's page, whose skill the library takes and a catalog does not.
+ */
 const repositoryOf = (source: string) => {
-  const read = skillSourceOf(source);
+  const read = sourceRead(source);
   if (read.kind === 'refused')
     return Effect.fail(
       new Invalid({ message: read.message, details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
@@ -288,8 +291,15 @@ const repositoryOf = (source: string) => {
   if (read.path !== null)
     return Effect.fail(
       new Invalid({
-        message: `${source} names a folder of a repository, and a catalog is a whole repository: give owner/repo, or the repository's URL.`,
+        message: `${source} is a folder of a repository, and a catalog is a whole repository: give the repository, ${read.url}, or add a skill of that folder to your library with nemia skills add ${source}.`,
         details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+      }),
+    );
+  if (read.skill !== null)
+    return Effect.fail(
+      new Invalid({
+        message: `${source} names one skill, and a catalog is a whole repository: add that skill to your library with nemia skills add ${source}, or give the repository, ${read.url}.`,
+        details: { kind: 'Catalog', causes: [{ reason: 'FieldValueNotSupported', field: 'source' }] },
       }),
     );
   return Effect.succeed(read);

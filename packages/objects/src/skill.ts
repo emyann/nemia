@@ -196,7 +196,7 @@ export type SkillFiles = typeof SkillFiles.Type;
 export const SkillInstall = Schema.Struct({
   source: Schema.String.annotate({
     description:
-      'Where the skill is: owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute path of a git repository on the machine Nemia runs on.',
+      'Where the skill is: owner/repo on GitHub, a GitHub folder URL, a page of skills.sh, a git URL, or the absolute path of a git repository on the machine Nemia runs on.',
   }),
   skill: Schema.optionalKey(Schema.String.annotate({ description: 'The skill to install where the source holds several.' })),
   ref: Schema.optionalKey(

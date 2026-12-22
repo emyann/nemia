@@ -17,6 +17,7 @@ import {
   reachWords,
   skillEdited,
   skillFormOf,
+  withSkillsLine,
 } from '../src/lib/skills.ts';
 
 const row = (fields: Partial<SkillRow> = {}) =>
@@ -195,4 +196,44 @@ test('a description is made one line with no closing period, which lineOf is pro
   assert.equal(oneLineOf('Use when a decision is open...'), 'Use when a decision is open');
   assert.equal(oneLineOf(' \n. '), null, 'nothing left is none');
   assert.equal(oneLineOf(null), null);
+});
+
+describe("a step's skills: line", () => {
+  const file = (line: string) =>
+    `---\n# who builds it\nagent: grace   # the builder\n${line}effort: high\n---\n\nskills: are named above.\n---\n`;
+  const rows: readonly [string, string, string, boolean, string][] = [
+    ['a second skill joins the line', file('skills: look\n'), 'browse', true, file('skills: look, browse\n')],
+    ['a comment beside the line stays', file('skills: look   # eyes\n'), 'browse', true, file('skills: look, browse   # eyes\n')],
+    ['a bracketed list stays bracketed', file('skills: [look, "effect"]\n'), 'browse', true, file('skills: [look, effect, browse]\n')],
+    ['a comment on an empty line stays a comment', file('skills: # none yet\n'), 'browse', true, file('skills: browse # none yet\n')],
+    ['a value quoted whole stays quoted', file('skills: "look, effect"\n'), 'browse', true, file('skills: "look, effect, browse"\n')],
+    ['one name in quotes is one', file("skills: 'look'\n"), 'look', true, file("skills: 'look'\n")],
+    ['the name with its volume is written so', file('skills: look\n'), 'browse@web', true, file('skills: look, browse@web\n')],
+    ['a name with its volume is the skill', file('skills: look@web\n'), 'look', true, file('skills: look@web\n')],
+    ['and is taken back with it', file('skills: look@web, browse\n'), 'look', false, file('skills: browse\n')],
+    ['an empty line is filled', file('skills:\n'), 'browse', true, file('skills: browse\n')],
+    ['one of two is taken back', file('skills: look, browse\n'), 'look', false, file('skills: browse\n')],
+    ['the last one takes its line out', file('skills: browse\n'), 'browse', false, file('')],
+    ['a name already there changes nothing', file('skills:  look,browse\n'), 'look', true, file('skills:  look,browse\n')],
+    ['a name not there takes nothing back', file(''), 'look', false, file('')],
+    ['a name inside another is not it', file('skills: look-again\n'), 'look', true, file('skills: look-again, look\n')],
+    [
+      'with no line, one is written last',
+      '---\nagent: grace\n---\nBuild.\n',
+      'look',
+      true,
+      '---\nagent: grace\nskills: look\n---\nBuild.\n',
+    ],
+    ['line ends are kept', '---\r\nagent: a\r\n---\r\nB\r\n', 'look', true, '---\r\nagent: a\r\nskills: look\r\n---\r\nB\r\n'],
+    ['a file with nothing below it', '---\nskills: a\n---', 'look', true, '---\nskills: a, look\n---'],
+  ];
+  test.each(rows)('%s', (_, text, skill, given, wanted) => assert.equal(withSkillsLine(text, skill, given), wanted));
+
+  test.each([
+    ['a list below its key', file('skills:\n  - look\n')],
+    ['a list below its key, not indented', file('skills:\n- look\n')],
+    ['brackets over two lines', file('skills: [look,\n  effect]\n')],
+    ['no frontmatter', 'Build.\n'],
+    ['two rules lower down are no frontmatter', 'Build.\n---\nagent: a\n---\n'],
+  ])('refused: %s', (_, text) => assert.throws(() => withSkillsLine(text, 'browse', true)));
 });

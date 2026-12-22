@@ -3,7 +3,8 @@
  * entry), and, in a factory made from a template, its tree's (`<tree>/workflows/agents`, origin `factory`) — each with the steps that name
  * it, the hires that fill a step with it and the factories that do (`inFactory`), and the revision it stands at.
  *
- * Writes are yours, in `default` alone (`writeGoes`): made, written at the `metadata.resourceVersion` it was read at (a `metadata.name`
+ * A factory's own agent is replaced in its namespace as an applied proposal its caller approves (`agentSaved`, `saveProgram`). Every other
+ * write is yours, at the library (`writeGoes`): made, written at the `metadata.resourceVersion` it was read at (a `metadata.name`
  * other than the path's renames it) and removed at the `?resourceVersion=` it was read at, through `nemia apply` and `nemia delete`; a
  * removal of one a step still names is the package's `Conflict`, with its `users`. A try (`agents run`) starts a run of one of yours; the
  * repository's is refused with the copy that makes it yours. Its card is `agents card`'s.
@@ -30,18 +31,32 @@ import {
   AGENTS_TRY,
   agentPreviewed,
   agentRead,
+  agentWouldBe,
   customInstructionsFile,
   customOf,
   definitionRevisionsNow,
   factoriesFilling,
   inFactory,
   listedAt,
+  saveApprovedFor,
+  saveProgram,
   stepsFilled,
   untriedOf,
   type AgentReading,
 } from 'agent-orchestrator';
 import { AGENTS_FOLDER, agentDraftOf as agentFileDraft, agentNameRefusal, WorkflowError } from 'agent-orchestrator/workflow';
-import { type Agent, type AgentSpec, Api, API_VERSION, BadRequest, type DefinitionFiles, Invalid, type AgentWrite } from 'objects';
+import {
+  type Agent,
+  type AgentSpec,
+  type AgentWrite,
+  Api,
+  API_VERSION,
+  BadRequest,
+  DEFAULT_NAMESPACE,
+  type DefinitionFiles,
+  Invalid,
+  type ProposedObject,
+} from 'objects';
 import type { Served } from '../layer.ts';
 import { repoLayer } from '../factory/place.ts';
 import { agentDraftOf, listingOf, saved, type LibraryAgent } from './agents.ts';
@@ -202,6 +217,57 @@ async function agentAt(s: Served, namespace: string, name: string, asked?: Origi
   );
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Agent;
+}
+
+/**
+ * The agent `name` a namespace serves, and, where it is a factory's own, whether the caller's save of it would be approved by the caller
+ * (`status.savesApproved`), judged as `agentSaved` is.
+ */
+async function agentGot(s: Served, namespace: string, name: string, asked: Origin | undefined) {
+  const one = await agentAt(s, namespace, name, asked);
+  if (one.status.origin !== 'factory') return one;
+  const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, 'Agent', name, { home: s.home }));
+  return { ...one, status: { ...one.status, savesApproved } } satisfies Agent as Agent;
+}
+
+/**
+ * The factory's own agent of the write `object`, sent at `version`, as its save would leave it: its lines, its instructions and what they
+ * give, worked out from the door's dry write, beside what the save does not move.
+ */
+async function savePreviewed(s: Served, namespace: string, object: ProposedObject, version: string) {
+  const { name } = object.metadata;
+  const would = await s.inRequest(agentWouldBe({ home: s.home }, namespace, object));
+  const { output: schema } = object.spec as AgentSpec;
+  const reading = await s.inRequest(
+    agentPreviewed(would.dir, name, { agent: would.agent, text: would.text, schema, version }, { repo: s.repo, home: s.home }),
+  );
+  const listing = await s.inRequest(listingOf(reading, repoLayer(s), s.home, s.factory?.tree));
+  const served = servedNamed(await treeAgentsHeld(s, 'factory'), name, 'factory', listPath(namespace), 'Agent');
+  const { from: _from, file: _file, usedBy: _usedBy, untried: _untried, copied: _copied, ...lines } = listing;
+  const [one] = agentObjectsOf(s.home, [{ ...served, item: { ...served.item, ...lines } }], namespace);
+  if (one === undefined) throw new Error(`${name} was judged and then not read.`);
+  return one satisfies Agent as Agent;
+}
+
+/**
+ * A factory's own agent `name` saved from `payload`: the change filed as a proposal and approved by the caller in one call
+ * (`saveProgram`), judged whole before anything is written, and the agent answered as it is now, its `status.savedAs` naming the applied
+ * proposal. Under `dryRun` every judgement is made and nothing is written: the answer is the agent as the save would leave it.
+ */
+async function agentSaved(s: Served, namespace: string, name: string, payload: AgentWrite, dryRun: boolean) {
+  const route = `PUT /api/namespaces/${namespace}/agents/${name}`;
+  const resourceVersion = versioned(route, payload.metadata.resourceVersion);
+  if (payload.metadata.name !== undefined && payload.metadata.name !== name)
+    throw new Invalid({
+      message: `${route} saves ${name} and does not rename it: send its own name, or none, and propose a new agent under the other name (nemia propose -f <file> -n ${namespace}).`,
+      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
+    });
+  const object: ProposedObject = { kind: 'Agent', verb: 'update', metadata: { name, resourceVersion }, spec: payload.spec };
+  const body = { objects: [object], title: `Save ${name}` };
+  const saved = await s.inRequest(saveProgram(s.caller, namespace, body, { home: s.home }, dryRun));
+  if (dryRun) return savePreviewed(s, namespace, object, resourceVersion);
+  const one = await agentAt(s, namespace, name, 'factory');
+  return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Agent as Agent;
 }
 
 /** The namespace the library is read in: the default factory with no repository, whose agents are the person's and the builtins. */
@@ -477,7 +543,7 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
       ),
     )
     .handle('get', ({ params: { namespace, name }, query }) =>
-      answeredWriteIn(namespace, (s) => agentAt(s, namespace, name, originIn(s, query.origin))),
+      answeredWriteIn(namespace, (s) => agentGot(s, namespace, name, originIn(s, query.origin))),
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
@@ -489,9 +555,12 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
         );
       }),
     )
-    .handle('replace', ({ params: { namespace, name } }) =>
+    .handle('replace', ({ params: { namespace, name }, payload, query }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused({ kind: 'Agent', name }, namespace, 'replace', thereOf(await heldAll(s), name));
+        const there = thereOf(await heldAll(s), name);
+        if (namespace === DEFAULT_NAMESPACE) namespacedWriteRefused({ kind: 'Agent', name }, namespace, 'replace', there);
+        writeGoes({ kind: 'Agent', name }, 'factory', 'replace', there);
+        return agentSaved(s, namespace, name, payload, query.dryRun === 'All');
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

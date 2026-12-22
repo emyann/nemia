@@ -5,8 +5,9 @@
  * it began with. A skill whose folder is gone reads Missing, with the fix. A skill the factory's home turns off in its own settings is
  * shown with its choice held: the home changes by a proposal, not from here.
  *
- * A skill is added from the library by the Add box (`AddSkill`), which asks who gets it, and an added row is removed by its Remove; a skill
- * of the factory's folders appears by itself, has no Remove, and is set to Only where named instead.
+ * A skill is added from the library by the Add box (`AddSkill`), which asks who gets it, and an added row is removed by its Remove; each
+ * found skill is given to the factory's agents and steps, or taken back, in the sheet its *Give to…* opens (`GiveSkill`). A skill of the
+ * factory's folders appears by itself, has no Remove, and is set to Only where named instead.
  *
  * It stacks each row when the room is narrow and lays the rows out as a table when it is wide, by the room of its own container.
  */
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import { Body, Button, Label, Select, SelectItem, Skeleton, Tag } from '@/components/ui/ds';
 import { CutFrame, CutPress, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { AddSkill } from './AddSkill';
+import { GiveSkill } from './GiveSkill';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { BuiltinTag } from '@/components/library/BuiltinTag';
 import { TrustTag } from '@/components/library/TrustTag';
@@ -71,7 +73,7 @@ const HEAD = 'hidden uppercase @3xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
 const COLUMNS =
-  'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)_5.5rem]';
+  'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)_6.5rem]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
@@ -241,6 +243,7 @@ function SkillRow({
   removing,
   onChange,
   onRemove,
+  onGive,
 }: {
   skill: FactorySkillRow;
   factory: string;
@@ -249,6 +252,7 @@ function SkillRow({
   removing: boolean;
   onChange: Change;
   onRemove: (name: string) => void;
+  onGive: (name: string) => void;
 }) {
   return (
     <li
@@ -261,7 +265,18 @@ function SkillRow({
       <StoredCell skill={skill} />
       <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
       <NamedCell skill={skill} />
-      <div className="flex min-w-0 items-start @3xl:justify-end">
+      <div className="flex min-w-0 flex-wrap items-start gap-2 @3xl:flex-col @3xl:items-end">
+        {skill.missing === null && (
+          <Button
+            variant="outlined"
+            size="xsmall"
+            aria-label={`Give to… ${skill.name}`}
+            data-skill-give={skill.name}
+            onPress={() => onGive(skill.written)}
+          >
+            Give to…
+          </Button>
+        )}
         {removeOf(skill).kind === 'remove' && (
           <Button
             variant="outlined"
@@ -292,6 +307,7 @@ export function SkillsTable({
   removing = null,
   onChange,
   onRemove,
+  onGive,
 }: {
   skills: readonly FactorySkillRow[];
   factory: string;
@@ -300,6 +316,7 @@ export function SkillsTable({
   removing?: string | null;
   onChange: Change;
   onRemove: (name: string) => void;
+  onGive: (name: string) => void;
 }) {
   if (skills.length === 0)
     return (
@@ -338,6 +355,7 @@ export function SkillsTable({
                 removing={removing === skill.name}
                 onChange={onChange}
                 onRemove={onRemove}
+                onGive={onGive}
               />
             ))}
           </ul>
@@ -379,6 +397,7 @@ export function FactorySkills({ name }: { name: string }) {
       Promise.all([queryClient.invalidateQueries({ queryKey: ['skills'] }), queryClient.invalidateQueries({ queryKey: ['library'] })]),
   });
   const [adding, setAdding] = useState(false);
+  const [giving, setGiving] = useState<string | null>(null);
   const skills = data ?? [];
   return (
     <section aria-label="Skills" data-factory-skills className="flex flex-col gap-4">
@@ -389,6 +408,7 @@ export function FactorySkills({ name }: { name: string }) {
         </CutPress>
       </div>
       <AddSkill factory={name} isOpen={adding} onClose={() => setAdding(false)} />
+      <GiveSkill factory={name} skill={giving} onClose={() => setGiving(null)} />
       {data ? (
         <SkillsTable
           skills={skills}
@@ -396,6 +416,7 @@ export function FactorySkills({ name }: { name: string }) {
           repositories={repositories}
           pending={change.isPending || remove.isPending}
           removing={remove.isPending ? remove.variables : null}
+          onGive={setGiving}
           onRemove={(skill) => {
             change.reset();
             remove.reset();

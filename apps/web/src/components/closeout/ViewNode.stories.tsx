@@ -11,14 +11,14 @@ const RUN = shapedRun();
 const CLOSEOUT = RUN.step.closeout!;
 
 /** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
-const DEFAULT = CLOSEOUT.view as unknown as View;
+const BY_FIELD = CLOSEOUT.view as unknown as View;
 
 /** That view with the two parts only an author places, a count and the first few of a list: a node of every part. */
 const VIEW = {
   root: 'root',
   elements: {
-    ...DEFAULT.elements,
-    root: { type: 'Stack', props: {}, children: [...(DEFAULT.elements[DEFAULT.root]?.children ?? []), 'count', 'first'] },
+    ...BY_FIELD.elements,
+    root: { type: 'Stack', props: {}, children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'count', 'first'] },
     count: { type: 'Count', props: { items: { $state: '/output/evidence' }, one: 'run', many: 'runs' }, children: [] },
     first: { type: 'First', props: { title: 'Evidence', items: { $state: '/output/evidence' }, most: 2 }, children: [] },
   },

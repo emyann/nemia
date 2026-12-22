@@ -5,7 +5,7 @@
  */
 import { useId } from 'react';
 import type { ViewPartProps } from 'objects';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Pressable } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { Cell } from './Values';
 
@@ -59,16 +59,14 @@ export function First({
         ))}
       </ul>
       {cut && onAll !== undefined && (
-        <Button
-          variant="text"
-          size="xsmall"
-          className="-ml-3 underline underline-offset-4"
+        <Pressable
+          className="min-h-6 text-body-medium underline underline-offset-4"
           data-first-all
           aria-label={`All ${items.length}, ${title}`}
           onPress={onAll}
         >
           All {items.length}
-        </Button>
+        </Pressable>
       )}
     </div>
   );

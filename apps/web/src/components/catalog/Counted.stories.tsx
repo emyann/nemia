@@ -6,9 +6,9 @@ import { Count, First } from './Counted';
 const LONG =
   'The first night removes months of records at once and holds the disk while it does, so it is cut into batches of a hundred runs, each a pass of its own, and a run started that night still gets its turn.';
 
-/** Every state of the two parts that show some of a list: a count of none, one and many, and the first few, cut or whole. */
-const Counted = () => (
-  <div className="max-w-2xl space-y-6">
+/** The two parts that show some of a list, in a column `width` wide: a count of none, one and many, and the first few, cut or whole. */
+const Counted = ({ width }: { width: number }) => (
+  <div style={{ width, maxWidth: '100%' }} className="space-y-6">
     <ul className="flex flex-wrap gap-x-5 gap-y-1">
       <li>
         <Count items={[]} one="test" many="tests" />
@@ -50,10 +50,11 @@ const meta: Meta<typeof Counted> = {
 export default meta;
 
 /** With room. */
-export const Wide: StoryObj<typeof Counted> = {};
+export const Wide: StoryObj<typeof Counted> = { args: { width: 672 } };
 
 /** In a phone's window: the counts wrap, and a long item with them. */
 export const Narrow: StoryObj<typeof Counted> = {
+  args: { width: 360 },
   beforeEach: async () => {
     const { innerWidth, innerHeight } = window;
     await page.viewport(360, 800);

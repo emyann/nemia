@@ -1370,7 +1370,9 @@ children with a `title`. A field is placed by naming `field:<name>` as a child; 
 the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each
 element gives its `type`, `props` and `children` and no other key, and a prop is a plain value or a whole `{ "$state": "/output/<field>" }`. The step's `view:` replaces its agent's whole, and a step may write one exactly where `overridable:` lets it write
 `output:`. It is checked where the workflow is (`viewChecked`, view/view.ts; Nemia's own refusals are `viewRefusals`, proved) over the step's joined
-output, frozen with the step as `output.view`, and served by `resolved` with its `source`: `authored`, or `default` where the step wrote none.
+output, frozen with the step as `output.view`, and served with its `source`: `authored`, or `default` where the step wrote none. A served node names its
+field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
+whoever draws the node reads (`partPropsOf`, objects).
 
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 

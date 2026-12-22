@@ -1491,6 +1491,21 @@ test('the part says `your answer` above the closeout of the try shown, where a p
   assert.doesNotMatch(await showing(1), /your answer/);
 });
 
+test("a node whose field the output does not hold is drawn as its field's JSON, and one that holds others as a column of them", () => {
+  const view = {
+    root: 'field:next',
+    elements: {
+      'field:next': { type: 'Group', props: { title: { $state: '/output/gone' } }, children: ['text', 'field:gone'] },
+      text: { type: 'Prose', props: { text: { $state: '/output/next' } }, children: [] },
+      'field:gone': { type: 'Table', props: { rows: { $state: '/output/gone' } }, children: [] },
+    },
+  } satisfies View;
+  const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'next', widget: 'prose', value: 'Kept.', given: true, view }));
+  assert.match(html, /data-markdown="true"[^>]*><p[^>]*>Kept\.<\/p>/, 'the text the group holds');
+  assert.match(html, /<pre[^>]*><\/pre>/, 'the JSON of a field that is not there: nothing');
+  assert.doesNotMatch(html, /data-view-group|data-table/);
+});
+
 test('a prose field is drawn as markdown; a number as it is', () => {
   const field = (widget: 'prose' | 'number', value: unknown) =>
     renderToStaticMarkup(createElement(FieldWidgetView, { name: 'next', widget, value, given: true }));

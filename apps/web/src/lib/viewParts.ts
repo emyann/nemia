@@ -1,7 +1,7 @@
 /**
  * A closeout's view as the board reads it: the nodes the api serves with a closeout (`closeout.view`, objects' `CloseoutView`),
- * each a part of the catalog with its props, checked behind the api, so the board draws a node without reading a field's value to
- * decide how it looks.
+ * each a part of the catalog with its props, checked behind the api, a prop its field fills bound to the closeout's `output`, so the
+ * board reads the value there and never to decide how a node looks.
  */
 import type { ViewElement } from 'objects';
 import type { Frozen } from './frozen';

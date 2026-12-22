@@ -16,6 +16,7 @@ import {
   type ObjectMeta,
   runDeleteQuery,
   type Table,
+  wholeOf,
 } from 'objects';
 import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
 
@@ -109,8 +110,8 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       all: (s, f) => (u) => u.runs.listAll({ query: runWatching(s, f) }),
     },
     get: {
-      in: (namespace, name) => (c) => c.runs.get({ params: { namespace, name } }),
-      all: (name) => (c) => c.runs.show({ params: { name } }),
+      in: (namespace, name) => (c) => c.runs.get({ params: { namespace, name }, query: {} }).pipe(Effect.map(wholeOf)),
+      all: (name) => (c) => c.runs.show({ params: { name }, query: {} }).pipe(Effect.map(wholeOf)),
     },
     delete: {
       in: (namespace, name, flags) => (c) =>

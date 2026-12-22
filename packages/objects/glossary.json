@@ -639,6 +639,15 @@
       "type": "ViewSource"
     },
     {
+      "term": "Partial answer",
+      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`).",
+      "type": "PartialAnswer"
+    },
+    {
+      "term": "Artifacts part",
+      "meaning": "the part of a step's read that lists the files each closeout handed on, given only where `include` or a key names it; without it a closeout lists none and says how many it left out (`artifactsLeftOut`, `STEP_PARTS`, `packages/objects/src/step-api.ts`)."
+    },
+    {
       "term": "Card act",
       "meaning": "what a card node did to one card of its list, or why it left it, as the node's record says it (`StepRecord.sent.cards`): it filed, wrote or removed the card, or the card was filed already, read so already, gone, the run's own, started, written since the step read it, or declined by the person at the gate before it (`CARD_ACTS`, `packages/objects/src/words.ts`).",
       "type": "CardAct"
@@ -1459,7 +1468,7 @@
     },
     {
       "term": "NoSession",
-      "meaning": "no session of a step or of the chat is filed to hear anything: a step between tries, or the chat before its first task.",
+      "meaning": "no session of a step or of the chat is there to hear anything: a step between tries or filed and not begun, or the chat before its first task.",
       "type": "CauseCode"
     },
     {

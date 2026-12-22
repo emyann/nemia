@@ -13,7 +13,7 @@ import { Effect, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { recordOf, RunObject } from 'agent-orchestrator';
-import type { Run as RunAnswer } from 'objects';
+import type { Run as RunAnswer, Status } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -68,6 +68,33 @@ test('the run takes no view: `?view=` and `?raw=` are no query of its endpoint, 
     assert.equal(res.status, 200, query);
     assert.equal(((await res.json()) as RunAnswer).kind, 'Run', `${query}: the object`);
   }
+});
+
+test('`keys` answers the keys it names of the run alone, each row of a list under its name, and what was asked', async () => {
+  const read = async (keys: string) => {
+    const res = await app().request(`/api/runs/${R}?keys=${keys}`);
+    assert.equal(res.status, 200, keys);
+    return res.json();
+  };
+  assert.deepEqual(await read('metadata.name'), {
+    kind: 'PartialAnswer',
+    apiVersion: 'nemia/v1',
+    keys: ['metadata.name'],
+    answer: { metadata: { name: R } },
+  });
+  const { answer } = (await read('status.steps.phase')) as { answer: unknown };
+  assert.deepEqual(answer, { status: { steps: [{ name: 'implement', phase: 'succeeded' }] } });
+});
+
+test('REFUSED: a key the run does not have is a 422 at `query.keys`', async () => {
+  const res = await app().request(`/api/runs/${R}?keys=metadata.name,status.fase`);
+  assert.equal(res.status, 422);
+  const { reason, details } = (await res.json()) as Status;
+  assert.equal(reason, 'Invalid');
+  assert.deepEqual(
+    details?.causes?.map((cause) => [cause.reason, cause.field]),
+    [['FieldValueNotSupported', 'query.keys']],
+  );
 });
 
 test("GET /api/runs/:name/record?include=timeline answers where the run's time went, which the run object no longer holds", async () => {

@@ -5,7 +5,7 @@
  * request is the client's concern: the api decodes it by the endpoint's Schema.
  */
 import path from 'node:path';
-import { type Args, DEFAULT_NAMESPACE } from 'objects';
+import { type Args, DEFAULT_NAMESPACE, wholeOf } from 'objects';
 import { chosenOf } from '../context.ts';
 import { asked } from '../objects.ts';
 
@@ -53,7 +53,7 @@ export const listArg = (args: Args, key: string) => {
  * @param name The run's id.
  */
 export const namespaceOfRun = async (command: string, name: string) =>
-  (await asked(command, (c) => c.runs.show({ params: { name } }))).metadata.namespace ?? DEFAULT_NAMESPACE;
+  wholeOf(await asked(command, (c) => c.runs.show({ params: { name }, query: {} }))).metadata.namespace ?? DEFAULT_NAMESPACE;
 
 /**
  * The namespace the inbox's card `name` is in, read of the api across namespaces (`cards.getAll`), as a run's is (`namespaceOfRun`).

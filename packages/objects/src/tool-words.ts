@@ -306,8 +306,8 @@ type Endpoints = ReadonlyMap<string, DescribedEndpoint>;
 
 /**
  * How `link`'s tool answers as a task, thrown where the port could not answer it: a followed task whose read is no GET of the `Api`, one
- * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` its query does
- * not take.
+ * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` or
+ * `check` its query does not take.
  */
 const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string[], endpoints: Endpoints) => {
   const task = link.task;
@@ -317,6 +317,10 @@ const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string
       throw new Error(`${link.tool}'s link asks its task again, which the port does on a GET alone: drop the task from the link`);
     if (!queryKeys.includes(task.from))
       throw new Error(`${link.tool}'s task reads on from ${task.from}, which its endpoint's query does not take: name a key it takes`);
+    if (!queryKeys.includes(task.check.key))
+      throw new Error(
+        `${link.tool}'s task is checked first by ${task.check.key}, which its endpoint's query does not take: name a key it takes`,
+      );
     return task satisfies ToolTask as ToolTask;
   }
   const read = endpoints.get(task.read);
@@ -388,6 +392,11 @@ const GENERAL_INPUTS = {
         type: 'string',
         description:
           "The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.",
+      },
+      keys: {
+        type: 'string',
+        description:
+          'Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.',
       },
       search: { type: 'string', description: "Cards only: the words a card's title or name must hold." },
       orderBy: { type: 'string', description: `Cards only: the order of the list: ${Object.values(INBOX_SORTS).join(', ')}.` },

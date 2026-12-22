@@ -9,7 +9,7 @@
  * (`checkOutputPrinted`).
  */
 import { Effect } from 'effect';
-import { type Args, CHECK_OUTPUT_PAGE, type CheckOutput } from 'objects';
+import { type Args, CHECK_OUTPUT_PAGE, type CheckOutput, wholeOf } from 'objects';
 import { Refused } from '../client.ts';
 import { textArg } from '../commands/requests.ts';
 import { asked, type ObjectsClient } from '../objects.ts';
@@ -52,7 +52,7 @@ const askedOf = (args: Args) =>
 const tryOf = (client: ObjectsClient, runId: string, step: string, tryNo: string | undefined) =>
   tryNo !== undefined
     ? Effect.succeed(tryNo)
-    : Effect.map(client.steps.step({ params: { runId, step }, query: {} }), ({ tries }) => tries?.at(-1)?.try.toString());
+    : Effect.map(client.steps.step({ params: { runId, step }, query: {} }), (read) => wholeOf(read).tries?.at(-1)?.try.toString());
 
 /**
  * The check's output of the try `params` names, whole: each page after the first read on from the `next` the page before answered, and

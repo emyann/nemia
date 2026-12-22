@@ -477,15 +477,15 @@ describe("each verb's program, given its services, answers what its plain face a
     }
     assert.ok(!(askNames(ROOT, run.id).length > 0) && !runRecord(ROOT, run.id).cancelledAt, 'nothing written');
   });
-  test("REFUSED as a typed failure: `nemia say`'s engine refusing is its program's `Conflict`; words not delivered are a defect its face rejects with", async () => {
+  test("REFUSED as a typed failure: `nemia say`'s engine refusing is its program's `Invalid`; words not delivered are a defect its face rejects with", async () => {
     const b = stage.board();
     const run = await started(folder());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const taskId = `${run.id}-implement`;
-    const unheard = await recovered(b.e, sayRun(run.id, 'implement', 'Start with the parser.', { caller: OWNER }), 'Conflict');
-    assert.deepEqual(unheard, { tag: 'Conflict', exitCode: 2, details: { causes: [{ reason: 'WrongState' }] } });
-
     b.settle(taskId, 'working');
+    const unheard = await recovered(b.e, sayRun(run.id, 'implement', ' ', { caller: OWNER }), 'Invalid');
+    assert.deepEqual(unheard, { tag: 'Invalid', exitCode: 2, details: { causes: [{ reason: 'BadArgument' }] } });
+
     const lost = new Error(`say: ae/${taskId}/1 was not given the words`);
     const deaf = { ...b.e, say: () => Effect.die(lost) };
     const program = sayRun(run.id, 'implement', 'Widen the scope.', { caller: OWNER }).pipe(Effect.catch(() => Effect.succeed('caught')));

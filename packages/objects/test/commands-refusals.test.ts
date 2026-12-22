@@ -204,7 +204,9 @@ const REFUSALS: readonly Refused[] = [
 
   ['logs, a run and a step', 'logs', ['r', 's'], null],
   ['logs, a word more', 'logs', ['r', 's', 'extra'], ['nemia logs', "one run's id and one step's name", 'not extra.']],
-  ['logs, a flag more', 'logs', ['r', 's', '--tail'], ['nemia logs', "one run's id and one step's name", 'not --tail.']],
+  ['logs, a flag more', 'logs', ['r', 's', '--last'], ['nemia logs', "one run's id and one step's name", 'not --last.']],
+  ['logs, its last lines', 'logs', ['r', 's', '--tail', '5'], null],
+  ['logs, a count of lines left out', 'logs', ['r', 's', '--tail'], ['nemia logs', '--tail 50']],
 
   ...[['--from'], ['--from', '--to'], ['--from', '--to', '2026-09-30'], ['--from', '']].map(
     (argv) =>

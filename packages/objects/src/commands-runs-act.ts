@@ -4,7 +4,18 @@
  * (a label query's grammar, a wait's bound) is the handler's to refuse. Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { NAMESPACE_FOUND, RUN_NAMED, saidFlags, saidRefusal, selectorFlag, takesFor, takesOf, type Said } from './commands-flags.ts';
+import {
+  DRY_RUN,
+  DRY_RUN_ALL,
+  NAMESPACE_FOUND,
+  RUN_NAMED,
+  saidFlags,
+  saidRefusal,
+  selectorFlag,
+  takesFor,
+  takesOf,
+  type Said,
+} from './commands-flags.ts';
 
 /** The longest a `--why` a hold or a pause is given may be, in characters: the orchestrator's `WHY_CAP`. */
 export const WHY_CAP = 200;
@@ -252,7 +263,7 @@ export const REFRESH_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `nemia wait` takes after its name: its usage in the help, and what every refusal of what was typed ends on. */
-const WAIT_USAGE = '[-l <key>=<value>]... [--from <cursor>] [--for <duration>]';
+const WAIT_USAGE = '[-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]';
 
 /** The command line `nemia wait`'s refusals end on. */
 const WAIT_FORM = `nemia wait ${WAIT_USAGE}`;
@@ -291,7 +302,8 @@ export const WAIT_WORDS = {
     'after --for (4m by default, at most 270s) with none, and prints the',
     'cursor either way: wait again from it and no line is lost.',
     '-l: as nemia watch -l takes it, given again for another; none takes',
-    'every line.',
+    'every line. --dry-run: check these and wait for nothing: a bad one is',
+    'refused, else the cursor the wait would start from is printed at once.',
   ],
   spec: {
     positionals: [],
@@ -299,6 +311,7 @@ export const WAIT_WORDS = {
       WAIT_LABELS,
       { flag: '--from', kind: 'text', key: 'from', takes: FROM_TAKES, twice: `nemia wait takes --from once: ${WAIT_FORM}` },
       { flag: '--for', kind: 'text', key: 'for', takes: FOR_TAKES, twice: `nemia wait takes --for once: ${WAIT_FORM}` },
+      DRY_RUN,
     ],
     unknown: (arg) => `nemia wait does not take ${arg}: ${WAIT_FORM}`,
     apart: (_value, flag) => WAIT_TAKES[flag] ?? FROM_TAKES,
@@ -309,7 +322,13 @@ export const WAIT_WORDS = {
   served: [
     {
       endpoint: 'server.wait',
-      task: { kind: 'again', cursor: 'cursor', from: 'from', until: { key: 'ended', value: 'matched' } },
+      task: {
+        kind: 'again',
+        cursor: 'cursor',
+        from: 'from',
+        until: { key: 'ended', value: 'matched' },
+        check: { key: 'dryRun', value: DRY_RUN_ALL },
+      },
     },
   ],
 } as const satisfies CommandWords;

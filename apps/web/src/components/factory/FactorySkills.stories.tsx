@@ -83,8 +83,8 @@ const SKILLS = [
 ] satisfies FactorySkillRow[];
 
 /**
- * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is stored stays in its column, and the choice
- * of who gets it is no wider than its word asks.
+ * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is
+ * stored stays in its column, and the choice of who gets it is no wider than its word asks.
  */
 async function expectReadable(canvasElement: HTMLElement) {
   const names = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.firstElementChild?.firstElementChild);

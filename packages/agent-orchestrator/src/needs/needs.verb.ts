@@ -454,7 +454,7 @@ export const runNeeds = Effect.fnUntraced(function* (
   e: Pick<Engine, 'wall'>,
 ) {
   if (memo === undefined || run.cancelledAt) return [] as NeedHeld[];
-  return [...(yield* startNeeds(memo, run, steps)), yield* wallNeedRead(memo, e)] satisfies NeedHeld[] as NeedHeld[];
+  return [...(yield* startNeeds(memo, run, steps)), yield* wallNeedRead(memo, e)] satisfies NeedHeld[];
 });
 
 /**
@@ -561,5 +561,5 @@ const fixWords = (need: Need, fromPlace: boolean, at: FixAt | undefined) => {
  * @param memo The process's memory of its needs, or undefined where none is kept.
  * @param run The run's record.
  */
-export const needsVersionOf = (memo: NeedsMemo | undefined, run: Run) => 
+export const needsVersionOf = (memo: NeedsMemo | undefined, run: Run) =>
   memo === undefined ? undefined : hasStarted(run) ? memo.wallVersion : memo.version;

@@ -571,7 +571,8 @@ const wallRefusalOf = (wall: unknown) => {
   const sane = (v: unknown) =>
     v === undefined || (Array.isArray(v) && v.every((p) => typeof p === 'string' && path.isAbsolute(p) && path.resolve(p) === p));
   const leave = (v: unknown) =>
-    v === undefined || (Predicate.isObject(v) && typeof v.allowed === 'function' && typeof v.words === 'string' && Object.keys(v).length === 2);
+    v === undefined ||
+    (Predicate.isObject(v) && typeof v.allowed === 'function' && typeof v.words === 'string' && Object.keys(v).length === 2);
   if (
     typeof wall !== 'object' ||
     wall === null ||

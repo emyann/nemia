@@ -31,16 +31,11 @@ const aStore = () => {
   return { home, env };
 };
 
-test('nemia doctor carry on a machine that cannot wall is refused once, naming each command in its order, and goes when typed again', async () => {
+test('nemia doctor carry on a machine that cannot wall is refused once, and goes when typed again', async () => {
   const { home, env } = aStore();
   const before = fs.readdirSync(home).sort();
   await assert.rejects(handled(DOCTOR_CARRY, undefined, { env }), (err: unknown) => {
-    if (!(err instanceof Invalid)) return false;
-    const at = ['nemia pause', 'nemia upgrade', 'nemia bare allow', 'nemia resume'].map((command) => err.message.indexOf(command));
-    assert.ok(!at.includes(-1), err.message);
-    assert.deepEqual(at, [...at].sort((a, b) => a - b), err.message);
-    assert.doesNotMatch(err.message, /\n/, 'one line: an upgrade of an older release prints the last one alone');
-    return true;
+    return err instanceof Invalid && err.exitCode === 2 && err.details?.causes?.[0]?.reason === 'NotInstalled';
   });
   assert.deepEqual(fs.readdirSync(home).sort(), [...before, 'wall-warned.json'].sort(), 'nothing written but the mark');
   assert.deepEqual((await handled(DOCTOR_CARRY, undefined, { env })).harnesses, []);

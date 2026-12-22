@@ -115,7 +115,7 @@ jobs:
           git config --global init.defaultBranch main
       - name: Let the runtime's wall run
         # packages/agent-runtime/test/wall.boundary.test.ts walls real processes with bubblewrap, which ubuntu-latest does not carry and
-        # whose user namespace Ubuntu 24.04's AppArmor restricts (the wall's own words say both, wallRefusal). The test is never skipped on
+        # whose user namespace Ubuntu 24.04's AppArmor restricts (the wall's own words say both, wallNow). The test is never skipped on
         # CI, so the leg that runs it makes the machine one that can wall.
         if: steps.due.outputs.due == 'true' && (matrix.workspace == 'agent-runtime')
         timeout-minutes: 5

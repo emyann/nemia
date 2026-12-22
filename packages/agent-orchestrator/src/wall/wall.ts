@@ -3,11 +3,18 @@
  * (`bareChange`) and whether an upgrade goes on (`carryVerdict`), each proved (`contracts/bare.contract.ts`), and the words a run, a read
  * and an upgrade say of it. Pure: the engine reads the machine (`Engine.wall`), and the person's word is a file (`bare.store.ts`).
  */
-import type { Wall } from 'objects';
+import type { BareAllowed, Wall } from 'objects';
 import type { BareChangeOf, CarryVerdictOf, WallNeedState } from '../../contracts/bare.contract.ts';
 import type { NeedRead } from '../../contracts/needs.contract.ts';
-import type { WallRead } from '../runtime-client.ts';
-import type { Bare } from './bare.store.ts';
+
+/** What the engine says of the machine (`Engine.wall`): it walls its sessions, or what it lacks and each command that mends it. */
+type MachineRead =
+  | { readonly kind: 'walls' }
+  | {
+      readonly kind: 'missing';
+      readonly words: string;
+      readonly fixes: readonly { readonly message: string; readonly command: string }[];
+    };
 
 /** The need's name, as a run says it waits on it and `nemia doctor` lists it. */
 export const WALL_NEED = 'wall';
@@ -40,7 +47,7 @@ export const carryVerdict: CarryVerdictOf = (need, warned) => (need === 'missing
  * @param read What the engine, or the runtime where there is no engine, says of the machine.
  * @param bare The person's word, or undefined where none stands.
  */
-export const wallServed = (read: WallRead, bare: Bare | undefined) =>
+export const wallServed = (read: MachineRead, bare: BareAllowed | undefined) =>
   ({
     state: read.kind,
     message: read.kind === 'walls' ? 'every session runs inside the wall' : read.words,
@@ -67,10 +74,10 @@ export const wallHeld = (wall: Wall) => ({
 });
 
 /**
- * Who allowed bare and since when, as the doctor and the daemon's log say it.
- * @param bare The person's word that stands.
+ * Who allowed bare and since when, as the doctor and the daemon's log say it. Its input is the person's word that stands.
  */
-export const bareWords = ({ at, by, why }: Bare) => `${by || 'someone its file no longer names'} allowed it${at ? ` ${at}` : ''}${why ? `: ${why}` : ''}`;
+export const bareWords = ({ at, by, why }: BareAllowed) =>
+  `${by || 'someone its file no longer names'} allowed it${at ? ` ${at}` : ''}${why ? `: ${why}` : ''}`;
 
 /**
  * What the daemon warns of while its sessions run with no wall, or undefined where they are walled or held.

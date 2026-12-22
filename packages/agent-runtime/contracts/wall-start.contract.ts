@@ -1,8 +1,8 @@
 /**
  * Which backend one local session starts on (agent-runtime, src/harness/chosen-backend.ts, `startsOn`), decided at each start and never
  * once for the engine: a machine given bubblewrap while the engine runs walls its next session, and one whose permission to run bare was
- * taken back starts no other. Two things are read as the session starts: whether the machine can wall (`wallLast`), and whether the layer above
- * lets this session run bare (`EngineOptions.wall.bare`; a caller that gives none lets every session).
+ * taken back starts no other. Two things are read as the session starts: whether the machine can wall (`wallLast`), and whether the
+ * layer above lets this session run bare (`EngineOptions.wall.bare`; a caller that gives none lets every session).
  *
  * The order matters: the wall wins wherever there is one, so being allowed to run bare never takes a wall away. Pure.
  */

@@ -62,7 +62,8 @@ export type Assessment = {
   waitingOnNeeds?: NeedWaited[];
   /**
    * What a run already begun waits to file until `waitingOnNeeds` read met: every step whose session, try, round or check the pass would
-   * file, by name, as `waitingOnPause` says them. Nothing of them is filed; what is at work runs on, and the run keeps its status and its slot.
+   * file, by name, as `waitingOnPause` says them. Nothing of them is filed; what is at work runs on, and the run keeps its status and
+   * its slot.
    */
   dueOnNeeds?: { steps: string[]; checks: string[] };
   /**

@@ -98,10 +98,13 @@ describe('on a machine that cannot wall no session of a run is filed until a per
 
 describe('only a person says whether sessions run with no wall, and the store keeps the first word', () => {
   test("REFUSED PersonOnly: an agent's session neither allows bare nor takes it back", async () => {
-    const agent = { kind: 'agent', agent: 'grace', task: 't-1' } as unknown as Parameters<typeof allowBare>[0];
+    const agent = { kind: 'agent', agent: 'implementer', task: 't-1' } as unknown as Parameters<typeof allowBare>[0];
     putBare(ROOT, { at: '2026-12-01T00:00:00.000Z', by: 'ann' });
     for (const program of [allowBare(agent), disallowBare(agent)])
-      await assert.rejects(stage.runWith(stage.board().e, program), (err: unknown) => err instanceof Forbidden && err.details.causes?.[0]?.reason === 'PersonOnly');
+      await assert.rejects(
+        stage.runWith(stage.board().e, program),
+        (err: unknown) => err instanceof Forbidden && err.details.causes?.[0]?.reason === 'PersonOnly',
+      );
     assert.equal(readBare(ROOT)?.by, 'ann');
   });
   test('allowed twice, the word that stands is kept', async () => {

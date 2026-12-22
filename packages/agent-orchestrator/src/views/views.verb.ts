@@ -739,7 +739,9 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
  * @param a What `assess` said of the run.
  */
 export const somethingDue = (a: Assessment) =>
-  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? [], a.dueOnNeeds?.steps ?? []].some((list) => list.length > 0);
+  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? [], a.dueOnNeeds?.steps ?? []].some(
+    (list) => list.length > 0,
+  );
 
 /**
  * What a daemon keeps across passes of the runs it read at rest (`keptAtRest`), each by run id and the stamp it was read at: a run

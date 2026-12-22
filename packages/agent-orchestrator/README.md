@@ -4308,7 +4308,17 @@ factory trust <factory>`; each with the tools folder's
 factory (`WF_FACTORY`, as Kubernetes' Downward API tells a container its namespace), so a check can ask the api of its own factory's
 objects (`nemia get mcpservers/<name> -n "$WF_FACTORY"`), and every pass hands each run its reading: a run that has filed nothing waits while a need
 reads missing (`needsHolding`, `contracts/needs.contract.ts`), listed `waiting on <need>: <fix>`, takes no slot, and its first step is
-filed on the pass after the need reads met. A run that has filed a step is never held by a need.
+filed on the pass after the need reads met. A run that has filed a step is held by one need alone, the wall's.
+
+**The wall.** Every session runs inside a wall, which keeps it to the folders it was given. Whether this machine can make one is the need
+`wall`, read from the runtime (`Engine.wall`) and never by a second check. While it reads missing no session of any run starts: a run not
+begun files nothing, and one begun keeps its status, lets a session at work finish, and waits at its next step (`NeedRead.everySession`).
+Installing what it names is seen within ten seconds, with no restart. A person may instead let every session of the store run with no wall:
+`nemia bare allow [--why "<words>"]`, taken back by `nemia bare off`, and `nemia bare` says how the machine stands (`GET /api/wall`, `PUT`
+and `DELETE /api/wall/bare`). The word is `bare.json` at the store's root (`src/wall/bare.store.ts`), read at each pass and each start; a
+file that does not read allows nothing. Only a person writes it: `admin` alone by role, and an agent's session is refused `PersonOnly`
+whatever its roles. The daemon warns in its log while sessions may run bare. A fix, an upgrade and a landing's program still start (`command` and
+`program` tasks), since they are how a person gets out. A machine that can wall always walls, allowed or not.
 
 `nemia doctor` reads every piece the machine needs before a factory's first run, each with its fix, and `nemia doctor fix <need>`
 starts one: filed on the runtime as a `command` task, its output followed to its end. A workflow's fix runs only where its factory's
@@ -4342,6 +4352,9 @@ no scope runs in the store's folder.
 of the store carries in its own tree (`upgradeCarries`, `src/release/carry.ts`). `nemia upgrade` runs the new release's before it
 switches, a carry that fails refusing the upgrade with nothing switched; and the daemon, at its start, adopts the Claude Code an older
 release carried into the tools folder where it holds none (`adoptBundled`), then files each carried install as a fix.
+Last, on a machine that cannot wall with nobody having allowed bare, the carry is refused once (`carryVerdict`), in one line that names
+what to install and, to go on with no wall, `nemia pause`, the upgrade, `nemia bare allow` and `nemia resume` in that order; the same upgrade
+typed again goes on (`wall-warned.json` is the mark).
 
 **The tools folder's `nemia`.** On an install, `<tools>/bin/nemia` is a link to `releases/current/bin/nemia`
 (`src/release/nemia-link.store.ts`), so a step's session runs the `nemia` its settings allow on a server whose own PATH has none, and

@@ -696,6 +696,7 @@ const ioHere = (observedNow: () => Record<string, ObserveCount>) => {
 
 /** `Engine.io` over this engine's observes, and `Engine.tallied`. */
 const ioVerbsOf = (observedNow: () => Record<string, ObserveCount>) => ({
+  wall: () => Effect.promise(wallNow),
   io: () => Effect.sync(() => ioHere(observedNow)),
   tallied: talliedVerb,
 });
@@ -1029,9 +1030,8 @@ const make = (options: EngineOptions) =>
       const refused = tickRefusalOf([...arguments]);
       if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
       const t0 = performance.now();
-      yield* wallAsked;
       const before = observedNow();
-      const report = yield* go(tick()).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
+      const report = yield* go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
       const during = observedSince(before, observedNow());
       return { ...report, ms: performance.now() - t0, observed: during };
     });
@@ -1106,7 +1106,6 @@ const make = (options: EngineOptions) =>
       watch: watchOf(feedVerb, journalOps.subscribe),
       ...endingVerbsOf(root, go),
       ...ioVerbsOf(observedNow),
-      wall: () => Effect.promise(wallNow),
       up: upOf(tickVerb),
       ...attachVerbsOf(attached, root, servingOf(declared, made, events)),
     });

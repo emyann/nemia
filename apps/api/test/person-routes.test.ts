@@ -1,12 +1,12 @@
 /**
- * The twenty routes that were the person's alone (the catalogs' writes, a factory's access mode, the folders, the pairing
- * approval and first-visit link, the readiness fixes and turn, the tokens, the upgrade, the word that sessions run with no wall) are `admin`'s alone now, judged by roles like any
- * call. One table walks each route for a session bound to nothing, a session bound to `edit`, a session bound to `admin`, a user of each
- * built-in role and the owner: before, any session was refused `person-only` and any user passed; now only a caller an `admin` binding
- * holds passes the roles, and a session is refused `NoUser` where the route mints a token for the user who approves, and `PersonOnly`
- * where it allows sessions to run with no wall or takes that back. Statuses and refusal
- * words are asserted, never a sentence. An allowed caller's request is shaped to do nothing (a catalog, a folder, a need, a tag that does
- * not exist), so its answer is whatever the route answers after the roles, never 403.
+ * The twenty routes that were the person's alone (the catalogs' writes, a factory's access mode, the folders, the pairing approval and
+ * first-visit link, the readiness fixes and turn, the tokens, the upgrade, the word that sessions run with no wall) are `admin`'s alone
+ * now, judged by roles like any call. One table walks each route for a session bound to nothing, a session bound to `edit`, a session
+ * bound to `admin`, a user of each built-in role and the owner: before, any session was refused `person-only` and any user passed; now
+ * only a caller an `admin` binding holds passes the roles, and a session is refused `NoUser` where the route mints a token for the user
+ * who approves, and `PersonOnly` where it allows sessions to run with no wall or takes that back. Statuses and refusal words are
+ * asserted, never a sentence. An allowed caller's request is shaped to do nothing (a catalog, a folder, a need, a tag that does not
+ * exist), so its answer is whatever the route answers after the roles, never 403.
  *
  * On the stand-ins: the runtime's test engine and the test place.
  */
@@ -135,7 +135,13 @@ test('REFUSED 403: no route of the twenty is passed by a caller without an admin
     for (const route of ROUTES) {
       const res = await send(route.method, route.url, caller.bearer, route.body);
       const reason = res.status === 403 ? await reasonOf(res) : undefined;
-      const expected = !caller.admin ? 'Ungranted' : caller.session && 'mints' in route ? 'NoUser' : caller.session && 'person' in route ? 'PersonOnly' : undefined;
+      const expected = !caller.admin
+        ? 'Ungranted'
+        : caller.session && 'mints' in route
+          ? 'NoUser'
+          : caller.session && 'person' in route
+            ? 'PersonOnly'
+            : undefined;
       if (res.status === 403 ? reason !== expected : expected !== undefined)
         wrong.push(
           `${caller.label}: ${route.method} ${route.url} answered ${res.status} ${reason ?? ''}, expected ${expected ?? 'not 403'}`,

@@ -360,8 +360,8 @@ export const ACCESS_RESOURCES: readonly string[] = [
 
 /**
  * What acts on the machine outside every factory, each a plural covering its sub-resources: the catalogs and their plugins, a need's
- * fix and a harness's turn (`readiness`), an upgrade, a new repository, and whether sessions run with no wall (`wall`). Only the built-in `admin` role grants their writes; `view` and
- * `edit` still read them.
+ * fix and a harness's turn (`readiness`), an upgrade, a new repository, and whether sessions run with no wall (`wall`). Only the
+ * built-in `admin` role grants their writes; `view` and `edit` still read them.
  */
 export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories', 'wall'];
 

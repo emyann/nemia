@@ -291,7 +291,8 @@ const recordDigest = (run: Run) => {
  * stand (`needs`, `needsVersionOf`).
  */
 const judgedOn = <T>(entry: Entry<T>, run: Run, stamp: string | undefined, needs: number | undefined) =>
-  entry.stamp === stamp && (entry.run === run || recordDigest(entry.run) === recordDigest(run)) &&
+  entry.stamp === stamp &&
+  (entry.run === run || recordDigest(entry.run) === recordDigest(run)) &&
   (entry.needs === needs || (entry.atRest && hasStarted(run)));
 
 /**

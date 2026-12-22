@@ -46,7 +46,7 @@ export const promised = (fake: object) =>
         typeof value === 'function'
           ? (...args: unknown[]) =>
               Effect.suspend(() =>
-                Effect.try({ try: () => (value as Verb).apply(fake, args), catch: (err) => err }).pipe(
+                Effect.try({ try: () => value.apply(fake, args), catch: (err) => err }).pipe(
                   Effect.flatMap((answer) =>
                     isThenable(answer) ? Effect.tryPromise({ try: () => answer, catch: (err) => err }) : Effect.succeed(answer),
                   ),

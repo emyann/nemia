@@ -23,7 +23,15 @@ import { ASSIGN_WORDS } from './commands-runs-assign.ts';
 import { CONDITION_WORDS } from './commands-runs-condition.ts';
 import { APPROVE_WORDS, approveRefusal, RETRY_WORDS, retryRefusal, SAY_WORDS } from './commands-runs-answer.ts';
 import { PRUNE_WORDS } from './commands-runs-forget.ts';
-import { BARE_WORDS, PAUSE_TIMEOUT_WORDS, PAUSE_WORDS, pauseRefusal, pauseTimeoutCheck, RESUME_WORDS, timeoutRefusal } from './commands-runs-pause.ts';
+import {
+  BARE_WORDS,
+  PAUSE_TIMEOUT_WORDS,
+  PAUSE_WORDS,
+  pauseRefusal,
+  pauseTimeoutCheck,
+  RESUME_WORDS,
+  timeoutRefusal,
+} from './commands-runs-pause.ts';
 import { START_WORDS } from './commands-runs-start.ts';
 
 export {

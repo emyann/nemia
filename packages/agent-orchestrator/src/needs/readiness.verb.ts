@@ -941,9 +941,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const installs: ReadonlyMap<string, LastInstall> = Option.isNone(engine)
     ? new Map()
     : yield* lastInstallsOf(home, memo.harnessNeeds).pipe(Effect.provideService(EngineService, engine.value));
-  const wall = Option.isNone(engine)
-    ? wallServed(yield* Effect.promise(wallNow), readBare(home))
-    : yield* wallOf(engine.value, home);
+  const wall = Option.isNone(engine) ? wallServed(yield* Effect.promise(wallNow), readBare(home)) : yield* wallOf(engine.value, home);
   const pieces: ReadinessPiece[] = [
     ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories)), installs),
     ...servicePieces(facts),

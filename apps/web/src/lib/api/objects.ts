@@ -506,7 +506,7 @@ export const files = {
   upload: (namespace: string, file: File, may: string) => {
     const form = new FormData();
     form.append('file', file, file.name);
-    return call((c) => c.files.upload({ params: { namespace }, payload: form }), {
+    return call((c) => c.files.upload({ params: { namespace }, query: {}, payload: form }), {
       ...write(FileObject, may),
       headers: { [SCRIPTED_HEADER]: 'XMLHttpRequest' },
       boundMs: uploadBoundMs(file.size),

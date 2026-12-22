@@ -123,7 +123,7 @@ export async function uploaded(namespace: string, inputs: readonly InputFile[], 
     form.append('file', await fs.openAsBlob(input.file, { type }), input.name);
     const file = await asked(
       command,
-      (c) => c.files.upload({ params: { namespace }, payload: form }),
+      (c) => c.files.upload({ params: { namespace }, query: {}, payload: form }),
       process.env,
       uploadBoundMs(input.size),
     );

@@ -128,7 +128,7 @@ test("a file's upload, the one write sent as a form, carries the form's parts as
   form.append('file', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }), 'shot.png');
   const exit = await Effect.runPromiseExit(
     apiClient({ baseUrl: base, token: 'tok' }).pipe(
-      Effect.flatMap((client) => client.files.upload({ params: { namespace: 'acme' }, payload: form })),
+      Effect.flatMap((client) => client.files.upload({ params: { namespace: 'acme' }, query: {}, payload: form })),
       Effect.provide(FetchHttpClient.layer),
     ),
   );

@@ -661,8 +661,13 @@
     },
     {
       "term": "File",
-      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file` (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`).",
+      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file`, and sent with a token or by an upload link (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`).",
       "type": "FileObject"
+    },
+    {
+      "term": "Upload link",
+      "meaning": "a one-use link by which a client that holds no token uploads one File to one namespace (`POST /api/namespaces/<namespace>/files/link`, the MCP port's `upload_link`): its url, which carries its own secret, when it lapses, ten minutes after it was asked, and the command line that sends a file to it (`UploadLink`, `packages/objects/src/file-api.ts`). The upload is recorded as made by whoever asked for the link, and judged by the roles they hold as it is used. A ticket of the store, which keeps its secret's digest alone (`packages/agent-orchestrator/src/pairing/upload-link.ts`).",
+      "type": "UploadLink"
     },
     {
       "term": "File pointer",

@@ -683,8 +683,8 @@ export { RunModel, RunObject };
 
 export { sessionCaller, SESSION_TOKEN, TokenDoor, tokenDigest, tokenDoorAt } from './token/caller.verb.ts';
 export type { CallerOf, StandingTokenFiled, StandingRecord, TokenNeed } from './token/caller.verb.ts';
-export { linkMinted, pairingApproved, pairingAsked, pairingsListed } from './pairing/pairing.store.ts';
-export { boardBase, linkClaimed, pairingClaimed } from './pairing/commands.verb.ts';
+export { linkMinted, pairingApproved, pairingAsked, pairingsListed, uploadLinkClaimed } from './pairing/pairing.store.ts';
+export { boardBase, linkClaimed, pairingClaimed, UPLOAD_LINK } from './pairing/commands.verb.ts';
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
 export { reviewOf } from './token/index.ts';

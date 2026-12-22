@@ -90,6 +90,20 @@ export const OBJECT_BODY_LIMIT = ByteSize.mebibytes(1);
 /** A card's create, whole write or edit: a body past the limit there is a card's text, which a file carries instead. */
 const CARD_PATH = /^\/api\/namespaces\/[^/]+\/cards(?:\/[^/]+(?:\/source)?)?$/;
 
+/**
+ * A start of a workflow or of a card: a body past the limit there is a file's bytes in its inputs, which an uploaded file carries instead.
+ */
+const START_PATH = /^\/api\/namespaces\/[^/]+\/(?:runs|cards\/[^/]+\/start)$/;
+
+/** What a body past the limit is sent as instead, by the path it was sent to. */
+const smallerOf = (path: string) => {
+  if (CARD_PATH.test(path))
+    return "Keep the card's text short, and attach what is long as a file: upload it (POST /api/namespaces/<namespace>/files, or by a link the tool upload_link answers), then name it under files, as nemia inbox add <idea> --file <path> does.";
+  if (START_PATH.test(path))
+    return 'Upload each file first (POST /api/namespaces/<namespace>/files, or by a link the tool upload_link answers), then name it under inputs by its id, as file, as nemia start --input <file> does.';
+  return 'Send a smaller one.';
+};
+
 /** The limit as a refusal says it: its unit and its bytes. */
 const OBJECT_BODY_LIMIT_SAID = `${ByteSize.format(OBJECT_BODY_LIMIT)} (${Number(OBJECT_BODY_LIMIT)} bytes)`;
 
@@ -215,7 +229,7 @@ async function inApiWords(c: RequestContext<ApiEnv>, response: Response) {
   const route = `${c.req.method} ${new URL(c.req.url).pathname}`;
   const message =
     response.status === 413
-      ? `${route} was sent an object too large: a body may be ${OBJECT_BODY_LIMIT_SAID} at most. ${CARD_PATH.test(new URL(c.req.url).pathname) ? "Keep the card's text short, and attach what is long as a file: upload it (POST /api/namespaces/<namespace>/files), then name it under files, as nemia inbox add <idea> --file <path> does." : 'Send a smaller one.'}`
+      ? `${route} was sent an object too large: a body may be ${OBJECT_BODY_LIMIT_SAID} at most. ${smallerOf(new URL(c.req.url).pathname)}`
       : response.status === 415
         ? `${route} does not take a body of the content-type sent (${c.req.header('content-type') ?? 'none'}): ${DOCUMENT} says what it takes.`
         : `${route} does not read as its route takes it. Send it in that shape: ${DOCUMENT} says each key and value.`;

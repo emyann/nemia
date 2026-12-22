@@ -7,11 +7,14 @@
  * cap is `RequestEntityTooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`;
  * one that does not parse,
  * `BadRequest`. What was written of a file refused is let go of (`drop`).
+ *
+ * And the one-use link by which a client with no token sends one (`linked`): made here for a caller who may upload, claimed by the caller
+ * gate (caller/caller.ts) as the upload it is sent with arrives, which is then answered as any other, as whoever asked for the link.
  */
 import path from 'node:path';
 import { ByteSize, Cause, Effect, Exit, Stream } from 'effect';
-import { HttpServerResponse, Multipart } from 'effect/http';
-import { type FileBegun, FileDoor, fileBytes } from 'agent-orchestrator';
+import { type HttpServerRequest, HttpServerResponse, Multipart } from 'effect/http';
+import { type FileBegun, FileDoor, fileBytes, UPLOAD_LINK } from 'agent-orchestrator';
 import {
   Api,
   BadRequest,
@@ -23,6 +26,7 @@ import {
   type PictureMediaType,
   RequestEntityTooLarge,
 } from 'objects';
+import { reachedAt } from '../address/address.ts';
 import { ServedNow } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answeredWriteIn } from '../objects/refused.ts';
@@ -122,6 +126,25 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
   });
 
 /**
+ * A one-use link that uploads one file to `namespace` as the request's caller (`UPLOAD_LINK`), its url under `base` where one is given,
+ * else the address the request itself reached the api by (`reachedAt`), which its caller can reach again. Refused as an upload is where the
+ * namespace names no factory.
+ * @param namespace The namespace the file is to be sent to.
+ * @param base The address the caller says it reaches the api at, or undefined where it says none.
+ * @param request The request, whose url and forwarded headers are read.
+ */
+const linked = (namespace: string, base: string | undefined, request: HttpServerRequest.HttpServerRequest) =>
+  answeredWriteIn(namespace, (s) =>
+    s.inRequest(
+      UPLOAD_LINK.handler({
+        namespace,
+        base: base ?? reachedAt(request.headers['x-forwarded-proto'], request.headers['x-forwarded-host'], request.originalUrl),
+        by: s.caller,
+      }),
+    ),
+  );
+
+/**
  * The kept file `id` of `namespace`, and the path of its bytes: `NotFound` where it was never kept there, or let go of.
  * @param namespace The namespace it was kept in.
  * @param id Its id.
@@ -133,7 +156,7 @@ const keptAt = (namespace: string, id: string) =>
     if (at === undefined)
       return yield* Effect.fail(
         new NotFound({
-          message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files.`,
+          message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files, or by a link the tool upload_link answers.`,
           details: { causes: [{ reason: 'FieldValueNotFound', field: 'params.id' }] },
         }),
       );
@@ -165,9 +188,10 @@ const contentOf = (namespace: string, id: string) =>
     });
   });
 
-/** The files group's handlers: a file uploaded, and a kept one's bytes streamed. */
+/** The files group's handlers: a file uploaded, a link made to upload one, and a kept one's bytes streamed. */
 export const filesHandlers = readsBounded(Api, 'files', (handlers) =>
   handlers
     .handle('upload', ({ params: { namespace }, payload }) => uploaded(namespace, payload))
+    .handle('link', ({ params: { namespace }, payload, request }) => linked(namespace, payload.base, request))
     .handle('content', ({ params: { namespace, id } }) => contentOf(namespace, id)),
 );

@@ -3492,6 +3492,7 @@ A pairing a new client asked for, and a board's first-visit link, are tickets. A
 stateDiagram-v2
   [*] --> waiting: a pairing asked
   [*] --> claimable: a first-visit link minted
+  [*] --> claimable: an upload link asked
   waiting --> claimable: approved by its code
   waiting --> expired: its time passed unclaimed
   claimable --> claimed: claimed with its secret

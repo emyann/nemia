@@ -113,6 +113,9 @@ export const Asked: Story = {
     await userEvent.type(field(), 'route');
     await userEvent.click(tile(canvasElement, 'mill'));
     await expect(field()).toHaveValue('mill');
+    await userEvent.click(tile(canvasElement, 'sdlc'));
+    await expect(field()).toHaveValue('');
+    await userEvent.click(tile(canvasElement, 'mill'));
     await expect(tile(canvasElement, 'mill')).toHaveAttribute('data-selected', 'true');
     await expect(within(canvasElement).getByText('miller')).toBeVisible();
   },
@@ -157,6 +160,7 @@ export const NameTaken: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     await userEvent.type(nameIn(canvasElement), `${MISNAMED}{Enter}`);
     await waitFor(() => expect(within(canvasElement).getByText(BAD_NAME)).toBeVisible(), { timeout: 5000 });
+    await expect(nameIn(canvasElement)).toHaveAttribute('aria-invalid', 'true');
     await userEvent.clear(nameIn(canvasElement));
     await userEvent.type(nameIn(canvasElement), 'my-app');
     await expect(within(canvasElement).queryByText(BAD_NAME)).toBeNull();

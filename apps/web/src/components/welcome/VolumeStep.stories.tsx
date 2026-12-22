@@ -145,8 +145,8 @@ const trustThenAnother = async (canvas: HTMLElement, page: HTMLElement, user: Us
 };
 
 /**
- * Opened again from Settings, the factory holding its work: a way's panel offers read-only first. Before it, a new repository made, which
- * is writable whatever is offered, and an address cloned writable, each trusted in turn.
+ * Opened again from Settings, the factory holding its work: a way's panel offers read-only first. Then a new repository made, which is
+ * writable whatever is offered, and an address cloned writable, each trusted in turn, and the folder's panel again, set back to read-only.
  */
 export const AgainFromSettings: Story = {
   args: { factory: ACME, from: 'settings' },
@@ -154,6 +154,8 @@ export const AgainFromSettings: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement, 'choose');
     const before = sent.length;
+    await choose(page, 'folder', userEvent);
+    await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
     await choose(page, 'new', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
     await userEvent.click(within(page).getByRole('button', { name: 'Make' }));
@@ -171,7 +173,6 @@ export const AgainFromSettings: Story = {
     await trustThenAnother(canvasElement, page, userEvent);
     await choose(page, 'folder', userEvent);
     await userEvent.click(page.querySelector('[data-volume-mode="ro"]')!);
-    await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
     await expect(within(page).getByRole('link', { name: 'Back' })).toBeEnabled();
   },
 };

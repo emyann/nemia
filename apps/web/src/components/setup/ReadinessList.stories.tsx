@@ -1,7 +1,12 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Readiness } from 'objects';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { type Readiness, WALL_NEED } from 'objects';
+import { expect } from 'storybook/test';
 import { ReadinessList, ReadinessReading } from './ReadinessList';
+import { WallRow } from './WallRow';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { MISSING } from '../../../.storybook/fixtures/wall';
 import { saysReading } from '../../../.storybook/unread';
 
 /** The readiness read as the Setup page draws it: pieces missing, in place and unknown, with fixes typed and started. */
@@ -72,6 +77,21 @@ const ACTIVATED: Readiness = {
       message: 'Agent One is signed in',
       fixes: [{ message: 'sign in through the browser', command: 'agent-one auth login', startable: false, kind: 'typed' }],
       harness: { name: 'agent-one', part: 'sign-in' },
+    },
+  ],
+};
+
+/** A machine whose one missing piece is its wall. */
+const UNWALLED: Readiness = {
+  ready: false,
+  pieces: [
+    { name: 'linger', area: 'machine', state: 'met', message: 'the service lingers after you log out', fixes: [] },
+    {
+      name: WALL_NEED,
+      area: 'machine',
+      state: 'missing',
+      message: MISSING.message,
+      fixes: MISSING.fixes.map((fix) => ({ ...fix, startable: false, kind: 'typed' as const })),
     },
   ],
 };
@@ -153,4 +173,21 @@ export const Reading: StoryObj = {
     </div>
   ),
   play: saysReading('Reading setup…'),
+};
+
+/** A list whose machine cannot wall: the wall's own row stands in the place of its piece, and the count above still counts it. */
+export const WithTheWall: StoryObj = {
+  args: {},
+  render: () => (
+    <QueryClientProvider client={seeded([])}>
+      <div style={WIDE}>
+        <ReadinessList readiness={UNWALLED} wall={<WallRow wall={MISSING} />} onStart={() => undefined} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-readiness-said]')).toHaveTextContent('1 missing.');
+    await expect(canvasElement.querySelectorAll('[data-piece="wall"]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-area="machine"] [data-wall="missing"]')).not.toBeNull();
+  },
 };

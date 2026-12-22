@@ -3,7 +3,7 @@
  * (`bareChange`) and whether an upgrade goes on (`carryVerdict`), each proved (`contracts/bare.contract.ts`), and the words a run, a read
  * and an upgrade say of it. Pure: the engine reads the machine (`Engine.wall`), and the person's word is a file (`bare.store.ts`).
  */
-import type { BareAllowed, Wall } from 'objects';
+import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
 import type { BareChangeOf, CarryVerdictOf, WallNeedState } from '../../contracts/bare.contract.ts';
 import type { NeedRead } from '../../contracts/needs.contract.ts';
 
@@ -15,9 +15,6 @@ type MachineRead =
       readonly why: string;
       readonly fixes: readonly { readonly message: string; readonly command: string }[];
     };
-
-/** The need's name, as a run says it waits on it and `nemia doctor` lists it. */
-export const WALL_NEED = 'wall';
 
 /** The command a person types to let every session of the store run with no wall. */
 export const ALLOW_LINE = 'nemia bare allow';

@@ -1,13 +1,13 @@
 /**
  * What the script holds of a library a story reaches: a shared package's namespace holds the names the stories import from it, and a
- * story that takes one whole is refused; React Aria's own words are bundled in English alone, the shapes of `objects` without the
- * descriptions and the modules no card reads, and the kit's phone field with the flags its cards draw.
+ * story that takes one whole is refused; React Aria's own words are bundled in English alone, the XML grammar without Java's, the shapes
+ * of `objects` without the descriptions and the modules no card reads, and the kit's phone field with the flags its cards draw.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
-import { drawnFlags, englishStrings, esbuildBase, plainSchemas, undescribed } from '../src/bundle/page.ts';
+import { drawnFlags, englishStrings, esbuildBase, noJava, plainSchemas, undescribed } from '../src/bundle/page.ts';
 import { sharedNamesIn } from '../src/bundle/seams.ts';
 import { REPO, SRC } from '../src/paths.ts';
 
@@ -99,4 +99,29 @@ test('a name taken from objects brings its own shapes, with no description and n
 test("the phone field's flags are those its cards draw, and no other country has one", async () => {
   const { text } = await heldOf("import flags from 'react-phone-number-input/flags'; console.log(Object.keys(flags));");
   assert.match(text, /=\{FR:\w+,US:\w+\}/);
+});
+
+test("the XML grammar is bundled without Java's, and still draws a tag and its attribute", async () => {
+  const contents = [
+    "import { createHighlighterCore } from 'shiki/core';",
+    "import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';",
+    "import xml from 'shiki/langs/xml.mjs';",
+    "import dark from 'shiki/themes/one-dark-pro.mjs';",
+    'const made = await createHighlighterCore({ themes: [dark], langs: [xml], engine: createJavaScriptRegexEngine() });',
+    "export const tokens = made.codeToTokensBase('<a href=\"b\">c</a>', { lang: 'xml', theme: 'one-dark-pro' }).flat();",
+  ].join('\n');
+  const built = await esbuild.build({
+    ...esbuildBase,
+    target: 'es2022',
+    stdin: { contents, resolveDir: REPO, loader: 'js' },
+    plugins: [noJava],
+    metafile: true,
+    format: 'esm',
+  });
+  const java = Object.entries(built.metafile.inputs).find(([input]) => input.endsWith('/java.mjs'));
+  assert.ok(java && java[1].bytes < 200, 'the Java grammar is named and empty');
+  const script = Buffer.from(built.outputFiles[0].text).toString('base64');
+  const { tokens } = (await import(`data:text/javascript;base64,${script}`)) as { tokens: { content: string; color?: string }[] };
+  const colourOf = (word: string) => tokens.find((token) => token.content.trim() === word)?.color;
+  assert.ok(colourOf('a') && colourOf('href') && colourOf('a') !== colourOf('href'), `each has its colour: ${JSON.stringify(tokens)}`);
 });

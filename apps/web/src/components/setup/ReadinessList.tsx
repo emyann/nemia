@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
-import type { FixStart, Readiness, ReadinessFix, ReadinessPiece, ReadinessState } from 'objects';
+import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
 import { CutField, CutFrame, CutPress, Pending, Reading, ReadingLines } from '@/components/look';
 import { Button, Skeleton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
@@ -166,9 +166,10 @@ function Piece({ piece, starts }: { piece: ReadinessPiece; starts: Starts }) {
  * state — in place, missing or unknown, said in a word and a glyph as well as a hue — its sentence, and, for a piece not in place, its
  * fixes: a command to type, shown with the control that copies it, or a fix the server runs, started by a press (`onStart`), which asks
  * its answers first where it has asks; for a piece in place, the fix that takes it away, a Deactivate press, its refusal said under it.
- * Above, whether everything is in place.
+ * Above, whether everything is in place. `wall`, the machine's wall once it is read (`WallRow`), stands in the place of the piece of its
+ * name, so the count above stays right; with none, that piece is drawn as any other.
  */
-export function ReadinessList({ readiness, ...starts }: { readiness: Readiness } & Starts) {
+export function ReadinessList({ readiness, wall, ...starts }: { readiness: Readiness; wall?: ReactNode } & Starts) {
   const missing = readiness.pieces.filter((piece) => piece.state === 'missing').length;
   return (
     <div data-readiness={readiness.ready ? 'ready' : 'missing'} className="flex flex-col gap-6">
@@ -182,9 +183,11 @@ export function ReadinessList({ readiness, ...starts }: { readiness: Readiness }
           </h3>
           <CutFrame size={12}>
             <ul className="flex flex-col divide-y divide-outline-variant px-4">
-              {group.pieces.map((piece) => (
-                <Piece key={`${piece.factory ?? ''}/${piece.workflow ?? ''}/${piece.name}`} piece={piece} starts={starts} />
-              ))}
+              {group.pieces.map((piece) => {
+                const key = `${piece.factory ?? ''}/${piece.workflow ?? ''}/${piece.name}`;
+                const walls = wall !== undefined && piece.name === WALL_NEED && piece.factory === undefined;
+                return walls ? <Fragment key={key}>{wall}</Fragment> : <Piece key={key} piece={piece} starts={starts} />;
+              })}
             </ul>
           </CutFrame>
         </section>

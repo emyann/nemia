@@ -90,9 +90,8 @@ since the build a session could publish:
 - `<Card>@<theme>: …` — the card logged an error, asked outside the frame, got a 400 or more, a face did not load, or its root says
   another theme.
 - A face that does not load from `bundle.css` alone, an icon of the board missing from `Nemia.Icons` or not drawing.
-- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. The script's margin is about 597 KB
-  (the whole script, header included, 5,693,763 bytes against 6,291,456, measured on 2026-12-22 with pull request #1725 merged): an
-  import that adds a heavy library to what a story reaches passes it; move it out of what the stories reach.
+- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. The script's margin is about 622 KB
+  (the whole script, header included, 5,668,919 bytes against 6,291,456, measured on 2026-12-22): an import that adds a heavy library to what a story reaches passes it; move it out of what the stories reach.
 - `the build stopped: …` — a stage could not go on: a kit release with no tag (`v<version>`), a kit story `PICK` names that the kit
   no longer has (`src/kit/kit-map.json`), a component with no guideline (`GUIDES`), a theme role with no usage (`src/tokens/usage.ts`),
   a story title in no known group, or a dark rule left on the system's word alone.

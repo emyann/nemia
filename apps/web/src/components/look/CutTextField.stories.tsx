@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { Button } from '@/components/ui/ds';
+import { fillsItsBox } from '../../../.storybook/play';
 import { CutTextField } from './CutTextField';
 import { ON_PLAIN } from './stories.fixture';
 
@@ -20,6 +21,7 @@ export const Plain: Story = {
     </div>
   ),
   play: async ({ canvasElement, userEvent }) => {
+    await fillsItsBox(userEvent, within(canvasElement).getByRole('textbox', { name: 'Title' }));
     const field = within(canvasElement).getByRole('textbox', { name: 'Title' });
     await userEvent.type(field, 'A new card');
     await expect(field).toHaveValue('A new card');
@@ -46,7 +48,8 @@ export const WithHelpAndEnd: Story = {
       </div>
     );
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
+    await fillsItsBox(userEvent, within(canvasElement).getByRole('textbox', { name: 'Filter by labels' }));
     await expect(within(canvasElement).getByRole('textbox', { name: 'Filter by labels' })).toHaveAccessibleDescription(
       'Labels as key=value, joined by commas.',
     );
@@ -64,4 +67,26 @@ export const HiddenLabel: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('textbox', { name: 'Filter by labels' })).toBeVisible();
   },
+};
+
+/** In a wide column the input spans the whole box, and a click at its right edge focuses it. */
+export const Wide: Story = {
+  args: { label: 'Source', placeholder: 'owner/repo or a URL' },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 960 }}>
+      <CutTextField {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => fillsItsBox(userEvent, within(canvasElement).getByRole('textbox', { name: 'Source' })),
+};
+
+/** The same in a phone's column. */
+export const Narrow: Story = {
+  args: { label: 'Source', placeholder: 'owner/repo or a URL' },
+  play: async ({ canvasElement, userEvent }) => fillsItsBox(userEvent, within(canvasElement).getByRole('textbox', { name: 'Source' })),
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 320 }}>
+      <CutTextField {...args} />
+    </div>
+  ),
 };

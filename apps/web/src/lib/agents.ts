@@ -20,6 +20,7 @@ export const ROLE_KEYS: readonly AgentRoleKey[] = [
   'allowedTools',
   'remote',
   'output',
+  'view',
 ];
 
 /** What each role key is called on the form. */
@@ -35,6 +36,7 @@ export const KEY_LABELS: Readonly<Record<AgentRoleKey, string>> = {
   allowedTools: 'Allowed without asking',
   remote: 'Remote',
   output: 'Result schema',
+  view: 'View',
 };
 
 /**

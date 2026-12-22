@@ -1246,12 +1246,49 @@ const SNAPSHOT: readonly Walk[] = [
   },
 ];
 
+/** What `beside` of `workspace` answers to write: whether each path is there and outside it, since each place names its own. */
+function writtenBeside({ place }: Side, workspace: string) {
+  const outcome = place.askNow('beside', { workspace });
+  if (!('answer' in outcome)) return outcome satisfies unknown;
+  const written = outcome.answer.beside.filter((b) => b.access === 'write').map((b) => b.path);
+  return written.map((p) => ({
+    there: path.isAbsolute(p) && fs.existsSync(p),
+    outside: path.relative(fs.realpathSync(workspace), fs.realpathSync(p)).startsWith('..'),
+  })) satisfies unknown;
+}
+
+const BESIDE: readonly Walk[] = [
+  {
+    name: 'a workspace writes one path outside it, which is there; the main checkout and a folder in no repository write none',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      const { at } = cut(side, area, root, 'one');
+      fs.mkdirSync(path.join(area, 'plain'));
+      return {
+        workspace: writtenBeside(side, at),
+        main: writtenBeside(side, root),
+        plain: side.place.askNow('beside', { workspace: path.join(area, 'plain') }),
+      };
+    },
+    says: { workspace: [{ outside: true, there: true }], main: [], plain: { answer: { beside: [] } } },
+  },
+  {
+    name: 'REFUSED: a path that is no directory has nothing beside it',
+    walk: (side, area) => {
+      fs.writeFileSync(path.join(area, 'file'), '');
+      return ['none', 'file'].map((name) => side.place.askNow('beside', { workspace: path.join(area, name) }));
+    },
+    says: [{ refused: true }, { refused: true }],
+  },
+];
+
 /** The contract: every verb's walks. A verb of `PLACE_VERBS` with no entry does not compile, and one with none fails `unwalked`. */
 export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   root: ROOT,
   open: OPEN,
   follow: FOLLOW,
   make: MAKE,
+  beside: BESIDE,
   handoff: HANDOFF,
   report: REPORT,
   standing: STANDING,

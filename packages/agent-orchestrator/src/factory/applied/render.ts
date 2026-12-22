@@ -316,7 +316,7 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill,
   const harness = typeof spec.harness === 'string' ? spec.harness : DEFAULT_HARNESS;
   const block = blockKeys(
     where,
-    blocksOf(spec, ['role', 'description', 'instructions', 'skills', 'mcp', 'overridable', 'output', 'harness']),
+    blocksOf(spec, ['role', 'description', 'instructions', 'skills', 'mcp', 'overridable', 'output', 'view', 'harness']),
     harness,
     read,
     out.refusals,
@@ -327,6 +327,11 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill,
   if (output !== undefined) {
     keys.output = `${name}.schema.json`;
     out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.schema.json`, text: output });
+  }
+  const view = carriedOr(spec.view, `agents/${name}/view.json`, read);
+  if (view !== undefined) {
+    keys.view = `${name}.view.json`;
+    out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.view.json`, text: view });
   }
   const draft: AgentDraft = {
     name,

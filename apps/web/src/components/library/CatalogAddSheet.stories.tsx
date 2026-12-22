@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Body } from '@/components/ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
@@ -14,22 +14,25 @@ import { CatalogAddSheet } from './CatalogAddSheet';
 const sent: { asks: FactoryUpgradeWrite[]; filed: FactoryUpgradeWrite | null } = { asks: [], filed: null };
 
 /**
- * The api's upgrade endpoint for a story: the dry run answers `plan` (given the starts the ask accepted), the filing keeps its body.
- * @param plan What the dry run answers, from the starts the ask accepted.
+ * The api's upgrade endpoint for a story: the dry run answers `plan` (given the ask), the filing keeps its body.
+ * @param plan What the dry run answers, from the ask.
  */
-const upgrade = (plan: (accept: readonly string[]) => FactoryUpgradePlan) =>
+const upgrade = (plan: (ask: FactoryUpgradeWrite) => FactoryUpgradePlan) =>
   http.post('*/api/factories/:name/upgrade', async ({ request }) => {
     const body = (await request.json()) as FactoryUpgradeWrite;
     if (new URL(request.url).searchParams.get('dryRun') === 'All') {
       sent.asks.push(body);
-      return HttpResponse.json(plan(body.accept ?? []));
+      return HttpResponse.json(plan(body));
     }
     sent.filed = body;
     return HttpResponse.json({ name: 'forge', to: '2.1.0', file: 'factories/forge.yaml', dropped: [], conflicts: 0 });
   });
 
-/** The plan with its start, accepted where the ask accepts it. */
-const withStart = (accept: readonly string[]) => addPlanWithStart(accept.includes('writer'));
+/** The plan with its start, named by the workflow's name in the ask, accepted where the ask accepts it. */
+const withStart = (ask: FactoryUpgradeWrite) => {
+  const workflow = ask.renames?.[0]?.name ?? 'writer';
+  return addPlanWithStart((ask.accept ?? []).includes(workflow), workflow);
+};
 
 /** A phone's window for the story, put back after it: the portaled sheet lays out by the window, not by the page's column. */
 const phone = async () => {
@@ -74,9 +77,16 @@ type Story = StoryObj<typeof meta>;
 /** The open sheet. */
 const sheet = () => within(document.body).findByRole('dialog', { name: 'Add writer' });
 
-/** What every plan shows: the sections it brings and the one that runs code on the machine. */
+/** Picks the factory forge, which the sheet leaves unpicked as it opens. */
+const pick = async (open: HTMLElement) => {
+  await userEvent.click(within(open).getByRole('button', { name: /Factory/ }));
+  await userEvent.click(await within(document.body).findByRole('option', { name: 'forge' }));
+};
+
+/** What every plan shows, once forge is picked: the sections it brings and the one that runs code on the machine. */
 const shows = async () => {
   const open = await sheet();
+  await pick(open);
   await waitFor(() => expect(open.querySelector('[data-add-section="brings"]')).toHaveTextContent('add writer/draft'));
   await expect(open.querySelector('[data-add-section="runs"]')).toHaveTextContent('carried/spell-check.ts');
   return open;
@@ -91,7 +101,20 @@ export const ReadyWithStart: Story = {
     await expect(open.querySelector('[data-relied="github"]')).toHaveAttribute('data-has', 'ready');
     await expect(open.querySelector('[data-relied="a spelling dictionary"]')).toHaveAttribute('data-has', 'later');
     await expect(within(open).getByRole('checkbox', { name: /writer/ })).not.toBeChecked();
+    await expect(open.querySelector('[data-add-section="starts"]')).toHaveTextContent('At 09:00 AM, only on Monday');
+    await expect(open.querySelector('[data-add-section="starts"]')).not.toHaveTextContent('0 9 * * 1');
     await expect(open.querySelectorAll('[data-cut-button="press"]')).toHaveLength(1);
+  },
+};
+
+/** The sheet opens with no factory picked, so it asks no dry run and says no refusal until one is. */
+export const NoFactoryYet: Story = {
+  play: async () => {
+    const open = await sheet();
+    await expect(within(open).getByRole('button', { name: /Factory/ })).toHaveTextContent('Choose');
+    await expect(open.querySelector('[data-upgrade-plan]')).toBeNull();
+    await expect(open.querySelector('[data-refused]')).toBeNull();
+    await expect(sent.asks).toEqual([]);
   },
 };
 
@@ -127,7 +150,7 @@ export const ReadyWithoutStartNarrow: Story = {
 /** The factory lacks a server it relies on: Missing, in the failure colour, beside the start. */
 export const MissingWithStart: Story = {
   parameters: {
-    msw: { handlers: [upgrade((accept) => addPlanMissing({ suggests: addPlanWithStart(accept.includes('writer')).suggests }))] },
+    msw: { handlers: [upgrade((ask) => addPlanMissing({ suggests: withStart(ask).suggests }))] },
   },
   play: async () => {
     const open = await shows();
@@ -183,6 +206,7 @@ export const Held: Story = {
   parameters: { msw: { handlers: [upgrade(() => addPlan({ breaks: ['workflows/writer/WORKFLOW.md: no review step'] }))] } },
   play: async () => {
     const open = await sheet();
+    await pick(open);
     await waitFor(() => expect(open.querySelector('[data-add-section="breaks"]')).toHaveTextContent('no review step'));
     await expect(open.querySelector('[data-upgrade-held]')).not.toBeNull();
     await expect(open.querySelector('[data-upgrade-press]')).toBeNull();
@@ -205,22 +229,25 @@ export const TickRenameAdd: Story = {
         renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
       }),
     );
-    await userEvent.click(await within(open).findByRole('checkbox', { name: /writer/ }));
-    await waitFor(() => expect(sent.asks.at(-1)?.accept).toEqual(['writer']));
+    await userEvent.click(await within(open).findByRole('checkbox', { name: /weekly/ }));
+    await waitFor(() => expect(sent.asks.at(-1)?.accept).toEqual(['weekly']));
     await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
     await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
     await waitFor(() =>
       expect(sent.filed).toEqual({
         addOns: [{ name: 'workflow/writer@nemia-packages' }],
         renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
-        accept: ['writer'],
+        accept: ['weekly'],
         plan: 'sha256-fixture',
       }),
     );
   },
 };
 
-/** A start ticked is let go when the workflow is renamed: its name follows the workflow's, so the next dry run accepts none. */
+/**
+ * A start ticked stays ticked when the workflow is renamed: its name follows the workflow's, so the dry run of the new name accepts the
+ * start under that name, and Add files it.
+ */
 export const RenameAfterTick: Story = {
   parameters: { msw: { handlers: [upgrade(withStart)] } },
   play: async ({ userEvent }) => {
@@ -235,8 +262,13 @@ export const RenameAfterTick: Story = {
       expect(sent.asks.at(-1)).toEqual({
         addOns: [{ name: 'workflow/writer@nemia-packages' }],
         renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
+        accept: ['weekly'],
       }),
     );
+    await expect(await within(open).findByRole('checkbox', { name: /weekly/ })).toBeChecked();
+    await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+    await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
+    await waitFor(() => expect(sent.filed?.accept).toEqual(['weekly']));
   },
 };
 

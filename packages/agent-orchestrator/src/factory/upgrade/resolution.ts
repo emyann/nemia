@@ -27,7 +27,12 @@ export const WIRING_FILE = 'factory.json';
 /** The key of the wiring that holds the hires, each `<workflow>/<step>` under it. */
 const HIRES = 'hires.';
 
-/** The agent whose file `file`, directly in the agents' folder, is: `<agent>.md` or `<agent>.schema.json`; none for another. */
+/**
+ * The agent whose file `file`, directly in the agents' folder, is: `<agent>.md` or `<agent>.schema.json`; none for another, its view
+ * (`<agent>.view.json`) among them: an Agent's proposal carries its schema and no view, so a proposal could not hold what a person
+ * chose for a view, and taking the agent from the tree would drop that choice. The person's choice resolves it, and the merged tree,
+ * checked whole before it is written, refuses an agent whose `view:` line and view do not fit.
+ */
 const agentOfFile = (file: string) => {
   const name = file.endsWith('.schema.json')
     ? file.slice(0, -'.schema.json'.length)

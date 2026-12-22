@@ -46,3 +46,19 @@ test('a node its part refuses is the field as JSON, one of no part and one that 
 test('a view with no root is no view', () => {
   assert.equal(viewServed({ root: 'gone', elements: {} }, OUTPUT), null);
 });
+
+test('a group is served with its title and the nodes it holds, a title bound to the output read off it, and a group with none is the field as JSON', () => {
+  const view = (title: unknown) => ({
+    root: 'root',
+    elements: {
+      root: { type: 'Stack', props: {}, children: ['field:found', 'group'] },
+      group: { type: 'Group', props: { title }, children: ['field:safe'] },
+      'field:found': { type: 'Prose', props: { text: { $state: '/output/found' } }, children: [] },
+      'field:safe': { type: 'YesNo', props: { value: true, note: null }, children: [] },
+    },
+  });
+  const served = viewServed(view('Findings'), OUTPUT);
+  assert.deepEqual(served?.elements.group, { type: 'Group', props: { title: 'Findings' }, children: ['field:safe'] });
+  assert.deepEqual(viewServed(view({ $state: '/output/found' }), OUTPUT)?.elements.group?.props, { title: OUTPUT.found });
+  assert.equal(viewServed(view(3), OUTPUT)?.elements.group, undefined, 'a title that is no text is left out');
+});

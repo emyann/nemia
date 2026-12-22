@@ -185,7 +185,7 @@
     },
     {
       "term": "Condition",
-      "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on. The step's own session never writes it."
+      "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on. The step's own session never writes it. The same write, by a person alone, says that a thing to do the step asks is done (`True`) or open again."
     },
     {
       "term": "Condition reason",
@@ -317,7 +317,7 @@
     },
     {
       "term": "Hold",
-      "meaning": "only a person's hold of a run until other runs succeed (`nemia hold --until`), or, naming none, until a person lifts it (`nemia hold`, lifted by `nemia hold --off` alone): the run is pending, reason `Waiting`, `on` run while the hold names runs and `on` hold while it names none; the runs the hold waits for are its `holdUntil`, on the assessment, the summary and the run object's status (`RunStatus`).",
+      "meaning": "only a person's hold of a run until other runs succeed (`nemia hold --until`), or, naming none, until a person lifts it (`nemia hold`, lifted by `nemia hold --off` alone): the run is pending, reason `Waiting`, `on` run while the hold names runs or cards and `on` hold while it names none. An approval puts one too, on the step's open waits, runs and cards alike, and it then names its gate: the changes that approval accepted are still filed, and taking the approval back lifts it; the runs the hold waits for are its `holdUntil`, on the assessment, the summary and the run object's status (`RunStatus`).",
       "type": "Run",
       "retired": [
         {

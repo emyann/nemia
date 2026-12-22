@@ -538,9 +538,14 @@ Its arguments:
     decide lists them), by the node that applies it and its name; once for
     each. Every change not declined stands as a yes; declining all of them
     still approves the step.
+    A step may ask you to wait on other work: approving it while a wait is
+    open holds the run until that work succeeds, as nemia hold --until
+    does; the changes you accepted are filed at once. nemia hold <runId>
+    --off lets it go on now.
     --off: take back the approval of a step that stands approved while
     nothing it approved has been filed — an ending waiting on the base
-    branch, held, or not yet ticked. The step waits at its gate again.
+    branch, held, or not yet ticked. The step waits at its gate again, and
+    the hold that approval put is lifted with it.
     Of a loop ended as it stands, while nothing waiting on its step is
     filed: that acceptance taken back, and the loop waits on you again
 ```
@@ -599,9 +604,12 @@ Its arguments:
     machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
     message) or person (the step waits on you at once, no retry spent). Left out, the check is
     judged as a command's refusal is.
+    <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
+    says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
+    writes it, at the gate or once the step is approved; a wait is met by the work it names.
 ```
 
-Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
+Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
 
 Calls `PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`.
 
@@ -610,7 +618,7 @@ Its arguments:
 - namespace: The namespace, a run's factory (default for one that names none).
 - name: The run's name.
 - step (<step> at a shell): The step's name.
-- condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:.
+- condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.
 - status (--status at a shell): True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.
 - try (--try at a shell): The try of the step the status speaks of, from 1; it must be the one the step is on.
 - message (--message at a shell): The writer's words with the status: what it saw, and what to do where it is False.

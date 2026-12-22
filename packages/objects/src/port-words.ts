@@ -14,6 +14,7 @@ export type { PairVerdict } from '../contracts/port-pair.contract.ts';
  * How one thing of a seat stands (`contracts/port-pair.contract.ts`).
  * @param paired Whether the counterpart the table names is there.
  * @param why The reason the table gives for having none, null where it gives none.
+ * @public
  */
 export const pairVerdict: PairVerdictOf = (paired, why) => {
   if (why === null) return paired ? 'said' : 'unsaid';

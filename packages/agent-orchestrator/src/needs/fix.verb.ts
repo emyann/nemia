@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { Effect, Exit, Option, Stream } from 'effect';
 import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
 import { JOB_PHASE_MEANS, type Fix, type FixPhase, type FixStart, type Need, type NeedFix } from 'objects';
-import { asked, EngineService, MACHINE_HARNESS, tried, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { pathLedByTools, StoreRoot, toolsDir } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { noFactoryLine, type FactoryListing } from '../factory/factory.ts';
@@ -319,7 +319,7 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
     'file',
     e.file({
       id,
-      harness: MACHINE_HARNESS,
+      harness: 'machine',
       priority: MOMENTUM,
       brief: `fix ${found.need.name}: ${found.fix.message}`,
       cwd: found.repository ?? home,

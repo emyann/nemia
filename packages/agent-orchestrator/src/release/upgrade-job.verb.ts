@@ -11,7 +11,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Context, Effect, Option, Stream } from 'effect';
 import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase, type UpgradeStart, type UpgradesRead } from 'objects';
-import { asked, EngineService, MACHINE_HARNESS, tried, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { alive } from '../process/alive.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -113,7 +113,7 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
     'file',
     e.file({
       id,
-      harness: MACHINE_HARNESS,
+      harness: 'machine',
       priority: ASKED_PRIORITY,
       brief: `upgrade the server to ${tag}`,
       cwd: home,

@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { REPO } from 'test-kit/repo';
 import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
 import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
@@ -27,7 +28,7 @@ export const SCRIPTS = path.join(BUILTIN_WORKFLOWS, 'stats-review');
 function storeEnv(root: string) {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    WF_ROOT: path.join(root, 'store'),
+    WF_ROOT: allowBare(path.join(root, 'store')),
     AE_ROOT: path.join(root, 'engine'),
     HOME: path.join(root, 'home'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),

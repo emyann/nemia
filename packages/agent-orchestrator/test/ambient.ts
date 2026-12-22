@@ -28,8 +28,10 @@
  * in the harness's own file, which a test must never write on the person's machine. A test of a trust sets a folder of its own.
  *
  * And `WF_ROOT`, `AE_ROOT` and `HOME` each set to a scratch folder of this process's (`STORE`, `ENGINE`, `AWAY`), before any test file's
- * top level runs. A test that names no store of its own reads this one, and `os.homedir()` answers a throwaway too, so a default root a
- * test forgets to name lands in scratch rather than on the person's store. A test with a store of its own hands it on as an environment
+ * top level runs. A test's machine makes no wall (`test-kit/unwalled`), so `STORE` holds a person's word that its sessions run bare; a
+ * test with a store of its own whose sessions run on the real engine writes it there too (`allowBare`). A test that names no store of
+ * its own reads this one, and `os.homedir()` answers a throwaway too, so a default root a test forgets to name lands in scratch rather
+ * than on the person's store. A test with a store of its own hands it on as an environment
  * record (`{ ...process.env, WF_ROOT: ROOT }`); no module of `src` reads a root as it loads (`test/root-given.test.ts`), and this is the
  * one file of the package's tests that writes a `WF_` variable as it loads (`tools/guards/test/env-given.test.ts`).
  *
@@ -47,6 +49,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
 import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
 
@@ -69,7 +72,7 @@ process.env.CLAUDE_CONFIG_DIR = CONFIG;
 export const REAL_HOME = os.homedir();
 
 /** Where the store lives in a test (`WF_ROOT`): a folder of this process's, never `~/.agent-workflows`. */
-export const STORE = scratch('wf-ambient-store-');
+export const STORE = allowBare(scratch('wf-ambient-store-'));
 process.env.WF_ROOT = STORE;
 
 /** Where the engine's store lives in a test (`AE_ROOT`): a folder of this process's, never `~/.agent-engine`. */

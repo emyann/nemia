@@ -52,6 +52,8 @@ import { envNameOf, readRemoteAgents, remoteAgentsFile } from './harness/a2a.sto
 import { type Env, type Settings, settingsOf, wfRoot } from './config/config.store.ts';
 import { toolsBinDir } from './config/root.store.ts';
 import { pauseStands } from './pause/pause.store.ts';
+import { readBare } from './wall/bare.store.ts';
+import { ALLOW_LINE } from './wall/wall.ts';
 import { ASKED_PRIORITY } from './status/status.ts';
 import { servesOnStore } from './daemon/daemon.store.ts';
 import { reservedFor } from './service/index.ts';
@@ -148,6 +150,8 @@ export { nameFor } from 'agent-runtime';
 
 /** Why this host cannot hold a task's memory limit, a scope of systemd's user manager in a slice where given, or `undefined`. */
 export { scopeRefusal } from 'agent-runtime';
+/** Whether this machine walls its sessions, as an engine's `wall()` answers it, for a program with no engine (`nemia doctor carry`). */
+export { wallNow } from 'agent-runtime';
 /**
  * This user's processes with the variables asked for, and their end by pid and start: what the free sweep reads a finished run's left
  * by.
@@ -562,6 +566,8 @@ export const storeLimits = (config: Settings) => {
  * What a walled session may read of the store's own, and what it may not: the file a client finds the daemon by and the folder this code
  * is installed in (a session runs `nemia` and the store's programs), and nothing of the store itself or the client's config
  * (`$XDG_CONFIG_HOME/nemia`, else `~/.config/nemia`), which hold every token.
+ * And whether a session may run bare where the machine cannot wall (`bare`): the person's word, read off the store at each start, but for
+ * the harnesses let through (`LET_THROUGH`).
  * @param root The store's root folder (`WF_ROOT`).
  * @param env The environment read for the client's config folder.
  */
@@ -571,8 +577,18 @@ export const storeWall = (root: string, env: Env) => {
   return {
     reads: [path.join(root, 'daemon.json'), installed],
     denied: [root, path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'nemia')],
+    bare: {
+      allowed: (harness: string | undefined) => (harness !== undefined && LET_THROUGH.includes(harness)) || readBare(root) !== undefined,
+      words: `Or run every session of this store with no wall, which only a person allows: \`${ALLOW_LINE}\`.`,
+    },
   };
 };
+
+/**
+ * The harnesses let through where a machine cannot wall and nobody allowed bare: a need's fix and an upgrade (`command`), which are how a
+ * person gets out of it, and the factory's own programs. A run's own command steps are on the first, and the pass holds them (`runNeeds`).
+ */
+const LET_THROUGH: readonly string[] = [commandHarness.name, PROGRAM_HARNESS];
 
 /** What `engine()` says after each refusal of the file or of an entry: that it was left out, and what that means. */
 const LEFT_OUT =

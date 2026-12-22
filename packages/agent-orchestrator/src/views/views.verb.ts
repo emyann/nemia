@@ -735,11 +735,13 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
 
 /**
  * Whether an assessment has something the pass would file or hold for the pause: a step ready, a node to send, a check, a try or a round
- * (due or not yet), or a step waiting on the pause.
+ * (due or not yet), or a step waiting on the pause or on the machine's wall.
  * @param a What `assess` said of the run.
  */
 export const somethingDue = (a: Assessment) =>
-  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? []].some((list) => list.length > 0);
+  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? [], a.dueOnNeeds?.steps ?? []].some(
+    (list) => list.length > 0,
+  );
 
 /**
  * What a daemon keeps across passes of the runs it read at rest (`keptAtRest`), each by run id and the stamp it was read at: a run

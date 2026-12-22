@@ -424,6 +424,7 @@ export const RUN_CAUSES = [
   'Released',
   'Paused',
   'NotPaused',
+  'BareNotAllowed',
   'NotATry',
   'InFlight',
   'NotPrunable',
@@ -1167,6 +1168,10 @@ export type LessonState = (typeof LESSON_STATES)[number];
 /** What still finishes under a pause: a step's session or its check. */
 export const FINISHING_KINDS = ['session', 'check'] as const;
 export type FinishingKind = (typeof FINISHING_KINDS)[number];
+
+/** Whether the machine walls its sessions, or cannot (`missing`). */
+export const WALL_STATES = ['walls', 'missing'] as const;
+export type WallState = (typeof WALL_STATES)[number];
 
 /** What a pause at once cuts: a step's session or its check. */
 export const INTERRUPT_KINDS = ['session', 'check'] as const;

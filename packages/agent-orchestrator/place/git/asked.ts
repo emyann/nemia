@@ -96,6 +96,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   open: [each(text, 'root'), each(flag, 'isolate')],
   follow: [each(text, 'repo')],
   make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given],
+  beside: [each(text, 'workspace')],
   handoff: [each(text, 'workspace', 'step', 'why')],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'present', 'atBase')],
   standing: [each(text, 'repo', 'base'), branches],

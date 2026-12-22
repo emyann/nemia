@@ -1219,7 +1219,7 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
   assert.equal(d?.sessions?.spawned, 1, 'the run in flight has its session');
   const programs = Object.keys(d?.spawned ?? {}).map((c) => c.split(' ')[0] ?? '');
   assert.ok(
-    programs.every((p) => ['git', 'sh', 'nice', 'node', 'systemd-run', 'claude', 'bwrap', 'sandbox-exec'].includes(p)),
+    programs.every((p) => ['git', 'sh', 'nice', 'node', 'systemd-run', 'claude', 'bwrap', '/usr/bin/sandbox-exec'].includes(p)),
     `the daemon spawned: ${programs.join(', ')}`,
   );
   assert.deepEqual(written.refusals, []);

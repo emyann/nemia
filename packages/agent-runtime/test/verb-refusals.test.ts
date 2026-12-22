@@ -157,6 +157,7 @@ const VERBS = [
   'transcript',
   'up',
   'view',
+  'wall',
   'watch',
 ];
 

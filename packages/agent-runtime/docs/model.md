@@ -126,6 +126,7 @@ erDiagram
     string path
     boolean readOnly
     enum ruled "optional"
+    enum backendOnly "optional"
   }
   Session ||--o{ Task : resumeFrom
   Task ||--o| HarnessArgs : config

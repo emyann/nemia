@@ -25,10 +25,6 @@ the spec takes from it. Ask your fetch for the passage verbatim, not a summary o
 steps after you read that passage in place of the page. A claim that rests on no page you could read is a risk that says so, never a
 source.
 
-Anthropic's Agent SDK is documented at https://code.claude.com/docs/en/agent-sdk/overview, and the installed
-`@anthropic-ai/claude-agent-sdk` carries its own `sdk.d.ts`, the version actually in use: when a decision turns on the SDK, read
-both and cite them, never an interface from memory.
-
 ## How you write a spec
 
 The intent says what should be true; the spec says how this repository gets there. The engineer and the reviewer read the spec, not the

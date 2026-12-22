@@ -13,9 +13,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import type { SpawnRequest } from '../src/harness/seam.ts';
-import { wallBackend, wallRefusal } from '../src/harness/wall-backend.ts';
+import { pathWithWall } from 'test-kit/unwalled';
+import { Effect } from 'effect';
+import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 
-const cannot = wallRefusal();
+process.env.PATH = pathWithWall();
+const machine = await Effect.runPromise(wallNow);
+const cannot = machine.kind === 'missing' ? machine.words : undefined;
 if (cannot !== undefined && !process.env.CI) console.warn(`wall.boundary.test.ts is skipped: ${cannot}`);
 
 /** A folder of the real home, removed with the test: the wall keeps the home from a session, so a planted secret lies in it. */
@@ -33,10 +37,13 @@ const planted = (t: TestContext) => {
   fs.mkdirSync(path.join(dirs.work, 'sub'));
   fs.writeFileSync(path.join(dirs.ro, 'planted.txt'), 'planted');
   fs.writeFileSync(path.join(dirs.work, 'sub', 'inner.txt'), 'inner');
-  return { ...dirs, inner: path.join(dirs.work, 'sub') };
+  return { ...dirs, inner: path.join(dirs.work, 'sub'), linked: undefined as string | undefined };
 };
 
-/** The command `sh -c <script>` of a session in `dirs.work` with the two mounts read-only, run behind the wall; its exit and output. */
+/**
+ * The command `sh -c <script>` of a session in `dirs.work` with the two mounts read-only, and `linked` where given, run behind the wall;
+ * its exit and output.
+ */
 const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly string[] = [], cmd = 'sh', args = ['-c', script]) => {
   const backend = wallBackend({ root: dirs.root });
   const request: SpawnRequest = {
@@ -47,6 +54,7 @@ const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly 
       mounts: [
         { path: dirs.ro, readOnly: true },
         { path: dirs.inner, readOnly: true },
+        ...(dirs.linked === undefined ? [] : [{ path: dirs.linked, readOnly: true, backendOnly: true as const }]),
       ],
     },
   };
@@ -97,6 +105,22 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(ran.out, '');
     const placed = wallBackend({ root: dirs.root }).place({ name: 'wall', brief: '', cwd: os.homedir() });
     assert.ok(placed !== undefined && 'refused' in placed);
+  });
+
+  test('a file of the home mounted by the name of a link is read by that name, and refused a write', (t) => {
+    const dirs = planted(t);
+    const home = inHome(t, '.ae-wall-linked-');
+    const [named, kept] = [path.join(home, 'config'), path.join(home, 'kept', 'config')];
+    fs.mkdirSync(path.dirname(kept));
+    fs.writeFileSync(kept, 'mine');
+    fs.symlinkSync(kept, named);
+    const given = { ...dirs, linked: named };
+    const read = walled(given, `cat ${named}`);
+    assert.equal(read.status, 0, read.said);
+    assert.equal(read.out, 'mine');
+    assert.notEqual(walled(given, `echo x > ${named}`).status, 0);
+    assert.equal(fs.readFileSync(kept, 'utf8'), 'mine');
+    assert.notEqual(walled(dirs, `cat ${named}`).status, 0, 'unmounted, the home keeps it');
   });
 
   test.skipIf(process.platform !== 'linux')('it can neither list nor signal a process outside its wall', (t) => {

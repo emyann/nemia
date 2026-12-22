@@ -114,6 +114,39 @@ const ROWS: Row[] = [
     reason: 'BadArgument',
   },
   {
+    name: 'a `backendOnly` that is not true',
+    at: 'core',
+    config: { mounts: [{ path: '/srv/a', readOnly: false, backendOnly: false }] },
+    reason: 'BadArgument',
+  },
+  {
+    name: "a mount that is the backend's alone and ruled by the task, whose rules are the harness's",
+    at: 'core',
+    config: { mounts: [{ path: '/srv/a', readOnly: false, ruled: true, backendOnly: true }] },
+    reason: 'BadArgument',
+  },
+  ...['claude', 'codex', 'command'].flatMap((harness) =>
+    [true, false].map(
+      (readOnly) =>
+        ({
+          name: `a ${readOnly ? 'read-only' : 'writable'} mount that is the backend's alone is filed on the ${harness} harness, whatever its path`,
+          at: 'engine',
+          harness,
+          config: {
+            mounts: [{ path: '/srv/a (b)', readOnly, backendOnly: true }],
+            ...(harness === 'command' ? { command: ['true'] } : {}),
+          },
+        }) satisfies Row,
+    ),
+  ),
+  {
+    name: "a mount that is the backend's alone on a remote agent, which no backend of ours runs",
+    at: 'engine',
+    harness: 'remote',
+    config: { mounts: [{ path: '/srv/a', readOnly: true, backendOnly: true }] },
+    reason: 'BadArgument',
+  },
+  {
     name: 'a path given twice',
     at: 'core',
     config: {

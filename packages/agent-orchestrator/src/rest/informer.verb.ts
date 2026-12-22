@@ -52,7 +52,8 @@ import { runStartedAt } from '../timeline/index.ts';
 import { followedFeed } from './rest.verb.ts';
 import type { Parents } from '../views/views.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
-import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
+import { NeedsMemory, needsVersionOf, wallNeedRead } from '../needs/needs.verb.ts';
+import { hasStarted } from '../wait/wait.ts';
 
 /**
  * One run's kept value and what it was judged on: the run as it was read, which `judgedOn` compares; whether it was
@@ -66,8 +67,9 @@ type Entry<T> = {
   atRest: boolean;
   pass: number | undefined;
   /**
-   * Where this process's memory of its needs' readings stood when a run that had filed nothing was judged (`needsVersionOf`): such a run is
-   * held on those readings, so a reading changed since is judged again. None for any other run.
+   * Where this process's memory of its needs' readings stood when the run was judged (`needsVersionOf`), every need's for a run that had
+   * filed nothing, the machine's wall's for one begun: it is held on those readings, so a reading changed since is judged again. Not read
+   * of a begun run at rest, which has nothing for a need to hold.
    */
   needs?: number | undefined;
   summary: RunSummary | undefined;
@@ -285,15 +287,17 @@ const recordDigest = (run: Run) => {
 };
 
 /**
- * Whether `entry` was judged on `run` as it is now: the run's `stamp`, the run itself, and, for a run that has filed nothing, where the
- * needs' readings stand (`needs`, `needsVersionOf`).
+ * Whether `entry` was judged on `run` as it is now: the run's `stamp`, the run itself, and where the needs' readings that may hold it
+ * stand (`needs`, `needsVersionOf`).
  */
 const judgedOn = <T>(entry: Entry<T>, run: Run, stamp: string | undefined, needs: number | undefined) =>
-  entry.stamp === stamp && (entry.run === run || recordDigest(entry.run) === recordDigest(run)) && entry.needs === needs;
+  entry.stamp === stamp &&
+  (entry.run === run || recordDigest(entry.run) === recordDigest(run)) &&
+  (entry.needs === needs || (entry.atRest && hasStarted(run)));
 
 /**
  * What the informer checks before it serves a run from memory, by each watch of `RUN_INPUTS` but `request`: the run's stamp
- * (`stampHeld`), with, for a run that has filed nothing, where the needs' readings stood (`needsVersionOf`), the feed (`quiet`) and the
+ * (`stampHeld`), with where the needs' readings that may hold it stood (`needsVersionOf`), the feed (`quiet`) and the
  * tips (`tipsHeld`). A watch added there fails the typecheck here until the informer checks it.
  */
 const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld' } as const satisfies Record<
@@ -387,6 +391,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
   ids?: readonly string[],
 ) {
   const needsMemo = yield* NeedsMemory;
+  if (needsMemo !== undefined) yield* wallNeedRead(needsMemo, e);
   const fed = yield* followedFeed(e, memo);
   const readTo = memo.cursor;
   const door = (yield* RunDoor).runs;

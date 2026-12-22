@@ -10,11 +10,14 @@
  * The worker is not walled: it writes the run file and the log under the runtime's store. The cgroup scope stays outside the wall, around
  * the worker, and is the memory wall on Linux.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Effect } from 'effect';
 import type { Grant } from '../../contracts/wall.contract.ts';
+import { elapsedMs, type Instant } from '../core/clock.ts';
+import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
 import { hostBackend, type ScopeAt } from './host.ts';
 import type { SpawnRequest } from './seam.ts';
@@ -31,71 +34,197 @@ export type WallAt = ScopeAt & {
   denied?: readonly string[] | undefined;
 };
 
-/** What the machine answered the probe with: the platform, how bubblewrap or Seatbelt ran, and the AppArmor switch. */
+/**
+ * What the machine answered the probe with: the platform, how bubblewrap or Seatbelt ran (`silent`: it gave no answer in `PROBE_MS`), and
+ * the AppArmor switch.
+ */
 export type WallFound = {
   platform: NodeJS.Platform;
-  program: 'missing' | { status: number | null; said: string };
+  program: 'missing' | 'silent' | { status: number | null; said: string };
   apparmor?: string | undefined;
 };
 
 /** The system's folders a Linux session reads: its programs, libraries, configuration and the resolver's own folder. */
 const LINUX_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc', '/opt', '/nix', '/snap', '/sys', '/run/systemd/resolve'];
 
+/** One thing to do so the machine can wall: what it does, and the command to type. */
+export type WallFix = { readonly message: string; readonly command: string };
+
+/**
+ * Whether the machine walls its sessions; where it cannot (`missing`), why alone, the words that say why and what to do, and each command
+ * alone.
+ */
+export type WallRead =
+  | { readonly kind: 'walls' }
+  | { readonly kind: 'missing'; readonly why: string; readonly words: string; readonly fixes: readonly WallFix[] };
+
 /** The commands that install bubblewrap, by the package manager that has it. */
-const INSTALL =
-  'Install bubblewrap: `sudo apt-get install bubblewrap` (Ubuntu, Debian, WSL2), `sudo dnf install bubblewrap` (Fedora), or `sudo pacman -S bubblewrap` (Arch).';
+const INSTALL: readonly WallFix[] = [
+  { message: 'install bubblewrap on Ubuntu, Debian or WSL2', command: 'sudo apt-get install bubblewrap' },
+  { message: 'install bubblewrap on Fedora', command: 'sudo dnf install bubblewrap' },
+  { message: 'install bubblewrap on Arch', command: 'sudo pacman -S bubblewrap' },
+];
 
 /** The commands that lift Ubuntu 23.10+'s AppArmor restriction on unprivileged user namespaces, which bubblewrap needs. */
-const APPARMOR =
-  'Ubuntu 23.10 and later restrict unprivileged user namespaces with AppArmor, which bubblewrap needs. Lift it as root: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, and keep it across restarts: `echo kernel.apparmor_restrict_unprivileged_userns=0 | sudo tee /etc/sysctl.d/60-userns.conf`.';
+const APPARMOR: readonly WallFix[] = [
+  {
+    message: "lift AppArmor's restriction on user namespaces, which bubblewrap needs (Ubuntu 23.10 and later)",
+    command: 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
+  },
+  {
+    message: 'keep it lifted across restarts',
+    command: 'echo kernel.apparmor_restrict_unprivileged_userns=0 | sudo tee /etc/sysctl.d/60-userns.conf',
+  },
+];
+
+/** What the probe runs of bubblewrap: a command that does nothing, in the namespaces a walled session gets. */
+const BWRAP_PROBE = ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', 'true'];
+
+/** The command a person runs to see why bubblewrap does not answer. */
+const BY_HAND: WallFix = { message: 'run bubblewrap by hand and read what it says', command: `bwrap ${BWRAP_PROBE.join(' ')}` };
+
+/** Each fix as a sentence: what it does, and its command. */
+const fixWords = (fixes: readonly WallFix[]) => fixes.map((f) => `To ${f.message}: \`${f.command}\`.`).join(' ');
+
+/** Why bubblewrap makes no wall here, and what mends it. */
+const bwrapMissing = (program: Exclude<WallFound['program'], 'missing' | 'silent'>, apparmor: string | undefined) => {
+  const said = program.said ? ` (it said: ${program.said})` : '';
+  return apparmor?.trim() === '1' || /Permission denied|Operation not permitted|No permissions to create/.test(program.said)
+    ? { why: `bubblewrap cannot make a user namespace here${said}.`, fixes: APPARMOR }
+    : { why: `bubblewrap ran and failed${said}.`, fixes: [BY_HAND, ...INSTALL, ...APPARMOR] };
+};
+
+/** Why a machine that is no macOS cannot wall, and what mends it; undefined where bubblewrap ran. */
+const linuxMissing = ({ platform, program, apparmor }: WallFound) => {
+  if (platform !== 'linux')
+    return {
+      why: 'The wall runs on macOS (Seatbelt), Linux and WSL2 (bubblewrap): this machine is neither. Run the engine on one of them.',
+      fixes: [],
+    };
+  if (program === 'missing') return { why: 'The wall on Linux is bubblewrap, and `bwrap` is not installed.', fixes: INSTALL };
+  if (program === 'silent') return { why: `bubblewrap gave no answer in ${PROBE_MS / 1_000} s.`, fixes: [BY_HAND] };
+  return program.status === 0 ? undefined : bwrapMissing(program, apparmor);
+};
+
+/** Why macOS cannot wall; undefined where Seatbelt ran. */
+const darwinMissing = ({ program }: WallFound) =>
+  typeof program === 'object' && program.status === 0
+    ? undefined
+    : {
+        why: 'The wall on macOS is Seatbelt, `sandbox-exec`, which ships with macOS in `/usr/bin` and did not run here. Run the engine where it does.',
+        fixes: [],
+      };
 
 /**
- * The words that say what to install or change for the wall, or `undefined` where the machine can wall. Pure: what the probe found.
+ * Whether the machine walls its sessions, or why not and the exact commands that mend it, the ones that need root included. Pure: what the
+ * probe found.
  * @param found The platform, how the wall's program ran, and the AppArmor restriction's value where the machine has one.
  */
-export const wallRefusalFrom = (found: WallFound) => {
-  const { platform, program, apparmor } = found;
-  if (platform === 'darwin') {
-    return program !== 'missing' && program.status === 0
-      ? undefined
-      : 'The wall on macOS is Seatbelt, `/usr/bin/sandbox-exec`, which ships with macOS and did not run here. Run the engine where it does, or leave the wall off.';
-  }
-  if (platform !== 'linux')
-    return 'The wall runs on macOS (Seatbelt), Linux and WSL2 (bubblewrap): this machine is neither. Run the engine on one of them.';
-  if (program === 'missing') return `The wall on Linux is bubblewrap, and \`bwrap\` is not installed. ${INSTALL}`;
-  if (program.status === 0) return undefined;
-  const restricted = apparmor?.trim() === '1' || /Permission denied|Operation not permitted|No permissions to create/.test(program.said);
-  return restricted
-    ? `bubblewrap cannot make a user namespace here${program.said ? ` (it said: ${program.said})` : ''}. ${APPARMOR}`
-    : `bubblewrap ran and failed${program.said ? ` (it said: ${program.said})` : ''}. ${INSTALL} If it is installed, ${APPARMOR}`;
+export const wallReadOf = (found: WallFound) => {
+  const missing = found.platform === 'darwin' ? darwinMissing(found) : linuxMissing(found);
+  if (missing === undefined) return { kind: 'walls' } satisfies WallRead as WallRead;
+  const { why, fixes } = missing;
+  return { kind: 'missing', why, words: [why, fixWords(fixes)].filter(Boolean).join(' '), fixes } satisfies WallRead as WallRead;
 };
 
-/** What the probe found of this machine, read now. */
-const foundNow = () => {
-  const platform = process.platform;
-  const [command, args] =
-    platform === 'darwin'
-      ? ['/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true']]
-      : ['bwrap', ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', 'true']];
-  const ran = spawnSync(command ?? '', args ?? [], { encoding: 'utf8', timeout: 20_000 });
-  const program = ran.error ? 'missing' : { status: ran.status, said: (ran.stderr ?? '').trim().split('\n').slice(-1)[0] ?? '' };
-  const switchFile = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns';
-  const apparmor = platform === 'linux' && fs.existsSync(switchFile) ? fs.readFileSync(switchFile, 'utf8') : undefined;
-  return { platform, program, apparmor } satisfies WallFound;
-};
+/** How long the probe waits for the wall's program, which answers at once or not at all. */
+const PROBE_MS = 5_000;
 
-/** What the probe answered, asked once a process. */
-let probed: { words: string | undefined } | undefined;
+/** How old a missing answer may be before the machine is asked again: a wall once found stands for the process. */
+const ASK_AGAIN_MS = 10_000;
 
 /**
- * Why this machine cannot wall its sessions, in words that name the exact commands to fix it, the one that needs root included, or
- * `undefined` where it
- * can: bubblewrap run once on Linux and WSL2, `sandbox-exec` on macOS. Asked once a process.
+ * How `command` ran: its exit and the last line it said, `missing` where there is none, `silent` where it did not end in `ms`. A child the
+ * machine had no descriptor for has no `stderr` and says why by its `error`, so that is listened to first.
  */
-export const wallRefusal = () => {
-  probed ??= { words: wallRefusalFrom(foundNow()) };
-  return probed.words;
+const ranOf = (command: string, args: readonly string[], ms: number) =>
+  new Promise<WallFound['program']>((resolve) => {
+    let said = '';
+    const child: ChildProcess = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    child.on('error', (err: NodeJS.ErrnoException) => done(err.code === 'ENOENT' ? 'missing' : { status: null, said: err.message }));
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      child.stderr?.destroy();
+      child.unref();
+      resolve('silent');
+    }, ms);
+    const done = (program: WallFound['program']) => {
+      clearTimeout(timer);
+      resolve(program);
+    };
+    child.stderr?.setEncoding('utf8').on('data', (text: string) => (said += text));
+    child.on('close', (status) => done({ status, said: said.trim().split('\n').at(-1) ?? '' }));
+  });
+
+/** AppArmor's switch over unprivileged user namespaces, where the machine has one. */
+const apparmorNow = () => {
+  try {
+    return fs.readFileSync('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8');
+  } catch {
+    return undefined;
+  }
 };
+
+/** Seatbelt's program, at the one path macOS ships it: never looked up on PATH, where another of its name would read as a wall. */
+const SEATBELT = '/usr/bin/sandbox-exec';
+
+/**
+ * What the probe runs of Seatbelt: a command that does nothing. `true` is looked up on PATH, so a machine whose `true` fails reads missing
+ * (`tools/test-kit/unwalled.ts`), and none reads as a wall that Seatbelt did not make.
+ */
+const SEATBELT_PROBE = ['-p', '(version 1)(allow default)', 'true', 'wall-probe'];
+
+/**
+ * What the probe finds of this machine now, its event loop never held: the wall's program is a child waited for.
+ * @param ms How long the program may take before it reads `silent`.
+ */
+export const wallFound = async (ms: number = PROBE_MS) => {
+  const { platform } = process;
+  const program = platform === 'darwin' ? await ranOf(SEATBELT, SEATBELT_PROBE, ms) : await ranOf('bwrap', BWRAP_PROBE, ms);
+  return { platform, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound;
+};
+
+/** What a machine reads as where the probe itself failed (no process left, say): missing, so nothing starts on it, and asked again. */
+const unasked = (err: unknown) => {
+  const why = `Whether this machine can wall its sessions could not be asked (${err instanceof Error ? err.message : String(err)}): it is asked again.`;
+  return { kind: 'missing', why, words: why, fixes: [] } satisfies WallRead as WallRead;
+};
+
+/**
+ * A machine's wall as one process remembers it. `last` answers at once: the last reading, or undefined before the first, asking again
+ * behind it where a missing one is old. `now` waits for the first reading alone, then answers as `last` does.
+ * A machine that could not be asked reads missing (`unasked`), so neither ever fails.
+ * @param ask Asks the machine.
+ * @param clock The clock a reading's age is told by.
+ */
+export const wallMemory = (ask: () => Promise<WallFound>, clock: () => Instant = instantNow) => {
+  let kept: { read: WallRead; at: Instant } | undefined;
+  let asking: Promise<WallRead> | undefined;
+  const again = async () => {
+    const read = await ask().then(wallReadOf, unasked);
+    kept = { read, at: clock() };
+    asking = undefined;
+    return read;
+  };
+  const asked = () => (asking ??= again());
+  const last = () => {
+    if (kept === undefined || (kept.read.kind === 'missing' && elapsedMs(kept.at, clock()) >= ASK_AGAIN_MS)) void asked();
+    return kept?.read;
+  };
+  return { last, now: async () => last() ?? (await asked()) };
+};
+
+/** This process's memory of its machine's wall: every engine and every read of the process share it. */
+const machine = wallMemory(() => wallFound());
+
+/** The machine's wall as last read, at once; undefined before the first reading, which this asks for (`wallMemory`). */
+export const wallLast = machine.last;
+
+/** The machine's wall, the first reading waited for (`wallMemory`). */
+export const wallNow = Effect.promise(machine.now);
+
+/** What a start is refused with before the machine's wall was read once. */
+export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';
 
 /** The path `p` as the disk has it, or `p` where it does not exist. */
 const realOf = (p: string) => {
@@ -120,12 +249,25 @@ const programsOf = (env: NodeJS.ProcessEnv) => {
   return [...named, ...found.map(realOf)].flatMap(withTree);
 };
 
-/** Each absolute `PATH` entry that is a link, as [the folder it names, the entry], where no grant holds the entry. */
-const linksOf = (grants: readonly Grant[]) =>
-  (process.env.PATH ?? '')
-    .split(path.delimiter)
-    .filter((e) => path.isAbsolute(e) && exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)))
-    .map((e) => [realOf(e), e] as const);
+/**
+ * Each absolute `PATH` entry and each mount's path as filed (`mounts`) that is a link or lies behind one, as [the path it names, the
+ * path], once each: none that a grant holds, nor one that lies inside another, which is there once the other is.
+ */
+const linksOf = (grants: readonly Grant[], mounts: readonly string[]) => {
+  const entries = (process.env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
+  const linked = [...new Set([...entries, ...mounts])].filter((e) => exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)));
+  return linked.filter((e) => !linked.some((other) => other !== e && holds(other, e))).map((e) => [realOf(e), e] as const);
+};
+
+/** Each folder above a path of `paths` that a denied folder holds, once each: what a program walks through to reach the path. */
+const aboveIn = (paths: readonly string[], denied: readonly string[]) => {
+  const above = paths.flatMap((p) => {
+    const folders: string[] = [];
+    for (let at = path.dirname(p); at !== path.dirname(at) && denied.some((d) => holds(d, at)); at = path.dirname(at)) folders.push(at);
+    return folders;
+  });
+  return [...new Set(above)];
+};
 
 /** The nearest folder above this file that holds `node_modules`: what the runtime's own bins import. */
 const installRoot = () => {
@@ -163,7 +305,7 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
  * @param command The harness's command and its arguments.
- * @param links Each `PATH` entry that is a link, as the folder it names and the entry, made inside the wall where no grant holds the entry.
+ * @param links Each `PATH` entry and mount that is a link, as the path it names and its own, made inside the wall where no grant holds it.
  */
 export const bwrapArgvOf = (
   grants: readonly Grant[],
@@ -194,11 +336,17 @@ export const bwrapArgvOf = (
 /**
  * The Seatbelt profile of a walled session: everything allowed but what is taken away. The denied folders are unreadable and nothing is
  * writable but the null device and the terminal; then each grant in order gives a path back, to read alone (its writes denied again) or to
- * read and write, the later rule winning. No network rule: the network is open.
+ * read and write, the later rule winning. Of each denied folder above a grant or a link the metadata alone is given: a program that
+ * resolves its paths folder by folder, as git does, reads that and nothing in the folder. No network rule: the network is open.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param denied The folders the session may not read: the home, the stores and the client config.
+ * @param links Each mount that is a link, as the path it names and its own, whose own path is given to read beside the grant.
  */
-export const seatbeltProfileOf = (grants: readonly Grant[], denied: readonly string[]) =>
+export const seatbeltProfileOf = (
+  grants: readonly Grant[],
+  denied: readonly string[],
+  links: readonly (readonly [string, string])[] = [],
+) =>
   [
     '(version 1)',
     '(allow default)',
@@ -209,6 +357,10 @@ export const seatbeltProfileOf = (grants: readonly Grant[], denied: readonly str
       `(allow file-read* (subpath ${quoted(g.path)}))`,
       g.mode === 'read' ? `(deny file-write* (subpath ${quoted(g.path)}))` : `(allow file-write* (subpath ${quoted(g.path)}))`,
     ]),
+    ...links.map(([, entry]) => `(allow file-read* (literal ${quoted(entry)}))`),
+    ...aboveIn([...grants.map((g) => g.path), ...links.map(([, entry]) => entry)], denied).map(
+      (folder) => `(allow file-read-metadata (literal ${quoted(folder)}))`,
+    ),
   ].join('\n');
 
 /**
@@ -247,8 +399,9 @@ export const wallBackend = (at: WallAt) => {
       },
       processes: process.platform === 'linux' ? 'own' : 'shared',
       get need() {
-        const words = wallRefusal();
-        return words === undefined ? ({ met: true } as const) : ({ met: false, words } as const);
+        const read = wallLast();
+        if (read?.kind === 'walls') return { met: true } as const;
+        return { met: false, words: read?.words ?? UNREAD } as const;
       },
       refusals,
     },
@@ -271,10 +424,14 @@ export const wallBackend = (at: WallAt) => {
         const extra = filesOf(p.files);
         const plan = wallOf({ ...given, writes: [...given.writes, ...extra.writes], reads: [...given.reads, ...extra.reads] });
         if (plan.kind === 'refused') throw new Error(`The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`.`);
+        const links = linksOf(
+          plan.grants,
+          (r.config?.mounts ?? []).map((m) => m.path),
+        );
         if (process.platform === 'darwin') {
-          return { cmd: '/usr/bin/sandbox-exec', args: ['-p', seatbeltProfileOf(plan.grants, denied), p.cmd, ...p.args] };
+          return { cmd: SEATBELT, args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
         }
-        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], linksOf(plan.grants));
+        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
         return { cmd, args };
       };
       return { ...(scoped ?? { argv: [] }), wrap };

@@ -1,10 +1,23 @@
 # Backends: where a session runs
 
 A **backend** is where a session's process runs, and what the runtime does at its start with each thing the session asks of that place.
-The runtime alone chooses it: the engine builds one (`runnersOf`, `attachedSessions`), and a task, a step, an agent or a workflow never
-names one. The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
-proved in `contracts/backend.contract.ts`. The engine builds the wall backend where the machine can wall (`wallRefusal` is undefined) and the host
-backend elsewhere.
+The runtime alone chooses it, and a task, a step, an agent or a workflow never names one. The code is `src/harness/backend.ts` (the
+seam), `src/harness/host.ts` (the host backend), `src/harness/wall-backend.ts` (the wall backend) and `src/harness/chosen-backend.ts` (the
+choice); what a backend does with a request is proved in `contracts/backend.contract.ts`, and the choice in `contracts/wall-start.contract.ts`.
+
+## The choice, at each start
+
+The engine builds one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the session starts
+inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
+what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed(harness)`, asked at each start with
+the task's harness, and `words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
+`ae` does. The orchestrator gives one, which reads a person's word (`storeWall`).
+
+**What the machine can do is read by one probe** (`wallNow`), which starts the wall's program in a child of its own, never in the
+engine's loop, and gives it five seconds: one that hangs reads missing and holds nothing else up. An answer that the machine walls is kept
+for the process. A missing one is asked again once it is ten seconds old, so a wall installed while the engine runs is used at the next
+start, with no restart. The first pass waits for the first answer. `Engine.wall()` is the same read for the layer above (`WallRead`):
+`walls`, or `missing` with the words and each command that mends it.
 
 ## What a backend is given
 
@@ -43,9 +56,11 @@ word it gives to the harness's own rules (a read-only mount is a deny rule of th
 (`declared.walls` is false) and refuses `network: 'none'`, which it cannot hold: a task filed with it ends `unstartable` naming the fix.
 Nothing else changed for a task filed before this.
 
-It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met, except where the engine fell back to it because the machine cannot wall: then it reads missing, with the words of `wallRefusal` (the exact commands, the root step included).
-
-`AE_WALL=off` in the engine's environment makes the engine build the host backend even where the machine can wall. It is the test suite's switch (`tools/test-kit/seat.ts`): a test's stand-in harness writes its files in the test's scratch, which a walled session cannot reach. A daemon is not started with it.
+It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met: whether a session may start
+on it is the choice's to say. No variable turns the wall off, and Seatbelt's program is run by its one path, `/usr/bin/sandbox-exec`, never looked up
+on PATH. The test suite runs with stand-ins first on PATH that make the probe find no wall (`tools/test-kit/unwalled.ts`: a `bwrap` that
+fails, and the `true` the probe runs inside Seatbelt), since a test's stand-in harness writes its files in the test's scratch, which a walled
+session cannot reach.
 
 ## The wall backend
 
@@ -61,7 +76,7 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
 and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, a
 remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps the rest of the home, the runtime's store and the engine's
-`wall.denied` (the orchestrator hands its store root and Nemia's client config). What lies outside the session's folder and its mounts, such as a git worktree's common folder, is a mount the layer above hands it. A folder the session is handed that holds one of those is
+`wall.denied` (the orchestrator hands its store root and Nemia's client config). What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
@@ -73,21 +88,32 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
   and written, the later rule winning. Seatbelt has no pid namespace, so a session still sees the host's processes
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
-- **The need.** `declared.need` reads missing where `wallRefusal` is not undefined, with the exact commands: `sudo apt-get install
+- **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
   bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, `sudo sysctl -w
   kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
 
-The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`.
+The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
+git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
 
-## A git worktree's common folder is not granted
+## A mount only the backend is given
 
-A walled session whose folder is a git worktree finds the repository's shared git folder, which lies outside the worktree, under no grant:
-on Linux it is not bound into the wall, and on macOS it lies in the denied home or store. `git status` and `git commit` then fail there
-with "not a git repository". The runtime does not grant it, because naming git's folder is the place's work, not the runtime's
-(`packages/agent-orchestrator/test/git-calls.test.ts`), and the wall's `need` does not say it, since detecting it would read that folder
-too. The layer above must hand it as a writable mount: the git place declares its common folder and the filing mounts it, which is its own
-change, not yet made. Until it lands, a machine that can wall must not run steps that commit in a worktree.
+A mount with `backendOnly: true` is given to the session by the backend, at its mode, and the harness is told nothing of it: no added
+directory, no rule, no refusal of a harness that holds no mounts. It is for what a session's programs need and its model does not: the
+orchestrator files a step's own files directory so, and what the step's workspace needs besides itself, as the run's place answers it
+(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read). On the host backend it
+changes nothing. A mount may be a file, and one whose path is a link is given under the path it was filed by and the path it names, so a
+configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
+metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.
+
+## What a walled session cannot do
+
+- **Sign a commit.** Where the person's git configuration sets `commit.gpgsign`, the key and its agent lie in the home, out of reach, and
+  `git commit` fails. The way around: the session commits with `git commit --no-gpg-sign`, or leaves its work uncommitted, which the run
+  commits outside the wall when the step ends.
+- **Reach a private remote.** `~/.ssh` and the folders of credential helpers are not given, on purpose: a session is handed no credential.
+  So `git fetch` of a private remote fails, over ssh or https. The way around: fetch in the repository's own checkout, outside the wall,
+  whose branches a worktree shares and reads at once; a public remote, or one that is a folder the session is given, is fetched inside.
 
 ## The network field, and the Pod
 

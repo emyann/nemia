@@ -55,11 +55,17 @@ export type Assessment = {
    */
   holdUntil?: string[];
   /**
-   * The needs of the run's workflow and place a run that has filed nothing waits on (`needsHolding`), each with what it is and what puts it
-   * in place: nothing is due nor asked of anyone, the run is `running` and takes no slot, since it has filed nothing, and its next pass
-   * after a need reads met files its first step. Absent on a run no need holds.
+   * The needs the run waits on (`needsHolding`), each with what it is and what puts it in place. Of a run that has filed nothing: nothing
+   * is due nor asked of anyone, the run is `running` and takes no slot, and its next pass after a need reads met files its first step. Of a
+   * run already begun, the machine's wall alone, where something is due (`dueOnNeeds`). Absent on a run no need holds.
    */
   waitingOnNeeds?: NeedWaited[];
+  /**
+   * What a run already begun waits to file until `waitingOnNeeds` read met: every step whose session, try, round or check the pass would
+   * file, by name, as `waitingOnPause` says them. Nothing of them is filed; what is at work runs on, and the run keeps its status and
+   * its slot.
+   */
+  dueOnNeeds?: { steps: string[]; checks: string[] };
   /**
    * What waits on the store's pause (`Run.pause`) on this pass: every step whose session, try, round or check the pass would file, by
    * name (`steps`), and the steps among them whose check is what waits (`checks`). Nothing of them is filed, and the run counts against the
@@ -129,7 +135,8 @@ export type AssessRead = {
  *   honours none until the hold lifts, files nothing and asks nothing of a person; it is `running`, since a hold is no decision about the
  *   work, with `holdUntil`, and keeps `unreachable`, since what can never run is a fact about the steps.
  * - A run that has filed nothing waits on each need of its workflow and place read missing (`needsWaited`), after a person's hold: it
- *   files nothing, asks nothing, is `running` with `waitingOnNeeds`, and takes no slot; a run that has filed a task is never held so.
+ *   files nothing, asks nothing, is `running` with `waitingOnNeeds`, and takes no slot. A run that has filed a task is held by a need of
+ *   every session alone, the machine's wall: as the pause leaves one, its status kept, nothing due and what was due in `dueOnNeeds`.
  * - A step about to be tried again, and a looping step whose loop goes round again, is `running`: what waits on it waits. No step of a
  *   round due is `over budget` (`roundSpans`): the round is what a person raised the cap for.
  * - A check already filed is never filed twice; a step that waits on one that stops its followers is `unreachable`, never left to hang.
@@ -185,7 +192,7 @@ export function assess(read: AssessRead) {
   const held = holdOf(run);
   if (held) return { ...nothing, unreachable, status: 'running', holdUntil: [...held.until] } satisfies Assessment;
   const waitingOnNeeds = needsWaited(hasStarted(run), read.needs ?? []);
-  if (waitingOnNeeds.length) return { ...nothing, unreachable, status: 'running', waitingOnNeeds } satisfies Assessment;
+  if (waitingOnNeeds.length && !hasStarted(run)) return { ...nothing, unreachable, status: 'running', waitingOnNeeds } satisfies Assessment;
   const decide = toDecide(steps, run, overall, (name) => status.get(name) ?? 'pending', standings);
   const assessed: Assessment = {
     ready,
@@ -199,7 +206,7 @@ export function assess(read: AssessRead) {
     stepWords,
     due: { retry: due, round },
   };
-  return underPause(run, assessed) satisfies Assessment;
+  return underNeeds(waitingOnNeeds, underPause(run, assessed)) satisfies Assessment;
 }
 
 /** What a node's route and its parents' words make of it (`nodeFate`): the route its condition answered, off the run's closeouts. */
@@ -248,13 +255,27 @@ function dueSteps(
 const succeeded = (all: readonly StepStatus[]) =>
   all.every((s) => ['satisfies', 'passes'].includes(stepMeaningOf(s).follows)) && (all.length === 0 || all.some(satisfiesAfter));
 
+/** Every step the pass would file something of, by name (`steps`), and those among them whose check it would (`checks`). */
+const dueNamed = (a: Assessment) => ({
+  steps: [...new Set([...a.ready, ...a.send, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.step)])],
+  checks: [...new Set([...a.check, ...a.retry.filter((r) => r.mode === 'recheck').map((r) => r.step)])],
+});
+
+/** Nothing due: what a hold leaves of a pass's filings. */
+const nothingDue = () => ({ ready: [], send: [], check: [], retry: [], round: [] });
+
 /** The assessment as the store's pause leaves it (`Run.pause`): nothing due, and what was due named in `waitingOnPause`. Pure. */
 function underPause(run: Run, a: Assessment) {
   if (!run.pause) return a;
-  const steps = [...new Set([...a.ready, ...a.send, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.step)])];
-  const checks = [...new Set([...a.check, ...a.retry.filter((r) => r.mode === 'recheck').map((r) => r.step)])];
-  const waitingOnPause = steps.length ? { waitingOnPause: { steps, checks } } : {};
-  return { ...a, ready: [], send: [], check: [], retry: [], round: [], ...waitingOnPause };
+  const waitingOnPause = dueNamed(a);
+  return { ...a, ...nothingDue(), ...(waitingOnPause.steps.length ? { waitingOnPause } : {}) };
+}
+
+/** A begun run's assessment as the needs it waits on leave it: nothing due, and what was due named in `dueOnNeeds`. Pure. */
+function underNeeds(waitingOnNeeds: NeedWaited[], a: Assessment) {
+  const dueOnNeeds = a.waitingOnPause ?? dueNamed(a);
+  if (!waitingOnNeeds.length || !dueOnNeeds.steps.length) return a;
+  return { ...a, ...nothingDue(), waitingOnNeeds, dueOnNeeds };
 }
 
 /** Read each step of a round due (`roundSpans`) that is `over budget` as its own ending under it, in `status`: never one not stood. */

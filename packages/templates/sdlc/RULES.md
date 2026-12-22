@@ -12,7 +12,8 @@
 - **A tool's own interface is read from the tool, not from memory.** gh's by `gh help <command> …` and `gh --version`, never `gh
   <command> --help`, which can run an alias or an extension; claude's by `claude --help`, `claude --version` and `claude <command>
   [<subcommand>] --help`, typed exactly so. Where your fence refuses it, read the tool's published manual (gh's own help, at
-  `cli.github.com/manual/<command>`) and cite it as a page read.
+  `cli.github.com/manual/<command>`) and cite it as a page read. A library's interface the same way: its published documentation and the
+  types of the version installed, both cited, never an interface from memory.
 - **A card routed wrong is said, not worked around.** A card the front door routed (its run's brief says the door's reason) whose ask
   is not what your workflow is for — an idea still loose in build or quick, a decision left open in quick, a question that asks no
   change — signs off `blocked`, saying which workflow it needs and why, so the person sends the card on with one command: `nemia inbox

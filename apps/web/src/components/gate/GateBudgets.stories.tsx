@@ -114,7 +114,7 @@ export const PastTheLine: Story = {
     await expect(past()).toBeNull();
     await userEvent.clear(field);
     await userEvent.type(field, '1450');
-    await expect(past()).toHaveTextContent('1,461.10');
+    await expect(past()).toHaveTextContent('$1461.10');
     atRest();
     await expect(field.scrollWidth, 'a cap of four figures is whole in its field').toBeLessThanOrEqual(field.clientWidth);
   },

@@ -198,6 +198,28 @@ finds a tool that isn't installed, the piece is missing, and `nemia doctor fix r
 `mise install` there. If mise finds no version file, the piece is in place and suggests adding `.tool-versions` if the repository
 needs a toolchain. Nemia doesn't assume any language.
 
+## The wall around each session
+
+Each session runs inside a wall that keeps it to the folders it was given. macOS has what it needs. Linux and WSL need bubblewrap:
+
+```bash
+sudo apt-get install bubblewrap
+```
+
+Use `dnf` or `pacman` where that is your package manager. Ubuntu 23.10 and later also restrict user namespaces, which bubblewrap needs.
+`nemia doctor` shows the exact commands for your machine. Until the wall works, no session starts, and each run says what it waits on.
+
+If you can't install it, you can let sessions run without a wall. Every session on this server can then read and write everything your
+user can.
+
+```bash
+nemia bare
+nemia bare allow
+nemia bare off
+```
+
+`nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent.
+
 ## Activate a harness
 
 A session runs on a harness, Claude Code or Codex, and a release installs neither. Each harness is two pieces of the check: its
@@ -302,6 +324,8 @@ nemia upgrade v1.3.0
 `nemia upgrade` installs the latest release, or the one you name, next to the current one, checks that it starts, and switches the
 `current` link to it. Moving forward, the store is read as it is and never rewritten. You can't go back past the oldest release that
 can read the store as it is now, and the error names that release.
+
+If the new release can't wall sessions on this machine, the upgrade stops once and lists what to type. Type the upgrade again to go on.
 
 `nemia version` shows the release you're running and, if there is one, the newer release. The board shows it too. To know about new
 releases, an installed daemon reads the newest entry of the release list every six hours, sending nothing about you or your store.

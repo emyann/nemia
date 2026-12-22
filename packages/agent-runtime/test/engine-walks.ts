@@ -825,6 +825,18 @@ const HARNESS_SIGN_IN_CANCEL: readonly Walk[] = [
   },
 ];
 
+const WALL: readonly Walk[] = [
+  {
+    name: 'the machine walls its sessions, or what it lacks is said in words with the commands that mend it, and a second read says the same',
+    walk: async ({ engine }) => {
+      const [read, again] = [await Effect.runPromise(engine.wall()), await Effect.runPromise(engine.wall())];
+      const whole = read.kind === 'walls' || (read.words !== '' && read.fixes.every((fix) => fix.message !== '' && fix.command !== ''));
+      return [whole, again.kind === read.kind];
+    },
+    says: [true, true],
+  },
+];
+
 /** The contract: every kept verb's walks. */
 export const WALKS = {
   file: FILE,
@@ -854,6 +866,7 @@ export const WALKS = {
   harnessSignInCode: HARNESS_SIGN_IN_CODE,
   harnessSignInCancel: HARNESS_SIGN_IN_CANCEL,
   io: IO,
+  wall: WALL,
 } as const;
 
 /** A verb the stand-in keeps. */

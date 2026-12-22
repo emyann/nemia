@@ -20,6 +20,7 @@ import { CLAUDE_DECLARATION } from '../harness/claude/vocabulary.ts';
 import { REMOTE_DECLARATION } from '../a2a/vocabulary.ts';
 import { tokened } from '../harness/mcp-token.ts';
 import type { Backend } from '../harness/backend.ts';
+import type { BareLeave } from '../harness/chosen-backend.ts';
 import { hostBackend } from '../harness/host.ts';
 import { secreted, type Secrets } from '../harness/secret-env.ts';
 import { telemetered, telemetryRefusalOf, type Telemetry } from '../harness/telemetry.ts';
@@ -123,8 +124,12 @@ export type EngineOptions = {
    * What the wall backend grants or keeps from a walled session, besides the home and the runtime's store it always keeps (`wallBackend`):
    * `reads`, folders and files every session may read (the layer above's own, such as the file a client finds its daemon by), and
    * `denied`, folders no session may read. Each an absolute path, as `path.resolve` gives it. Absent: none.
+   *
+   * `bare`, whether a session may run with no wall on a machine that cannot make one: `allowed`, asked at each start with the task's
+   * harness, and `words`, what a session refused for it is told to do after what the machine lacks. A machine that can wall always walls,
+   * allowed or not. Absent: every session may run bare.
    */
-  wall?: { reads?: string[]; denied?: string[] };
+  wall?: { reads?: string[]; denied?: string[]; bare?: BareLeave };
   /** The sessions at work at once in each pool: a whole number from 1. Absent: no ceiling, and nothing is admitted but by `admit`. */
   maxConcurrent?: number;
   /**
@@ -408,7 +413,7 @@ type RunnersGiven = {
   claudeExecutable?: string;
   /** The folder each harness's program is looked for in first, at every spawn (`EngineOptions.harnessBin`). */
   harnessBin?: string;
-  /** Where each session runs, the one backend the engine chose (`hostBackend`). Absent: the host's, in the user manager's own slice. */
+  /** Where each session runs, chosen at each start (`chosenBackend`). Absent: the host's, in the user manager's own slice. */
   backend?: Backend;
 };
 
@@ -557,7 +562,8 @@ const memoryOptionRefusalOf = (name: string, given: unknown, what: string) => {
 };
 
 /**
- * Why `wall` cannot be held, or `undefined`: not an object of `reads` and `denied` alone, each a list of absolute paths.
+ * Why `wall` cannot be held, or `undefined`: not an object of `reads` and `denied`, each a list of absolute paths, and `bare`, its
+ * `allowed` a function and its `words` a text, alone.
  * @param wall The engine's `wall` option, of any shape.
  */
 const wallRefusalOf = (wall: unknown) => {
@@ -565,15 +571,19 @@ const wallRefusalOf = (wall: unknown) => {
   const given: Record<string, unknown> = typeof wall === 'object' && wall !== null && !Array.isArray(wall) ? { ...wall } : {};
   const sane = (v: unknown) =>
     v === undefined || (Array.isArray(v) && v.every((p) => typeof p === 'string' && path.isAbsolute(p) && path.resolve(p) === p));
+  const leave = (v: unknown) =>
+    v === undefined ||
+    (Predicate.isObject(v) && typeof v.allowed === 'function' && typeof v.words === 'string' && Object.keys(v).length === 2);
   if (
     typeof wall !== 'object' ||
     wall === null ||
     Array.isArray(wall) ||
-    Object.keys(given).some((k) => k !== 'reads' && k !== 'denied') ||
+    Object.keys(given).some((k) => k !== 'reads' && k !== 'denied' && k !== 'bare') ||
+    !leave(given.bare) ||
     !sane(given.reads) ||
     !sane(given.denied)
   ) {
-    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'] }\`, each a list of absolute paths, or leave it out.`;
+    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'], bare: { allowed: (harness) => boolean, words: '…' } }\`, each optional and each path absolute, or leave it out.`;
   }
   return undefined;
 };

@@ -20,9 +20,13 @@ import { scratch } from 'test-kit/scratch';
 import { handedFileOf } from '../src/harness/mcp-handed.ts';
 import { heldToken, holdToken, tokenFileOf, tokensGiven } from '../src/harness/mcp-token.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../src/harness/seam.ts';
-import { wallBackend, wallRefusal } from '../src/harness/wall-backend.ts';
+import { pathWithWall } from 'test-kit/unwalled';
+import { Effect } from 'effect';
+import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 
-const cannot = wallRefusal();
+process.env.PATH = pathWithWall();
+const machine = await Effect.runPromise(wallNow);
+const cannot = machine.kind === 'missing' ? machine.words : undefined;
 if (cannot !== undefined && !process.env.CI) console.warn(`wall.boundary.test.ts is skipped: ${cannot}`);
 
 /** A folder of the real home, removed with the test: the wall keeps the home from a session, so a planted secret lies in it. */

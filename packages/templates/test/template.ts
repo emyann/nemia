@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 import { readStatus } from 'agent-orchestrator/testing';
 import {
@@ -60,7 +61,7 @@ const BIN = fileURLToPath(import.meta.resolve('agent-orchestrator/bin'));
 export function storeEnv(root: string) {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    WF_ROOT: path.join(root, 'store'),
+    WF_ROOT: allowBare(path.join(root, 'store')),
     AE_ROOT: path.join(root, 'engine'),
     HOME: path.join(root, 'home'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),

@@ -9,17 +9,20 @@
  *   process. A clock a hook faked before the test began (a `describe`'s `beforeAll`, where a test whose subtests became a `describe`
  *   keeps its setup) is the describe's, as the parent test's was its subtests': it stays, as the test left it, until the last test of
  *   the describe at the file's head ends;
- * - the runtime's wall is turned off (`AE_WALL=off`): a test's stand-in harness writes its files in the test's own scratch, which a walled
- *   session cannot reach, and a machine that can wall must run the suite as one that cannot. The wall's own tests build it directly.
+ * - the machine makes no wall (`UNWALLED` first on PATH, `unwalled.ts`): a test's stand-in harness writes its files in the test's own
+ *   scratch, which a walled session cannot reach, so a machine that can wall runs the suite as one that cannot. A store whose sessions
+ *   run on the real engine holds the person's word (`allowBare`), and the wall's own tests take the stand-ins off PATH.
  *
  * Each workspace's `vitest.config.ts` names it in `setupFiles`, after the workspace's own seat where it has one.
  */
+import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunnerTestCase, RunnerTestSuite } from 'vitest';
+import { pathWithWall, UNWALLED } from './unwalled.ts';
 
 for (const name of ['VITEST', 'VITEST_MODE', 'TEST', 'MODE', 'BASE_URL', 'DEV', 'PROD', 'SSR']) delete process.env[name];
 if (process.env.NODE_ENV === 'test') delete process.env.NODE_ENV;
-process.env.AE_WALL = 'off';
+process.env.PATH = [UNWALLED, pathWithWall()].join(path.delimiter);
 
 /** Whether the clock was fake as the test running now began: faked by a hook, for its describe. */
 let hooked = false;

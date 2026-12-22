@@ -50,6 +50,8 @@ import { Effect, Metric } from 'effect';
 import type { HttpServerRequest } from 'effect/http';
 import {
   actorOf,
+  allowBare,
+  disallowBare,
   eventKept,
   feedCursorText,
   latestRelease,
@@ -66,6 +68,7 @@ import {
   SERIES,
   VERSION,
   WAIT,
+  wallNowRead,
   type Running,
   type WaitAnswer,
 } from 'agent-orchestrator';
@@ -202,6 +205,9 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
     .handle('setPauseTimeout', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE_TIMEOUT.handler(payload))))
     .handle('pause', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE.handler({ ...payload, actor: actorOf(s.caller) }))))
     .handle('resume', () => answeredWrite((s) => s.inRequest(RESUME.handler({ actor: actorOf(s.caller) }))))
+    .handle('wall', () => answered((s) => s.inRequest(wallNowRead())))
+    .handle('allowBare', ({ payload }) => answeredWrite((s) => s.inRequest(allowBare(s.caller, payload.why))))
+    .handle('disallowBare', () => answeredWrite((s) => s.inRequest(disallowBare(s.caller))))
     .handle('wait', ({ query }) =>
       answered(async (s) =>
         waitSent(

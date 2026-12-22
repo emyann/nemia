@@ -1,7 +1,8 @@
 /**
  * A step's git, behind the wall: a session in a worktree the git place cut runs `git status`, `git add`, `git commit` and `git fetch`,
  * and the commit is in the repository. The one proof where the git place's answer (`beside`), the filing's mounts (`filedConfig`) and the
- * runtime's wall meet, on real git, the daemon's own engine and its command harness, with the wall the suite turns off (`AE_WALL`) left on.
+ * runtime's wall meet, on real git, the daemon's own engine and its command harness, with the machine's
+ * own wall back on PATH, which the suite's seat hides (`pathWithWall`).
  * The repository and the identity its commits are signed with lie in the home, which the wall keeps from a session, and the worktree in the
  * store, which it keeps too; so each mount taken away fails the commit. Skipped where the machine cannot wall, never on CI.
  */
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
+import { pathWithWall } from 'test-kit/unwalled';
 import type { Env } from '../src/config/config.store.ts';
 import { filedConfig } from '../src/filed/filed.ts';
 import { engine } from '../src/runtime-client.ts';
@@ -21,6 +23,8 @@ import { parseWorkflow } from '../src/workflow.ts';
 import { gitPlace } from '../place/git/place.ts';
 import { GIT_IDENTITY } from './ambient.ts';
 import { gitWorld } from './git-world.ts';
+
+process.env.PATH = pathWithWall();
 
 /** Whether this machine walls: bubblewrap makes its namespaces on Linux; Seatbelt ships with macOS. */
 const walls =
@@ -40,7 +44,6 @@ const cut = (t: TestContext, lines = '') => {
   const origin = fs.realpathSync(scratch('wf-walled-origin-'));
   const home = fs.realpathSync(os.homedir());
   const repo = path.join(fs.mkdtempSync(path.join(home, 'repo-')), 'work');
-  vi.stubEnv('AE_WALL', undefined);
   vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-walled-tmp-')));
   t.onTestFinished(() => void vi.unstubAllEnvs());
   const place = gitPlace();

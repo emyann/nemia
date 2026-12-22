@@ -35,6 +35,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 
 /** Where the fake `claude` is, first on PATH. */
@@ -101,8 +102,8 @@ process.env.CLAUDE_CONFIG_DIR = config;
 /** The person's own home, read before this file moved it: what a test that truly needs it asks for, by name. */
 export const realHome = os.homedir();
 
-/** The store's root, `WF_ROOT`: a scratch folder, never this machine's store. */
-export const root = scratch('nemia-api-store-');
+/** The store's root, `WF_ROOT`: a scratch folder, never this machine's store, whose sessions may run bare. */
+export const root = allowBare(scratch('nemia-api-store-'));
 process.env.WF_ROOT = root;
 
 /** The engine's store, `AE_ROOT`: a throwaway too, so a runner that still reads it writes nowhere near `~/.agent-engine`. */

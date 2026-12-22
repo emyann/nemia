@@ -1439,8 +1439,18 @@
       "type": "NeedState"
     },
     {
+      "term": "Wall need",
+      "meaning": "the machine need `wall`: met where this machine walls its sessions or a person allowed bare, missing otherwise (`wallNeedState`), read from the engine and never by a check of its own. It holds every session of every run, one already begun too.",
+      "type": "WallKind",
+      "path": "packages/agent-orchestrator/contracts/bare.contract.ts"
+    },
+    {
+      "term": "Bare",
+      "meaning": "a person's word that every session of the store may run with no wall where the machine cannot make one (`nemia bare allow`, taken back by `nemia bare off`): one file at the store's root (`bareFile`), written by those verbs alone and never by an agent's session, whatever its roles (`bareChange`). A machine that can wall always walls."
+    },
+    {
       "term": "Waiting on needs",
-      "meaning": "a run that has filed nothing while a need of its workflow or place reads missing: it files nothing, takes no slot and is listed `waiting on <need>: <fix>` beside its phase, and the pass after the need reads met files its first step (`needsHolding`, `Assessment.waitingOnNeeds`). A check that does not answer reads unknown and holds nothing; a run that has filed a step is never held."
+      "meaning": "a run that has filed nothing while a need of its workflow or place reads missing: it files nothing, takes no slot and is listed `waiting on <need>: <fix>` beside its phase, and the pass after the need reads met files its first step (`needsHolding`, `Assessment.waitingOnNeeds`). A check that does not answer reads unknown and holds nothing. A run that has filed a step is held by a need of every session alone (`NeedRead.everySession`), which only the machine's wall is: its next step waits, and a session at work is never stopped."
     },
     {
       "term": "Fix",

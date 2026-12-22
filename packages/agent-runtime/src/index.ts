@@ -96,6 +96,11 @@ export type {
 export { memoryBytesOf, memoryQuantityRefusal } from './core/memory.ts';
 export { scopeRefusal } from './harness/cgroup.ts';
 /**
+ * Whether this machine walls its sessions, or the words and the commands that mend it, as an engine's `wall()` answers it: for a caller
+ * with no engine.
+ */
+export { wallNow, type WallFix, type WallRead } from './harness/wall-backend.ts';
+/**
  * This user's processes as `/proc` reads them now, each with the variables asked for, and their end by pid and start: for a caller
  * that finds what a finished session left running by what its environment names.
  */

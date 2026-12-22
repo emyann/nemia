@@ -8,7 +8,7 @@
 export type PortDebt = {
   readonly entry: string;
   readonly word: string | null;
-  readonly part: 'upload' | 'reads' | 'verbs';
+  readonly part: 'reads' | 'verbs';
 };
 
 /** The rows `part` closes in `entry`: each of `words`. */

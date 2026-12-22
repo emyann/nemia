@@ -12,9 +12,19 @@ import { servedNamesOf } from 'agent-orchestrator';
 import { servedAt } from './address/address.ts';
 import { writeRefused } from './guard.ts';
 
-/** `writeRefused` of a POST from `host`, `site` and `type` that presents no token, no cookie and no script's header. */
+/** `writeRefused` of a POST from `host`, `site` and `type` that presents no token, no cookie, no upload link and no script's header. */
 const refused = (host: string | undefined, site: string | undefined, type: string | undefined) =>
-  writeRefused({ method: 'POST', host, site, contentType: type, bearer: false, cookie: false, served: false, scripted: false });
+  writeRefused({
+    method: 'POST',
+    host,
+    site,
+    contentType: type,
+    bearer: false,
+    cookie: false,
+    served: false,
+    scripted: false,
+    link: false,
+  });
 
 describe('writeRefused: the spellings of a name and of a media type that its two patterns take and refuse', () => {
   test('a write the board sends is refused on none of the three: JSON, same-origin, and this machine under any of its names and ports', () => {

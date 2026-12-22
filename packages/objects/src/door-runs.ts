@@ -39,6 +39,7 @@ export {
   RunApproved,
   RunAsked,
   RunCancelled,
+  RUN_INPUT_REF,
   RunInput,
   RunPrune,
   RunPruned,

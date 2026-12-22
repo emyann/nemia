@@ -41,11 +41,12 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The endpoints the person kept before a verb linked them, `proposals approve` and `proposals decline`: judged out of an agent's reach
+ * The endpoints the person kept before a verb linked them, `proposals approve` and `proposals decline`, and an upload link's
+ * (`upload link`), held as the upload it stands for is, which no verb links: judged out of an agent's reach
  * still, refused unless a role grants them at every access mode, so the tools and the shell lines that call them give an agent no
- * approval it did not have. Their verbs' own class is what an agent's fence and the port's hints read.
+ * approval or upload it did not have. Their verbs' own class is what an agent's fence and the port's hints read.
  */
-const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.decline']);
+const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.decline', 'files.link']);
 
 /**
  * The endpoints `apply` writes that a verb of their own links too, `library add` and `skills use`, neither of which types a dry run: a

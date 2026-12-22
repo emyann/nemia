@@ -657,6 +657,7 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
     ['a cgroup parent that is a path', { cgroupParent: '/user.slice/nemia.slice' }],
     ['a wall whose reads are not absolute paths', { wall: { reads: ['relative/path'] } }],
     ['a wall whose denied folders are not absolute paths', { wall: { denied: ['not/absolute'] } }],
+    ['a leave to run bare with no words for a session refused', { wall: { bare: { allowed: () => true, words: undefined as unknown as string } } }],
   ];
   for (const [name, options] of BAD_LIMITS) {
     test(`${name} is refused`, () => {

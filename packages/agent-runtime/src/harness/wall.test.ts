@@ -3,10 +3,13 @@
  * install where a machine cannot wall. Also `wallOf`'s laws that tsverify leaves `unknown` (`contracts/wall.contract.ts`: the solver
  * runs out of work on the prefix test of paths), held here on rows: the refusal, each mode, the order and the single grant of a path.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
 import type { Grant } from '../../contracts/wall.contract.ts';
-import { bwrapArgvOf, seatbeltProfileOf, wallRefusalFrom } from './wall-backend.ts';
+import { bwrapArgvOf, seatbeltProfileOf, wallFound, wallMemory, wallReadOf, type WallFound } from './wall-backend.ts';
 import { wallOf } from './wall.ts';
 
 const GRANTS: readonly Grant[] = [
@@ -59,22 +62,65 @@ describe('seatbeltProfileOf: the grants laid as Seatbelt rules', () => {
   });
 });
 
-describe('wallRefusalFrom: what to install or change where the machine cannot wall', () => {
+/** The commands `wallReadOf` names for what the probe found, or none where the machine walls. */
+const commandsFor = (found: WallFound) => {
+  const read = wallReadOf(found);
+  return read.kind === 'walls' ? undefined : read.fixes.map((f) => f.command).join('\n');
+};
+
+describe('wallReadOf: what to install or change where the machine cannot wall', () => {
   test('a machine that ran the wall needs nothing', () => {
-    assert.equal(wallRefusalFrom({ platform: 'linux', program: { status: 0, said: '' } }), undefined);
-    assert.equal(wallRefusalFrom({ platform: 'darwin', program: { status: 0, said: '' } }), undefined);
+    assert.equal(commandsFor({ platform: 'linux', program: { status: 0, said: '' } }), undefined);
+    assert.equal(commandsFor({ platform: 'darwin', program: { status: 0, said: '' } }), undefined);
   });
   test('a missing bubblewrap names the install commands', () => {
-    assert.match(wallRefusalFrom({ platform: 'linux', program: 'missing' }) ?? '', /apt-get install bubblewrap/);
+    assert.match(commandsFor({ platform: 'linux', program: 'missing' }) ?? '', /apt-get install bubblewrap/);
   });
   test("Ubuntu's AppArmor restriction names the sysctl, and its file that keeps it", () => {
-    const words =
-      wallRefusalFrom({ platform: 'linux', program: { status: 1, said: 'setting up uid map: Permission denied' }, apparmor: '1\n' }) ?? '';
-    assert.match(words, /sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/);
-    assert.match(words, /sysctl\.d/);
+    const denied = { status: 1, said: 'setting up uid map: Permission denied' };
+    const commands = commandsFor({ platform: 'linux', program: denied, apparmor: '1\n' }) ?? '';
+    assert.match(commands, /sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/);
+    assert.match(commands, /sysctl\.d/);
   });
-  test('a platform with neither is refused', () => {
-    assert.notEqual(wallRefusalFrom({ platform: 'win32', program: 'missing' }), undefined);
+  test('a bubblewrap that gives no answer, and a platform with no wall, are missing', () => {
+    assert.match(commandsFor({ platform: 'linux', program: 'silent' }) ?? '', /^bwrap /);
+    assert.equal(commandsFor({ platform: 'win32', program: 'missing' }), '');
+  });
+});
+
+describe("the machine's wall as a process remembers it", () => {
+  test('a program that hangs is given up on, and the event loop runs on while it is waited for', async (t) => {
+    const bin = scratch('ae-wall-hangs-');
+    for (const name of ['bwrap', 'sandbox-exec']) fs.writeFileSync(path.join(bin, name), '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    let ran = false;
+    setImmediate(() => (ran = true));
+    const found = await wallFound(100);
+    assert.equal(found.program, 'silent');
+    assert.equal(ran, true);
+  });
+
+  test('a missing answer is asked again once it is old, behind the read; a wall found is not asked again', async () => {
+    const answers: WallFound['program'][] = ['missing', { status: 0, said: '' }];
+    let asked = 0;
+    let at = 0;
+    const ask = async () => {
+      asked += 1;
+      return { platform: 'linux', program: answers.shift() ?? 'missing' } satisfies WallFound;
+    };
+    const memory = wallMemory(ask, () => ({ at }));
+    assert.equal(memory.last(), undefined);
+    assert.equal((await memory.now()).kind, 'missing');
+    at = 9_000;
+    assert.equal(memory.last()?.kind, 'missing');
+    assert.equal(asked, 1);
+    at = 11_000;
+    assert.equal(memory.last()?.kind, 'missing', 'the old answer, at once');
+    await vi.waitFor(() => assert.equal(memory.last()?.kind, 'walls'));
+    at = 60_000;
+    memory.last();
+    assert.equal(asked, 2);
   });
 });
 

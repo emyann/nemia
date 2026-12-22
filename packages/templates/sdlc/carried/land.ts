@@ -75,7 +75,7 @@ import {
   type Queued,
 } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
-import { Refusal, base, git, run, seconds } from './exec.ts';
+import { Refusal, base, git, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, type Pull, landWrite, localWrite, turnWrite } from './land-write.ts';
@@ -460,7 +460,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
 function pushedTip(r: ReturnType<typeof readGithub>) {
   const pr = r.pr!;
   const mine = r.named.find((it) => it.branch === pr.headRefName)!;
-  const push = run('git', ['push', 'origin', `${mine.tip}:refs/heads/${mine.branch}`]);
+  const push = pushTo(process.cwd(), mine.tip, mine.branch);
   if (push.status !== 0)
     return personal(
       `\`git push origin ${short(mine.tip)}:refs/heads/${mine.branch}\` was declined, so the commits made since #${pr.number}'s head are not pushed: ${push.err}\n` +

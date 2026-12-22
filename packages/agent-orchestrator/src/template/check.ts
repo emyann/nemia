@@ -22,6 +22,7 @@ import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDA
 import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
+import { removedOutputRefusals } from './removed-outputs.ts';
 import { removedRefusals } from './upgrade-add-ons.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
 import {
@@ -988,6 +989,7 @@ export function checkTemplate(
     ...originRefusals(held),
     ...startingOriginRefusals(held.manifest),
     ...removedRefusals(held.manifest, Object.keys(declaredSettings(folder, text))),
+    ...removedOutputRefusals(held.manifest, (file) => (folder.files.includes(file) ? text(file) : undefined)),
     ...groupRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),

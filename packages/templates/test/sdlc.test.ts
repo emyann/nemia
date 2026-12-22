@@ -29,7 +29,6 @@ import {
   writtenAfter,
 } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
-import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
 import { ADD_ONS, copyOf, filesUnder, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
@@ -124,7 +123,7 @@ const LOCAL_OPENS = 'if [ -f "$WF_CARRIED_FILES/pull-request.ts" ] && node "$WF_
 
 /** The words an implement step's note holds on the way `github`: the passage its landing add-on adds, and no other. */
 const answer = (github: boolean) =>
-  github ? /\*\*Open the pull request before you sign off\*\*/ : /This factory has no remote: nothing is pushed/;
+  github ? /\*\*Give the pull request its title and its description in your closeout\*\*/ : /This factory has no remote: nothing is pushed/;
 
 /** The words each review step's note opens its passage with, by workflow, on GitHub and in the checkout. */
 const REVIEW_OPENS = {
@@ -186,11 +185,6 @@ test('applied with every setting set, each is written where the template says, a
   const tree = treeOf('set');
   const build = checkOf(tree, 'build', 'implement');
   assert.ok(build.includes('{ echo round; }'), build);
-  for (const workflow of ['build', 'quick'])
-    assert.ok(
-      checkOf(tree, workflow, 'implement').includes('push --labels "work=fix:fix"'),
-      `${workflow}/implement labels by the rules set`,
-    );
   for (const [workflow, step] of WAYS) {
     const check = checkOf(tree, workflow, step);
     assert.ok(check.includes(LOCAL_OPENS), `${workflow}/${step} asks whether CI is declared:\n${check}`);
@@ -231,10 +225,10 @@ const programIn = (tree: string, name: string) => {
 test('on GitHub the round and the landing wait on the conditions the ci-watch program writes, with no check that waits on CI; in the checkout they wait on none', () => {
   const set = treeOf('set');
   const program = programIn(set, 'ci-watch');
-  assert.deepEqual(program.writes, ['ci', 'base-ci']);
+  assert.deepEqual(program.writes, ['pushed', 'ci', 'base-ci']);
   assert.ok(
     program.run.includes(
-      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install"',
+      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install" --labels "work=fix:fix"',
     ),
     program.run,
   );
@@ -247,11 +241,22 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
         : ['size', 'probe', 'parts', 'own', 'local', 'push', 'ci'],
       `${workflow}/implement holds github-landing's checks after sdlc's, and ends on the ci condition`,
     );
-    assert.deepEqual(implement.at(-1)?.condition, 'ci');
+    assert.deepEqual(
+      implement.filter((c) => c.condition !== undefined).map((c) => [c.name, c.condition]),
+      [
+        ['push', 'pushed'],
+        ['ci', 'ci'],
+      ],
+      `${workflow}: the push and CI are conditions, so no check of the step meets GitHub`,
+    );
     const land = loaded('set', workflow).find((step) => step.name === 'land');
     assert.deepEqual(land?.waitsFor, ['turn', 'ci', 'landed', 'base-ci'], `${workflow}/land waits on the four conditions`);
     for (const c of implement.filter((c) => c.run !== undefined))
-      assert.doesNotMatch(c.run ?? '', /pull-request\.ts" wait|landing\.ts" base-ci/, `${workflow}: ${c.name} waits on no CI`);
+      assert.doesNotMatch(
+        c.run ?? '',
+        /node "[^"]*pull-request\.ts" (?!declares-ci)|landing\.ts" base-ci|\bgit push\b/,
+        `${workflow}: ${c.name} pushes nothing and waits on no CI`,
+      );
   }
   const plain = treeOf('plain');
   for (const workflow of ['build', 'quick'])
@@ -265,11 +270,12 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
 test('applied with no --set, each setting takes its default', () => {
   const github = treeOf('github');
   assert.match(programIn(github, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
-  assert.ok(programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
+  assert.ok(
+    programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install "" --labels ""'),
+    'and refreshes and labels nothing by default',
+  );
   const build = checkOf(github, 'build', 'implement');
   assert.ok(build.includes('{ npm run --if-present check; }'), build);
-  for (const workflow of ['build', 'quick'])
-    assert.ok(checkOf(github, workflow, 'implement').includes('push --labels ""'), `${workflow}/implement labels nothing by default`);
   keepsOneWay(github, true);
   const tree = treeOf('plain');
   for (const [workflow, step] of WAYS) {
@@ -401,14 +407,15 @@ test('the land steps are wait nodes, with no session, no agent and no workspace,
     }
 });
 
-test('every condition the land steps wait on is written by exactly one program of the factory', () => {
+test('every condition the implement and land steps wait on is written by exactly one program of the factory', () => {
   const tree = treeOf('set');
   const writers = (name: string) => ['ci-watch', 'land'].filter((program) => programIn(tree, program).writes.includes(name));
   for (const workflow of ['build', 'quick'])
     for (const name of loaded('set', workflow).find((step) => step.name === 'land')?.waitsFor ?? [])
       assert.equal(writers(name).length, 1, `${workflow}/land waits on ${name}, written by ${writers(name).join(', ') || 'no program'}`);
+  for (const name of ['pushed', 'ci']) assert.deepEqual(writers(name), ['ci-watch'], `implement waits on ${name}`);
   assert.deepEqual(programIn(tree, 'land').writes, ['turn', 'landed']);
-  assert.deepEqual(programIn(tree, 'ci-watch').writes, ['ci', 'base-ci']);
+  assert.deepEqual(programIn(tree, 'ci-watch').writes, ['pushed', 'ci', 'base-ci']);
 });
 
 test("the factory's local check holds no single quote, which the landing program is handed it inside", () => {
@@ -528,7 +535,7 @@ test('each workflow sdlc ships says what it is for in one line of at most 120 ch
   }
 });
 
-/** The code `change.ts` exits with, read from its shipped text: it imports nothing, so it keeps its own copy of `PERSONS_EXIT`. */
+/** The code `change.ts` exits with, read from its shipped text: it imports nothing and exports nothing. */
 const changeExit = () => {
   const found = /^const PERSONS_EXIT = (\d+);$/m.exec(fs.readFileSync(path.join(SDLC, 'workflows', 'quick', 'change.ts'), 'utf8'));
   assert.ok(found, 'change.ts declares its PERSONS_EXIT');
@@ -536,14 +543,13 @@ const changeExit = () => {
 };
 
 test("build's and quick's implement load with a policy that fails the step on 78, the code sdlc's scripts exit with for a person's refusal", () => {
-  assert.equal(PERSONS_EXIT, 78, "carried/exec.ts's code");
-  assert.equal(changeExit(), PERSONS_EXIT, "change.ts's own copy of it");
+  assert.equal(changeExit(), 78);
   for (const name of ['set', 'plain'])
     for (const workflow of ['build', 'quick']) {
       const steps = loaded(name, workflow);
       assert.deepEqual(
         steps.find((step) => step.name === 'implement')?.checkFailurePolicy,
-        { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [PERSONS_EXIT] } }] },
+        { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
         `${name}: ${workflow}/implement waits on the person for a refusal only a person answers`,
       );
       assert.equal(steps.find((step) => step.name === 'land')?.checkFailurePolicy, undefined, `${name}: ${workflow}/land has none`);

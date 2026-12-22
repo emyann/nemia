@@ -1,11 +1,24 @@
 {
   "type": "object",
   "properties": {
-    "pullRequest": {
-      "type": ["string", "null"],
-      "description": "The address of the pull request this round's change is judged on, the one named in your artifacts; null where the factory has no remote."
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The title of the pull request this round's change is judged on, one short plain line, the card's; null where the factory has no remote."
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The description of that pull request, in markdown: what the change does and what proves it, a few paragraphs, amended as the rounds go; null where the factory has no remote."
     }
   },
-  "required": ["pullRequest"],
+  "required": [
+    "title",
+    "description"
+  ],
   "additionalProperties": false
 }

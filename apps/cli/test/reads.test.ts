@@ -119,6 +119,8 @@ const waitingRun = (id: string, more: object) =>
 waitingRun('r-after', { after: ['r-missing'] });
 waitingRun('r-held', {});
 plantMarker(root, 'r-held', 'hold', JSON.stringify({ at: at(70), until: [RUN], why: 'merge conflicts', by: 'operator' }));
+/** An output field longer than the ones the api answers unasked. */
+const LONG = 'a line of the outline. '.repeat(120);
 waitingRun('r-parked', {});
 plantMarker(root, 'r-parked', 'hold', JSON.stringify({ at: at(71), until: [], why: 'folded into an intake', by: 'operator' }));
 write(path.join(root, 'cordon'), JSON.stringify({ at: at(90), by: 'operator', why: 'a release' }));
@@ -166,6 +168,19 @@ const oneStepRun = (id: string, taskId: string, more: object = {}, step: object 
 write(path.join(root, 'standing.json'), JSON.stringify({ v: 1, at: at(0), places: [] }));
 oneStepRun('r-merged', 't-merged', {}, { branch: 'wf/r-merged/build' });
 settled('t-merged', { outcome: 'done', summary: 'Built it.', needs: null, artifacts: [] }, 210);
+const outliner = path.join(root, 'outliner');
+write(path.join(outliner, 'build.md'), '---\nkind: step\nworkspace: folder\nharness: codex\noutput: build.schema.json\n---\nOutline it.\n');
+write(
+  path.join(outliner, 'build.schema.json'),
+  JSON.stringify({
+    type: 'object',
+    properties: { outline: { type: 'string', description: 'The outline.' } },
+    required: ['outline'],
+    additionalProperties: false,
+  }),
+);
+oneStepRun('r-long', 't-long', { workflowDir: outliner, stepsFiles: freezeFolder(root, outliner) });
+settled('t-long', { outcome: 'done', summary: 'Built it.', needs: null, artifacts: [], outline: LONG }, 215);
 oneStepRun('r-unread', 't-unread', {}, { branch: 'wf/r-unread/build' });
 taskJournalWritten(root, 't-unread', '{ this is no journal\n');
 const asker = path.join(root, 'asker');
@@ -565,6 +580,18 @@ test("`nemia step <run> <step> [--try <n>]` prints a try's closeout a field a li
     assert.equal(read.err, '');
     assert.match(api.said().slice(before), route, 'it asked the api');
   }
+});
+
+test('`nemia step --fields <names> --json` answers a long field whole, left out where none is named; REFUSED without --json, which prints all', async () => {
+  const outputOf = async (...more: string[]) => {
+    const read = await nemia(['step', 'r-long', 'build', ...more, '--json']);
+    assert.equal(read.code, 0, read.err);
+    const { tries } = JSON.parse(read.out) as { tries: { closeout: { output: Record<string, unknown>; outputLeftOut?: string[] } }[] };
+    return tries.at(-1)?.closeout;
+  };
+  assert.deepEqual((await outputOf())?.outputLeftOut, ['outline'], 'a long field is left out, and named');
+  assert.equal((await outputOf('--fields', 'outline'))?.output.outline, LONG);
+  assert.equal((await nemia(['step', 'r-long', 'build', '--fields', 'outline'])).code, 2);
 });
 
 /** A try's closeout with nothing but its outcome and summary, which each row of `CLOSEOUT_PRINTED` fills with what it holds. */

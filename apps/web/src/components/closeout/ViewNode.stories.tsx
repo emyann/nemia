@@ -20,6 +20,7 @@ const MADE = {
   questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
   budgets: RUN.step.gate?.budgets ?? null,
   changes: RUN.step.gate?.changes ?? null,
+  asks: RUN.step.stepAsks ?? null,
   output: CLOSEOUT.output,
   headed: false,
 } satisfies Made;
@@ -51,7 +52,7 @@ type Story = StoryObj<{ view: View }>;
 export const Catalog: Story = {
   play: async ({ canvasElement }) => {
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(14);
+    await expect(new Set(parts).size).toBe(15);
     await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },
@@ -119,3 +120,31 @@ export const GroupNarrow: Story = {
   },
   play: async ({ canvasElement }) => grouped(canvasElement),
 };
+
+/** A view of what the step asks alone. */
+const ASKS = {
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: {}, children: ['field:asks'] },
+    'field:asks': { type: 'Asks', props: { field: 'asks' }, children: [] },
+  },
+} as unknown as View;
+
+/**
+ * Reads the asks drawn: each with its state in a word, and nothing wider than its box.
+ * @param canvasElement The story's box.
+ */
+const asked = async (canvasElement: HTMLElement) => {
+  const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-ask]')];
+  await expect(rows.map((row) => row.querySelector('[data-slot="tag"]')?.textContent)).toEqual(['open', 'met', 'open', 'open', 'done']);
+  await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+};
+
+/** What a step asks around its gate: a wait at work, one met, one never met on its own, a thing to do open and one done. */
+export const Asks: Story = {
+  args: { view: ASKS },
+  play: async ({ canvasElement }) => asked(canvasElement),
+};
+
+/** The same in a phone's window: the state goes under the words, and long names wrap. */
+export const AsksNarrow: Story = { ...Asks, beforeEach: GroupNarrow.beforeEach! };

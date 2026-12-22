@@ -44,7 +44,7 @@ export function FieldWidgetView({
   named?: boolean;
 }) {
   const drawn = given && value !== null && value !== undefined;
-  const made = { step, awaiting, questions: () => questions, budgets, changes, output: { [name]: value }, headed: named };
+  const made = { step, awaiting, questions: () => questions, budgets, changes, asks: null, output: { [name]: value }, headed: named };
   const key = fieldKey(name);
   const own = { root: key, elements: { [key]: fieldPartOf(widget, { name, schema: null, shape: null, value }, questions ? [name] : []) } };
   return (

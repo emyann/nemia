@@ -15,6 +15,7 @@
  * the engine with `asked`, which dies of every failure, a runtime refusal among them, as the orchestrator's `Refusal` its reason maps to;
  * every other read it lifts with `tried` or `awaited`: a refusal is the program's failure, anything else a defect it dies of.
  */
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Cause, Context, Effect, Exit, Layer, References, Scope } from 'effect';
@@ -314,6 +315,7 @@ export const engine = (env: Env) => {
       missingCredential,
       ...storeAdmission(root, config),
       ...storeLimits(config),
+      wall: storeWall(root, env),
       ...(telemetry ? { telemetry } : {}),
     }),
   ) satisfies Engine as Engine;
@@ -554,6 +556,22 @@ export const storeLimits = (config: Settings) => {
     if (isRefusal(err)) return {};
     throw err;
   }
+};
+
+/**
+ * What a walled session may read of the store's own, and what it may not: the file a client finds the daemon by and the folder this code
+ * is installed in (a session runs `nemia` and the store's programs), and nothing of the store itself or the client's config
+ * (`$XDG_CONFIG_HOME/nemia`, else `~/.config/nemia`), which hold every token.
+ * @param root The store's root folder (`WF_ROOT`).
+ * @param env The environment read for the client's config folder.
+ */
+export const storeWall = (root: string, env: Env) => {
+  let installed = import.meta.dirname;
+  while (!fs.existsSync(path.join(installed, 'node_modules')) && path.dirname(installed) !== installed) installed = path.dirname(installed);
+  return {
+    reads: [path.join(root, 'daemon.json'), installed],
+    denied: [root, path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'nemia')],
+  };
 };
 
 /** What `engine()` says after each refusal of the file or of an entry: that it was left out, and what that means. */

@@ -2,8 +2,9 @@
 
 A **backend** is where a session's process runs, and what the runtime does at its start with each thing the session asks of that place.
 The runtime alone chooses it: the engine builds one (`runnersOf`, `attachedSessions`), and a task, a step, an agent or a workflow never
-names one. The code is `src/harness/backend.ts` (the seam) and `src/harness/host.ts` (the one backend that ships); the decision is
-proved in `contracts/backend.contract.ts`.
+names one. The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
+proved in `contracts/backend.contract.ts`. The engine builds the wall backend where the machine can wall (`wallRefusal` is undefined) and the host
+backend elsewhere.
 
 ## What a backend is given
 
@@ -42,8 +43,51 @@ word it gives to the harness's own rules (a read-only mount is a deny rule of th
 (`declared.walls` is false) and refuses `network: 'none'`, which it cannot hold: a task filed with it ends `unstartable` naming the fix.
 Nothing else changed for a task filed before this.
 
-The machine need is declared as `walls` alone for now; the orchestrator reads none of it. The part that holds runs on a machine that
-walls its sessions adds the check and the fixes, as `HarnessDeclaration.needs` has them.
+It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met, except where the engine fell back to it because the machine cannot wall: then it reads missing, with the words of `wallRefusal` (the exact commands, the root step included).
+
+`AE_WALL=off` in the engine's environment makes the engine build the host backend even where the machine can wall. It is the test suite's switch (`tools/test-kit/seat.ts`): a test's stand-in harness writes its files in the test's scratch, which a walled session cannot reach. A daemon is not started with it.
+
+## The wall backend
+
+The same scope and memory words as the host, and every other word but `networkNone` held by the operating system: the **whole harness
+process** (Claude Code, Codex or the command, so its MCP servers, hooks and every child) runs inside the wall. It is put in front of the
+harness's command, not the worker's (`Placed.wrap`): the worker writes the run file and the log under the runtime's store, so it stays
+outside, behind the cgroup scope, which stays the memory wall on Linux (macOS still refuses a memory limit). The detached runner wraps the
+command it writes into the run file's plan (`detached.ts`), and the attached holder wraps the SDK's own command (`spawnerOf`, the
+`spawnClaudeCodeProcess` door of `sdk.d.ts`; the SDK's `sandbox` option walls Claude Code's commands, not Claude Code, its servers or the other
+harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
+
+**What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
+harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
+and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, a
+remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps the rest of the home, the runtime's store and the engine's
+`wall.denied` (the orchestrator hands its store root and Nemia's client config). What lies outside the session's folder and its mounts, such as a git worktree's common folder, is a mount the layer above hands it. A folder the session is handed that holds one of those is
+**refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
+
+- **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
+  parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a
+  pid namespace of its own and cannot list or signal a process outside it (`processes: 'own'`). `--new-session` is left out on purpose: a
+  detached session has no terminal to inject into, and without it the walled processes keep the worker's process group, so its SIGTERM to
+  the group still reaches them.
+- **macOS.** `sandbox-exec -p <profile>`: everything allowed, the denied folders unreadable, nothing writable, then each grant read or read
+  and written, the later rule winning. Seatbelt has no pid namespace, so a session still sees the host's processes
+  (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
+- **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
+- **The need.** `declared.need` reads missing where `wallRefusal` is not undefined, with the exact commands: `sudo apt-get install
+  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, `sudo sysctl -w
+  kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
+  bridges a filtering proxy, and this wall filters nothing.
+
+The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`.
+
+## A git worktree's common folder is not granted
+
+A walled session whose folder is a git worktree finds the repository's shared git folder, which lies outside the worktree, under no grant:
+on Linux it is not bound into the wall, and on macOS it lies in the denied home or store. `git status` and `git commit` then fail there
+with "not a git repository". The runtime does not grant it, because naming git's folder is the place's work, not the runtime's
+(`packages/agent-orchestrator/test/git-calls.test.ts`), and the wall's `need` does not say it, since detecting it would read that folder
+too. The layer above must hand it as a writable mount: the git place declares its common folder and the filing mounts it, which is its own
+change, not yet made. Until it lands, a machine that can wall must not run steps that commit in a worktree.
 
 ## The network field, and the Pod
 
@@ -92,4 +136,4 @@ in whole (4399 lines) and its `README.md`; line numbers are those files'.
 
 What would be built, and none of it is: a `Backend` whose `place` makes the template and actor, waits on the probe and answers an address
 (`Placed` widened), a harness that talks to it, and the backend's own refusal words. `wallsOf` would be true there if every word it gives
-is walled and the rest refused, which is the machine need the host's `false` makes visible.
+is walled and the rest refused, which is the machine need the host's `false` makes visible, and the wall backend's `need` says.

@@ -12,6 +12,7 @@ import { Effect, Exit, Logger, Scope } from 'effect';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { filesOf, readRun, type AttachedRun } from '../src/harness/claude/attached-file.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
+import type { Backend } from '../src/harness/backend.ts';
 import { hostBackend, type ScopeAt } from '../src/harness/host.ts';
 import { scratch } from 'test-kit/scratch';
 import { writeWhole } from '../src/core/engine/drain.ts';
@@ -74,13 +75,18 @@ const POLL_MS = 20;
  * and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the holder's shipped polls. `said` keeps every
  * line the holder logged as it holds and as it lets go, at its level, so what it says is read rather than printed.
  */
-export const holder = async (root: string, letGoMs?: number, callsShare?: number, at: ScopeAt & { memoryBeatMs?: number } = {}) => {
+export const holder = async (
+  root: string,
+  letGoMs?: number,
+  callsShare?: number,
+  at: ScopeAt & { memoryBeatMs?: number; backend?: Backend } = {},
+) => {
   const attached = attachedSessions(root, STAND_IN, {
     holdPollMs: POLL_MS,
     gonePollMs: POLL_MS,
     ...(letGoMs === undefined ? {} : { letGoMs }),
     ...(callsShare === undefined ? {} : { callsShare }),
-    backend: hostBackend(at),
+    backend: at.backend ?? hostBackend(at),
     ...(at.memoryBeatMs === undefined ? {} : { memoryBeatMs: at.memoryBeatMs }),
   });
   const scope = Scope.makeUnsafe();

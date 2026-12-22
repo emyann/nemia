@@ -95,6 +95,7 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'e2e-look': ['web'],
   'e2e-stories': ['web'],
   'design-system': ['design-system', 'web'],
+  'wall-macos': ['agent-runtime'],
   'contracts observe': ['agent-runtime'],
   'contracts approval-refusal': ['agent-orchestrator'],
   'contracts orchestrator-1': ['agent-orchestrator'],

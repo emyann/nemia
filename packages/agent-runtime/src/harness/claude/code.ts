@@ -28,6 +28,7 @@
 import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
+import { claudeOwn } from './folder.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
@@ -208,6 +209,7 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
 export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signInMs?: number, harnessBin?: string) =>
   ({
     name: 'claude',
+    own: (r) => claudeOwn(r.config?.harnessFolder),
     command: (_r, io) => {
       const requestFile = io?.requestFile;
       if (requestFile === undefined)

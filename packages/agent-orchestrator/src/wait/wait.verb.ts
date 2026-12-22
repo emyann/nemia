@@ -12,6 +12,7 @@ import { honoursAsks, type Hold, type Run } from '../record/record.ts';
 import { holdRefusal, waitStanding, type HoldRefused } from './wait.ts';
 import { idRefusal } from '../forget/forget.ts';
 import { assess } from '../tick/assess.ts';
+import { askEdges } from '../step-asks/asks-read.verb.ts';
 import { parentRead } from '../views/views.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
 import { EngineService } from '../runtime-client.ts';
@@ -98,6 +99,7 @@ export const hold = Effect.fn('hold')(function* (id: string, until: readonly str
     (u) => read.get(u) ?? { standing: waitStanding({ known: false, status: null, released: false }) },
     others,
     succeeded,
+    yield* askEdges(until),
   );
   if (refused) return yield* Effect.fail(heldRefused(id, refused));
   const put = yield* (yield* RunDoor).holds.put(RunId.read(id), until, { ...said, by: said.by ?? osUser() });

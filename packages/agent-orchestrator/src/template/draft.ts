@@ -33,8 +33,15 @@ export type WorkflowSource = {
   files: readonly string[];
 };
 
-/** An agent found where the loader finds it: its file, as read, and the text of its output schema and of its view where it names each. */
-type AgentSource = { name: string; file: string; agent: Agent; output: string | undefined; view: string | undefined };
+/** An agent found where the loader finds it: its file, as read, and the text of its output schema and of its views where it names each. */
+type AgentSource = {
+  name: string;
+  file: string;
+  agent: Agent;
+  output: string | undefined;
+  view: string | undefined;
+  gateView: string | undefined;
+};
 
 /**
  * Where a skill named is: its folder, the folder of one named with its folder (`named`, which a template never carries), one of Nemia's
@@ -128,6 +135,7 @@ function agentFiles(found: AgentSource) {
     ...(agent.keys.harness !== undefined ? { harness: agent.keys.harness } : {}),
     ...(found.output !== undefined ? { output: { path: `agents/${agent.name}/output.schema.json` } } : {}),
     ...(found.view !== undefined ? { view: { path: `agents/${agent.name}/view.json` } } : {}),
+    ...(found.gateView !== undefined ? { gateView: { path: `agents/${agent.name}/gate-view.json` } } : {}),
     ...(block ? { [harness]: block } : {}),
   };
   const folder = `agents/${agent.name}`;
@@ -136,6 +144,7 @@ function agentFiles(found: AgentSource) {
     ...(agent.body ? [{ path: `${folder}/instructions.md`, text: `${agent.body}\n` }] : []),
     ...(found.output !== undefined ? [{ path: `${folder}/output.schema.json`, text: found.output }] : []),
     ...(found.view !== undefined ? [{ path: `${folder}/view.json`, text: found.view }] : []),
+    ...(found.gateView !== undefined ? [{ path: `${folder}/gate-view.json`, text: found.gateView }] : []),
   ];
 }
 
@@ -149,7 +158,7 @@ function agentRefusals(found: AgentSource) {
 
 /** Why `key`, written in `file`, is refused: the template has no place for it. */
 const unplacedWords = (file: string, key: string) =>
-  `${file}: \`${key}:\` has no place in a template, which holds a step's wiring, reads, own closeout schema, view and tally, and its harness's block. Remove the line, and export again. Nothing was written.`;
+  `${file}: \`${key}:\` has no place in a template, which holds a step's wiring, reads, own closeout schema, views and tally, and its harness's block. Remove the line, and export again. Nothing was written.`;
 
 /** A document of `kind` named `name`, with what a person reads of it and its `spec`. */
 const documentOf = (kind: string, name: string, description: string | null | undefined, spec: unknown) => ({

@@ -9,7 +9,17 @@ import { withValuesAt } from '../frontmatter/frontmatter.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { expressionsIn } from '../setting/setting.ts';
 import { FRONTMATTER } from '../step/step.ts';
-import { addOnsOwnFiles, addOnSpec, blocksListed, stepFileOf, stepSchemaOf, stepViewOf, type AddOnSpec, type Insert } from './add-on.ts';
+import {
+  addOnsOwnFiles,
+  addOnSpec,
+  blocksListed,
+  stepFileOf,
+  stepGateViewOf,
+  stepSchemaOf,
+  stepViewOf,
+  type AddOnSpec,
+  type Insert,
+} from './add-on.ts';
 import { extended, schemaIn } from './extend.ts';
 import { insertedInto, insertRefusal, settled, type Node, type Where } from './insert.ts';
 import { isMap, type ReadFolder, type TemplateSetting } from './layout.ts';
@@ -221,6 +231,7 @@ function insertOne(draft: Draft, addOn: Package, insert: Insert, workflow: strin
   for (const [from, ext] of [
     [stepSchemaOf(insert.node), 'schema.json'],
     [stepViewOf(insert.node), 'view.json'],
+    [stepGateViewOf(insert.node), 'gate-view.json'],
   ]) {
     const beside = addOn.files.find((file) => file.path === from);
     if (beside !== undefined) draft.files.set(`workflows/${key}.${ext}`, { ...beside, path: `workflows/${key}.${ext}` });

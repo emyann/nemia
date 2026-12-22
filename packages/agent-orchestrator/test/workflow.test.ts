@@ -317,6 +317,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       NodeKey,
       | 'workspace'
       | 'view'
+      | 'gateView'
       | 'slot'
       | 'agent'
       | 'skills'

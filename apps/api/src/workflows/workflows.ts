@@ -479,7 +479,7 @@ export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => (
 });
 
 /** The files beside a step its keys name, each null where the step names none. */
-const filesOf = (step: StepSpec) => ({ output: step.output?.file ?? null, view: step.view ?? null });
+const filesOf = (step: StepSpec) => ({ output: step.output?.file ?? null, view: step.view ?? null, gateView: step.gateView ?? null });
 
 /**
  * A step's checks and what they ask, its tries and which of its exits a person answers, and a command node's line, each null where the

@@ -136,7 +136,7 @@ export function documentFile(file: string, template: string, manifest: 'FactoryT
 }
 
 /** The files an agent's folder may hold. */
-const AGENT_FILES = ['agent.yaml', 'instructions.md', 'output.schema.json', 'view.json'];
+const AGENT_FILES = ['agent.yaml', 'instructions.md', 'output.schema.json', 'view.json', 'gate-view.json'];
 
 /** The files a template's root may hold. */
 const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
@@ -144,7 +144,7 @@ const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 /** The layout, said once for every refusal of a file outside it. */
 const LAYOUT =
   "A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root; workflows/<workflow>/WORKFLOW.md (its description and needs), each step's <step>.md (its keys in the frontmatter) " +
-  'and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md, output.schema.json and view.json; ' +
+  'and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md, output.schema.json, view.json and gate-view.json; ' +
   'skills/<skill>/SKILL.md and anything beside it; programs/<program>/program.yaml; roles/<role>/role.yaml, rolebindings/<binding>/rolebinding.yaml and clusterrolebindings/<binding>/clusterrolebinding.yaml, the access its factory is given; carried/ and any file in it, the files its workflows share; home/ and any file in it, the home its sessions start in; and a file a {path:} names';
 
 /**
@@ -311,9 +311,9 @@ const METADATA: Shape = {
 
 /**
  * The keys a template's step file holds, in the frontmatter of its `<step>.md`, as a factory's step file writes them: its wiring, its
- * place in the store, its checks, its routes, its own closeout schema (`output:`) and view (`view:`), the harness it runs on and its
- * block's keys. Not `agent` (a hire fills a step, in `nemia.yaml`), nor `resume`, `writable`, `slot`, `denials` and `remote`, which a
- * template has no place for.
+ * place in the store, its checks, its routes, its own closeout schema (`output:`) and views (`view:`, `gateView:`), the harness it runs
+ * on and its block's keys. Not `agent` (a hire fills a step, in `nemia.yaml`), nor `resume`, `writable`, `slot`, `denials` and
+ * `remote`, which a template has no place for.
  */
 export const TEMPLATE_STEP_KEYS: readonly string[] = [
   'kind',
@@ -345,6 +345,7 @@ export const TEMPLATE_STEP_KEYS: readonly string[] = [
   'reads',
   'output',
   'view',
+  'gateView',
   'tally',
   'harness',
   'skills',
@@ -446,6 +447,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       overridable: 'strings',
       output: { fields: { path: 'string' }, required: ['path'] },
       view: { fields: { path: 'string' }, required: ['path'] },
+      gateView: { fields: { path: 'string' }, required: ['path'] },
       harness: 'string',
       ...BLOCKS,
     },

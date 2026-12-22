@@ -563,47 +563,78 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
   return { file, schema: schema as OutputSchema, ...shapesKept(shaped.shapes) };
 }
 
+/** The keys that name a view beside a step or its agent: how its closeout reads, and what its gate shows of it. */
+type ViewKey = 'view' | 'gateView';
+
 /**
- * Refuses with a `view:` cause.
+ * Refuses with a cause on the key that names the view.
+ * @param field The key.
  * @param message What is wrong and the fix.
  * @param reason The cause's code: the file is not there, or it is not one the run can use.
  */
-function refuseView(message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
-  refuse({ reason, field: 'view', message });
+function refuseView(field: ViewKey, message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
+  refuse({ reason, field, message });
 }
 
 /**
- * The view a `view:` line names, read and refused unless it is a json-render spec (an object with a `root` and its `elements`). What its
- * nodes may hold is checked once the step's fields are known (`viewChecked`).
+ * The view a `view:` or a `gateView:` line names, read and refused unless it is a json-render spec (an object with a `root` and its
+ * `elements`). What its nodes may hold is checked once the step's fields are known (`viewChecked`).
  * @param step A step's name or an agent's file, which a refusal starts with.
- * @param file The `view:` line's value, a path from the folder of the file that writes it; undefined where none is written.
+ * @param key The key of the line.
+ * @param file The line's value, a path from the folder of the file that writes it; undefined where none is written.
  * @param read Reads a file of that folder by its path, undefined where it is not there; undefined where the step was read without
- * its folder, which refuses a `view:`.
+ * its folder, which refuses the line.
  */
-export function viewFileOf(step: string, file: string | undefined, read: ((file: string) => string | undefined) | undefined) {
+function viewFileOf(step: string, key: ViewKey, file: string | undefined, read: ((file: string) => string | undefined) | undefined) {
   if (file === undefined) return undefined;
-  const named = `${step}: \`view: ${file}\``;
+  const named = `${step}: \`${key}: ${file}\``;
   if (path.isAbsolute(file) || path.normalize(file).split(/[\\/]/)[0] === '..') {
-    refuseView(`${named} names a file outside the folder. A view lives beside what writes it: name a file from there, or delete the line.`);
+    refuseView(
+      key,
+      `${named} names a file outside the folder. A view lives beside what writes it: name a file from there, or delete the line.`,
+    );
   }
   if (!read)
     refuseView(
+      key,
       `${named} names a file beside the step, and this step was read without its folder. Read it with its folder, as a start reads one.`,
     );
   const text = read(file);
   if (text === undefined)
-    refuseView(`${named} is not there. Write the json-render spec beside it, correct the path, or delete the line.`, 'FieldValueNotFound');
+    refuseView(
+      key,
+      `${named} is not there. Write the json-render spec beside it, correct the path, or delete the line.`,
+      'FieldValueNotFound',
+    );
   let spec: unknown;
   try {
     spec = JSON.parse(text);
   } catch (e) {
-    refuseView(`${named} is not JSON (${(e as Error).message}). It is a json-render spec: an object with a \`root\` and its \`elements\`.`);
+    refuseView(
+      key,
+      `${named} is not JSON (${(e as Error).message}). It is a json-render spec: an object with a \`root\` and its \`elements\`.`,
+    );
   }
   if (!isObject(spec) || typeof spec.root !== 'string' || !isObject(spec.elements)) {
-    refuseView(`${named} is not a view. Give it a \`root\`, the key of its first node, and \`elements\`, its nodes by key.`);
+    refuseView(key, `${named} is not a view. Give it a \`root\`, the key of its first node, and \`elements\`, its nodes by key.`);
   }
   return { file, spec: { root: spec.root, elements: spec.elements } } satisfies StepView;
 }
+
+/**
+ * The views a step's or an agent's keys name, each read (`viewFileOf`) and undefined where its line is not written.
+ * @param step A step's name or an agent's file, which a refusal starts with.
+ * @param keys The step's or the agent's keys as written.
+ * @param read Reads a file of the folder of the file that writes them, undefined where it is not there.
+ */
+export const viewsNamed = (
+  step: string,
+  keys: { readonly [K in ViewKey]?: string | undefined },
+  read: ((file: string) => string | undefined) | undefined,
+) => ({
+  view: viewFileOf(step, 'view', keys.view, read),
+  gateView: viewFileOf(step, 'gateView', keys.gateView, read),
+});
 
 /** Whether harness `harness` is one the runtime declares, taking none of the flags that carry a plugin and a prompt (`claudeFlags`). */
 const takesNoFlags = (harness: string | undefined) => {

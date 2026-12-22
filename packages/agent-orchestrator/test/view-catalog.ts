@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { catalogRead } from '../src/view/view.ts';
+import { catalogRead } from '../src/view/index.ts';
 
 /** The file the document is written to, by absolute path. */
 export const CATALOG_DOC = path.join(import.meta.dirname, '..', 'docs', 'view-catalog.md');

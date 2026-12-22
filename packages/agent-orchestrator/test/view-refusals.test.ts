@@ -9,7 +9,7 @@ import { holds } from '@emyann/tsverify';
 import { VIEW_PARTS } from 'objects';
 import { viewRefusalsTestedSpec, type DeclaredField, type WrittenNode, type WrittenView } from '../contracts/view-refusals.contract.ts';
 import { viewRefusals } from '../src/view/refusals.ts';
-import { catalogRead } from '../src/view/view.ts';
+import { catalogRead } from '../src/view/index.ts';
 
 const laws = Object.entries(viewRefusalsTestedSpec.ensures).map(
   ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,

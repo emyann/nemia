@@ -3,7 +3,7 @@
  * one owner. Pure: it reads the two declarations `outputOf` already read, and refuses a field both declare.
  */
 import { AGENTS_FOLDER, type OutputOwner, refuse, shapesKept, type StepOutput, type StepView } from '../step/step.ts';
-import { viewChecked } from '../view/view.ts';
+import { viewChecked } from '../view/index.ts';
 
 /** Who declares a field: `agent` with its name and schema file, or `step` with its own. */
 const ownerOf = (by: OutputOwner['by'], name: string, output: StepOutput) => ({ by, name, file: output.file });

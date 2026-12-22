@@ -29,7 +29,7 @@ import {
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import type { StepView } from '../step/step.ts';
 import { closeoutRefusals } from '../question/index.ts';
-import { viewServed } from '../view/view.ts';
+import { viewServed } from '../view/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import type { SpendOf } from '../status/status.ts';

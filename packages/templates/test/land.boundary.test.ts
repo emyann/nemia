@@ -17,6 +17,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gitIn } from './origin.ts';
+import { scratch } from 'test-kit/scratch';
 import { BASE_RULE, DERIVED, type World, asked, commit, listed, pass, parents, resultOf, served, stands, world } from './land.ts';
 
 /** The pull request's title and description, which are the merge commit's message on GitHub. */
@@ -367,7 +368,7 @@ test('an ancestry read git fails writes nothing and is read again on the next pa
   const w = world('held');
   const { old, approved, rules } = AHEAD(w);
   const flags = { parallel: true, derives: DERIVED };
-  const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: true });
+  const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: 'merge-base' });
   assert.equal(failed.code, 0, failed.err);
   assert.deepEqual(failed.written, []);
   assert.ok(failed.err.includes('merge-base'), failed.err);
@@ -375,6 +376,27 @@ test('an ancestry read git fails writes nothing and is read again on the next pa
   const next = only(pass([run(w, 'r-1', '00')], rules(old), flags));
   assert.deepEqual([next.status, next.reason], ['Unknown', 'AwaitingPush']);
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), approved);
+});
+
+test('an absent-head read git fails, or a folder that is not the repository, writes nothing and says which read', () => {
+  const w = world('held');
+  const { old, rules } = AHEAD(w);
+  const flags = { parallel: true, derives: DERIVED };
+  const failed = pass([run(w, 'r-1', '00')], rules(old), { ...flags, ancestryFails: 'cat-file' });
+  assert.equal(failed.code, 0, failed.err);
+  assert.deepEqual(failed.written, []);
+  assert.ok(failed.err.includes('cat-file'), failed.err);
+  const elsewhere = served('r-1', {
+    repo: scratch('wf-land-notrepo-'),
+    workspace: scratch('wf-land-notrepo-'),
+    startedAt: '2026-11-27T10:00:00Z',
+    github: true,
+    land: {},
+  });
+  const apart = pass([elsewhere], rules(old), flags);
+  assert.equal(apart.code, 0, apart.err);
+  assert.deepEqual(apart.written, []);
+  assert.ok(apart.err.length > 0, 'the read that failed is said');
 });
 
 test('REFUSED: a tip that does not descend from the pull request head, or a head this checkout lacks, is NotOwn and nothing is pushed', () => {

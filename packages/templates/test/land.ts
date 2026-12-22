@@ -115,8 +115,8 @@ export type Flags = {
   localCheck?: string;
   parallel?: boolean;
   unreadable?: boolean;
-  /** Where git is to fail (exit 128) on `merge-base --is-ancestor` and do everything else as it does. */
-  ancestryFails?: boolean;
+  /** The git command that is to fail (exit 128), the ancestry read's, with every other as git does. */
+  ancestryFails?: 'cat-file' | 'merge-base';
   /** How many tries of the land step a merge of the base already moved behind: the run was sent back that many times. */
   merges?: number;
   /** The words `nemia refresh` refuses with, where the stub is to refuse. */
@@ -179,7 +179,7 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
     const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
     fs.writeFileSync(
       gitPath,
-      `#!/bin/sh\ncase "$*" in *merge-base*--is-ancestor*) echo 'fatal: stub ancestry failure' >&2; exit 128;; esac\nexec ${real} "$@"\n`,
+      `#!/bin/sh\ncase "$*" in *${flags.ancestryFails === 'cat-file' ? 'cat-file' : 'merge-base*--is-ancestor'}*) echo 'fatal: stub ancestry failure' >&2; exit 128;; esac\nexec ${real} "$@"\n`,
       { mode: 0o755 },
     );
   }

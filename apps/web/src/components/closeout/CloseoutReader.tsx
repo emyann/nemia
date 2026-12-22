@@ -12,6 +12,8 @@ import { whenWords } from '@/lib/runWords';
 import type { StepView } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { Body, Label, Select, SelectItem, SideSheet, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { focusRing } from '@/components/ui/ds/utils';
+import { cn } from '@/lib/utils';
 import { CutTag } from '@/components/look';
 import type { View } from '@/lib/viewParts';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
@@ -137,8 +139,9 @@ function TabbedBody({ step, gave }: { step: StepView; gave: Gave }) {
 
 /**
  * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
- * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width and a wide part scrolls inside its
- * own box.
+ * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width: a wide part takes it and scrolls
+ * inside its own box, and any other keeps a reading column (`ViewNode`). It takes the
+ * focus, so the keyboard scrolls the sheet, which has no tabs here.
  */
 function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; replies: ReadonlyArray<Record<string, unknown>> }) {
   const closeout = step.closeout;
@@ -157,7 +160,15 @@ function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; rep
     titled: true,
   };
   return (
-    <div data-closeout-reader={step.name} data-closeout-view="authored" className="flex w-full min-w-0 max-w-6xl flex-col gap-6">
+    <div
+      role="group"
+      aria-label="Closeout"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the sheet that scrolls it is reached by the keyboard
+      tabIndex={0}
+      data-closeout-reader={step.name}
+      data-closeout-view="authored"
+      className={cn('flex w-full min-w-0 max-w-6xl flex-col gap-6', focusRing())}
+    >
       <ViewNode view={view} at={view.root} made={made} />
       {replies.length > 0 && (
         <div className="space-y-2">

@@ -162,50 +162,101 @@ export const Changes: Story = {
   },
 };
 
+/** One finding of a review, a row of the table: where it is, the rule, and what is wrong. */
+const finding = (file: string, rule: string, what: string) => ({ file, rule, what });
+
+const FINDINGS = [
+  finding('ship/implement.md', 'A step never pushes', 'The step says to push, and its fence refuses it.'),
+  finding('agents/reviewer.md', 'A cited file exists', 'It names a skill file that is gone.'),
+];
+
+const CORRECTIONS = [
+  { name: 'ship', action: 'update', title: 'The implement step says the run pushes', labels: ['area=team'] },
+  { name: 'reviewer', action: 'update', title: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
+];
+
+const REPORT =
+  'Two texts a step reads cannot both be followed: its workflow asks for a push that its fence refuses, and its agent names a skill that was removed. Each has one correction below.';
+
+const NOTES = 'Added by Nemia at the end: the view placed no field of this name.';
+
 /**
- * A review's closeout as its author arranged it: the report, then findings under a title, and a field the view does not place added at
- * the end.
+ * A review's closeout as its author arranged it: the report, then a table of findings, the corrections and the open questions, each under
+ * a title, with a tag of the author's own; a field shaped as budgets that no gate reads, so its own JSON is drawn; and a field the view
+ * does not place, added at the end.
  */
 const AUTHORED = {
   output: {
-    report: 'Two texts a step reads cannot both be followed.',
-    findings: ['The rules say push; the fence refuses it.', 'A skill names a file that is gone.'],
-    notes: 'Added by Nemia at the end: the view placed no field of this name.',
+    report: REPORT,
+    findings: FINDINGS,
+    changes: CORRECTIONS,
+    open: INTENT.output.open,
+    spend: [{ step: 'fix', usd: 3 }],
+    notes: NOTES,
   },
-  schema: { report: { type: 'string' }, findings: { type: 'array', items: { type: 'string' } }, notes: { type: 'string' } },
-  shapes: {},
+  schema: {
+    report: { type: 'string' },
+    findings: { type: 'array', items: { type: 'object' } },
+    changes: { type: 'array', items: { type: 'object' } },
+    open: { type: 'array' },
+    spend: { type: 'array' },
+    notes: { type: 'string' },
+  },
+  shapes: { changes: 'changes', open: 'questions', spend: 'budgets' },
+  questions: [...INTENT.questions],
   view: {
     source: 'authored',
     root: 'root',
     elements: {
-      root: { type: 'Stack', props: {}, children: ['field:report', 'group', 'field:notes'] },
-      'field:report': { type: 'Prose', props: { text: 'Two texts a step reads cannot both be followed.' }, children: [] },
-      group: { type: 'Group', props: { title: 'What disagrees' }, children: ['field:findings'] },
-      'field:findings': {
-        type: 'List',
-        props: { items: ['The rules say push; the fence refuses it.', 'A skill names a file that is gone.'] },
-        children: [],
-      },
-      'field:notes': { type: 'Prose', props: { text: 'Added by Nemia at the end: the view placed no field of this name.' }, children: [] },
+      root: { type: 'Stack', props: {}, children: ['field:report', 'found', 'corrections', 'asked', 'field:spend', 'field:notes'] },
+      'field:report': { type: 'Prose', props: { text: REPORT }, children: [] },
+      found: { type: 'Group', props: { title: 'What disagrees' }, children: ['word', 'field:findings'] },
+      word: { type: 'Tag', props: { word: 'two rules' }, children: [] },
+      'field:findings': { type: 'Table', props: { rows: FINDINGS }, children: [] },
+      corrections: { type: 'Group', props: { title: 'Corrections' }, children: ['field:changes'] },
+      'field:changes': { type: 'Changes', props: { items: CORRECTIONS }, children: [] },
+      asked: { type: 'Group', props: { title: 'Open questions' }, children: ['field:open'] },
+      'field:open': { type: 'Questions', props: { field: 'open' }, children: [] },
+      'field:spend': { type: 'Budgets', props: {}, children: [] },
+      'field:notes': { type: 'Prose', props: { text: NOTES }, children: [] },
     },
   },
 };
 
-/** An authored view drawn whole, wide: every field present under its title, the group's title over its field, the unplaced field last. */
+/** The sheet with the authored view drawn whole: every field once, in the view's order, and each shaped field from its own value. */
+async function authored() {
+  const sheet = await opened();
+  await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
+  const fields = [...sheet.querySelectorAll('[data-view-field]')].map((field) => field.getAttribute('data-view-field'));
+  await expect(fields, 'the field the view did not place closes it').toEqual(['report', 'findings', 'changes', 'open', 'spend', 'notes']);
+  await expect(sheet.querySelectorAll('[data-view-field="changes"] [data-card]').length).toBe(2);
+  await expect(sheet.querySelector('[data-questions="open"]')).not.toBeNull();
+  await expect(sheet.querySelector('[data-view-field="spend"]')?.textContent, 'its own value, not another field’s').toContain('usd');
+  await expect(sheet.scrollWidth, 'the sheet never scrolls sideways').toBeLessThanOrEqual(sheet.clientWidth);
+  return sheet;
+}
+
+/** The width an element of the sheet is drawn at. */
+const widthOf = (sheet: HTMLElement, selector: string) => sheet.querySelector(selector)?.getBoundingClientRect().width ?? 0;
+
+/**
+ * An authored view drawn whole, wide: every field under its title, each group's title over its fields, a text in a reading column, a
+ * table as wide as the sheet, and a tag as wide as its word.
+ */
 export const Authored: Story = {
   args: { run: closeoutRun(AUTHORED) },
   play: async () => {
-    const sheet = await opened();
-    await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
-    await expect(sheet.querySelectorAll('[data-view-field]').length).toBe(3);
-    await expect(sheet.querySelector('[data-view-group]')).toHaveAttribute('data-view-group', 'What disagrees');
-    const fields = [...sheet.querySelectorAll('[data-view-field]')].map((field) => field.getAttribute('data-view-field'));
-    await expect(fields.at(-1), 'the field the view did not place closes it').toBe('notes');
+    const sheet = await authored();
+    const groups = [...sheet.querySelectorAll('[data-view-group]')].map((group) => group.getAttribute('data-view-group'));
+    await expect(groups).toEqual(['What disagrees', 'Corrections', 'Open questions']);
     await expect(sheet.querySelector('[role="tablist"]'), 'no outline: the view is drawn whole').toBeNull();
+    await expect(widthOf(sheet, '[data-view-field="report"] > div')).toBeLessThanOrEqual(512);
+    await expect(widthOf(sheet, '[data-table]')).toBeGreaterThan(512);
+    await expect(widthOf(sheet, '[data-words]')).toBeLessThan(160);
   },
 };
 
-/** The same in a phone's window: one column, nothing clipped, and no sideways scroll. */
+/** The same in a phone's window: one column, nothing clipped, and the table alone scrolls, inside its own box. */
 export const AuthoredNarrow: Story = {
   args: { run: closeoutRun(AUTHORED) },
   beforeEach: async () => {
@@ -216,9 +267,8 @@ export const AuthoredNarrow: Story = {
     };
   },
   play: async () => {
-    const sheet = await opened();
-    await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
-    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
-    await expect(sheet.querySelectorAll('[data-view-field]').length).toBe(3);
+    const sheet = await authored();
+    const box = sheet.querySelector('[data-table]')?.closest('.overflow-x-auto');
+    await expect(box?.scrollWidth, 'the table scrolls in its box').toBeGreaterThan(box?.clientWidth ?? 0);
   },
 };

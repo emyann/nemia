@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { Label } from '@/components/ui/ds';
 import type { View } from '@/lib/viewParts';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
@@ -75,27 +76,47 @@ export const Served: Story = {
   },
 };
 
-/** A group: its children under a title, in a column that holds at a phone's width. */
+/** A group's own two children: a text, and a tag. */
+const GROUP = {
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: {}, children: ['group'] },
+    group: { type: 'Group', props: { title: 'Findings' }, children: ['field:one', 'field:two'] },
+    'field:one': {
+      type: 'Prose',
+      props: { text: 'The first thing, said in a sentence long enough to wrap in a narrow column.' },
+      children: [],
+    },
+    'field:two': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
+  },
+} as unknown as View;
+
+/** That the group is headed by its title, and its tag is as wide as its words and no wider than the column. */
+async function grouped(canvasElement: HTMLElement) {
+  const group = canvasElement.querySelector('[data-view-group]');
+  await expect(group).toHaveAttribute('data-view-group', 'Findings');
+  await expect(group?.querySelector('h3')?.textContent).toBe('Findings');
+  const tag = canvasElement.querySelector('[data-words]');
+  await expect(tag?.textContent).toBe('two rules disagree');
+  await expect(tag?.getBoundingClientRect().width).toBeLessThan(240);
+  await expect(group?.scrollWidth).toBeLessThanOrEqual(group?.clientWidth ?? 0);
+}
+
+/** A group: its children under a title, a tag at its own width. */
 export const Group: Story = {
-  args: {
-    view: {
-      root: 'root',
-      elements: {
-        root: { type: 'Stack', props: {}, children: ['group'] },
-        group: { type: 'Group', props: { title: 'Findings' }, children: ['field:one', 'field:two'] },
-        'field:one': {
-          type: 'Prose',
-          props: { text: 'The first thing, said in a sentence long enough to wrap in a narrow column.' },
-          children: [],
-        },
-        'field:two': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
-      },
-    } as unknown as View,
+  args: { view: GROUP },
+  play: async ({ canvasElement }) => grouped(canvasElement),
+};
+
+/** The same in a phone's window: the text wraps, and nothing is clipped. */
+export const GroupNarrow: Story = {
+  args: { view: GROUP },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(360, 800);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
   },
-  play: async ({ canvasElement }) => {
-    const group = canvasElement.querySelector('[data-view-group]');
-    await expect(group).toHaveAttribute('data-view-group', 'Findings');
-    await expect(group?.querySelector('h3')?.textContent).toBe('Findings');
-    await expect(canvasElement.querySelector('[data-words]')?.textContent).toBe('two rules disagree');
-  },
+  play: async ({ canvasElement }) => grouped(canvasElement),
 };

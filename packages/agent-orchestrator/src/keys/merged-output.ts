@@ -2,7 +2,8 @@
  * The one output of a step that hires an agent: the fields the agent's `output:` declares, then those the step's own adds, each with
  * one owner. Pure: it reads the two declarations `outputOf` already read, and refuses a field both declare.
  */
-import { AGENTS_FOLDER, type OutputOwner, refuse, shapesKept, type StepOutput } from '../step/step.ts';
+import { AGENTS_FOLDER, type OutputOwner, refuse, shapesKept, type StepOutput, type StepView } from '../step/step.ts';
+import { viewChecked } from '../view/index.ts';
 
 /** Who declares a field: `agent` with its name and schema file, or `step` with its own. */
 const ownerOf = (by: OutputOwner['by'], name: string, output: StepOutput) => ({ by, name, file: output.file });
@@ -22,8 +23,15 @@ const declarer = (o: OutputOwner) =>
  * @param agent The name of the step's agent, as a refusal names its declarer.
  * @param fromAgent The agent's `output:` declaration, undefined where it declares none.
  * @param own The step's own `output:` declaration, undefined where it declares none.
+ * @param views The agent's `view:` and the step's own, each undefined where it writes none: the step's replaces the agent's whole.
  */
-export function mergedOutput(step: string, agent: string, fromAgent: StepOutput | undefined, own: StepOutput | undefined) {
+export function mergedOutput(
+  step: string,
+  agent: string,
+  fromAgent: StepOutput | undefined,
+  own: StepOutput | undefined,
+  views: { agent?: StepView; step?: StepView } = {},
+) {
   const declaring = own ?? fromAgent;
   if (!declaring) return undefined;
   const sides = [
@@ -51,5 +59,25 @@ export function mergedOutput(step: string, agent: string, fromAgent: StepOutput 
     required: [...(fromAgent?.schema.required ?? []), ...(own?.schema.required ?? [])],
     additionalProperties: false as const,
   };
-  return { file: declaring.file, schema, owners, ...shapesKept({ ...fromAgent?.shapes, ...own?.shapes }) };
+  const merged = { file: declaring.file, schema, owners, ...shapesKept({ ...fromAgent?.shapes, ...own?.shapes }) };
+  return withView(step, merged, views.step ?? views.agent);
+}
+
+/**
+ * `output` with the view its step's author wrote, checked against the fields the output declares (`viewChecked`); `output` as it is
+ * where there is none. Refuses a view on a step that declares no output: it places fields, and there are none.
+ * @param step The step's name, which a refusal starts with.
+ * @param output The step's output, undefined where it declares none.
+ * @param view The view the step's author wrote, undefined where none.
+ */
+export function withView(step: string, output: StepOutput | undefined, view: StepView | undefined) {
+  if (view === undefined) return output;
+  if (output === undefined)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'view',
+      message: `${step}: \`view: ${view.file}\` places the fields of an \`output:\`, and this step declares none. Give it an \`output:\` schema, or delete the line.`,
+    });
+  viewChecked(step, view, output);
+  return { ...output, view };
 }

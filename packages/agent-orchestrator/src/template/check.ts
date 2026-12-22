@@ -7,6 +7,7 @@
  * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
+import { besideRefusals } from './beside-step.ts';
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
 import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, type FenceBlock } from '../former/former.ts';
@@ -430,25 +431,6 @@ const listOf = (written: string | undefined) =>
     .map((word) => word.trim())
     .filter(Boolean);
 
-/**
- * What a step's own closeout schema (`output:`) names that is no file of its workflow's folder: a path leaving it, a step's or the
- * workflow's own `.md` or `.yaml`, as the loader holds it (`outputOf`), or a file the template lacks.
- */
-function outputRefusals(folder: ReadFolder, step: ReadStep, workflow: string) {
-  const named = step.keys.output;
-  if (named === undefined) return [];
-  const dir = `workflows/${workflow}/`;
-  const inside = !named.startsWith('/') && !named.split('/').includes('..') && named !== '' && !/\.(md|yaml)$/.test(named);
-  if (inside && folder.files.includes(`${dir}${named}`)) return [];
-  return [
-    {
-      file: step.file,
-      at: ['output'],
-      message: `output is ${named}, no schema of ${dir}: carry the step's schema beside it, as ${dir}${step.name}.schema.json, and name that, relative to the folder.`,
-    },
-  ] satisfies Refusal[];
-}
-
 /** The profile of the block a step file writes for the harness it runs on: its model, effort, context, fence and what it passes through. */
 function profileOf(step: ReadStep) {
   const profile: Record<string, unknown> = {};
@@ -493,7 +475,7 @@ function stepRefusals(folder: ReadFolder, held: Held) {
         ...wordRefusals(step.file, [], checked),
         ...valueRefusals(step),
         ...blockRefusals(step, harness),
-        ...outputRefusals(folder, step, workflow),
+        ...besideRefusals(folder, step, workflow),
         ...skillRefusals(step.file, ['skills'], listOf(step.keys.skills), held),
         ...harnessRefusals(
           step.file,

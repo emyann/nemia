@@ -72,6 +72,9 @@ const inserting = (name: string, node: string, where: string, step = `---\nkind:
     [`agents/${name}/instructions.md`]: 'You work.\n',
   });
 
+/** A closeout view that places no field. */
+const VIEW = '{ "root": "root", "elements": { "root": { "type": "Stack", "props": {}, "children": [] } } }\n';
+
 /** An add-on that only extends dev's review with the YAML lines given, at six spaces. */
 const extending = (name: string, lines: string, files: Readonly<Record<string, string>> = {}) =>
   tree(name, { 'nemia.yaml': manifest(name, `  extend:\n    dev/review:\n${lines}`), ...files });
@@ -140,7 +143,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
       'audit',
       'security',
       'before: review',
-      '---\nkind: step\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\n---\nWork.\n',
+      '---\nkind: step\nconsumes: change\nproduces: risks\nplace: folder\noutput: security.schema.json\nview: security.view.json\n---\nWork.\n',
     );
     const text = textOf(audit as never, 'nemia.yaml');
     const files = audit.files.filter((f) => f.path !== 'nemia.yaml');
@@ -151,6 +154,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
         ...tree('audit', {
           'nemia.yaml': `${text}  extend:\n    dev/review:\n      consumes: [risks]\n`,
           'steps/security.schema.json': schema('risks'),
+          'steps/security.view.json': VIEW,
         }).files,
       ],
     };
@@ -159,6 +163,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
     assert.deepEqual(keysIn('review', textOf(made, 'workflows/dev/review.md')).get('consumes'), ['spec', 'change', 'risks']);
     assert.deepEqual(afterOf(made, 'review'), [], 'what it consumes says it waits on security');
     assert.equal(textOf(made, 'workflows/dev/security.schema.json'), schema('risks'));
+    assert.equal(textOf(made, 'workflows/dev/security.view.json'), VIEW);
   });
   test("an extension adds a closeout field, words, a check, a deny and a setting, beside the step's own", () => {
     const made = assemble(

@@ -157,10 +157,17 @@ const frozenStepFields = {
           Schema.Record(Schema.String, Schema.Struct({ by: Schema.Literals(['agent', 'step']), name: Schema.String, file: Schema.String })),
         ),
         shapes: Schema.optionalKey(Schema.Record(Schema.String, Schema.Literals([...FIELD_SHAPES, ...RETIRED_SHAPES]))),
+        view: Schema.optionalKey(
+          Schema.Struct({
+            file: Schema.String,
+            spec: Schema.Struct({ root: Schema.String, elements: Schema.Record(Schema.String, Schema.Unknown) }),
+          }),
+        ),
       }),
       Rest,
     ),
   ),
+  view: Schema.optionalKey(Schema.String),
   tally: Schema.optionalKey(Strings),
   loop: Schema.optionalKey(Schema.String),
   rounds: Schema.optionalKey(Schema.Finite),

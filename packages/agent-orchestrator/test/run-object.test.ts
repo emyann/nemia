@@ -317,6 +317,7 @@ test("a run's spec says each step's declared fields in order, with their shapes,
   assert.deepEqual(
     closeout.closeout?.view,
     {
+      source: 'default',
       root: 'root',
       elements: {
         root: { type: 'Stack', props: {}, children: ['field:pr', 'field:notes'] },

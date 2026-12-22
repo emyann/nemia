@@ -112,10 +112,10 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
 }));
 
 /**
- * A draft as the door parses it, its `output:` line left out: the result schema it names is a file beside the agent, which the layer
+ * A draft as the door parses it, its `output:` and `view:` lines left out: what each names is a file beside the agent, which the layer
  * reads — the one sent, or the one its folder holds — and judges as it writes; the model's `Agent` holds no output.
  */
-const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null } });
+const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null, view: null } });
 
 /**
  * The door over `layer`: each method as `doorOf` makes it, each name and each write checked before the layer acts.

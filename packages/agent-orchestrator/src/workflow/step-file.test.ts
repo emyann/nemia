@@ -896,6 +896,7 @@ const EVERY: Record<
   Exclude<
     NodeKey,
     | 'workspace'
+    | 'view'
     | 'slot'
     | 'agent'
     | 'skills'

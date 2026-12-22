@@ -21,6 +21,7 @@ import {
   currentCheckTask,
   stepChecksDue,
 } from '../check/index.ts';
+import { checkMountsOf } from '../check/check-mounts/check-mounts.ts';
 import { isRemoteHarness, type StepSpec } from '../workflow.ts';
 import { checkLine, resourcesOf, SHORTHAND_CHECK, stepChecks, type CheckSpec } from '../step/step.ts';
 import { holdsOpen } from '../gate/gate.ts';
@@ -60,7 +61,7 @@ import {
   type Cut,
   type Reinstalled,
 } from '../workspace/worktree.store.ts';
-import { besideOf } from '../workspace/beside.store.ts';
+import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
 import { noteFiledCheck, withinEffect } from '../meter/tally.store.ts';
@@ -81,6 +82,7 @@ import { answerTables, fileScripts } from '../script/script.verb.ts';
 import { fileCommand, fileCommands } from '../command-node/command-node.verb.ts';
 import { isWaitNode, waitCheck, waitFiled, waitRecord } from '../wait-node/index.ts';
 import { isCommandNode } from '../command-node/index.ts';
+import { isScript } from '../script/script.store.ts';
 import {
   filedAt,
   sessionCwd,
@@ -158,17 +160,6 @@ const homeUntrusted = (f: Filing, step: StepSpec) => {
   if (why !== undefined) f.notes.push(`${step.name}: not filed — ${why}; the next pass asks again`);
   return why !== undefined;
 };
-
-/**
- * What `step`'s workspace needs besides itself (`besideOf`), asked of the run's place before a session of it is filed: undefined where the
- * place did not say, noted, and the step is left unfiled on this pass.
- */
-const besideHeard = Effect.fnUntraced(function* (f: Filing, step: StepSpec, workspace: string) {
-  const heard = yield* besideOf(f.run, step, workspace, yield* PlaceService);
-  if ('beside' in heard) return heard.beside;
-  f.notes.push(heard.unheard);
-  return undefined;
-});
 
 /**
  * A run's worktree brought to its lockfile before step `name` files a try, a round or a check in it (`keepWorktreeInstalled`), within
@@ -259,7 +250,8 @@ export const tryFiled = (
 /**
  * File a recheck due: the step's check run again, as the same task's next try. A wait node's try has no task, so its checks are laid
  * anew for the try it is now on, as the loader lays them (`waitCheck`). A person's recheck of one check (`--check`) files that check
- * itself.
+ * itself, so its place is asked first: where it does not say what the workspace needs, nothing is written and the ask stands for the next
+ * pass, since a check on the record is filed by no later pass while another of the step's stands refused (`checksDue`).
  * @param f The pass's filing.
  * @param r The try to file.
  * @param out The steps tried and rechecked on this pass.
@@ -269,13 +261,15 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   const { run } = f;
   const step = stepNamed(f, r.step);
   const record = recordNamed(run, r.step);
+  const only = r.check === undefined ? undefined : stepChecks(step).find((c) => c.name === r.check);
+  const beside = yield* besideChecks(f, r.step, only ? [only] : []);
+  if (!beside) return;
   out.tried.push(r.step);
   f.notes.push(said);
   const next = keptChecks(f, step, nextTry(record, r), record.check, r.check);
   run.steps[r.step] = isWaitNode(step) && !next.check ? { ...next, check: waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
   out.rechecked.push(r.step);
-  const only = r.check === undefined ? undefined : stepChecks(step).find((c) => c.name === r.check);
-  if (only) yield* fileOneCheck(f, r.step, only);
+  if (only) yield* fileOneCheck(f, r.step, only, beside);
 });
 
 /**
@@ -360,7 +354,7 @@ const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: strin
 const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlacedStep) {
   const home = yield* StoreRoot;
   const { e, run, reads } = f;
-  if (isCommandNode(step)) return yield* fileCommand(f, step, taskId).pipe(Effect.as(undefined));
+  if (isCommandNode(step)) return yield* fileCommand(f, step, taskId, landing.beside).pipe(Effect.as(undefined));
   const record = recordNamed(run, r.step);
   const files = artifactsDir(home, run, r.step);
   fs.mkdirSync(files, { recursive: true });
@@ -628,8 +622,7 @@ export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: r
   for (const name of names) {
     if (!waitFiled(stepNamed(f, name), f.run.steps[name])) continue;
     if (!(yield* f.mayFile)) break;
-    yield* fileCheck(f, name).pipe(forStep(f.run, stepNamed(f, name)));
-    checked.push(name);
+    if (yield* fileCheck(f, name).pipe(forStep(f.run, stepNamed(f, name)))) checked.push(name);
   }
   return checked;
 });
@@ -639,8 +632,10 @@ export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: r
  * and put it on the record: the step's worktree is brought to its lockfile first (`depsBefore`), and where that install failed the check
  * runs no command and ends
  * with no verdict (`checkArgv`'s `unprovisioned`).
- * A check filed is noted to the pass's meter by what it belongs to (`noteFiledCheck`), never its run, and records the commit the step's
- * branch was at as the pass read it (`CheckTask.tip`), which a recheck of a blocked step compares against (`blockedRecheck`).
+ * Answers whether it did: where the place did not say what the workspace needs besides itself, no check is filed or put on the record,
+ * since a step's one check on it is never filed again, and the next pass asks again. A check filed is noted to the pass's meter by what it
+ * belongs to (`noteFiledCheck`), never its run, and records the commit the step's branch was at as the pass
+ * read it (`CheckTask.tip`), which a recheck of a blocked step compares against (`blockedRecheck`).
  */
 const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const { run } = f;
@@ -651,7 +646,10 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const due = record.check
     ? stepChecksDue(run, step, f.reads.phaseOf).file
     : checksDue(plan.map((c) => ({ ...c, standing: 'waiting' as const }))).file;
-  for (const check of plan.filter((c) => due.includes(c.name))) yield* fileOneCheck(f, name, check);
+  const filing = plan.filter((c) => due.includes(c.name));
+  const beside = yield* besideChecks(f, name, filing);
+  if (!beside) return false;
+  for (const check of filing) yield* fileOneCheck(f, name, check, beside);
   const tasks = Object.fromEntries(plan.map((c) => [c.name, currentCheckTask(run, name, c.name)]));
   const shorthand = plan.length === 1 && first.name === SHORTHAND_CHECK;
   const tip = record.check?.tip ?? (record.branch ? f.heads?.()?.[record.branch] : undefined);
@@ -659,6 +657,17 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
     ...record,
     check: { taskId: tasks[first.name] ?? checkTaskId(run, name), ...(tip ? { tip } : {}), ...(shorthand ? {} : { tasks }) },
   };
+  return true;
+});
+
+/**
+ * What the workspace of step `name` needs besides itself, asked before `checks` of it are filed (`besideHeard`): nothing asked where each
+ * waits on a condition and runs no command there; undefined, and noted, where the place did not say.
+ */
+const besideChecks = Effect.fnUntraced(function* (f: Filing, name: string, checks: readonly CheckSpec[]) {
+  const none: readonly Beside[] = [];
+  if (checks.every((c) => c.condition !== undefined)) return none;
+  return yield* besideHeard(f, { name }, recordNamed(f.run, name).workspace ?? f.run.workspace);
 });
 
 /**
@@ -690,9 +699,10 @@ const keptChecks = (f: Filing, step: StepSpec, record: StepRecord, behind: StepR
 /**
  * File one of a step's checks where the engine does not hold it, as its own task (`currentCheckTask`), its environment naming it
  * (`WF_CHECK`) and carrying a token minted for its task under the step's agent (`stepToken`), so a `nemia` it calls acts as the step's
- * agent while the check runs and is refused once it settles.
+ * agent while the check runs and is refused once it settles; and mounted what its environment names and what its step was given
+ * (`checkMountsOf`), `beside` being what its workspace needs besides itself.
  */
-const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check: CheckSpec) {
+const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check: CheckSpec, beside: readonly Beside[]) {
   const home = yield* StoreRoot;
   const { e, run } = f;
   const step = stepNamed(f, name);
@@ -729,7 +739,13 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       cwd: workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
       ...checkRequestOf(step, byDefault),
-      config: { command: checkArgv(command, firstThing), env, secretEnv: { [SESSION_TOKEN]: SESSION_SECRET }, niceness: CHECK_NICENESS },
+      config: {
+        command: checkArgv(command, firstThing),
+        env,
+        secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+        niceness: CHECK_NICENESS,
+        mounts: checkMountsOf(run, step, env, { beside }),
+      },
     }),
   );
   const { factory, workflow } = keysOf(run);
@@ -822,11 +838,15 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
   const ready = due.ready;
   if (ready.length && starting && run.after?.length && isRepositoryRun(run)) run.baseRef = f.heads?.()?.[run.branch] || run.baseRef;
   const parents = ready.length && starting ? yield* handedOf(e, run) : undefined;
+  const session = (name: string) => {
+    const step = stepNamed(f, name);
+    return !isScript(step) && !isCommandNode(step) && !isWaitNode(step);
+  };
   const scripts: string[] = [...(yield* fileScripts(f, ready)), ...(yield* fileCommands(f, ready)), ...(yield* fileWaits(f, ready))];
   const filed: string[] = [...(yield* sendCards(f, due.send)), ...scripts];
   const placed = yield* PlaceService;
   const servers = yield* serversFiling(run.factory ?? DEFAULT_NAMESPACE, f.home, ready, f.notes);
-  for (const name of ready.filter((n) => !scripts.includes(n))) {
+  for (const name of ready.filter(session)) {
     if (!(yield* f.mayFile)) break;
     const step = stepNamed(f, name);
     if (unsignedStep(servers, step, f.notes) || homeUntrusted(f, step)) continue;

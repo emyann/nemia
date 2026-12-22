@@ -1370,7 +1370,9 @@ children with a `title`. A field is placed by naming `field:<name>` as a child; 
 the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each
 element gives its `type`, `props` and `children` and no other key, and a prop is a plain value or a whole `{ "$state": "/output/<field>" }`. The step's `view:` replaces its agent's whole, and a step may write one exactly where `overridable:` lets it write
 `output:`. It is checked where the workflow is (`viewChecked`, view/view.ts; Nemia's own refusals are `viewRefusals`, proved) over the step's joined
-output, frozen with the step as `output.view`, and served by `resolved` with its `source`: `authored`, or `default` where the step wrote none.
+output, frozen with the step as `output.view`, and served with its `source`: `authored`, or `default` where the step wrote none. A served node names its
+field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
+whoever draws the node reads (`partPropsOf`, objects).
 
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 
@@ -1803,6 +1805,16 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   told none. So a script two workflows run is one file (`node "$WF_CARRIED_FILES/<script>.ts"`), and no workflow is named `carried`.
   The record names the copy as `workflowFiles`; a run started before it has none, and its checks are not told the
   variable. A script edited alone is still no new revision of the workflow, which digests its `.md` and `.json` files.
+- **On a machine that walls its sessions, a check runs behind the same wall** (`checkMountsOf`, `src/check/check-mounts/check-mounts.ts`), and so do
+  a script condition and a command node. It writes its workspace and `WF_ARTIFACTS`; it reads its closeout and the frozen
+  `WF_WORKFLOW_FILES` and `WF_CARRIED_FILES`, which the system refuses it and every child of it a write into; and it reaches what its step
+  was given at the step's mode: the run's other repositories, the factory's volumes and what the workspace needs besides itself (`beside`). A
+  command node reads its first parent's files (`WF_PARENT_ARTIFACTS`) too. The network is open, and the rest of the home is out of reach: a
+  tool's cache or folder that is not on `PATH` is given to steps and checks alike as a volume of the factory. A place that does not answer
+  leaves the check unfiled, and the next pass asks again. A folder that holds the home or the store is refused, never given behind a weaker
+  wall. **A factory's programs, a need's fix and a server's upgrade run on the host**, outside the wall: the engine's `program` and
+  `machine` harnesses are `privileged` (`HARNESSES`, `src/runtime-client.ts`), and no step, agent or workflow can name either. So a
+  sign-in a program uses, such as the one that lands a run, stays with the program and is mounted into no session and no check.
 - **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen
   store (`frozen/<hex>/`), and the run's record names them as `stepsFiles` and holds no step: runs of one workflow share the file, and
   the keyspace refuses to delete it while a run names it. A reader asks `stepsOf`, which reads by the digest and remembers what it read.
@@ -4332,11 +4344,11 @@ Installing what it names is seen within ten seconds, with no restart. A person m
 `nemia bare allow [--why "<words>"]`, taken back by `nemia bare off`, and `nemia bare` says how the machine stands (`GET /api/wall`, `PUT`
 and `DELETE /api/wall/bare`). The word is `bare.json` at the store's root (`src/wall/bare.store.ts`), read at each pass and each start; a
 file that does not read allows nothing. Only a person writes it: `admin` alone by role, and an agent's session is refused `PersonOnly`
-whatever its roles. The daemon warns in its log while sessions may run bare. A fix, an upgrade and a landing's program still start (`command` and
-`program` tasks), since they are how a person gets out. A machine that can wall always walls, allowed or not.
+whatever its roles. The daemon warns in its log while sessions may run bare. A fix, an upgrade and a factory's program still start (`machine` and
+`program` tasks, on the host: `HARNESSES`), since they are how a person gets out. A machine that can wall always walls, allowed or not.
 
 `nemia doctor` reads every piece the machine needs before a factory's first run, each with its fix, and `nemia doctor fix <need>`
-starts one: filed on the runtime as a `command` task, its output followed to its end. A workflow's fix runs only where its factory's
+starts one: filed on the runtime as a `machine` task, on the host, its output followed to its end. A workflow's fix runs only where its factory's
 places are trusted (`fixRefusal`, `nemia factory trust <factory>`). A fix installs into the tools folder, `<WF_ROOT>/tools`, which the
 daemon puts first on its own PATH as it starts, the places' `toolsPath` folders after it and the daemon's own Node's folder last, with
 the places' `toolsEnv` set under it. `nemia readiness`, the read's former name, is refused, naming `nemia doctor`.

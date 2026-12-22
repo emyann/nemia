@@ -23,6 +23,8 @@ export const LISTS: readonly BaselineList[] = [
   'rawType',
   'kitSurface',
   'longText',
+  'composed',
+  'crowded',
 ];
 
 /** The baseline's folder, from the workspace root. */

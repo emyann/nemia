@@ -275,7 +275,7 @@ function answersOf(found: FixFound, start: FixStart) {
  * <factory>`) where a workflow or a repository of a factory whose places are not trusted declares it (`fixRefusal`); refused
  * (`Conflict`, naming `nemia cancel <run>` for each) where it takes a need away (`removes`) that an unfinished run needs
  * (`runsHoldingRemoval`); and refused where an answer it asks is left out (`answersOf`); then filed on the runtime as a
- * command task (`harness: 'command'`, as a script condition is), its stdout and stderr one stream, under
+ * command task on the host, outside the wall (`harness: 'machine'`), since it changes the machine, its stdout and stderr one stream, under
  * `FIX_DEADLINE_SECONDS`, in the store's folder (a place's or a workflow's need of `scope: repository` in the factory's
  * first repository), with the tools folder first on its PATH and as `NEMIA_TOOLS`, each answer as `NEMIA_ANSWER_<NAME>`, and
  * a workflow's fix its factory's live folders as a step is told them (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); its record
@@ -320,7 +320,7 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
     'file',
     e.file({
       id,
-      harness: 'command',
+      harness: 'machine',
       priority: MOMENTUM,
       brief: `fix ${found.need.name}: ${found.fix.message}`,
       cwd: found.repository ?? home,

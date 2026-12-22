@@ -1,0 +1,13 @@
+apps/web/src/components/factory/template/RootView.stories.tsx#RootUpgrading
+apps/web/src/components/factory/template/RootView.stories.tsx#NothingNew
+apps/web/src/components/factory/template/RootView.stories.tsx#NothingNewNarrow
+apps/web/src/components/factory/template/RootView.stories.tsx#Installs
+apps/web/src/components/factory/template/RootView.stories.tsx#InstallsNarrow
+apps/web/src/components/factory/template/RootView.stories.tsx#Breaks
+apps/web/src/components/factory/template/RootView.stories.tsx#BreaksNarrow
+apps/web/src/components/factory/template/RootView.stories.tsx#Conflict
+apps/web/src/components/factory/template/RootView.stories.tsx#Filed
+apps/web/src/components/factory/template/RootView.stories.tsx#ConflictNarrow
+apps/web/src/components/factory/template/RootView.stories.tsx#Stale
+apps/web/src/components/factory/template/RootView.stories.tsx#NotApplied
+apps/web/src/components/factory/template/RootView.stories.tsx#Named

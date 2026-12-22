@@ -1,7 +1,7 @@
 /**
  * A declared field of a step's output, drawn by the node of the closeout's view that is the field's (`field:<name>`): the part its
- * schema picked once, never its value, with its props, as the api served it (`lib/viewParts.ts`), drawn by the board's registry of
- * the catalog's parts. A shaped field is drawn by what the machinery made of it: its questions, the gate's budgets, and the gate's
+ * schema picked once, never its value, as the api served it (`lib/viewParts.ts`), filled from `value` and drawn by the board's registry
+ * of the catalog's parts. A shaped field is drawn by what the machinery made of it: its questions, the gate's budgets, and the gate's
  * changes with each definition's diff. A field not given yet is a dash; one the view holds no node of, as on a read that left the
  * view out, is drawn by the node its widget picks, built as the api builds it (objects' `fieldPartOf`).
  */
@@ -44,7 +44,7 @@ export function FieldWidgetView({
   named?: boolean;
 }) {
   const drawn = given && value !== null && value !== undefined;
-  const made = { step, awaiting, questions: () => questions, budgets, changes, value, headed: named };
+  const made = { step, awaiting, questions: () => questions, budgets, changes, output: { [name]: value }, headed: named };
   const key = fieldKey(name);
   const own = { root: key, elements: { [key]: fieldPartOf(widget, { name, schema: null, shape: null, value }, questions ? [name] : []) } };
   return (

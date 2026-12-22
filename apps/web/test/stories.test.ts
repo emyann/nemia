@@ -2,8 +2,8 @@
  * The board's stories, held by the rules of `stories.ts`: each is first made to refuse on a fixture that breaks it, then run on the
  * tree against the baseline, `test/baseline/` (`baseline.ts`), whose lists only shrink. A file that breaks a rule and is not listed is
  * refused, and so is a listed one that no longer breaks it, so the list is cut in the change that mends it: its line, or its file
- * where it is the last. The categories rule has no list. The baseline's folder is held to its layout: each entry in its source file's
- * file, no file empty, and nothing else there.
+ * where it is the last. The categories rule and the one against our team's names have no list. The baseline's folder is held to its
+ * layout: each entry in its source file's file, no file empty, and nothing else there.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,8 +13,23 @@ import { files, REPO } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 import { FOLDER, LISTS, misfiled, readBaseline, shardOf } from './baseline.ts';
 import { against, heldTo } from './held.ts';
+import { rungOf } from '../.storybook/ladder.ts';
+import { composesOnly } from './composes.ts';
 import { DESTINATIONS, EXEMPT } from './destinations.ts';
-import { a11yTodos, argless, handDrawn, mapGaps, offCategory, secondSystem, seenOnceFound, storyless, storyModuleOf } from './stories.ts';
+import {
+  a11yTodos,
+  argless,
+  composed,
+  crowdedStories,
+  handDrawn,
+  mapGaps,
+  offCategory,
+  secondSystem,
+  seenOnceFound,
+  storyless,
+  storyModuleOf,
+  teamNamed,
+} from './stories.ts';
 
 /** The board's files that are there, from the workspace root. */
 const board = () => files().filter((file) => file.startsWith('apps/web/') && fs.existsSync(path.join(REPO, file)));
@@ -36,19 +51,88 @@ const plant = (root: string, planted: Readonly<Record<string, string>>) => {
   }
 };
 
+/** Our team's template, whose folders name its agents, its workflows and their steps. */
+const TEAM = 'packages/templates/sdlc/';
+
+/** Our team's names that no file of its template is called by: a step written in its workflow's own file, and a workflow of our factory. */
+const TEAM_BESIDE = ['land', 'janitor'];
+
+/** The steps called by a plain English word, which a story may be named by with no thought of the team. */
+const PLAIN_WORDS = ['answer', 'next', 'backlog'];
+
+/** Our team's names, read off `all`: each agent's folder, each workflow's, and each of its steps' files, less the plain words. */
+const teamNames = (all: readonly string[]) => {
+  const found = all.flatMap((file) => {
+    const [folder, name, step] = file.startsWith(TEAM) ? file.slice(TEAM.length).split('/') : [];
+    if ((folder !== 'agents' && folder !== 'workflows') || name === undefined || step === undefined) return [];
+    return folder === 'workflows' && step.endsWith('.md') && step !== 'WORKFLOW.md' ? [name, step.slice(0, -'.md'.length)] : [name];
+  });
+  return [...new Set([...found, ...TEAM_BESIDE])].filter((name) => !PLAIN_WORDS.includes(name));
+};
+
 const STORY = (body: string) => `import type { Meta, StoryObj } from '@storybook/react-vite';\n${body}`;
 
-test('REFUSED: a component with no story beside it; the vendored folders and a story owe none', () => {
-  assert.deepEqual(
-    storyless([
-      'apps/web/src/components/run/Foo.tsx',
-      'apps/web/src/components/run/Bar.tsx',
-      'apps/web/src/components/run/Bar.stories.tsx',
-      'apps/web/src/components/ui/ds/Button.tsx',
-      'apps/web/src/components/ai-elements/Message.tsx',
-    ]),
-    ['apps/web/src/components/run/Foo.tsx'],
+test('REFUSED: a component with no story beside it; the vendored folders, a story and a feature that only composes owe none', () => {
+  const files = [
+    'apps/web/src/components/run/Foo.tsx',
+    'apps/web/src/components/run/Bar.tsx',
+    'apps/web/src/components/run/Bar.stories.tsx',
+    'apps/web/src/components/run/Row.tsx',
+    'apps/web/src/components/look/Row.tsx',
+    'apps/web/src/components/ui/ds/Button.tsx',
+    'apps/web/src/components/ai-elements/Message.tsx',
+  ];
+  assert.deepEqual(storyless(files, ['apps/web/src/components/run/Row.tsx', 'apps/web/src/components/look/Row.tsx']), [
+    'apps/web/src/components/run/Foo.tsx',
+    'apps/web/src/components/look/Row.tsx',
+  ]);
+});
+
+test('REFUSED: a story beside a feature that only composes parts; one in the look is owed', () => {
+  const row = 'apps/web/src/components/run/Row.tsx';
+  const lookRow = 'apps/web/src/components/look/Row.tsx';
+  const files = [row, 'apps/web/src/components/run/Row.stories.tsx', lookRow, 'apps/web/src/components/look/Row.stories.tsx'];
+  assert.deepEqual(composed(files, [row, lookRow]), ['apps/web/src/components/run/Row.stories.tsx']);
+  assert.deepEqual(composed(files, []), [], 'a feature with states of its own keeps its story');
+});
+
+test('a component only composes where it calls no hook that holds state and never chooses what to draw', () => {
+  const draws = (body: string) => composesOnly(`export function X({ on, xs }) { ${body} }`);
+  assert.equal(draws('return <Row><Tag>{xs.map((x) => <Item key={x} />)}</Tag></Row>;'), true, 'parts alone');
+  assert.equal(
+    draws("const id = useId(); return <Row id={id} className={on ? 'a' : 'b'}>{on ? 'on' : 'off'}</Row>;"),
+    true,
+    'a chosen word',
   );
+  assert.equal(draws('const [n] = useState(0); return <Row n={n} />;'), false, 'a state');
+  assert.equal(draws('const run = useRun(); return <Row run={run} />;'), false, "a hook of the board's own");
+  assert.equal(draws('const [n] = React.useState(0); return <Row n={n} />;'), false, 'a hook taken off its module');
+  assert.equal(draws('if (on) return null; return <Row />;'), false, 'an if');
+  assert.equal(draws('return <Row>{on && <Tag />}</Row>;'), false, 'a part drawn or not');
+  assert.equal(draws('return on ? <Row /> : <Tag />;'), false, 'one part or another');
+  assert.equal(draws('switch (on) { case 1: return <Row />; default: return <Tag />; }'), false, 'a part a case');
+});
+
+test('REFUSED: every story of a file that holds more than ten; ten pass', () => {
+  const holding = (count: number) =>
+    storyModuleOf(
+      STORY(`export default { title: 'Run/X' };\n${Array.from({ length: count }, (_, i) => `export const S${i} = {};`).join('\n')}`),
+    );
+  assert.deepEqual(
+    crowdedStories('x.stories.tsx', holding(11)),
+    Array.from({ length: 11 }, (_, i) => `x.stories.tsx#S${i}`),
+  );
+  assert.deepEqual(crowdedStories('x.stories.tsx', holding(10)), []);
+});
+
+test("REFUSED: a story named by a team's workflow, step or agent, whole in its name", () => {
+  const module = storyModuleOf(
+    STORY(`export default { title: 'Run/X' };\nexport const ShipperM = {};\nexport const BackDoorS = {};\nexport const Shipped = {};`),
+  );
+  assert.deepEqual(teamNamed('x.stories.tsx', module, ['shipper', 'back-door', 'ship']), [
+    'x.stories.tsx#ShipperM',
+    'x.stories.tsx#BackDoorS',
+  ]);
 });
 
 test('REFUSED: a story given no args, by its meta or itself', () => {
@@ -216,7 +300,25 @@ test("the board's stories: every story titled in a category, and each other rule
     [],
     'title each story under Look/, Frame/, Store/, Factory/, Run/ or Pages/, by where its part sits',
   );
-  heldTo(storyless(all), 'storyless');
+  const composing = all.filter((file) => rungOf(file) === 'feature' && composesOnly(textOf(file)));
+  heldTo(storyless(all, composing), 'storyless');
+  heldTo(
+    composed(all, composing),
+    'composed',
+    'its part only composes others: prove what it does in their stories or a page, and delete it',
+  );
+  heldTo(
+    modules.flatMap(({ file, module }) => crowdedStories(file, module)),
+    'crowded',
+    'keep a story a state, size or variant, and put data examples in a test',
+  );
+  const names = teamNames(files());
+  for (const known of ['build', 'design', 'grace']) assert.ok(names.includes(known), `the team's names are read: ${known}`);
+  assert.deepEqual(
+    modules.flatMap(({ file, module }) => teamNamed(file, module, names)),
+    [],
+    'name each of these by the state it shows, and draw it on a made-up workflow',
+  );
   heldTo(
     modules.flatMap(({ file, module }) => argless(file, module)),
     'argless',

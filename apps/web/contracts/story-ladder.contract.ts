@@ -71,16 +71,16 @@ const shelfTagsSpec = spec<(shown: boolean, tags: readonly string[]) => readonly
     theLookKeepsItsTags: {
       description: "A story of the look keeps the tags it gives itself, so Storybook's sidebar shows it",
       condition: ({ input: [shown, tags], output }) =>
-        !shown || (output.length === tags.length && tags.every((tag, at) => output[at] === tag)),
+        !shown || (output.length === tags.length && tags.every((tag, at) => output.at(at) === tag)),
     },
     everyOtherIsHiddenLast: {
       description: 'Every other story is hidden by its last tag, which no tag of its own can undo',
-      condition: ({ input: [shown], output }) => shown || (output.length > 0 && output[output.length - 1] === '!dev'),
+      condition: ({ input: [shown], output }) => shown || (output.length > 0 && output.at(-1) === '!dev'),
     },
     noTagIsLost: {
       description: 'A hidden story keeps each tag it gives itself, in its order, before the one that hides it',
       condition: ({ input: [shown, tags], output }) =>
-        shown || (output.length === tags.length + 1 && tags.every((tag, at) => output[at] === tag)),
+        shown || (output.length === tags.length + 1 && tags.every((tag, at) => output.at(at) === tag)),
     },
   },
 });
@@ -96,7 +96,7 @@ const crowdedSpec = spec<(stories: readonly string[], most: number) => readonly 
     pastTheMostEachIsNamed: {
       description: 'Past the most, every story of the file is named, in its order, so taking one away cuts one line of the baseline',
       condition: ({ input: [stories, most], output }) =>
-        stories.length <= most || (output.length === stories.length && stories.every((story, at) => output[at] === story)),
+        stories.length <= most || (output.length === stories.length && stories.every((story, at) => output.at(at) === story)),
     },
   },
 });

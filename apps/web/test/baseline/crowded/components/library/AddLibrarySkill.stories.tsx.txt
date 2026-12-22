@@ -1,0 +1,16 @@
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#Asks
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#SkillsShLink
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#SkillsShLinkNarrow
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#SkillsShLinkWide
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#Prefilled
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#UrlFound
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#LookingUp
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#UrlRefused
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#AlreadyHeld
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#FromCatalog
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#FromCatalogNarrow
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#CatalogNothing
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#NoCatalogs
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#Refused
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#Box
+apps/web/src/components/library/AddLibrarySkill.stories.tsx#BoxNarrow

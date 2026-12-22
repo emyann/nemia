@@ -46,6 +46,7 @@ const commit = (root: string, message: string) => {
 const MONEY = 'apps/web/src/lib/money.ts';
 const CARD = 'apps/web/src/components/run/Card.tsx';
 const BARE = 'apps/web/src/components/run/Bare.tsx';
+const COMPOSER = 'apps/web/src/components/run/Composer.tsx';
 const LONE = 'apps/web/src/components/look/Lone.tsx';
 const TAG_STORIES = 'apps/web/src/components/look/Tag.stories.tsx';
 const PREVIEW = 'apps/web/.storybook/preview.tsx';
@@ -60,8 +61,8 @@ const PLAIN = 'apps/web/test/approved/look-tag--plain.png';
 const PLAIN_LIGHT = 'apps/web/test/approved/light/look-tag--plain.png';
 
 /**
- * A repository with a part, its story, a lib file it imports, a story of the look reaching nothing, two parts with no story, and the
- * approved pictures of two stories, one of them a light canary's too.
+ * A repository with a part, its story, a lib file it imports, a story of the look reaching nothing, two parts with no story, a feature
+ * with none that only composes, and the approved pictures of two stories, one of them a light canary's too.
  */
 function planted() {
   const root = scratch('stories-shoot-');
@@ -74,7 +75,8 @@ function planted() {
       "const meta: Meta = { title: 'Run/Card' };\nexport default meta;\n" +
       'export const Wide: StoryObj = { render: () => <Card /> };\nexport const NarrowOne: StoryObj = { render: () => <Card /> };\n',
     [TAG_STORIES]: "export default { title: 'Look/Tag' };\nexport const Plain = {};\n",
-    [BARE]: 'export function Bare() { return null; }\n',
+    [BARE]: "import { useState } from 'react';\nexport function Bare() { const [n] = useState(0); return <p>{n}</p>; }\n",
+    [COMPOSER]: "import { Card } from './Card';\nexport function Composer() { return <Card />; }\n",
     [LONE]: 'export function Lone() { return null; }\n',
     [PREVIEW]:
       "import { x } from 'react';\nimport '../src/styles.css';\nimport { undrawn } from './drawn';\n" +
@@ -138,6 +140,12 @@ test('REFUSED: a changed part no story reaches, named, exit 1; a deleted part ow
     status: 0,
     said: { stories: [], bare: [], added: [], changed: [], removed: [], candidates: [] },
   });
+});
+
+test('a changed feature that only composes parts and that no story reaches is not bare; a part of the look that does is', () => {
+  const { root } = planted();
+  assert.deepEqual(listed(root, '--changed', COMPOSER).said?.bare, []);
+  assert.deepEqual(listed(root, '--changed', COMPOSER, LONE).said?.bare, [LONE]);
 });
 
 test('the touched stories in the order of their files, every story of a file in its order', () => {

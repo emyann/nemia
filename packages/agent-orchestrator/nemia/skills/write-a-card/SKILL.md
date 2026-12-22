@@ -1,6 +1,6 @@
 ---
 name: write-a-card
-description: Write a card a workflow can build from — the person's words, what is true today, done-when, how it is proven, what to measure first, its size from measured costs against the person's line, and where it goes — then park, queue or start it and say its state.
+description: Write a card a workflow can build from — the person's words, what is true today, done-when, how it is proven, what to measure first, its size from measured costs against the person's line, where it goes, and the files it shows — then park, queue or start it and say its state.
 ---
 # Write a card
 
@@ -35,6 +35,12 @@ and over what another factory asks.
 7. **Where it goes**: the factory and the workflow; `--after <run>` where it builds on a run not yet succeeded; and the runs in flight it
    would collide with (`nemia get runs`): the same files, the same feature, or a run that changes what it reads.
    A card whose next workflow nobody knows is filed with `workflow: intake`, and intake's ending routes it.
+8. **What it shows**: every file the work is to match, carried by the card — the person's screenshots, the pictures of a design they
+   settled, a design's own sources, a log or a sample of the data. A step reads what its card carries and nothing the person only
+   showed you: a design described in words alone is built from a guess. File each with the card (`nemia inbox add <file> --file
+   <path>`, or the files of `inbox_add`), named for what it shows (`0-today-list.png`, `2-detail-narrow.png`), and in the card say in a
+   line what each one shows, so a step that does not open a picture still knows its point. A card filed without its files cannot be
+   given them once a run starts from it: file it again, with them.
 
 Keep it short: each part a line or a short list. A card is a brief, not a design: the workflow's own steps design and build it.
 

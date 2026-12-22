@@ -1,0 +1,11 @@
+apps/web/src/components/run/StepRow.stories.tsx#Done
+apps/web/src/components/run/StepRow.stories.tsx#DoneNarrow
+apps/web/src/components/run/StepRow.stories.tsx#SpendPastTheLine
+apps/web/src/components/run/StepRow.stories.tsx#SpendUnderTheLine
+apps/web/src/components/run/StepRow.stories.tsx#LongFact
+apps/web/src/components/run/StepRow.stories.tsx#LongFactNarrow
+apps/web/src/components/run/StepRow.stories.tsx#Waiting
+apps/web/src/components/run/StepRow.stories.tsx#WaitingNarrow
+apps/web/src/components/run/StepRow.stories.tsx#ToCome
+apps/web/src/components/run/StepRow.stories.tsx#ToComeNarrow
+apps/web/src/components/run/StepRow.stories.tsx#Press

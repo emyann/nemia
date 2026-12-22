@@ -110,6 +110,8 @@ screenshots, and do not guess at what a page does when pressed.
 
 ## 3. Judge what you see
 
+Where a part lives, and whether it owes a story, is `apps/web/CLAUDE.md`, *The ladder*.
+
 Judge the pages against what was asked for:
 
 - **Layout.** Something cut off, overlapping, misaligned, or pushed off the screen; a page empty where

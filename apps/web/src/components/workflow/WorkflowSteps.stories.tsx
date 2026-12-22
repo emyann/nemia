@@ -34,7 +34,7 @@ const edges = (root: HTMLElement, cell: string) =>
   new Set([...root.querySelectorAll(cell)].map((one) => Math.round(one.getBoundingClientRect().left)));
 
 /** Build, wide: a line a step, each tagged from its own keys, its agent with model and effort, its budget, the columns in line. */
-export const BuildWide: Story = {
+export const Wide: Story = {
   render: () => drawn(BUILD, 1100),
   play: async ({ canvasElement }) => {
     const table = within(canvasElement);
@@ -50,7 +50,7 @@ export const BuildWide: Story = {
 };
 
 /** Build at 360 pixels: each row stacks, the step and its tags, then its agent, then its budget; nothing clips. */
-export const BuildNarrow: Story = {
+export const Narrow: Story = {
   render: () => drawn(BUILD, 360),
   play: async ({ canvasElement }) => {
     await expect(edges(canvasElement, '[data-step-cell]').size, 'steps line up').toBe(1);
@@ -75,4 +75,4 @@ export const NightlyWide: Story = {
 };
 
 /** Quick, at a column of two cards' room: its table stacks below the room a table needs and takes its columns above it. */
-export const QuickMiddle: Story = { render: () => drawn(QUICK, 820) };
+export const Middle: Story = { render: () => drawn(QUICK, 820) };

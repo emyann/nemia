@@ -1,0 +1,11 @@
+apps/web/src/components/nav/Trail.stories.tsx#Settings
+apps/web/src/components/nav/Trail.stories.tsx#Proposal
+apps/web/src/components/nav/Trail.stories.tsx#Run
+apps/web/src/components/nav/Trail.stories.tsx#RunAtTheStore
+apps/web/src/components/nav/Trail.stories.tsx#RunByItsId
+apps/web/src/components/nav/Trail.stories.tsx#RunStep
+apps/web/src/components/nav/Trail.stories.tsx#Workflow
+apps/web/src/components/nav/Trail.stories.tsx#WorkflowStep
+apps/web/src/components/nav/Trail.stories.tsx#Card
+apps/web/src/components/nav/Trail.stories.tsx#Agent
+apps/web/src/components/nav/Trail.stories.tsx#SkillAtTheStore

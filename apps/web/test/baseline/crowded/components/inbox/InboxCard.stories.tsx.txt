@@ -1,0 +1,14 @@
+apps/web/src/components/inbox/InboxCard.stories.tsx#Filed
+apps/web/src/components/inbox/InboxCard.stories.tsx#LabelsMissing
+apps/web/src/components/inbox/InboxCard.stories.tsx#Blocked
+apps/web/src/components/inbox/InboxCard.stories.tsx#Working
+apps/web/src/components/inbox/InboxCard.stories.tsx#Waiting
+apps/web/src/components/inbox/InboxCard.stories.tsx#Done
+apps/web/src/components/inbox/InboxCard.stories.tsx#Refused
+apps/web/src/components/inbox/InboxCard.stories.tsx#Stuck
+apps/web/src/components/inbox/InboxCard.stories.tsx#Compact
+apps/web/src/components/inbox/InboxCard.stories.tsx#List
+apps/web/src/components/inbox/InboxCard.stories.tsx#ListLabelsMissing
+apps/web/src/components/inbox/InboxCard.stories.tsx#ListBetween
+apps/web/src/components/inbox/InboxCard.stories.tsx#ListNarrow
+apps/web/src/components/inbox/InboxCard.stories.tsx#LongestName

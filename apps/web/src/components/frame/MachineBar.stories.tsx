@@ -107,8 +107,9 @@ export const Bare: Story = {
 };
 
 /**
- * The tightest bar: 360 wide, in a narrow window that leaves room for the story's margins, every factory paused and sessions running with no wall. The quota gives its place to the mark and
- * stays in the line's name; the line's words, the mark and the pause each keep room to be read, inside the bar.
+ * The tightest bar: 360 wide, in a narrow window that leaves room for the story's margins, every factory paused and sessions running
+ * with no wall. The quota gives its place to the mark and stays in the line's name; the line's words, the mark and the pause each keep
+ * room to be read, inside the bar.
  */
 export const BareNarrow: Story = {
   args: { read: PAUSED, wall: BARE, width: 360 },

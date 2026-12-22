@@ -109,8 +109,8 @@ test("a trace's running title shimmers, and holds still where the person asked f
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
 /**
- * Presses the button called `press` in the story, or what `press` selects where it opens with an attribute (`[…]`), and reads `count` frames,
- * the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
+ * Presses the button called `press` in the story, or what `press` selects where it opens with an attribute (`[…]`), and reads
+ * `count` frames, the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
  */
 const pressed = (page: Page, press: string, watch: string, box: string, count: number) =>
   page.evaluate(

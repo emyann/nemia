@@ -7,6 +7,7 @@
  * place words itself, or unread, when it gave neither in time.
  */
 import type { Need } from 'objects';
+import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 
 /** The verbs a place may answer, in the order a run meets them: `root` first, asked of a folder before any run. */
 export const PLACE_VERBS = [
@@ -14,6 +15,7 @@ export const PLACE_VERBS = [
   'open',
   'follow',
   'make',
+  'beside',
   'handoff',
   'report',
   'standing',
@@ -40,6 +42,7 @@ export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   open: 120_000,
   follow: 120_000,
   make: 600_000,
+  beside: 120_000,
   handoff: 120_000,
   report: 120_000,
   standing: 120_000,
@@ -99,6 +102,12 @@ export type Made = {
   readonly notes: readonly string[];
   readonly given?: string;
 };
+
+/**
+ * What `beside` answers of a workspace: each path its own programs need that lies outside it, a folder or a file, and whether they read it
+ * or write it (`Beside`). Each is absolute, there, and named once. None for a folder that needs nothing besides itself.
+ */
+type BesideOf = { readonly beside: readonly Beside[] };
 
 /** What `handoff` answers: the commit it made of what a step left, or null when there was nothing to commit. */
 type HandedOff = { readonly commit: string | null };
@@ -232,6 +241,7 @@ export type PlaceAnswers = {
   readonly open: Opened;
   readonly follow: Followed;
   readonly make: Made;
+  readonly beside: BesideOf;
   readonly handoff: HandedOff;
   readonly report: Changes;
   readonly standing: Standing;
@@ -264,6 +274,7 @@ export type PlaceRequests = {
     readonly also: readonly string[];
     readonly given?: { readonly from: string; readonly to: string };
   };
+  readonly beside: { readonly workspace: string };
   readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string };
   readonly report: {
     readonly repo: string;

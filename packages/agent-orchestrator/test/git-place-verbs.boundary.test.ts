@@ -477,3 +477,54 @@ test('snapshot of a named tag writes that commit, and refuses an unknown ref and
   const held = run('snapshot', { url: origin, ref: null, into });
   assert.ok('refused' in held, JSON.stringify(held));
 });
+
+/** The git place with `home` as the person's home, reading their configuration there, and what it answers beside `workspace`. */
+const besideIn = (home: string, workspace: string) => {
+  const { GIT_CONFIG_GLOBAL: _global, ...env } = ENV;
+  const place = gitPlace({ env: { ...env, HOME: home, XDG_CONFIG_HOME: undefined } });
+  return answerOf(place.askNow('beside', { workspace })).beside;
+};
+
+test("beside names each file git read its configuration from once, by the name git reads it by, and the person's ignore file", () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const at = (name: string) => path.join(home, name);
+  for (const dir of ['dotfiles', '.config/git']) fs.mkdirSync(at(dir), { recursive: true });
+  fs.writeFileSync(at('included'), '[alias]\n\tst = status\n[user]\n\tname = Included\n');
+  const missing = at('missing');
+  fs.writeFileSync(at('dotfiles/gitconfig'), `[user]\n\tname = A\n[include]\n\tpath = ${at('included')}\n[include]\n\tpath = ${missing}\n`);
+  fs.symlinkSync(at('dotfiles/gitconfig'), at('.gitconfig'));
+  const repo = repository();
+  const tree = path.join(scratch('wf-git-beside-tree-'), 'tree');
+  git(repo, 'worktree', 'add', '-q', tree);
+  const common = { path: fs.realpathSync(path.join(repo, '.git')), access: 'write' };
+  const configured = ['.gitconfig', 'included'].map((name) => ({ path: at(name), access: 'read' }));
+  assert.deepEqual(besideIn(home, tree), [common, ...configured]);
+  fs.writeFileSync(at('.config/git/ignore'), '*.log\n');
+  assert.deepEqual(besideIn(home, tree), [common, ...configured, { path: at('.config/git/ignore'), access: 'read' }]);
+  fs.appendFileSync(at('dotfiles/gitconfig'), '[core]\n\texcludesFile = ~/mine\n');
+  fs.writeFileSync(at('mine'), '*.tmp\n');
+  assert.deepEqual(
+    besideIn(home, tree),
+    [common, ...configured, { path: at('mine'), access: 'read' }],
+    'the one they name is read instead',
+  );
+  assert.deepEqual(
+    besideIn(home, repo),
+    [...configured, { path: at('mine'), access: 'read' }],
+    "the main checkout holds git's folder itself",
+  );
+});
+
+test('beside names the folder git keeps a repository in for a worktree of a bare repository and for a submodule', () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const area = fs.realpathSync(scratch('wf-git-beside-'));
+  const repo = repository();
+  const [bare, tree, outer] = ['bare', 'tree', 'outer'].map((name) => path.join(area, name)) as [string, string, string];
+  git(repo, 'clone', '-q', '--bare', repo, bare);
+  git(bare, 'worktree', 'add', '-q', tree, 'main');
+  assert.deepEqual(besideIn(home, tree), [{ path: bare, access: 'write' }]);
+  fs.mkdirSync(outer);
+  git(outer, 'init', '-q', '-b', 'main');
+  git(outer, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', repo, 'inner');
+  assert.deepEqual(besideIn(home, path.join(outer, 'inner')), [{ path: path.join(outer, '.git', 'modules', 'inner'), access: 'write' }]);
+});

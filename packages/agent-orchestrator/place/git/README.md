@@ -22,6 +22,12 @@ and no process between. What each takes and answers:
   with `"given": { "from", "to" }`, it writes the folder `from` whole at `to` under the worktree, anew on every ask, and keeps it out of
   git with a `.gitignore` of `*` at its top; it answers `{ "workspace", "branch", "conflicts", "notes", "given" }`, `conflicts` the
   paths a merge left unmerged, `given` the `to` it copied to.
+- `beside` — what a workspace's own programs need outside it, asked as a step's session is filed, so that a machine that walls its
+  sessions gives it to them: `{ "workspace" }` answers `{ "beside": [{ "path", "access" }] }`. For a worktree, the folder git keeps the
+  repository in (`write`: a commit writes there), whatever the layout, a bare repository or a submodule included; and each file git read
+  its configuration from there, with the files those include, and the person's ignore file (`read`). **So the person's git
+  configuration is readable to a session**, a token in a URL or a header of it included, as it is to one that is not walled. Neither a
+  key nor a credential helper's store is named. A folder in no repository answers none, and a path that is no directory is refused.
 - `handoff` — commit what a step left uncommitted: `{ "workspace", "step", "why" }` answers `{ "commit" }`, null when the tree is clean.
 - `report` — what each result branch changed against a run's base, from git's object store: `{ "repo", "baseRef", "onto", "branches",
   "diffOf", "present", "atBase" }` answers `{ "at", "files", "diffs", "present", "atBase" }`.

@@ -2,7 +2,7 @@
 
 A **backend** is where a session's process runs, and what the runtime does at its start with each thing the session asks of that place.
 The runtime alone chooses it: the engine builds one (`runnersOf`, `attachedSessions`), and a task, a step, an agent or a workflow never
-names one. The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
+names one. A harness the engine is configured with may be marked to run on the host whatever the rest does (*A privileged harness*). The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
 proved in `contracts/backend.contract.ts`. The engine builds the wall backend where the machine can wall (`wallRefusal` is undefined) and the host
 backend elsewhere.
 
@@ -79,14 +79,28 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
   bridges a filtering proxy, and this wall filters nothing.
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
-git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
+git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its
+`test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
+
+## A privileged harness
+
+A `HarnessSpec` in the engine's `harnesses` may say `privileged: true`: its tasks are placed by the host backend, under the same slice,
+while the engine's other sessions are walled (`runnersOf`). It is for a layer above's own trusted processes, which hold a sign-in no
+session may be given or change the machine itself: the orchestrator marks two, a factory's programs and the machine's own jobs. Any value
+but `true` is refused at `Engine.layer`. Where the engine walls nothing, it changes nothing.
+
+**It departs from a Pod.** Kubernetes has the word on the container (`securityContext.privileged`,
+kubernetes.io/docs/concepts/security/linux-kernel-security-constraints), and an admission policy says who may set it. Here there is no such
+policy between a task and the engine, so on a task the word would let whatever files one ask to leave the wall. The harness map is
+composed in one place, in code, so the word is there, and a task can only name a harness it is allowed.
 
 ## A mount only the backend is given
 
 A mount with `backendOnly: true` is given to the session by the backend, at its mode, and the harness is told nothing of it: no added
 directory, no rule, no refusal of a harness that holds no mounts. It is for what a session's programs need and its model does not: the
 orchestrator files a step's own files directory so, and what the step's workspace needs besides itself, as the run's place answers it
-(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read). On the host backend it
+(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read); and every folder of a
+check, a script condition and a command node, since the command harness has no rule about a folder. On the host backend it
 changes nothing. A mount may be a file, and one whose path is a link is given under the path it was filed by and the path it names, so a
 configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
 metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.

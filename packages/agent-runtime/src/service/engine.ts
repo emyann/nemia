@@ -971,17 +971,18 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
 
 /**
  * The backend the engine chose, built once, and the sessions Claude Code holds attached on it: the engine's other runners are handed
- * the same backend (`runnersOf`).
+ * the same backend, but for a privileged harness's, which is handed the host's (`host`, `runnersOf`).
  * @param options The engine's options: where its store is, the Claude Code it runs and the slice its scopes are made in.
  */
 const heldOf = (options: EngineOptions) => {
   const unwalled = wallRefusal();
+  const host = hostBackend({ cgroupParent: options.cgroupParent, unwalled });
   const backend =
     process.env.AE_WALL !== 'off' && unwalled === undefined
       ? wallBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall })
-      : hostBackend({ cgroupParent: options.cgroupParent, unwalled });
+      : host;
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
-  return { backend, attached };
+  return { backend, host, attached };
 };
 
 const make = (options: EngineOptions) =>
@@ -998,8 +999,8 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const { backend, attached } = heldOf(options);
-    const made = runnersOf(harnesses, { ...options, root, attached, backend });
+    const { backend, host, attached } = heldOf(options);
+    const made = runnersOf(harnesses, { ...options, root, attached, backend, host });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);
     const declared = Object.values(byName);

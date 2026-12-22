@@ -45,12 +45,19 @@ import {
  *
  * Each counts its sessions under the engine's ceiling (`maxConcurrent`, or its pool's own, `poolCeilings`) in a pool of its own,
  * named as the harness is; one brought as
- * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling.
+ * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling. A `HarnessSpec` may be marked
+ * `privileged` (`Privileged`), and its tasks then run on the host whatever the engine's backend walls.
  */
-export type HarnessConfig = 'claude' | (HarnessSpec & Pooled) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);
+export type HarnessConfig = 'claude' | (HarnessSpec & Pooled & Privileged) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);
 
 /** The pool a harness brought as an object counts its sessions in, when not its own: a name of one or more characters. */
 export type Pooled = { pool?: string };
+
+/**
+ * Whether a harness's tasks run on the host, outside the wall the engine puts its other sessions behind: a privileged container's word, set
+ * here on the harness and never on a task, since whoever files a task could then ask to leave the wall (`docs/backends.md`).
+ */
+export type Privileged = { privileged?: true };
 
 /** The room an engine keeps for the turns of a priority or higher (`EngineOptions.keptRoom`). */
 export type KeptRoomOption = { priority: number; sessions: number; memory?: string };
@@ -368,7 +375,7 @@ export const handleOf = (events: readonly Event[], attempt: number) => {
  * A harness given as a spec: an object that names its `command`.
  * @param h The harness as configured.
  */
-export const isSpec = (h: HarnessConfig): h is HarnessSpec => typeof h === 'object' && 'command' in h;
+export const isSpec = (h: HarnessConfig): h is HarnessSpec & Pooled & Privileged => typeof h === 'object' && 'command' in h;
 /**
  * A remote A2A agent: an object that is neither a spec (`command`) nor a runner (`spawn`).
  * @param h The harness as configured.
@@ -407,8 +414,10 @@ type RunnersGiven = {
   claudeExecutable?: string;
   /** The folder each harness's program is looked for in first, at every spawn (`EngineOptions.harnessBin`). */
   harnessBin?: string;
-  /** Where each session runs, the one backend the engine chose (`hostBackend`). Absent: the host's, in the user manager's own slice. */
+  /** Where each session runs, the one backend the engine chose. Absent: the host's, in the user manager's own slice. */
   backend?: Backend;
+  /** Where a privileged harness's tasks run (`Privileged`), the host's backend. Absent: the host's, in the user manager's own slice. */
+  host?: Backend;
 };
 
 /**
@@ -418,10 +427,11 @@ type RunnersGiven = {
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
 export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: RunnersGiven) => {
-  const backend = given.backend ?? hostBackend();
+  const host = given.host ?? hostBackend();
+  const backend = given.backend ?? host;
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
-      const ops = runnerOf(name, h, given, backend);
+      const ops = runnerOf(name, h, given, isSpec(h) && h.privileged ? host : backend);
       const telemetry = given.telemetry ? telemetered(ops, given.telemetry) : ops;
       return [name, tokened(secreted(telemetry, given.secrets), given.root)] satisfies [string, RunnerOps];
     }),
@@ -475,12 +485,17 @@ const RETIRED_SPEC_FIELDS = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', '
 
 /**
  * Why a spec's declaration cannot be read, or `undefined`: a boolean `can` replaced, which would be read as nothing; a `can` that is no
- * list of capability words; a range of windows with no `contextTokens` in `can`, or that word with no range.
+ * list of capability words; a `privileged` other than `true`; a range of windows with no `contextTokens` in `can`, or that word with no
+ * range.
  */
-const specRefusalOf = (name: string, h: HarnessSpec) => {
+const specRefusalOf = (name: string, h: HarnessSpec & Privileged) => {
   const retired = RETIRED_SPEC_FIELDS.find((field) => Object.hasOwn(h, field));
   if (retired !== undefined) {
     return `the \`${name}\` harness's spec carries \`${retired}\`, which a spec no longer says what it takes by: list it in \`can\` instead (\`can: ['${retired === 'mounts' ? 'readOnlyMount' : retired}', ...]\`, the words of \`CAPABILITIES\`), and take \`${retired}\` off.`;
+  }
+  const privileged: unknown = h.privileged;
+  if (privileged !== undefined && privileged !== true) {
+    return `the \`${name}\` harness's spec has \`privileged: ${JSON.stringify(privileged) ?? typeof privileged}\`. Give \`privileged: true\` to run its tasks on the host, outside the wall, or leave it out.`;
   }
   const can: unknown = h.can;
   const stray = Array.isArray(can) ? can.find((word) => !(CAPABILITIES as readonly unknown[]).includes(word)) : undefined;

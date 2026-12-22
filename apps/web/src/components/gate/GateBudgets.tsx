@@ -114,6 +114,13 @@ function CapRow({ row, typed, onTyped }: { row: BudgetRowRead; typed: string | u
   );
 }
 
+/** A column's heading in the table of caps. */
+const HeadWord = ({ children }: { children: string }) => (
+  <Body size="small" component="span" colorRole="on-surface-variant">
+    {children}
+  </Body>
+);
+
 /**
  * The budgets a gated step proposes, at its gate: a table of each later step, its cap in a field, and the median and p90 of what recent
  * runs cost it, which a narrow gate leaves to the fold; then one line of the most the run can still spend under the caps as typed and
@@ -136,18 +143,18 @@ export function GateBudgetTable({
       <Body size="medium" component="div" data-gate-budgets="proposed">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="text-body-small font-body-small text-on-surface-variant">
+            <tr>
               <th scope="col" className="pb-1 text-left font-normal">
-                step
+                <HeadWord>step</HeadWord>
               </th>
               <th scope="col" className="pb-1 text-left font-normal">
-                cap
+                <HeadWord>cap</HeadWord>
               </th>
               <th scope="col" className="hidden pb-1 pl-4 text-left font-normal @md/gate:table-cell">
-                median
+                <HeadWord>median</HeadWord>
               </th>
               <th scope="col" className="hidden pb-1 pl-4 text-left font-normal @md/gate:table-cell">
-                p90
+                <HeadWord>p90</HeadWord>
               </th>
             </tr>
           </thead>
@@ -178,11 +185,13 @@ export function GateBudgetTable({
           </Body>
         </DisclosureTrigger>
         <DisclosurePanel isUnstyled>
-          <ul className="space-y-2 pt-2 text-body-small font-body-small text-on-surface-variant">
-            {budgets.steps.map((row) => (
-              <Reason key={row.step} row={row} />
-            ))}
-          </ul>
+          <Body size="small" component="div" colorRole="on-surface-variant">
+            <ul className="space-y-2 pt-2">
+              {budgets.steps.map((row) => (
+                <Reason key={row.step} row={row} />
+              ))}
+            </ul>
+          </Body>
         </DisclosurePanel>
       </Disclosure>
     </GateSection>

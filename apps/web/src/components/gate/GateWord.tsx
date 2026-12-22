@@ -151,11 +151,13 @@ export function GateWord({
           )}
         </div>
         {waits.length > 0 && (
-          <ul data-gate-waits className="text-body-small font-body-small break-words text-on-surface-variant">
-            {waits.map((why) => (
-              <li key={why}>{why}</li>
-            ))}
-          </ul>
+          <Body size="small" component="div" data-gate-waits colorRole="on-surface-variant" className="break-words">
+            <ul>
+              {waits.map((why) => (
+                <li key={why}>{why}</li>
+              ))}
+            </ul>
+          </Body>
         )}
       </form>
       {approving.error && <Refusal error={approving.error} not="Not approved" />}

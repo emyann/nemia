@@ -50,9 +50,10 @@ export default {
    * A gate whose step proposes the budgets of the steps after it as data: a table, a row a step — its cap in a field, `above
    * the workflow's $40` where it is above it — and a line of the most the run can still spend, which follows the cap typed.
    * Review's amount changed from $8 to $6, Approve sends that change alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the
-   * caps into the approval, and the step, read again, shows the caps its approval set (`gate.budgets.from === 'approved'`), implement's $60 still said above. The run was
-   * started under a cost line of $20, which the most it may cost under the proposal passes: under the run's line, the gate says so in
-   * the api's words; a second run, under a line of $500, says nothing of it. Taken back, and the runs with it.
+   * caps into the approval, and the step, read again, shows the caps its approval set (`gate.budgets.from === 'approved'`),
+   * implement's $60 still said above. The run was started under a cost line of $20, which the most it may cost under the proposal
+   * passes: under the run's line, the gate says so in the api's words; a second run, under a line of $500, says nothing of it. Taken
+   * back, and the runs with it.
    */
   name: 'gate-budgets',
   route: '/runs',

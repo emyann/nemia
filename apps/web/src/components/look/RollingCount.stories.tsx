@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button, Title } from '@/components/ui/ds';
 import { atRest } from '../../../.storybook/play';
 import { RollingCount } from '@/components/look';
 
@@ -9,10 +9,10 @@ import { RollingCount } from '@/components/look';
 function Counted({ from }: { from: number }) {
   const [count, setCount] = useState(from);
   return (
-    <div className="flex items-center gap-4 text-title-medium">
-      <span data-words>
+    <div className="flex items-center gap-4">
+      <Title size="medium" component="p" data-words>
         File <RollingCount value={count} /> cards
-      </span>
+      </Title>
       <Button size="small" variant="outlined" onPress={() => setCount(count - 1)}>
         One less
       </Button>

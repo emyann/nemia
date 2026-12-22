@@ -5,7 +5,7 @@
  */
 import type { GatePress, PressOf, StandingOf } from '../../contracts/gate-press.contract.ts';
 
-export type { GatePress, Standing } from '../../contracts/gate-press.contract.ts';
+export type { GatePress } from '../../contracts/gate-press.contract.ts';
 
 /**
  * How a listed change stands: declined, still to be answered where it widens access, or a yes.
@@ -37,8 +37,11 @@ export const pressOf: PressOf = (asks, changes) => {
  * @param press What the press does (`pressOf`).
  */
 export const pressWords = (press: GatePress) => {
-  const verb = press.answers ? 'Answer and approve' : 'Approve';
-  if (press.act === 'none') return { before: verb, count: null, after: '' };
+  if (press.act === 'none') return { before: press.answers ? 'Answer and approve' : 'Approve', count: null, after: '' };
   const [act, one] = press.act === 'file' ? ['file', 'card'] : ['make', 'change'];
-  return { before: `${verb}${press.answers ? ',' : ' and'} ${act}`, count: press.count, after: press.count === 1 ? one : `${one}s` };
+  return {
+    before: `${press.answers ? 'Answer, approve' : 'Approve'} and ${act}`,
+    count: press.count,
+    after: press.count === 1 ? one : `${one}s`,
+  };
 };

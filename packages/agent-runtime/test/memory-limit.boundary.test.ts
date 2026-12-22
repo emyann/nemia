@@ -80,6 +80,11 @@ describe.skipIf(refused)(
       assert.ok((a?.memory?.oomKills ?? 0) >= 1, `the kernel killed in the scope: ${JSON.stringify(a?.memory)}`);
       assert.ok((a?.memory?.oom ?? 0) >= 1, `at the scope's own limit, which memory.events counts as oom: ${JSON.stringify(a?.memory)}`);
       assert.equal(typeof a?.memory?.peakBytes, 'number');
+      const inUse = a?.memory?.inUsePeakBytes ?? 0;
+      assert.ok(
+        inUse > 0 && inUse <= (a?.memory?.peakBytes ?? 0),
+        `the most it held in use, file cache left out: ${JSON.stringify(a?.memory)}`,
+      );
     });
     s.test('the neighbour with no limit settles succeeded, and carries no memory', async () => {
       const neighbour = await state(ids.neighbour);

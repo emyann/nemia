@@ -57,7 +57,7 @@ import type { SkillRule } from '../skills/index.ts';
 import { boundedTallies, tallyValuesIn, tallyRowsOf, type TallyFact, type TallyLeft, type TallyRow } from '../tally/tally.ts';
 
 /** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
-export type TryMemoryFact = { peakBytes: number | null; askedBytes: number | null };
+export type TryMemoryFact = { peakBytes: number | null; inUsePeakBytes: number | null; askedBytes: number | null };
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
 const BY_KEYS = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
@@ -194,7 +194,8 @@ export function checkRowsOf(tries: readonly TryFact[]) {
  * The memory of one workflow step's sessions over the facts kept (`memoryRowsOf`): how many tries ran a session of their own, how many of
  * those had a peak measured, the median, p90 (nearest rank) and highest of those peaks in bytes, each null where none was, what the latest
  * of them was counted at by admission (`askedBytes`, null where it does not say), and how many peaked above what they were counted at
- * (`aboveAsked`). A read, never a setting: Nemia applies nothing from it.
+ * (`aboveAsked`); and the same of what they held in use with file cache left out (`inUse`, `MemorySummary`). A read, never a setting:
+ * Nemia applies nothing from it.
  */
 type MemoryRow = {
   workflow: string;
@@ -205,6 +206,20 @@ type MemoryRow = {
   p90Bytes: number | null;
   maxBytes: number | null;
   askedBytes: number | null;
+  aboveAsked: number;
+  inUse: MemorySummary;
+};
+
+/**
+ * The summary of one figure of a set of tries' sessions (`MemoryRow`'s peak, and its `inUse`, the most held in use with file cache left
+ * out): how many tries measured it, their median, p90 and highest in bytes, each null where none did, and how many measured above what
+ * admission counted them at.
+ */
+type MemorySummary = {
+  measured: number;
+  medianBytes: number | null;
+  p90Bytes: number | null;
+  maxBytes: number | null;
   aboveAsked: number;
 };
 
@@ -232,17 +247,36 @@ export function memoryRowsOf(tries: readonly TryFact[]) {
  * @param of The memory of each try that ran a session of its own, in their order.
  */
 export function memoryOf(of: readonly TryMemoryFact[]) {
-  const peaks = of.flatMap((m) => (m.peakBytes === null ? [] : [m.peakBytes]));
   const asked = of.flatMap((m) => (m.askedBytes === null ? [] : [m.askedBytes]));
+  const peak = memorySummaryOf(of, (m) => m.peakBytes);
   return {
     tries: of.length,
-    measured: peaks.length,
-    medianBytes: medianOf(peaks),
-    p90Bytes: p90Of(peaks),
-    maxBytes: peaks.length ? Math.max(...peaks) : null,
+    ...peak,
     askedBytes: asked.at(-1) ?? null,
-    aboveAsked: of.filter((m) => m.peakBytes !== null && m.askedBytes !== null && m.peakBytes > m.askedBytes).length,
+    inUse: memorySummaryOf(of, (m) => m.inUsePeakBytes),
   };
+}
+
+/**
+ * One figure of each try's memory summarised (`MemorySummary`), the same way for each, so that no figure drifts from another.
+ * @param of The memory of each try that ran a session of its own.
+ * @param figure The figure of a try's memory to summarise, null where it was not measured.
+ */
+function memorySummaryOf(of: readonly TryMemoryFact[], figure: (m: TryMemoryFact) => number | null) {
+  const values = of.flatMap((m) => {
+    const v = figure(m);
+    return v === null ? [] : [v];
+  });
+  return {
+    measured: values.length,
+    medianBytes: medianOf(values),
+    p90Bytes: p90Of(values),
+    maxBytes: values.length ? Math.max(...values) : null,
+    aboveAsked: of.filter((m) => {
+      const v = figure(m);
+      return v !== null && m.askedBytes !== null && v > m.askedBytes;
+    }).length,
+  } satisfies MemorySummary;
 }
 
 /**
@@ -340,8 +374,8 @@ export const keysOf = (run: Run) => ({
 /** A try's session's memory (`TryFact.memory`), on a try that ran a session of its own; nothing on a recheck's or an answer's. */
 const ownMemoryOf = (r: RunRead, t: TimelineTry) => {
   if (!t.session || t.turn !== undefined) return {};
-  const { peak, askedBytes } = r.memoryOf(t.session.taskId);
-  return { memory: { peakBytes: peak === null ? null : peak.peakBytes, askedBytes } satisfies TryMemoryFact };
+  const { peak, inUsePeakBytes, askedBytes } = r.memoryOf(t.session.taskId);
+  return { memory: { peakBytes: peak === null ? null : peak.peakBytes, inUsePeakBytes, askedBytes } satisfies TryMemoryFact };
 };
 
 /**

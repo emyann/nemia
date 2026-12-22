@@ -437,8 +437,13 @@
     },
     {
       "term": "Memory peak",
-      "meaning": "the most memory a try's session reached, read off the cgroup's `memory.peak` the runtime records on each attempt (`Attempt.memory`), the largest over its attempts with the limit of the attempt that reached it (`tryPeakOf`, proved by `packages/agent-orchestrator/contracts/try-peak.contract.ts`), or none where none was measured, since the kernel keeps one only for a session run under a memory limit: never 0. Shown beside what the session asked, a step's `memoryRequest:` or the daemon's `WF_MEMORY_REQUEST` (`WF_CHECK_MEMORY_REQUEST` for a check), on the run's step page (`StepFiled.memory`), and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person picks the request from measures: Nemia sets none from it.",
+      "meaning": "the most memory a try's session reached, read off the cgroup's `memory.peak` the runtime records on each attempt (`Attempt.memory`), the largest over its attempts with the limit of the attempt that reached it (`tryPeakOf`, proved by `packages/agent-orchestrator/contracts/try-peak.contract.ts`), or none where none was measured, since the kernel keeps one only for a session run under a memory limit: never 0. It counts the file cache the kernel reclaims; what the session held without it is the in-use peak. Shown beside what the session asked, a step's `memoryRequest:` or the daemon's `WF_MEMORY_REQUEST` (`WF_CHECK_MEMORY_REQUEST` for a check), on the run's step page (`StepFiled.memory`), and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person picks the request from measures: Nemia sets none from it.",
       "type": "TryPeak"
+    },
+    {
+      "term": "In-use peak",
+      "meaning": "the most memory a try's session held in use, file cache left out (the runtime's `inUsePeakBytes`: `memory.current` less `inactive_file`, the largest of its runner's reads), the largest over the try's attempts, or none where none was measured: never 0 (`tryInUsePeakOf`, proved by `packages/agent-orchestrator/contracts/try-in-use.contract.ts`). A lower bound, since it is sampled. Shown beside the memory peak on the run's step page (`StepFiled.memory`) and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person sets a request from what a session needed: Nemia sets none from it.",
+      "type": "TryInUsePeakOf"
     },
     {
       "term": "Pass phase",

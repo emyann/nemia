@@ -30,6 +30,7 @@ type Story = StoryObj<typeof StatsStepPanel>;
 export const WithChecks: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('41 times, 26 runs')).toBeVisible();
+    await expect(within(canvasElement).getByText('In use, peak')).toBeVisible();
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Ask Nemia' }));
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-asked]')?.textContent).toContain('In the factory nemia, from 2026-12-05 to 2026-12-11: '),

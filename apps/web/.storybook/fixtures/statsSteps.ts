@@ -41,7 +41,7 @@ export const statsStepsWeek = {
       gateWaitMs: 12 * MINUTE,
       deniedPerTry: 2.62,
       denials: [{ call: 'cd', count: 80, runs: 30 }],
-      memory: { tries: 49, measured: 49, medianBytes: 1.1 * GI, p90Bytes: 1.8 * GI, maxBytes: 2.4 * GI, askedBytes: 2 * GI, aboveAsked: 6 },
+      memory: { tries: 49, measured: 49, medianBytes: 1.1 * GI, p90Bytes: 1.8 * GI, maxBytes: 2.4 * GI, askedBytes: 2 * GI, aboveAsked: 6, inUse: { measured: 49, medianBytes: 0.8 * GI, p90Bytes: 1.4 * GI, maxBytes: 1.9 * GI, aboveAsked: 2 } },
       before: { tries: 40, costUsd: 90, ranMs: 400 * MINUTE, gateWaitMs: 10 * MINUTE, deniedPerTry: 0.88 },
     },
     {
@@ -56,7 +56,7 @@ export const statsStepsWeek = {
       gateWaitMs: 45 * MINUTE,
       deniedPerTry: 0.47,
       denials: [{ call: 'git', count: 20, runs: 12 }],
-      memory: { tries: 80, measured: 80, medianBytes: 1.6 * GI, p90Bytes: 2.5 * GI, maxBytes: 3.4 * GI, askedBytes: 2 * GI, aboveAsked: 22 },
+      memory: { tries: 80, measured: 80, medianBytes: 1.6 * GI, p90Bytes: 2.5 * GI, maxBytes: 3.4 * GI, askedBytes: 2 * GI, aboveAsked: 22, inUse: { measured: 80, medianBytes: 1.2 * GI, p90Bytes: 2 * GI, maxBytes: 2.9 * GI, aboveAsked: 9 } },
       before: { tries: 90, costUsd: 240, ranMs: 1500 * MINUTE, gateWaitMs: 50 * MINUTE, deniedPerTry: 0.5 },
     },
     {
@@ -83,7 +83,7 @@ export const statsStepsWeek = {
         { call: 'npm', count: 9, runs: 6 },
         { call: 'find', count: 4, runs: 3 },
       ],
-      memory: { tries: 294, measured: 294, medianBytes: 2.2 * GI, p90Bytes: 5.1 * GI, maxBytes: 7.6 * GI, askedBytes: 2 * GI, aboveAsked: 147 },
+      memory: { tries: 294, measured: 294, medianBytes: 2.2 * GI, p90Bytes: 5.1 * GI, maxBytes: 7.6 * GI, askedBytes: 2 * GI, aboveAsked: 147, inUse: { measured: 294, medianBytes: 1.8 * GI, p90Bytes: 4.2 * GI, maxBytes: 6.5 * GI, aboveAsked: 101 } },
       before: { tries: 330, costUsd: 800, ranMs: 8000 * MINUTE, gateWaitMs: 0, deniedPerTry: 0.4 },
     },
     {
@@ -97,7 +97,7 @@ export const statsStepsWeek = {
       ranMs: 2200 * MINUTE,
       gateWaitMs: 8 * MINUTE,
       deniedPerTry: 0.2,
-      memory: { tries: 147, measured: 140, medianBytes: 0.9 * GI, p90Bytes: 1.4 * GI, maxBytes: 1.9 * GI, askedBytes: 2 * GI, aboveAsked: 0 },
+      memory: { tries: 147, measured: 140, medianBytes: 0.9 * GI, p90Bytes: 1.4 * GI, maxBytes: 1.9 * GI, askedBytes: 2 * GI, aboveAsked: 0, inUse: { measured: 140, medianBytes: 0.6 * GI, p90Bytes: 1 * GI, maxBytes: 1.3 * GI, aboveAsked: 0 } },
       before: { tries: 150, costUsd: 210, ranMs: 2300 * MINUTE, gateWaitMs: 9 * MINUTE, deniedPerTry: 0.25 },
     },
     {
@@ -113,7 +113,7 @@ export const statsStepsWeek = {
       deniedPerTry: 0,
       checks: { passed: 83, refused: 0, unfinished: 0 },
       checkRows: [{ workflow: 'build', check: 'merge', count: 83, medianMs: MINUTE, p90Ms: 3 * MINUTE, refused: 0 }],
-      memory: { tries: 83, measured: 83, medianBytes: 0.3 * GI, p90Bytes: 0.4 * GI, maxBytes: 0.5 * GI, askedBytes: 1 * GI, aboveAsked: 0 },
+      memory: { tries: 83, measured: 83, medianBytes: 0.3 * GI, p90Bytes: 0.4 * GI, maxBytes: 0.5 * GI, askedBytes: 1 * GI, aboveAsked: 0, inUse: { measured: 0, medianBytes: null, p90Bytes: null, maxBytes: null, aboveAsked: 0 } },
       before: { tries: 80, costUsd: 20, ranMs: 280 * MINUTE, gateWaitMs: 2 * MINUTE, deniedPerTry: 0 },
     },
     {

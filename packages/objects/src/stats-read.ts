@@ -214,6 +214,26 @@ export const StatsGroup = Schema.Struct({
             'What admission counted the latest of those sessions at, in bytes: its request, else its limit; null where it does not say.',
         }),
         aboveAsked: Schema.Number.annotate({ description: 'How many measured sessions peaked above what admission counted them at.' }),
+        inUse: Schema.Struct({
+          measured: Schema.Number.annotate({
+            description:
+              'How many of those had the most they held in use measured, file cache left out: kept only for a session run under a memory limit.',
+          }),
+          medianBytes: Schema.NullOr(Schema.Number).annotate({
+            description: 'The median of the most each held in use, in bytes; null where none was measured.',
+          }),
+          p90Bytes: Schema.NullOr(Schema.Number).annotate({
+            description: 'The 90th percentile of the most each held in use, nearest rank, in bytes; null where none was measured.',
+          }),
+          maxBytes: Schema.NullOr(Schema.Number).annotate({
+            description: 'The most any held in use, in bytes; null where none was measured.',
+          }),
+          aboveAsked: Schema.Number.annotate({
+            description: 'How many measured sessions held more in use than admission counted them at.',
+          }),
+        }).annotate({
+          description: 'The same of the memory each session held in use, file cache left out: sampled, so a lower bound of what it held.',
+        }),
       }),
     ).annotate({
       description:

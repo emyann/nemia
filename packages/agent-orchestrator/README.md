@@ -4353,7 +4353,7 @@ whatever its roles. The daemon warns in its log while sessions may run bare. A f
 starts one: filed on the runtime as a `machine` task, on the host, its output followed to its end. A workflow's fix runs only where its factory's
 places are trusted (`fixRefusal`, `nemia factory trust <factory>`). A fix installs into the tools folder, `<WF_ROOT>/tools`, which the
 daemon puts first on its own PATH as it starts, the places' `toolsPath` folders after it and the daemon's own Node's folder last, with
-the places' `toolsEnv` set under it. `nemia readiness`, the read's former name, is refused, naming `nemia doctor`.
+the places' `toolsEnv` set under it.
 
 A fix says its kind (objects' `FIX_KINDS`): one the server runs (`puts`, a fix that says none); one a person types on the server
 (`typed`), offered not startable and refused `Invalid` by `startFix`, naming its command, since it asks for what a task cannot read, a

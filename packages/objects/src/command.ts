@@ -71,6 +71,23 @@ export type Args = Readonly<Record<string, string | number | boolean | readonly 
 type Filling = Record<string, string | number | boolean | readonly string[] | undefined>;
 
 /**
+ * What a word of a command line is on the MCP port, where it is not the key of its own name on the command's tool: the keys of the
+ * command's tools it gives (`keys`), the one of its tools it picks (`tool`: `--off` of `nemia hold` calls `unhold`), or why the port has
+ * nothing of it (`off`). A word that says none is the key it fills (`Flag.key`, `Flag.sets`), judged by `portBreaks`. Its keys are those of
+ * the tools `on` names; with none named, of the one it picks, else of every tool for a positional and of the first alone for a flag.
+ */
+export type WordPort =
+  | { readonly keys: readonly [string, ...string[]]; readonly tool?: string; readonly on?: readonly [string, ...string[]] }
+  | { readonly tool: string }
+  | { readonly off: string };
+
+/**
+ * What a command is on the MCP port beyond its tools: why it has none (`off`), or, of a command that has some, why each tool or key of
+ * them that no word of its command line gives has none (`own`, by the tool's name or the key's).
+ */
+export type VerbPort = { readonly off: string } | { readonly own: Readonly<Record<string, string>> };
+
+/**
  * An argument given by its place. `required`: the command is given too little without it, and the CLI prints its help; `optional`:
  * after the required, never starting `--`, each filled in the order the spec lists them (`library [<kind> [<name>]]`); `rest`: every
  * word after the required, joined by spaces, as one text; `many`: every word after the required that starts with no `-`, among the
@@ -78,6 +95,8 @@ type Filling = Record<string, string | number | boolean | readonly string[] | un
  */
 export type Positional = {
   readonly key: string;
+  /** What it is on the MCP port, where that is not the tool's key of its own name. */
+  readonly port?: WordPort;
   readonly takes: 'required' | 'optional' | 'rest' | 'many';
   /** `name`: something but spaces, as a run's id or a step's name; `text`: anything, empty included. */
   readonly kind: 'name' | 'text';
@@ -107,6 +126,8 @@ export type Flag = {
   readonly many?: boolean;
   /** That the CLI alone takes it, and why: no key of the entry's `input`, which the api calls it by. */
   readonly only?: { readonly side: 'cli'; readonly why: string };
+  /** What it is on the MCP port, where that is not the tool's key of its own name. */
+  readonly port?: WordPort;
 };
 
 /**
@@ -134,7 +155,8 @@ export type Spec = {
  * an entry; `as` for every other. `query`, the values of the endpoint's query keys its tool sends where a call gives none (a call that
  * gives one, an empty one included, sends its own). `task`, how its tool answers as an MCP task where a caller declares the tasks
  * extension (`LinkTask`); a link with none always answers its result. `tool: false` says the port lists no tool for the endpoint: it is
- * the person's alone, a verb nothing an agent may call needs, or the command line's, one a session has no use for (`auth whoami`).
+ * the person's alone, a verb nothing an agent may call needs, or the command line's; a command whose every link says so gives its reason
+ * in its `port.off`.
  */
 export type CommandLink = {
   readonly endpoint: ApiEndpointName;
@@ -182,7 +204,8 @@ export type LinkTask = FollowedTask | AskedAgainTask;
  * `general`, instead of `served`, the general verb it is (`GeneralVerb`), whose tool finds the endpoint of the kind it is given at call
  * time (`kindRouteOf`) rather than calling one; `manual`, the long help `nemia <name> --help` prints in place of running it, where it has
  * one; `ticks`, that what it files waits on the daemon's next pass; `asksAlways`, that an agent's call of it is asked of the person every
- * time, on a command classed `ask` alone; `check`, the refusal of its arguments before anything is read, pure, in its own words, or null:
+ * time, on a command classed `ask` alone; `port`, why the MCP port has no tool of it, or no word for a key of its tools (`VerbPort`);
+ * `check`, the refusal of its arguments before anything is read, pure, in its own words, or null:
  * the client runs it on what it parsed.
  */
 export type CommandWords = {
@@ -198,6 +221,7 @@ export type CommandWords = {
   readonly manual?: string;
   readonly ticks?: true;
   readonly asksAlways?: true;
+  readonly port?: VerbPort;
   readonly check?: (args: Args) => string | null;
 };
 

@@ -3,7 +3,7 @@
  * is over, or an ask goes unanswered past their time (`--for`, an hour unless another is given). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { saidFlags, saidRefusal, takesFor, takesOf, type Said } from './commands-flags.ts';
+import { NAMESPACE_FOUND, RUN_NAMED, saidFlags, saidRefusal, takesFor, takesOf, type Said } from './commands-flags.ts';
 import { BY_CAP, WHY_CAP } from './commands-runs-act.ts';
 import { timeoutRefusal } from './commands-runs-pause.ts';
 
@@ -44,6 +44,7 @@ function assignRefusal(args: Args) {
 /** `nemia assign`: a run in someone's hand; with `--off`, given back now. */
 export const ASSIGN_WORDS = {
   name: 'assign',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.assign' }, { endpoint: 'runs.unassign', as: 'unassign' }],
   usage: '<runId> [--to <name>] [--why "<words>"] [--for <d>]',
   help: [
@@ -60,7 +61,7 @@ export const ASSIGN_WORDS = {
     'nemia assign <runId> --off: give the run back now',
   ],
   spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [
       ...saidFlags(ASSIGN_SAID, 'nemia assign', 'an assignee', ASSIGN_TAKES, ASSIGN_SHAPE),
       {
@@ -70,7 +71,7 @@ export const ASSIGN_WORDS = {
         takes: FOR_TAKES,
         twice: `nemia assign takes --for once: an assignee has one time. ${ASSIGN_SHAPE}.`,
       },
-      { flag: '--off', kind: 'switch', key: 'off' },
+      { flag: '--off', kind: 'switch', key: 'off', port: { tool: 'unassign' } },
     ],
     unknown: (arg) => `nemia assign does not take ${arg}. It takes the run, then who has it or --off: ${ASSIGN_SHAPE}.`,
     apart: (_value, flag) => takesFor(ASSIGN_TAKES, flag),

@@ -4,7 +4,7 @@
  * order. A label query's grammar is the api's to judge. Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { selectorFlag } from './commands-flags.ts';
+import { PRINTS, selectorFlag } from './commands-flags.ts';
 import { STATS_BY, STATS_VIEWS } from './words.ts';
 
 /** A key of what `nemia stats` is given a flag for: the days, the key to go by, and a filter per key. */
@@ -124,10 +124,11 @@ export const STATS_WORDS = {
         key,
         takes: statsTakes(key),
         twice: `nemia stats takes --${key} once.`,
+        ...(key === 'factory' ? { port: { keys: ['ofFactory'] as const } } : key === 'repo' ? { port: { keys: ['ofRepo'] as const } } : {}),
       })),
       selectorFlag('nemia stats'),
-      { flag: '--line', kind: 'switch', key: 'line' },
-      { flag: '--json', kind: 'switch', key: 'json' },
+      { flag: '--line', kind: 'switch', key: 'line', port: PRINTS },
+      { flag: '--json', kind: 'switch', key: 'json', port: PRINTS },
     ],
     unknown: (arg) =>
       `nemia stats does not take ${arg}. It takes ${STATS_KEYS.map((k) => `--${k}`).join(', ')}, -l <key>=<value>, and --line or --json.`,

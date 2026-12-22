@@ -15,10 +15,11 @@
  * moved command `server`, the read.
  */
 import { CONFIG_VERB, type Chosen, chosenOf, config, unheld } from './context.ts';
-import { doctor, RETIRED_VERB, retiredVerb } from './doctor.ts';
+import { doctor } from './doctor.ts';
 import { type Entry, spawned, unlocal } from './local.ts';
 import { PAIR_VERB, pair } from './pair.ts';
 import { type ClientVerb, MACHINE_VERBS, MOVED_COMMANDS, type MovedName, nameOf, type ReadVerb, routeOf } from './route.ts';
+import { type FirstVerb, SERVER_UPGRADE } from './verbs.ts';
 import { renamedIn, retiredIn } from 'objects';
 import { Refused } from './refused.ts';
 import { commanded } from './commands/commanded.ts';
@@ -93,14 +94,10 @@ const stranded = (argv: readonly string[], name: string, context: string) =>
 const carryUnlocal = (argv: readonly string[]) =>
   (argv[0] === 'doctor' && argv[1] === 'carry' ? argv.filter((word) => word !== '--local') : argv) satisfies readonly string[];
 
-/**
- * The verbs answered before any context or route is read: `nemia config` and `nemia pair`, about the client's own config, and the
- * retired word `readiness`, refused naming `nemia doctor`.
- */
-const FIRST: Readonly<Record<string, (args: readonly string[]) => Promise<number>>> = {
+/** Each verb answered before any context or route is read (`FIRST_VERBS`), about the client's own config, and its runner. */
+const FIRST: Readonly<Record<FirstVerb, (args: readonly string[]) => Promise<number>>> = {
   [CONFIG_VERB]: config,
   [PAIR_VERB]: pair,
-  [RETIRED_VERB]: () => Promise.reject(retiredVerb()),
 };
 
 /**
@@ -117,10 +114,9 @@ async function spawnedHere(argv: readonly string[], entry: Entry, help: boolean,
 /**
  * Runs `argv` and answers the exit code: on the api for a read of the client's, a verb of its own and a command whose words it holds,
  * else on the old path under `entry`, a verb about this machine; refused, exit 2, where `--local` is typed (`localRefused`) but on `doctor
- * carry` (`carryUnlocal`), for a word stranded under a remote context (`stranded`), under a context the config does not hold, and for the
- * retired word `readiness` (`RETIRED_VERB`), naming `nemia doctor` (`retiredVerb`), and for a command retired with none in its place
- * (`objects`' `retiredIn`: `chat speakers|allow|disallow`), naming what to type instead. A former name is run as the name it became
- * (`objects`' `renamedIn`), its hint said on stderr.
+ * carry` (`carryUnlocal`), for a word stranded under a remote context (`stranded`), under a context the config does not hold, and for a
+ * command retired with none in its place (`objects`' `retiredIn`: `chat speakers|allow|disallow`), naming what to type instead. A former
+ * name is run as the name it became (`objects`' `renamedIn`), its hint said on stderr.
  * @param typed The words typed after the bin's name.
  * @param entry Which bin was typed, `nemia` or the `wf` alias, whose entry a spawn takes: `nemia` where it is left out.
  */
@@ -148,7 +144,7 @@ async function routed(argv: readonly string[], name: string, entry: Entry): Prom
   if (chosen.kind === 'refused' && !ofTheMachine(name)) throw unheld(chosen.name);
   if (route === 'process') return exportsAFactory(argv) ? templateExported(argv, entry) : spawnedHere(argv, entry, help, chosen);
   if (entry === 'wf') process.stderr.write(`${WF_HINT}\n`);
-  if (name === 'server' && argv[1] === 'upgrade') return server(argv.slice(1));
+  if (argv.slice(0, 2).join(' ') === SERVER_UPGRADE) return server(argv.slice(1));
   if (isMoved(name)) return commanded(name, argv.slice(name.split(' ').length));
   const verb = Object.entries(own(entry)).find(([word]) => word === name)?.[1];
   if (verb !== undefined) return verb(argv.slice(1));

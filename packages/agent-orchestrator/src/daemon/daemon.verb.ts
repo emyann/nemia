@@ -5,7 +5,7 @@
  * the command line alone: the api is the daemon.
  */
 import { Effect, Schedule } from 'effect';
-import { LAST_TAKES } from 'objects';
+import { PRINTS, LAST_TAKES } from 'objects';
 import type { Command } from '../command/entry.verb.ts';
 import { DEMAND_POLL_MS, DEMAND_WAIT_MS } from '../demand/demand.ts';
 import { tried } from '../runtime-client.ts';
@@ -73,7 +73,7 @@ export const DAEMON: Command<DaemonAnswer> = {
         twice: 'nemia daemon takes --include once: list the parts comma-separated.',
       },
       { flag: '--last', kind: 'text', key: 'last', takes: LAST_TAKES, twice: 'nemia daemon takes --last once.' },
-      { flag: '--json', kind: 'switch', key: 'json' },
+      { flag: '--json', kind: 'switch', key: 'json', port: PRINTS },
     ],
     unknown: (arg) => `nemia daemon does not take ${arg}: nemia daemon [--include <parts>] [--last <n>] [--json].`,
   },

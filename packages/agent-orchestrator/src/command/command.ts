@@ -14,8 +14,24 @@ import {
   FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   RECORD_WORDS,
-  APPLY_SPEC,
   STEP_WORDS,
+  APPLY_WORDS,
+  CLIENT_WORDS,
+  COPY_WORDS,
+  DECIDE_WORDS,
+  DELETE_WORDS,
+  EXPLAIN_WORDS,
+  FACTORY_HOME_WORDS,
+  FACTORY_MOVE_WORDS,
+  GET_WORDS,
+  INBOX_FILES_WORDS,
+  LABEL_WORDS,
+  LIBRARY_ADD_WORDS,
+  LIBRARY_RM_WORDS,
+  PROPOSE_WORDS,
+  SKILLS_DROP_WORDS,
+  SKILLS_USE_WORDS,
+  WATCH_WORDS,
   MACHINE_VERBS,
   SERVER_READ_WORDS,
   WORKFLOWS_KEYS_WORDS,
@@ -126,93 +142,43 @@ export const amountIn = (args: Args, key: string) => {
 };
 
 /**
- * The verbs outside the table the api serves, each with its usage and help as `nemia`'s help prints them, its class, and the endpoint
- * that serves it: `nemia decide`, a read, which the client prints off the run's decision (`decisionRead`), served as data
- * (`runs.decision`); `nemia get`, `apply`, `delete`, `label` and `copy`, the client's own verbs over every kind discovery lists (each a
- * general verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia
- * propose`, which asks the api to judge and file a proposal (`proposals.create`) or asks for its undo (`proposals.undo`), `nemia
- * proposals approve` and `decline`, which ask the api to judge a waiting one (`proposals.approve`, `proposals.decline`), and `nemia
- * explain`, which reads discovery (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads
- * itself, with no handler here:
- * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory
- * permissions`, `nemia factory server sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at
- * a shell. Her fence, the MCP port and the roles read them beside the table. This CLI runs none of them, and answers each with its help.
+ * The verbs this CLI runs none of, each by its words in `objects`, where the client reads them too: the general verbs over every kind
+ * discovery lists (`general`: each one's tool finds the endpoint of the kind a call names, at call time, and links none of its own),
+ * `decide`, `propose`, the proposals' and `explain`; the verbs whose answer the api reads itself, with no handler here; and the verbs
+ * the client alone runs (`CLIENT_WORDS`). With `TABLE` they are every verb of the command line: her fence and skill, the MCP port, the
+ * roles, `nemia`'s help and the rule that pairs a verb with its tool (`portBreaks`) read both. This CLI answers each with its help.
  */
-export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general' | 'asksAlways'> & {
+export const CLI_VERBS: readonly (Pick<
+  CommandSpec,
+  'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general' | 'asksAlways' | 'port'
+> & {
   readonly spec?: Spec;
 })[] = [
-  {
-    name: 'decide',
-    usage: '<runId> [--sensitive <globs>]',
-    help: ['what the run produced, and the choice it leaves you (nemia decide --help)'],
-    class: 'read',
-    served: [{ endpoint: 'runs.decision', query: { diffs: '' } }],
-  },
-  {
-    name: 'get',
-    usage: '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...',
-    help: [
-      'the objects of a resource the api serves, or one by its name; runs prints',
-      "the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)",
-    ],
-    class: 'read',
-    general: 'get',
-  },
-  {
-    name: 'apply',
-    usage: '-f <file|-> [-n <namespace>] [--no-trust] [--dry-run]',
-    help: [
-      'write the objects a file holds whole, each as the api serves its kind;',
-      '--dry-run checks the file and writes nothing (nemia apply --help)',
-    ],
-    class: { bare: 'ask', readsUnder: '--dry-run' },
-    asksAlways: true,
-    general: 'apply',
-    spec: APPLY_SPEC,
-  },
-  {
-    name: 'delete',
-    usage: '<resource>[/<name>] [<name>] [-n <namespace>]',
-    help: ['remove one object of a resource the api serves, by its name (nemia delete --help)'],
-    class: 'ask',
-    general: 'delete',
-  },
-  {
-    name: 'label',
-    usage: '<resource>[/<name>] [<name>] <key=value|key->... [--overwrite] [-n <namespace>]',
-    help: ["edit a run's or a card's labels: key=value sets a key, key- removes it (nemia label --help)"],
-    class: 'act',
-    general: 'label',
-  },
-  {
-    name: 'copy',
-    usage: '<resource>[/<name>] [<name>]',
-    help: ["copy a builtin item into the person's library, by its name (nemia copy --help)"],
-    class: 'act',
-    general: 'copy',
-  },
-  {
-    name: 'propose',
-    usage: '-f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]',
-    help: ['propose the objects a file holds to a factory, for a person to approve (nemia propose --help)'],
-    class: 'act',
-    served: [{ endpoint: 'proposals.create' }, { endpoint: 'proposals.undo', as: 'propose_undo' }],
-  },
+  DECIDE_WORDS,
+  GET_WORDS,
+  APPLY_WORDS,
+  DELETE_WORDS,
+  LABEL_WORDS,
+  COPY_WORDS,
+  PROPOSE_WORDS,
   ...REST_PROPOSAL_WORDS,
-  {
-    name: 'explain',
-    usage: '<resource>[.<field>]...',
-    help: ['what a resource the api serves is, and each of its fields (nemia explain --help)'],
-    class: 'read',
-    served: [{ endpoint: 'discovery.resources' }],
-  },
+  EXPLAIN_WORDS,
   RECORD_WORDS,
   STEP_WORDS,
+  WATCH_WORDS,
   ...SERVER_READ_WORDS,
   FACTORY_COMMANDS_WORDS,
   FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
+  FACTORY_MOVE_WORDS,
+  FACTORY_HOME_WORDS,
   WORKFLOWS_KEYS_WORDS,
+  INBOX_FILES_WORDS,
+  SKILLS_USE_WORDS,
+  SKILLS_DROP_WORDS,
+  LIBRARY_ADD_WORDS,
+  LIBRARY_RM_WORDS,
+  ...CLIENT_WORDS,
 ];
 
 /** An entry of a table as `commandBreaks` reads it: whether it has a handler and an `input`, its spec, and its links. */

@@ -282,6 +282,12 @@ test('propose with no title is refused before any request; --why is no option', 
   assert.equal(why.requests.length, 0);
 });
 
+test('propose --body takes a text that opens with a dash, a list as Markdown writes one', async () => {
+  const { said, requests } = await sent(() => nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1', '--body', '- a list']));
+  assert.equal(said.code, 0, said.err);
+  assert.deepEqual(requests[1]?.body, { body: '- a list' });
+});
+
 test('with WF_SESSION_TOKEN unset or empty and no credential in the store, no request carries an Authorization header', async () => {
   for (const token of [undefined, '']) {
     const { said, requests } = await sent(() =>

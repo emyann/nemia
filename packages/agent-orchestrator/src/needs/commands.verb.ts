@@ -2,12 +2,11 @@
  * The commands of a machine's needs and its readiness, entries of the command table: `nemia doctor`, every piece the server needs with
  * the command or fix that puts it there (`readinessOf`), and `nemia doctor fix`, which starts a need's fix on the server (`startFix`)
  * and, at the command line, follows what it prints to its end (`followFix`), a code it declares shown on a line of its own. `nemia
- * readiness`, the read's former name, is refused, naming `nemia doctor` (`READINESS_RETIRED`). `nemia doctor carry` installs, at this
- * release's pins, the harnesses the store holds activated or a release carries (`carryHarnesses`): what `nemia upgrade` runs of the new
- * release before it switches.
+ * doctor carry` installs, at this release's pins, the harnesses the store holds activated or a release carries (`carryHarnesses`): what
+ * `nemia upgrade` runs of the new release before it switches.
  */
 import { Effect, Stream } from 'effect';
-import { JOB_PHASE_MEANS, readinessSaid, type Fix, type Readiness } from 'objects';
+import { READS_DISK, JOB_PHASE_MEANS, readinessSaid, type Fix, type Readiness } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { tried, wallNow } from '../runtime-client.ts';
@@ -177,7 +176,14 @@ const DOCTOR_FIX: Command<Fix> = {
       { flag: '--factory', kind: 'name', key: 'factory', takes: 'the factory whose workflow or repository declares the need' },
       { flag: '--workflow', kind: 'name', key: 'workflow', takes: 'the workflow that declares the need' },
       { flag: '--index', kind: 'text', key: 'index', takes: "which of the need's fixes, from 0" },
-      { flag: '--answer', kind: 'text', key: 'answer', many: true, takes: '<name>=<value>, given again for another' },
+      {
+        flag: '--answer',
+        kind: 'text',
+        key: 'answer',
+        many: true,
+        takes: '<name>=<value>, given again for another',
+        port: { keys: ['answers'] },
+      },
       {
         flag: '--detach',
         kind: 'switch',
@@ -242,6 +248,7 @@ export const DOCTOR_CARRY: Command<CarryRan> = {
   spec: { positionals: [], flags: [], unknown: (arg) => `nemia doctor carry takes nothing, not ${arg}: nemia doctor carry.` },
   writes: true,
   class: 'none',
+  port: READS_DISK,
   only: { side: 'cli', why: "it installs into this machine's tools folder, as the upgrade that runs it does" },
   handler: () =>
     Effect.gen(function* () {
@@ -263,24 +270,5 @@ export const DOCTOR_CARRY: Command<CarryRan> = {
   print: (ran) => [ran.harnesses.length ? `carried ${ran.harnesses.map((h) => `${h.name} ${h.pin}`).join(', ')}` : 'no harness to carry'],
 };
 
-/** What `nemia readiness`, the read's former name, is refused with: the command it became. */
-const RETIRED_WORDS = 'nemia readiness is retired: nemia doctor reads every piece, and nemia doctor fix <need> starts a fix.';
-
-/**
- * `nemia readiness`, the read's former name, and anything typed after it (`nemia readiness fix <need>`): refused (`Invalid`, exit 2),
- * naming `nemia doctor`. Run at the command line alone, served on no endpoint.
- */
-const READINESS_RETIRED: Command = {
-  name: 'readiness',
-  usage: '',
-  help: ['retired: nemia doctor reads what it read'],
-  spec: { positionals: [], flags: [], unknown: () => RETIRED_WORDS },
-  writes: false,
-  class: 'read',
-  only: { side: 'cli', why: 'retired: nemia doctor is the read, served on the port' },
-  handler: () => Effect.fail(new Invalid({ message: RETIRED_WORDS, details: { causes: [{ reason: 'FieldValueNotSupported' }] } })),
-  print: () => [],
-};
-
 /** The needs' and the readiness read's commands, in the order `nemia`'s help lists them. */
-export const NEEDS_COMMANDS: readonly Command[] = [DOCTOR, DOCTOR_FIX, DOCTOR_CARRY, READINESS_RETIRED] as readonly Command[];
+export const NEEDS_COMMANDS: readonly Command[] = [DOCTOR, DOCTOR_FIX, DOCTOR_CARRY] as readonly Command[];

@@ -3,6 +3,7 @@
  * table the CLI serves alone, since they change the person's machine. Each reaches the machine through its host (`ServiceHost`): the live
  * one at the command line, a fake in the tests, so no test starts a service.
  */
+import { HOLDS_DAEMON } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import os from 'node:os';
 import { isIP } from 'node:net';
@@ -719,6 +720,7 @@ const INSTALL: Command<Installed> = {
   writes: true,
   class: 'ask',
   only: CLI_ONLY,
+  port: HOLDS_DAEMON,
   handler: (args) =>
     Effect.flatMap(StoreRoot, (home) =>
       args.takeOver === undefined
@@ -741,6 +743,7 @@ const UNINSTALL: Command<Uninstalled> = {
   writes: true,
   class: 'ask',
   only: CLI_ONLY,
+  port: HOLDS_DAEMON,
   handler: (args) => uninstallService(args),
   print: (data) => data.lines,
 };
@@ -754,6 +757,7 @@ const STATUS: Command<ServiceStatus> = {
   writes: false,
   class: 'read',
   only: CLI_ONLY,
+  port: HOLDS_DAEMON,
   handler: (args) => serviceStatus(args),
   print: (data) => data.lines,
 };
@@ -778,6 +782,7 @@ export const ADDRESSES: Command<Addresses> = {
   },
   writes: false,
   class: 'read',
+  port: HOLDS_DAEMON,
   only: { side: 'cli', why: 'it reads the network interfaces of the machine the command runs on' },
   handler: () => Effect.sync(() => ({ addresses: machineAddresses(os.networkInterfaces()) })),
   print: (data, args) =>

@@ -217,4 +217,5 @@ export const BARE_WORDS = {
   writes: true,
   ticks: true,
   class: 'none',
+  port: { off: 'it lets every session run with no wall, so the person alone sets it' },
 } as const satisfies CommandWords;

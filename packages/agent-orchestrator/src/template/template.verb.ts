@@ -9,7 +9,7 @@ import { listedModels } from '../harness/models.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result, Schema } from 'effect';
-import { REVISIONS_POLICIES } from 'objects';
+import { READS_DISK, REVISIONS_POLICIES } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { leftOut, type Flag, type Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
@@ -156,6 +156,7 @@ const TEMPLATE_CHECK: Command<{ folder: string; digest: string | undefined }> = 
   writes: false,
   class: 'read',
   only: HERE,
+  port: READS_DISK,
   manual: TEMPLATE_HELP,
   handler: (args) => lintedTemplate(textOf(args, 'folder') ?? '', textOf(args, 'template')),
   print: ({ folder, digest }) => [`${folder} passes`, digestLine(digest)],
@@ -325,6 +326,7 @@ const TEMPLATE_EXPORT: Command<Exported> = {
   writes: true,
   class: 'ask',
   only: HERE,
+  port: READS_DISK,
   manual: TEMPLATE_HELP,
   handler: (args) =>
     Effect.gen(function* () {
@@ -364,6 +366,7 @@ const TEMPLATE_PACK: Command<{ out: string; digest: string }> = {
   writes: true,
   class: 'ask',
   only: HERE,
+  port: READS_DISK,
   manual: TEMPLATE_HELP,
   handler: (args) => packedTemplate(textOf(args, 'folder') ?? '', textOf(args, 'out'), process.cwd()),
   print: ({ out, digest }) => [`written: ${out}`, digestLine(digest)],
@@ -390,6 +393,7 @@ const TEMPLATE_UNPACK: Command<{ dir: string; digest: string | undefined }> = {
   writes: true,
   class: 'ask',
   only: HERE,
+  port: READS_DISK,
   manual: TEMPLATE_HELP,
   handler: (args) => unpackedTemplate(textOf(args, 'archive') ?? '', textOf(args, 'dir') ?? ''),
   print: ({ dir, digest }) => [`written: ${dir}`, digestLine(digest), `lint it: nemia template lint ${dir}`],

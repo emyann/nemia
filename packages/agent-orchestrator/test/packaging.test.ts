@@ -17,6 +17,12 @@ type Group = 'packaging' | 'allowed' | 'engine';
 
 const matches = (file: string, entry: string) => file.startsWith(entry);
 
+/** The entry that would list `file`: its folder under `src` or `bin`, or the file itself where it sits directly in one. */
+const entryFor = (file: string) => {
+  const parts = file.split('/');
+  return parts.length > 2 ? `${parts.slice(0, 2).join('/')}/` : file;
+};
+
 /** The group of `file`: the longest matching entry wins, and no match is the engine. */
 function groupOf(file: string, packaging: readonly string[], allowed: readonly string[]) {
   const best = (list: readonly string[]) => Math.max(-1, ...list.filter((e) => matches(file, e)).map((e) => e.length));
@@ -39,7 +45,7 @@ function packagingBreaks(imports: Readonly<Record<string, readonly string[]>>, p
     for (const t of targets)
       if (groupOf(t, packaging, allowed) === 'packaging')
         out.push(
-          `${file} imports ${t}, which is packaging: move what it needs out of packaging into its own concept, or list ${file.split('/').slice(0, 2).join('/')}/ in REACHES_PACKAGING in test/groups.ts with why`,
+          `${file} imports ${t}, which is packaging: move what it needs out of packaging into its own concept, or list ${entryFor(file)} in REACHES_PACKAGING in test/groups.ts with why`,
         );
   }
   return out;
@@ -64,6 +70,28 @@ test('REFUSED: an engine file that imports packaging by value, whatever the form
   assert.match(one('src/tick/advance.verb.ts', "import { x } from '../archive/archive.ts';")[0] ?? '', /advance\.verb\.ts.*archive\.ts/);
   assert.equal(one('src/zzz/x.ts', "import { x } from '../archive/archive.ts';").length, 1);
   assert.equal(one('src/skills/skills.ts', "import { x } from './catalog.store.ts';").length, 1);
+});
+
+test('where a packaging entry and an allowed one both match, the longer wins, whichever list it is in', () => {
+  const one = (text: string, packaging: string[], allowed: string[]) =>
+    packagingBreaks({ 'src/inbox/inbox.store.ts': valueTargets('src/inbox/inbox.store.ts', text) }, packaging, allowed).length;
+  const applied = "import { x } from '../factory/applied/applied.store.ts';";
+  assert.equal(one(applied, ['src/factory/applied/'], ['src/factory/']), 1);
+  assert.equal(one("import { x } from '../factory/factory.store.ts';", ['src/factory/applied/'], ['src/factory/']), 0);
+  assert.equal(one(applied, ['src/factory/'], ['src/factory/applied/']), 0);
+});
+
+test('the entry a refusal says to list clears it, for a file in a folder and for one directly under src or bin', () => {
+  for (const [file, entry] of [
+    ['src/tick/advance.verb.ts', 'src/tick/'],
+    ['src/run.ts', 'src/run.ts'],
+    ['bin/nemia.ts', 'bin/nemia.ts'],
+  ] as const) {
+    const imports = { [file]: ['src/archive/archive.ts'] };
+    const named = /\blist (\S+) in\b/.exec(packagingBreaks(imports, PACK, ALLOW)[0] ?? '')?.[1] ?? '';
+    assert.equal(named, entry);
+    assert.deepEqual(packagingBreaks(imports, PACK, [...ALLOW, named]), []);
+  }
 });
 
 test('what is not a break: a type import, an allowed folder, and packaging reaching the engine', () => {

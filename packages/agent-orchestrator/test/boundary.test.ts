@@ -119,7 +119,8 @@ const STORE_BOTTOM = [
  * The store files another store file may import, each with the store files it may import itself: the bottom, the skills read
  * (`skills/read.store.ts`) among it, then the agents read on it with a person's custom instructions (`agents/read.store.ts`), the folders
  * on both (`folder.store.ts`), the run store on them and the store's pause on the bottom, the schedules' cron and tries on the run store, a
- * templated factory's tree, base and status on it (`applied.store.ts`), the factories on the run store and both, and the run store's files
+ * templated factory's tree, base and status on it (`applied.store.ts`), a factory's card triggers on that
+ * (`card-triggers.store.ts`), the factories on the run store and both, and the run store's files
  * on them and on the configuration (`record/files.store.ts`, whose `keptRuns` reads `WF_VERIFY_REST`), the door's pattern on the store's
  * root (`door.store.ts`) and each door on it and the stores it is over — the Run door on its records in the keyspace
  * (`runs/records.store.ts`, on the pattern, the keyspace, the pause, the run store and its files), the Factory door on the factories and a

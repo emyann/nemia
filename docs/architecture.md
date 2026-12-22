@@ -1,7 +1,7 @@
 # Architecture
 
 Three packages and three apps, in layers. Each layer owns one thing and is reached through a
-short list of entries, its public contract. Four rules keep it that way, and each is a test that fails the suite when
+short list of entries, its public contract. The rules below keep it that way, and each is a test that fails the suite when
 broken. This page says what the tests hold; the tests are the rules.
 
 ## The layers
@@ -972,8 +972,9 @@ alias is held to the same row.
 **6. The run engine never imports packaging.** Packaging is the code that brings a package (a template, an add-on, a skill catalog or
 plugin, an agent source) into a factory and keeps it up to date: `src/template`, `adopt`, `archive`, `sources`, `factory/applied`,
 `factory/upgrade` and the `skills/catalog`, `install` and `plugin` files. The engine is every other file of `src` and `bin`: a new folder
-is held by the rule the day it is written. A few folders are no engine and may import packaging (the CLI's verb table, the controller, a
-factory's own door, the drawing of the whole model, the package's entry), each listed with why. The rule counts value imports; a type
+is held by the rule the day it is written. What is no engine and may import packaging is listed with why:
+`src/command`, `apply`, `controller`, `definition-index`, `factory` (the whole folder but its two packaging parts), `library`, `propose`,
+`model` and the package's entry, `src/runner.ts`. The rule counts value imports; a type
 import is erased. Packaging may import the engine. `packages/agent-orchestrator/test/packaging.test.ts` holds it over
 `test/groups.ts`, with no baseline, and its refusal names the import and both fixes.
 

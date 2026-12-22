@@ -28,16 +28,18 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
     gets: 'every-run',
     repository: null,
     chosen: false,
+    workflowOnly: false,
     homeOff: false,
     namedBy: [],
-    missing: null,
+    missing: false,
     installed: null,
     ...extra,
   }) satisfies FactorySkillRow;
 
 /**
  * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
- * off, one whose folder is gone, and one named by agents and steps.
+ * off, one whose folder is gone, one of the library named and not added, three a built-in workflow alone holds (two its own
+ * agent names, one of them with a row, and one another agent names), and one several steps name.
  */
 const SKILLS = [
   skill('review-a-change'),
@@ -72,9 +74,48 @@ const SKILLS = [
     gets: 'named',
     chosen: true,
     namedBy: ['reviewer'],
-    missing: 'lost-skill is no longer found: put the skill back, or forget its row.',
+    missing: true,
+  }),
+  skill('unadded-skill', { origin: 'user', storedIn: 'library', gets: 'named', namedBy: ['reviewer'], missing: true }),
+  skill('judge-the-instructions', { origin: 'builtin', storedIn: 'builtin', gets: 'named', namedBy: ['themis'], workflowOnly: true }),
+  skill('read-the-stats', { origin: 'builtin', storedIn: 'builtin', chosen: true, namedBy: ['argus'], workflowOnly: true }),
+  skill('groom-the-inbox', {
+    origin: 'builtin',
+    storedIn: 'builtin',
+    gets: 'named',
+    namedBy: ['reviewer'],
+    missing: true,
+    workflowOnly: true,
+  }),
+  skill('running-tests-before-a-push', {
+    storedIn: 'factory',
+    gets: 'named',
+    namedBy: ['build/implement', 'quick/implement', 'instructions-review/apply-changes'],
   }),
 ] satisfies FactorySkillRow[];
+
+/**
+ * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is
+ * stored stays in its column, and the choice of who gets it is no wider than its word asks, with a few pixels of
+ * its column to spare: a screen that draws text at fractions of a pixel draws the word wider than this browser does. It is measured once
+ * the board's face is loaded, since the first story of the file is drawn before it, in a wider one.
+ */
+async function expectReadable(canvasElement: HTMLElement) {
+  await document.fonts.ready;
+  const names = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.firstElementChild?.firstElementChild);
+  for (const name of names) await expect(name?.scrollWidth).toBeLessThanOrEqual(name?.clientWidth ?? 0);
+  for (const namer of canvasElement.querySelectorAll('[data-skill-namer]')) {
+    const line = Number.parseFloat(getComputedStyle(namer).lineHeight);
+    await expect(namer.getBoundingClientRect().height).toBeLessThan(line * 1.5);
+  }
+  for (const stored of canvasElement.querySelectorAll('[data-skill-stored]'))
+    await expect(stored.scrollWidth).toBeLessThanOrEqual(stored.clientWidth);
+  for (const button of canvasElement.querySelectorAll('[data-skill-gets-control] button')) {
+    const { width } = button.getBoundingClientRect();
+    await expect(width).toBeLessThanOrEqual(192);
+    await expect(width + 4).toBeLessThanOrEqual(button.closest('[data-skill-gets-control]')?.getBoundingClientRect().width ?? 0);
+  }
+}
 
 /**
  * A factory's skills in one list, one story a state: every kind of row with its choice of who gets it, a skill the home turns off with
@@ -96,11 +137,14 @@ export const Mixed: Story = {
     await expect(canvasElement.querySelector('[data-factory-skill="old-habit"] [data-skill-note]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="lost-skill"] [data-skill-missing]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="judge-the-instructions"] [data-skill-missing]')).toBeNull();
+    for (const missing of canvasElement.querySelectorAll('[data-skill-missing]')) await expect(missing).not.toHaveTextContent('nemia');
     await expect(canvasElement.querySelector('[data-factory-skill="shell-tips"] [data-skill-repository]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="repo-tips"] [data-skill-repository]')).toBeNull();
     const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
     await expect(removes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['grilling', 'shell-tips']);
     await expect(canvasElement.querySelector('[data-factory-skill="tidy"] [data-skill-kept]')).not.toBeNull();
+    await expectReadable(canvasElement);
   },
 };
 
@@ -112,12 +156,13 @@ export const Removed: Story = {
   },
 };
 
-/** Give to… tells its caller the skill's name; a missing skill has none. */
+/** Give to… tells its caller the skill's name; a missing skill has none, nor has a built-in workflow's own, with a row or not. */
 export const Given: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give to… tidy' }));
     await expect(args.onGive).toHaveBeenCalledWith('tidy');
-    await expect(canvasElement.querySelector('[data-skill-give="lost-skill"]')).toBeNull();
+    for (const none of ['lost-skill', 'unadded-skill', 'judge-the-instructions', 'read-the-stats', 'groom-the-inbox'])
+      await expect(canvasElement.querySelector(`[data-skill-give="${none}"]`)).toBeNull();
   },
 };
 
@@ -143,20 +188,26 @@ export const Narrow: Story = {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     await expect(canvasElement.querySelector('[data-factory-skill="grilling"] [data-skill-remove]')).toBeVisible();
+    await expectReadable(canvasElement);
   },
 };
 
-/** The same list in a wide window: the rows are a table under its headings. */
+/**
+ * The same list in a wide window, where the page caps it at 768 px: the rows are a table under its headings, a long name takes a second
+ * line and no step is split.
+ */
 export const Wide: Story = {
   decorators: [
     (Story) => (
-      <div style={{ width: 1100 }}>
+      <div style={{ width: 768 }}>
         <Story />
       </div>
     ),
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
+    await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-stored] > span')).not.toBeVisible();
+    await expectReadable(canvasElement);
   },
 };
 

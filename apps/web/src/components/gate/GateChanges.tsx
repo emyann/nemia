@@ -1,12 +1,12 @@
 /**
  * The changes an applying node behind a gated step will carry out, at its gate: the rows the api says (`step.gate.changes`, objects'
- * `StepGate`), each a yes (checked) until the person unchecks it, and what an approval sends of the unchecked (`declinedOf`). Once the
- * step is approved, the rows say what the approval declined, read only. Nothing moves: a choice changes in place.
+ * `StepGate`), read only, and what an approval sends of what the person answered of them in the gate (`GateToDo`): those unticked
+ * (`declinedOf`), those that widen access said yes to (`acceptedOf`), and those it still waits on (`unansweredOf`).
  */
 import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
 import { fieldLines, type FieldChange } from 'objects';
-import { Body, Checkbox, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
 import { ObjectChip, WidensMark } from '@/components/look';
 import { emptyWords, FieldDiff } from './FieldDiff';
 
@@ -15,11 +15,11 @@ export type GateChanges = NonNullable<NonNullable<StepView['gate']>['changes']>;
 /** What a person unchecked, by `<node>/<name>`. */
 export type Unchecked = ReadonlySet<string>;
 
-/** No change unchecked: every change a yes. */
-const NONE: Unchecked = new Set<string>();
-
-/** The key of a change among the rows: its node and its name. */
-const keyOf = (c: { node: string; name: string }) => `${c.node}/${c.name}`;
+/**
+ * The key of a change among the rows: its node and its name.
+ * @param c The change.
+ */
+export const keyOf = (c: { node: string; name: string }) => `${c.node}/${c.name}`;
 
 /**
  * What an approval sends of the person's choices: each unchecked change by its node and name, in the gate's order; none where nothing is
@@ -30,8 +30,11 @@ const keyOf = (c: { node: string; name: string }) => `${c.node}/${c.name}`;
 export const declinedOf = (changes: Frozen<GateChanges> | null | undefined, unchecked: Unchecked) =>
   (changes ?? []).filter((c) => unchecked.has(keyOf(c))).map(({ node, name }) => ({ node, name }));
 
-/** Whether a change widens access: a definition item the machinery judged so. Such a row starts unanswered and takes a Yes or a No. */
-const widens = (c: { widenedBy: readonly string[] | null }) => (c.widenedBy?.length ?? 0) > 0;
+/**
+ * Whether a change widens access: a definition item the machinery judged so. Such a row starts unanswered and takes a Yes or a No.
+ * @param c The change.
+ */
+export const widens = (c: { widenedBy: readonly string[] | null }) => (c.widenedBy?.length ?? 0) > 0;
 
 /**
  * What an approval sends of the changes the person accepted: each widening change said yes to, by its node and name, in the gate's order.
@@ -117,9 +120,9 @@ function ChangeObject({ o }: { o: Frozen<GateChanges>[number]['objects'][number]
 }
 
 /** What a definition change does: its objects, each with its diff, the lines it widens access by and why it cannot apply. */
-function ChangeDetail({ c }: { c: Frozen<GateChanges>[number] }) {
+export function ChangeDetail({ c }: { c: Frozen<GateChanges>[number] }) {
   return (
-    <div className="min-w-0 space-y-0.5 pl-6 text-on-surface-variant" data-change-detail>
+    <div className="min-w-0 space-y-0.5 text-on-surface-variant" data-change-detail>
       {c.objects.map((o) => (
         <ChangeObject key={`${o.kind}/${o.name}`} o={o} />
       ))}
@@ -145,105 +148,32 @@ function ChangeRead({ c, yes }: { c: Frozen<GateChanges>[number]; yes: boolean }
   );
 }
 
-/** A widening row: its words and a Yes and a No, neither chosen at first. */
-function ChangeAnswer({
-  c,
-  yes,
-  no,
-  answered,
-  onAnswer,
-}: {
-  c: Frozen<GateChanges>[number];
-  yes: boolean;
-  no: boolean;
-  answered: boolean;
-  onAnswer: (yes: boolean | null) => void;
-}) {
-  return (
-    <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1" data-unanswered={answered ? undefined : ''}>
-      <ChangeWords c={c} wide />
-      <Checkbox isSelected={yes} onChange={(next) => onAnswer(next ? true : null)}>
-        Yes
-      </Checkbox>
-      <Checkbox isSelected={no} onChange={(next) => onAnswer(next ? false : null)}>
-        No
-      </Checkbox>
-    </span>
-  );
-}
-
 /**
- * The rows of a gate's changes: a checkbox each while the step awaits its approval (`onUnchecked` given), the action and the change's title
- * beside it, wrapping where narrow; read only once approved, a declined one said so, and read only with nothing answered where a
- * closeout's view shows them while the gate waits (`proposed`).
+ * The rows of a gate's changes, read only: once approved, each as the approval left it, a declined one said so; and where a closeout's
+ * view shows them while the gate waits, each as proposed (`proposed`). A person answers them in the gate (`GateToDo`).
  */
-export function GateChangeRows({
-  step,
-  changes,
-  unchecked = NONE,
-  onUnchecked,
-  accepted = NONE,
-  onAccepted,
-  proposed = false,
-}: {
-  step: string;
-  changes: Frozen<GateChanges>;
-  unchecked?: Unchecked;
-  onUnchecked?: (next: Unchecked) => void;
-  accepted?: Unchecked;
-  onAccepted?: (next: Unchecked) => void;
-  proposed?: boolean;
-}) {
-  const answer = (key: string, yes: boolean | null) => {
-    const no = new Set(unchecked);
-    const accept = new Set(accepted);
-    no.delete(key);
-    accept.delete(key);
-    if (yes === true) accept.add(key);
-    else if (yes === false) no.add(key);
-    onUnchecked?.(no);
-    onAccepted?.(accept);
-  };
-  const toggle = (key: string, yes: boolean) => {
-    const next = new Set(unchecked);
-    if (yes) next.delete(key);
-    else next.add(key);
-    onUnchecked?.(next);
-  };
-  const open = onUnchecked !== undefined;
+export function GateChangeRows({ step, changes, proposed = false }: { step: string; changes: Frozen<GateChanges>; proposed?: boolean }) {
   return (
     <section
       aria-label={`The changes behind ${step}'s gate`}
-      data-gate-changes={open || proposed ? 'proposed' : 'approved'}
+      data-gate-changes={proposed ? 'proposed' : 'approved'}
       className="space-y-2 border border-outline-variant p-3"
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant">
-        {open
-          ? changes.some(widens)
-            ? 'Uncheck what you decline. Answer what widens access.'
-            : 'Changes to make once you approve. Uncheck any you decline.'
-          : proposed
-            ? 'The changes the step proposes'
-            : 'The changes the approval left'}
+        {proposed ? 'The changes the step proposes' : 'The changes the approval left'}
       </Label>
       <ul className="space-y-1">
         {changes.map((c) => {
           const key = keyOf(c);
-          const wide = widens(c);
-          const yes = open ? (wide ? accepted.has(key) : !unchecked.has(key)) : proposed || (wide ? c.accepted : !c.declined);
-          const answered = accepted.has(key) || unchecked.has(key) || c.accepted || c.declined;
+          const yes = proposed || (widens(c) ? c.accepted : !c.declined);
           return (
             <li key={key} data-change={key} data-yes={yes ? '' : undefined} className="min-w-0">
-              {open && wide ? (
-                <ChangeAnswer c={c} yes={accepted.has(key)} no={unchecked.has(key)} answered={answered} onAnswer={(v) => answer(key, v)} />
-              ) : open ? (
-                <Checkbox className="flex w-full min-w-0" isSelected={yes} onChange={(next) => toggle(key, next)}>
-                  <ChangeWords c={c} wide={false} />
-                </Checkbox>
-              ) : (
-                <ChangeRead c={c} yes={yes} />
+              <ChangeRead c={c} yes={yes} />
+              {(c.objects.length > 0 || widens(c) || c.message !== null) && (
+                <div className="pl-6">
+                  <ChangeDetail c={c} />
+                </div>
               )}
-              {(c.objects.length > 0 || wide || c.message !== null) && <ChangeDetail c={c} />}
             </li>
           );
         })}

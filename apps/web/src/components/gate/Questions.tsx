@@ -31,11 +31,15 @@ import { MODES, Refusal, useAsk } from './Ask';
 import { OptionTitle, QuestionHead, QuestionsRead } from './QuestionsRead';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
-import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { Body, Button, Checkbox, Radio, RadioGroup, TextField, Title } from '@/components/ui/ds';
+import { cn } from '../../lib/utils';
 import { CheckTile, CheckTileGroup, Pending, RadioTile, RadioTileGroup } from '@/components/look';
 
 /** The value a way out's tile holds in its question's group; an option's is `option:<its place>`, so no label an agent wrote meets it. */
 const WAY_VALUE: Record<WayOut, string> = { else: 'way:else', none: 'way:none' };
+
+/** The two ways out, in the order every question offers them. */
+const WAYS = ['else', 'none'] as const;
 
 /** The value of the option at `i` in its question's group. */
 const optionValue = (i: number) => `option:${i}`;
@@ -50,8 +54,32 @@ const pressedOf = (q: Frozen<Question>, value: string) =>
     | { way: WayOut }
     | { label: string };
 
-/** The tiles of one question: its options, then the two ways out, as radio tiles where it takes one and check tiles where it takes any. */
-function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draft; onDraft: (next: Draft) => void }) {
+/** The two ways out under a grid of tiles, across it, each the kit's `Way`: quiet, since each is for the case where no tile fits. */
+const QuietWays = ({ Way }: { Way: typeof Radio | typeof Checkbox }) => (
+  <div className="col-span-full flex flex-wrap gap-x-6">
+    {WAYS.map((way) => (
+      <Way key={way} value={WAY_VALUE[way]} data-way={way}>
+        {SERIES.ways[way].title}
+      </Way>
+    ))}
+  </div>
+);
+
+/**
+ * The tiles of one question: its options, then the two ways out, as radio tiles where it takes one and check tiles where it takes any;
+ * `plain`, the options two by two where there is the room and the ways out as plain radios or boxes under them.
+ */
+function QuestionTiles({
+  q,
+  draft,
+  onDraft,
+  plain,
+}: {
+  q: Frozen<Question>;
+  draft: Draft;
+  onDraft: (next: Draft) => void;
+  plain: boolean;
+}) {
   const { chose, way } = entryOf(draft, q.title);
   const recommended = recommendedOf(q);
   const options = q.options.map((o, i) => ({
@@ -61,7 +89,7 @@ function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
     description: o.meaning,
     marks: { 'data-option': o.label },
   }));
-  const ways = (['else', 'none'] as const).map((w) => ({
+  const ways = WAYS.map((w) => ({
     value: WAY_VALUE[w],
     title: SERIES.ways[w].title,
     description: SERIES.ways[w].line,
@@ -71,16 +99,17 @@ function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
     return (
       <RadioTileGroup
         aria-label={q.title}
-        layout="column"
+        layout={plain ? 'grid' : 'column'}
         value={way ? WAY_VALUE[way] : (options.find((o) => o.label === chose[0])?.value ?? null)}
         onChange={(value) => {
           const pressed = pressedOf(q, value);
           onDraft('way' in pressed ? wayDraft(draft, q, pressed.way, true) : chosenDraft(draft, q, pressed.label, true));
         }}
       >
-        {[...options, ...ways].map((t) => (
+        {(plain ? options : [...options, ...ways]).map((t) => (
           <RadioTile key={t.value} value={t.value} title={t.title} description={t.description} {...t.marks} />
         ))}
+        {plain && <QuietWays Way={Radio} />}
       </RadioTileGroup>
     );
   }
@@ -88,7 +117,7 @@ function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
   return (
     <CheckTileGroup
       aria-label={q.title}
-      layout="column"
+      layout={plain ? 'grid' : 'column'}
       value={value}
       onChange={(next) => {
         const added = next.find((v) => !value.includes(v));
@@ -99,9 +128,10 @@ function QuestionTiles({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
         onDraft('way' in pressed ? wayDraft(draft, q, pressed.way, on) : chosenDraft(draft, q, pressed.label, on));
       }}
     >
-      {[...options, ...ways].map((t) => (
+      {(plain ? options : [...options, ...ways]).map((t) => (
         <CheckTile key={t.value} value={t.value} title={t.title} description={t.description} {...t.marks} />
       ))}
+      {plain && <QuietWays Way={Checkbox} />}
     </CheckTileGroup>
   );
 }
@@ -140,13 +170,42 @@ function QuestionWords({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
   );
 }
 
-/** One question to answer: its head, its tiles and its ways out, and the person's words where they give some. */
-function QuestionAnswer({ q, n, draft, onDraft }: { q: Frozen<Question>; n: number; draft: Draft; onDraft: (next: Draft) => void }) {
+/** A question's head with no box around it: its number and title on one line, its body, and that it takes several where it does. */
+function PlainHead({ q, n }: { q: Frozen<Question>; n: number }) {
   return (
-    <fieldset data-question={q.title} className="min-w-0 space-y-3 border border-outline-variant p-3">
+    <div className="space-y-1">
+      <Title size="small" component="p" className="break-words text-on-surface">
+        {n}. {q.title}
+      </Title>
+      <Markdown className="text-on-surface-variant">{q.body}</Markdown>
+      {q.multiple && (
+        <Body size="small" component="p" data-takes="any" colorRole="on-surface-variant">
+          {SERIES.takesAny}
+        </Body>
+      )}
+    </div>
+  );
+}
+
+/** One question to answer: its head, its tiles and its ways out, and the person's words where they give some; `plain`, in no box. */
+function QuestionAnswer({
+  q,
+  n,
+  draft,
+  onDraft,
+  plain,
+}: {
+  q: Frozen<Question>;
+  n: number;
+  draft: Draft;
+  onDraft: (next: Draft) => void;
+  plain: boolean;
+}) {
+  return (
+    <fieldset data-question={q.title} className={cn('min-w-0 space-y-3', !plain && 'border border-outline-variant p-3')}>
       <legend className="sr-only">{`${SERIES.eyebrow(n)}: ${q.title}`}</legend>
-      <QuestionHead q={q} n={n} />
-      <QuestionTiles q={q} draft={draft} onDraft={onDraft} />
+      {plain ? <PlainHead q={q} n={n} /> : <QuestionHead q={q} n={n} />}
+      <QuestionTiles q={q} draft={draft} onDraft={onDraft} plain={plain} />
       <QuestionWords q={q} draft={draft} onDraft={onDraft} />
     </fieldset>
   );
@@ -154,7 +213,8 @@ function QuestionAnswer({ q, n, draft, onDraft }: { q: Frozen<Question>; n: numb
 
 /**
  * A series of questions, in the order asked, numbered from one: answered where `onDraft` is given, each question with its ways out;
- * read-only where it is not, under the field's name unless `headed` is false, with no control in it.
+ * read-only where it is not, under the field's name unless `headed` is false, with no control in it. `plain` draws each to answer with no
+ * box of its own, its tiles in a grid, for a caller whose own frame holds the series (the gate).
  */
 export function QuestionSeries({
   questions,
@@ -162,15 +222,17 @@ export function QuestionSeries({
   onDraft,
   field,
   headed = true,
+  plain = false,
 }: {
   questions: readonly Frozen<Question>[];
   draft?: Draft;
   onDraft?: (next: Draft) => void;
   field?: string;
   headed?: boolean;
+  plain?: boolean;
 }) {
   if (!onDraft) return <QuestionsRead field={field} headed={headed} questions={questions} />;
-  return questions.map((q, i) => <QuestionAnswer key={q.title} q={q} n={i + 1} draft={draft} onDraft={onDraft} />);
+  return questions.map((q, i) => <QuestionAnswer key={q.title} q={q} n={i + 1} draft={draft} onDraft={onDraft} plain={plain} />);
 }
 
 /**

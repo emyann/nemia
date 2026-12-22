@@ -4,19 +4,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  decideLine,
-  gateBrief,
-  gateCardLine,
-  gateFacts,
-  gateNodeLine,
-  gateOfStep,
-  gateOfSummary,
-  needWords,
-  readLink,
-  takenLine,
-} from '../src/lib/gate.ts';
-import type { Collision, Collisions, Decidable } from '../src/lib/api/decision.ts';
+import { collisionFacts, decideLine, gateCardLine, gateNodeLine, gateOfStep, gateOfSummary, readLink, takenLine } from '../src/lib/gate.ts';
+import type { Collision, Collisions } from '../src/lib/api/decision.ts';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { RunDetail } from '../src/lib/runView.ts';
 
@@ -74,18 +63,9 @@ const detail = (steps: Step[], over: Partial<RunDetail> = {}) =>
     ...over,
   }) as unknown as RunDetail;
 
-const tried = (round: number, n = 1) => ({ try: n, round }) as Step['tries'][number];
-
-/** A decision at an ending's gate that read `collisions`, with `more` over them. */
+/** A result's collisions, with `more` over a run no other collides with. */
 const colliding = (more: Partial<Collisions>) =>
-  ({
-    touched: [],
-    standings: [],
-    collisions: { onto: 'main', base: [], inFlight: [], colliding: [], said: 'no other run is in flight on main', ...more },
-  }) as unknown as Decidable;
-
-/** The facts under a gate past the round every one opens with, off `decision`. */
-const pastRound = (decision: Decidable | null) => gateFacts(detail([]), decision).filter((f) => f.label !== 'round');
+  ({ onto: 'main', base: [], inFlight: [], colliding: [], said: 'no other run is in flight on main', ...more }) satisfies Collisions;
 
 describe("gateOfSummary, readLink: the card's gate, what it approves and sends back, and none on a run held or called off", () => {
   test("the card's gate is the one the to-decide names: approving files what waits on it, and a send-back goes to the step itself", () => {
@@ -120,7 +100,6 @@ describe("gateOfSummary, readLink: the card's gate, what it approves and sends b
     const decide = { ...GATE_DECIDE, back: [] } as unknown as NonNullable<RunView['toDecide']>;
     const gate = gateOfSummary(summary({ toDecide: decide }))!;
     assert.equal(gateCardLine(gate), 'approve what plan handed on: it waits on no step to send back');
-    assert.equal(gateBrief(gate, []).sendingBack, null);
   });
   test('REFUSED: a run a person holds has no gate on its card, whether a to-decide or a step waiting at its gate names it — the package refuses the approval', () => {
     const holding = {
@@ -143,97 +122,17 @@ describe("gateOfSummary, readLink: the card's gate, what it approves and sends b
   });
 });
 
-describe("gateOfStep, gateFacts, needWords: the inspector's gate, the facts under it, and what else a run waits on a person for", () => {
-  test("the inspector's gate is read off the step: approving files what waits on it, and a send-back asks the step itself", () => {
+describe("gateOfStep, collisionFacts, decideLine: a step's gate, the runs its result collides with, and a result nobody decided", () => {
+  test("a step's gate is read off the step, and a send-back asks the step itself", () => {
     const plan = step('plan', { approve: 'approve plan', spec: {} as Step['spec'] });
     const run = detail([plan], { waitingOnYou: ['plan'] });
     const gate = gateOfStep(run, plan)!;
     assert.deepEqual(gate, { step: 'plan', back: ['plan'], onto: 'main' });
-    const brief = gateBrief(gate, ['implement']);
-    assert.equal(brief.waits, 'plan waits for your approval.');
-    assert.equal(brief.approving, 'Approve starts implement.');
-    assert.equal(brief.sendingBack, 'Send back retries plan, told your words.');
     assert.equal(gateOfStep({ ...run, waitingOnYou: [] }, plan), null, 'not waiting on you');
     assert.equal(gateOfStep({ ...run, cancelledAt: '2026-09-19T07:00:00.000Z' }, plan), null, 'called off');
     assert.equal(gateOfStep(run, { ...plan, approve: null }), null, 'no words: no gate offered');
   });
-  test("the facts under a gate: the round of its loop's cap and the cost, the review's word, each check's verdict, and — once the decision is read — what it touched and whether it merges", () => {
-    const steps = [
-      step('implement', { tries: [tried(1, 1), tried(2, 2)], check: { verdict: { result: 'passed', exit: 0 } } as Step['check'] }),
-      step('review', {
-        spec: { loop: 'implement', rounds: 3 } as Step['spec'],
-        tries: [tried(1), tried(2, 2)],
-        closeout: {
-          outcome: 'succeeded',
-          output: { again: false, concerns: [] },
-          tallies: [{ tally: 'concerns', value: 0 }],
-        } as unknown as Step['closeout'],
-      }),
-    ];
-    const decision = {
-      touched: [],
-      standings: [{ merge: { clean: false, conflicts: ['src/a.ts'], said: 'conflicts with main in 1 file: src/a.ts' } }, { merge: null }],
-    } as unknown as Decidable;
-    assert.deepEqual(gateFacts(detail(steps), decision), [
-      { label: 'round', said: 'round 2 of 3 · cost $1.20' },
-      { label: 'loop', said: 'review asks no further round', state: 'good', step: 'review' },
-      { label: 'check', said: 'implement: passed on try 2', state: 'good', step: 'implement' },
-      { label: 'merges', said: 'conflicts with main in 1 file: src/a.ts', state: 'bad' },
-    ]);
-    assert.equal(
-      gateFacts(detail(steps), null).some((f) => f.label === 'merges'),
-      false,
-      'not read yet: nothing said about the merge',
-    );
-    const findings = [
-      step('review', {
-        spec: { loop: 'implement' } as Step['spec'],
-        closeout: {
-          outcome: 'succeeded',
-          output: { again: true, concerns: [{}, {}] },
-          tallies: [{ tally: 'concerns', value: 2 }],
-        } as unknown as Step['closeout'],
-      }),
-    ];
-    assert.deepEqual(gateFacts(detail(findings, { cost: null }), null), [
-      { label: 'round', said: 'round 1 · cost not measured' },
-      { label: 'loop', said: 'review left concerns: 2, and asks another round', state: undefined, step: 'review' },
-    ]);
-    const accepted = [
-      {
-        ...findings[0],
-        gate: { awaiting: false, approval: { try: 1, at: '2026-09-20T00:00:00Z', message: 'fan-in teams are follow-up work' } },
-      },
-    ];
-    assert.deepEqual(
-      gateFacts(detail(accepted, { cost: null }), null)[1],
-      {
-        label: 'loop',
-        said: 'review left concerns: 2; a person accepted the work as it stands: fan-in teams are follow-up work',
-        state: undefined,
-        step: 'review',
-      },
-      'a loop a person ended out of rounds (`nemia approve`) still has `again: true` in its closeout: the fact says whose word ended it, with their words, not "asks another round"',
-    );
-    const undeclared = [
-      step('review', {
-        spec: { loop: 'implement' } as Step['spec'],
-        closeout: {
-          outcome: 'succeeded',
-          output: { again: true, findings: [{}, {}] },
-          tallies: [],
-        } as unknown as Step['closeout'],
-      }),
-    ];
-    assert.equal(
-      gateFacts(detail(undeclared, { cost: null }), null)[1]?.said,
-      'review signed off succeeded',
-      'a field named findings is counted by no one: nothing is counted where the step declares no tally',
-    );
-    const failed = [step('implement', { check: { verdict: { result: 'failed', exit: 1 } } as Step['check'] })];
-    assert.equal(gateFacts(detail(failed), null)[1]?.state, 'bad');
-  });
-  test('the facts under a gate: the runs in flight on its base, each it collides with and in which files', () => {
+  test("the facts of a result's collisions: the runs in flight on its base, each it collides with and in which files", () => {
     const conflict: Collision = {
       run: 'r-2',
       branch: 'wf/r-2/implement',
@@ -248,34 +147,18 @@ describe("gateOfStep, gateFacts, needWords: the inspector's gate, the facts unde
       said: "whether it merges onto r-4's x is not known",
     };
     const said = 'collides with 1 of the 2 runs in flight on main: r-2; whether it collides with r-4 is not known';
-    assert.deepEqual(pastRound(colliding({ inFlight: ['r-2', 'r-4'], colliding: [conflict, unknown], said })), [
+    assert.deepEqual(collisionFacts(colliding({ inFlight: ['r-2', 'r-4'], colliding: [conflict, unknown], said })), [
       { label: 'others', said, state: 'bad' },
       { label: 'collides', said: "wf/r-1/implement conflicts with r-2's wf/r-2/implement in 1 file: src/a.ts", state: 'bad' },
       { label: 'collides', said: "wf/r-1/implement whether it merges onto r-4's x is not known", state: undefined },
     ]);
-    assert.deepEqual(pastRound(colliding({ inFlight: ['r-4'], colliding: [unknown], said: 'not known' }))[0], {
+    assert.deepEqual(collisionFacts(colliding({ inFlight: ['r-4'], colliding: [unknown], said: 'not known' }))[0], {
       label: 'others',
       said: 'not known',
       state: undefined,
     });
   });
-  test('REFUSED: no fact of collisions under a gate whose decision read none, or is not read yet', () => {
-    assert.deepEqual(pastRound({ touched: [], standings: [], collisions: null } as unknown as Decidable), []);
-    assert.deepEqual(pastRound(null), []);
-  });
-  test('what else a run waits on a person for, in full words for the inspector and a line that fits for the card', () => {
-    assert.equal(needWords({ step: 'implement', kind: 'asks', needs: 'Which database?' }), 'implement asks: Which database?');
-    const wait = { words: 'waiting for a permission prompt', advice: 'answer it in Claude Code: claude agents, session ae/t-held/1' };
-    assert.equal(
-      needWords({ step: 'held', kind: 'harness', waitingFor: wait, lastLine: 'Try again in a minute' }),
-      `held is blocked by the harness; ${wait.words} — ${wait.advice}; its session said last: Try again in a minute`,
-    );
-    assert.equal(
-      needWords({ step: 'held', kind: 'harness', waitingFor: null, lastLine: 'Try again in a minute' }),
-      'held is blocked by the harness; its session said last: Try again in a minute',
-      'a harness that said nothing about what for',
-    );
-    assert.equal(needWords({ step: 'held', kind: 'harness', waitingFor: null, lastLine: null }), 'held is blocked by the harness');
+  test('a result nobody decided, in a line that fits the card', () => {
     assert.equal(decideLine(['wf/r/implement']), 'decide its result: a branch not merged');
     assert.equal(decideLine(['a', 'b']), 'decide its result: 2 branches not merged');
   });

@@ -1,6 +1,6 @@
 /**
  * What a step asks of a person, in its part: the run's page's own parts, never a copy, picked as her chat picks them (`broughtPart`): its
- * gate told and answered (`GateBrief`); the Decide section's row for its answer
+ * gate answered (`Gate`); the Decide section's row for its answer
  * (`AnswerRow`); Continue for a session the harness blocked; the note of a try already asked (`AskedRow`); else, in words, what it needs,
  * the calls its harness denied, and what it waits for. On the graph's node, one line of it.
  */
@@ -12,7 +12,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartSize, StepPartModel } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
 import { AnswerRow, Continue } from '../../gate/Decide';
-import { GateBrief } from '../../gate/GateBrief';
+import { Gate } from '../../gate/Gate';
 import { AskedRow } from '../../gate/Questions';
 import { Markdown } from '../../markdown/Markdown';
 import { Body } from '@/components/ui/ds';
@@ -49,7 +49,7 @@ function Words({ asks }: { asks: Asks }) {
 /** The form that answers the step, or its note, or its words, as `broughtPart` picks off the run as it is read now. */
 function Answered({ run, step, asks }: { run: RunDetail; step: StepView; asks: Asks }) {
   const part = broughtPart(broughtFacts(run, step.name));
-  if (part === 'gate') return <GateBrief run={run} step={step} />;
+  if (part === 'gate') return <Gate run={run} step={step} place="part" />;
   if (part === 'continue') return <Continue runId={run.id} step={step.name} line={step.commands.retry} />;
   const offer = offersOf(run).find((o): o is Answer => o.step === step.name && o.case !== 'continue');
   if (part === 'answer' && offer)

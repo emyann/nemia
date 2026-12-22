@@ -34,3 +34,14 @@ export const FRAME_AREA = 'mx-auto w-full max-w-(--frame-max)';
 
 /** The kit dialog's shell for a cut frame: it draws no surface of its own, and keeps the scrim, the focus trap and Escape. */
 export const CUT_MODAL = 'max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100vw-2rem)] min-w-0 overflow-visible bg-transparent p-0 shadow-none';
+
+/**
+ * How a sheet's panel grows out of the press that opened it and shrinks back into it: from the press's middle, which the overlay above it
+ * says as `--press-x` and `--press-y`, offsets from the window's middle; drawn at once under reduced motion.
+ */
+export const GROWS_FROM_PRESS = [
+  'mx-4 origin-[calc(50%+var(--press-x,0px))_calc(50%+var(--press-y,0px))]',
+  'data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-75 data-entering:duration-medium-2 data-entering:ease-emphasized-decelerate',
+  'data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-75 data-exiting:duration-short-4',
+  'motion-reduce:data-entering:animate-none motion-reduce:data-exiting:animate-none',
+].join(' ');

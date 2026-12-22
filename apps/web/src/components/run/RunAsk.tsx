@@ -1,8 +1,8 @@
 /**
- * What the run asks of a person, framed once at the top of its page: the first ask (`runAsksOf`) in a frame in the yours container, headed
- * `Waits on you` with its line, holding the form that answers it — the asking step's part at M, with its gate, its answer or its
- * Continue, the one filled action — or, for a decision with no step, what there is to decide. Any further ask follows as a line that
- * shows its step in the frame's bar. Nothing for a run that asks nothing.
+ * What the run asks of a person, framed once at the top of its page: the first ask (`runAsksOf`) in a frame in the yours container: a
+ * step's gate (`Gate`), which says itself what it asks; else headed `Waits on you` with its line, over the form that answers it — the
+ * asking step's part at M, with its answer or its Continue, the one filled action — or, for a decision with no step, what there is to
+ * decide. Any further ask follows as a line that shows its step in the frame's bar. Nothing for a run that asks nothing.
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
@@ -14,29 +14,11 @@ import { CutFrame } from '../look';
 import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';
 import { Gate } from '../gate/Gate';
-import { askedIn } from '@/lib/asks';
 import { gateOfStep } from '@/lib/gate';
 
 /** The step `step` of the run `view`, whose steps the frame has read, as its part at M in the ask's frame. */
 function Form({ view, step }: { view: RunDetail; step: string }) {
   const agents = useQuery(agentsQuery);
-  const own = view.steps.find((s) => s.name === step);
-  const gate = own ? gateOfStep(view, own) : null;
-  if (own && gate)
-    return (
-      <div data-run-ask-form className="min-w-0">
-        <Gate
-          runId={view.id}
-          step={step}
-          approveLine={own.commands.approve}
-          back={gate.back}
-          framed={false}
-          questions={askedIn(own.closeout)}
-          budgets={own.gate?.budgets}
-          changes={own.gate?.changes}
-        />
-      </div>
-    );
   return (
     <StepPart
       view={view}
@@ -52,6 +34,23 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
   );
 }
 
+/** The first ask in words, over the form that answers it, which is left out while the step's bar is open on it. */
+function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeof runAsksOf>[number]; elsewhere: boolean }) {
+  return (
+    <>
+      <div className="space-y-1">
+        <Label size="large" component="h2">
+          Waits on you
+        </Label>
+        <Body size="medium" className="break-words">
+          {ask.line}
+        </Body>
+      </div>
+      {ask.step === null ? <Decide run={view} /> : elsewhere ? null : <Form view={view} step={ask.step} />}
+    </>
+  );
+}
+
 /** The run `run`'s ask, framed. */
 export function RunAsk({ run }: { run: RunDetail }) {
   const { show, open } = useBar();
@@ -59,22 +58,19 @@ export function RunAsk({ run }: { run: RunDetail }) {
   const asks = read.view ? runAsksOf(read.view) : [];
   const [first, ...more] = asks;
   if (!first || !read.view) return null;
+  const own = read.view.steps.find((s) => s.name === first.step);
+  const gated = own && gateOfStep(read.view, own) ? own : null;
+  const elsewhere = open?.kind === 'step' && open.run === run.id && open.step === first.step;
   return (
     <section aria-label="Waits on you" data-run-ask={first.kind} data-step={first.step ?? undefined} className="space-y-2">
       <CutFrame hue="yours" size={24} className="w-full">
         <div className="space-y-3 p-4">
-          <div className="space-y-1">
-            <Label size="large" component="h2">
-              Waits on you
-            </Label>
-            <Body size="medium" className="break-words">
-              {first.line}
-            </Body>
-          </div>
-          {first.step === null ? (
-            <Decide run={read.view} />
-          ) : open?.kind === 'step' && open.run === run.id && open.step === first.step ? null : (
-            <Form view={read.view} step={first.step} />
+          {gated && !elsewhere ? (
+            <div data-run-ask-form className="min-w-0">
+              <Gate run={read.view} step={gated} place="page" />
+            </div>
+          ) : (
+            <Said view={read.view} ask={first} elsewhere={elsewhere} />
           )}
         </div>
       </CutFrame>

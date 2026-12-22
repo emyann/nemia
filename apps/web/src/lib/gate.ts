@@ -6,12 +6,10 @@
  * sentences joining them are the board's, so a person reads what approving does without knowing the package: the CLI's `ls` prints the
  * command.
  */
-import type { Collision, Collisions, Decidable } from './api/decision.ts';
+import type { Collision, Collisions } from './api/decision.ts';
 import type { RunView } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';
-import { askedSaid, needsOf, type Need } from './asks.ts';
-import { touchedSummary } from './decide.ts';
-import { verdictWords } from './words.ts';
+import { askedSaid, needsOf } from './asks.ts';
 
 /** A try a person asked for, which the next tick files, as its step's status holds it. */
 type StepAsked = NonNullable<StepView['asked']>;
@@ -83,21 +81,6 @@ export const readLink = (gate: Pick<GateAsk, 'step'>) => ({ words: 'Read what it
 export const gateNodeLine = (gate: Pick<GateAsk, 'step'>) => `approve ${gate.step}'s hand-off`;
 
 /**
- * The inspector's opening: which step waits, what approving does and what sending back does, each a sentence off the record.
- *
- * Approving a gate files the steps that wait on it (`next`), handed the words. Sending back asks a new try of the step it goes to with the
- * person's words, and the gate holds again once that try signs off.
- * @param gate The gate the inspector opens on.
- * @param next The steps that wait on the gate, filed once it is approved.
- */
-export function gateBrief(gate: GateAsk, next: readonly string[]) {
-  const waits = `${gate.step} waits for your approval.`;
-  const approving = next.length ? `Approve starts ${next.join(', ')}.` : 'Nothing waits on it.';
-  const sendingBack = gate.back.length ? `Send back retries ${gate.step}, told your words.` : null;
-  return { waits, approving, sendingBack };
-}
-
-/**
  * What the card says once a person's word is taken, until the run is read again and moves: `approved — the next pass files ship`, or
  * `sent back to review — try 2 asked (--continue, with your answer) — the next tick files it`.
  * @param taken The word the person gave: an approval, or a send-back with the try it asked and the step it goes to.
@@ -113,89 +96,6 @@ export const takenLine = (
 
 /** One fact under a gate, as the inspector lists it: a label, the words, and where to read more (a step's section on the run's page). */
 export type GateFact = { label: string; said: string; state?: 'good' | 'bad'; step?: string };
-
-/** What a person's approval of a loop out of rounds adds to its last word's fact — their words — or null. */
-function acceptedWords(looping: Pick<RunDetail['steps'][number], 'gate'>) {
-  const approval = looping.gate?.approval;
-  if (!approval) return null;
-  return `; a person accepted the work as it stands${approval.message ? `: ${approval.message}` : ''}`;
-}
-
-/**
- * The last word of a looping step: no further round asked, or the first count its step declares and what it left, or how it signed off.
- * @param looping The looping step, as the run's page reads it.
- */
-function loopFact(looping: RunDetail['steps'][number]) {
-  const closeout = looping.closeout;
-  const output = closeout?.output ?? {};
-  const counted = closeout?.tallies[0];
-  const left = counted?.value ?? null;
-  const accepted = acceptedWords(looping);
-  const said = !closeout
-    ? `${looping.name} has yet to sign off`
-    : output.again === false
-      ? `${looping.name} asks no further round${left ? `; ${counted?.tally}: ${left}` : ''}`
-      : left !== null
-        ? `${looping.name} left ${counted?.tally}: ${left}${accepted ?? (output.again === true ? ', and asks another round' : '')}`
-        : `${looping.name} signed off ${closeout.outcome}`;
-  return { label: 'loop', said, state: output.again === false && !left ? 'good' : undefined, step: looping.name } satisfies GateFact;
-}
-
-/**
- * The facts under a gate, each off the record: the round the run is on of its loop's cap, and what it has cost; the last word of each
- * looping step (a review) — no further round asked, or the count its step declares (`tally:`) and what it left; each check's verdict on
- * its final try; and, off the run's decision when it has been read, what the result touched and whether each branch still merges.
- *
- * A looping step's word is read off its closeout's output, the key the loop reads (`again`), and the first count its step declares
- * (`tallies`, valued by the api): a step that declares none has nothing counted, and a closeout without either says it signed off, and
- * how. A step not run says so. A looping step a person approved out of rounds (an approval of a loop, its gate's approval) is said
- * accepted as it stands, with their words, not as asking another round, though its closeout still says `again: true` (`acceptedWords`).
- * @param run The run's detail, its looping steps opened (`useStepsRead`): its steps and what it has cost.
- * @param decision The run's decision, or null where it has not been read.
- */
-export function gateFacts(run: Pick<RunDetail, 'steps' | 'cost'>, decision: Decidable | null) {
-  const facts: GateFact[] = [];
-  const loops = run.steps.filter((s) => s.spec?.loop);
-  const round = Math.max(1, ...run.steps.map((s) => s.current?.round ?? 1));
-  const cap = loops.map((s) => s.spec?.rounds).find((n): n is number => typeof n === 'number');
-  facts.push({ label: 'round', said: `${cap ? `round ${round} of ${cap}` : `round ${round}`} · cost ${run.cost?.said ?? 'not measured'}` });
-  for (const looping of loops) {
-    facts.push(loopFact(looping));
-  }
-  for (const checked of run.steps.filter((s) => s.check)) facts.push(checkFact(checked));
-  if (decision) facts.push(...decisionFacts(decision));
-  return facts;
-}
-
-/**
- * The fact of a step's check under a gate: its verdict in words (`verdictWords`), `not run` before it is filed, and the try it is on
- * where there was more than one — good where it passed, bad where it settled otherwise, and neither while it runs.
- */
-function checkFact(checked: StepView) {
-  const verdict = checked.check?.verdict ?? null;
-  return {
-    label: 'check',
-    said: `${checked.name}: ${verdict ? verdictWords(verdict) : 'not run'}${(checked.current?.try ?? 0) > 1 ? ` on try ${checked.current?.try}` : ''}`,
-    state: verdict?.result === 'passed' ? 'good' : verdict && verdict.result !== 'running' ? 'bad' : undefined,
-    step: checked.name,
-  } satisfies GateFact;
-}
-
-/** The facts the run's decision adds under its gate: what it touched, whether each branch merges onto the base, and its collisions. */
-function decisionFacts(decision: Decidable) {
-  const facts: GateFact[] = [];
-  if (decision.touched.length) facts.push({ label: 'touched', said: touchedSummary(decision.touched) });
-  for (const standing of decision.standings) {
-    if (!standing.merge) continue;
-    facts.push({
-      label: 'merges',
-      said: standing.merge.said,
-      state: 'clean' in standing.merge ? (standing.merge.clean ? 'good' : 'bad') : undefined,
-    });
-  }
-  if (decision.collisions) facts.push(...collisionFacts(decision.collisions));
-  return facts;
-}
 
 /**
  * The facts a result's collisions add under its gate: the runs in flight on the base in one line — good when it collides with none, bad
@@ -224,15 +124,3 @@ export function collisionFacts(collisions: Collisions) {
  */
 export const decideLine = (branches: readonly string[]) =>
   `decide its result: ${branches.length === 1 ? 'a branch' : `${branches.length} branches`} not merged`;
-
-/**
- * A step's need, for the inspector, in full: what it asks, or what the harness waits for, where to answer it, and what its session said
- * last.
- * @param need The step's need.
- */
-export const needWords = (need: Need) =>
-  need.kind === 'asks'
-    ? `${need.step} asks: ${need.needs}`
-    : need.kind === 'harness'
-      ? `${need.step} is blocked by the harness${need.waitingFor ? `; ${need.waitingFor.words} — ${need.waitingFor.advice}` : ''}${need.lastLine ? `; its session said last: ${need.lastLine}` : ''}`
-      : need.said;

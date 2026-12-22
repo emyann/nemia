@@ -37,6 +37,7 @@ import { everyMcpServer } from '../mcp.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
 import { claudeFolderEnv } from './folder.ts';
 import { withoutTelemetry } from '../telemetry.ts';
+import { harnessMounts } from '../mounts.ts';
 
 /** The options of `Options` this file sets: what `query()` is given, beside its prompt and the runner's own callbacks. */
 type AttachedOptions = Pick<
@@ -172,12 +173,14 @@ const extraOf = (cwd: string, flags: ClaudeFlags | undefined) => {
 const TOOL_SEARCH = 'ToolSearch';
 
 /**
- * The fence: the tools, the denies and allows (`claudeDenies`, `claudeAllows`), the mounts as added folders, and the skills when the task
+ * The fence: the tools, the denies and allows (`claudeDenies`, `claudeAllows`), the mounts it is told of as added folders
+ * (`harnessMounts`), and the skills when the task
  * closes them (`enabledSkills`): the SDK hides every skill off the list and its Skill tool refuses one, and it allows `Skill(<name>)` for
  * each on the list itself. `'default'`, or none, leaves `skills` out, which is Claude Code's own set, never `'all'`. A closed `tools`
  * list is given `TOOL_SEARCH` beside it where the session has a server (`served`), so the servers' tools load on demand.
  */
 const fenceOf = (c: SpawnRequest['config'], served: boolean) => {
+  const mounts = harnessMounts(c?.mounts);
   const denies = claudeDenies(c);
   const allows = claudeAllows(c);
   const withSearch = c?.tools && served && !c.tools.includes(TOOL_SEARCH) ? [...c.tools, TOOL_SEARCH] : c?.tools;
@@ -187,7 +190,7 @@ const fenceOf = (c: SpawnRequest['config'], served: boolean) => {
     ...(tools ? { tools } : {}),
     ...(denies.length ? { disallowedTools: denies } : {}),
     ...(allows.length ? { allowedTools: allows } : {}),
-    ...(c?.mounts?.length ? { additionalDirectories: c.mounts.map((m) => m.path) } : {}),
+    ...(mounts.length ? { additionalDirectories: mounts.map((m) => m.path) } : {}),
     ...(Array.isArray(c?.enabledSkills) ? { skills: c.enabledSkills } : {}),
   };
 };

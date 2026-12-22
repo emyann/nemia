@@ -12,6 +12,7 @@ import { CODEX_DECLARATION, CODEX_DEFAULT_SANDBOX, CODEX_EFFORTS, CODEX_SANDBOXE
 import { codexRolloutEvents, codexRolloutFile } from './transcript.ts';
 import { codexMcpServerNames, codexMcpServers, mcpFolderOf, mcpRefuses, pickedProjectMcp } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
+import { harnessMounts } from '../mounts.ts';
 import { withoutTelemetry } from '../telemetry.ts';
 import { quote, WORDS_QUOTE } from '../../core/quote.ts';
 
@@ -64,9 +65,10 @@ const sandboxOf = (r: Pick<SpawnRequest, 'config'>) => {
  * Why Codex cannot hold a task's mounts — or `undefined`. Codex reads the whole disk in its `read-only` and `workspace-write`
  * sandboxes, so a read-only mount is held as it is and given no flag. It refuses a writable mount, which only `--add-dir` would
  * give and `exec resume` rejects after the id, and a read-only one in `danger-full-access`, which writes everywhere.
+ * A mount that is the backend's alone is no ask of Codex's.
  */
 const codexMountRefusal = (task: Omit<SpawnRequest, 'name'>) => {
-  const mounts = task.config?.mounts ?? [];
+  const mounts = harnessMounts(task.config?.mounts);
   const writable = mounts.find((m) => !m.readOnly);
   if (writable) {
     return `\`mounts\` gives the session ${writable.path} writable, and Codex can write only its workspace: \`--add-dir\`, which would widen it, is rejected when a session is resumed. Mount the folder read-only, or file the task on Claude Code.`;

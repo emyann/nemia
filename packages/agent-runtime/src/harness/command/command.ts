@@ -4,6 +4,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import type { HarnessSpec } from '../detached/detached.ts';
+import { harnessMounts } from '../mounts.ts';
 import { COMMAND_DECLARATION } from './vocabulary.ts';
 
 /** The arguments of a task the command harness reads; any other is refused (`commandHarness.refuses`). */
@@ -30,7 +31,8 @@ const idleIoProbe = (niceness: number) => {
  *   given a lower priority is given the idle IO class too.
  *
  * The brief is not read: the command is the work. A task without `config.command` is refused at `file()`, and at spawn; one
- * that carries an argument of another harness is refused at `file()`.
+ * that carries an argument of another harness is refused at `file()`, but for mounts that are all the backend's alone, which ask nothing of
+ * the harness (`harnessMounts`).
  */
 export const commandHarness: HarnessSpec = {
   name: 'command',
@@ -60,8 +62,9 @@ export const commandHarness: HarnessSpec = {
     if (task.resumeFrom !== undefined) {
       return `\`resumeFrom: ${task.resumeFrom}\` continues a session, and a command keeps none: file the command again to run it again.`;
     }
+    const told = harnessMounts(task.config.mounts).length > 0;
     const other = Object.keys(task.config).find(
-      (key) => !OWN.includes(key) && task.config?.[key as keyof typeof task.config] !== undefined,
+      (key) => !OWN.includes(key) && (key !== 'mounts' || told) && task.config?.[key as keyof typeof task.config] !== undefined,
     );
     if (other !== undefined) {
       return `\`${other}\` is an argument of an agent's harness, and the command harness runs a process, not an agent: it reads \`command\`, \`env\`, \`secretEnv\`, \`niceness\` and \`terminationMessagePath\` alone. Leave \`${other}\` off a command task.`;

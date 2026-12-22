@@ -10,6 +10,7 @@ import { CLAUDE_RULES } from './rules.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
 import { passRefusal } from '../pass.ts';
+import { harnessMounts } from '../mounts.ts';
 
 /**
  * Claude Code's long-lived token, for a machine with no browser: the subscription token `claude setup-token` prints (`maker`), which
@@ -311,7 +312,9 @@ export const claudeFlagName = (key: string) => `--${key.replace(/[A-Z]/g, (c) =>
  */
 export const claudeDenies = (config: SpawnRequest['config']) => [
   ...(config?.disallowedTools ?? []),
-  ...(config?.mounts ?? []).filter((m) => m.readOnly && m.ruled !== true).map((m) => `Edit(/${m.path}/**)`),
+  ...harnessMounts(config?.mounts)
+    .filter((m) => m.readOnly && m.ruled !== true)
+    .map((m) => `Edit(/${m.path}/**)`),
 ];
 
 /**
@@ -323,7 +326,9 @@ export const claudeDenies = (config: SpawnRequest['config']) => [
  */
 export const claudeAllows = (config: SpawnRequest['config']) => [
   ...(config?.allowedTools ?? []),
-  ...(config?.mounts ?? []).filter((m) => !m.readOnly && m.ruled !== true).map((m) => `Edit(/${m.path}/**)`),
+  ...harnessMounts(config?.mounts)
+    .filter((m) => !m.readOnly && m.ruled !== true)
+    .map((m) => `Edit(/${m.path}/**)`),
 ];
 
 /**
@@ -340,10 +345,11 @@ const CLAUDE_UNRULED = /[()*?[\]\\]|[^\S ]/;
 
 /**
  * Why a task's mount cannot be held by Claude Code — or `undefined`: its path has a character the permission rule that denies an
- * edit there (`claudeDenies`), or allows one (`claudeAllows`), cannot carry (`CLAUDE_UNRULED`).
+ * edit there (`claudeDenies`), or allows one (`claudeAllows`), cannot carry (`CLAUDE_UNRULED`). A mount that is the backend's alone
+ * is given no rule, so any path of one is taken.
  */
 const claudeMountRefusal = (task: Omit<SpawnRequest, 'name'>) => {
-  const mount = task.config?.mounts?.find((m) => CLAUDE_UNRULED.test(m.path));
+  const mount = harnessMounts(task.config?.mounts).find((m) => CLAUDE_UNRULED.test(m.path));
   if (!mount) return undefined;
   const how = mount.readOnly
     ? 'read-only, and Claude Code holds a folder read-only'

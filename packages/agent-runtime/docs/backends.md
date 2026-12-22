@@ -61,7 +61,7 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
 and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, a
 remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps the rest of the home, the runtime's store and the engine's
-`wall.denied` (the orchestrator hands its store root and Nemia's client config). What lies outside the session's folder and its mounts, such as a git worktree's common folder, is a mount the layer above hands it. A folder the session is handed that holds one of those is
+`wall.denied` (the orchestrator hands its store root and Nemia's client config). What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
@@ -78,16 +78,27 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
   kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
 
-The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`.
+The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
+git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
 
-## A git worktree's common folder is not granted
+## A mount only the backend is given
 
-A walled session whose folder is a git worktree finds the repository's shared git folder, which lies outside the worktree, under no grant:
-on Linux it is not bound into the wall, and on macOS it lies in the denied home or store. `git status` and `git commit` then fail there
-with "not a git repository". The runtime does not grant it, because naming git's folder is the place's work, not the runtime's
-(`packages/agent-orchestrator/test/git-calls.test.ts`), and the wall's `need` does not say it, since detecting it would read that folder
-too. The layer above must hand it as a writable mount: the git place declares its common folder and the filing mounts it, which is its own
-change, not yet made. Until it lands, a machine that can wall must not run steps that commit in a worktree.
+A mount with `backendOnly: true` is given to the session by the backend, at its mode, and the harness is told nothing of it: no added
+directory, no rule, no refusal of a harness that holds no mounts. It is for what a session's programs need and its model does not: the
+orchestrator files a step's own files directory so, and what the step's workspace needs besides itself, as the run's place answers it
+(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read). On the host backend it
+changes nothing. A mount may be a file, and one whose path is a link is given under the path it was filed by and the path it names, so a
+configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
+metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.
+
+## What a walled session cannot do
+
+- **Sign a commit.** Where the person's git configuration sets `commit.gpgsign`, the key and its agent lie in the home, out of reach, and
+  `git commit` fails. The way around: the session commits with `git commit --no-gpg-sign`, or leaves its work uncommitted, which the run
+  commits outside the wall when the step ends.
+- **Reach a private remote.** `~/.ssh` and the folders of credential helpers are not given, on purpose: a session is handed no credential.
+  So `git fetch` of a private remote fails, over ssh or https. The way around: fetch in the repository's own checkout, outside the wall,
+  whose branches a worktree shares and reads at once; a public remote, or one that is a folder the session is given, is fetched inside.
 
 ## The network field, and the Pod
 

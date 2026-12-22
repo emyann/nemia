@@ -171,8 +171,8 @@ const FINDINGS = [
 ];
 
 const CORRECTIONS = [
-  { name: 'ship', action: 'update', title: 'The implement step says the run pushes', labels: ['area=team'] },
-  { name: 'reviewer', action: 'update', title: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
+  { name: 'ship', action: 'update', body: 'The implement step says the run pushes', labels: ['area=team'] },
+  { name: 'reviewer', action: 'update', body: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
 ];
 
 const REPORT =

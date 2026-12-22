@@ -135,7 +135,7 @@ const SPEC: StepCloseout = {
 };
 
 /** An ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
-export const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
+const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
   ({
     name,
     field: 'asks',
@@ -153,7 +153,7 @@ export const askOf = (name: string, words: string, why: string, over: Partial<St
   }) satisfies StepAsk;
 
 /** What a wait is on: a run at work, unless `over` says otherwise. */
-export const waitedOn = (name: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>
+const waitedOn = (name: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>
   ({
     kind: 'Run',
     name,

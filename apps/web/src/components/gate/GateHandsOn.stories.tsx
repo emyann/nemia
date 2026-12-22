@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
+import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
 import type { StepCloseout } from '@/lib/api/tries';
 import { stepPartOf } from '@/lib/stepPart';
@@ -95,12 +95,13 @@ export const GateViewNarrow: Story = {
   },
 };
 
-/** The step gave no checks and no risks: neither is said, and the rest is. */
+/** The step gave no checks and no risks: neither the count nor the group is said, and the rest is, its text headed by its field's name. */
 export const EmptyField: Story = {
-  args: { width: 640, closeout: viewedCloseout(['checks', 'risks']) },
+  args: { width: 640, closeout: viewedCloseout(['checks', 'risks'], NAMED_VIEW) },
   play: async ({ canvasElement }) => {
     const view = await viewed(canvasElement, ['25 files']);
-    await expect(view.querySelector('[data-first]')).toBeNull();
+    await expect(view.querySelector('[data-first], [data-view-group]')).toBeNull();
+    await expect(view.querySelector('h4')).toHaveTextContent(/approach/i);
   },
 };
 

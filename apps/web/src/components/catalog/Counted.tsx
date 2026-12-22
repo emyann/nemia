@@ -59,7 +59,14 @@ export function First({
         ))}
       </ul>
       {cut && onAll !== undefined && (
-        <Button variant="text" size="xsmall" className="-ml-3" data-first-all aria-label={`All ${items.length}, ${title}`} onPress={onAll}>
+        <Button
+          variant="text"
+          size="xsmall"
+          className="-ml-3 underline underline-offset-4"
+          data-first-all
+          aria-label={`All ${items.length}, ${title}`}
+          onPress={onAll}
+        >
           All {items.length}
         </Button>
       )}

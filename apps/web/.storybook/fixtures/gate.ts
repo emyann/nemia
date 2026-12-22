@@ -159,26 +159,37 @@ const PLANNED_SCHEMA = {
 /** A prop bound to the field `name`. */
 const bound = (name: string) => ({ $state: `/output/${name}` });
 
-/** The gate view its author wrote: the approach, how many files and checks, and the first three risks. */
+/** A gate view of the approach, how many files and checks, and the first three risks: the text bare, the risks under their own title. */
 const PLANNED_VIEW = {
   root: 'root',
   elements: {
-    root: { type: 'Stack', props: {}, children: ['field:approach', 'files', 'checks', 'risks'] },
+    root: { type: 'Stack', props: {}, children: ['approach', 'files', 'checks', 'risks'] },
+    approach: { type: 'Prose', props: { text: bound('approach') }, children: [] },
     files: { type: 'Count', props: { items: bound('files'), one: 'file', many: 'files' }, children: [] },
     checks: { type: 'Count', props: { items: bound('checks'), one: 'check', many: 'checks' }, children: [] },
     risks: { type: 'First', props: { title: 'Risks', items: bound('risks'), most: 3 }, children: [] },
   },
 };
 
-/** A closeout with a gate view, filled as the api serves it; `empty`, the lists it gave nothing in. */
-export const viewedCloseout = (empty: readonly (keyof typeof PLANNED)[] = []) => {
+/** The same with the approach placed by its name, so it is headed, and the risks in a group. */
+export const NAMED_VIEW = {
+  root: 'root',
+  elements: {
+    ...PLANNED_VIEW.elements,
+    root: { type: 'Stack', props: {}, children: ['field:approach', 'files', 'checks', 'group'] },
+    group: { type: 'Group', props: { title: 'What may go wrong' }, children: ['risks'] },
+  },
+};
+
+/** A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in. */
+export const viewedCloseout = (empty: readonly (keyof typeof PLANNED)[] = [], view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW) => {
   const output = { ...PLANNED, ...Object.fromEntries(empty.map((name) => [name, []])) } satisfies Record<string, unknown>;
   const picked = defaultViewOf(
     Object.entries(PLANNED_SCHEMA).map(([name, schema]) => ({ name, schema, shape: null, value: output[name as 'risks'] })),
     [],
   ).elements;
   const fields = Object.keys(PLANNED_SCHEMA).map((name) => ({ name, node: picked[`field:${name}`] ?? null }));
-  return { ...SPEC, output, schema: PLANNED_SCHEMA, gateView: gateViewOf(PLANNED_VIEW, fields, output) } as unknown as StepCloseout;
+  return { ...SPEC, output, schema: PLANNED_SCHEMA, gateView: gateViewOf(view, fields, output) } as unknown as StepCloseout;
 };
 
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */

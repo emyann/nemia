@@ -3085,9 +3085,9 @@ export const ASKING = {
 /**
  * Writes ASKING into the store at `root` — its record, its folder and its two tasks, each ended once with the closeout it gave, flat as a
  * harness writes it, palette's with what it cost — and answers every path written, to take back; its record is the store's keyspace's,
- * taken back by `dropStoredRun`.
+ * taken back by `dropStoredRun`. `asks` is what design asks besides its approval, nothing unless a page gives it.
  */
-export function writeAsking(root: string, now = Date.now()) {
+export function writeAsking(root: string, asks: readonly object[] = [], now = Date.now()) {
   const { id, gated, raised } = ASKING;
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const dir = path.join(root, 'workflow-gate-questions');
@@ -3120,6 +3120,7 @@ export function writeAsking(root: string, now = Date.now()) {
     needs: null,
     artifacts: [],
     open: [ASKING.cut, ASKING.where],
+    ...(asks.length > 0 ? { asks } : {}),
   });
   ran(
     raised,
@@ -3151,6 +3152,7 @@ export function writeAsking(root: string, now = Date.now()) {
     `${JSON.stringify({ ...schema, properties: { open: { 'x-shape': 'questions', description: ASKED.description } } }, null, 2)}\n`,
   );
   const output = { file: 'open.schema.json', schema };
+  const besides = { ...output, schema: { ...schema, properties: { ...schema.properties, asks: AROUND }, required: ['open', 'asks'] } };
   storeRecord(
     id,
     JSON.stringify(
@@ -3164,7 +3166,7 @@ export function writeAsking(root: string, now = Date.now()) {
         brief: `${ASKING.title}\n\nA run written by the gate's question pages of npm run e2e, and taken back when they leave.`,
         workflowDir: dir,
         stepsFiles: keptStepsAt(root, [
-          { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output },
+          { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output: asks.length > 0 ? besides : output },
           { name: raised, after: [], body: `Do ${raised}.`, harness: 'claude', budget: 1, output },
         ]),
         gates: [gated],

@@ -15,7 +15,7 @@ import { factoryFiled } from './factory.verb.ts';
 import { schedulesOf } from './schedule.verb.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import type { ScheduleRuns } from '../schedule/listed.store.ts';
-import { cardTriggersOf, type TriggerDefined } from '../applied/applied.store.ts';
+import { cardTriggersOf, type TriggerDefined } from '../trigger/card-triggers.store.ts';
 import { quotaSettledBy, reachedWorkflows, triggerQuota, type ReachStep } from '../trigger/quota.ts';
 import { readInbox } from '../../inbox/inbox.store.ts';
 import type { CardListing } from '../../inbox/index.ts';

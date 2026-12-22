@@ -26,7 +26,7 @@ import { readFactoryAt } from '../testing.ts';
 import { readResolutions, treeDir } from '../src/factory/applied/applied.store.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
-import { conflictsNow } from '../src/factory/applied/applied.verb.ts';
+import { conflictsNow } from '../src/tick/store-step.verb.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { NEMIA_SELECTORS } from '../src/nemia/nemia.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';

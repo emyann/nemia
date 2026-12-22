@@ -143,6 +143,7 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     checkFailurePolicy: null,
     gate: true,
     output: 'ship.schema.json',
+    view: null,
     tally: [],
     loop: null,
     rounds: null,

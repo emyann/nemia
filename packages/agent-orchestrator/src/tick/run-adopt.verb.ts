@@ -12,9 +12,9 @@ import { stepStatus } from '../status/status.ts';
 import { roundFiled, roundsDue } from '../round/round.ts';
 import { nextTry, retriesDue, turnsOf } from '../retry/index.ts';
 import { answersIn } from '../views/views.verb.ts';
-import { assess } from '../tick/assess.ts';
-import { tryFiled } from '../tick/file.verb.ts';
-import { readRun, recordNamed, type RunRead, type RunReadHow } from '../tick/told.verb.ts';
+import { assess } from './assess.ts';
+import { tryFiled } from './file.verb.ts';
+import { readRun, recordNamed, type RunRead, type RunReadHow } from './told.verb.ts';
 import type { Run } from '../record/record.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 

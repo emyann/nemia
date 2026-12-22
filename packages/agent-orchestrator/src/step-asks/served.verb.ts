@@ -58,6 +58,17 @@ const atWorkOf = Effect.fnUntraced(function* (record: Run | undefined) {
 });
 
 /**
+ * When a run that succeeded ended: the last end of its steps' tasks and of their checks, a condition's among them. Null for a pruned run,
+ * whose tasks are gone, and where none is known.
+ */
+const succeededAt = Effect.fnUntraced(function* (record: Run) {
+  if (record.pruned) return null;
+  const { views } = yield* taskPhasesRead(record, { earlierTries: false });
+  const ends = [...views.values()].flatMap(({ state }) => (state.settled ? (state.attempts.at(-1)?.endedAt ?? []) : []));
+  return ends.sort().at(-1) ?? null;
+});
+
+/**
  * The command that meets a wait by hand: the first way out of a run that never succeeds, its release, or the start of a card not started.
  */
 const waitCommand = ({ ask, met, parent }: WaitStood, run: string) => {
@@ -91,13 +102,19 @@ const statusAt = ({ standing }: WaitStood['parent'], at: string) => {
 /** Whether a person is asked for a wait to be met: its run asks one, or never succeeds without one. */
 const needsYou = ({ met, parent }: WaitStood) => !met && (parent.standing.kind === 'yours' || parent.asks === true);
 
+/** When a wait was met and by whom: a person's release, else the end of the run that succeeded, which nobody met by hand. */
+const metOf = Effect.fnUntraced(function* ({ met, parent: { record } }: WaitStood) {
+  if (!met || !record) return { metAt: null, metBy: null };
+  const released = releasedOf(record);
+  return released ? { metAt: released.at, metBy: released.actor ?? null } : { metAt: yield* succeededAt(record), metBy: null };
+});
+
 /** What a wait reads as, with where the work it is on stands; the step at work and the cost only where `detail` asks. */
 const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: WaitStood, field: string, detail: boolean) {
   const { ask, met, parent, card } = stood;
   const { record } = parent;
   const at = ask.on.kind === 'Run' ? ask.on.name : (parent.at ?? '');
   const work = detail && !met ? yield* atWorkOf(record) : { step: null, costUsd: null };
-  const released = met && record ? releasedOf(record) : undefined;
   return {
     name: ask.name,
     field,
@@ -105,8 +122,7 @@ const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: W
     words: ask.on.kind === 'Run' ? `${ask.on.name} succeeds` : `the work of card ${ask.on.name} succeeds`,
     why: ask.why,
     state: met ? 'met' : 'open',
-    metAt: released?.at ?? null,
-    metBy: released?.actor ?? null,
+    ...(yield* metOf(stood)),
     on: {
       kind: ask.on.kind,
       name: ask.on.name,

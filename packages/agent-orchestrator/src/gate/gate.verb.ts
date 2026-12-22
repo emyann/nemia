@@ -152,7 +152,7 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   if (unfit.length)
     return yield* Effect.fail(
       approvalRefused(run.id, {
-        cause: 'Raced',
+        cause: 'NotWaiting',
         field: `steps[${name}]`,
         message: `${name}'s closeout is not accepted, so nothing was approved: ${unfit.join(' ')} The next tick sends it back to its session.`,
       }),

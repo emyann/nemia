@@ -176,8 +176,8 @@ function asksOf(value: unknown) {
 }
 
 /**
- * Every ask a step signed off with, each with the field that asks it, over each of its fields of the shape, in order: none where it said none, and none of a field that does
- * not decode, which the run refuses.
+ * Every ask a step signed off with, each with the field that asks it, over each of its fields of the shape, in order: none where it said
+ * none, and none of a field that does not decode, which the run refuses.
  * @param step The step as its workflow says it; undefined where it is not known.
  * @param said The step's closeout, an error where it did not read, or undefined where none is there.
  */

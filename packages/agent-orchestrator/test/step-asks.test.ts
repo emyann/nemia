@@ -7,7 +7,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { cardNames, runRecord } from '../testing.ts';
+import { cardNames, rewriteRun, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -39,7 +39,8 @@ import { main } from '../src/cli/main.ts';
 import { CONDITION } from '../src/condition/condition.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
-import { ASKS_SCHEMA, asksRefusals } from '../src/step-asks/step-asks.ts';
+import { asksRefusals } from '../src/step-asks/step-asks.ts';
+import { expandShapes } from '../src/question/question.ts';
 import { stepAsksServed } from '../src/step-asks/served.verb.ts';
 import { takeBackRun } from '../src/gate/gate.verb.ts';
 import { stepsOf } from '../src/steps/steps.verb.ts';
@@ -335,6 +336,29 @@ describe('what the store refuses of a wait leaves the step unsigned, continued i
     await pass(id);
     return id;
   };
+  const secondPartAfter = async () => {
+    const id = await started();
+    await pass(id);
+    filed('parts-c1');
+    const { run } = await stage.runPlaced(startFromInbox({ name: 'parts-c1', callerRepo: aRepo(true) }));
+    await succeeds(run.id);
+    const repo = aRepo(true);
+    const first = await started();
+    const second = await stage.runPlaced(startRun({ brief: 'Part', repo, workflowDir: path.join(repo, 'workflows', 'work'), after: [id] }));
+    const parent = runRecord(ROOT, run.id);
+    const at = new Date().toISOString();
+    const runs = [
+      { part: 'one', run: first, at },
+      { part: 'two', run: second.id, at },
+    ];
+    rewriteRun(ROOT, {
+      ...parent,
+      steps: { ...parent.steps, act: { ...parent.steps.act, taskId: null, sent: { runs } } },
+    });
+    signs(`${id}-plan`, [onCard('other', 'parts-c1')]);
+    await pass(id);
+    return id;
+  };
   const cancelled = async () => {
     const gone = await started();
     await stage.runWith(e(), cancelRun(gone));
@@ -356,6 +380,7 @@ describe('what the store refuses of a wait leaves the step unsigned, continued i
     { what: 'a cancelled run', made: cancelled },
     { what: 'a run started after this one', made: startedAfter },
     { what: 'a run held until this one', made: circled },
+    { what: 'a card whose second part starts after this one', made: secondPartAfter },
     { what: 'a run whose own plan asks to wait on this one', made: askedBack },
   ])('$what', async ({ made }) => {
     const id = await made();
@@ -370,6 +395,9 @@ describe('a wait met or never to be met is taken at sign-off', () => {
     const other = await started();
     await succeeds(other);
     const id = await planned([onRun('other', other)]);
+    const [ask] = await served(id);
+    assert.equal(ask?.state, 'met');
+    assert.ok(ask.metAt, 'when that run ended');
     assert.equal((await approved(id)).hold, null);
     assert.deepEqual(await files(id), ['build']);
   });
@@ -606,13 +634,14 @@ test('a new try of the step starts with its things to do open', async () => {
 });
 
 test('a thing to do under a name a check of the step waits on is refused, and under any other taken', () => {
+  const { properties } = expandShapes({ asks: { 'x-shape': 'asks' } }) as { properties: Record<string, unknown> };
   const refusals = (condition: string) =>
     asksRefusals(
       {
         name: 'plan',
         after: [],
         body: '',
-        output: { type: 'object', properties: { asks: ASKS_SCHEMA } },
+        output: { file: 'plan.schema.json', schema: { type: 'object', properties } },
         checks: [{ name: 'ci', condition, after: [] }],
       } as unknown as Parameters<typeof asksRefusals>[0],
       { outcome: 'done', output: { asks: [toDo('secret')] } } as unknown as Parameters<typeof asksRefusals>[1],
@@ -624,7 +653,7 @@ test('approved before a pass judged its waits, a wait that cannot hold refuses t
   const id = await started();
   await pass(id);
   signs(`${id}-plan`, [onRun('other', id)]);
-  assert.equal((await refusedBy(approved(id))).length, 1);
+  assert.deepEqual(await refusedBy(approved(id)), ['NotWaiting']);
   assert.equal(held(id), undefined);
   await pass(id);
   assert.equal(step(id, 'plan')?.tries?.length, 1);
@@ -632,7 +661,9 @@ test('approved before a pass judged its waits, a wait that cannot hold refuses t
 
 test('the approval of a gate with nothing after it let the run end, so it is not taken back', async () => {
   const repo = aRepo(true);
-  for (const after of ['act.md', 'build.md']) fs.rmSync(path.join(repo, 'workflows', 'work', after));
+  const dir = path.join(repo, 'workflows', 'work');
+  for (const after of ['act.md', 'build.md']) fs.rmSync(path.join(dir, after));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\nhandsBack: [plan]\n---\n');
   const id = await started(true, repo);
   await pass(id);
   signs(`${id}-plan`, []);
@@ -648,7 +679,8 @@ test('a hold on a card alone waits on a run in the feed, and a release of its fa
   await restarted();
   const line = readFeed(ROOT, 0)
     .lines.filter(isRunLine)
-    .findLast((l) => l.run === id && !('step' in l && l.step));
+    .filter((l) => l.run === id && l.reason === 'Waiting')
+    .at(-1);
   assert.equal(line?.on, 'run');
   const work = (await stage.runPlaced(startFromInbox({ name, callerRepo: aRepo(true) }))).run.id;
   await pass(work);

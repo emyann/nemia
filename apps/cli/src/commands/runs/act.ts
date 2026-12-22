@@ -185,7 +185,7 @@ export async function route(args: Args) {
  * @param step The step's name.
  * @param byHand Whether it is a thing to do the step asks of a person, which no check waits on.
  */
-const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, step: string, byHand: boolean) =>
+export const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, step: string, byHand: boolean) =>
   byHand
     ? [
         c.status === 'True'

@@ -703,7 +703,8 @@ export const StepAsk = Schema.Struct({
   why: Schema.String.annotate({ description: 'Why the step asks it, in its own words.' }),
   state: Schema.Literals(STEP_ASK_STATES).annotate({ description: 'Whether it is still open or met.' }),
   metAt: NullString.annotate({
-    description: 'When it was met, an ISO 8601 time; null while it is open, and for work that succeeded, whose own run says when.',
+    description:
+      'When it was met, an ISO 8601 time: the tick, the release, or the end of the run that succeeded; null while it is open, and where that run was pruned.',
   }),
   metBy: Schema.NullOr(Actor).annotate({
     description: 'Who met it: who ticked the thing to do, or released the run waited on; null while it is open, and where nobody is named.',

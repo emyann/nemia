@@ -1,106 +1,142 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { AuditEvent } from '@/lib/api/audit';
 import { saysReading } from '../../../.storybook/unread';
-import { AuditReading, AuditTable } from './AuditTable';
+import { AuditFeed, AuditReading } from './AuditFeed';
 
-const USER = { groups: ['system:authenticated'] };
-
-/** The owner's retry of a run's step, taken back by a command; a label with no take-back; a refused write; an anonymous pairing. */
-const EVENTS: AuditEvent[] = [
-  {
-    auditID: 'a-1',
-    requestReceivedTimestamp: '2026-12-06T08:30:00.000Z',
-    stageTimestamp: '2026-12-06T08:30:00.100Z',
-    requestURI: '/api/namespaces/default/runs/r-1/steps/build/retry',
+/** A write of `endpoint` that went through, as the record keeps one, made by a person on a token unless `over` says who. */
+const wrote = (auditID: string, at: string, endpoint: string, over: Partial<AuditEvent>) =>
+  ({
+    auditID,
+    requestReceivedTimestamp: at,
+    stageTimestamp: at,
+    requestURI: '/api',
     verb: 'create',
-    endpoint: 'runs.retry',
-    user: { username: 'owner', ...USER },
-    actor: { kind: 'user', user: 'owner', token: 'laptop' },
-    objectRef: { resource: 'runs', subresource: 'retry', namespace: DEFAULT_NAMESPACE, name: 'r-1', step: 'build' },
-    responseStatus: { code: 202, status: 'Success' },
-    takeBack: { command: 'retry r-1 build --off' },
-  },
-  {
-    auditID: 'a-2',
-    requestReceivedTimestamp: '2026-12-06T08:20:00.000Z',
-    stageTimestamp: '2026-12-06T08:20:00.100Z',
-    requestURI: '/api/namespaces/default/runs/r-1/labels',
-    verb: 'create',
-    endpoint: 'runs.labels',
-    user: { username: 'implementer', ...USER },
-    actor: { kind: 'agent', agent: 'implementer', run: 'r-1', step: 'build' },
-    objectRef: { resource: 'runs', subresource: 'labels', namespace: DEFAULT_NAMESPACE, name: 'r-1' },
+    endpoint,
+    user: { username: 'operator', groups: ['system:authenticated'] },
+    actor: { kind: 'user', user: 'operator', token: 'laptop' },
     responseStatus: { code: 200, status: 'Success' },
-  },
-  {
-    auditID: 'a-3',
-    requestReceivedTimestamp: '2026-12-06T08:10:00.000Z',
-    stageTimestamp: '2026-12-06T08:10:00.100Z',
-    requestURI: '/api/namespaces/default/cards',
-    verb: 'create',
-    endpoint: 'cards.create',
-    user: { username: 'operator', ...USER },
-    actor: { kind: 'user', user: 'operator', token: 'ops' },
-    objectRef: { resource: 'cards', namespace: DEFAULT_NAMESPACE },
+    ...over,
+  }) satisfies AuditEvent;
+
+const RUN = { resource: 'runs', namespace: DEFAULT_NAMESPACE, name: 'store-keep-a-revision-per-row-9ykp' };
+const WATCHER = { actor: { kind: 'agent', agent: 'watcher' }, user: { username: 'watcher', groups: [] } } satisfies Partial<AuditEvent>;
+
+/** A pairing asked by a device that presented no token, so the record names no actor. */
+const NOBODY: AuditEvent = {
+  auditID: 'pairing',
+  requestReceivedTimestamp: '2026-11-11T18:05:00.000Z',
+  stageTimestamp: '2026-11-11T18:05:00.100Z',
+  requestURI: '/api/pairings',
+  verb: 'create',
+  endpoint: 'pairings.ask',
+  user: { username: 'system:anonymous', groups: ['system:unauthenticated'] },
+  objectRef: { resource: 'pairings' },
+  responseStatus: { code: 201, status: 'Success' },
+};
+
+/** Two days of writes, one of each way a row is drawn: with words, with a take-back, an agent's, refused, failed, by nobody signed in. */
+const EVENTS: AuditEvent[] = [
+  wrote('approve', '2026-11-12T11:36:00.000Z', 'runs.approve', {
+    objectRef: { ...RUN, step: 'draft' },
+    message: 'Good. Keep the old rows readable for one release, then drop them.',
+    takeBack: { command: `nemia approve ${RUN.name} draft --off` },
+  }),
+  wrote('pause', '2026-11-12T11:34:00.000Z', 'server.pause', {
+    objectRef: { resource: 'pause' },
+    message: 'Moving the server to the new disk, back in ten minutes.',
+  }),
+  wrote('report', '2026-11-12T11:30:00.000Z', 'runs.condition', {
+    ...WATCHER,
+    verb: 'update',
+    objectRef: { ...RUN, step: 'build' },
+    message: 'The tests passed on the pushed commit.',
+  }),
+  wrote('refused', '2026-11-12T11:12:00.000Z', 'factories.setAccess', {
+    ...WATCHER,
+    verb: 'update',
+    objectRef: { resource: 'factories', name: 'kit' },
     responseStatus: { code: 403, status: 'Failure' },
-  },
-  {
-    auditID: 'a-4',
-    requestReceivedTimestamp: '2026-12-06T08:00:00.000Z',
-    stageTimestamp: '2026-12-06T08:00:00.100Z',
-    requestURI: '/api/pairings',
-    verb: 'create',
-    endpoint: 'pairings.ask',
-    user: { username: 'system:anonymous', groups: ['system:unauthenticated'] },
-    objectRef: { resource: 'pairings' },
-    responseStatus: { code: 201, status: 'Success' },
-  },
+  }),
+  wrote('delete', '2026-11-11T19:40:00.000Z', 'cards.delete', {
+    verb: 'delete',
+    objectRef: { resource: 'cards', namespace: 'kit', name: 'an-idea-we-dropped' },
+  }),
+  wrote('failed', '2026-11-11T19:22:00.000Z', 'upgrades.start', {
+    objectRef: { resource: 'upgrades' },
+    responseStatus: { code: 500, status: 'Failure' },
+  }),
+  NOBODY,
 ];
 
-/** The audit log, one story a state: written, more to read, and still being read. */
-const meta: Meta<typeof AuditTable> = {
-  title: 'Store/AuditTable',
-  component: AuditTable,
+/** The audit log's timeline: at the three widths a page gives it, with more to read, and still being read. */
+const meta: Meta<typeof AuditFeed> = {
+  title: 'Store/AuditFeed',
+  component: AuditFeed,
   args: { events: EVENTS },
-  render: (args) => (
-    <div style={{ width: 1100 }}>
-      <AuditTable {...args} />
+  parameters: { room: 1150 },
+  render: (args, { parameters }) => (
+    <div className="@container/page" style={{ width: Number(parameters.room) }}>
+      <AuditFeed {...args} />
     </div>
   ),
 };
 export default meta;
 
-type Story = StoryObj<typeof AuditTable>;
+type Story = StoryObj<typeof AuditFeed>;
 
-/** Four writes: the retry links to its run's step and offers its take-back command with a copy control, the others say None. */
-export const Written: Story = {
+/** Nothing of the feed runs past the room it was given. */
+const holdsItsRoom = async (canvasElement: HTMLElement) => {
+  const room = canvasElement.querySelector<HTMLElement>('.\\@container\\/page');
+  await expect(room?.scrollWidth).toBe(room?.clientWidth);
+};
+
+/** A wide page: the time, the mark and the sentence, and how to undo it in a column at the right. */
+export const Wide: Story = {
   play: async ({ canvasElement }) => {
-    const rows = canvasElement.querySelectorAll('tbody tr');
-    await expect(rows).toHaveLength(EVENTS.length);
-    const first = canvasElement.querySelector('[data-audit="a-1"]');
-    await expect(first?.querySelector('[data-audit-take-back] [data-copy-id]')).toHaveAttribute('data-copy-id', 'retry r-1 build --off');
-    await expect(first?.querySelector('[data-audit-object] a')).toHaveAttribute('href', '/runs/r-1/steps/build');
-    await expect(canvasElement.querySelector('[data-audit="a-2"] [data-audit-take-back]')).toHaveTextContent('None');
-    await expect(canvasElement.querySelector('[data-audit="a-3"] [data-audit-failure]')).not.toBeNull();
+    const row = (id: string) => canvasElement.querySelector(`[data-audit="${id}"]`);
+    await expect(canvasElement.querySelectorAll('[data-audit-day]')).toHaveLength(2);
+    await expect(row('approve')?.querySelector('[data-audit-said] a')).toHaveAttribute('href', `/runs/${RUN.name}/steps/draft`);
+    await expect(row('approve')?.querySelector('[data-audit-take-back] [data-copy-id]')).not.toBeNull();
+    await expect(row('pause')?.querySelector('[data-audit-message]')).toHaveTextContent('Moving the server');
+    await expect(row('pause')?.querySelector('[data-audit-take-back]')).toBeNull();
+    await expect(row('refused')?.querySelector('[data-audit-failure]')).toHaveTextContent('refused');
+    await expect(row('failed')?.querySelector('[data-audit-failure]')).toHaveTextContent('failed');
+    await holdsItsRoom(canvasElement);
   },
 };
 
-/** A page with another after it: a Show more under the table. */
+/** A tablet's page: how to undo a write stands under its sentence. */
+export const Tablet: Story = {
+  parameters: { room: 720 },
+  play: ({ canvasElement }) => holdsItsRoom(canvasElement),
+};
+
+/** A phone's page: the time joins the line under the sentence. */
+export const Phone: Story = {
+  parameters: { room: 328 },
+  play: ({ canvasElement }) => holdsItsRoom(canvasElement),
+};
+
+/** A page with another after it: Show more adds its rows under the last ones, and goes once there is no other. */
 export const More: Story = {
-  args: { more: () => undefined },
+  render: function Pages(args) {
+    const [all, setAll] = useState(false);
+    return <AuditFeed {...args} events={all ? EVENTS : EVENTS.slice(0, 2)} {...(all ? {} : { more: () => setAll(true) })} />;
+  },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-audit-more]')).not.toBeNull();
+    const more = canvasElement.querySelector<HTMLElement>('[data-audit-more]');
+    if (more === null) throw new Error('no Show more');
+    await userEvent.click(more);
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-audit]')).toHaveLength(EVENTS.length));
+    await expect(canvasElement.querySelector('[data-audit-more]')).toBeNull();
   },
 };
 
-/** The record still read: the shape of its table. */
+/** The record still read: the shape of its rows. */
 export const Reading: Story = {
-  render: () => (
-    <div style={{ width: 880 }}>
-      <AuditReading />
-    </div>
-  ),
+  render: () => <AuditReading />,
   play: saysReading('Reading audit log…'),
 };

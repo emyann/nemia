@@ -13,30 +13,38 @@ async function writes(page: Page, tail: string, id: string, data: object, status
     throw new Refused(`the api takes ${tail} of ${id} — it answered ${answered.status()}: ${await answered.text()}`);
 }
 
+/** What the try is told, which its row says again. */
+const WORDS = 'Try it once more';
+
 /** The row the record keeps of the endpoint `name`. */
-const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="loaded"] tr[data-audit-endpoint="${name}"]`).first();
+const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="loaded"] li[data-audit-endpoint="${name}"]`).first();
 
 export default {
   /**
-   * The audit log lists what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each
-   * made by `owner`, each object a link to its run's page (the step's for the try), the try's take-back a command to copy and the
-   * label's `None`. A Who that wrote nothing reads as no writes. The try is taken back at the end, and its ask file dropped; the record
-   * itself stays, which the leftover check lets through.
+ * The audit log says what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each a
+ * sentence that opens on `owner` and links to its run's page (the step's for the try), the try with the words given with it and the
+ * command that undoes it to copy, the label with neither. A Who that wrote nothing reads as no writes. The try is taken back at the end,
+ * and its ask file dropped; the record itself stays, which the leftover check lets through.
    */
   name: 'audit',
   route: '/audit',
   expect: async (page) => {
     try {
-      await writes(page, `/steps/${FAKE.blocked}/retry`, FAKE.id, {}, 202);
+      await writes(page, `/steps/${FAKE.blocked}/retry`, FAKE.id, { message: WORDS }, 202);
       await writes(page, '/labels', LANDED.id, { labels: ['audit=e2e'] }, 200);
       await page.reload({ waitUntil: 'load' });
       await idle(page);
       const retry = rowOf(page, 'runs.retry');
       const label = rowOf(page, 'runs.labels');
       await expectVisible(retry, 'the try is a row');
-      await expectTexts(retry.locator('[data-audit-who]'), ['owner, on e2e-board'], 'the try was made by the owner');
+      await expectTexts(
+        retry.locator('[data-audit-said]'),
+        [`owner retried ${FAKE.blocked} in ${FAKE.id}`],
+        'the try is said as what happened',
+      );
+      await expectTexts(retry.locator('[data-audit-message]'), [WORDS], 'the words given with the try are in its row');
       await expectCount(
-        retry.locator(`[data-audit-object] a[href="/runs/${FAKE.id}/steps/${FAKE.blocked}"]`),
+        retry.locator(`[data-audit-said] a[href="/runs/${FAKE.id}/steps/${FAKE.blocked}"]`),
         1,
         "the try's object links to the step's page",
       );
@@ -45,8 +53,8 @@ export default {
         1,
         "the try's take-back is a command to copy",
       );
-      await expectCount(label.locator(`[data-audit-object] a[href="/runs/${LANDED.id}"]`), 1, "the label's object links to its run");
-      await expectTexts(label.locator('[data-audit-take-back]'), ['None'], 'a label has no take-back, and the row says so');
+      await expectCount(label.locator(`[data-audit-said] a[href="/runs/${LANDED.id}"]`), 1, "the label's object links to its run");
+      await expectCount(label.locator('[data-audit-take-back], [data-audit-message]'), 0, 'a label has no take-back and no words');
       await settled(page);
       await photograph(page, path.join(OUT, `audit-list-${await themeOf(page)}.png`));
       await page.getByRole('textbox', { name: 'Who' }).fill('nobody-wrote-this');

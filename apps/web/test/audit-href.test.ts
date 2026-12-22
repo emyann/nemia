@@ -1,7 +1,7 @@
 /**
  * Where a recorded write leads on the board (`writtenHref`): a run, a run's step, a card of the default factory and of another, a
- * proposal, the tokens, a factory's roles and the store-wide ones; and none for a delete, a resource with no page and a write that names
- * nothing.
+ * proposal, a factory's agent, a factory, the tokens, a factory's roles and the store-wide ones; and none for a delete, a resource with
+ * no page and a write that names nothing.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -27,6 +27,14 @@ test('a write leads to the page of what it wrote, where the board has one', () =
   assert.deepEqual(writtenHref({ resource: 'proposals', name: 'p', namespace: 'kit' }, 'create'), {
     to: '/factories/$factory/proposals/$name',
     params: { factory: 'kit', name: 'p' },
+  });
+  assert.deepEqual(writtenHref({ resource: 'agents', name: 'a', namespace: 'kit' }, 'update'), {
+    to: '/factories/$factory/agents/$agent',
+    params: { factory: 'kit', agent: 'a' },
+  });
+  assert.deepEqual(writtenHref({ resource: 'factories', name: 'kit' }, 'update'), {
+    to: '/factories/$factory/settings',
+    params: { factory: 'kit' },
   });
   assert.deepEqual(writtenHref({ resource: 'tokens', name: 'laptop' }, 'create'), { to: '/tokens' });
   assert.deepEqual(writtenHref({ resource: 'rolebindings', name: 'b', namespace: 'kit' }, 'update'), {

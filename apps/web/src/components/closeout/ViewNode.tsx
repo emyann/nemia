@@ -58,15 +58,15 @@ export type Made = {
 };
 
 /**
- * What a part's component is handed: its props, its field's value, the field its first bound prop reads, what the machinery made of the
+ * What a part's component is handed: its props, its field's value, the field its list is read from, what the machinery made of the
  * step, and the nodes it holds, drawn.
  */
-type Drawn<K extends ViewPart> = { props: ViewPartProps[K]; value: unknown; reads: string | null; made: Made; children: ReactNode };
+type Drawn<K extends ViewPart> = { props: ViewPartProps[K]; value: unknown; listed: string | null; made: Made; children: ReactNode };
 
 /** The first items of a list; at a gate each is cut short, and a list cut there is pressed open at its field. */
-function FirstPart({ props, reads, made }: Drawn<'First'>) {
+function FirstPart({ props, listed, made }: Drawn<'First'>) {
   const { openField } = made;
-  const onAll = openField === undefined || reads === null ? undefined : () => openField(reads);
+  const onAll = openField === undefined || listed === null ? undefined : () => openField(listed);
   return <First {...props} clamped={made.drawn === 'gate'} onAll={onAll} />;
 }
 
@@ -160,14 +160,11 @@ function boxOf(type: string, drawn: Made['drawn']) {
   return drawn === 'whole' ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
 }
 
-/** The output's field the first bound prop of a node reads, null where none is bound. */
-function readOf(node: View['elements'][string]) {
-  for (const prop of Object.values<unknown>(node.props)) {
-    if (!isObject(prop) || typeof prop.$state !== 'string') continue;
-    const token = prop.$state.split('/')[2];
-    if (token !== undefined) return unescapeToken(token);
-  }
-  return null;
+/** The output's field a node's list (`items`) is bound to, null where it has none or its author wrote it out. */
+function listedOf(node: View['elements'][string]) {
+  const items: unknown = 'items' in node.props ? node.props.items : undefined;
+  const token = isObject(items) && typeof items.$state === 'string' ? items.$state.split('/')[2] : undefined;
+  return token === undefined ? null : unescapeToken(token);
 }
 
 /** The keys a node holds, each run of counts that stand next to one another together, and any other key alone. */
@@ -232,12 +229,12 @@ export function ViewNode({ view, at, made, held = false }: { view: View; at: str
   const Part = PARTS[type] as (drawn: {
     props: unknown;
     value: unknown;
-    reads: string | null;
+    listed: string | null;
     made: Made;
     children: ReactNode;
   }) => ReactNode;
   const part = (
-    <Part props={props} value={value} reads={readOf(node)} made={made}>
+    <Part props={props} value={value} listed={listedOf(node)} made={made}>
       <Held view={view} keys={node.children} made={made} />
     </Part>
   );

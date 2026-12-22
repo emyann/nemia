@@ -73,7 +73,8 @@ async function opensAt(name: string, part: string) {
 
 /**
  * What the step's author wrote for its gate: the approach cut at four lines, two counts, the first three of nine risks, each cut at three
- * lines, and the way to all nine under them. That press opens the closeout at the risks, and the section's own at its start.
+ * lines, and the way to all nine under them. That press opens the closeout at the risks, though their title is bound to another field
+ * before the list is, and the section's own at its start.
  */
 export const GateView: Story = {
   args: { width: 640, closeout: viewedCloseout() },

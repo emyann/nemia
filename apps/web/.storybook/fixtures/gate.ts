@@ -134,7 +134,7 @@ const SPEC: StepCloseout = {
   },
 };
 
-/** What a planning step gave: a text of six lines and more in a narrow gate, and lists of one, a few and many. */
+/** What a planning step gave: a text of six lines and more in a narrow gate, three lists, and the words that head the last. */
 const PLANNED = {
   approach:
     'A finished run keeps what a person reads months later: each closeout, its pictures and what it cost. One pass a night reads the store as it is and removes the transcripts and the worktrees of every run that ended more than a week ago, unless a person pinned it. The page of a run says what went and when, so nobody looks for a transcript that is gone, and the feed gets one line a night for all of them. A run that never ended is left alone until a person ends it, and a store with nothing past its time writes no line at all.',
@@ -146,20 +146,25 @@ const PLANNED = {
     'A clock set back keeps a record a day too long.',
     ...Array.from({ length: 6 }, (_, i) => `A smaller risk, the ${i + 4}th of nine, said in a line.`),
   ],
+  heading: 'Risks',
 };
 
-/** A planning step's schema: its text, and its three lists. */
+/** A planning step's schema: its text, its three lists, and a heading. */
 const PLANNED_SCHEMA = {
   approach: { type: 'string' },
   files: { type: 'array', items: { type: 'string' } },
   checks: { type: 'array', items: { type: 'string' } },
   risks: { type: 'array', items: { type: 'string' } },
+  heading: { type: 'string' },
 };
 
 /** A prop bound to the field `name`. */
 const bound = (name: string) => ({ $state: `/output/${name}` });
 
-/** A gate view of the approach, how many files and checks, and the first three risks: the text bare, the risks under their own title. */
+/**
+ * A gate view of the approach, how many files and checks, and the first three risks: the text bare, the risks under a title
+ * read from a field of its own, bound before the list.
+ */
 const PLANNED_VIEW = {
   root: 'root',
   elements: {
@@ -167,17 +172,18 @@ const PLANNED_VIEW = {
     approach: { type: 'Prose', props: { text: bound('approach') }, children: [] },
     files: { type: 'Count', props: { items: bound('files'), one: 'file', many: 'files' }, children: [] },
     checks: { type: 'Count', props: { items: bound('checks'), one: 'check', many: 'checks' }, children: [] },
-    risks: { type: 'First', props: { title: 'Risks', items: bound('risks'), most: 3 }, children: [] },
+    risks: { type: 'First', props: { title: bound('heading'), items: bound('risks'), most: 3 }, children: [] },
   },
 };
 
-/** The same with the approach placed by its name, so it is headed, and the risks in a group. */
+/** The same with the approach placed by its name, so it is headed, and the risks in a group, under a title written out. */
 export const NAMED_VIEW = {
   root: 'root',
   elements: {
     ...PLANNED_VIEW.elements,
     root: { type: 'Stack', props: {}, children: ['field:approach', 'files', 'checks', 'group'] },
     group: { type: 'Group', props: { title: 'What may go wrong' }, children: ['risks'] },
+    risks: { type: 'First', props: { title: 'Risks', items: bound('risks'), most: 3 }, children: [] },
   },
 };
 

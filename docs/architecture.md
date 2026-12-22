@@ -466,7 +466,9 @@ or none for a reason, and a tool or key no word gives has its reason in the verb
 way, on the whole table (`packages/agent-orchestrator/test/port-words.test.ts`), but for the debt its baseline names, which only shrinks. The general tools (`get`, `apply`,
 `delete`, `label`, `copy`, `propose`) link none: each finds, at the call, the endpoint of the kind it is given among the routes discovery
 reads off the `Api` (`objects`' `kindRouteOf`, proved by its contract), and calls it as that endpoint's own tool, so the floor and every
-bound judge it as they do the endpoint's. What it answers fits what a host
+bound judge it as they do the endpoint's. `apply` takes an object whole, as `get` answers it: it reads the one served first, then follows the
+one rule of each kind that `nemia apply` follows too (`objects`' `applyPlanOf`, `packages/objects/src/apply.ts`), so both seats make, write or
+leave alone the same objects, each sending the write its own way. What it answers fits what a host
 reads: a list that prints a `Table` is answered as its lines (`objects`' `tableLines`, the client's printer), every list pages (a link's
 `query` gives a key's default, `limit` the port's page), and no answer passes the port's bound (`answerFit`): a longer one is sent in parts (`answerPartOf`). It serves Nemia's skills
 too, by MCP's Skills extension through the SDK's own catalog: her skills folder (`NEMIA_SKILLS`, read once by the entry, `app.ts`),

@@ -85,6 +85,15 @@ describe('record and step: a run, a step, a try and the parts read; REFUSED: a w
   test('step, parts', () =>
     assert.deepEqual(argsOf(STEP_WORDS, ['r', 's', '--include', 'told,path']), { runId: 'r', step: 's', include: 'told,path' }));
   test('step, a word more', () => refused(STEP_WORDS, ['r', 's', 'extra'], 'nemia step', 'not extra.'));
+  test('step, fields', () =>
+    assert.deepEqual(argsOf(STEP_WORDS, ['r', 's', '--fields', 'plan,open', '--json']), {
+      runId: 'r',
+      step: 's',
+      fields: 'plan,open',
+      json: true,
+    }));
+  test('step, --fields twice', () =>
+    refused(STEP_WORDS, ['r', 's', '--fields', 'a', '--fields', 'b'], 'nemia step takes --fields once'));
   test('step, --try twice', () => refused(STEP_WORDS, ['r', 's', '--try', '1', '--try', '2'], 'nemia step takes --try once'));
 });
 

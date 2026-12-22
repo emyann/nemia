@@ -90,6 +90,8 @@ const BASE: Lists = {
   rawType: [],
   kitSurface: [],
   longText: [],
+  composed: [],
+  crowded: [],
 };
 
 const OURS: Lists = {

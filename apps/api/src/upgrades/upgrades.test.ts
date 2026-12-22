@@ -65,7 +65,7 @@ test("a start by a token of the person's files the upgrade and answers it pendin
   assert.match(upgrade.id, /-[0-9a-f]{32}$/, 'its id ends in 128 random bits, the handle of an MCP task');
   const filed = engine().tasks.get(upgrade.id)?.spec;
   assert.ok(filed, 'filed on the engine');
-  assert.equal(filed.harness, 'command', 'filed on the engine as a command task');
+  assert.equal(filed.harness, 'machine', 'filed on the engine as a command task of the machine');
   assert.deepEqual((filed.config as { command: string[] }).command.slice(-2), ['upgrade', 'v1.4.0']);
 
   engine().settle(upgrade.id, 'succeeded', { exitCode: 0, printed: { stdout: 'releases/current now names v1.4.0\n' } });

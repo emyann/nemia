@@ -1,0 +1,15 @@
+apps/web/src/components/look/FileView.stories.tsx#StepRead
+apps/web/src/components/look/FileView.stories.tsx#StepSource
+apps/web/src/components/look/FileView.stories.tsx#AgentRead
+apps/web/src/components/look/FileView.stories.tsx#CardRead
+apps/web/src/components/look/FileView.stories.tsx#ListOpened
+apps/web/src/components/look/FileView.stories.tsx#Narrow
+apps/web/src/components/look/FileView.stories.tsx#Wide
+apps/web/src/components/look/FileView.stories.tsx#CardSource
+apps/web/src/components/look/FileView.stories.tsx#CssSource
+apps/web/src/components/look/FileView.stories.tsx#HtmlSource
+apps/web/src/components/look/FileView.stories.tsx#PlainText
+apps/web/src/components/look/FileView.stories.tsx#LongLineWraps
+apps/web/src/components/look/FileView.stories.tsx#Picture
+apps/web/src/components/look/FileView.stories.tsx#Other
+apps/web/src/components/look/FileView.stories.tsx#NarrowSource

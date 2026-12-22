@@ -17,6 +17,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { staged } from './story.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -25,7 +26,7 @@ import { engine, engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun } from '../src/runner.ts';
 import { emptyRuns, runRecord } from '../testing.ts';
 
-const ROOT = scratch('wf-session-end-');
+const ROOT = allowBare(scratch('wf-session-end-'));
 const ENV: Env = {
   ...process.env,
   WF_ROOT: ROOT,

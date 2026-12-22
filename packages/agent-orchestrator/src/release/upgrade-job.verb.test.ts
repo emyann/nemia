@@ -67,7 +67,7 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
     assert.equal(engine().tasks.size, 1);
     const filed = engine().tasks.get(id)?.spec;
     assert.ok(filed);
-    assert.equal(filed.harness, 'command');
+    assert.equal(filed.harness, 'machine');
     assert.equal(filed.cwd, ROOT);
     const config = filed.config as { command: string[]; env: Record<string, string> };
     assert.deepEqual(config.command.slice(-2), ['upgrade', 'v1.4.0']);

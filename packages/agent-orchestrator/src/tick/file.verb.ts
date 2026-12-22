@@ -15,13 +15,13 @@ import {
   CHECK_NICENESS,
   checkArgv,
   checkEnvOf,
-  checkMountsOf,
   type CheckHanded,
   type CheckRefusal,
   checksDue,
   currentCheckTask,
   stepChecksDue,
 } from '../check/index.ts';
+import { checkMountsOf } from '../check/check-mounts/check-mounts.ts';
 import { isRemoteHarness, type StepSpec } from '../workflow.ts';
 import { checkLine, resourcesOf, SHORTHAND_CHECK, stepChecks, type CheckSpec } from '../step/step.ts';
 import { holdsOpen } from '../gate/gate.ts';

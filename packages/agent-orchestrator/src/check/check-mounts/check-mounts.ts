@@ -2,16 +2,16 @@
  * What a command the run files beside a step is mounted (a check, a command node, a script condition): what its environment names and what
  * its step was given (`checkMountsOf`), by the decision its contract proves (`checkMounts`, `contracts/check-mounts.contract.ts`). Pure.
  */
-import type { Beside } from '../../contracts/beside-mounts.contract.ts';
-import type { CheckMounts, MountsOnce } from '../../contracts/check-mounts.contract.ts';
-import { stepMounts } from '../factory/factory.ts';
-import { volumeMounts } from '../factory/volume/index.ts';
-import { besideMounts } from '../filed/beside/beside.ts';
-import { isRemoteHarness } from '../harness/harness.ts';
-import type { Run } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
-import { writesNothing } from '../workflow/index.ts';
-import type { CheckEnv } from './check.ts';
+import type { Beside } from '../../../contracts/beside-mounts.contract.ts';
+import type { CheckMounts, MountsOnce } from '../../../contracts/check-mounts.contract.ts';
+import { stepMounts } from '../../factory/factory.ts';
+import { volumeMounts } from '../../factory/volume/index.ts';
+import { besideMounts } from '../../filed/beside/beside.ts';
+import { isRemoteHarness } from '../../harness/harness.ts';
+import type { Run } from '../../record/record.ts';
+import type { StepSpec } from '../../step/step.ts';
+import { writesNothing } from '../../workflow/index.ts';
+import type { CheckEnv } from '../check.ts';
 
 /**
  * A list of mounts with each path once, the first of its entries kept. Pure.

@@ -1803,7 +1803,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   told none. So a script two workflows run is one file (`node "$WF_CARRIED_FILES/<script>.ts"`), and no workflow is named `carried`.
   The record names the copy as `workflowFiles`; a run started before it has none, and its checks are not told the
   variable. A script edited alone is still no new revision of the workflow, which digests its `.md` and `.json` files.
-- **On a machine that walls its sessions, a check runs behind the same wall** (`checkMountsOf`, `src/check/check-mounts.ts`), and so do
+- **On a machine that walls its sessions, a check runs behind the same wall** (`checkMountsOf`, `src/check/check-mounts/check-mounts.ts`), and so do
   a script condition and a command node. It writes its workspace and `WF_ARTIFACTS`; it reads its closeout and the frozen
   `WF_WORKFLOW_FILES` and `WF_CARRIED_FILES`, which the system refuses it and every child of it a write into; and it reaches what its step
   was given at the step's mode: the run's other repositories, the factory's volumes and what the workspace needs besides itself (`beside`). A

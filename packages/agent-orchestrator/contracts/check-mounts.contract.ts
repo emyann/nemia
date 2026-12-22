@@ -1,8 +1,9 @@
 /**
- * The folders a command the run files beside a step is given beyond its workspace (agent-orchestrator, src/check/check-mounts.ts): a step's
- * check, a command node and a script condition, each a task of the runtime's command harness, which a wall starts with its working
- * directory and its mounts alone. What its environment names (`checkEnvOf`) must be there: the artifacts folder it writes, and the files it
- * only reads. Then what its step was given, at the same mode, so a check judges the work where the work was done.
+ * The folders a command the run files beside a step is given beyond its workspace (agent-orchestrator,
+ * src/check/check-mounts/check-mounts.ts): a step's check, a command node and a script condition, each a task of the runtime's command
+ * harness, which a wall starts with its working directory and its mounts alone. What its environment names (`checkEnvOf`) must be there:
+ * the artifacts folder it writes, and the files it only reads. Then what its step was given, at the same mode, so a check judges the work
+ * where the work was done.
  *
  * The runtime refuses a task that mounts a path twice (`mountsRefusalOf`), and the working directory is written without a mount, which a
  * read-only mount of the same path would take back.

@@ -4,11 +4,11 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Beside } from '../../contracts/beside-mounts.contract.ts';
-import { run as aRun } from '../../test/assessed.ts';
-import { parseWorkflow } from '../workflow.ts';
+import type { Beside } from '../../../contracts/beside-mounts.contract.ts';
+import { run as aRun } from '../../../test/assessed.ts';
+import { parseWorkflow } from '../../workflow.ts';
 import { checkMountsOf } from './check-mounts.ts';
-import { checkEnvOf } from './check.ts';
+import { checkEnvOf } from '../check.ts';
 
 const BESIDE: readonly Beside[] = [
   { path: '/code/app/.git', access: 'write' },

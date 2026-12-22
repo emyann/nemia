@@ -16,14 +16,14 @@
  * exits non-zero (its stderr quoted), a path left unmerged, a change it left out of the index, and a difference from the plain merge
  * outside those paths each take the merge back (`git merge --abort`, then `git reset --hard` of what an install or a command wrote out of
  * the index, the worktree having been clean before the merge) and refuse, nothing pushed. Otherwise the merge is committed and pushed to
- * the branch with no force (`git push origin <sha>:refs/heads/<branch>`), even where the command changed nothing: CI must judge the tree
+ * the branch with no force and no git hook run (`pushTo`, `exec.ts`), even where the command changed nothing: CI must judge the tree
  * that lands, and a head that lacks the base is not that tree.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Refusal, git, run } from './exec.ts';
+import { Refusal, git, pushTo, run } from './exec.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -191,7 +191,7 @@ function pushed(at: string, a: Asked) {
     `Merge ${a.onto} into ${a.branch}${a.command ? ', its derived files refreshed' : ''}`,
   );
   const head = gitAt(at, 'the refreshed head', 'rev-parse', 'HEAD');
-  const push = run('git', ['push', 'origin', `${head}:refs/heads/${a.branch}`]);
+  const push = pushTo(at, head, a.branch);
   if (push.status !== 0) {
     gitAt(at, 'the branch put back on its reviewed tip', 'reset', '-q', '--hard', a.tip);
     throw new Refusal(

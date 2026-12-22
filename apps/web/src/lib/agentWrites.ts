@@ -21,11 +21,17 @@ export const invalidateAgents = (queryClient: QueryClient) =>
   ]);
 
 /**
- * What a skill written into your library changes — copied, made, or changed: the skills, and the agents — an agent that gives the name is
- * now given what was written, its card, cost and version read again — and the workflows, whose version covers what their agents are given.
+ * What a skill's write changes — one added to your library, changed or removed there, or given to an agent or a step: the skills, and the
+ * agents — an agent that gives the name is now given what was written, its card, cost and version read again — and the workflows, whose
+ * version covers what their agents are given, each factory's among them; the library, which lists it; and the catalogs, whose items say
+ * whether your library has them.
  * @param queryClient The board's query client, whose reads are invalidated.
  */
-export const invalidateSkills = (queryClient: QueryClient) => invalidateAgents(queryClient);
+export const invalidateSkills = (queryClient: QueryClient) =>
+  Promise.all([
+    invalidateAgents(queryClient),
+    ...['factory-workflows', 'library', 'catalogs'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+  ]);
 
 /**
  * What a hire or a fire changes on the board: every workflow and step read, which say the agent hired into each step; a factory's

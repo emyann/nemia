@@ -21,6 +21,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { beforeAll, describe, test, type TestContext } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -45,6 +47,8 @@ import { purseOf } from '../src/core/clock.ts';
 import { instantNow } from '../src/core/engine/now.ts';
 import type { Live } from '../src/harness/claude/attached-session.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { handedFileOf } from '../src/harness/mcp-handed.ts';
+import { holdToken, tokenFileOf } from '../src/harness/mcp-token.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import { Engine } from '../src/index.ts';
 import { scratch } from 'test-kit/scratch';
@@ -640,6 +644,67 @@ describe('the next holder takes up a session left behind: what it tells the sess
     assert.deepEqual(saidIn(dir), [CARRY_ON]);
     assert.deepEqual(seen.closeout, { payload: { done: 1 } });
   });
+  test('a session whose run file names a token file of before is resumed on the one its server’s token is read from now', async (rt) => {
+    const github = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
+    const { root, dir, request } = place({ output: { done: 1 } }, { mcp: { github } });
+    const grant = { accessToken: 'at', refreshToken: 'rt', expiresInSeconds: 28_800, refreshExpiresInSeconds: null };
+    holdToken(root, 'github', github, grant, { tokenEndpoint: 'http://127.0.0.1:9/token', clientId: 'cid' });
+    const record = tokenFileOf(root, 'github', github);
+    plantRun(root, {
+      name: NAME,
+      state: 'parked',
+      owner: process.pid,
+      startedAt: new Date().toISOString(),
+      sessionId: 'the-signed-in-session',
+      request: { ...request, brief: undefined, mcpTokenFiles: { github: record } },
+    });
+    const h = await holder(root);
+    rt.onTestFinished(h.close);
+    await until(rt, async () => (await sighted(h))?.state === 'completed', 'the resumed session completed', { everyMs: 50 });
+    const [asked] = lines(dir, 'initialize.jsonl') as { mcpServers: { github: { headersHelper?: string } } }[];
+    assert.ok(asked?.mcpServers.github.headersHelper?.endsWith(` '${handedFileOf(record)}'`));
+  });
+  for (const row of [
+    { what: 'a holder let go past its bound while it takes a session up starts nothing once the token is refreshed', letGoMs: 100 },
+    { what: 'a holder let go while it takes a session up waits for the refresh it sent, and starts nothing', letGoMs: undefined },
+  ])
+    test(row.what, async (rt) => {
+      const held: http.ServerResponse[] = [];
+      const provider = http.createServer((_, response) => void held.push(response));
+      await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
+      rt.onTestFinished(() => new Promise<void>((resolve) => void provider.close(() => resolve())));
+      const github = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
+      const { root, dir, request } = place({ output: { done: 1 } }, { mcp: { github } });
+      const tokenEndpoint = `http://127.0.0.1:${(provider.address() as AddressInfo).port}/token`;
+      const due = { accessToken: 'at-1', refreshToken: 'rt-1', expiresInSeconds: 60, refreshExpiresInSeconds: null };
+      holdToken(root, 'github', github, due, { tokenEndpoint, clientId: 'cid' });
+      const record = tokenFileOf(root, 'github', github);
+      const refreshed = () => fs.readFileSync(record, 'utf8').includes('at-2') && !fs.existsSync(`${record}.lock`);
+      plantRun(root, {
+        name: NAME,
+        state: 'parked',
+        owner: process.pid,
+        startedAt: new Date().toISOString(),
+        sessionId: 'the-session-left',
+        request: { ...request, brief: undefined },
+      });
+      const left = run(root);
+      const h = await holder(root, row.letGoMs);
+      await sighted(h);
+      await until(rt, () => held.length === 1, 'the take-up asked the provider', { everyMs: 20 });
+      const answer = () =>
+        held[0]
+          ?.writeHead(200, { 'content-type': 'application/json', connection: 'close' })
+          .end(JSON.stringify({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 28_800 }));
+      const closing = h.close();
+      if (row.letGoMs === undefined) answer();
+      await closing;
+      assert.equal(refreshed(), row.letGoMs === undefined, 'the let-go waited for the refresh only within its bound');
+      if (row.letGoMs !== undefined) answer();
+      await until(rt, refreshed, 'the refresh was kept', { everyMs: 20 });
+      assert.deepEqual(run(root), left, 'the run file is as it was left, for the next holder');
+      assert.deepEqual(lines(dir, 'argv.jsonl'), [], 'no Claude Code was started');
+    });
   test('a parked session a stop was asked of is canceled as it is taken up, and every later look reads it canceled', async (rt) => {
     const { root, request } = place({ output: { done: 1 } });
     plantRun(root, {

@@ -1,6 +1,6 @@
 /**
- * What `land.ts`, `pull-request.ts` and `ci-watch.ts` all do to run a command, said once: the refusal they are refused by, a bounded
- * call of `git` or `gh`, a sleep, and the two reads of `gh` they make the same way. Each script
+ * What `land.ts`, `ci-watch.ts` and the scripts beside them all do to run a command, said once: the refusal they are refused by, a bounded
+ * call of `git` or `gh`, the push of a run's branch, a sleep, and the two reads of `gh` they make the same way. Each script
  * keeps beside its own code what it does differently on purpose (its `gh`, how it parses a read, its `origin`, its pull requests). It
  * imports `node:child_process` alone: the run freezes the carried folder whole (`$WF_CARRIED_FILES`), so it is beside them wherever
  * they run.
@@ -9,14 +9,6 @@ import { spawnSync } from 'node:child_process';
 
 /** A reason the verb is refused: said on stderr, exit 1, under the script's own tag. */
 export class Refusal extends Error {}
-
-/**
- * What a script exits with for a refusal only a person answers — no change to the branch does: the code sdlc's `checkFailurePolicy:`
- * names on `implement` (`FailStep`, `onExitCodes: In [78]`), so the run files no try of the step on it and waits on the person. 78,
- * sysexits' EX_CONFIG, lies outside what a test runner, a compiler or a linter usually exits with, so a check command of the
- * repository's chained beside the scripts rarely says it; one that did would be read as a person's refusal.
- */
-export const PERSONS_EXIT = 78;
 
 /** How long a call of `git` or `gh` may take, in milliseconds. */
 export const BOUND = 120_000;
@@ -41,6 +33,21 @@ export function git(what: string, ...args: string[]) {
   return ran.out.trim();
 }
 
+/**
+ * The commit `commit` pushed to `branch` of `origin`, never forced: that branch alone, no tag and no submodule with it whatever the
+ * repository's settings ask. It runs no git hook, since the program that pushes has the machine's sign-in and a session may have written
+ * one in the worktree, or named a folder of them in its configuration (`core.hooksPath`).
+ * @param cwd The folder of the repository, or of a worktree of it.
+ * @param commit The commit to push, by its hash.
+ * @param branch The run's branch, the one ref written.
+ */
+export const pushTo = (cwd: string, commit: string, branch: string) =>
+  run(
+    'git',
+    ['-c', 'core.hooksPath=/dev/null', 'push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`],
+    cwd,
+  );
+
 /** The number of seconds `name` holds, or `fallback` where it holds no number. */
 export function seconds(name: string, fallback: number) {
   const said = Number(process.env[name]);
@@ -59,14 +66,14 @@ export const noGh = (act: string) =>
   `no \`gh\` on the PATH, and ${act} is GitHub's CLI's. Install it (https://cli.github.com) and run \`gh auth login\``;
 
 /**
- * `gh auth status` passing; refuses with the one command a person types when it does not, as `refused`: `pull-request.ts` passes its
- * person's refusal, which exits `PERSONS_EXIT` so the run tries the step no more on it, and `land.ts`, which has no tries of its
- * own, the plain one.
+ * Whether `gh` can act here: undefined where it is on the PATH and `gh auth status` passes, else the words that say what a person types.
+ * @param act What `gh` is needed for, which the words name where there is none.
+ * @param cwd The folder it is asked in.
  */
-export function authed(act: string, refused: typeof Refusal = Refusal) {
-  const status = run('gh', ['auth', 'status']);
-  if (status.missing) throw new refused(noGh(act));
-  if (status.status !== 0) throw new refused(`\`gh\` is not authenticated here: run \`gh auth login\`. It said: ${status.err}`);
+export function unauthed(act: string, cwd: string) {
+  const status = run('gh', ['auth', 'status'], cwd);
+  if (status.missing) return noGh(act);
+  return status.status === 0 ? undefined : `\`gh\` is not authenticated here: run \`gh auth login\`. It said: ${status.err}`;
 }
 
 /**

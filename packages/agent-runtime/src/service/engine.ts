@@ -105,6 +105,7 @@ import { fallbackOf, verbHarnessIn } from './verb-harness.ts';
 import { wordsOf } from './written-verb.ts';
 import { takersOf, type HarnessDeclared, type VerbHarness } from '../harness/declaration.ts';
 import { McpStateRefused, mcpStateVerbOf } from './mcp-state.ts';
+import { tokensKept } from './mcp-refresh.ts';
 import { harnessSignInVerbsOf, HarnessSignInRefused, type HarnessSignInState } from './harness-sign-in.ts';
 import { McpSignInRefused, mcpSignInVerbsOf, type McpSignedOut, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { traceparentOf } from '../harness/telemetry.ts';
@@ -239,8 +240,9 @@ export type EngineShape = {
    * A store (`StoreOps`) must therefore put every append on its feed.
    *
    * The report says how long until the engine's next move by its own clock (`TickReport.dueInMs`: a deadline, a grace window, a respawn
-   * gap, a restart backoff), so the layer above ticks again at that moment and never on an interval; and an end the stream (`ended`) or
-   * the look names is taken by a tick, which that layer makes on it.
+   * gap, a restart backoff, the refresh of an MCP token a session in flight uses, which a pass starts and never waits for), so the layer
+   * above ticks again at that moment and never on an interval; and an end the stream (`ended`) or the look names is taken by a tick,
+   * which that layer makes on it.
    */
   readonly tick: () => Effect.Effect<TickReport, TickRefused | JournalError | RunnerError>;
   /**
@@ -990,6 +992,27 @@ const heldOf = (options: EngineOptions) => {
   return { backend, attached };
 };
 
+/**
+ * `Engine.tick` over `pass`, the runtime's own: its report with what the pass cost, and its next move the soonest of the pass's own and of
+ * the next refresh of the tokens the tasks it viewed use, which it starts where due (`tokensKept`).
+ */
+const tickVerbOf = <A extends Pick<TickReport, 'views' | 'dueInMs'>, E, R>(
+  pass: Effect.Effect<A, E, R>,
+  observedNow: () => Record<string, ObserveCount>,
+  keepTokens: ReturnType<typeof tokensKept>,
+) =>
+  Effect.fn('Engine.tick')(function* () {
+    const refused = tickRefusalOf([...arguments]);
+    if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
+    const t0 = performance.now();
+    const before = observedNow();
+    const report = yield* pass;
+    const during = observedSince(before, observedNow());
+    const refresh = yield* keepTokens(report.views);
+    const due = refresh === null ? {} : { dueInMs: Math.min(refresh, report.dueInMs ?? refresh) };
+    return { ...report, ...due, ms: performance.now() - t0, observed: during };
+  });
+
 const make = (options: EngineOptions) =>
   Effect.gen(function* () {
     const refused = optionsRefusalOf(options);
@@ -1026,15 +1049,8 @@ const make = (options: EngineOptions) =>
       return yield* go(file(task));
     });
 
-    const tickVerb = Effect.fn('Engine.tick')(function* () {
-      const refused = tickRefusalOf([...arguments]);
-      if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
-      const t0 = performance.now();
-      const before = observedNow();
-      const report = yield* go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
-      const during = observedSince(before, observedNow());
-      return { ...report, ms: performance.now() - t0, observed: during };
-    });
+    const pass = go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
+    const tickVerb = tickVerbOf(pass, observedNow, tokensKept(root, yield* Effect.scope));
 
     const listVerb = Effect.fn('Engine.list')(function* (taskIds?: readonly string[]) {
       const refused = listRefusalOf([...arguments]);

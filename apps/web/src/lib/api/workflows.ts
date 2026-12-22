@@ -267,6 +267,20 @@ export type { WorkflowStepPage } from 'objects';
 export type PagePlace = { factory?: string; repo?: string };
 
 /**
+ * One workflow, read from disk now, whole: `workflowQuery`'s read, for a write that must read it past the cache.
+ * @param from The origin the page's address names.
+ * @param workflow The workflow's name.
+ * @param place The factory and repository it is read in; empty for the default namespace on no repository.
+ */
+export const readWorkflow = async (from: string, workflow: string, place: PagePlace = {}) =>
+  workflowViewOf(
+    await served.get(namespaceOf(place.factory), workflow, {
+      origin: DEFINITION_ORIGINS.find((origin) => origin === from) ?? sourceOf(from),
+      ...(place.repo ? { repo: place.repo } : {}),
+    }),
+  );
+
+/**
  * One workflow, read whole for its page and its builder — its body, and each step's body, own note and layers, which no list carries —
  * in `place`, from the origin the page's address names, as `stepQuery` reads it. Keyed under `['workflow']`, which a write reads again
  * with the lists (`rereadWorkflows`).
@@ -277,13 +291,7 @@ export type PagePlace = { factory?: string; repo?: string };
 export const workflowQuery = (from: string, workflow: string, place: PagePlace = {}) =>
   queryOptions({
     queryKey: ['workflow', from, workflow, place.factory ?? null, place.repo ?? null],
-    queryFn: async () =>
-      workflowViewOf(
-        await served.get(namespaceOf(place.factory), workflow, {
-          origin: DEFINITION_ORIGINS.find((origin) => origin === from) ?? sourceOf(from),
-          ...(place.repo ? { repo: place.repo } : {}),
-        }),
-      ),
+    queryFn: () => readWorkflow(from, workflow, place),
   });
 
 /**

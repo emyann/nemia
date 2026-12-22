@@ -123,9 +123,10 @@ again above, and a look that failed says the state is unread, which is not an ab
 or holds an SDK session. Its road is chosen from what the server's provider advertises (`routeOf`, `agent-runtime/src/harness/mcp-device.ts`, RFCs 9728
 and 8414). **By a code** (the device grant, RFC 8628, where `oauth.clientId` is named and the provider offers it): the runtime asks the
 provider for a code, answers it with the page to type it at, polls in memory by the server's name, holds the token and its refresh in a
-file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, when
-the session's Claude Code reads it: the session is given the file's path and a `headersHelper` (`bin/ae-mcp-headers.ts`,
-`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`) that Claude Code runs at each
+file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, before
+a session starts and on the engine's tick while sessions use it (`service/mcp-refresh.ts`). A session never refreshes: it is given the path of a file
+that holds the access token alone, whose folder is all the wall grants of it, and a `headersHelper` that reads it (`bin/ae-mcp-headers.ts`,
+`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`), which Claude Code runs at each
 connection and after a refused call, so a session that outlives its token reads the new one. **By the browser** (every other server): it holds a session asked `mcpAuthenticate` in memory by its
 callback port until the server reads `connected` — or until the person pastes the address their browser was sent back to, which
 `mcpSignInCallback` checks against the redirect the sign-in asked for (`callbackRefusal`, `agent-runtime/src/harness/mcp-callback.ts`)
@@ -518,7 +519,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
-Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
+Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `pushed`, `ci`, `base-ci`, `turn` and `landed`.
 
 The sweeps `up` forks, none of them a controller:
 

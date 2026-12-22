@@ -298,7 +298,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Refused: an agent is written in the library (PUT /api/agents/<name>), never in a namespace. With ?dryRun=All the same refusal is answered.',
+    "Saves a factory's own agent whole, at the resourceVersion it was read at: the change is checked as the library's write checks it, filed as a proposal and approved by the caller in one call, and the answer is the agent as it is now, with status.savedAs naming the proposal. A stale resourceVersion is a 409, and a caller who cannot approve it is refused 403; neither writes anything. With ?dryRun=All every check runs and nothing is written: the answer is the agent as the save would leave it. A builtin's or the person's agent is written in the library (PUT /api/agents/<name>), a repository's in its repository, by a commit there: each is refused 422.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/agents/:name', {
     params: cardParams,

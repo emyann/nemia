@@ -90,6 +90,12 @@ export const TemplateUpgrade = Schema.Struct({
   removedSettings: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({ description: 'The settings the version removes: an upgrade says them removed, not dropped.' }),
   ),
+  removedOutputs: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The closeout fields the version removes, each written <workflow>/<step>.<field>: an upgrade is held while a file of that workflow in the factory's tree still names one its step no longer declares.",
+    }),
+  ),
 }).annotate({ description: 'What an upgrade onto the version from an older major attaches and removes.' });
 export type TemplateUpgrade = typeof TemplateUpgrade.Type;
 

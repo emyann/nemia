@@ -55,18 +55,21 @@ export const RECORD_WORDS = {
 } as const satisfies CommandWords;
 
 /**
- * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]`: what a try of a step signed off with, its latest by default, and,
- * by `--include`, what the step was told and the path its task walked through the runtime's lifecycle.
+ * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`: what a try of a step signed off with, its latest
+ * by default, and, by `--include`, what the step was told and the path its task walked through the runtime's lifecycle. `--fields` names
+ * the output fields answered whole however long, where the parts are read (`--json`, `--include`), which leave a long one out otherwise.
  */
 export const STEP_WORDS = {
   name: 'step',
   served: [{ endpoint: 'steps.step', query: { fields: '' } }],
-  usage: '<runId> <step> [--try <n>] [--include <parts>] [--json]',
+  usage: '<runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]',
   help: [
     "what a step's try signed off with: its latest, or --try <n>; --include <parts>,",
     'comma-separated: tries (the default), told (what the step was told, its brief',
     'by layer and its task by part) and path (the path its task walked through the',
-    "runtime's lifecycle); the other parts as YAML, --json: all as JSON",
+    "runtime's lifecycle); the other parts as YAML, --json: all as JSON;",
+    'with either, --fields <names>, comma-separated: the closeout fields to answer,',
+    '* for all, where a long one is left out otherwise',
   ],
   spec: {
     positionals: [
@@ -76,9 +79,16 @@ export const STEP_WORDS = {
     flags: [
       { flag: '--try', kind: 'text', key: 'try', takes: "a try's number", twice: `${CLI} step takes --try once.` },
       includeFlag('step', 'tries, told, path'),
+      {
+        flag: '--fields',
+        kind: 'text',
+        key: 'fields',
+        takes: `--fields takes the closeout fields to answer, comma-separated, * for all: ${CLI} step <runId> <step> --fields <names> --json`,
+        twice: `${CLI} step takes --fields once: list the fields comma-separated.`,
+      },
       { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
     ],
-    unknown: takesNo('step', "one run's id, one step's name, --try <n>, --include <parts> and --json"),
+    unknown: takesNo('step', "one run's id, one step's name, --try <n>, --include <parts>, --fields <names> and --json"),
   },
   writes: false,
   class: 'read',

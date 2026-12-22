@@ -598,7 +598,8 @@
         "packages/agent-orchestrator/src/run-list/run-list.ts",
         "packages/agent-orchestrator/src/factory/move/move.ts",
         "packages/agent-orchestrator/src/factory/upgrade/merge.ts",
-        "packages/agent-orchestrator/src/factory/upgrade/resolution.ts"
+        "packages/agent-orchestrator/src/factory/upgrade/resolution.ts",
+        "packages/agent-orchestrator/src/template/removed-outputs.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"
@@ -719,7 +720,7 @@
     {
       "files": ["apps/web/src/components/agent/SkillPage.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 102, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {
@@ -892,7 +893,7 @@
     {
       "files": ["packages/agent-runtime/src/service/engine.ts"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 111, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 104, "skipBlankLines": true, "skipComments": true }]
       }
     }
   ],

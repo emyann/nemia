@@ -87,12 +87,14 @@ export type FactorySpec = {
   }[];
   /**
    * What an upgrade onto this version from an older major does (`upgradeDeclaredIn`): `addOns`, the builtin add-ons it attaches, each
-   * by name and the values the factory held of settings (`whenSetting`) it is picked by; and `removedSettings`, the settings this
-   * major removes, said removed rather than dropped.
+   * by name and the values the factory held of settings (`whenSetting`) it is picked by; `removedSettings`, the settings this major
+   * removes, said removed rather than dropped; and `removedOutputs`, the closeout fields it removes, each `<workflow>/<step>.<field>`,
+   * which hold the upgrade while the merged tree still names one.
    */
   upgrade?: {
     addOns?: readonly { name: string; whenSetting?: Readonly<Record<string, string | number | boolean>> }[];
     removedSettings?: readonly string[];
+    removedOutputs?: readonly string[];
   };
 };
 
@@ -391,6 +393,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
         fields: {
           addOns: { list: { fields: { name: 'string', whenSetting: { fields: {}, rest: 'value' } }, required: ['name'] } },
           removedSettings: 'strings',
+          removedOutputs: 'strings',
         },
       },
       imports: { list: 'not-yet' },

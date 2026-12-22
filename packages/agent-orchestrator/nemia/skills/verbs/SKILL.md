@@ -234,11 +234,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                round, the run in total, each step's tries); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
                                what a step's try signed off with: its latest, or --try <n>; --include <parts>,
                                comma-separated: tries (the default), told (what the step was told, its brief
                                by layer and its task by part) and path (the path its task walked through the
-                               runtime's lifecycle); the other parts as YAML, --json: all as JSON
+                               runtime's lifecycle); the other parts as YAML, --json: all as JSON;
+                               with either, --fields <names>, comma-separated: the closeout fields to answer,
+                               * for all, where a long one is left out otherwise
                                each tool's words: tools.md#step
                                on the port: step
   nemia server [--include <parts>] [--json]
@@ -418,7 +420,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
   nemia skills add <source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]
                                a skill installed from its source into your library: its whole folder at
                                one commit, scripts and pictures too, with its license, pinned. The source
-                               is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute
+                               is owner/repo on GitHub, a GitHub folder URL, a page of skills.sh
+                               (https://www.skills.sh/<owner>/<repo>/<skill>), a git URL, or the absolute
                                path of a git repository on this machine. With --dry-run it prints the
                                commit and license an install would pin and writes nothing; --commit
                                refuses the install where the ref names another commit now. Use it in a factory with

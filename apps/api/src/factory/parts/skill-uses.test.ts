@@ -142,6 +142,32 @@ test("a skill's row says which agent and which step name it, the step as <workfl
   assert.equal(namedBy('skipped'), undefined, "a plugin's skill is no row of this list");
 });
 
+test('a library skill a step names with no row is used by that factory and kept, but not where the repository holds the name itself', async () => {
+  const repo = scratch('nemia-api-uses-kept-');
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const said = (name: string) => `---\nname: ${name}\ndescription: Says ${name}.\n---\nSay it.\n`;
+  for (const name of ['by-hand', 'held-here']) put(path.join(root, 'workflows', 'skills', name, 'SKILL.md'), said(name));
+  put(path.join(repo, '.claude', 'skills', 'held-here', 'SKILL.md'), said('held-here'));
+  put(path.join(repo, 'workflows', 'agents', 'writer.md'), '---\nharness: claude\n---\nWrite.\n');
+  put(
+    path.join(repo, 'workflows', 'dev', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: writer\nskills: [by-hand, held-here]\n---\nDraft it.\n',
+  );
+  addFactory({ name: 'keeps', volumes: [`${repo}:rw`] });
+  attachWorkflow({ factory: 'keeps', workflow: 'dev' });
+  const read = (name: string) => answered<Skill>(app.request(`/api/skills/${name}`));
+  const remove = async (name: string) =>
+    (await send('DELETE', `/api/skills/${name}?resourceVersion=${(await read(name)).metadata.resourceVersion}`)).status;
+  assert.deepEqual((await read('by-hand')).status.factories, ['keeps']);
+  assert.equal(await remove('by-hand'), 409);
+  assert.equal(fs.existsSync(path.join(root, 'workflows', 'skills', 'by-hand', 'SKILL.md')), true, 'its folder stays');
+  assert.deepEqual((await read('held-here')).status.factories, []);
+  assert.equal(await remove('held-here'), 200);
+});
+
 test('the default namespace serves the whole library of skills, whatever list the daemon wrote for it', async () => {
   const file = path.join(root, 'factories', 'default', 'skills.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });

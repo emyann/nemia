@@ -4,16 +4,16 @@
     "digest": "sha256:872846fd2a4b49fba4370772388ca47a9723159f3908ebdc722c0ed68f91e0c4"
   },
   "add-ons/security-review": {
-    "version": "2.0.0",
-    "digest": "sha256:3e9a8a08125af2098787f4af8bb7a957fb96b1f1bd83a4b27ffe4fd7b4fe50c2"
+    "version": "2.1.0",
+    "digest": "sha256:dcb986346441ed93681324ad00f87f7f6fe7742426ba3c7e93099a70ccd3c5e1"
   },
   "blank": {
     "version": "1.0.0",
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "18.0.1",
-    "digest": "sha256:2593c59634afc4db493e9f4e40c189fa7ef7b88fd27b4deefce20ef6869b2e3d"
+    "version": "18.1.0",
+    "digest": "sha256:90dfb5764af1c34b17abfe9b229e6befa92ced59bfbb19c04d215e08635c904c"
   },
   "add-ons/github-landing": {
     "version": "1.0.0",

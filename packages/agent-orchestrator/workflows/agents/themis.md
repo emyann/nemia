@@ -4,7 +4,7 @@ description: Reads everything each step of a factory is told (its agent, the rul
 skills: judge-the-instructions
 overridable: fence
 harness: claude
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 context: 400k
 claude:

@@ -153,7 +153,7 @@ function Tickable({ ask, at }: { ask: AskView; at: TickAt }) {
     <ToDoRow
       act="Do"
       answer={
-        <Checkbox isSelected={done} onChange={(on) => !tick.isPending && tick.mutate(on)} aria-label={`Done: ${ask.words}`}>
+        <Checkbox isSelected={done} onChange={(on) => tick.mutate(on)} aria-label={`Done: ${ask.words}`}>
           Done
         </Checkbox>
       }

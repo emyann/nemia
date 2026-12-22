@@ -11,7 +11,7 @@ import { NOW_WORDS } from '@/lib/words';
 import { CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
-import { CutPress } from './CutButton';
+import { CutButton, CutPress } from './CutButton';
 import { noteColumnWidth, nowColumnWidth, Run } from './Run';
 
 /** The instant the stories' answer was read at. */
@@ -216,7 +216,11 @@ export const Action: Story = {
             run={{ ...APPROVAL, asking: [{ step: 'land', waits: 1, toDo: 1, toFile: 2 }] }}
             size="lg"
             asOf={APPROVAL_AS_OF}
-            action={<CutPress>Approve land</CutPress>}
+            action={
+              <CutButton to="/runs/$runId" params={{ runId: APPROVAL.id }} quiet>
+                Approve land
+              </CutButton>
+            }
           />
         </div>
       </Headed>

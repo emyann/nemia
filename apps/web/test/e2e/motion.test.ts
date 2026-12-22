@@ -109,13 +109,15 @@ test("a trace's running title shimmers, and holds still where the person asked f
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
 /**
- * Presses the button called `press` in the story and reads `count` frames, the first one in the same turn as the press: the items
- * `watch` names, and the height of the box `box` names.
+ * Presses the button called `press` in the story, or what `press` selects where it is an attribute (`[…]`), and reads `count` frames,
+ * the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
  */
 const pressed = (page: Page, press: string, watch: string, box: string, count: number) =>
   page.evaluate(
     async ({ press, watch, box, count }) => {
-      const button = [...document.querySelectorAll('button')].find((one) => one.textContent === press);
+      const button = press.startsWith('[')
+        ? document.querySelector<HTMLElement>(press)
+        : [...document.querySelectorAll('button')].find((one) => one.textContent === press);
       if (!button) throw new Error(`no button called ${press}`);
       const frames: Frame[] = [];
       button.click();
@@ -215,6 +217,24 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   await opened('look-moving--rows', true, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once');
+  });
+});
+
+test("what is asked before bare folds open under the wall's switch; under reduced motion it is open at once", WAITED, async () => {
+  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch]', '[data-wall-ask]', '[data-wall]', count);
+  await opened('store-wallrow--missing', false, async (page) => {
+    const frames = await asked(page, 40);
+    const heights = frames.flatMap((frame) => frame.height);
+    const whole = heights.at(-1) ?? 0;
+    assert.ok(whole > 0, 'the ask is open by the last frame');
+    assert.ok(
+      heights.some((height) => height < whole),
+      `the ask folds open: ${heights}`,
+    );
+  });
+  await opened('store-wallrow--missing', true, async (page) => {
+    const heights = (await asked(page, 20)).flatMap((frame) => frame.height);
+    assert.ok(heights.length > 0 && heights.every((height) => height === heights.at(-1)), `open at once: ${heights}`);
   });
 });
 

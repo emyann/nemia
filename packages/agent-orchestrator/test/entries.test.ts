@@ -504,6 +504,8 @@ const PINNED: Record<string, string[]> = {
     'kindOfBind',
     'linkClaimed',
     'linkMinted',
+    'uploadLinkClaimed',
+    'UPLOAD_LINK',
     'machineAddresses',
     'pairingApproved',
     'pairingAsked',
@@ -1015,6 +1017,7 @@ const PINNED: Record<string, string[]> = {
     'workspacePlan',
   ],
   'agent-orchestrator/testing': [
+    'uploadLinkMinted',
     'agentDirOf',
     'appendFeed',
     'BuiltinTemplates',

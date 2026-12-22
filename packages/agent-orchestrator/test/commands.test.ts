@@ -174,6 +174,7 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['pairings ls', 'cli'],
       ['pairings approve', 'cli'],
       ['open', 'cli'],
+      ['upload link', 'api'],
       ['claude-token set', 'cli'],
       ['claude-token status', 'cli'],
       ['claude-token rm', 'cli'],

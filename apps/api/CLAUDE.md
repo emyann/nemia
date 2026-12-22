@@ -99,7 +99,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `src/mcp/instructions.ts`, each paragraph's port form of `objects`' `GUIDANCE`), every tool it names one the port lists. Every store, marked exposed (`WF_EXPOSED=1`) or not, loopback
   included, refuses a request with no token on every route of the api (`/api`, `/openapi`) but its three open routes (a pairing asked
   or claimed, a first-visit link claimed, each by method and path); `/mcp` takes a standing token, the person's or an agent's, never a
-  session's; a page of the board needs none (`needOf`, `src/caller/caller.ts`).
+  session's; a page of the board needs none (`needOf`, `src/caller/caller.ts`). A file given to a tool goes inline up to
+  `MAX_INLINE_BYTES` (`src/mcp/files.ts`), and a larger one by the link `upload_link` answers, then named by its File's id;
+  `requestOf` copies the two `X-Forwarded-*` headers that link's address is read from (`reachedAt`), and no other header of the caller's.
 - **The board's built pages are host content, served after the mount** (`src/board/board.ts`, `GET /*`): `NEMIA_BOARD_DIR`, else the
   running code's `apps/web/dist`, `index.html` for a route of the board's, never a path under `/api`, `/openapi` or `/mcp`. The build's `.br` and `.gz` copies of a file answer a request that accepts one (`copyOf`, proved by `contracts/board-copy.contract.ts`), never under their own names; `compress` skips them for their `Content-Encoding`. The board's
   token is an HttpOnly cookie (`TOKEN_COOKIE`) the api sets and clears (`POST` and `DELETE /api/session`, `src/server/session.ts`);
@@ -111,7 +113,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   and a form of files only with `SCRIPTED_HEADER`, which holds while the api answers no CORS (`test/no-cors.test.ts`).
 - **Who a request is from is resolved before any router** (`callerGate`, `src/caller/caller.ts`): a handler reads `caller` off `Served`,
   never the `Authorization` header, and hands it to the package's program, which judges it (`src/proposals/`). A token refused is a 401
-  on every route, not the proposals' alone. A test that presents a live token mints it through the package's `TokenDoor`, its run
+  on every route, not the proposals' alone. A file's upload sent `?link=<secret>` and no bearer is the one request judged by no token:
+  the gate claims the link (`uploadLinkClaimed`) and the caller is whoever asked for it, `presented` as `link`, which the write guard
+  lets past its host, its site and its refusal of a form (`contracts/write-guard.contract.ts`). A test that presents a live token mints it through the package's `TokenDoor`, its run
   planted and its task filed on the stand-in (`src/proposals/proposals.test.ts`). No request is the person for presenting none, so the
   test seat (`test/harness.ts`) presents the person's token (`PERSON_TOKEN`) on every in-process request that presents none of its own:
   a test whose app reads a store of its own calls `seatPerson(home)`, one that means no token sends `NO_TOKEN`, and one that starts a

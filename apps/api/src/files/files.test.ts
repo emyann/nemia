@@ -6,23 +6,26 @@
  * kept under — with nothing kept or started.
  *
  * Through the MCP port, a card's file given inline to its tool is uploaded and named by its id, and one past the inline bound is the
- * call's error with nothing kept.
+ * call's error with nothing kept, its words naming the tool that answers an upload link; so is a start's input. By that link, a client with
+ * no token sends one file, which `inbox_attach` and `start` then name by its id; a link used twice, lapsed, of another namespace or
+ * unknown, one whose asker may not upload, and a file past its cap are refused with nothing kept.
  *
  * In a factory of the store (`acme`, the orchestrator's test team's `dev`), on a scratch repository: each run is written and nothing is
  * filed.
  */
-import { root } from '../../test/harness.ts';
+import { NO_TOKEN, root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { runIds, runsNow, testPlace } from 'agent-orchestrator/testing';
+import { runIds, runsNow, testPlace, uploadLinkMinted } from 'agent-orchestrator/testing';
 import { Api, FILE_LIMIT, type FileObject, SCRIPTED_HEADER, TOKEN_COOKIE } from 'objects';
-import { appOver, eachTest } from '../../test/placed.ts';
-import { CLI_VERBS, TABLE } from 'agent-orchestrator';
+import { appOver, eachTest, engineFor } from '../../test/placed.ts';
+import { CLI_VERBS, RoleDoor, StoreRoot, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { TEAM } from '../../test/team.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 import { called } from '../mcp/port.ts';
@@ -168,6 +171,21 @@ test('a .json file uploads as the cli sends it and as curl -F sends it, kept und
     const file = (await res.json()) as FileObject;
     assert.deepEqual([file.name, file.mediaType, file.size], ['canvas.json', 'application/json', bytes.length]);
     assert.deepEqual(fs.readFileSync(path.join(root, 'files', 'acme', file.id)), bytes);
+  }
+});
+
+test('a picture curl sends with no type it knows is kept and served as its extension says, and a type a part does say is kept', async () => {
+  const bytes = crypto.randomBytes(200);
+  for (const [name, said, kept] of [
+    ['shot.WEBP', 'application/octet-stream', 'image/webp'],
+    ['shot.webp', 'image/png', 'image/png'],
+  ] as const) {
+    const res = await curled(name, bytes, said);
+    assert.equal(res.status, 201, await res.clone().text());
+    const file = (await res.json()) as FileObject;
+    assert.equal(file.mediaType, kept);
+    const content = await app().request(`/api/namespaces/acme/files/${file.id}/content`);
+    assert.equal(content.headers.get('content-type'), kept);
   }
 });
 
@@ -397,6 +415,155 @@ test("the port lists a card's files as an id or the files extension's FileInput,
     from,
     { fetch: (r) => app().fetch(r) },
   );
-  assert.equal(unsent.isError, true, 'a FileInput with no data is refused: this port takes no upload out of band');
+  assert.equal(unsent.isError, true);
+  for (const refused of [past, unsent])
+    assert.match(JSON.stringify(refused.content), /upload_link/, 'the refusal names the tool that takes the file');
+  assert.deepEqual(kept(), before);
+});
+
+/** The port's tool `name` called with `args` by `from`, a request the person's bearer carries where none is given. */
+const tool = (
+  name: string,
+  args: Record<string, unknown>,
+  from = new Request('http://127.0.0.1:8787/mcp', { method: 'POST', headers: BEARER }),
+) => {
+  const found = portTools(TABLE, CLI_VERBS, Api).find((t) => t.name === name);
+  assert.ok(found?.kind === 'link', `the port has the tool ${name}`);
+  return called(found, args, from, { fetch: (r) => app().fetch(r) });
+};
+
+/** The url `upload_link` answers for `acme`. */
+const linkOf = async () => {
+  const result = await tool('upload_link', { namespace: 'acme' });
+  assert.notEqual(result.isError, true, JSON.stringify(result.content));
+  return (result.structuredContent as { url: string }).url;
+};
+
+/** `form` sent to the upload link `url`, with no token where no headers are given. */
+const sent = async (url: string, form: FormData, headers: Record<string, string> = NO_TOKEN) => {
+  const { pathname, search } = new URL(url);
+  const encoded = new Response(form);
+  const type = encoded.headers.get('content-type') ?? '';
+  const body = new Uint8Array(await encoded.arrayBuffer());
+  return app().request(`${pathname}${search}`, { method: 'POST', headers: { ...headers, 'content-type': type }, body });
+};
+
+/** `res`'s status and the cause its refusal gives. */
+const causeOf = async (res: Response) => {
+  const { details } = (await res.json()) as { details?: { causes?: { reason: string }[] } };
+  return [res.status, details?.causes?.[0]?.reason] as const;
+};
+
+/** `res`'s status and the reason its body says. */
+const refusalOf = async (res: Response) => [res.status, ((await res.json()) as { reason?: string }).reason] as const;
+
+test('a file sent with no token to the link the port answers is attached to a card, and another is an input of a start', async () => {
+  const picture = crypto.randomBytes(MAX_INLINE_BYTES + 1);
+  const first = await sent(await linkOf(), formOf('large.png', picture));
+  assert.equal(first.status, 201, await first.clone().text());
+  const file = (await first.json()) as FileObject;
+  assert.deepEqual([file.name, file.size], ['large.png', picture.length]);
+  write(path.join(root, 'inbox', 'linked-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nLook at it.\n');
+  const attached = await tool('inbox_attach', { namespace: 'acme', name: 'linked-card', files: [{ file: file.id }] });
+  assert.notEqual(attached.isError, true, JSON.stringify(attached.content));
+  const card = attached.structuredContent as { status: { files?: { name: string; file: string }[] } };
+  assert.deepEqual(
+    card.status.files?.map((f) => [f.name, f.file]),
+    [['large.png', file.id]],
+  );
+  const second = (await (await sent(await linkOf(), formOf('input.png', picture))).json()) as FileObject;
+  const small = crypto.randomBytes(40);
+  const started = await tool('start', {
+    namespace: 'acme',
+    workflow: 'dev',
+    brief: 'Read them.',
+    inputs: [{ file: second.id }, { id: 'f1', name: 'small.bin', mimeType: 'image/png', size: 40, data: small.toString('base64') }],
+  });
+  assert.notEqual(started.isError, true, JSON.stringify(started.content));
+  const inputs = path.join(root, 'runs', (started.structuredContent as { id: string }).id, 'inputs');
+  assert.ok(fs.readFileSync(path.join(inputs, 'input.png')).equals(picture));
+  assert.ok(fs.readFileSync(path.join(inputs, 'small.bin')).equals(small), 'and one given inline is an input too');
+});
+
+test('the tools that take files are the two that file and attach to a card and the two that start a run', () => {
+  const taking = portTools(TABLE, CLI_VERBS, Api).filter((t) => t.kind === 'link' && t.fileKeys.length > 0);
+  assert.deepEqual(taking.map((t) => t.name).sort(), ['inbox_add', 'inbox_attach', 'inbox_start', 'start']);
+});
+
+test('REFUSED: an upload link used twice, lapsed, of another namespace or unknown, and a file past its cap, with nothing kept', async () => {
+  const used = await linkOf();
+  assert.equal((await sent(used, formOf('a.png', Buffer.from('a')))).status, 201);
+  const before = kept();
+  const elsewhere = path.join(root, 'files', 'default');
+  const other = () => (fs.existsSync(elsewhere) ? fs.readdirSync(elsewhere).sort() : []);
+  const there = other();
+  const asker = { kind: 'user', name: 'owner' } as const;
+  const lapsed = uploadLinkMinted(root, 'http://127.0.0.1:8787', 'acme', asker, Date.now() - 60 * 60_000).url;
+  const small = () => formOf('b.png', Buffer.from('b'));
+  assert.deepEqual(await refusalOf(await sent(used, small())), [409, 'Conflict']);
+  assert.deepEqual(await refusalOf(await sent(lapsed, small())), [409, 'Conflict']);
+  assert.deepEqual(await refusalOf(await sent((await linkOf()).replace('/acme/', '/default/'), small())), [403, 'Forbidden']);
+  assert.deepEqual(await refusalOf(await sent((await linkOf()).replace(/link=.*/, 'link=nosuch'), small())), [404, 'NotFound']);
+  assert.deepEqual(await refusalOf(await sent(await linkOf(), formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)))), [
+    413,
+    'RequestEntityTooLarge',
+  ]);
+  assert.deepEqual([kept(), other()], [before, there]);
+});
+
+test('an upload link beside a bearer is left unspent: the request is judged by its token', async () => {
+  const url = await linkOf();
+  assert.equal((await sent(url, formOf('a.png', Buffer.from('a')), { authorization: 'Bearer no-such-token' })).status, 401);
+  assert.equal((await sent(url, formOf('a.png', Buffer.from('a')), BEARER)).status, 201);
+  assert.equal((await sent(url, formOf('a.png', Buffer.from('a')))).status, 201);
+});
+
+test('an upload link is made under the address its asker reached the port at, a proxy’s where it forwards one, or the base it gives', async () => {
+  const from = new Request('http://127.0.0.1:8787/mcp', {
+    method: 'POST',
+    headers: { ...BEARER, 'x-forwarded-proto': 'https', 'x-forwarded-host': 'nemia.example' },
+  });
+  const originOf = (result: Awaited<ReturnType<typeof tool>>) => new URL((result.structuredContent as { url: string }).url).origin;
+  assert.equal(new URL(await linkOf()).origin, 'http://127.0.0.1:8787');
+  assert.equal(originOf(await tool('upload_link', { namespace: 'acme' }, from)), 'https://nemia.example');
+  assert.equal(originOf(await tool('upload_link', { namespace: 'acme', base: 'https://box.example' }, from)), 'https://box.example');
+});
+
+test('REFUSED: an agent no role grants files is given no link, and a link whose asker lost the role uploads nothing', async () => {
+  Effect.runSync(engineFor(engine()).file({ id: 't-files', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+  engine().settle('t-files', 'working');
+  const session = { agent: 'drawer', factory: 'acme', run: null, workflow: null, step: null, attempt: 1, task: 't-files' };
+  const token = Effect.runSync(
+    Effect.gen(function* () {
+      return yield* (yield* TokenDoor).tokens.mint({ ...session, holds: 'agent' });
+    }).pipe(Effect.provide(tokenDoorAt(root))),
+  );
+  const ask = () =>
+    app().request('/api/namespaces/acme/files/link', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+  assert.deepEqual(await causeOf(await ask()), [403, 'Ungranted']);
+  const bindings = <A, E>(use: (door: (typeof RoleDoor)['Service']['bindings']) => Effect.Effect<A, E>) =>
+    Effect.runSync(
+      Effect.gen(function* () {
+        return yield* use((yield* RoleDoor).bindings);
+      }).pipe(Effect.provideService(StoreRoot, root)),
+    );
+  bindings((door) =>
+    door.write({
+      namespace: 'acme',
+      name: 'drawer',
+      since: '2026-09-14T06:00:00.000Z',
+      spec: { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'Agent', name: 'drawer' }] },
+    }),
+  );
+  const urlNow = async () => ((await (await ask()).json()) as { url: string }).url;
+  assert.equal((await sent(await urlNow(), formOf('a.png', Buffer.from('a')))).status, 201);
+  const url = await urlNow();
+  bindings((door) => door.remove('acme', 'drawer'));
+  const before = kept();
+  assert.deepEqual(await causeOf(await sent(url, formOf('a.png', Buffer.from('a')))), [403, 'Ungranted']);
   assert.deepEqual(kept(), before);
 });

@@ -1,5 +1,5 @@
-# What no agent of the team may do, whatever its role. A group marked "Until isolation" stands in for a sandbox: remove it once a
-# session runs in one of its own. The others reach past a sandbox too, and stay.
+# What no agent of the team may do, whatever its role. A session runs behind a wall, which hides the store, the client's config and
+# whatever else of the home it is not given, so a rule stays here only where the wall does not hold what it refuses, and says why beside it.
 # Every agent runs in auto mode: the harness's classifier judges each call, and no
 # allow list bounds it, so this list is short and holds only what reaches past the step — another session, another run, the base branch, the
 # harness's own settings. A rule here stops a call whose harm another run or a person would meet; what an agent should not do in its own
@@ -10,26 +10,29 @@
 - CronCreate
 - CronDelete
 - RemoteTrigger
-# A push, which the run's scripts make. Until isolation, where the sandbox holds no credential of the repository's host; each agent's own
-# deny of `gh` goes with it.
+# A push, which the run's scripts make. The wall lets a credential through: a session is given the daemon's environment and the person's
+# git configuration, either of which may hold a token, and on macOS the keychain and the ssh agent answer it. It goes, with each agent's
+# own deny of `gh`, once no credential of the repository's host reaches a session.
 - Bash(git push)
 - Bash(git push:*)
-# Until isolation: a kill by name, which reaches the daemon and every other run's processes, in each spelling a session types.
+# A kill by name, in each spelling a session types. On Linux and WSL2 the wall gives a session a process namespace of its own; on macOS it
+# gives none, so a kill reaches the daemon and every other run's processes. A fence is the same on every machine, so it goes when every
+# wall gives one.
 - Bash(*pkill *)
 - Bash(*killall *)
 - Bash(*kill *pgrep*)
 - Bash(*pgrep*kill *)
 - Bash(*xargs kill*)
-# Until isolation: a session started by hand, in the background or under remote control, which outlives the step and no fence reaches.
+# A session started by hand, in the background or under remote control, which no fence reaches. On macOS, with no process namespace to end
+# it, it outlives the step. It goes when the kill by name does.
 - Bash(claude *--bg*)
 - Bash(claude *--background*)
 - Bash(claude *remote-control*)
-# Until isolation: a harness's settings, whose allows would widen this fence for every later session.
+# A harness's settings, whose allows would widen this fence for every later session. The wall lets a session write its workspace and the
+# harness's own folder, where its sign-in is kept, and the person's own sessions read these files outside it.
 - Edit(//**/.claude/settings.local.json)
 - Edit(~/.claude/settings.json)
 - Edit(~/.claude.json)
-# Until isolation: the browser's one tool that runs a script of the session's own outside the page, in the browser's process.
-- mcp__playwright__browser_run_code_unsafe
 # GitHub's merge, its approval, its writes of files behind the run's branch, and its run trigger: the landing program merges, a person
 # or the review step judges, the run's scripts push, and the ci-watch program re-runs.
 - mcp__github__merge_pull_request

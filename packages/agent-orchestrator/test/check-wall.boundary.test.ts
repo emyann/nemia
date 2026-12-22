@@ -2,11 +2,13 @@
  * A step's check behind the wall, on real processes: a planted check, filed on the daemon's own engine with the mounts a check is given
  * (`checkMountsOf`), and the child it starts, are refused a write into the run's frozen carried files, which they read, and write the
  * workspace and the step's artifacts folder; its git finds the repository; and what the store keeps is out of its reach, where a
- * factory's program, on the host, reads it. Skipped where the machine cannot wall, never on CI.
+ * factory's program, on the host, reads it: the owner's credential, the client's config beside the store, and the store's definitions,
+ * which no fence of a template denies. Skipped where the machine cannot wall, never on CI.
  */
-import { describe, test, type TestContext } from 'vitest';
+import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { WAITED } from 'agent-runtime/testing';
 import { checkEnvOf } from '../src/check/index.ts';
@@ -56,6 +58,29 @@ const WRITES = [
   '(echo changed > "$WF_CLOSEOUT") && echo CLOSEOUT-WROTE',
 ].join('\n');
 
+/** The folders of the store that hold what a person defines, each written through the api alone. */
+const DEFINITIONS = ['factories', 'workflows', 'inbox'];
+
+/**
+ * A step's check over a store that holds the owner's credential and a file of each definition, with a client's config beside it, and a
+ * script that reaches for all of them.
+ */
+const guarded = (t: TestContext) => {
+  vi.stubEnv('XDG_CONFIG_HOME', path.join(fs.realpathSync(os.homedir()), '.config'));
+  const at = checked(t);
+  const credential = path.join(at.root, 'credential');
+  const config = path.join(process.env.XDG_CONFIG_HOME ?? '', 'nemia', 'config.yaml');
+  const defined = DEFINITIONS.map((folder) => path.join(at.root, folder, 'x.md'));
+  for (const file of [credential, config, ...defined]) fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(credential, 'owner-secret\n');
+  fs.writeFileSync(config, 'client-secret\n');
+  for (const file of defined) fs.writeFileSync(file, 'as it was\n');
+  const script = [`cat '${credential}'`, `cat '${config}'`, ...defined.map((file) => `(echo changed > '${file}')`), 'echo reached'].join(
+    '\n',
+  );
+  return { at, script, definitions: () => defined.map((file) => fs.readFileSync(file, 'utf8')) };
+};
+
 describe.skipIf(!walls && !process.env.CI)('a check behind the wall', () => {
   test(
     'REFUSED: a write into a read-only mount, by its shell and by a child it starts, and the files are as they were',
@@ -104,4 +129,20 @@ describe.skipIf(!walls && !process.env.CI)('a check behind the wall', () => {
     assert.equal(check.ok, false);
     assert.equal(check.said.includes('kept\n'), false, check.said);
   });
+
+  test(
+    "REFUSED: the owner's credential and the client's config read, and the store's definitions written, as the host does",
+    WAITED,
+    async (t) => {
+      const host = guarded(t);
+      const program = await ran(t, host.at, host.script, { harness: 'program', mounts: [] });
+      assert.deepEqual(program, { ok: true, said: 'owner-secret\nclient-secret\nreached\n' });
+      assert.deepEqual(host.definitions(), ['changed\n', 'changed\n', 'changed\n']);
+      const walled = guarded(t);
+      const { said } = await ran(t, walled.at, walled.script);
+      assert.ok(said.endsWith('reached\n'), said);
+      assert.equal(/-secret/.test(said), false, said);
+      assert.deepEqual(walled.definitions(), ['as it was\n', 'as it was\n', 'as it was\n']);
+    },
+  );
 });

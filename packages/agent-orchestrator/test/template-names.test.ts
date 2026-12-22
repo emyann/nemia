@@ -26,7 +26,6 @@ const KEPT_NAMES: Readonly<Record<string, string>> = {
   labelValues: "the core's own setting, `spec.labelValues`, which a template's parameter is named after",
   requiredLabels: "the core's own setting, `spec.requiredLabels`, which a template's parameter is named after",
   next: 'plain English: the next step of a list',
-  storeRoot: "the core's own word for the store's folder, which a template's parameter is named after",
 };
 
 /** The output fields of a template that the core says too, in its own meaning, each with why. */

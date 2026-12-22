@@ -279,7 +279,7 @@ function remembered(id: string, memory: object) {
       isolate: true,
       brief: `The brief of ${id}`,
       createdAt: hour(9),
-      workflowDir: '/repos/memory/workflows/build',
+      workflowDir: '/repos/memory/build',
       stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }]),
       steps: { implement: { taskId: `${id}-implement` } },
       factory: 'memory',

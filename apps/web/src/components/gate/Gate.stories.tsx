@@ -260,7 +260,7 @@ const openBack = async (root: HTMLElement) => {
   const gate = gateIn(root);
   await userEvent.type(gate.getByRole('textbox', { name: 'A word for the steps after design' }), 'Say what a pinned run keeps.');
   await userEvent.click(gate.getByRole('button', { name: 'Send back' }));
-  const box = await waitFor(() => gate.getByRole('textbox', { name: /What to change/ }));
+  const box = await waitFor(() => gate.getByRole('textbox', { name: 'What to change' }));
   await expect(box).toHaveValue('Say what a pinned run keeps.');
 };
 

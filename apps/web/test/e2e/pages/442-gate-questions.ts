@@ -28,15 +28,14 @@ const askIn = (name: string) =>
 const posted = (verb: string) => (r: { request: () => { method: () => string }; url: () => string }) =>
   r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, ASKING.id, `/steps/${ASKING.gated}/${verb}`);
 
-/** The gate's questions answered as a person would: the recommended answers chosen, and the question with none answered by a click. */
+/** The gate's questions answered as a person would: the pick already made kept, and the question with none answered by a click. */
 async function answer(page: Page, gate: Locator) {
   const { cut, where } = ASKING;
-  const asked = gate.locator(`section[aria-label="What ${ASKING.gated} asks"]`);
-  await asked.getByRole('button', { name: 'Use recommended' }).click();
+  const asked = gate.locator('[data-gate-questions]');
   const cutChosen = await chosenOn(asked, cut.title);
   if (cutChosen.join() !== cut.recommended || (await chosenOn(asked, where.title)).length)
     throw new Refused(
-      `Use recommended chooses ${JSON.stringify(cut.recommended)} and leaves the question with no recommendation as it was — it chose ${JSON.stringify(cutChosen)}`,
+      `the gate opens with ${JSON.stringify(cut.recommended)} chosen and the question with no recommendation open — it chose ${JSON.stringify(cutChosen)}`,
     );
   await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
   await settled(page);
@@ -45,9 +44,9 @@ async function answer(page: Page, gate: Locator) {
 export default {
   /**
    * A gate whose step asks questions as data: they are drawn in what its part asks of you, and what it gave draws them no more,
-   * and before Approve, which waits — the button disabled, what is unanswered on hover — until each has a choice. `Use recommended`
-   * chooses the one recommended, a click the other; then the approval goes with its note, and the api writes the approval's words in
-   * the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
+   * and before the press, which waits — disabled, what is unanswered said under it — until each has a choice. The recommended one
+   * is chosen as the gate opens, a click chooses the other; then the approval goes with its note, and the api writes the approval's
+   * words in the package's: whose questions they answer, each answer, the note. Taken back, the same answers go
    * with a send-back to the gated step, the objection their note, written as the next try's words. Each write is taken back, and the run
    * with them.
    */
@@ -62,27 +61,24 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const asked = gate.locator(`section[aria-label="What ${gated} asks"]`);
+      const asked = gate.locator('[data-gate-questions]');
       await expectVisible(asked, `${gated}'s gate asks its questions`);
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question it asks');
       await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) =>
         expectVisible(read.locator('[data-questions="open"]'), 'and its reader still draws them, read-only: they are answered above it'),
       );
-      const approve = gate.getByRole('button', { name: 'Approve', exact: true });
-      const sendBack = gate.getByRole('button', { name: 'Send back', exact: true });
-      if (await approve.isEnabled()) throw new Refused('Approve waits for every answer — it was enabled with none');
-      const unanswered = `Not answered: ${cut.title} · ${where.title}`;
-      const hint = (button: Locator) => button.locator('xpath=..').getAttribute('title');
-      if ((await hint(approve)) !== unanswered)
-        throw new Refused(`Approve says on hover what is not answered, ${unanswered} — it says ${await hint(approve)}`);
-      if (await sendBack.isEnabled()) throw new Refused('Send back waits for words or answers — it was enabled with neither');
+      const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
+      if (await approve.isEnabled()) throw new Refused('Approve waits for every answer — it was enabled with one left');
+      const waits = (await gate.locator('[data-gate-waits]').textContent()) ?? '';
+      if (!waits.includes(where.title) || waits.includes(cut.title))
+        throw new Refused(`the gate says which question is left, ${where.title}, and no other — it says ${waits}`);
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-questions-unanswered-${theme}.png`));
 
       await openedPart(page, gated);
 
       await answer(page, gate);
-      const note = gate.getByRole('textbox', { name: `Note to ${gated}` });
+      const note = gate.getByRole('textbox', { name: `A word for the steps after ${gated}` });
       await note.fill(ASKING.note);
       await expectVisible(
         gate.locator('form[aria-label^="Approve"] button[type="submit"]:enabled'),
@@ -115,7 +111,9 @@ export default {
       await openedPart(page, gated);
       await expectVisible(asked, `with the approval taken back, ${gated} asks its questions again`);
       await answer(page, gate);
-      await gate.getByRole('textbox', { name: `What to change, sent back to ${gated}` }).fill(ASKING.objection);
+      await gate.getByRole('button', { name: 'Send back', exact: true }).click();
+      await gate.getByRole('textbox', { name: 'What to change' }).fill(ASKING.objection);
+      const sendBack = gate.getByRole('button', { name: 'Send it back', exact: true });
       const [sent] = await Promise.all([page.waitForResponse(posted('retry'), { timeout: WAIT_MS }), sendBack.click()]);
       if (sent.status() !== 202)
         throw new Refused(`the api takes the send-back with its answers — it answered ${sent.status()}: ${await sent.text()}`);

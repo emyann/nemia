@@ -5,7 +5,7 @@
  */
 import type { GatePress, PressOf, StandingOf } from '../../contracts/gate-press.contract.ts';
 
-export type { GatePress, PressChange, Standing } from '../../contracts/gate-press.contract.ts';
+export type { GatePress, Standing } from '../../contracts/gate-press.contract.ts';
 
 /**
  * How a listed change stands: declined, still to be answered where it widens access, or a yes.

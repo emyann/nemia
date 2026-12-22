@@ -34,7 +34,7 @@ const STATE = {
 } as const;
 
 /** `facts` of run `runId`, a label and its words a row, each coloured by its state: under a gate, and in the run's Decide section. */
-export function FactList({
+function FactList({
   runId,
   facts,
   label,

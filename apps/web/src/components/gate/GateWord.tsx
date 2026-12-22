@@ -62,14 +62,7 @@ function SendBack({
         onSend(objection, mode);
       }}
     >
-      <TextField
-        label="What to change"
-        aria-label={`What to change, sent back to ${step}`}
-        multiline
-        value={objection}
-        onChange={setObjection}
-        supportingText="Its next try is told it."
-      />
+      <TextField label="What to change" multiline value={objection} onChange={setObjection} supportingText="Its next try is told it." />
       <RadioGroup
         aria-label={`How to send ${step} back`}
         name={name}

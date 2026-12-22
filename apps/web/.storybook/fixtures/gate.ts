@@ -14,7 +14,7 @@ import { CODES, PLAN, stepOf, tryOf } from './steps';
 type Gated = NonNullable<StepView['gate']>;
 
 /** A card the node behind the gate files. */
-export const card = (name: string, title: string) => ({
+const card = (name: string, title: string) => ({
   node: 'file-cards',
   kind: 'Card' as const,
   action: 'create' as const,

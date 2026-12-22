@@ -37,6 +37,22 @@ flowchart TD
 The packages are written with Effect. The API is the system's public interface: anything outside a package's own code reaches Nemia
 through the API's routes.
 
+## What Nemia is built from
+
+The four parts say where the code lives. These are the pieces of technology inside them:
+
+| Piece                                     | What it does                                                                                                                                            | Where it lives   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| [Harness runtime](/docs/runtime/)         | Runs an agent's session on Claude Code, Codex, a plain command, or a remote agent, and keeps it going through restarts.                                 | The runtime      |
+| [Workflow engine](/docs/how-a-run-lives/) | Reads a folder of Markdown as a workflow and moves each run from step to step: checks, retries, review rounds, budgets, and the gates where you decide. | The orchestrator |
+| Place                                     | Gives each run its own copy of your work and knows where its branch stands. Git is the place built in.                                                  | The orchestrator |
+| [Templates and add-ons](/docs/packages/)  | Assembles a factory from shared packages, and upgrades them without losing your own edits.                                                              | The orchestrator |
+| [Proposals](/docs/proposals/)             | Lets an agent suggest a change to a factory, which goes through only once it is approved.                                                               | The orchestrator |
+| [Nemia, the agent](/docs/nemia/)          | Watches your factories, brings you what waits for you, and acts within the role you give her.                                                           | The orchestrator |
+| Control plane                             | Serves everything above as typed objects with a live feed, over HTTP and MCP, and checks what each caller may do.                                       | The API          |
+
+The board and the `nemia` command are clients of the control plane.
+
 ## The runtime
 
 `packages/agent-runtime`, with its command `ae`.

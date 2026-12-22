@@ -5,6 +5,7 @@
  * `uploadCommand`. Pure.
  */
 import type { UploadLinkJudged } from '../../contracts/upload-link.contract.ts';
+import { ticketMove } from './ticket.ts';
 
 /** How long an upload link waits for its file: ten minutes. */
 export const UPLOAD_LINK_TTL_MS = 10 * 60_000;
@@ -17,7 +18,7 @@ export const UPLOAD_LINK_TTL_MS = 10 * 60_000;
 export const uploadLinkJudged: UploadLinkJudged = (link, namespace) => {
   if (link === null) return { kind: 'refused', as: 'NotFound' };
   if (link.namespace !== namespace) return { kind: 'refused', as: 'Forbidden' };
-  return link.phase === 'claimable' ? { kind: 'claims' } : { kind: 'refused', as: 'Conflict' };
+  return ticketMove(link.phase, 'claim').kind === 'edge' ? { kind: 'claims' } : { kind: 'refused', as: 'Conflict' };
 };
 
 /**

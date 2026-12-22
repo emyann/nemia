@@ -900,6 +900,7 @@
           "packages/objects/src/words.ts",
           "packages/agent-orchestrator/contracts/ticket.contract.ts",
           "packages/agent-orchestrator/contracts/ticket-machine.contract.ts",
+          "packages/agent-orchestrator/contracts/upload-link.contract.ts",
           "packages/agent-orchestrator/src/pairing/ticket.ts",
           "packages/agent-orchestrator/src/pairing/pairing.store.ts"
         ],

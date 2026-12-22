@@ -59,7 +59,7 @@ export default {
       await expectCount(markOf(page), 0, 'and the mark is gone, with no reload');
       if (fs.existsSync(file)) throw new Refused(`the word is taken back once the api answered — ${file} is still there`);
       await switchOf(page).click();
-      await page.locator('[data-wall-ask]').getByRole('button', { name: 'Allow', exact: true }).click();
+      await page.locator('[data-wall-folds="ask"]').getByRole('button', { name: 'Allow', exact: true }).click();
       await expectVisible(rowOf(page, 'bare'), 'allowed, the row reads Bare');
       await expectVisible(markOf(page), 'and the mark is back');
       if (!fs.existsSync(file)) throw new Refused(`the word stands once the api answered — ${file} is not there`);

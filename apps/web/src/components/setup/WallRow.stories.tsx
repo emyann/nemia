@@ -133,18 +133,6 @@ export const Bare: Story = {
   },
 };
 
-/** The word taken back: one press sends it, and the row reads Missing with the focus still on the switch. */
-export const TakenBack: Story = {
-  args: { wall: BARE },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(switchOf(canvasElement));
-    await waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Missing'));
-    await expect(sent).toEqual([{ method: 'DELETE' }]);
-    await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
-    await settled(canvasElement);
-  },
-};
-
 /** A press on the switch sends nothing: it opens what is asked first, the focus on its field. */
 export const Asking: Story = {
   play: async ({ canvasElement }) => {
@@ -157,9 +145,24 @@ export const Asking: Story = {
   },
 };
 
-/** Cancel, Escape and a second press each close the ask and send nothing, the focus back on the switch. */
-export const Cancelled: Story = {
+/**
+ * The presses, one after another. Cancel, Escape and a second press each close the ask and send nothing; Allow with no why sends none; the
+ * switch takes the word back; Allow sends the why as typed. After each the focus is on the switch.
+ */
+export const Allowed: Story = {
   play: async ({ canvasElement }) => {
+    const reads = (word: string) => waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent(word));
+    const focused = () => waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
+    const folded = (name: string) => waitFor(() => expect(canvasElement.querySelector(`[data-wall-folds="${name}"]`)).toBeNull());
+    const allow = async (why: string) => {
+      await userEvent.click(switchOf(canvasElement));
+      const ask = await askOf(canvasElement);
+      if (why) await userEvent.type(within(ask).getByRole('textbox'), why);
+      await userEvent.click(within(ask).getByRole('button', { name: 'Allow' }));
+      await reads('Bare');
+      await focused();
+      await folded('ask');
+    };
     const closes = [
       async (ask: HTMLElement) => userEvent.click(within(ask).getByRole('button', { name: 'Cancel' })),
       async () => userEvent.keyboard('{Escape}'),
@@ -168,36 +171,17 @@ export const Cancelled: Story = {
     for (const close of closes) {
       await userEvent.click(switchOf(canvasElement));
       await close(await askOf(canvasElement));
-      await expect(switchOf(canvasElement)).toHaveFocus();
-      await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
+      await focused();
+      await folded('ask');
     }
     await expect(sent).toEqual([]);
-    await settled(canvasElement);
-  },
-};
-
-/** Allow sends the why as typed, the ask closes and the row reads Bare, the focus on the switch. */
-export const Allowed: Story = {
-  play: async ({ canvasElement }) => {
+    await allow('');
     await userEvent.click(switchOf(canvasElement));
-    const ask = await askOf(canvasElement);
-    await userEvent.type(within(ask).getByRole('textbox'), 'no root here');
-    await userEvent.click(within(ask).getByRole('button', { name: 'Allow' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Bare'));
-    await expect(sent).toEqual([{ method: 'PUT', body: { why: 'no root here' } }]);
-    await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
-    await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
-    await settled(canvasElement);
-  },
-};
-
-/** Allow with no why sends none, not an empty one. */
-export const AllowedWithNoWhy: Story = {
-  play: async ({ canvasElement }) => {
-    await userEvent.click(switchOf(canvasElement));
-    await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
-    await waitFor(() => expect(sent).toEqual([{ method: 'PUT', body: {} }]));
-    await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
+    await reads('Missing');
+    await focused();
+    await folded('allowed');
+    await allow('no root here');
+    await expect(sent).toEqual([{ method: 'PUT', body: {} }, { method: 'DELETE' }, { method: 'PUT', body: { why: 'no root here' } }]);
     await settled(canvasElement);
   },
 };
@@ -223,40 +207,39 @@ export const Refused: Story = {
   },
 };
 
-/** The write is answered with what the board cannot read: it may have landed, so the row never says that nothing changed. */
+/**
+ * A write answered with what the board cannot read, which may have been taken. The first was: the wall read after it says Bare, and
+ * neither the failure nor the ask stays. The second was not, and the row says it is not confirmed, never that nothing changed.
+ */
 export const Unread: Story = {
-  parameters: {
-    msw: [http.put('/api/wall/bare', () => HttpResponse.json({ state: 'missing' }))],
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(switchOf(canvasElement));
-    await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
-    const alert = await troubleOf(canvasElement);
-    await expect(alert).toHaveTextContent(/^Not confirmed: .*May be allowed already/);
-    await expect(alert).not.toHaveTextContent('Not changed');
-    await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
-    await settled(canvasElement);
-  },
-};
-
-/** The same answer where the write did land: the wall read after it says Bare, and neither the failure nor the ask stays. */
-export const UnreadButAllowed: Story = {
   args: { reads: true },
   parameters: {
     msw: [
-      http.get('/api/wall', () => HttpResponse.json(sent.length === 0 ? MISSING : BARE)),
+      http.get('/api/wall', () => HttpResponse.json(sent.length === 1 ? BARE : MISSING)),
       http.put('/api/wall/bare', () => {
         sent.push({ method: 'PUT' });
         return HttpResponse.json({ state: 'missing' });
       }),
+      ...writes.slice(1),
     ],
   },
   play: async ({ canvasElement }) => {
+    const allow = async () => {
+      await userEvent.click(switchOf(canvasElement));
+      await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
+    };
+    const folded = () =>
+      waitFor(() => expect(canvasElement.querySelector('[data-wall-trouble], [data-wall-folds="ask"], [data-leaving]')).toBeNull());
+    await allow();
+    await waitFor(() => expect(switchOf(canvasElement)).toBeChecked());
+    await folded();
     await userEvent.click(switchOf(canvasElement));
-    await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Bare'));
-    await waitFor(() => expect(canvasElement.querySelector('[data-wall-trouble], [data-wall-folds="ask"]')).toBeNull());
-    await expect(switchOf(canvasElement)).toBeChecked();
+    await waitFor(() => expect(switchOf(canvasElement)).not.toBeChecked());
+    await folded();
+    await allow();
+    await expect(await troubleOf(canvasElement)).toHaveTextContent(/^Not confirmed: .*May be allowed already/);
+    await expect(switchOf(canvasElement)).not.toBeChecked();
+    await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
     await settled(canvasElement);
   },
 };

@@ -126,3 +126,28 @@ export const ReadOnly: Story = {
     await expect(canvasElement.querySelectorAll('[data-recommended]').length).toBe(3);
   },
 };
+
+/** The series as a gate draws it, over the questions a story gives. */
+const Plain = ({ questions, width }: { questions: readonly Frozen<Question>[]; width: number }) => {
+  const [now, setNow] = useState<Draft>(() => chosenDraft({}, CUT, 'Shape first', true));
+  return (
+    <div className="space-y-6" style={{ width, maxWidth: '100%' }}>
+      <QuestionSeries plain questions={questions} draft={now} onDraft={setNow} />
+    </div>
+  );
+};
+
+/** In a gate: no box, the tiles side by side where they fit, and the two ways out quiet under them. */
+export const InAGate: StoryObj<typeof Plain> = {
+  args: { questions: [CUT, WHERE], width: 680 },
+  render: (args) => <Plain {...args} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const cut = canvasElement.querySelector<HTMLElement>(`fieldset[data-question="${CUT.title}"]`)!;
+    await userEvent.click(cut.querySelector<HTMLElement>('[data-way="else"]')!);
+    await expect(cut.querySelector('[data-own]')).not.toBeNull();
+    await expect(cut.querySelector('[data-option="Shape first"]')).not.toHaveAttribute('data-selected');
+  },
+};
+
+/** The same in a 360 px column: the tiles stack. */
+export const InAGateNarrow: StoryObj<typeof Plain> = { ...InAGate, args: { questions: [CUT, WHERE], width: 360 } };

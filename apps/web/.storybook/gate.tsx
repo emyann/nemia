@@ -1,0 +1,57 @@
+/** What the gate's story files share: the gate in the frame its place gives it, and what a play function reads of it. */
+import type { StoryObj } from '@storybook/react-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { expect, waitFor, within } from 'storybook/test';
+import { Gate, type GatePlace } from '@/components/gate/Gate';
+import { CutFrame } from '@/components/look';
+import { budgets, CARDS, gateRun, KEEP, TOLD, type GateAsks } from './fixtures/gate';
+import { clientFor } from './fixtures/runPage';
+import { NOW } from './fixtures/steps';
+
+/** What a story draws: what its gate asks, the place that draws it, and the width it has. */
+export type GateArgs = GateAsks & { place: GatePlace; width: number };
+
+/** The gate in the frame its place gives it; a step's part draws it in its own, so here in none. */
+export function Placed({ place, width, ...asks }: GateArgs) {
+  const run = gateRun(asks);
+  const gate = <Gate run={run} step={run.steps[0]} place={place} now={NOW} {...(place === 'sheet' ? { onClose: () => undefined } : {})} />;
+  return (
+    <QueryClientProvider client={clientFor(run)}>
+      <div style={{ width, maxWidth: '100%' }}>
+        {place === 'part' ? (
+          gate
+        ) : (
+          <CutFrame hue="yours" size={24} className="w-full">
+            <div className={width < 480 ? 'p-4' : 'p-6'}>{gate}</div>
+          </CutFrame>
+        )}
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+export const gateIn = (root: HTMLElement) => within(within(root).getByRole('region', { name: 'The gate of design' }));
+export const pressIn = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-gate-press]')!;
+
+/** What the press says, its rolled-out figure aside. */
+export const saysPress = (root: HTMLElement, words: string) =>
+  waitFor(() => expect(within(root).getByRole('button', { name: words })).toBe(pressIn(root)));
+
+/** Nothing of the gate is wider than its frame's inside: what holds it never scrolls sideways. */
+export const fits = async (root: HTMLElement) => {
+  const holder = root.querySelector('[data-gate]')!.closest('.p-4')!;
+  await expect(holder.scrollWidth).toBeLessThanOrEqual(holder.clientWidth);
+};
+
+/** In the 360 px column: a story's asks, and nothing scrolling sideways. */
+export const narrow = (args: Partial<GateArgs>) =>
+  ({
+    args: { ...args, width: 360 },
+    play: async ({ canvasElement }) => {
+      await fits(canvasElement);
+    },
+  }) satisfies StoryObj<GateArgs>;
+
+export const CARDS_ASKS = { changes: CARDS, budgets: budgets(true) };
+export const QUESTIONS_ASKS = { questions: [KEEP, TOLD], budgets: budgets(true) };
+export const ANSWERED = 'Keep the closeouts, and drop the transcripts after a week. A run I pinned keeps everything, whatever its age.';

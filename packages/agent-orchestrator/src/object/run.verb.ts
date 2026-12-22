@@ -12,6 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { CardAct, ProposalAct } from 'objects';
+import type { StepCost } from '../costs/index.ts';
+import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
+import { costsRead } from '../stats/rows.store.ts';
 import { NOT_JUDGED, type Judged } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
@@ -219,12 +222,16 @@ const runRead = ({ clock, steps, names }: RunReading) =>
     ),
   );
 
-/** What `runObject` read once for the run (`RunReading`), handed to each step's status, with what only the steps read. */
+/**
+ * What `runObject` read once for the run (`RunReading`), handed to each step's status, with what only the steps read: `costs`, what recent
+ * runs of the workflow cost a step, is read only while a gate proposes budgets no one approved, and never for a list's item.
+ */
 type StepAt = RunReading & {
   readonly used: ReturnType<typeof consumption>;
   readonly said: LastSaid;
   readonly listed: boolean;
   readonly judgedItems: Judged;
+  readonly costs: readonly StepCost[];
 };
 
 /**
@@ -317,6 +324,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       raiseReads(run, views, steps).closeoutOf,
       judged.spendOf,
       at.judgedItems,
+      at.costs,
     ),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),
@@ -420,7 +428,9 @@ export const runObjectCore = Effect.fnUntraced(function* (
     listed || !inRequest
       ? NOT_JUDGED
       : yield* Effect.promise(() => inRequest(proposalsJudged(run, at.steps, raiseReads(run, at.views, at.steps).closeoutOf)));
-  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed, judgedItems };
+  const measures = !listed && budgetsAwait(run, at.steps, raiseReads(run, at.views, at.steps).closeoutOf);
+  const costs = !measures ? [] : (yield* costsRead(run)).steps;
+  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed, judgedItems, costs };
   const steps = yield* Effect.forEach(at.names, (name) => stepStatusOf(name, stepAt), { concurrency: 'unbounded' });
   const metadata = runMetadataOf(run);
   const spec = specOf(run, at);

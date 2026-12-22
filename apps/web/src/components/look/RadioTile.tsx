@@ -24,16 +24,26 @@
 import { Body, Radio, RadioGroup, Title } from '@/components/ui/ds';
 import type { ComponentProps, ReactNode } from 'react';
 
+/** How a group lays its tiles out. */
+export type TileLayout = 'row' | 'column' | 'grid';
+
+/** The classes of each layout: a grid's column is never wider than the room there is. */
+export const TILE_LAYOUT: Record<TileLayout, string> = {
+  row: 'flex flex-wrap gap-3',
+  column: 'flex flex-col gap-3',
+  grid: 'grid grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-3',
+};
+
 type RadioTileGroupProps = ComponentProps<typeof RadioGroup> & {
-  /** Tiles side by side, wrapping (the default), or one under another. */
-  layout?: 'row' | 'column';
+  /** Tiles side by side, wrapping (the default); one under another; or in columns of 18rem at least, as many as fit. */
+  layout?: TileLayout;
 };
 
 /** The group of tiles, the kit's radio group: one tab stop, the arrow keys moving the choice, laid out by `layout`. */
 export function RadioTileGroup({ layout = 'row', className = '', children, ...props }: RadioTileGroupProps) {
   return (
     <RadioGroup {...props} className={className}>
-      <div className={layout === 'row' ? 'flex flex-wrap gap-3' : 'flex flex-col gap-3'}>{children}</div>
+      <div className={TILE_LAYOUT[layout]}>{children}</div>
     </RadioGroup>
   );
 }

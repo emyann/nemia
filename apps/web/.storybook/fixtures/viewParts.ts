@@ -32,10 +32,12 @@ const SHAPED_GATE = {
   budgets: {
     from: 'proposed' as const,
     steps: [
-      { step: 'review', usd: 60, said: '$60.00', why: 'Five parts, as the two wide runs took.', workflow: 40, above: true },
-      { step: 'land', usd: 8, said: '$8.00', why: null, workflow: 16, above: false },
+      { step: 'review', usd: 60, said: '$60.00', why: 'Five parts, as the two wide runs took.', workflow: 40, above: true, measured: null, spent: 0 },
+      { step: 'land', usd: 8, said: '$8.00', why: null, workflow: 16, above: false, measured: null, spent: 0 },
     ],
     said: 'spent $3.10 so far; at most $71.10 under these caps',
+    spent: { usd: 3.1, said: '$3.10' },
+    rest: { usd: 0, uncapped: [] },
   },
   changes: [
     {

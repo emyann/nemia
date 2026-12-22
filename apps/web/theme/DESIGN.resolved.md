@@ -196,6 +196,9 @@ follows the spec.
   around the kit.
 - **Elevation:** a hairline where Material has a two-layer shadow. On a
   ground nearly black a shadow is not seen, and height says no meaning.
+- **A cap in a table row** (the gate's Budgets) is the filled field at 32
+  pixels tall with no floating label, where Material's is 56: its column's
+  head and its name to a reader say what it is, and a row stays a row.
 - **Secondary and tertiary** are written as neutral ink, not derived from
   accent keys. So selection, state and the kit's tonal parts are ink, and
   colour is kept for the four meanings.

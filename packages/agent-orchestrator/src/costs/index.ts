@@ -2,3 +2,4 @@
 export { costsOf, medianOf, p90Of, RECENT_RUNS } from './costs.ts';
 export type { WorkflowCosts } from './costs.ts';
 export { costsSection } from './costs-words.ts';
+export type { StepCost } from './costs.ts';

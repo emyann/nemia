@@ -6,8 +6,8 @@
  * the folder's other text files (`spec.files`, at any depth), left out where it has none.
  *
  * The store's library, in no namespace (`/api/skills`): the person's skills beside the builtins, each with the factories that use it
- * (`libraryUsers`) and, on the person's copy of a builtin, whether the builtin changed since (`builtinChanged`). Writes are the person's,
- * at the library alone (`writeGoes`), through `nemia apply`: made, written whole or its `preload:` alone at the
+ * (`librarySkillUsers`) and, on the person's copy of a builtin, whether the builtin changed since (`builtinChanged`). Writes are the
+ * person's, at the library alone (`writeGoes`), through `nemia apply`: made, written whole or its `preload:` alone at the
  * `metadata.resourceVersion` it was read at — its `spec.files`, where given, the whole set of the folder's other text files, so one left
  * out is removed and a file that is not text left —, a builtin one copied to the person's (`copyLibrary`, a replace of a builtin copying
  * it first), and one removed unless a factory uses it. A write sent to a namespace is refused, naming its way. `files` lists a skill's
@@ -30,7 +30,7 @@ import {
   installedOf,
   catalogsHeld,
   type CatalogHeld,
-  libraryUsers,
+  librarySkillUsers,
   recordBuiltinCopy,
   SKILLS_INSTALL,
   SKILLS_UPDATE,
@@ -285,6 +285,7 @@ const libraryHeld = async (s: Served) =>
 async function libraryObjectsOf(s: Served, served: ReturnType<typeof servedOf<Row>>) {
   const copies = builtinCopies(s.home);
   const objects = await skillObjectsOf(s, served);
+  const users = await s.inRequest(librarySkillUsers(s.home));
   return Promise.all(
     objects.map(async (one) => {
       const name = one.metadata.name;
@@ -294,7 +295,7 @@ async function libraryObjectsOf(s: Served, served: ReturnType<typeof servedOf<Ro
         ...one,
         status: {
           ...one.status,
-          factories: await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })),
+          factories: users.get(name) ?? [],
           ...(copiedAt !== undefined && builtinNow !== undefined && { builtinChanged: builtinNow !== copiedAt }),
         },
       };
@@ -447,7 +448,7 @@ async function libraryPreviewed(
       heldIn: 'library' as const,
       volume: null,
       ...installedStatus(s.home, wrote.dir, await s.inRequest(catalogsHeld)),
-      factories: await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })),
+      factories: (await s.inRequest(librarySkillUsers(s.home))).get(name) ?? [],
       ...(await builtinChangedOf(s, name, copying)),
     },
   } satisfies Skill;
@@ -569,7 +570,7 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {
         const held = await libraryHeld(s);
-        const users = await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name }));
+        const users = (await s.inRequest(librarySkillUsers(s.home))).get(name) ?? [];
         writeGoes({ kind: 'Skill', name }, 'library', 'remove', thereOf(held, name), users);
         const gone = await libraryAt(s, name, 'user');
         await s.inRequest(skillRemoved(librarySkills(s.home), name, query.resourceVersion));

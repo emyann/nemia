@@ -23,7 +23,7 @@ import { catalogsHeld, type CatalogHeld } from './catalog.verb.ts';
 import { SkillDoor } from './skill-door.store.ts';
 import { GITHUB, inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import type { SkillCopied } from './skills.store.ts';
-import { filesChanged, skillFolderIn, skillSourceOf, skillUpdateOf, type FilesChanged } from './install/install.ts';
+import { filesChanged, skillFolderIn, skillUpdateOf, sourceRead, type FilesChanged } from './install/install.ts';
 import { filesOf, installDigest, keyOf, skillFoldersIn, stagedSkill, type StagedSkill } from './install.store.ts';
 
 /**
@@ -50,12 +50,11 @@ export type SkillPlanned = {
 };
 
 /**
- * A skill installed from a source into the store's library: the source read (`skillSourceOf`), its commit fetched, the skill's folder found
- * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a
- * source that is none
- * or a fetch the place refused; as `AlreadyExists`, naming `nemia skills update`, for a name the library holds, and `Conflict` for a
- * `commit` the ref no longer names. With `dryRun` every check runs and nothing is written: it answers what the lock would pin
- * (`SkillPlanned`).
+ * A skill installed from a source into the store's library: the source read (`sourceRead`), its commit fetched, the skill's folder found
+ * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a source that is
+ * none, a `skill` other than the one its page names, or a fetch the place refused; as `AlreadyExists`, naming `nemia skills update`, for
+ * a name the library holds, and `Conflict` for a `commit` the ref no longer names. With `dryRun` every check runs and nothing is written:
+ * it answers what the lock would pin (`SkillPlanned`).
  */
 export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallInput> = {
   ...SKILLS_ADD_WORDS,
@@ -63,10 +62,17 @@ export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallI
   handler: ({ source, skill, ref, dryRun = false, commit }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const read = skillSourceOf(source);
+      const read = sourceRead(source);
       if (read.kind === 'refused')
         return yield* Effect.fail(
           new Invalid({ message: read.message, details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
+        );
+      if (read.skill !== null && skill !== undefined && skill !== read.skill)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${source} is the page of ${read.skill}, and --skill names ${skill}: give the page alone, or the repository (${read.url}) with --skill ${skill}.`,
+            details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'skill' }] },
+          }),
         );
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
@@ -79,7 +85,7 @@ export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallI
                 details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'commit' }] },
               }),
             );
-          const found = skillFolderIn(skillFoldersIn(tree), { path: read.path, skill: skill ?? null });
+          const found = skillFolderIn(skillFoldersIn(tree), { path: read.path, skill: read.skill ?? skill ?? null });
           if (found.kind === 'refused')
             return yield* Effect.fail(
               new Invalid({

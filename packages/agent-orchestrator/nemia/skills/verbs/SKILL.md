@@ -420,7 +420,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
   nemia skills add <source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]
                                a skill installed from its source into your library: its whole folder at
                                one commit, scripts and pictures too, with its license, pinned. The source
-                               is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute
+                               is owner/repo on GitHub, a GitHub folder URL, a page of skills.sh
+                               (https://www.skills.sh/<owner>/<repo>/<skill>), a git URL, or the absolute
                                path of a git repository on this machine. With --dry-run it prints the
                                commit and license an install would pin and writes nothing; --commit
                                refuses the install where the ref names another commit now. Use it in a factory with

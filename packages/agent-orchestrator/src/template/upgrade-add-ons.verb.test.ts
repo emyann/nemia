@@ -12,6 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { describe, test } from 'vitest';
 import { refusedAbout } from '../../test/assessed.ts';
 import { REMOTE_PICKS, millAfter, millBefore, millBuiltins, respecified } from '../../test/starting.ts';
+import { STEP_OUTPUT_SCHEMA } from '../../test/team.ts';
 import { templated, withBuiltins } from '../../test/templated.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { templateObject } from './object/template.verb.ts';
@@ -83,6 +84,18 @@ describe('the add-ons a version declares for an upgrade are judged with the temp
     });
     assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
     assert.ok(run(templateObject('mill')).status.problems?.some((line) => line.includes('remote') && line.includes('removedSettings')));
+  });
+  test('REFUSED: a closeout field listed removed that its step still declares, or not written as one, each at its entry', () => {
+    const at = path.join(MILL, 'workflows/dev');
+    const step = fs.readFileSync(path.join(at, 'implement.md'), 'utf8');
+    fs.writeFileSync(path.join(at, 'implement.md'), step.replace('---\n', '---\noutput: implement.schema.json\n'));
+    fs.writeFileSync(path.join(at, 'implement.schema.json'), STEP_OUTPUT_SCHEMA);
+    const entries = ['dev/implement.tests', 'tests', 'dev/implement.gone', 'dev/absent.tests'];
+    const lines = refusals({ removedOutputs: entries }).filter((line) => line.includes('removedOutputs') || line.includes('<field>'));
+    assert.equal(lines.length, 2, lines.join('\n'));
+    assert.ok(lines[0]?.includes(entries[0] ?? ''), lines[0]);
+    fs.writeFileSync(path.join(at, 'implement.md'), step);
+    fs.rmSync(path.join(at, 'implement.schema.json'));
   });
   test('REFUSED: a template that declares a missing add-on is not packed, and is served with the problem and its declaration', () => {
     const declared = { addOns: [{ name: 'gone' }], removedSettings: [] };

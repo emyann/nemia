@@ -300,7 +300,7 @@ export const NOT_FAILED: ReadonlySet<string> = new Set([PASSED, 'SKIPPED', 'NEUT
 /** The entries of `entries` named `check`. */
 export const named = <T extends Check>(entries: readonly T[], check: string) => entries.filter((entry) => nameOf(entry) === check);
 
-/** The most jobs that did not pass a refusal names, and whose log `pull-request.ts` reads. */
+/** The most jobs that did not pass a refusal names, and whose log `ci-watch.ts` reads. */
 export const JOBS = 10;
 
 /** `listed` by name and verdict, or state where it has none yet, with its URL, one a line, at most `JOBS` of them. */

@@ -53,6 +53,7 @@ test('sdlc lists github-landing for a factory cloned from github.com and local-l
       { name: 'local-landing', whenSetting: { github: false } },
     ],
     removedSettings: ['github'],
+    removedOutputs: ['build/implement.pullRequest', 'quick/implement.pullRequest'],
   });
 });
 
@@ -63,7 +64,9 @@ test('a factory made on a folder starts with local-landing: its land step waits 
   }
   const tree = TREES.local?.tree ?? '';
   assert.deepEqual(
-    ['ci-watch.ts', 'pull-request.ts', 'rerun.ts'].filter((name) => fs.existsSync(path.join(tree, 'workflows', 'carried', name))),
+    ['ci-watch.ts', 'github.ts', 'pull-request.ts', 'pushed.ts', 'rerun.ts'].filter((name) =>
+      fs.existsSync(path.join(tree, 'workflows', 'carried', name)),
+    ),
     [],
   );
   assert.equal(fs.existsSync(path.join(tree, 'programs', 'ci-watch')), false);
@@ -83,7 +86,7 @@ test('github-landing in its place gives the land step its four conditions, the g
     );
   }
   const tree = TREES.github?.tree ?? '';
-  for (const name of ['ci-watch.ts', 'pull-request.ts', 'rerun.ts', 'land.ts'])
+  for (const name of ['ci-watch.ts', 'github.ts', 'pull-request.ts', 'pushed.ts', 'rerun.ts', 'land.ts'])
     assert.ok(fs.existsSync(path.join(tree, 'workflows', 'carried', name)), name);
 });
 
@@ -119,7 +122,7 @@ test('the approval of candidates goes before the landing it is listed after, and
   );
 });
 
-test('sdlc 18 holds no github setting, none of the settings only GitHub reads, no landing program and none of its scripts', () => {
+test('sdlc holds no github setting, none of the settings only GitHub reads, no landing program and none of its scripts', () => {
   const moved = [
     'github',
     'ciCheck',
@@ -152,6 +155,8 @@ test('sdlc 18 holds no github setting, none of the settings only GitHub reads, n
     'carried/ci-watch.ts',
     'carried/rerun.ts',
     'carried/pull-request.ts',
+    'carried/pushed.ts',
+    'carried/github.ts',
   ])
     assert.equal(fs.existsSync(path.join(SDLC, gone)), false, gone);
   const mentions = fs

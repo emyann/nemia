@@ -22,9 +22,9 @@ import { spawnSync } from 'node:child_process';
 class Refusal extends Error {}
 
 /**
- * What every refusal exits with: the code quick's `implement` names in its `checkFailurePolicy:` (`onExitCodes: In [78]`), equal to
- * `PERSONS_EXIT` in the template's `carried/exec.ts`. Kept here on its own: this script is read from the run's frozen workflow files,
- * apart from the carried folder, and imports nothing.
+ * What every refusal exits with: the code quick's `implement` names in its `checkFailurePolicy:` (`onExitCodes: In [78]`), so the run
+ * waits on the person. 78, sysexits' EX_CONFIG, lies outside what a test runner, a compiler or a linter usually exits with, so a check
+ * command chained beside this one rarely says it.
  */
 const PERSONS_EXIT = 78;
 

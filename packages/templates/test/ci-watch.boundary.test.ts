@@ -13,98 +13,14 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { scratch } from 'test-kit/scratch';
-import { GITHUB_CARRIED } from './template.ts';
-import { CI_URL, type Called, type Rule, ghIn, gitIn } from './origin.ts';
+import { BRANCH, asked, pass, placed, runOf, served, step } from './ci-watch.ts';
+import { CI_URL, type Rule, gitIn } from './origin.ts';
 import { DERIVED, listed, parents, stands, world } from './land.ts';
-
-const SCRIPT = path.join(GITHUB_CARRIED, 'ci-watch.ts');
-
-/** The result branch of the run `r-1`. */
-const BRANCH = 'wf/r-1/run';
 
 /** A commit of the base the merge is made on, and its merge commit, and the head's: forty hexadecimal digits each. */
 const [MERGE, FIRST, SECOND, HEAD_TREE, MERGE_TREE] = ['a', 'b', 'c', 'd', 'e'].map((c) => c.repeat(40));
-
-/**
- * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the step asked (`NEMIA_MERGES` of them moved behind by a merge,
- * then `NEMIA_RETRIES` by `retries:`), `check-output` a line matched on each try `NEMIA_ASKED_TRIES` names (comma-separated), `refresh`
- * exits 0 or 1 saying `NEMIA_REFRESH_REFUSED`, each recorded as asked; any other call is a condition written.
- */
-const NEMIA = `#!${process.execPath}
-const fs = require('node:fs');
-const argv = process.argv.slice(2);
-if (argv[0] === 'get') {
-  process.stdout.write(fs.readFileSync(process.env.NEMIA_RUNS, 'utf8'));
-} else if (argv[0] === 'step') {
-  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
-  const merges = Number(process.env.NEMIA_MERGES || 0);
-  const retries = Number(process.env.NEMIA_RETRIES || 0);
-  const tries = Array.from({ length: merges + retries }, (_, i) => ({ try: i + 1, cause: i < merges ? 'merge' : 'retries', current: false }));
-  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + retries + 1, cause: null, current: true }] }));
-} else if (argv[0] === 'check-output') {
-  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
-  const n = argv[argv.indexOf('--try') + 1];
-  if ((process.env.NEMIA_ASKED_TRIES || '').split(',').includes(n)) process.stdout.write('3:' + argv[argv.indexOf('--match') + 1] + ' on its next try\\n');
-} else if (argv[0] === 'refresh') {
-  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
-  if (process.env.NEMIA_REFRESH_REFUSED) {
-    process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
-    process.exit(1);
-  }
-} else {
-  fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
-}
-`;
-
-/** A scratch repository on the result branch, one commit in, and the commit. */
-function placed() {
-  const repo = scratch('wf-ci-watch-repo-');
-  gitIn(repo, 'init', '-q', '-b', BRANCH);
-  fs.writeFileSync(path.join(repo, 'a.ts'), 'export const a = 1;\n');
-  gitIn(repo, 'add', '-A');
-  gitIn(repo, 'commit', '-qm', 'work');
-  return { repo, head: gitIn(repo, 'rev-parse', 'HEAD').trim() };
-}
-
-/** A check of a served step: passed or not, and the condition it waits on where it waits on one. */
-const served = (
-  name: string,
-  passed: boolean,
-  condition?: { name: string; status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string },
-) => ({
-  name,
-  verdict: { result: passed ? 'passed' : 'running' },
-  ...(condition
-    ? {
-        condition: {
-          name: condition.name,
-          try: 1,
-          status: condition.status ?? null,
-          message: condition.message ?? null,
-          reason: condition.reason ?? null,
-        },
-      }
-    : {}),
-});
-
-/** A served step. */
-const step = (name: string, repo: string, over: Record<string, unknown>, checks: unknown[]) => ({
-  name,
-  status: 'checking',
-  workspace: repo,
-  branch: BRANCH,
-  current: { try: 1 },
-  check: null,
-  checks,
-  ...over,
-});
-
-/** A served run holding `steps`. */
-const runOf = (...steps: unknown[]) => JSON.stringify({ items: [{ metadata: { name: 'r-1' }, status: { steps } }] });
 
 /** The implement step of the run, whose last check waits on `ci`, with `before` standing for what the checks before it did. */
 const implement = (
@@ -115,65 +31,6 @@ const implement = (
     served('push', over.before ?? true),
     served('ci', false, { name: 'ci', ...over.condition }),
   ]);
-
-/** One pass of the watcher on `runs`, answering `rules`, with `more` in its environment: the writes and the calls of `gh`. */
-function pass(runs: string, rules: readonly Rule[], more: Record<string, string> = {}, flags = ['--wait-on-ci', 'true']) {
-  const bin = scratch('wf-ci-watch-bin-');
-  const gh = ghIn(bin, rules);
-  fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
-  const log = path.join(bin, 'conditions.jsonl');
-  const askedLog = path.join(bin, 'asked.jsonl');
-  const file = path.join(bin, 'runs.json');
-  fs.writeFileSync(file, runs);
-  const outside = fs.realpathSync(scratch('wf-ci-watch-cwd-'));
-  const ran = spawnSync(process.execPath, [SCRIPT, '--check', 'ci', ...flags, '--once'], {
-    cwd: outside,
-    env: {
-      PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
-      HOME: bin,
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_NOSYSTEM: '1',
-      GIT_AUTHOR_NAME: 't',
-      GIT_AUTHOR_EMAIL: 't@t',
-      GIT_COMMITTER_NAME: 't',
-      GIT_COMMITTER_EMAIL: 't@t',
-      NEMIA_RUNS: file,
-      NEMIA_LOG: log,
-      NEMIA_ASKED: askedLog,
-      ...gh.env(),
-      ...more,
-    },
-    encoding: 'utf8',
-    timeout: 60_000,
-  });
-  const written = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []).map((line) => {
-    const argv = JSON.parse(line) as string[];
-    const at = (flag: string) => argv[argv.indexOf(flag) + 1] ?? '';
-    return {
-      run: argv[1] ?? '',
-      step: argv[2] ?? '',
-      name: argv[3] ?? '',
-      status: at('--status'),
-      message: at('--message'),
-      tried: at('--try'),
-      unblock: argv.includes('--unblock') ? at('--unblock') : null,
-      reason: argv.includes('--reason') ? at('--reason') : null,
-    };
-  });
-  const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(
-    (line) => JSON.parse(line) as string[],
-  );
-  const calls = gh.calls();
-  assert.deepEqual(
-    calls.filter((call) => call.cwd === outside),
-    [],
-    "no gh call is made from the watcher's own folder, which is no repository: each reads GitHub from the step's workspace",
-  );
-  return { code: ran.status, err: ran.stderr, written, calls, asked: toNemia };
-}
-
-/** The calls of `gh` whose words hold `words`. */
-const asked = (calls: readonly Called[], words: string) => calls.filter((call) => call.argv.join(' ').includes(words));
 
 /** The pull request the rules answer with: open at `head`, its rollup `rollup`, or whatever `more` says. */
 const pull = (head: string, rollup: unknown[], more: Record<string, unknown> = {}) =>

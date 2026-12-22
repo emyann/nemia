@@ -346,7 +346,8 @@ export type TickReport = {
   unobserved: string[];
   /**
    * How long until the engine's next move by its own clock (`dueIn`, `core/due.ts`): the soonest of the unsettled tasks' deadlines, grace
-   * windows, respawn gaps and restart backoffs that count now. Absent when none does: only a write or the layer above's backstop wakes it.
+   * windows, respawn gaps and restart backoffs that count now, and the next refresh of an MCP token a session in flight uses
+   * (`mcp-refresh.ts`). Absent when none does: only a write or the layer above's backstop wakes it.
    */
   dueInMs?: number;
 };

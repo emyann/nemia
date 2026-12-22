@@ -4,8 +4,8 @@ metadata:
   name: approve-candidates
   description: Puts each file a review approved in place of the one the repository's checks compare against, before the landing.
 spec:
-  version: 2.0.0
-  needs: { template: { name: sdlc, version: ">=18 <19" } }
+  version: 2.1.0
+  needs: { template: { name: sdlc, version: ">=19 <20" } }
   hires: { build/approve-candidates: grace, quick/approve-candidates: grace }
   settings:
     approveCommand:

@@ -36,7 +36,7 @@ holds what every change needs.
   skill or a workflow file are found by grepping the tests for its path. One package runs by
   `npx turbo run test --force --continue --filter=<package>`, the package by its `name`
   (`agent-orchestrator`, `agent-runtime`, `objects`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
-  declarations and the check (`npm run check`), and pushes the round's commit and waits on the condition `ci`, which sdlc's `ci-watch` program writes from GitHub's `ci` context, which runs on it every
+  declarations and the check (`npm run check`), and waits on two conditions sdlc's `ci-watch` program writes: `pushed`, once it has pushed the round's commit and opened or updated its pull request, and `ci`, from GitHub's `ci` context, which runs on that commit every
   job the change reaches (`packages/templates/sdlc/workflows/build/implement.md`); the landing runs no suite on GitHub at all: the land step is a wait node (no session, no
   command) that waits on four conditions — `turn`, the landing's one slot, and `landed`, the merge of the pull request `ci` judged, which sdlc's
   `land` program writes (`packages/templates/sdlc/carried/land.ts`); `ci`, which the `ci-watch` program writes from GitHub's `ci` context at the head that
@@ -118,9 +118,9 @@ Rules. This file and each folder's `CLAUDE.md` hold the facts.
 
 - Pushing and opening a pull request are the person's, or done by their session when they ask, and `.claude/settings.json` denies
   none of it; a workflow step does neither (the home's *Git* standard).
-  What a step may not type, the run does in its place: `packages/templates/add-ons/github-landing/carried/pull-request.ts`, a frozen script read from the run's
-  frozen workflow files (`$WF_CARRIED_FILES`, the copy of the template's `carried/` folder the run took when it began; out of git while that is unset) and run
-  with `node`, pushes a run's own branch (Grace opens or updates the pull request through the GitHub server, and its `push` check labels it and proves its head),
+  What a step may not type, the run does in its place: the factory's `ci-watch` program, on the host with `gh` signed in
+  (`packages/templates/add-ons/github-landing/carried/pushed.ts`), pushes a run's own branch, runs no git hook of its worktree, opens or updates the pull request from
+  the `title` and `description` of implement's closeout, labels it, and writes the condition `pushed`, which implement's `push` check waits on,
   and the landing is a program of the factory, not a step, which one of two add-ons brings (sdlc 18: `github-landing` for GitHub, `local-landing` for the repository's own checkout; a factory starts with the one its first volume's origin names, and the two clash): `packages/templates/add-ons/github-landing/programs/land/program.yaml` (or `local-landing`'s) runs
   `packages/templates/sdlc/carried/land.ts`, the loop both share, which lands the factory's runs one at a time with no session, on GitHub by merging the run's own green pull request
   (`mergeable`, `ci` green at the head, the head holding the base, no result branch left out) with a merge commit whose message is the pull request's title and description, and

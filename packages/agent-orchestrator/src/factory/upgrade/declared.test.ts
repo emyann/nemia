@@ -16,11 +16,12 @@ import { refusedAbout } from '../../../test/assessed.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
 import { eachTest } from '../../../test/placed.ts';
 import { REMOTE_PICKS, millAfter, millBefore, millBuiltins } from '../../../test/starting.ts';
-import { teamCopy } from '../../../test/team.ts';
+import { plantStepOutput, teamCopy } from '../../../test/team.ts';
 import { templated as programsAt, withBuiltins } from '../../../test/templated.ts';
 import { handled } from '../../../test/typed.ts';
 import { parseArgv, type Env } from '../../runner.ts';
 import { engineOf } from '../../runtime-client.ts';
+import { treeDir } from '../applied/applied.store.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
 
 const ROOT = scratch('wf-declared-');
@@ -45,6 +46,7 @@ const upgrade = (...words: string[]) =>
 type Plan = {
   addOns?: readonly { name: string; to?: string; when?: string }[];
   switched?: unknown;
+  breaks?: readonly string[];
   next: { digest: string; dropped: readonly string[]; removed?: readonly string[] };
 };
 
@@ -59,11 +61,15 @@ async function filed(name: string, ...words: string[]) {
 const record = (name: string) =>
   readFactoryAt(ROOT, name) as { template: { addOns?: { name: string }[] }; settings: Record<string, unknown> };
 
-/** A factory `name` made from `mill` before its second major with `sets`, rendered once; the folder of its template. */
-async function made(name: string, sets: string[] = [], proofCommand = true) {
+/**
+ * A factory `name` made from `mill` before its second major with `sets`, rendered once, its team changed by `plant` before it was
+ * exported; the folder of its template.
+ */
+async function made(name: string, sets: string[] = [], proofCommand = true, plant: (workflows: string) => void = () => {}) {
   vi.spyOn(console, 'log');
   const repo = scratch('wf-declared-repo-');
   fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
+  plant(path.join(repo, 'workflows'));
   stand().world.repository(repo, {});
   stand().world.commit(repo, 'base');
   const dir = path.join(scratch('wf-declared-template-'), 'mill');
@@ -196,6 +202,71 @@ describe('the declaration is read only where an upgrade crosses into a higher ma
     assert.ok(plan.switched !== undefined, 'it is a switch');
     assert.equal(plan.addOns, undefined);
     assert.equal(plan.next.removed, undefined);
+  });
+});
+
+/** Implement's closeout schema and the note of review, by their paths in a tree. */
+const SCHEMA = 'workflows/dev/implement.schema.json';
+const REVIEW = 'workflows/dev/review.md';
+
+/** The JSON Schema at `file` with `field` declared, or taken out. */
+const fielded = (file: string, field: string, declared: boolean) => {
+  const schema = JSON.parse(fs.readFileSync(file, 'utf8')) as { properties: Record<string, unknown>; required: string[] };
+  schema.required = schema.required.filter((one) => one !== field);
+  delete schema.properties[field];
+  if (declared) {
+    schema.properties[field] = { type: 'string' };
+    schema.required.push(field);
+  }
+  fs.writeFileSync(file, `${JSON.stringify(schema, null, 2)}\n`);
+};
+
+/** A factory `name` whose implement declares `address`, its template then at the major that removes it; its tree. */
+const removing = async (name: string) => {
+  const dir = await made(name, [], true, (workflows) => {
+    plantStepOutput(workflows);
+    fielded(path.join(workflows, 'dev/implement.schema.json'), 'address', true);
+  });
+  millAfter(dir, { removedOutputs: ['dev/implement.address'] });
+  fielded(path.join(dir, SCHEMA), 'address', false);
+  return treeDir(ROOT, name);
+};
+
+/** The preview of the upgrade of `name` to the major. */
+const preview = async (name: string) => (await upgrade(name, '--to', '1.0.0', '--dry-run')) as Plan;
+
+/** One pass over `name`: the reason its first condition gives. */
+const pass = async (name: string) =>
+  ((await reconciled(readFactoryAt(ROOT, name) as never)) as { conditions: { reason: string }[] }).conditions[0]?.reason;
+
+describe('a closeout field the version removes holds the upgrade while the factory still names it', () => {
+  test('REFUSED: a note of the factory that names it is said in the preview and holds the pass, until it is corrected', async () => {
+    const tree = await removing('names');
+    const note = path.join(tree, REVIEW);
+    const before = fs.readFileSync(note, 'utf8');
+    fs.appendFileSync(note, '\nRead the `address` implement gave.\n');
+    const { breaks } = await preview('names');
+    assert.equal(breaks?.length, 1, breaks?.join('\n'));
+    assert.ok(breaks?.[0]?.startsWith(`${REVIEW}:`) && breaks[0].includes('address'), breaks?.[0]);
+    await filed('names', '--to', '1.0.0');
+    assert.equal(await pass('names'), 'MergeBreaks');
+    assert.ok(fs.readFileSync(path.join(tree, SCHEMA), 'utf8').includes('address'), 'the tree is left as it is');
+    fs.writeFileSync(note, before);
+    assert.equal(await pass('names'), 'Upgraded');
+  });
+  test('a factory that never names it is not held, nor is one whose note holds it inside a longer word', async () => {
+    const tree = await removing('longer');
+    assert.equal((await preview('longer')).breaks, undefined);
+    fs.appendFileSync(path.join(tree, REVIEW), '\nThe addresses, the addressBook and the return-address stay.\n');
+    assert.equal((await preview('longer')).breaks, undefined);
+  });
+  test('a factory whose own schema still declares the field may go on naming it', async () => {
+    const tree = await removing('declares');
+    const step = path.join(tree, 'workflows/dev/implement.md');
+    fs.copyFileSync(path.join(tree, SCHEMA), path.join(tree, 'workflows/dev/own.schema.json'));
+    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('implement.schema.json', 'own.schema.json'));
+    fs.appendFileSync(path.join(tree, REVIEW), '\nRead the `address` implement gave.\n');
+    assert.equal((await preview('declares')).breaks, undefined);
   });
 });
 

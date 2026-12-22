@@ -169,6 +169,7 @@ const portSaid = (c: {
 }) => {
   const tools = [...toolsOf(c).map((t) => t.tool), ...('general' in c && c.general !== undefined ? [c.name] : [])];
   const off = c.port !== undefined && 'off' in c.port ? c.port.off : c.only?.why;
+  if (c.port !== undefined && 'through' in c.port) return `on the port: through ${String(c.port.through)}`;
   return tools.length > 0 ? `on the port: ${tools.join(', ')}` : off === undefined ? '' : `CLI only: ${off}`;
 };
 

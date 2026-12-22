@@ -8,11 +8,12 @@
  * tickets have marked the claim.
  *
  * And `upload link` (`UPLOAD_LINK`), which the api alone serves, the MCP port's `upload_link`: a one-use link that uploads a file as
- * whoever asks for it.
+ * whoever asks for it. And the program behind the port's `factory_export` (`factoryExportLinked`): a one-use link that reads a factory's
+ * export as whoever asks for it.
  */
 import { Clock, Effect, Schema } from 'effect';
 import { OPEN_WORDS, OWNER_USER, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
-import type { LinkMinted, Pairing, PairingClaimed, PairingList, UploadLink } from 'objects';
+import type { FactoryExport, FactoryExportLink, LinkMinted, MoveCards, Pairing, PairingClaimed, PairingList, UploadLink } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Command, Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -22,7 +23,9 @@ import { tried } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { fromThrow } from '../door/door.store.ts';
+import { factoryExported } from '../factory/move/move.verb.ts';
 import {
+  exportLinkMinted,
   LinkAsker,
   linkMarked,
   linkMinted,
@@ -177,6 +180,35 @@ export const UPLOAD_LINK: Command<UploadLink, UploadLinkInput> = {
   }),
   print: () => [],
 };
+
+/**
+ * What an export link is asked with: the factory whose export it reads, whether its cards follow it, the address the api is reached at,
+ * which its url is made under, and who asks, as whom the export is read.
+ */
+export type ExportLinkInput = {
+  readonly factory: string;
+  readonly cards: MoveCards | undefined;
+  readonly base: string;
+  readonly by: LinkAsker;
+};
+
+/**
+ * A one-use link that reads a factory's export (`exportLinkMinted`), beside what stays on this store. The export is made first and let go,
+ * so whatever the read would refuse is refused here, and no ticket is kept of it.
+ * @param input The factory, how its cards go, the address and who asks.
+ * @param judged Refuses, by throwing, an export its caller could not answer when the link is read.
+ */
+export const factoryExportLinked = Effect.fn('factoryExportLinked')(function* (
+  { factory, cards, base, by }: ExportLinkInput,
+  judged: (exported: FactoryExport) => void,
+) {
+  const home = yield* StoreRoot;
+  const exported = yield* factoryExported(factory, cards === undefined ? {} : { cards });
+  yield* fromThrow(() => judged(exported));
+  const nowMs = yield* Clock.currentTimeMillis;
+  const link = yield* fromThrow(() => exportLinkMinted(home, base, factory, cards, by, nowMs));
+  return { ...link, left: exported.left, stays: exported.stays } satisfies FactoryExportLink;
+});
 
 /** The pairing commands, in the order `nemia`'s help lists them. */
 export const PAIRING_COMMANDS: readonly Served[] = [PAIRINGS_LS, PAIRINGS_APPROVE, OPEN] as readonly Served[];

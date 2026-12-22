@@ -585,6 +585,18 @@ test("a link's tool carries the query values its link sends where a call gives n
   );
 });
 
+test("a link's `as` names its tool, the first link's too, which else takes the verb's name", () => {
+  const linked = (served: Parameters<typeof toolsOf>[0]['served']) => toolsOf({ name: 'factory move', served }).map((t) => t.tool);
+  assert.deepEqual(
+    linked([
+      { endpoint: 'factories.exportLink', as: 'factory_export' },
+      { endpoint: 'factories.import', as: 'factory_import' },
+    ]),
+    ['factory_export', 'factory_import'],
+  );
+  assert.deepEqual(linked([{ endpoint: 'factories.export', tool: false }, { endpoint: 'factories.import' }]), ['factory_move']);
+});
+
 test("a budget's dollars read as the command line's parser reads an amount: keys' dollarsOf and objects' agree", () => {
   for (const written of ['5', '2.50', ' 3 ', '0', '0.0', '-1', '1e3', '$5', '5 USD', '', '.5', '5.', '007'])
     assert.equal(dollarsOf(written), dollarsOfObjects(written), written);

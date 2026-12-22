@@ -20,7 +20,7 @@ export {
   type VerbPort,
   type WordPort,
 } from './command.ts';
-export { offPortWhy, type PairVerdict, portBreaks, type PortBreak, wordKeysOf } from './port-words.ts';
+export { offPortWhy, type PairVerdict, portBreaks, type PortBreak, throughOf, wordKeysOf } from './port-words.ts';
 export {
   COMMAND_WORDS,
   MOVED_COMMANDS,

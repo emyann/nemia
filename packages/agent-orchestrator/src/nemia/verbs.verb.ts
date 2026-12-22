@@ -6,7 +6,7 @@
  * as `nemia/skills/verbs/SKILL.md` and `tools.md`, and held to the table by `test/verbs-skill.test.ts`, which names `REGENERATE` when
  * either drifts.
  */
-import { Api, type DescribedApi, offPortWhy, shellGuidance, type Spec, toolLinesOf, toolWordsOf, wordKeysOf } from 'objects';
+import { Api, type DescribedApi, offPortWhy, shellGuidance, throughOf, type Spec, toolLinesOf, toolWordsOf, wordKeysOf } from 'objects';
 import { agentClassOf, PROPOSED_INSTEAD, type CommandClass } from '../admission/index.ts';
 import { CLI_VERBS, helpOf, toolsOf, type CommandSpec } from '../command/command.ts';
 import { renderFrontmatter } from '../frontmatter/frontmatter.ts';
@@ -61,10 +61,15 @@ const toolNamesOf = (entry: Entry) => [
   ...(entry.general === undefined ? [] : [entry.name.replaceAll(' ', '_')]),
 ];
 
-/** Where an entry is served besides the shell: its tools on the MCP port (`toolsOf`), or why the command line alone runs it. */
+/**
+ * Where an entry is served besides the shell: its tools on the MCP port (`toolsOf`), the general tool that does it (`throughOf`), or why
+ * the command line alone runs it.
+ */
 function servedLine(entry: Entry) {
   const tools = toolNamesOf(entry);
   if (tools.length > 0) return [`on the port: ${tools.join(', ')}`];
+  const through = throughOf(entry.port);
+  if (through !== undefined) return [`on the port: through ${through}`];
   const why = offPortWhy(entry.port) ?? (entry.only?.side === 'cli' ? entry.only.why : null);
   return why === null ? [] : [`CLI only: ${why}`];
 }

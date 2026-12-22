@@ -15,7 +15,7 @@ const addFlag = (flag: '--skill' | '--ref' | '--commit', key: string, takes: str
 /** `nemia skills add <source>`: a skill installed whole from its source into your library, pinned at one commit. */
 export const SKILLS_ADD_WORDS = {
   name: 'skills add',
-  served: [{ endpoint: 'skills.install', tool: false }],
+  served: [{ endpoint: 'skills.install' }],
   usage: '<source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]',
   help: [
     'a skill installed from its source into your library: its whole folder at',
@@ -56,7 +56,8 @@ export const SKILLS_ADD_WORDS = {
  */
 export const SKILLS_UPDATE_WORDS = {
   name: 'skills update',
-  served: [{ endpoint: 'skills.update', tool: false }],
+  served: [{ endpoint: 'skills.update' }],
+  port: { own: { dryRun: 'at a shell an update with no name says what each installed skill would change, and writes nothing' } },
   usage: '[<name>] [--discard-edits]',
   help: [
     'an installed skill updated to the commit its ref names now, listing the',
@@ -92,6 +93,7 @@ const factoryFlag = (command: string, usage: string) =>
     flag: '--factory',
     kind: 'name',
     key: 'factory',
+    port: { keys: ['namespace'] },
     takes: `--factory takes the factory whose list of skills it is: ${CLI} ${command} ${usage}`,
     twice: `${CLI} ${command} takes --factory once: one factory at a time.`,
   }) satisfies Flag;
@@ -103,6 +105,7 @@ const factoryFlag = (command: string, usage: string) =>
 export const SKILLS_USE_WORDS = {
   name: 'skills use',
   served: [{ endpoint: 'skilluses.put', tool: false }],
+  port: { through: 'apply' },
   usage: USE_USAGE,
   help: [
     'say who gets a skill in a factory: every-run, one-repository (with',
@@ -147,6 +150,7 @@ export const SKILLS_USE_WORDS = {
 export const SKILLS_DROP_WORDS = {
   name: 'skills drop',
   served: [{ endpoint: 'skilluses.delete', tool: false }],
+  port: { through: 'delete' },
   usage: DROP_USAGE,
   help: [
     "forget a factory's row of a skill: an added skill leaves its list, and a",

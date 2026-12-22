@@ -200,11 +200,12 @@ function argsSent(tool: CalledTool, args: Readonly<Record<string, unknown>>) {
 }
 
 /**
- * Whether a call of `tool` sent with `sent` writes: any method but a GET, less a dry run (`dryRun=All`, on an endpoint that takes it),
- * which writes nothing and is answered as a read is, asked again for each part of a long answer.
+ * Whether a call of `tool` sent with `sent` writes: any method but a GET, less a dry run (`dryRun=All` on an endpoint whose query takes it,
+ * `dryRun: true` on one whose body does), which writes nothing and is answered as a read is, asked again for each part of a long answer.
  */
 const writes = (tool: CalledTool, sent: Readonly<Record<string, unknown>>) =>
-  tool.method !== 'GET' && !(tool.queryKeys.includes('dryRun') && sent.dryRun === DRY_RUN_ALL);
+  tool.method !== 'GET' &&
+  !('dryRun' in tool.inputSchema.properties && sent.dryRun === (tool.queryKeys.includes('dryRun') ? DRY_RUN_ALL : true));
 
 /** Whether `json` is a `Table`, as a list asked with `TABLE_ACCEPT` answers one. */
 const isTable = (json: unknown): json is Table =>

@@ -545,3 +545,9 @@ export const FileDoor = Context.Reference<FileDoorShape>('agent-orchestrator/Fil
  * @param at The path of its bytes, as the door's `read` answers it.
  */
 export const fileBytes = (at: string) => fs.createReadStream(at) as AsyncIterable<Uint8Array>;
+
+/**
+ * The text of a kept File, whole: what a program that reads a document handed over as a File decodes.
+ * @param at The path of its bytes, as the door's `read` answers it.
+ */
+export const fileText = (at: string) => fs.readFileSync(at, 'utf8');

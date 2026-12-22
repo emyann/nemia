@@ -1,9 +1,11 @@
 /**
  * A factory moved from one store to another: what the source's api answers of it (`FactoryExport`, `GET /api/factories/<name>/export`),
- * what the target's api is sent to file it (`FactoryImportWrite`, `POST /api/factories/<name>/import`) and what that answers
- * (`FactoryImported`). Runs never travel. The factory's file travels as its text, its folder packed as the store packs an archive (base64)
- * with what belongs to the source's store left out (`stays`), its template as a request gives one (`TemplateGiven`), and its cards in
- * play that no run has started, each by its name and its text; a card that has a run stays, said with why (`left`). Plain Schemas of JSON.
+ * the one-use link by which a client with no token reads it straight to its disk (`FactoryExportLink`, `POST
+ * /api/factories/<name>/export/link`), what the target's api is sent to file it (`FactoryImportWrite`, `POST
+ * /api/factories/<name>/import`), which names the export as a File sent there first, and what that answers (`FactoryImported`). Runs never
+ * travel. The factory's file travels as its text, its folder packed as the store packs an archive (base64) with what belongs to the
+ * source's store left out (`stays`), its template as a request gives one (`TemplateGiven`), and its cards in play that no run has started,
+ * each by its name and its text; a card that has a run stays, said with why (`left`). Plain Schemas of JSON.
  */
 import { Schema } from 'effect';
 import { TemplateGiven } from './factory.ts';
@@ -55,15 +57,49 @@ export type FactoryExport = typeof FactoryExport.Type;
 export const MOVE_CARDS = ['follow', 'stay'] as const;
 export type MoveCards = (typeof MOVE_CARDS)[number];
 
+/** What a link to a factory's export is asked with: whether its cards follow it, and the address the link is made under. */
+export const FactoryExportLinkRequest = Schema.Struct({
+  cards: Schema.optionalKey(
+    Schema.Literals(MOVE_CARDS).annotate({
+      description: "Whether the factory's cards follow it to another store (follow, the default) or stay on the source (stay).",
+    }),
+  ),
+  base: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The http or https address you reach this api at, https://nemia.example.org, which the link is made under. Left out, the address this request came by; give it where a proxy in front hides its public name and the link answered is one you cannot reach.',
+    }),
+  ),
+}).annotate({ identifier: 'FactoryExportLinkRequest', description: "What a link to a factory's export is asked with." });
+export type FactoryExportLinkRequest = typeof FactoryExportLinkRequest.Type;
+
+/** A link that reads one factory's export, answered once: where it is, when it lapses, the command line that saves it, and what stays. */
+export const FactoryExportLink = Schema.Struct({
+  url: Schema.String.annotate({
+    description:
+      'Where the export is read, once, by GET with no token: the address carries its own secret, and whoever holds it can read it.',
+  }),
+  expiresAt: Schema.String.annotate({ description: 'When the link lapses, as an ISO 8601 time.' }),
+  command: Schema.String.annotate({
+    description: 'The command line that saves the export as a file: put a path in place of <path>. A refusal leaves no file.',
+  }),
+  left: FactoryExport.fields.left,
+  stays: FactoryExport.fields.stays,
+}).annotate({ identifier: 'FactoryExportLink', description: "A link that reads one factory's export, once, before it lapses." });
+export type FactoryExportLink = typeof FactoryExportLink.Type;
+
 /**
- * A factory filed on this store from another's export (`POST /api/factories/<name>/import`): the `export` as the source answered it, the
- * value given for each volume by its name, or by its path on the source where it has no name (`volumes`: a git URL to clone or a folder
- * of this machine by its whole path, writable or read-only as the volume's record says), and `from`, the store it
- * came from, as the moved cards' line names it. All of it is decided before anything is written, and nothing is left of a filing that
- * fails.
+ * A factory filed on this store from another's export (`POST /api/factories/<name>/import`): the `file` the export was sent here as, by
+ * its id among the files of `default`, the value given for each volume by its name, or by its path on the source where it has no name
+ * (`volumes`: a git URL to clone or a folder of this machine by its whole path, writable or read-only as the volume's record says), and
+ * `from`, the store it came from, as the moved cards' line names it. All of it is decided before anything is written, and nothing is left
+ * of a filing that fails.
  */
 export const FactoryImportWrite = Schema.Struct({
-  export: FactoryExport.annotate({ description: 'The export as the source answered it.' }),
+  file: Schema.String.annotate({
+    description:
+      "The id, file_…, of the File that holds the export as the source answered it, sent first to this store's namespace default: the factory's own namespace is not there yet.",
+  }),
   volumes: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description:

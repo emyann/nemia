@@ -56,14 +56,20 @@ const ruleCovers = (rule: string, tool: string, file: string) => {
   return folder !== undefined && file.startsWith(`${folder}/`);
 };
 
-/** Whether a mount of a filed config holds `file`, read-only or writable as `readOnly` says. */
+/**
+ * The mounts of a filed config the harness itself is told of, each `backendOnly` when only the system that runs the session is given it and
+ * `ruled` when the harness adds no rule of its own for it.
+ */
+const toldMounts = (config: Filed) =>
+  ((config.mounts ?? []) as { path: string; readOnly: boolean; backendOnly?: true; ruled?: true }[]).filter((m) => !m.backendOnly);
+
+/** Whether a mount of a filed config holds `file` by a rule of the harness's, read-only or writable as `readOnly` says. */
 export const mountHolds = (config: Filed, file: string, readOnly: boolean) =>
-  (config.mounts ?? []).some((m) => m.readOnly === readOnly && file.startsWith(`${m.path}/`));
+  toldMounts(config).some((m) => !m.ruled && m.readOnly === readOnly && file.startsWith(`${m.path}/`));
 
 /** Whether a session filed with `config` reads `file` outside its workspace: a mount holds it, or a `Read(//<folder>/**)` allow does. */
 export const readsAt = (config: Filed, file: string) =>
-  mountHolds(config, file, true) ||
-  mountHolds(config, file, false) ||
+  toldMounts(config).some((m) => file.startsWith(`${m.path}/`)) ||
   (config.allowedTools ?? []).some((rule) => ruleCovers(rule, 'Read', file));
 
 /**

@@ -233,12 +233,25 @@ const programsOf = (env: NodeJS.ProcessEnv) => {
   return [...named, ...found.map(realOf)].flatMap(withTree);
 };
 
-/** Each absolute `PATH` entry that is a link, as [the folder it names, the entry], where no grant holds the entry. */
-const linksOf = (grants: readonly Grant[]) =>
-  (process.env.PATH ?? '')
-    .split(path.delimiter)
-    .filter((e) => path.isAbsolute(e) && exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)))
-    .map((e) => [realOf(e), e] as const);
+/**
+ * Each absolute `PATH` entry and each mount's path as filed (`mounts`) that is a link or lies behind one, as [the path it names, the
+ * path], once each: none that a grant holds, nor one that lies inside another, which is there once the other is.
+ */
+const linksOf = (grants: readonly Grant[], mounts: readonly string[]) => {
+  const entries = (process.env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
+  const linked = [...new Set([...entries, ...mounts])].filter((e) => exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)));
+  return linked.filter((e) => !linked.some((other) => other !== e && holds(other, e))).map((e) => [realOf(e), e] as const);
+};
+
+/** Each folder above a path of `paths` that a denied folder holds, once each: what a program walks through to reach the path. */
+const aboveIn = (paths: readonly string[], denied: readonly string[]) => {
+  const above = paths.flatMap((p) => {
+    const folders: string[] = [];
+    for (let at = path.dirname(p); at !== path.dirname(at) && denied.some((d) => holds(d, at)); at = path.dirname(at)) folders.push(at);
+    return folders;
+  });
+  return [...new Set(above)];
+};
 
 /** The nearest folder above this file that holds `node_modules`: what the runtime's own bins import. */
 const installRoot = () => {
@@ -276,7 +289,7 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
  * @param command The harness's command and its arguments.
- * @param links Each `PATH` entry that is a link, as the folder it names and the entry, made inside the wall where no grant holds the entry.
+ * @param links Each `PATH` entry and mount that is a link, as the path it names and its own, made inside the wall where no grant holds it.
  */
 export const bwrapArgvOf = (
   grants: readonly Grant[],
@@ -307,11 +320,17 @@ export const bwrapArgvOf = (
 /**
  * The Seatbelt profile of a walled session: everything allowed but what is taken away. The denied folders are unreadable and nothing is
  * writable but the null device and the terminal; then each grant in order gives a path back, to read alone (its writes denied again) or to
- * read and write, the later rule winning. No network rule: the network is open.
+ * read and write, the later rule winning. Of each denied folder above a grant or a link the metadata alone is given: a program that
+ * resolves its paths folder by folder, as git does, reads that and nothing in the folder. No network rule: the network is open.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param denied The folders the session may not read: the home, the stores and the client config.
+ * @param links Each mount that is a link, as the path it names and its own, whose own path is given to read beside the grant.
  */
-export const seatbeltProfileOf = (grants: readonly Grant[], denied: readonly string[]) =>
+export const seatbeltProfileOf = (
+  grants: readonly Grant[],
+  denied: readonly string[],
+  links: readonly (readonly [string, string])[] = [],
+) =>
   [
     '(version 1)',
     '(allow default)',
@@ -322,6 +341,10 @@ export const seatbeltProfileOf = (grants: readonly Grant[], denied: readonly str
       `(allow file-read* (subpath ${quoted(g.path)}))`,
       g.mode === 'read' ? `(deny file-write* (subpath ${quoted(g.path)}))` : `(allow file-write* (subpath ${quoted(g.path)}))`,
     ]),
+    ...links.map(([, entry]) => `(allow file-read* (literal ${quoted(entry)}))`),
+    ...aboveIn([...grants.map((g) => g.path), ...links.map(([, entry]) => entry)], denied).map(
+      (folder) => `(allow file-read-metadata (literal ${quoted(folder)}))`,
+    ),
   ].join('\n');
 
 /**
@@ -385,10 +408,14 @@ export const wallBackend = (at: WallAt) => {
         const extra = filesOf(p.files);
         const plan = wallOf({ ...given, writes: [...given.writes, ...extra.writes], reads: [...given.reads, ...extra.reads] });
         if (plan.kind === 'refused') throw new Error(`The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`.`);
+        const links = linksOf(
+          plan.grants,
+          (r.config?.mounts ?? []).map((m) => m.path),
+        );
         if (process.platform === 'darwin') {
-          return { cmd: 'sandbox-exec', args: ['-p', seatbeltProfileOf(plan.grants, denied), p.cmd, ...p.args] };
+          return { cmd: '/usr/bin/sandbox-exec', args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
         }
-        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], linksOf(plan.grants));
+        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
         return { cmd, args };
       };
       return { ...(scoped ?? { argv: [] }), wrap };

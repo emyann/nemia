@@ -55,6 +55,7 @@ import { SkillDoor } from '../skills/skill-door.store.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAgain } from '../agents/agents.ts';
 import { FOLDER_CONTRACT } from '../record/places.store.ts';
+import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
@@ -330,6 +331,7 @@ const handedRunsAt = (home: string, ids: readonly string[], through: readonly { 
  * @param home The store's root folder.
  * @param workspace The step's workspace, absolute.
  * @param servers The MCP servers the step is told (`StepTold.servers`).
+ * @param beside What the run's place says the step's workspace needs besides itself (`besideOf`).
  *
  * The filing's `harnessFolderFor` is the harness folder of the run's named factory for a harness (`harnessFolderFor`), none for the
  * default factory.
@@ -353,10 +355,12 @@ export const filedAt = (
   home: string,
   workspace: string,
   servers: StepTold['servers'],
+  beside: readonly Beside[],
 ) => ({
   ...filedFoldersAt(home, run),
   servers,
   workspace,
+  beside,
   harnessFolderFor: (harness: string) => harnessFolderFor(home, run.factory, harness),
   ...startFoundAt(home, run, workspace),
 });

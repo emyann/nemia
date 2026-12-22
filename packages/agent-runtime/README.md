@@ -66,8 +66,8 @@ from an old journal.
 A task reaches folders beyond its `cwd` through `config.mounts`, as a Pod's container is given its `volumeMounts`: each an absolute
 path and whether the session may only read it — `[{ "path": "/srv/notes", "readOnly": true }]` (`Mount`, `src/harness/mounts.ts`).
 A local process sees the disk as it is, so a mount's source and its place are one path. `readOnly` is required: a mount left
-unmarked is refused, never silently writable. `file()` refuses a value that is not a list, an entry that is not
-`path` and `readOnly` alone, a path that is not absolute and resolved or holds a NUL, and a path given twice (`mountsRefusalOf`).
+unmarked is refused, never silently writable. `file()` refuses a value that is not a list, an entry with a key a mount
+has not, a path that is not absolute and resolved or holds a NUL, and a path given twice (`mountsRefusalOf`).
 
 Each harness renders them its own way, and one that cannot hold a mount's mode refuses the task before it is journalled, naming
 the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/harness-refusal.ts`):
@@ -86,6 +86,11 @@ the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/h
   one, which only `--add-dir` would give and `exec resume` rejects.
 - **The command harness and a remote agent** hold none: a command reads the disk it runs on as it is, and a remote agent has none
   of this machine's disk. A `RunnerOps` brought as its own is handed them.
+
+A mount marked `backendOnly: true` is given to the backend that runs the session (`docs/backends.md`) and the harness is told nothing
+of it (`harnessMounts`): Claude Code gets no added directory and no rule, and neither Codex nor the command harness refuses it, in either
+mode and whatever its path. It is for what the programs a session starts need and its own tools do not. On a backend that walls nothing
+it changes nothing. Refused beside `ruled`, with a value other than true, and on a remote agent, which no backend of ours runs.
 
 ### Admission
 

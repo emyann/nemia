@@ -45,6 +45,11 @@ const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels'])
     },
   );
 
+/** The step `name`'s own files directory, as only the system that runs its session is given it. */
+const walledOwn = (name: string, artifacts = '/runs/r/artifacts') => ({ path: `${artifacts}/${name}`, readOnly: false, backendOnly: true });
+/** The step `name`'s own files directory, as a mode that writes outside its directory only by rule is filed it. */
+const ruledOwn = (name: string) => ({ path: `/runs/r/artifacts/${name}`, readOnly: false, ruled: true });
+
 /** An agent on the step, with the `mcp:` names it was frozen with. */
 const withAgent = (mcp: string | undefined) =>
   ({
@@ -90,7 +95,7 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     assert.equal(filed(stepOf(), undefined, { work: 'fix' }).env.WF_LABELS, '{"work":"fix"}');
     assert.equal(filed(stepOf()).env.WF_LABELS, '{}', 'an unlabelled run');
   });
-  test('a step whose mode writes outside its directory only by rule is filed its own files directory read-only, and no other', () => {
+  test('a step whose mode writes outside its directory only by rule is filed its own files directory by its rules, and no other', () => {
     const review = parseWorkflow('review', '---\nkind: step\nplace: git\nafter: look\npermissionMode: dontAsk\n---\nReview.\n');
     const steps = [stepOf('permissionMode: auto\n'), review];
     const config = filedConfig(
@@ -101,19 +106,12 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     );
     assert.deepEqual(
       config.mounts,
-      [
-        { path: '/runs/r/artifacts/review', readOnly: true },
-        { path: '/runs/r/artifacts/look', readOnly: true },
-      ],
+      [ruledOwn('review'), { path: '/runs/r/artifacts/look', readOnly: true }],
       "its own folder, as WF_STEP_FILES names it, then the one it comes after; no other step's, no other run's",
     );
     assert.equal(config.env.WF_STEP_FILES, '/runs/r/artifacts/review');
-    assert.deepEqual(
-      filed(stepOf('permissionMode: dontAsk\n')).mounts,
-      [{ path: '/runs/r/artifacts/look', readOnly: true }],
-      'a step alone: its own folder alone',
-    );
-    assert.deepEqual(filed(stepOf('permissionMode: plan\n')).mounts, [{ path: '/runs/r/artifacts/look', readOnly: true }]);
+    assert.deepEqual(filed(stepOf('permissionMode: dontAsk\n')).mounts, [ruledOwn('look')], 'a step alone: its own folder alone');
+    assert.deepEqual(filed(stepOf('permissionMode: plan\n')).mounts, [ruledOwn('look')]);
     const unruled = filedConfig(
       stepOf('permissionMode: dontAsk\n'),
       [],
@@ -126,17 +124,17 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
         own: {},
       },
     );
-    assert.equal(Object.hasOwn(unruled, 'mounts'), false, 'a path no permission rule carries is not mounted: the step runs as it did');
-    assert.equal(
-      Object.hasOwn(filed(stepOf('permissionMode: yolo\n')), 'mounts'),
-      false,
+    assert.deepEqual(unruled.mounts, [walledOwn('look', '/runs (old)/r/artifacts')], 'a path no permission rule carries is not told to it');
+    assert.deepEqual(
+      filed(stepOf('permissionMode: yolo\n')).mounts,
+      [walledOwn('look')],
       'a word the harness does not take, the runtime refuses',
     );
   });
-  test('a writer, whose mode writes outside its directory unasked, is filed no mount of its own folder: its reach is as it was', () => {
-    assert.equal(Object.hasOwn(filed(stepOf('permissionMode: auto\n')), 'mounts'), false);
-    assert.equal(Object.hasOwn(filed(stepOf('permissionMode: bypassPermissions\n')), 'mounts'), false);
-    assert.equal(Object.hasOwn(filed(stepOf()), 'mounts'), false, "a step naming no mode runs in the runtime's default, auto");
+  test('a writer, whose mode writes outside its directory unasked, is filed its own folder for the system that runs it alone: its harness is told nothing', () => {
+    assert.deepEqual(filed(stepOf('permissionMode: auto\n')).mounts, [walledOwn('look')]);
+    assert.deepEqual(filed(stepOf('permissionMode: bypassPermissions\n')).mounts, [walledOwn('look')]);
+    assert.deepEqual(filed(stepOf()).mounts, [walledOwn('look')], "a step naming no mode runs in the runtime's default, auto");
   });
   test("a local step is filed the run's copy of its workflow folder as WF_WORKFLOW_FILES, mounted read-only; given none, nothing changes", () => {
     const frozen = '/runs/r/workflow/ab12';
@@ -157,21 +155,22 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     assert.equal(WORKFLOW_FILES, 'WF_WORKFLOW_FILES');
     const writer = withCopy(stepOf());
     assert.deepEqual(writer.env, { WF_STEP_FILES: '/runs/r/artifacts/look', WF_WORKFLOW_FILES: frozen, WF_LABELS: '{}' });
-    assert.deepEqual(writer.mounts, [{ path: frozen, readOnly: true }], "a writer's session reads it, and writes none of it");
+    assert.deepEqual(
+      writer.mounts,
+      [{ path: frozen, readOnly: true }, walledOwn('look')],
+      "a writer's session reads it, and writes none of it",
+    );
     const folderStep = parseWorkflow('draft', '---\nkind: step\nplace: folder\npermissionMode: dontAsk\n---\nDraft.\n');
     assert.deepEqual(
       withCopy(folderStep).mounts,
-      [
-        { path: '/runs/r/artifacts/draft', readOnly: true },
-        { path: frozen, readOnly: true },
-      ],
+      [ruledOwn('draft'), { path: frozen, readOnly: true }],
       "a folder team's dontAsk step, fenced to its own folder, reads the copy through the mount",
     );
     assert.deepEqual(workflowMounts({ harness: 'a2a:far' }, frozen), [], 'a remote agent is filed no local field');
     assert.deepEqual(workflowMounts({ harness: 'codex' }, frozen), [], 'a sandbox reads the disk already');
     assert.deepEqual(workflowMounts({ harness: 'claude' }, '/runs (old)/r/workflow/ab12'), [], 'a path no rule carries is not mounted');
     assert.deepEqual(filed(stepOf()).env, { WF_STEP_FILES: '/runs/r/artifacts/look', WF_LABELS: '{}' }, 'no copy: the key is absent');
-    assert.equal(Object.hasOwn(filed(stepOf()), 'mounts'), false, 'and no mount');
+    assert.deepEqual(filed(stepOf()).mounts, [walledOwn('look')], 'and no mount of it');
   });
   test("a local step is filed the run's copy of its carried files as WF_CARRIED_FILES, mounted read-only; a run that froze none, nothing", () => {
     const [workflow, carried] = ['/runs/r/workflow/ab12', '/runs/r/carried/cd34'];
@@ -193,13 +192,46 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     assert.equal(CARRIED_FILES, 'WF_CARRIED_FILES');
     const given = config(carried);
     assert.equal(given.env.WF_CARRIED_FILES, carried);
-    assert.deepEqual(given.mounts, [
-      { path: workflow, readOnly: true },
-      { path: carried, readOnly: true },
-    ]);
+    assert.deepEqual(given.mounts, [{ path: workflow, readOnly: true }, { path: carried, readOnly: true }, walledOwn('look')]);
     const none = config(undefined);
     assert.equal('WF_CARRIED_FILES' in none.env, false, 'no copy: the key is absent');
-    assert.deepEqual(none.mounts, [{ path: workflow, readOnly: true }], 'and no mount of it');
+    assert.deepEqual(none.mounts, [{ path: workflow, readOnly: true }, walledOwn('look')], 'and no mount of it');
+  });
+  test('what its workspace needs besides itself is filed for the system that runs it alone, and read-only for a step that writes nothing', () => {
+    const beside = [
+      { path: '/srv/repo/common', access: 'write' as const },
+      { path: '/srv/person/names', access: 'read' as const },
+    ];
+    const withBeside = (step: StepSpec, given: readonly (typeof beside)[number][]) =>
+      filedConfig(
+        step,
+        [step],
+        { gates: [] },
+        {
+          model: undefined,
+          budgetUsd: undefined,
+          runArtifacts: '/runs/r/artifacts',
+          inbox: '/inbox',
+          workspace: '/runs/r/tree',
+          beside: given,
+          own: {},
+        },
+      );
+    const writer = withBeside(stepOf(), beside);
+    assert.deepEqual(writer.mounts, [
+      walledOwn('look'),
+      { path: '/srv/repo/common', readOnly: false, backendOnly: true },
+      { path: '/srv/person/names', readOnly: true, backendOnly: true },
+    ]);
+    const { mounts: _, ...told } = writer;
+    const { mounts: __, ...untold } = withBeside(stepOf(), []);
+    assert.deepEqual(told, untold, 'nothing else of the filing names them: no rule, no memory exclude, no variable');
+    const reader = withBeside(stepOf('permissionMode: plan\n'), beside);
+    assert.deepEqual(
+      reader.mounts?.filter((m) => 'backendOnly' in m).map((m) => m.readOnly),
+      [true, true],
+    );
+    assert.equal(Object.hasOwn(withBeside(stepOf('harness: a2a:far\n'), beside), 'mounts'), false, 'a remote agent is given neither');
   });
   test("a name the factory records is filed as the server, and left off projectMcp; the rest stay the checkout's", () => {
     const config = filed(withAgent('github, repo'), { github: GITHUB });

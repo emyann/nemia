@@ -222,6 +222,21 @@ const ROWS: { name: string; check: () => void }[] = [
     },
   },
   {
+    name: 'a mount that is the backend’s alone adds no folder, no allow and no deny',
+    check: () => {
+      const mounts = [
+        { path: '/srv/a', readOnly: false, backendOnly: true as const },
+        { path: '/srv/b', readOnly: true, backendOnly: true as const },
+      ];
+      assert.deepEqual(
+        attachedOptions({ ...RICH, config: { ...RICH.config, mounts: [...(RICH.config?.mounts ?? []), ...mounts] } }),
+        attachedOptions(RICH),
+      );
+      const alone = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: CWD, config: { mounts } });
+      assert.equal(Object.hasOwn(alone, 'additionalDirectories'), false);
+    },
+  },
+  {
     name: 'a task that names `projectMcpFrom` reads that folder’s `.mcp.json`, whole or by the names `projectMcp` picks, and not its cwd’s',
     check: () => {
       const from = scratch('ae-session-options-mcp-from-');

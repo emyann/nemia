@@ -28,7 +28,7 @@ const writes = [
   http.put('/api/wall/bare', async ({ request }) => {
     const body = (await request.json()) as BareWrite;
     sent.push({ method: 'PUT', body });
-    return HttpResponse.json({ ...MISSING, bare: { at: '2025-11-16T14:05:00.000Z', by: 'ada', ...body } } satisfies Wall);
+    return HttpResponse.json({ ...MISSING, bare: { at: '2025-11-16T14:05:00.000Z', by: 'lee', ...body } } satisfies Wall);
   }),
   http.delete('/api/wall/bare', () => {
     sent.push({ method: 'DELETE' });
@@ -116,7 +116,7 @@ export const Bare: Story = {
   args: { wall: BARE },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Bare');
-    await expect(canvasElement.querySelector('[data-wall-allowed]')).toHaveTextContent(/^Allowed by ada .+: no root on this machine$/);
+    await expect(canvasElement.querySelector('[data-wall-allowed]')).toHaveTextContent(/^Allowed by lee .+: no root on this machine$/);
     await expect(commandsOf(canvasElement)).toEqual(BARE.fixes.map((fix) => fix.command));
     await expect(switchOf(canvasElement)).toBeChecked();
   },
@@ -196,7 +196,7 @@ export const Refused: Story = {
   parameters: {
     msw: [
       http.put('/api/wall/bare', () =>
-        HttpResponse.json(refusal(403, 'only a person allows bare: ask yours to type nemia bare allow', 'PersonOnly'), { status: 403 }),
+        HttpResponse.json(refusal(403, 'only a person allows bare, never an agent', 'PersonOnly'), { status: 403 }),
       ),
     ],
   },

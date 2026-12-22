@@ -3,7 +3,7 @@ import { ShieldOff } from 'lucide-react';
 import { WALL_NEED } from 'objects';
 import { TextLink } from '@/components/look';
 import { wallQuery } from '@/lib/api/wall';
-import { shownOf, WALL_WORDS } from '@/lib/wall';
+import { WALL_WORDS, wallShown } from '@/lib/wall';
 
 /** The mark's name and its hover: its word, then what it means. */
 const SAID = 'Bare: sessions run with no wall';
@@ -14,7 +14,7 @@ const SAID = 'Bare: sessions run with no wall';
  */
 export function WallMark() {
   const wall = useQuery(wallQuery).data;
-  if (wall === undefined || shownOf(wall).word !== 'bare') return null;
+  if (wall === undefined || wallShown(wall.state, wall.bare !== null).word !== 'bare') return null;
   return (
     <span data-wall-mark className="flex shrink-0 items-center gap-1">
       <ShieldOff aria-hidden className="size-3.5 text-yours" />

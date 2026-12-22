@@ -5,7 +5,7 @@
 import type { BareAllowed, Wall } from 'objects';
 
 /** A person's word that sessions may run bare, given in a year a story is never drawn in, so its instant reads the same any day. */
-const WORD: BareAllowed = { at: '2025-11-16T14:05:00.000Z', by: 'ada', why: 'no root on this machine' };
+const WORD: BareAllowed = { at: '2025-11-16T14:05:00.000Z', by: 'lee', why: 'no root on this machine' };
 
 /** A machine that walls its sessions. */
 export const WALLED: Wall = { state: 'walls', message: 'every session runs inside the wall', fixes: [], bare: null };

@@ -10,7 +10,7 @@ import { openRunsQuery } from '@/lib/api/runs';
 import { quotaQuery } from '@/lib/api/quota';
 import { versionQuery } from '@/lib/api/version';
 import { wallQuery } from '@/lib/api/wall';
-import { shownOf, WALL_WORDS } from '@/lib/wall';
+import { WALL_WORDS, wallShown } from '@/lib/wall';
 import { WALL_NEED } from 'objects';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, FEED_WORDS, versionWords } from '@/lib/footer';
@@ -41,7 +41,7 @@ export function GaugesBar({ feed }: { feed: FeedStatus }) {
   const runs = useQuery(openRunsQuery());
   const version = useQuery(versionQuery);
   const wall = useQuery(wallQuery);
-  const walled = wall.data && WALL_WORDS[shownOf(wall.data).word];
+  const walled = wall.data && WALL_WORDS[wallShown(wall.data.state, wall.data.bare !== null).word];
   const ticks = daemon.data?.ticking === true;
 
   return (

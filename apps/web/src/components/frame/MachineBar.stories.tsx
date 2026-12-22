@@ -107,14 +107,14 @@ export const Bare: Story = {
 };
 
 /**
- * The tightest bar: a phone's window, every factory paused and sessions running with no wall. The quota gives its place to the mark and
+ * The tightest bar: 360 wide, in a narrow window that leaves room for the story's margins, every factory paused and sessions running with no wall. The quota gives its place to the mark and
  * stays in the line's name; the line's words, the mark and the pause each keep room to be read, inside the bar.
  */
 export const BareNarrow: Story = {
   args: { read: PAUSED, wall: BARE, width: 360 },
   beforeEach: async () => {
     const { innerWidth, innerHeight } = window;
-    await page.viewport(360, 800);
+    await page.viewport(408, 800);
     return async () => {
       await page.viewport(innerWidth, innerHeight);
     };

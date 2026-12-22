@@ -3,7 +3,6 @@
  * `contracts/wall-shown.contract.ts`), and how each word is drawn (`WALL_WORDS`), the one table Setup's row, the gauges and the
  * machine bar's mark read. Pure.
  */
-import type { Wall } from 'objects';
 import type { WallShownOf, WallWord } from '../../contracts/wall-shown.contract.ts';
 import type { Hue } from './meaning.ts';
 
@@ -16,12 +15,6 @@ export const wallShown: WallShownOf = (state, allowed) => ({
   word: state === 'walls' ? 'walled' : allowed ? 'bare' : 'missing',
   press: allowed ? 'takeBack' : state === 'missing' ? 'allow' : 'none',
 });
-
-/**
- * `wallShown` of the api's whole answer.
- * @param wall The machine's wall and the person's word, as the api answers them.
- */
-export const shownOf = (wall: Wall) => wallShown(wall.state, wall.bare !== null);
 
 /** How a word is drawn: its text, its meaning's hue, its glyph by name, and the sentence its hover says. */
 type WallDrawn = { readonly text: string; readonly hue: Hue; readonly glyph: 'shield' | 'alert' | 'shieldOff'; readonly hover: string };

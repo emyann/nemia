@@ -13,7 +13,7 @@ import type { Presence } from '@/lib/presence';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
-import { shownOf } from '@/lib/wall';
+import { wallShown } from '@/lib/wall';
 import { useNemiaPresence } from '../nemia/useNemiaPresence';
 import { PauseButton } from './PauseButton';
 import { WallMark } from './WallMark';
@@ -59,7 +59,7 @@ export function MachineBar({ path, feed }: { path: string; feed: FeedStatus }) {
   const version = useQuery(versionQuery);
   const pause = useQuery(pauseQuery);
   const wall = useQuery(wallQuery).data;
-  const yields = wall !== undefined && shownOf(wall).word === 'bare' ? 'max-sm:hidden' : undefined;
+  const yields = wall !== undefined && wallShown(wall.state, wall.bare !== null).word === 'bare' ? 'max-sm:hidden' : undefined;
   const presence = useNemiaPresence(path);
   const { open, toggle } = useBar();
   const dot = daemonDot(daemon.data, daemon.error, now);

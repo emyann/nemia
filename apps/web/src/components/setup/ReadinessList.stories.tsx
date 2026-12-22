@@ -177,6 +177,7 @@ export const Reading: StoryObj = {
 
 /** A list whose machine cannot wall: the wall's own row stands in the place of its piece, and the count above still counts it. */
 export const WithTheWall: StoryObj = {
+  args: {},
   render: () => (
     <QueryClientProvider client={seeded([])}>
       <div style={WIDE}>

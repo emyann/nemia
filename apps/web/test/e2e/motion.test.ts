@@ -109,7 +109,7 @@ test("a trace's running title shimmers, and holds still where the person asked f
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
 /**
- * Presses the button called `press` in the story, or what `press` selects where it is an attribute (`[…]`), and reads `count` frames,
+ * Presses the button called `press` in the story, or what `press` selects where it opens with an attribute (`[…]`), and reads `count` frames,
  * the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
  */
 const pressed = (page: Page, press: string, watch: string, box: string, count: number) =>
@@ -221,7 +221,7 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
 });
 
 test("what is asked before bare folds open under the wall's switch; under reduced motion it is open at once", WAITED, async () => {
-  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch]', '[data-wall-ask]', '[data-wall]', count);
+  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-ask]', '[data-wall]', count);
   await opened('store-wallrow--missing', false, async (page) => {
     const frames = await asked(page, 40);
     const heights = frames.flatMap((frame) => frame.height);

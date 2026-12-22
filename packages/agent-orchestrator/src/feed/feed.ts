@@ -1351,8 +1351,11 @@ const FEED_WORD: Record<EnginePhase | 'unknown', ListedPhase> = {
  */
 export const feedPhase = (word: EnginePhase | 'unknown') => FEED_WORD[word];
 
-/** The runs a person's hold on `run` waits for, none for a hold that names no run; null where nobody holds it, or it was called off. */
-const holdingOn = (run: Waited, status: Assessment['status']) => (status !== 'cancelled' ? (holdOf(run)?.until ?? null) : null);
+/** The runs and cards a hold on `run` waits for, none for a hold that names none; null where nobody holds it, or it was called off. */
+const holdingOn = (run: Waited, status: Assessment['status']) => {
+  const held = status === 'cancelled' ? undefined : holdOf(run);
+  return held ? [...held.until, ...(held.cards ?? [])] : null;
+};
 
 /**
  * What the feed says of a run as a pass judged it: the listing `nemia get runs` prints (`listing`, handed the engine's words through

@@ -33,7 +33,7 @@ export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(catalogGet(name))))
     .handle('add', ({ payload }) => answeredWrite((s) => s.inRequest(CATALOGS_ADD.handler(payload))))
-    .handle('put', ({ params: { name }, payload: { metadata, spec } }) =>
+    .handle('put', ({ params: { name }, query, payload: { metadata, spec } }) =>
       answeredWrite((s) =>
         s.inRequest(
           CATALOGS_TRUST.handler({
@@ -42,6 +42,7 @@ export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
             source: spec.source,
             ...(spec.ref === undefined ? {} : { ref: spec.ref }),
             ...(metadata.resourceVersion === undefined ? {} : { resourceVersion: metadata.resourceVersion }),
+            ...query,
           }),
         ),
       ),

@@ -2376,6 +2376,20 @@ node's `sent` is `{ cards: [{ card, act }], at }`, written once every card is do
 refuses (a label value its factory does not take) writes `refused` and is tried again on each pass. A delete does not compare the revision at the
 door, so a write landing between the read and the removal within one pass is lost.
 
+**A step says what it asks around its gate** as a field declared `"x-shape": "asks"` (`ASKS_SCHEMA`, `src/step-asks/step-asks.ts`), a list of
+`{ kind: "wait", name, on: { kind: "Run" | "Card", name }, why }`, met when the run, or the card's work, succeeds or is released, and
+`{ kind: "do", name, what, why }`, a thing only a person can do outside Nemia. Sign-off refuses a list that cannot hold, back in the step's own
+session: a name or an awaited thing given twice, a name a check of the step waits on, a run or a card that is not there, the run itself or its
+own card, a cancelled run, and one that already waits on this run (`contracts/step-asks.contract.ts`). An ask never blocks the approval.
+Approving puts the run's one hold on every open wait, in the transaction that writes the approval, so no pass falls between the two; the hold
+names its gate and its cards, and while it stands the card nodes behind that gate still carry out the changes the approval accepted, and
+nothing else is filed. It is lifted as any hold is: by the pass once every wait is met, by `nemia release` of an awaited run, by
+`nemia hold --off`, and by taking the approval back. A wait that can never be met keeps the hold and waits on a person. A person says that a
+thing to do is done with `nemia condition <run> <step> <ask> --status True` (`Unknown` opens it again), at the gate or after, for that try;
+Nemia never says it, and an agent is refused. Each ask is served on its step (`stepAsks`) and by `nemia decide`, with its state and the command
+that meets it, and the runs list and the feed count the open ones on the gate's line. A step with no gate may declare asks: they are served, and
+hold nothing.
+
 **A gate lists the changes behind it.** The gate of a step whose list is signed off lists the items of every card node behind it
 (`gateChanges`, `src/gate-changes/gate-changes.ts`, found as the budgets are, by what is downstream of the gate), each starting as a yes. The person's
 choices travel in the approval, beside its budgets: `declined: [{ node, name }]` (`nemia approve --decline <node>/<name>`, the board's unchecked

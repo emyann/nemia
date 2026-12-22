@@ -8,7 +8,7 @@ import { Context, Effect } from 'effect';
 import type { Actor } from 'objects';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
 import { RunId } from '../record/record.model.ts';
-import type { TakenBack } from '../record/record.ts';
+import type { ApprovalHoldPut, TakenBack } from '../record/record.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
 /** What completes a gate: when a person approved, the words they gave, the caps they set, and who they are, as the approval's file says. */
@@ -37,13 +37,16 @@ const onDoor = <A, E, R>(use: (door: Door) => Effect.Effect<A, E, R>) =>
 
 /** The wait point's shape: its completions, the take-back of a gate and the fresh look at a hold. */
 type WaitPointShape = {
-  /** Complete a gate with a person's approval: answers what writing it did (the ask `approve-<step>-<try>`). */
-  readonly approve: (token: GateWait, value: GateResult) => ReturnType<Door['asks']['write']>;
+  /**
+   * Complete a gate with a person's approval: answers what writing it did (the ask `approve-<step>-<try>`). `hold`, what the run then waits
+   * for, is put in the same write, or neither is.
+   */
+  readonly approve: (token: GateWait, value: GateResult, hold?: ApprovalHoldPut) => ReturnType<Door['asks']['write']>;
   /** Complete a hold: lifted only while it stands as read, answered true once. */
   readonly lift: (token: HoldWait, value: HoldResult) => ReturnType<Door['holds']['lift']>;
   /** Complete a release, once: the release written, or null where one already stands. */
   readonly release: (token: ReleaseWait, value: ReleaseResult) => ReturnType<Door['released']['put']>;
-  /** Take a gate's approval back, set aside as it is, never deleted: where it went, or null where it was spent since. */
+  /** Take a gate's approval back, set aside as it is, never deleted, and lift the hold it put: where it went, or null where spent since. */
   readonly takeBack: (token: GateWait, takenBack: TakenBack) => ReturnType<Door['asks']['takeBack']>;
   /** Whether a hold's file is still there, read as a hold or not: the fresh look a lift that lost a race makes. */
   readonly holdStands: (token: HoldWait) => ReturnType<Door['holds']['stands']>;
@@ -56,9 +59,14 @@ type WaitPointShape = {
 export const WaitPoint = Context.Reference<WaitPointShape>('agent-orchestrator/WaitPoint', {
   defaultValue: () =>
     ({
-      approve: (token, value) =>
+      approve: (token, value, hold) =>
         onDoor((door) =>
-          door.asks.write(RunId.read(token.run), { kind: 'approve', of: 'gate', ask: { step: token.step, try: token.try, ...value } }),
+          door.asks.write(RunId.read(token.run), {
+            kind: 'approve',
+            of: 'gate',
+            ask: { step: token.step, try: token.try, ...value },
+            ...(hold ? { hold } : {}),
+          }),
         ),
       lift: (token, value) => onDoor((door) => door.holds.lift(RunId.read(token.run), value.at, value.actor)),
       release: (token, value) => onDoor((door) => door.released.put(RunId.read(token.run), value.actor)),

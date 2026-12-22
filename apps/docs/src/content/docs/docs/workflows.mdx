@@ -246,6 +246,15 @@ person accepts.
 `over budget`, and the run starts nothing more for it on its own. A person raises the cap with `--budget` on `nemia retry`, adding
 `--round` for a round. The cost is the price the harness reports for each attempt, read by the runtime once the attempt ends.
 
+A gated step can also say what it needs of you besides a yes, with the asks shape (`"x-shape": "asks"`). An ask is one of two kinds:
+
+- `wait`: a run or a card that must succeed first, and why.
+- `do`: something only you can do outside Nemia, and why.
+
+An ask never stops you from approving. If a wait is still open when you approve, the cards you accepted are filed at once and the run holds
+until the wait is met. `nemia hold <run> --off` goes on without it. When you have done a thing it asks, say so with
+`nemia condition <run> <step> <ask> --status True`.
+
 A gated step can propose budgets for the steps after it, as data: an output field with the budgets shape (`"x-shape": "budgets"`),
 with one item per step, giving its name, its amount in dollars, and why. Approving the gate turns them into those steps' caps,
 including any amount the person changes while approving (`--budget` on `nemia approve`, once per step). When a step has several caps,

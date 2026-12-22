@@ -7,9 +7,9 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
 
 /**
  * A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under, and `nemia`
- * her role line, which opens her page.
+ * her role line, which opens her page, and `newFactory` the + beside the factories, which opens the form that creates one.
  */
-type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia';
+type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia' | 'newFactory';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
 export type FactoryPlace =
@@ -90,6 +90,7 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePla
   { lights: (path) => SETTINGS.tabs.some((tab) => under(tab.to)(path)), place: 'account', name: 'Settings' },
   { lights: under('/nemia'), place: 'nemia', name: 'Nemia' },
   { lights: under('/chat'), place: 'chat', name: 'Nemia' },
+  { lights: under('/new-factory'), place: 'newFactory', name: 'New factory' },
 ];
 
 /** The place each first segment under a factory's path opens. */
@@ -105,6 +106,7 @@ const PLACE_OF_SEGMENT: Readonly<Record<string, FactoryPlace>> = {
   proposals: 'proposals',
   settings: 'settings',
   volume: 'settings',
+  'first-folder': 'runs',
   roles: 'settings',
 };
 
@@ -174,7 +176,7 @@ export function workflowsListOf(path: string) {
 
 /** A line of the store's level, as the sidebar draws it: its key, its name, where it leads and its glyph. */
 type StoreLine = {
-  readonly id: Exclude<StorePlace, 'account' | 'nemia'>;
+  readonly id: Exclude<StorePlace, 'account' | 'nemia' | 'newFactory'>;
   readonly label: string;
   readonly href: string;
   readonly glyph: GlyphName;
@@ -210,7 +212,8 @@ export const FACTORY_PLACES: readonly FactoryLine[] = [
 
 /**
  * The line of the store's level the sidebar lights at `seat`: its own on a store page, the account block on a Settings tab, none on a
- * factory's page (its line is open), on her chat's page (her face says it) and for no seat; her role line on her page.
+ * factory's page (its line is open), on her chat's page (her face says it) and for no seat; her role line on her page, and the + on the
+ * New factory page.
  *
  * @param seat where the page sits
  */
@@ -236,7 +239,8 @@ export const frameRunsQuery = (path: string) => openRunsQuery(seatFactory(seatOf
 /**
  * The name a page's head gives the page at `path`: under a factory's path its place, at the store's level the page's own, the
  * sidebar's line it sits under holding several (Waiting the runs and the inbox, the Library its three pages); none for an
- * address no route has. A factory's agent's page is named by the agent, as a person's.
+ * address no route has. A factory's agent's page is named by the agent, as a person's, and a factory's first folder, the second step of
+ * making it, as the page that began it.
  *
  * @param path the address of the page
  */
@@ -244,6 +248,7 @@ export function pageNameOf(path: string) {
   const seat = seatOf(path);
   const agent = /^\/factories\/[^/]+\/agents\/([^/]+)\/?$/.exec(path);
   if (agent) return personOf(decodeURIComponent(agent[1] ?? ''));
+  if (/^\/factories\/[^/]+\/first-folder\/?$/.test(path)) return pageNameOf('/new-factory');
   if (seat?.level === 'factory')
     return seat.place === 'settings' ? 'Settings' : FACTORY_PLACES.find((place) => place.id === seat.place)?.label;
   return seat && STORE_SEATS.find((one) => one.lights(path))?.name;

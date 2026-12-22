@@ -219,6 +219,8 @@ const neverWord = (run: HeldRun) => {
 function heldWords(holding: RunView['holding']) {
   const open = holding?.runs.filter((run) => !run.released) ?? [];
   const until = open.find((run) => neverWord(run).length > 0) ?? open[0];
+  const [card] = holding?.cards ?? [];
+  if (!until && card !== undefined) return [PERSON.held.rail, NOW_WORDS.until, `card ${card}`, NOW_WORDS.succeeds];
   return until ? [PERSON.held.rail, NOW_WORDS.until, { run: until.run }, ...neverWord(until), NOW_WORDS.succeeds] : [PERSON.held.rail];
 }
 

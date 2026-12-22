@@ -148,6 +148,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `src/discovery/discovery.ts`) is read off the `Api` by `objects`' `resourcesOf`. The feed and a step's stream are `StreamSse`
   endpoints. The MCP port's general tools (`get`, `apply`, `delete`, `label`, `copy`, `propose`: `src/mcp/general.ts`) find a kind's
   route at call time (`kindRouteOf` over `kindRoutesOf(Api)`, the same reading discovery lists) and call it through the app's own fetch.
+  `apply` is `src/mcp/apply.ts`: it reads the object served, plans by the rule the CLI shares (`objects`' `applyReadOf` and `applyPlanOf`),
+  and sends the write planned as its endpoint's own tool; a kind's body is written in that rule, never here.
 - **No read answers past the app's bound** (`AnswerBound`, `ANSWER_MOST`): every group is built with `readsBounded`
   (`src/objects/answer-bound.ts`), never `HttpApiBuilder.group`, which gives each GET handler through `readHandled`: its success measured
   (`jsonLengthPast`) before HttpApi encodes it, inside the endpoint's effect where no middleware reaches, and past the bound a 422 naming

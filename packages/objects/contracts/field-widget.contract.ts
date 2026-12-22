@@ -28,6 +28,7 @@ export type FieldWidget =
   | 'budgets'
   | 'parts'
   | 'changes'
+  | 'asks'
   | 'link'
   | 'commit'
   | 'prose'
@@ -61,7 +62,7 @@ const scalar = (types: readonly JsonType[]) =>
 
 /** The widgets that stand for a shape, and are drawn for no field that names none. */
 const shaped = (w: FieldWidget) =>
-  w === 'questions' || w === 'budgets' || w === 'parts' || w === 'changes' || w === 'link' || w === 'commit';
+  w === 'questions' || w === 'budgets' || w === 'parts' || w === 'changes' || w === 'asks' || w === 'link' || w === 'commit';
 
 const widgetOfSpec = spec<(field: FieldRead) => FieldWidget>({
   ensures: {

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AtWorkSign, FactoryMark, Glyph } from '@/components/look';
 import {
@@ -259,6 +260,34 @@ function FactoryLine({
   );
 }
 
+/** Where the sidebar's + leads, and its name. */
+const NEW_FACTORY = { href: '/new-factory', name: 'New factory' } as const;
+
+/** The + at the end of the Factories caption, which opens the form that creates a factory: 32 pixels docked, 48 in the drawer. */
+function NewFactoryLink({ lit, where }: { lit: boolean; where: Where }) {
+  return (
+    <TooltipTrigger>
+      <Link
+        href={NEW_FACTORY.href}
+        aria-label={NEW_FACTORY.name}
+        aria-current={lit ? 'page' : undefined}
+        color="inherit"
+        underline="hover"
+        data-sidebar-new-factory
+        onClickCapture={where.onGo}
+        className={cn(
+          'grid shrink-0 place-items-center text-on-surface-variant data-focus-visible:no-underline data-hovered:no-underline',
+          where.inDrawer ? 'size-12' : 'size-8',
+          lit ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
+        )}
+      >
+        <PlusIcon aria-hidden="true" className="size-4.5" />
+      </Link>
+      <Tooltip placement="right">{NEW_FACTORY.name}</Tooltip>
+    </TooltipTrigger>
+  );
+}
+
 /** The account block's menu: Settings, Setup, Tokens, Roles and Audit log, each a link with its glyph, under Account. */
 function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
   return (
@@ -326,9 +355,9 @@ function HerRoleLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: (
 /**
  * The sidebar's body, top to bottom: Nemia's face with her name and her role line (a link to her page; her face opens her chat),
  * and the fold button; Home and Waiting; the caption
- * Factories over the list of every factory, which scrolls, the open one showing its places on a hairline and its Settings at the end of
- * its line; Library and Stats at the foot, over the account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line
- * calls `onGo`, which closes the drawer.
+ * Factories, the + that creates one at its end, over the list of every factory, which scrolls, the open one showing its places on a
+ * hairline and its Settings at the end of its line; Library and Stats at the foot, over the account block. `inDrawer` draws the lines 48
+ * tall for a finger, and a press of a line calls `onGo`, which closes the drawer.
  */
 function SidebarBody({
   path,
@@ -364,9 +393,12 @@ function SidebarBody({
       {STORE_LINES.top.map((line) => (
         <StoreLine key={line.id} line={line} lit={lit === line.id} count={line.id === 'waiting' ? waiting : undefined} where={where} />
       ))}
-      <Label component="span" size="large" colorRole="on-surface-variant" className="mt-3 flex h-8 items-center px-2.5 uppercase">
-        Factories
-      </Label>
+      <div className="mt-3 flex items-center justify-between">
+        <Label component="span" size="large" colorRole="on-surface-variant" className="px-2.5 uppercase">
+          Factories
+        </Label>
+        <NewFactoryLink lit={lit === 'newFactory'} where={where} />
+      </div>
       <div data-sidebar-factories className="flex min-h-[72px] flex-1 flex-col gap-0.5 overflow-y-auto">
         {lines.map((line) => {
           const isOpen = line.factory.name === open;
@@ -405,6 +437,7 @@ function RailMark({
   line,
   count,
   children,
+  ...rest
 }: {
   href: string;
   name: string;
@@ -413,10 +446,12 @@ function RailMark({
   line?: string;
   count?: number;
   children: ReactNode;
+  [data: `data-${string}`]: boolean | undefined;
 }) {
   return (
     <TooltipTrigger>
       <Link
+        {...rest}
         href={href}
         aria-label={name}
         aria-current={lit ? 'page' : undefined}
@@ -442,9 +477,9 @@ function RailMark({
 }
 
 /**
- * The folded sidebar: a narrow rail of marks, 64 wide — her face and the fold button; Home and Waiting; each factory's mark, the open
- * one turned over, the at-work sign on its corner and the count of what waits on you at its foot, said in its name too; Library and
- * Stats; the account. The open factory's places are not drawn there.
+ * The folded sidebar: a narrow rail of marks, 64 wide — her face and the fold button; Home and Waiting; the + that creates a factory, over
+ * each factory's mark, the open one turned over, the at-work sign on its corner and the count of what waits on you at its foot, said in
+ * its name too; Library and Stats; the account. The open factory's places are not drawn there.
  */
 function FoldedBody({ path }: { path: string }) {
   const seat = seatOf(path);
@@ -471,7 +506,12 @@ function FoldedBody({ path }: { path: string }) {
           <Glyph name={line.glyph} size={20} />
         </RailMark>
       ))}
-      <div data-sidebar-factories className="mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <div className="mt-2">
+        <RailMark href={NEW_FACTORY.href} name={NEW_FACTORY.name} lit={lit === 'newFactory'} data-sidebar-new-factory>
+          <PlusIcon aria-hidden="true" className="size-4.5" />
+        </RailMark>
+      </div>
+      <div data-sidebar-factories className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {lines.map(({ factory, signs, names }) => (
           <RailMark
             key={factory.name}

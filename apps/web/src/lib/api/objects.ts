@@ -1080,7 +1080,8 @@ export const catalogs = {
   /** A catalog added from `payload`'s source: answers it as read. */
   add: (payload: CatalogAdd) => call((c) => c.catalogs.add({ payload }), write(Catalog, CATALOG_WRITTEN)),
   /** The Catalog `name` written whole as `payload`, at the resourceVersion it carries: answers it as it then reads. */
-  put: (name: string, payload: CatalogWrite) => call((c) => c.catalogs.put({ params: { name }, payload }), write(Catalog, CATALOG_WRITTEN)),
+  put: (name: string, payload: CatalogWrite) =>
+    call((c) => c.catalogs.put({ params: { name }, query: {}, payload }), write(Catalog, CATALOG_WRITTEN)),
 };
 
 /** A factory's RoleBindings, each written whole by a caller that holds every rule of the role it binds. */

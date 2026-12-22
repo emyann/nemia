@@ -5,12 +5,11 @@ import { FACTORY_WAYS, type FactoryWay } from '@/lib/factoryStep';
 /** Each way's title, as its tile says it. */
 const WAY_TITLES: Readonly<Record<FactoryWay, string>> = {
   nemia: 'Talk to Nemia',
-  template: 'From a template',
-  scratch: 'From scratch',
+  form: 'Use a form',
 };
 
 /**
- * The three ways to make a first factory, one tile each in the order the step offers them (`FACTORY_WAYS`), Talk to Nemia marked
+ * The two ways to make a first factory, one tile each in the order the step offers them (`FACTORY_WAYS`), Talk to Nemia marked
  * Recommended. Choosing a tile shows its panel and does nothing else, since the arrow keys move a radio's choice: `value` the way chosen,
  * none before a press, and `onChange` told the way the person chose.
  */

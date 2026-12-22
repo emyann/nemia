@@ -123,7 +123,8 @@ function bodyOf(chosen: Chosen, set: Setters, { add, init, made, trust }: Return
 }
 
 /**
- * The step's state for the factory `given` (none at the welcome), opened again from Settings where `again`.
+ * The step's state for the factory `given` (none at the welcome), opened again from Settings where `again`; a factory just made is
+ * given, and not opened again.
  * @param given The factory the path names; none at the welcome.
  * @param again Whether the step was opened again from the factory's Settings.
  */

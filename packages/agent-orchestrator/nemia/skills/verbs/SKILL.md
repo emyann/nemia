@@ -28,6 +28,7 @@ Start with:
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
 - `nemia inbox add` to file a card, `nemia start <card>` to start a run from one.
+- `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
 
@@ -405,6 +406,9 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
                                message) or person (the step waits on you at once, no retry spent). Left out, the check is
                                judged as a command's refusal is.
+                               <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
+                               says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
+                               writes it, at the gate or once the step is approved; a wait is met by the work it names.
                                each tool's words: tools.md#condition
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--off]]
@@ -579,7 +583,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                copy a builtin item into the person's library, by its name (nemia copy --help)
                                each tool's words: tools.md#copy
                                on the port: copy
-  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--dry-run] [--undo <name>]
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
                                each tool's words: tools.md#propose, tools.md#propose_undo
                                on the port: propose, propose_undo
@@ -782,7 +786,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                each tool's words: tools.md#apply
                                on the port: apply
   nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
-                               remove one object of a resource the api serves, by its name (nemia delete --help)
+                               remove one object of a resource the api serves, by its name; a run is
+                               forgotten whole, with every step's tries (nemia delete --help)
                                each tool's words: tools.md#delete
                                on the port: delete
   nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
@@ -877,9 +882,14 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                decide lists them), by the node that applies it and its name; once for
                                each. Every change not declined stands as a yes; declining all of them
                                still approves the step.
+                               A step may ask you to wait on other work: approving it while a wait is
+                               open holds the run until that work succeeds, as nemia hold --until
+                               does; the changes you accepted are filed at once. nemia hold <runId>
+                               --off lets it go on now.
                                --off: take back the approval of a step that stands approved while
                                nothing it approved has been filed — an ending waiting on the base
-                               branch, held, or not yet ticked. The step waits at its gate again.
+                               branch, held, or not yet ticked. The step waits at its gate again, and
+                               the hold that approval put is lifted with it.
                                Of a loop ended as it stands, while nothing waiting on its step is
                                filed: that acceptance taken back, and the loop waits on you again
                                each tool's words: tools.md#approve

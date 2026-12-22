@@ -7,7 +7,6 @@
 export const RETIRED_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   landed: {
     'packages/agent-orchestrator/src/record/record.ts': 1,
-    'packages/agent-orchestrator/src/tick/advance.verb.ts': 3,
   },
   selector: {
     'packages/objects/src/api-errors.ts': 2,

@@ -46,12 +46,9 @@ const holding = (flags: Spec['flags']) => ({ ...HOLD_WORDS, spec: { ...HOLD_WORD
 /** `GET_WORDS` with `flags` in place of its own. */
 const getting = (flags: Spec['flags']) => ({ ...GET_WORDS, spec: { ...GET_WORDS.spec, flags } });
 
-/** What `get` alone owes in the shipped table. */
-const GET_OWES = facts([GET_WORDS]);
-
-test('two shipped verbs the plants start from stand whole, `get` but for its debt', () => {
+test('two shipped verbs the plants start from stand whole', () => {
   assert.deepEqual(facts([HOLD_WORDS]), []);
-  assert.deepEqual(lines(portBreaks([GET_WORDS], Api)), lines(PORT_DEBT.filter(({ entry }) => entry === 'get')));
+  assert.deepEqual(facts([GET_WORDS]), []);
 });
 
 describe('REFUSED: planted on the command line alone', () => {
@@ -69,10 +66,7 @@ describe('REFUSED: planted on the command line alone', () => {
   });
   test('an option of a general verb', () => {
     const planted = getting([...GET_WORDS.spec.flags, { flag: '--planted', kind: 'text', key: 'planted' }]);
-    assert.deepEqual(
-      facts([planted]).filter(([, word]) => !GET_OWES.some(([, owed]) => owed === word)),
-      [['get', '--planted', 'cli', 'unsaid']],
-    );
+    assert.deepEqual(facts([planted]), [['get', '--planted', 'cli', 'unsaid']]);
   });
   test('a verb with a tool that says no spec', () => {
     const { spec: _spec, ...bare } = HOLD_WORDS;
@@ -129,10 +123,7 @@ describe('REFUSED: planted on the port alone', () => {
   });
   test('a key of a general tool no option gives', () => {
     const planted = getting(GET_WORDS.spec.flags.filter(({ flag }) => flag !== '--limit'));
-    assert.deepEqual(
-      facts([planted]).filter(([, word]) => !GET_OWES.some(([, owed]) => owed === word)),
-      [['get', 'get.limit', 'port', 'unsaid']],
-    );
+    assert.deepEqual(facts([planted]), [['get', 'get.limit', 'port', 'unsaid']]);
   });
   test('a verb the api alone serves that says no reason', () => {
     const planted = { name: 'planted', usage: '', help: ['a planted verb'], only: { side: 'api', why: ' ' } } as const;

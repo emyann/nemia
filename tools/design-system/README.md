@@ -118,9 +118,9 @@ phone field a release draws on another country needs its flag in `FLAGS`, or its
 
 ## What it does not show
 
-A story file whose meta names MSW handlers is tagged `network` whole, and has no card: twelve cards of the 2026-11-21 build have
-none (AddressPick, ContextPicker, FolderPick, FolderTree, ForgetToken, PairBrowser, Raise, ResendCard, ScratchForm,
-StartRun, TemplateForm), nor have FinishedTable and Sidebar, added since; most of their stories name the handlers only for what a press asks. Such
+A story file whose meta names MSW handlers is tagged `network` whole, and has no card: nine cards of the 2026-11-21 build have
+none (AddressPick, ContextPicker, FolderPick, FolderTree, ForgetToken, PairBrowser, Raise, ResendCard, StartRun), nor have FinishedTable,
+Sidebar and FactoryForm, added since; most of their stories name the handlers only for what a press asks. Such
 a file gains a card when its handlers move from its meta onto the stories that read the api at rest, the rest left untagged.
 
 A story is drawn at rest: what its play function presses or opens is not shown, and the build checks the first render only, not a

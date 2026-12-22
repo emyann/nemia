@@ -65,9 +65,10 @@ const drawn = ({ path, factories, open, keptOpen }: Args) => {
 
 /**
  * The one sidebar, docked, a story a state of what it says: on a factory's Runs, on Home, with the account menu open, on a factory's
- * settings, folded to its rail, with many factories, and with the default factory holding a run. Axe's `label-content-name-mismatch` is
- * off: a factory's line is named for what a person hears (`The factory nemia, 3 waiting on you: open its runs`) beside its visible name
- * and count. Its lines are 36 and 32 pixels tall, a departure from the design system recorded in `DESIGN.md`.
+ * settings, folded to its rail, with many factories, on the New factory page, and with the default factory holding a run. Axe's
+ * `label-content-name-mismatch` is off: a factory's line is named for what a person hears (`The factory nemia, 3 waiting on you: open its
+ * runs`) beside its visible name and count. Its lines are 36 and 32 pixels tall, a departure from the design system recorded in
+ * `DESIGN.md`.
  */
 const meta: Meta<Args> = {
   tags: ['network'],
@@ -182,6 +183,7 @@ export const Folded: Story = {
     await expect(countOn('nemia')).toHaveTextContent('3');
     await expect(countOn('harbour')).toHaveTextContent('1');
     await expect(countOn('tsverify')).toBeNull();
+    await expect(within(canvasElement).getByRole('link', { name: 'New factory' })).toHaveAttribute('href', '/new-factory');
   },
 };
 
@@ -208,5 +210,18 @@ export const DefaultFactoryHolding: Story = {
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement);
     await waitFor(() => expect(bar.getByRole('link', { name: /^The factory default, 1 waiting on you/ })).toBeVisible());
+  },
+};
+
+/** On the New factory page: the + beside Factories is a link to it, named New factory and lit, and no factory's line is open. */
+export const NewFactory: Story = {
+  args: { path: '/new-factory' },
+  parameters: { at: '/new-factory' },
+  play: async ({ canvasElement }) => {
+    const plus = await within(canvasElement).findByRole('link', { name: 'New factory' });
+    await expect(plus).toHaveAttribute('href', '/new-factory');
+    await expect(plus).toHaveAttribute('aria-current', 'page');
+    await expect(canvasElement.querySelectorAll('[data-sidebar-line][aria-current]')).toHaveLength(0);
+    await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
   },
 };

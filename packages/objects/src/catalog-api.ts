@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
+import { Conflict, dryRunQuery, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { Catalog, CatalogAdd, CatalogList, CatalogWrite } from './catalog.ts';
 import { PluginInstall, PluginInstalled, PluginUpdate, PluginUpdated } from './plugin.ts';
 import { Table } from './table.ts';
@@ -41,12 +41,13 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
   ),
   HttpApiEndpoint.put('put', '/api/catalogs/:name', {
     params: catalogParams,
+    query: { dryRun: dryRunQuery },
     payload: CatalogWrite,
     success: CatalogObject,
     error: catalogErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a catalog's trust label by the person alone, at the resourceVersion it was read at; its source and ref are changed by removing the catalog and adding it again. Answers the Catalog as it is now.",
+    "Writes a catalog's trust label by the person alone, at the resourceVersion it was read at; its source and ref are changed by removing the catalog and adding it again. With ?dryRun=All every check runs and nothing is written: the answer is the Catalog as it would be. Answers the Catalog as it is now.",
   ),
   HttpApiEndpoint.post('update', '/api/catalogs/:name/update', {
     params: catalogParams,

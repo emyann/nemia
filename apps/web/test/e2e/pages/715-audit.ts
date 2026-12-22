@@ -14,20 +14,20 @@ async function writes(page: Page, tail: string, id: string, data: object, status
 }
 
 /** The row the record keeps of the endpoint `name`. */
-const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="loaded"] tr[data-audit-endpoint="${name}"]`).first();
+const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="loaded"] li[data-audit-endpoint="${name}"]`).first();
 
 export default {
   /**
    * The audit log lists what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each
-   * made by `owner`, each object a link to its run's page (the step's for the try), the try's take-back a command to copy and the
-   * label's `None`. A Who that wrote nothing reads as no writes. The try is taken back at the end, and its ask file dropped; the record
-   * itself stays, which the leftover check lets through.
+   * made by `owner`, each object a link to its run's page (the step's for the try), the try said as a verb with the words given with
+   * it and the command that undoes it, the label with nothing to undo. A Who that wrote nothing reads as no writes. The try is taken
+   * back at the end, and its ask file dropped; the record itself stays, which the leftover check lets through.
    */
   name: 'audit',
   route: '/audit',
   expect: async (page) => {
     try {
-      await writes(page, `/steps/${FAKE.blocked}/retry`, FAKE.id, {}, 202);
+      await writes(page, `/steps/${FAKE.blocked}/retry`, FAKE.id, { message: 'Try it once more' }, 202);
       await writes(page, '/labels', LANDED.id, { labels: ['audit=e2e'] }, 200);
       await page.reload({ waitUntil: 'load' });
       await idle(page);
@@ -40,13 +40,15 @@ export default {
         1,
         "the try's object links to the step's page",
       );
+      await expectTexts(retry.locator('[data-audit-what]'), ['retried'], 'the try is said as a verb');
+      await expectTexts(retry.locator('[data-audit-said]'), ['Try it once more'], 'the try quotes the words given with it');
       await expectCount(
-        retry.locator(`[data-audit-take-back] [data-copy-id="nemia retry ${FAKE.id} ${FAKE.blocked} --off"]`),
+        retry.locator(`[data-audit-undo] [data-copy-id="nemia retry ${FAKE.id} ${FAKE.blocked} --off"]`),
         1,
-        "the try's take-back is a command to copy",
+        "the try's undo is a command to copy",
       );
       await expectCount(label.locator(`[data-audit-object] a[href="/runs/${LANDED.id}"]`), 1, "the label's object links to its run");
-      await expectTexts(label.locator('[data-audit-take-back]'), ['None'], 'a label has no take-back, and the row says so');
+      await expectCount(label.locator('[data-audit-undo]'), 0, 'a label has nothing to undo, and the row offers nothing');
       await settled(page);
       await photograph(page, path.join(OUT, `audit-list-${await themeOf(page)}.png`));
       await page.getByRole('textbox', { name: 'Who' }).fill('nobody-wrote-this');

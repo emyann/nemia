@@ -1,8 +1,8 @@
 /**
  * The write record's pure core: whether an entry is in a read (`auditKept`, proved by `contracts/audit.contract.ts`), how long entries are
  * kept (`AUDIT_KEPT_DAYS`), and the entry a request makes (`auditEventOf`), in the shape of Kubernetes' audit Event: who made it as
- * `reviewOf` names them, the object it was aimed at, how it was answered and its take-back (a write that was answered is taken back; one
- * refused has nothing to take back). A request that presented no token is the
+ * `reviewOf` names them, the object it was aimed at, how it was answered, the words given with it (`saidKept`) and its take-back (a
+ * write that was answered is taken back; one refused has nothing to take back). A request that presented no token is the
  * user `system:anonymous` in the group `system:unauthenticated`, with no actor, as Kubernetes records one.
  */
 import type { AuditKeptOf } from '../../contracts/audit.contract.ts';
@@ -43,8 +43,24 @@ export type AuditInput = {
   readonly params: Readonly<Record<string, string>>;
   /** What of the body a take-back reads: `off`, `round`, `base` and the `step` of a refresh. */
   readonly body: { readonly off: boolean; readonly round: boolean; readonly base: boolean; readonly step: string | null };
+  /** The words the caller gave with the write (a pause's why, an approval's message); null or left out where none were. */
+  readonly said?: string | null;
   readonly code: number;
 };
+
+/** The most characters of a caller's words an entry keeps. */
+export const SAID_KEPT = 280;
+
+/**
+ * The words an entry keeps of what a caller said: trimmed, their line breaks made spaces, cut at `SAID_KEPT` with an ellipsis; null for
+ * none.
+ * @param said The words as the body gave them.
+ */
+export function saidKept(said: string | null | undefined) {
+  const words = (said ?? '').replace(/\s+/g, ' ').trim();
+  if (words === '') return null;
+  return words.length <= SAID_KEPT ? words : `${words.slice(0, SAID_KEPT - 1)}…`;
+}
 
 const ANONYMOUS = { username: 'system:anonymous', groups: ['system:unauthenticated'] } as const;
 
@@ -57,6 +73,7 @@ export function auditEventOf(input: AuditInput) {
   const run = input.endpoint.startsWith('runs.') ? (params.name ?? null) : null;
   const step = input.endpoint === 'runs.refresh' ? input.body.step : (params.step ?? null);
   const success = input.code >= 200 && input.code < 300;
+  const said = saidKept(input.said);
   const back = !success
     ? null
     : writeTakeBack({ endpoint: input.endpoint, run, step, off: input.body.off, round: input.body.round, base: input.body.base });
@@ -77,6 +94,7 @@ export function auditEventOf(input: AuditInput) {
       ...(step === null ? {} : { step }),
     },
     responseStatus: { code: input.code, status: success ? 'Success' : 'Failure' },
+    ...(said === null ? {} : { said }),
     ...(back === null ? {} : { takeBack: { command: takeBackCommand(back.of, back.run, back.step ?? '<step>').replace(' <step>', '') } }),
   } satisfies AuditEventRecord;
 }

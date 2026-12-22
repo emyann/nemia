@@ -79,7 +79,7 @@ const send = (method: string, url: string, bearer: string | null, body?: unknown
 
 const RUN = `/api/namespaces/default/runs/${R}`;
 const label = (bearer: string, value: string) => send('POST', `${RUN}/labels`, bearer, { labels: [`audit=${value}`], overwrite: true });
-const retry = (bearer: string) => send('POST', `${RUN}/steps/implement/retry`, bearer, {});
+const retry = (bearer: string) => send('POST', `${RUN}/steps/implement/retry`, bearer, { message: 'Once more,\nwith the base merged' });
 
 const read = async (query: string, bearer: string = PERSON_TOKEN) => {
   const res = await send('GET', `/api/auditevents?${query}`, bearer);
@@ -87,7 +87,7 @@ const read = async (query: string, bearer: string = PERSON_TOKEN) => {
   return ((await res.json()) as AuditEventList).items satisfies readonly AuditEvent[];
 };
 
-test('a read of one user’s writes since a time answers theirs alone, newest first, each with who, what and its take-back', async () => {
+test('a read of one user’s writes since a time answers theirs alone, newest first, each with who, what, the words given and its take-back', async () => {
   await label(BOB, 'before');
   const since = new Date().toISOString();
   await send('POST', `${RUN}/steps/implement/say`, STEP, { words: 'hello' });
@@ -111,6 +111,8 @@ test('a read of one user’s writes since a time answers theirs alone, newest fi
   assert.equal(newest?.responseStatus.status, 'Success');
   assert.equal(newest?.takeBack?.command, `nemia retry ${R} implement --off`);
   assert.equal(oldest?.takeBack, undefined);
+  assert.equal(newest?.said, 'Once more, with the base merged');
+  assert.equal(oldest?.said, undefined);
 
   const everyone = await read(`since=${encodeURIComponent(since)}`);
   assert.equal(everyone.filter((e) => e.user.username === 'bob').length, 1);

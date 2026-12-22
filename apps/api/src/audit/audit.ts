@@ -4,7 +4,8 @@
  * and the MCP port's writing tools too, which send their write to the `Api` through the app's own fetch. A write the guard refuses is
  * recorded as a failure; a request no token was presented for on an open route is recorded as the anonymous user, never as the owner the
  * gate takes it for. Reads are never recorded (`auditedOf`, proved by `contracts/audited.contract.ts`). Only what a take-back reads of a
- * body is kept (`off`, `round`, `base`, `step`), from a clone, never the body. A failure to record is logged and never changes the answer.
+ * body is kept (`off`, `round`, `base`, `step`), and the words a person gave with the write (`message` or `why`, of the endpoints
+ * `SAYS_WORDS` names), from a clone, never the body. A failure to record is logged and never changes the answer.
  */
 import { Cause, Effect, Exit } from 'effect';
 import type { MiddlewareHandler } from 'hono';
@@ -25,12 +26,31 @@ export const auditedOf: AuditedOf = (request) =>
 /** The endpoints whose take-back reads the body. */
 const READS_BODY: readonly ApiEndpointName[] = ['runs.retry', 'runs.refresh', 'runs.approve'];
 
-/** What a take-back reads of a body. */
-type TakeBackBody = { off: boolean; round: boolean; base: boolean; step: string | null };
+/** The endpoints whose body carries the caller's own words for the write, as `message` or `why`. */
+const SAYS_WORDS: readonly ApiEndpointName[] = [
+  'runs.retry',
+  'runs.approve',
+  'runs.hold',
+  'runs.cancel',
+  'runs.release',
+  'server.pause',
+  'server.allowBare',
+  'proposals.decline',
+];
 
-/** What of a body a take-back reads, from a clone of the request: `off`, `round`, `base` and `step`; all left out where it is no JSON. */
+/** What a take-back reads of a body, and the words given with the write. */
+type TakeBackBody = { off: boolean; round: boolean; base: boolean; step: string | null; said: string | null };
+
+/** The first of `message` and `why` that is a string, else null. */
+const wordsOf = (read: Record<string, unknown>) =>
+  typeof read.message === 'string' ? read.message : typeof read.why === 'string' ? read.why : null;
+
+/**
+ * What of a body the record reads, from a clone of the request: `off`, `round`, `base` and `step` for a take-back, and the caller's
+ * words (`message`, else `why`); all left out where it is no JSON.
+ */
 async function takeBackBody(request: Request) {
-  const none: TakeBackBody = { off: false, round: false, base: false, step: null };
+  const none: TakeBackBody = { off: false, round: false, base: false, step: null, said: null };
   try {
     const body: unknown = await request.clone().json();
     if (typeof body !== 'object' || body === null) return none;
@@ -40,6 +60,7 @@ async function takeBackBody(request: Request) {
       round: read.round === true,
       base: read.base === true,
       step: typeof read.step === 'string' ? read.step : null,
+      said: wordsOf(read),
     };
   } catch {
     return none;
@@ -64,9 +85,12 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
   )
     return next();
   const received = Date.now();
-  const body: TakeBackBody = READS_BODY.includes(endpoint.name as ApiEndpointName)
-    ? await takeBackBody(c.req.raw)
-    : { off: false, round: false, base: false, step: null };
+  const name = endpoint.name as ApiEndpointName;
+  const read: TakeBackBody =
+    READS_BODY.includes(name) || SAYS_WORDS.includes(name)
+      ? await takeBackBody(c.req.raw)
+      : { off: false, round: false, base: false, step: null, said: null };
+  const { said, ...body } = read;
   await next();
   const exit = await c.var.runtime.runPromiseExit(
     auditRecorded({
@@ -79,6 +103,7 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
       subresource: attributes.subresource,
       params: endpointParams(endpoint, path),
       body,
+      said: SAYS_WORDS.includes(name) ? said : null,
       code: c.res.status,
     }),
   );

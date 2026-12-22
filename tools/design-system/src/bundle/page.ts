@@ -94,34 +94,27 @@ export const englishStrings: Plugin = {
   },
 };
 
-/** The folder of the shared package `objects`, whose schemas describe themselves for the api's document. */
-const OBJECTS = path.join(REPO, 'packages', 'objects', 'src');
-
 /**
- * A description as the schemas and endpoints of `objects` write one: first in `annotate`, or after an `identifier`, and one literal that
- * substitutes nothing.
+ * A description as an Effect schema or endpoint writes one: first in `annotate`, or after an `identifier`, and one literal that substitutes
+ * nothing.
  */
 const DESCRIBED =
   /(\bannotate(?:Encoded)?\((?:\{\s*(?:identifier: '\w+',\s*)?description:|OpenApi\.Description,)\s*)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.|\$(?!\{))*`)(?=\s*[,})])/g;
 
 /**
- * A source of `objects` with each description its schemas and endpoints carry emptied, every other word kept.
+ * A source with each description its schemas and endpoints carry emptied, every other word kept.
  * @param text the source's text.
  */
 export const undescribed = (text: string) => text.replace(DESCRIBED, "$1''");
 
 /**
- * The shapes of `objects` without their descriptions, which only the api's OpenAPI document reads: they are a quarter of a megabyte of
- * the script that no card reads.
+ * Every schema and endpoint without its description, which only the api's OpenAPI document reads: those of `objects` are a fifth of a
+ * megabyte of the script that no card reads. A module is told by what it writes, never by where it lies.
  */
-export const plainObjects: Plugin = {
-  name: 'plain-objects',
+export const plainSchemas: Plugin = {
+  name: 'plain-schemas',
   setup(build) {
-    build.onLoad({ filter: /\.ts$/ }, (asked) =>
-      asked.path.startsWith(`${OBJECTS}${path.sep}`)
-        ? { contents: undescribed(fs.readFileSync(asked.path, 'utf8')), loader: 'ts' }
-        : undefined,
-    );
+    build.onLoad({ filter: /\.ts$/ }, (asked) => ({ contents: undescribed(fs.readFileSync(asked.path, 'utf8')), loader: 'ts' }));
   },
 };
 

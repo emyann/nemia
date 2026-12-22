@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
-import { drawnFlags, englishStrings, esbuildBase, plainObjects, undescribed } from '../src/bundle/page.ts';
+import { drawnFlags, englishStrings, esbuildBase, plainSchemas, undescribed } from '../src/bundle/page.ts';
 import { sharedNamesIn } from '../src/bundle/seams.ts';
 import { REPO, SRC } from '../src/paths.ts';
 
@@ -75,7 +75,7 @@ const heldOf = async (contents: string) => {
   const built = await esbuild.build({
     ...esbuildBase,
     stdin: { contents, resolveDir: SRC, loader: 'ts' },
-    plugins: [plainObjects, drawnFlags],
+    plugins: [plainSchemas, drawnFlags],
     metafile: true,
     format: 'esm',
     outfile: 'held.js',

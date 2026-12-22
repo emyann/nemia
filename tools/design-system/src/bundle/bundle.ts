@@ -4,14 +4,14 @@
  */
 import * as esbuild from 'esbuild';
 import { inlinable } from './guards.ts';
-import { drawnFlags, englishStrings, esbuildBase, pageGlobals, plainObjects } from './page.ts';
+import { drawnFlags, englishStrings, esbuildBase, pageGlobals, plainSchemas } from './page.ts';
 
 /**
  * The bundle's body, minified and inlinable, and the names it exports.
  * @param entry the generated entry.
  */
 export const bundleOf = async (entry: string) => {
-  const shared = { ...esbuildBase, entryPoints: [entry], plugins: [pageGlobals, englishStrings, plainObjects, drawnFlags] };
+  const shared = { ...esbuildBase, entryPoints: [entry], plugins: [pageGlobals, englishStrings, plainSchemas, drawnFlags] };
   const iife = await esbuild.build({ ...shared, format: 'iife', globalName: 'Nemia' });
   const [script] = iife.outputFiles;
   if (iife.outputFiles.length !== 1 || !script) throw new Error(`the bundle came out as ${iife.outputFiles.length} files, not one`);

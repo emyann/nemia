@@ -17,6 +17,7 @@
     "./fence": "./fence.ts",
     "./package.json": "./package.json",
     "./seat": "./seat.ts",
+    "./unwalled": "./unwalled.ts",
     "./probe": "./probe.ts"
   },
   "scripts": {

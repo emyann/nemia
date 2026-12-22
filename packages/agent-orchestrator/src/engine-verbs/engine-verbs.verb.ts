@@ -44,6 +44,7 @@ const ENGINE_VERBS = {
   answerAsk: { changes: 'all' },
   quota: { changes: 'all' },
   models: { changes: 'none' },
+  wall: { changes: 'none' },
   mcpState: { phase: 'runtime', changes: 'none' },
   mcpSignIn: { phase: 'runtime', changes: 'none' },
   mcpSignInState: { phase: 'runtime', changes: 'none' },

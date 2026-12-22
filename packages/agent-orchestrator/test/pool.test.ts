@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkArgv } from '../src/check/check.ts';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { gatedJob } from './gated-job.ts';
 import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { Effect } from 'effect';
@@ -31,7 +32,7 @@ import { refusedFor } from './assessed.ts';
 import { engine, tickRun, runWith as runEngine } from '../src/runner.ts';
 import type { Env } from '../src/config/config.store.ts';
 
-const ROOT = scratch('wf-pool-');
+const ROOT = allowBare(scratch('wf-pool-'));
 const stand = eachTest(testPlace);
 
 /** The fakes, their gates, and the count of `claude agents` calls. */

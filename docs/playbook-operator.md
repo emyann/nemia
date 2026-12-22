@@ -231,6 +231,11 @@ rm "$S"/node_modules; git worktree remove "$S"
      what is left, sends SIGTERM, starts the unit, and resumes once the new daemon has made its first pass. The new daemon resumes each
      of those sessions as the same try, told it was paused between two calls (or which call was cut), on the new release
      (`packages/agent-orchestrator/src/service/takeover.verb.ts`).
+     **On a machine that cannot wall its sessions** (`nemia bare` says), the first upgrade onto a release that walls them is refused once,
+     before the switch, with what to install. Install it and type the upgrade again. To go on with no wall instead, type these in order:
+     `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
+     through it), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
+     session the restart parks ends unstartable on the new release, for a person to retry.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release
      they started on, since the take-over's pause has no timeout and the restart signals the daemon alone (`KillMode=process`), and
      the new daemon reads their results. Every new try, round or resume starts on the new release.

@@ -43,7 +43,7 @@ import { unattachedRefusal, type Factory } from '../factory/factory.ts';
 import { runId } from '../record/record.store.ts';
 import { keptRuns } from '../runs/runs.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { everyCardTrigger } from '../factory/applied/applied.store.ts';
+import { everyCardTrigger } from '../factory/trigger/card-triggers.store.ts';
 
 /** The names of the inbox's cards, as `nemia get cards` lists them. */
 export const inboxCards = Effect.fn('inboxCards')(function* () {

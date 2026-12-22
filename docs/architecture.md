@@ -969,6 +969,14 @@ the type's own is refused, today's counts held per type and file in `machines.ba
 called from its store alone, and the store names its move function. A type is known by its words, so a field built from a schema with no
 alias is held to the same row.
 
+**6. The run engine never imports packaging.** Packaging is the code that brings a package (a template, an add-on, a skill catalog or
+plugin, an agent source) into a factory and keeps it up to date: `src/template`, `adopt`, `archive`, `sources`, `factory/applied`,
+`factory/upgrade` and the `skills/catalog`, `install` and `plugin` files. The engine is every other file of `src` and `bin`: a new folder
+is held by the rule the day it is written. A few folders are no engine and may import packaging (the CLI's verb table, the controller, a
+factory's own door, the drawing of the whole model, the package's entry), each listed with why. The rule counts value imports; a type
+import is erased. Packaging may import the engine. `packages/agent-orchestrator/test/packaging.test.ts` holds it over
+`test/groups.ts`, with no baseline, and its refusal names the import and both fixes.
+
 ## Folders, in every package
 
 Pieces that change together live together. The rule is written here once, judged once by `tools/test-kit/layout.ts` (`test-kit/layout`),

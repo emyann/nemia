@@ -3,14 +3,14 @@
  * the runs list, so they cannot say an ask differently. A verb: it reads where each wait stands.
  */
 import { Effect } from 'effect';
-import type { StepAsk } from 'objects';
+import { askingWords, type StepAsk } from 'objects';
 import { inFlight } from '../cap/cap.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { appliesChanges, gateChanges } from '../gate-changes/gate-changes.ts';
 import { tryOf, type Run, type StepStatus } from '../record/record.ts';
 import { hasGate, runSpend, spendKnown } from '../status/status.ts';
 import { conditionOf, producerOf, routesTo, routeWords, thingOf, type StepSpec } from '../step/step.ts';
-import { tableRoute } from '../route/route.ts';
+import { tableRoute } from '../route/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { passParents, spendReader, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
@@ -243,7 +243,8 @@ export const gatesAsking = Effect.fnUntraced(function* (run: Run, r: Reads, pare
     const asks = yield* stepAsksServed(run, step, r.steps, r.closeoutOf(step.name), parents);
     const toFile = (gateChanges(run, step, r.steps, r.closeoutOf) ?? []).filter((c) => !c.declined).length;
     const open = (kind: StepAsk['kind']) => asks.filter((a) => a.kind === kind && a.state === 'open').length;
-    if (asks.length || toFile) asking.set(step.name, { asks, waits: open('wait'), toDo: open('do'), toFile });
+    const counts = { waits: open('wait'), toDo: open('do'), toFile };
+    if (asks.length || toFile) asking.set(step.name, { asks, ...counts, words: askingWords(counts) });
   }
   return asking;
 });

@@ -43,7 +43,7 @@ import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { neverApproved } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
-import { askingWords, type QueuedFor } from 'objects';
+import type { QueuedFor } from 'objects';
 import { waitFiled } from '../wait-node/index.ts';
 import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';
@@ -869,8 +869,8 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
 
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
- * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`askingWords`): `approve plan · 1 wait, 2
- * to file`. Pure.
+ * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`GateAsking.words`): `approve plan · 1
+ * wait, 2 to file`. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {
@@ -880,6 +880,5 @@ export const onYouWords = (l: {
   l.waitingOnYou.map((name) => {
     const row = l.steps.find((s) => s.name === name);
     if (row?.reason !== 'AwaitingApproval') return name;
-    const more = row.asking ? askingWords(row.asking) : '';
-    return `approve ${name}${more ? ` · ${more}` : ''}`;
+    return `approve ${name}${row.asking?.words ? ` · ${row.asking.words}` : ''}`;
   });

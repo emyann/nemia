@@ -88,9 +88,10 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * What a step at its gate asks besides a yes, with the counts its waiting line says: the open waits, the open things to do, and the
- * changes its approval carries out.
+ * changes its approval carries out; and those counts in words (`askingWords`), empty where none is left, which a pure reader takes as said
+ * since `objects` loads all of effect.
  */
-export type GateAsking = { asks: StepAsk[]; waits: number; toDo: number; toFile: number };
+export type GateAsking = { asks: StepAsk[]; waits: number; toDo: number; toFile: number; words: string };
 
 /**
  * An ask in one line, as a gate's note, the feed and `nemia decide` say it: its kind, what it asks and why, its state, and the command that

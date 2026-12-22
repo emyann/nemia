@@ -18,6 +18,7 @@ import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { readFeed } from './feed-sync.ts';
 import { isRunLine } from '../src/feed/feed.ts';
+import { askingWords } from 'objects';
 import { onYouWords } from '../src/run.ts';
 import { decisionOn } from './screens.ts';
 import {
@@ -667,7 +668,8 @@ describe('what a gate asks besides a yes is said by every door with the command 
     assert.equal(gateLines().length, 1);
   });
   test('the runs list, by the counts that are not zero', () => {
-    const asking = { asks: [], waits: 1, toDo: 0, toFile: 2 };
+    const counts = { waits: 1, toDo: 0, toFile: 2 };
+    const asking = { asks: [], ...counts, words: askingWords(counts) };
     assert.deepEqual(onYouWords({ steps: [{ name: 'plan', reason: 'AwaitingApproval', asking }], waitingOnYou: ['plan'] }), [
       'approve plan · 1 wait, 2 to file',
     ]);

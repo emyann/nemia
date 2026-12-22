@@ -121,8 +121,10 @@ export function ownWhy(pr: Pr, onto: string, named: readonly Branch[]) {
     return `#${pr.number} is based on \`${pr.baseRefName}\`, not on the base branch \`${onto}\`: a person moves its base (\`gh pr edit ${pr.number} --base ${onto}\`)`;
   const mine = named.find((it) => it.branch === pr.headRefName);
   if (!mine) return `#${pr.number}'s head is \`${pr.headRefName}\`, which this checkout has no branch of: a person fetches it`;
-  if (pr.headRefOid !== mine.tip)
-    return `#${pr.number} has ${pr.headRefOid.slice(0, 12)} as its head and \`${mine.branch}\` is at ${mine.tip.slice(0, 12)} here: a person brings the two together`;
+  if (pr.headRefOid !== mine.tip) {
+    const stands = ancestry(pr.headRefOid, mine.tip);
+    return `#${pr.number} has ${pr.headRefOid.slice(0, 12)} as its head and \`${mine.branch}\` is at ${mine.tip.slice(0, 12)} here (${stands}): a person brings the two together`;
+  }
   return undefined;
 }
 
@@ -137,6 +139,37 @@ const workflowsAt = (rev: string) =>
   git(`the files of ${rev.slice(0, 12)}`, 'ls-tree', '-r', '--name-only', rev, '--', '.github/workflows').split('\n');
 
 /**
+ * Whether `tip` descends from `head`: false where this checkout lacks `head` (nothing here descends from it) or `head` is no ancestor
+ * (git answers 1); refuses, naming the command, where git fails to answer, so a failed read is never taken for a no.
+ * @param head The commit the pull request shows.
+ * @param tip The tip of the run's branch here.
+ */
+function descends(head: string, tip: string) {
+  return ancestry(head, tip) === 'descends';
+}
+
+/**
+ * How `tip` stands to `head`: `absent` where this checkout lacks `head` (`git cat-file -e` exits 1), `diverged` where `head` is no
+ * ancestor (`git merge-base --is-ancestor` exits 1), else `descends`; refuses, naming the command, its exit status and what git said,
+ * on any other status, so a failed read is never taken for a no.
+ * @param head The commit the pull request shows.
+ * @param tip The tip of the run's branch here.
+ */
+function ancestry(head: string, tip: string) {
+  const failed = (cmd: string, ran: { status: number | null; err: string }) =>
+    new Refusal(
+      `cannot tell how ${tip.slice(0, 12)} stands to ${head.slice(0, 12)}, since \`git ${cmd}\` ended with status ${ran.status ?? 'none'}: ${ran.err}`,
+    );
+  const known = run('git', ['cat-file', '-e', head]);
+  if (known.status === 1) return 'absent' as const;
+  if (known.status !== 0) throw failed('cat-file -e', known);
+  const ran = run('git', ['merge-base', '--is-ancestor', head, tip]);
+  if (ran.status === 0) return 'descends' as const;
+  if (ran.status === 1) return 'diverged' as const;
+  throw failed('merge-base --is-ancestor', ran);
+}
+
+/**
  * Whether `pr` would be the run's own but for its head: not a draft, on the base, its head an ancestor of the tip of its result branch
  * here and the tip past it, as after a commit made on the branch since its last push.
  * @param pr The pull request.
@@ -147,7 +180,7 @@ export function pastHeadOf(pr: Pr, onto: string, named: readonly Branch[]) {
   if (pr.isDraft || pr.baseRefName !== onto) return false;
   const mine = named.find((it) => it.branch === pr.headRefName);
   if (!mine || mine.tip === pr.headRefOid) return false;
-  return run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status === 0;
+  return descends(pr.headRefOid, mine.tip);
 }
 
 /**
@@ -159,7 +192,7 @@ export function pastHeadOf(pr: Pr, onto: string, named: readonly Branch[]) {
 export function pushedPast(pr: Pr, named: readonly Branch[]) {
   const mine = named.find((it) => it.branch === pr.headRefName);
   if (!mine || mine.tip === pr.headRefOid) return false;
-  if (run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status !== 0) return false;
+  if (!descends(pr.headRefOid, mine.tip)) return false;
   const remote = run('git', ['ls-remote', 'origin', `refs/heads/${mine.branch}`]);
   return remote.status === 0 && remote.out.trim().split(/\s+/)[0] === mine.tip;
 }

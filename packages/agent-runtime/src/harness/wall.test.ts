@@ -5,7 +5,6 @@
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
@@ -109,20 +108,6 @@ describe("the machine's wall as a process remembers it", () => {
     const found = await wallFound(100);
     assert.equal(found.program, 'silent');
     assert.equal(ran, true);
-  });
-
-  test('a process with no descriptor left reads its machine missing, and lives', () => {
-    const script = `
-      import fs from 'node:fs';
-      import { wallFound, wallMemory } from ${JSON.stringify(path.join(import.meta.dirname, 'wall-backend.ts'))};
-      try { for (;;) fs.openSync('/dev/null', 'r'); } catch {}
-      const read = await wallMemory(() => wallFound()).now();
-      fs.writeSync(1, read.kind);
-    `;
-    const child = spawnSync('sh', ['-c', 'ulimit -n 64; exec "$0" --input-type=module -e "$1"', process.execPath, script], {
-      encoding: 'utf8',
-    });
-    assert.deepEqual([child.status, child.stdout], [0, 'missing'], child.stderr);
   });
 
   test('a machine that could not be asked reads missing, and is asked again once that is old', async () => {

@@ -8,7 +8,7 @@ The `nemia` a person types is the client in `apps/cli` (`apps/cli/CLAUDE.md`): e
 `objects`' `COMMAND_WORDS`, and reaches the store through the api. Its entry in the table here spreads those words and keeps its `input`
 and `handler` alone (`Served`, the api calls it), and this CLI no longer names it (`namedIn`). `bin/nemia.ts` and `bin/wf.ts` are the
 in-process CLI, the old path, which serves the verbs about this machine (`objects`' `MACHINE_VERBS`) alone, and what
-`test/held-commands.baseline.ts`' `KEPT` names, each with why (`doctor`'s help and `doctor carry`, the retired `readiness`, and `daemon
+`test/held-commands.baseline.ts`' `KEPT` names, each with why (`doctor`'s help and `doctor carry`, and `daemon
 --json`, which the client spawns to start this machine's daemon on demand): exported as `agent-orchestrator/bin` and `/bin/wf`,
 resolved and spawned by `apps/cli/src/local.ts` alone, and no package declares them as its bins. `commandBreaks` refuses a store verb
 this CLI serves that `KEPT` does not name (`heldBreaks`). A test reaches a store verb's handler through `test/typed.ts` (`typed(argv,

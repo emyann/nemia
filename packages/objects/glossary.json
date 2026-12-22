@@ -563,8 +563,13 @@
     },
     {
       "term": "Command words",
-      "meaning": "a command said once as data, which every layer above the runtime reads (`CommandWords`, `packages/objects/src/command.ts`): its name, usage, help, the spec a command line is parsed by (`parseArgv`, refusing with `CommandRefused`), its class, the side it is served on alone and the endpoints that serve it. `COMMAND_WORDS` (`packages/objects/src/commands.ts`) holds those of the commands the client holds; the orchestrator's table spreads them under each command's handler.",
+      "meaning": "a command said once as data, which every layer above the runtime reads (`CommandWords`, `packages/objects/src/command.ts`): its name, usage, help, the spec a command line is parsed by (`parseArgv`, refusing with `CommandRefused`), its class, the side it is served on alone, the endpoints that serve it, and what it is on the MCP port or why it is not there (`port`). `COMMAND_WORDS` (`packages/objects/src/commands.ts`) holds those of the commands the client holds; the orchestrator's table spreads them under each command's handler.",
       "type": "CommandWords"
+    },
+    {
+      "term": "Port pairing",
+      "meaning": "how a verb, a flag or a positional of the command line stands beside the MCP port's tools and their keys, and each of those beside it (`portBreaks`, `packages/objects/src/port-words.ts`): `said` where its counterpart is there or a reason says why there is none, `unsaid` where neither is, `blank` where the reason says nothing, `stale` where a reason stands beside a counterpart. Anything but `said` is refused, on whichever seat it is.",
+      "type": "PairVerdict"
     },
     {
       "term": "Definition files",

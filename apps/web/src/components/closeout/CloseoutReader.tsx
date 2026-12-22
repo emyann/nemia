@@ -86,8 +86,14 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
  */
 export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
   const closeout = step.closeout;
+  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} replies={closeout.replies ?? []} />;
+  return <TabbedBody step={step} gave={gave} />;
+}
+
+/** A closeout drawn as its outline of parts and the one part picked, as the default view has it. */
+function TabbedBody({ step, gave }: { step: StepView; gave: Gave }) {
+  const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
-  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} replies={replies} />;
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
   const parts = partsOf(outline);
   const [picked, pick] = useState<string | null>(null);

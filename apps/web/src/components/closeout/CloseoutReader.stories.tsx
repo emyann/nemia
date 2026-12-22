@@ -180,7 +180,7 @@ const AUTHORED = {
     elements: {
       root: { type: 'Stack', props: {}, children: ['field:report', 'group', 'field:notes'] },
       'field:report': { type: 'Prose', props: { text: 'Two texts a step reads cannot both be followed.' }, children: [] },
-      group: { type: 'Group', props: { title: 'Findings' }, children: ['field:findings'] },
+      group: { type: 'Group', props: { title: 'What disagrees' }, children: ['field:findings'] },
       'field:findings': {
         type: 'List',
         props: { items: ['The rules say push; the fence refuses it.', 'A skill names a file that is gone.'] },
@@ -198,7 +198,7 @@ export const Authored: Story = {
     const sheet = await opened();
     await waitFor(() => expect(sheet.querySelector('[data-closeout-view="authored"]')).not.toBeNull());
     await expect(sheet.querySelectorAll('[data-view-field]').length).toBe(3);
-    await expect(sheet.querySelector('[data-view-group]')).toHaveAttribute('data-view-group', 'Findings');
+    await expect(sheet.querySelector('[data-view-group]')).toHaveAttribute('data-view-group', 'What disagrees');
     const fields = [...sheet.querySelectorAll('[data-view-field]')].map((field) => field.getAttribute('data-view-field'));
     await expect(fields.at(-1), 'the field the view did not place closes it').toBe('notes');
     await expect(sheet.querySelector('[role="tablist"]'), 'no outline: the view is drawn whole').toBeNull();

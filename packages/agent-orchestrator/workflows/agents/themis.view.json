@@ -23,7 +23,7 @@
     "findings": {
       "type": "Group",
       "props": {
-        "title": "Findings"
+        "title": "What disagrees"
       },
       "children": [
         "field:findings"
@@ -32,7 +32,7 @@
     "corrections": {
       "type": "Group",
       "props": {
-        "title": "Corrections"
+        "title": "What to change"
       },
       "children": [
         "field:changes"
@@ -41,7 +41,7 @@
     "open": {
       "type": "Group",
       "props": {
-        "title": "Open questions"
+        "title": "To decide"
       },
       "children": [
         "field:open"

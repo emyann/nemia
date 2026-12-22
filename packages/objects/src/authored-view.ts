@@ -6,7 +6,11 @@
  */
 import type { AuthoredNodesOf, FieldNode, KeyedElement } from '../contracts/authored-view.contract.ts';
 
-/** The filling of a view's nodes, as a list. */
+/**
+ * The filling of a view's nodes, as a list.
+ * @param view The author's nodes, each with its key, under a root.
+ * @param fields The step's declared fields in the schema's order, each with the node Nemia draws it by, or null where it holds nothing.
+ */
 export const authoredNodesOf: AuthoredNodesOf = (view, fields) => {
   const empty = fields.filter((field) => field.node === null).map((field) => `field:${field.name}`);
   const held = fields.filter((field) => field.node !== null);

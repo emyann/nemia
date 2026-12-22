@@ -4,7 +4,7 @@ description: Reads the factory's stats since its last review, writes a report an
 skills: read-the-stats, groom-the-inbox
 overridable: fence
 harness: claude
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 context: 200k
 claude:

@@ -4,7 +4,7 @@
  * answer to it turned into what the Agent SDK's `canUseTool` returns (`permissionAnswered`).
  *
  * What the person is shown is what the SDK handed over (`CanUseTool`'s `title`, `displayName`, `description`, `decisionReason`,
- * `blockedPath`, `sdk.d.ts` of `@anthropic-ai/claude-agent-sdk` 0.3.353, unchanged from 0.3.316; its autoModeUnchecked, new since
+ * `blockedPath`, `sdk.d.ts` of `@anthropic-ai/claude-agent-sdk` 0.3.354, unchanged from 0.3.316; its autoModeUnchecked, new since
  * 0.3.337, is set only under askWhenAutoModeCannotCheck, which the runtime does not set), with a shell call's command as typed;
  * never words rebuilt from the call's input. Three answers: allow once, always allow (the SDK's `suggestions` returned as
  * `updatedPermissions`, as its comment on `suggestions` says), and deny, with the person's own words as the message the session reads

@@ -4,7 +4,7 @@ metadata:
   name: security-review
   description: A second reviewer reads each change of build and quick for what it opens to an attacker, before the review, which weighs what it found.
 spec:
-  version: 2.0.0
+  version: 2.1.0
   needs: { template: { name: sdlc, version: ">=18 <19" } }
   hires: { build/security-review: security-reviewer, quick/security-review: security-reviewer }
   insert:

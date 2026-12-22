@@ -9,14 +9,14 @@
  */
 
 /** The exact version of `@anthropic-ai/claude-agent-sdk` the runtime declares: npm's `latest` when it was chosen. */
-export const SDK_VERSION = '0.3.353';
+export const SDK_VERSION = '0.3.354';
 
-/** The Claude Code that SDK bundles, as its own `package.json` says (`claudeCodeVersion`). Read off the installed 0.3.353. */
-export const CLAUDE_CODE_VERSION = '2.1.353';
+/** The Claude Code that SDK bundles, as its own `package.json` says (`claudeCodeVersion`). Read off the installed 0.3.354. */
+export const CLAUDE_CODE_VERSION = '2.1.354';
 
 /**
  * What that Claude Code resolves the model alias `opus` to, measured off a real session's `init` line (`live-sdk.boundary.test.ts`, which
  * needs `AE_LIVE=1`). An alias can move under a version that did not, so this is the one of the three a bump cannot infer: the
  * measurement is made again, and when it was made is in `docs/harness.md`.
  */
-export const OPUS_TODAY = 'claude-opus-5-5';
+export const OPUS_TODAY = 'claude-opus-5-6';

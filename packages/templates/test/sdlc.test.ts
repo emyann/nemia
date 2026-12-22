@@ -165,7 +165,7 @@ const recordedStore = () => {
   const root = env.WF_ROOT ?? '';
   fs.mkdirSync(root, { recursive: true });
   const models = [
-    { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opus 5.5', keepsAuto: true },
+    { id: 'claude-opus-5-6', aliases: ['opus'], name: 'Opus 5.6', keepsAuto: true },
     { id: 'claude-haiku-5-5', aliases: ['haiku'], name: 'Haiku 5.5', keepsAuto: true },
   ];
   fs.writeFileSync(path.join(root, 'models.json'), JSON.stringify({ claude: { at: '2026-11-26T10:00:00.000Z', models } }));
@@ -176,10 +176,10 @@ test('nemia template lint, where the store records what Claude Code lists, passe
   const env = recordedStore();
   const real = nemia(env, 'template', 'lint', SDLC);
   assert.equal(real.code, 0, real.err);
-  const aliased = copyOf(SDLC, { 'agents/grace/agent.yaml': (text) => text.replace('model: claude-opus-5-5', 'model: opus') });
+  const aliased = copyOf(SDLC, { 'agents/grace/agent.yaml': (text) => text.replace('model: claude-opus-5-6', 'model: opus') });
   const refused = nemia(env, 'template', 'lint', aliased);
   assert.notEqual(refused.code, 0);
-  assert.match(refused.err, /claude-opus-5-5/, 'the refusal names the id the alias resolves to');
+  assert.match(refused.err, /claude-opus-5-6/, 'the refusal names the id the alias resolves to');
 });
 
 test('applied with every setting set, each is written where the template says, and no expression is left', () => {

@@ -15,9 +15,10 @@ import { type Implementation, spec } from '@emyann/tsverify';
  * A run this one waits on and that has not released it, as `nemia get runs` and `nemia decide` name it: its id and, when it never succeeds
  * without a person, why — the store has no such run, it was cancelled, or it failed (`waitStanding`'s `yours`). `released` only on a
  * hold whose every run has released it, in the moment before the tick lifts it (`holdsOf`). `unread`, why its workflow was not read,
- * which the next pass asks again.
+ * which the next pass asks again. `card`, on a hold an approval put for a wait on a card: the card's name, `run` being then the run its
+ * work stands at, empty where none was started from it.
  */
-export type Wait = { run: string; missing?: true; cancelledAt?: string; failed?: true; released?: true; unread?: string };
+export type Wait = { run: string; card?: string; missing?: true; cancelledAt?: string; failed?: true; released?: true; unread?: string };
 
 /**
  * What of a run a hold is judged from, read before anything is written (`hold`, wait/wait.verb.ts). `cancelled`, `pruned`: the run was
@@ -62,6 +63,25 @@ const holdStopSpec = spec<(p: HoldPut) => HoldStop | null>({
   },
 });
 export type HoldStopOf = Implementation<typeof holdStopSpec>;
+
+/** What a hold names, each as whether it has released what waits on it: its runs (`until`) and its cards (`cards`). */
+export type HoldNames = { readonly runs: readonly boolean[]; readonly cards: readonly boolean[] };
+
+const holdLiftsSpec = spec<(names: HoldNames) => boolean>({
+  ensures: {
+    aHoldThatNamesNothingIsAPersonsToLift: {
+      description: 'No pass lifts a hold that names no run and no card: a person’s hand alone does',
+      condition: ({ input: [names], output }) => names.runs.length + names.cards.length > 0 || output === false,
+    },
+    liftedExactlyOnceEverythingItNamesIsDone: {
+      description: 'A pass lifts a hold that names something exactly when every run and every card it names has released it',
+      condition: ({ input: [names], output }) =>
+        names.runs.length + names.cards.length === 0 || output === (names.runs.every((r) => r) && names.cards.every((c) => c)),
+    },
+  },
+});
+/** `holdLifts`' type, which src/wait/wait.ts takes: whether a pass lifts a hold. */
+export type HoldLifts = Implementation<typeof holdLiftsSpec>;
 
 /**
  * A run a hold names that never succeeds without a person: the store has no such run, it was cancelled, or it failed (`neverSucceeds`,

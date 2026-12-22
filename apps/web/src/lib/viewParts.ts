@@ -16,6 +16,9 @@ export type ViewChanges = Frozen<NonNullable<Gate['changes']>>;
 /** The budgets a gate holds. */
 export type ViewBudgets = Frozen<NonNullable<Gate['budgets']>>;
 
+/** What a step asks of the person around its gate, each ask with its state. */
+export type ViewAsks = Frozen<NonNullable<StepView['stepAsks']>>;
+
 /** The name of a part of the catalog. */
 export type ViewPart = ViewElement['type'];
 

@@ -11,6 +11,7 @@ import { envelopeRefusals, type Closeout } from '../closeout/index.ts';
 import { type StepSpec } from '../step/step.ts';
 import { BUDGETS_SCHEMA, budgetRefusals } from '../budget/budget.ts';
 import { PARTS_SCHEMA, partsRefusals } from '../parts/parts.ts';
+import { ASKS_SCHEMA, asksRefusals } from '../step-asks/step-asks.ts';
 import { CHANGES_SCHEMA, changesRefusals } from '../changes/index.ts';
 import { fieldsMatchingOnce, fieldsOf, itemsOf, knownSchemas } from '../shape/index.ts';
 import { isObject } from 'effect/Predicate';
@@ -83,6 +84,7 @@ const SHAPES: Record<FieldShape, object> = {
   budgets: BUDGETS_SCHEMA,
   parts: PARTS_SCHEMA,
   changes: CHANGES_SCHEMA,
+  asks: ASKS_SCHEMA,
   link: NULLABLE_STRING,
   commit: NULLABLE_STRING,
 };
@@ -292,7 +294,7 @@ export function questionRefusals(step: StepSpec | undefined, said: Closeout | { 
 /**
  * What the run refuses of a closeout a step gave, each a sentence saying what to do instead: its envelope (`envelopeRefusals`), its
  * question fields (`questionRefusals`), its budget fields (`budgetRefusals`, which reads the run's `steps` for the steps after it),
- * its parts and its changes (`changesRefusals`). A
+ * its parts, its changes (`changesRefusals`) and what it asks around its gate (`asksRefusals`). A
  * closeout with any reads `unsigned`, and the run asks its session once a round to mend it.
  * @param step The step that gave the closeout, as its workflow says it; undefined where it is not known.
  * @param said The closeout the step gave.
@@ -304,6 +306,7 @@ export const closeoutRefusals = (step: StepSpec | undefined, said: Closeout, ste
   ...budgetRefusals(step, steps, said),
   ...partsRefusals(step, said),
   ...changesRefusals(step, said),
+  ...asksRefusals(step, said),
 ];
 
 /** Words that say to read the step again, for an answer that does not fit the questions it asks now. */

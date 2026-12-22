@@ -28,7 +28,7 @@ import { conditionAsk, personConditions } from '../condition/condition.ts';
 import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
 import { paused } from '../record/files.store.ts';
-import { markerMethods, ownKey, raced, racedOn, type Held, type Opened } from './marks.store.ts';
+import { approvalHoldOffIn, holdPutIn, markerMethods, ownKey, raced, racedOn, type Held, type Opened } from './marks.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -675,12 +675,15 @@ function askWrittenBy(open: Opened) {
       return yield* racedOn(
         ks.within((tx) =>
           Effect.gen(function* () {
-            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false))
-              return { written: true, where: key } satisfies AskWritten;
             const [there] = yield* tx.rows.all<{ readonly doc: string }>(
               'SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?',
               [id, name],
             );
+            const hold = person.of === 'gate' && there === undefined ? person.hold : undefined;
+            if (hold !== undefined && (yield* holdPutIn(tx, id, hold)) === null)
+              return { written: false, where: key, stray: null, unheld: true } satisfies AskWritten;
+            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false))
+              return { written: true, where: key } satisfies AskWritten;
             const stray = there === undefined ? null : strayOf(person, there.doc, step, n);
             return { written: false, where: key, stray } satisfies AskWritten;
           }),
@@ -722,7 +725,9 @@ function askMethods(open: Opened, held: Held) {
               const [done] = yield* asksSetAside(tx, id, [name], () =>
                 JSON.stringify(stray || said === undefined ? { stray: at, takenBack } : { ...said, takenBack }),
               );
-              return done === undefined ? null : { where: spentAskNamed(id, done), stray };
+              if (done === undefined) return null;
+              if (key.of === 'gate') yield* approvalHoldOffIn(tx, id, { step: key.step, try: key.n }, takenBack.actor);
+              return { where: spentAskNamed(id, done), stray };
             }),
           ),
         ),

@@ -4,7 +4,7 @@
  */
 import { prunedWords, type Hold, type Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
-import type { HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
+import type { HoldLifts, HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
 import type { WaitStanding, WaitStandingOf } from '../../contracts/waited-run.contract.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { Wait } from '../../contracts/hold.contract.ts';
@@ -58,13 +58,41 @@ export function waitingOn(run: Run, released: (runId: string) => boolean) {
  */
 export const runReady = (run: Run, released: (runId: string) => boolean) => waitingOn(run, released).length === 0;
 
+/** What opens the key a waited card is read by, beside the runs: no run's id holds a `/`. */
+const CARD = 'Card/';
+
+/**
+ * The key a card is waited on by, where a run is by its id (`parentOf`).
+ * @param name The card's name.
+ */
+export const cardKey = (name: string) => `${CARD}${name}`;
+
+/** The card a key names, undefined for a run's id. */
+const cardOfKey = (key: string) => (key.startsWith(CARD) ? key.slice(CARD.length) : undefined);
+
+/**
+ * What a hold waits on, each by the key it is read by: its runs, then its cards.
+ * @param hold The hold.
+ */
+export const heldFor = (hold: Pick<Hold, 'until' | 'cards'>) => [...hold.until, ...(hold.cards ?? []).map(cardKey)];
+
+/**
+ * What a hold waits on, as its words name it where nothing says how each stands.
+ * @param hold The hold.
+ */
+export const heldOn = (hold: Pick<Hold, 'until' | 'cards'>) => [
+  ...hold.until.map((run) => ({ run }) satisfies Wait as Wait),
+  ...(hold.cards ?? []).map((card) => ({ run: '', card }) satisfies Wait as Wait),
+];
+
 /**
  * A run another waits on, as the tick reads it on the pass that asks (`parentOf` in views.verb.ts): its record, when the store has one;
  * where a wait on it stands (`waitStanding`); why its workflow was not read, when it was not (`unread`): its wait is then unread, and
  * is asked again on the next pass; and whether the run itself asks something of a person on this pass (`asks`): a step of it holds it
- * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read, and left out where it asks nobody.
+ * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read, and left out where it asks nobody. A card waited
+ * on is read as the run its work stands at (`cardsStood`), whose id is `at`, empty where no run was started from it.
  */
-export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean };
+export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean; at?: string };
 
 /**
  * Where a wait on one run stands: released once it succeeded or a person released its waiters, yours where it never succeeds without a
@@ -110,9 +138,21 @@ function waitOf(id: string, { record, standing, unread }: ParentRun) {
   return (standing.on === 'unread' ? { run: id, unread: unread ?? 'its workflow was not read' } : { run: id }) satisfies Wait;
 }
 
+/** What a hold waits on by `key`, a run or a card, as `parent` reads it. */
+function heldWaitOf(key: string, parent: ParentRun) {
+  const card = cardOfKey(key);
+  if (card === undefined) return waitOf(key, parent);
+  const run = parent.at ?? '';
+  if (run === '' && parent.standing.kind === 'waiting') return { run, card } satisfies Wait as Wait;
+  return { ...waitOf(run, parent), card } satisfies Wait as Wait;
+}
+
+/** What a wait is on, by name: a run's id, or a card and the run its work stands at. */
+const waitTarget = (w: Wait) => (w.card === undefined ? w.run : `card ${w.card}${w.run ? `, at ${w.run}` : ''}`);
+
 /** A run waited on as the status column names it: `a-1x2y (cancelled)`, with why it may never succeed or why it was not read. */
 const waitName = (w: Wait) =>
-  `${w.run}${w.missing ? ' (no such run)' : w.cancelledAt ? ' (cancelled)' : w.failed ? ' (failed)' : w.unread ? ` (where it stands is unread: ${w.unread})` : ''}`;
+  `${waitTarget(w)}${w.missing ? (w.card === undefined ? ' (no such run)' : ' (no such card)') : w.cancelledAt ? ' (cancelled)' : w.failed ? ' (failed)' : w.unread ? ` (where it stands is unread: ${w.unread})` : ''}`;
 
 /** Whether a person has to act for this run to succeed: nothing the tick can read will change on its own. */
 const neverSucceeds = (w: Wait) => Boolean(w.missing || w.cancelledAt || w.failed);
@@ -150,14 +190,25 @@ export const waitWord = (waits: readonly Wait[]) => `waiting on ${waits.map(wait
 
 /** Why a run this one waits on never succeeds (`neverSucceeds`), in words: the store has no such run, it was cancelled, or it failed. */
 function neverWhy(w: Wait) {
-  if (w.missing) return `the store has no run ${w.run}`;
+  if (w.missing) return w.card === undefined ? `the store has no run ${w.run}` : `the store has no card ${w.card}`;
   if (w.cancelledAt) return `${w.run} was cancelled at ${w.cancelledAt}, and a cancelled run never succeeds`;
   return `${w.run} failed, and a failed run does not succeed on its own`;
 }
 
-/** What a person may do for a run that never succeeds to go on: retry a failed one, or release its waiters; nothing for a missing one. */
-function waysOut(w: Wait) {
-  if (w.missing) return [];
+/**
+ * Whether a pass lifts a hold: once every run and every card it names has released it. Never one that names nothing. Pure.
+ * @param names What the hold names, each as whether it has released what waits on it.
+ */
+export const holdLifts: HoldLifts = (names) =>
+  names.runs.length + names.cards.length > 0 && names.runs.every((r) => r) && names.cards.every((c) => c);
+
+/**
+ * What a person may do for a run that never succeeds to go on: retry a failed one, or release its waiters; nothing for a missing one, or a
+ * card no run was started from.
+ * @param w The run waited on.
+ */
+export function waysOut(w: Wait) {
+  if (w.missing || w.run === '') return [];
   return w.failed ? [`nemia retry ${w.run}`, `nemia release ${w.run}`] : [`nemia release ${w.run}`];
 }
 
@@ -187,15 +238,16 @@ export function waitAdvice(run: Run, waits: readonly Wait[]) {
  * The runs a held run waits on to succeed (`Run.hold`), as `nemia get runs` and `nemia decide` name them: each that has not released it,
  * and why it may never (`waitsOf`'s words). Pure. None for a run nobody holds, and for a hold that names no run, which a person alone
  * lifts. While every one has released it and the tick has not yet lifted the hold, each is named all the same, marked `released`: the run
- * is still held, and says why for the moment it is.
+ * is still held, and says why for the moment it is. A card it waits on is named with the run its work stands at.
  * @param run The run whose hold is read.
- * @param parentOf How a run another waits on reads, by its id: its record and where a wait on it stands.
+ * @param parentOf How a run another waits on reads, by its id, or a card by its key (`cardKey`): where a wait on it stands.
  */
 export function holdsOf(run: Run, parentOf: (runId: string) => ParentRun) {
   const held = holdOf(run);
   if (!held) return [];
-  const waits: Wait[] = held.until.filter((id) => parentOf(id).standing.kind !== 'released').map((id) => waitOf(id, parentOf(id)));
-  return waits.length ? waits : held.until.map((id) => ({ run: id, released: true as const }));
+  const all = heldFor(held).map((key) => heldWaitOf(key, parentOf(key)));
+  const waits = all.filter((w) => !w.released);
+  return waits.length ? waits : all;
 }
 
 /** Words as a shell reads them back whole: in single quotes, each `'` in them closed, escaped and opened again. */
@@ -247,38 +299,59 @@ export function holdWord(waits: readonly Wait[], said: Pick<Hold, 'why' | 'by'> 
  */
 export function holdAdvice(run: Run, waits: readonly Wait[]) {
   const off = `nemia hold ${run.id} --off`;
-  if (!waits.length) return `nothing of ${run.id} is filed, and nothing is asked of you, until a person lifts the hold; to go on: ${off}`;
+  const gate = holdOf(run)?.gate;
+  const nothing = gate ? `nothing after ${gate.step} is filed but the changes its approval accepted` : `nothing of ${run.id} is filed`;
+  if (!waits.length) return `${nothing}, and nothing is asked of you, until a person lifts the hold; to go on: ${off}`;
   if (waits.every((w) => w.released)) return `the next tick lifts the hold, and ${run.id} goes on; nothing to decide yet`;
   const never = waits.filter(neverSucceeds);
   if (!never.length) {
-    const ids = waits.map((w) => w.run);
-    return `nothing of ${run.id} is filed, and nothing is asked of you, until ${runList(ids)} ${ids.length > 1 ? 'have' : 'has'} succeeded; to go on before then: ${off}`;
+    const ids = waits.map(waitTarget);
+    return `${nothing}, and nothing is asked of you, until ${runList(ids)} ${ids.length > 1 ? 'have' : 'has'} succeeded; to go on before then: ${off}`;
   }
   const outs = [...never.flatMap(waysOut), off, `nemia cancel ${run.id}`];
   return `${never.map(neverWhy).join('; ')} — yours to resolve: ${outs.join(', or ')}`;
 }
 
-/**
- * The runs `r` waits on, each beside the edge that says how: its `after` while the gate applies (`gated`), then the runs it is held
- * until.
- */
-const waitsOn = (r: Run) => [
-  ...(gated(r) && r.after ? r.after.map((a) => [a, `${r.id} --after ${a}`] as [string, string]) : []),
-  ...(holdOf(r)?.until ?? []).map((h) => [h, `${r.id} held until ${h}`] as [string, string]),
-];
+/** What something waits on, by its key (a run's id, or `cardKey`), and the words that say the wait. */
+export type WaitEdge = readonly [next: string, words: string];
 
 /**
- * The edges from run `u` to run `id` along what each run of `byId` waits on (`waitsOn`), the first found breadth first, or undefined
- * where `u` waits on `id` by no route.
+ * The runs `r` waits on, each beside the edge that says how: its `after` while the gate applies (`gated`), then the runs and the cards it
+ * is held until.
  */
-function routeTo(u: string, id: string, byId: ReadonlyMap<string, Run>) {
+const waitsOn = (r: Run) =>
+  [
+    ...(gated(r) && r.after ? r.after.map((a) => [a, `${r.id} --after ${a}`] as [string, string]) : []),
+    ...(holdOf(r)?.until ?? []).map((h) => [h, `${r.id} held until ${h}`] as [string, string]),
+    ...(holdOf(r)?.cards ?? []).map((c) => [cardKey(c), `${r.id} held until card ${c}`] as [string, string]),
+  ] satisfies readonly WaitEdge[];
+
+/**
+ * What each of `runs` waits on by its own record (`waitsOn`), asked by a run's id; nothing for any other key.
+ * @param runs The store's runs.
+ */
+export const runEdges = (runs: readonly Run[]) => {
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  return (key: string) => {
+    const run = byId.get(key);
+    return run ? waitsOn(run) : [];
+  };
+};
+
+/**
+ * The edges from `u` to `id` along what each waits on (`edgesOf`), the first found breadth first, or undefined where `u` waits on `id` by
+ * no route.
+ * @param u The run or card the route starts at, by its key.
+ * @param id The run or card it is to reach, by its key.
+ * @param edgesOf What a run or a card waits on, by its key.
+ */
+export function routeTo(u: string, id: string, edgesOf: (key: string) => readonly WaitEdge[]) {
   const how = new Map<string, string[]>([[u, []]]);
   const queue = [u];
   for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
-    const r = at === id ? undefined : byId.get(at);
     const before = how.get(at);
     if (before === undefined) continue;
-    for (const [next, edge] of r ? waitsOn(r) : []) {
+    for (const [next, edge] of at === id ? [] : edgesOf(at)) {
       if (how.has(next)) continue;
       const route = [...before, edge];
       if (next === id) return route;
@@ -298,7 +371,7 @@ function stopWords(run: Run, stop: HoldStop, until: readonly string[]) {
   if (stop === 'succeeded') return `${id} has succeeded: nothing of it is left to file, so there is nothing to hold.`;
   const held = holdOf(run) ?? { at: '', until: [] };
   const all = [...new Set([...held.until, ...until])];
-  return `${id} is already ${holdWord(held.until.map((u) => ({ run: u })))} (nemia hold, at ${held.at || 'a time its file no longer says'}). A hold is put once, whole: lift it, and hold the run again on every run it waits on — nemia hold ${id} --off, then ${holdAgain(id, all, held.why)}.`;
+  return `${id} is already ${holdWord(heldOn(held))} (nemia hold, at ${held.at || 'a time its file no longer says'}). A hold is put once, whole: lift it, and hold the run again on every run it waits on — nemia hold ${id} --off, then ${holdAgain(id, all, held.why)}.`;
 }
 
 /** A hold refused: its cause code, the key of the request it is about where it has one, and the words that name the fix. */
@@ -327,6 +400,7 @@ const STOP_CAUSES = { cancelled: 'RunCancelled', pruned: 'RunPruned', succeeded:
  * @param parentOf How a run another waits on reads, by its id: its record and where a wait on it stands.
  * @param others Every run in the store, read for a circle of waits.
  * @param succeeded That the run has succeeded, so nothing of it is left to file.
+ * @param more What the store says a run or a card waits on besides, by its key: the cards of a hold, a wait a step asks at its gate.
  */
 export function holdRefusal(
   run: Run,
@@ -334,6 +408,7 @@ export function holdRefusal(
   parentOf: (runId: string) => Pick<ParentRun, 'record' | 'standing'>,
   others: readonly Run[],
   succeeded = false,
+  more: (key: string) => readonly WaitEdge[] = () => [],
 ) {
   const id = run.id;
   const stop = holdStop({
@@ -362,9 +437,9 @@ export function holdRefusal(
     if (standing.kind === 'released')
       return said(`--until ${u}: ${u} has already succeeded or been released, so there is nothing to wait for: ${drop}.`);
   }
-  const byId = new Map(others.map((r) => [r.id, r]));
+  const own = runEdges(others);
   for (const u of until) {
-    const route = routeTo(u, id, byId);
+    const route = routeTo(u, id, (key) => [...own(key), ...more(key)]);
     if (route)
       return said(
         `--until ${u}: ${u} already waits on ${id} to succeed (${route.join(', ')}), so each would wait on the other for ever. Hold it without --until ${u}.`,

@@ -121,6 +121,14 @@ The budgets a step proposes for the steps after it. It holds no other node.
 
 It takes no props.
 
+## Asks
+
+What a step asks a person for around its gate. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `field` | string | yes |
+
 ## Json
 
 A value as the JSON it came as. It holds no other node.

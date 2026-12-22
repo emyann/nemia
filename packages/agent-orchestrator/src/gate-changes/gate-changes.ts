@@ -68,10 +68,16 @@ const titleOf = (body: string | null, name: string) => {
   return text === '' ? name : text.length > 140 ? `${text.slice(0, 139)}…` : text;
 };
 
+/**
+ * Whether a step carries out the changes a gate's approval accepted: a card node with a list.
+ * @param step The step.
+ */
+export const appliesChanges = (step: StepSpec) => step.kind === 'card' && step.forEach !== undefined;
+
 /** The applying nodes that wait on `gate`, directly or through another: the card nodes with a list. */
 const applyingBehind = (steps: readonly StepSpec[], gate: string) => {
   const later = downstreamOf(steps, gate);
-  return steps.filter((s) => s.kind === 'card' && s.forEach !== undefined && later.has(s.name));
+  return steps.filter((s) => appliesChanges(s) && later.has(s.name));
 };
 
 /** The items of the list an applying node reads and the step that signed it off: none where it has no closeout or no list reads. */

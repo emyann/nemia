@@ -279,8 +279,8 @@ const served = (record: CatalogRecord) =>
   });
 
 /**
- * The repository `source` names as a catalog, or `Invalid`: where it is no source, or, as `FieldValueNotSupported`, where it names one
- * skill (a folder of a repository, or a skill's page), which the library takes and a catalog does not.
+ * The repository `source` names as a catalog, or `Invalid`: where it is no source, where it is a folder of a repository, or, as
+ * `FieldValueNotSupported`, where it is a skill's page, whose skill the library takes and a catalog does not.
  */
 const repositoryOf = (source: string) => {
   const read = sourceRead(source);
@@ -288,7 +288,14 @@ const repositoryOf = (source: string) => {
     return Effect.fail(
       new Invalid({ message: read.message, details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
     );
-  if (read.path !== null || read.skill !== null)
+  if (read.path !== null)
+    return Effect.fail(
+      new Invalid({
+        message: `${source} is a folder of a repository, and a catalog is a whole repository: give the repository, ${read.url}, or add a skill of that folder to your library with nemia skills add ${source}.`,
+        details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+      }),
+    );
+  if (read.skill !== null)
     return Effect.fail(
       new Invalid({
         message: `${source} names one skill, and a catalog is a whole repository: add that skill to your library with nemia skills add ${source}, or give the repository, ${read.url}.`,

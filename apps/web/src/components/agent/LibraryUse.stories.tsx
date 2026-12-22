@@ -11,7 +11,7 @@ import { refusal } from '../../../.storybook/fixtures/refusal';
 const meta: Meta<typeof LibraryUse> = {
   title: 'Store/LibraryUse',
   component: LibraryUse,
-  args: { origin: 'user', name: 'write-a-note', onRemoved: fn() },
+  args: { origin: 'user', name: 'write-a-note', givers: [], onRemoved: fn() },
   render: (args) => (
     <QueryClientProvider
       client={seeded([

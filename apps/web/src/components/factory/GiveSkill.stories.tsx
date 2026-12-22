@@ -1,17 +1,19 @@
+import { useState, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import type { SkillGiven, SkillHolderRow } from '@/lib/skillGives';
+import { skillHoldersQuery, type SkillGiven, type SkillHolderRow } from '@/lib/skillGives';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { GiveSkillList } from './GiveSkill';
+import { phone } from '../../../.storybook/phone';
+import { GiveSkill, GiveSkillList } from './GiveSkill';
 
 /** An agent of the factory's own that names no skill, but for what a story says. */
 const agent = (name: string, extra: Partial<SkillHolderRow> = {}) =>
-  ({ kind: 'agent', name, workflow: null, origin: 'factory', skills: [], ...extra }) satisfies SkillHolderRow;
+  ({ kind: 'agent', name, workflow: null, origin: 'factory', skills: [], asked: [], ...extra }) satisfies SkillHolderRow;
 
 /** A step of the factory's own workflow `release`, but for what a story says. */
 const step = (name: string, extra: Partial<SkillHolderRow> = {}) =>
-  ({ kind: 'step', name, workflow: 'release', origin: 'factory', skills: [], ...extra }) satisfies SkillHolderRow;
+  ({ kind: 'step', name, workflow: 'release', origin: 'factory', skills: [], asked: [], ...extra }) satisfies SkillHolderRow;
 
 /** Agents and steps of every origin, one agent and one step of the factory's own given the skill. */
 const HOLDERS = [
@@ -105,9 +107,25 @@ export const Pressed: Story = {
   },
 };
 
+/** The list as the sheet draws it once `reviewer`'s press has filed a proposal and the holders are read again. */
+function FiledAtThePress(args: ComponentProps<typeof GiveSkillList>) {
+  const [filed, setFiled] = useState(false);
+  const asked = [{ proposal: 'edit-reviewer-1', skills: ['agent-browser'] }];
+  return (
+    <GiveSkillList
+      {...args}
+      holders={args.holders.map((one) => (filed && one.name === 'reviewer' ? { ...one, asked } : one))}
+      give={async () => {
+        setFiled(true);
+        return { kind: 'proposed', proposal: 'edit-reviewer-1' };
+      }}
+    />
+  );
+}
+
 /** The save is another's to approve: the row says Proposed, links the proposal and keeps the focus. */
 export const FiledAsProposal: Story = {
-  args: { give: async () => ({ kind: 'proposed', proposal: 'edit-reviewer-1' }) },
+  render: (args) => <FiledAtThePress {...args} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(row(canvasElement, 'reviewer').getByRole('button'));
     const link = await row(canvasElement, 'reviewer').findByRole('link', { name: 'Proposed' });
@@ -116,6 +134,44 @@ export const FiledAsProposal: Story = {
     await expect(row(canvasElement, 'builder').getByRole('button')).toBeEnabled();
   },
 };
+
+/** Opened while proposals wait: a give and a take back say Proposed, with nothing to press twice; a change of other skills says nothing. */
+export const Waiting: Story = {
+  args: {
+    holders: [
+      agent('builder', { skills: ['agent-browser'], asked: [{ proposal: 'edit-builder-1', skills: [] }] }),
+      agent('reviewer', { asked: [{ proposal: 'edit-reviewer-1', skills: ['agent-browser'] }] }),
+      agent('writer', { asked: [{ proposal: 'edit-writer-1', skills: ['effect'] }] }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    for (const name of ['builder', 'reviewer']) {
+      await expect(row(canvasElement, name).getByRole('link', { name: 'Proposed' })).toBeVisible();
+      await expect(row(canvasElement, name).queryByRole('button')).toBeNull();
+    }
+    await expect(row(canvasElement, 'writer').getByRole('button', { name: 'Give agent-browser to writer' })).toBeEnabled();
+  },
+};
+
+/** The sheet itself over the page, one agent and one step given: nothing runs past the window. */
+export const Sheet: Story = {
+  tags: ['overlay'],
+  render: ({ factory, skill, holders }) => (
+    <QueryClientProvider client={seeded([[skillHoldersQuery(factory).queryKey, holders]])}>
+      <GiveSkill factory={factory} skill={skill} onClose={() => {}} />
+    </QueryClientProvider>
+  ),
+  play: async () => {
+    const sheet = within(await within(document.body).findByRole('dialog', { name: 'Give agent-browser' }));
+    await waitFor(() => expect(sheet.getByRole('button', { name: 'Take back agent-browser from builder' })).toBeVisible());
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    for (const press of sheet.getAllByRole('button'))
+      await waitFor(() => expect(press.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth));
+  },
+};
+
+/** The sheet in a phone's window. */
+export const SheetNarrow: Story = { ...Sheet, beforeEach: phone };
 
 /** One press refused: the api's words are on its own row, and the others still work. */
 export const Refused: Story = {

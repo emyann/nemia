@@ -272,7 +272,7 @@ function SkillRow({
             size="xsmall"
             aria-label={`Give to… ${skill.name}`}
             data-skill-give={skill.name}
-            onPress={() => onGive(skill.name)}
+            onPress={() => onGive(skill.written)}
           >
             Give to…
           </Button>
@@ -408,7 +408,7 @@ export function FactorySkills({ name }: { name: string }) {
         </CutPress>
       </div>
       <AddSkill factory={name} isOpen={adding} onClose={() => setAdding(false)} />
-      <GiveSkill factory={name} skill={giving === null ? null : (giving.split('@')[0] ?? giving)} onClose={() => setGiving(null)} />
+      <GiveSkill factory={name} skill={giving} onClose={() => setGiving(null)} />
       {data ? (
         <SkillsTable
           skills={skills}

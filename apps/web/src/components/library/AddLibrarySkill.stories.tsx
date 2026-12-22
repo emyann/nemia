@@ -1,7 +1,12 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { SkillInstallPlan } from 'objects';
-import { AddLibrarySkillForm } from './AddLibrarySkill';
+import { catalogsQuery } from '@/lib/api/catalogs';
+import { librarySkillChoicesQuery, skillInstallPlanQuery } from '@/lib/api/skills';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { phone } from '../../../.storybook/phone';
+import { AddLibrarySkill, AddLibrarySkillForm } from './AddLibrarySkill';
 import type { CatalogOption, PlanState } from './SkillSource';
 
 /** The commit each look finds. */
@@ -264,3 +269,29 @@ export const Refused: Story = {
     await expect(within(canvasElement).getByText(/main moved/)).toBeVisible();
   },
 };
+
+/** The box itself over the Library, the owner's link looked up: its plan shows before Add. */
+export const Box: Story = {
+  tags: ['overlay'],
+  render: () => (
+    <QueryClientProvider
+      client={seeded([
+        [librarySkillChoicesQuery().queryKey, []],
+        [catalogsQuery.queryKey, []],
+        [skillInstallPlanQuery({ source: LINK, skill: '' }).queryKey, FROM_LINK],
+      ])}
+    >
+      <AddLibrarySkill isOpen link={LINK} onClose={() => {}} />
+    </QueryClientProvider>
+  ),
+  play: async () => {
+    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill to your library' }));
+    await userEvent.click(await box.findByRole('button', { name: 'Look it up' }));
+    await waitFor(() => expect(box.getByText('Drives a browser', { exact: false })).toBeVisible());
+    await expect(box.getByRole('button', { name: 'Add' })).toBeEnabled();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The box in a phone's window: it scrolls inside itself. */
+export const BoxNarrow: Story = { ...Box, beforeEach: phone };

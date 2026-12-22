@@ -81,6 +81,8 @@ const skillsInQuery = (namespace: string) =>
  */
 export type FactorySkillRow = {
   name: string;
+  /** The name as a `skills:` line spells it: with its volume (`<skill>@<volume>`) where two volumes hold the name. */
+  written: string;
   description: string | null;
   origin: DefinitionOrigin | null;
   storedIn: SkillHeldIn | null;
@@ -111,10 +113,23 @@ const originOfStored = (storedIn: SkillHeldIn | null) =>
         } as const satisfies Record<SkillHeldIn, DefinitionOrigin>
       )[storedIn];
 
-/** A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`). */
-const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList['items'][number] | undefined) =>
-  ({
+/** The name of a SkillUse's skill as a `skills:` line spells it: the bare one, but where the api lists it for each volume that holds it. */
+const writtenOf = (use: SkillUseList['items'][number], served: ReadonlyMap<string, unknown>) => {
+  const inVolume = `${use.metadata.name}@${use.status.volume}`;
+  return !served.has(use.metadata.name) && served.has(inVolume) ? inVolume : use.metadata.name;
+};
+
+/**
+ * A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`).
+ * @param use The row of the factory's list.
+ * @param served The skills the factory is served, by name.
+ */
+export const factorySkillRowOf = (use: SkillUseList['items'][number], served: ReadonlyMap<string, SkillList['items'][number]>) => {
+  const written = writtenOf(use, served);
+  const skill = served.get(written);
+  return {
     name: use.metadata.name,
+    written,
     description: skill?.spec.description ?? skill?.status.entry?.description ?? null,
     origin: originOfStored(use.status.storedIn),
     storedIn: use.status.storedIn,
@@ -126,7 +141,8 @@ const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList[
     namedBy: [...new Set(use.status.namedBy.map((who) => who.name))],
     missing: use.status.state === 'missing' ? (use.status.message ?? 'Not found.') : null,
     installed: skill?.status.installed ?? null,
-  }) satisfies FactorySkillRow;
+  } satisfies FactorySkillRow;
+};
 
 /**
  * Every skill a factory uses, once each, with where it is stored and who gets it: the table of its Skills page.
@@ -138,7 +154,7 @@ export const factorySkillTableQuery = (factory: string) =>
     queryFn: async () => {
       const [uses, skills] = await Promise.all([skillUses.list(namespaceOf(factory)), served.list(namespaceOf(factory))]);
       const byName = new Map(skills.map((skill) => [skill.metadata.name, skill]));
-      return uses.map((use) => factorySkillRowOf(use, byName.get(use.metadata.name))) satisfies FactorySkillRow[];
+      return uses.map((use) => factorySkillRowOf(use, byName)) satisfies FactorySkillRow[];
     },
   });
 

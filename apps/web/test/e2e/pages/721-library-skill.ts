@@ -67,11 +67,12 @@ function holds(at: string, text: string, what: string) {
 
 export default {
   /**
-   * A skill from its source to a step, all on the board. The Library's Add looks a stand-in repository up, shows the commit and license it
-   * will pin, and adds its skill to the library, on whose page no factory uses it. A factory's Add picks it from the library, offering no
-   * source and linking to the Library, and Give to… gives it to a step of the factory's own workflow, whose file changes by its
-   * `skills:` line alone, and to the factory's own agent. The skill's page then names the factory and has no Remove; once both are taken
-   * back and the row removed, Remove… asks and the skill is gone. The page puts everything back.
+   * A skill from its source to a step, all on the board. An address that names a source fills the Library's Add with it; the Add looks a
+   * stand-in repository up, shows the commit and license it will pin, and adds its skill to the library, on whose page no factory uses
+   * it. A factory's Add picks it from the library, offering no source and linking to the Library, and Give to… gives it to a step of the
+   * factory's own workflow, whose file changes by its `skills:` line alone, and to the factory's own agent. The skill's page then names
+   * the factory and has no Remove; once both are taken back and the row removed, Remove… asks and the skill is gone. The page puts
+   * everything back.
    */
   name: 'library-skill',
   route: '/library',
@@ -86,8 +87,14 @@ export default {
     const commit = repository(repo);
     const files = madeFactory();
     try {
-      await page.getByRole('button', { name: 'Add a skill' }).click();
+      await to(`/library?add=skill&from=${encodeURIComponent(repo)}`);
       const add = page.locator('[data-library-add-skill]');
+      await expectVisible(add, "an address opens the Library's box");
+      const typed = await add.getByRole('textbox', { name: /Source/ }).inputValue();
+      if (typed !== repo) throw new Refused(`a loaded address fills the source — it holds "${typed}"`);
+      await add.getByRole('button', { name: 'Cancel' }).click();
+      await expectCount(add, 0, 'Cancel closes it');
+      await page.getByRole('button', { name: 'Add a skill' }).click();
       await expectVisible(add, "Add a skill opens the Library's box");
       await add.getByRole('textbox', { name: /Source/ }).fill(repo);
       await expectCount(add.locator('[data-library-add-skill-press]:not([data-disabled])'), 0, 'Add waits for the look');

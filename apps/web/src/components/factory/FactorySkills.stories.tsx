@@ -20,6 +20,7 @@ const INSTALLED = {
 const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
   ({
     name,
+    written: name,
     description: `What ${name} is for.`,
     origin: 'factory',
     storedIn: 'home',
@@ -117,6 +118,15 @@ export const Given: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give to… tidy' }));
     await expect(args.onGive).toHaveBeenCalledWith('tidy');
     await expect(canvasElement.querySelector('[data-skill-give="lost-skill"]')).toBeNull();
+  },
+};
+
+/** A skill two repositories hold is given by the name a line writes for it, its volume's with it. */
+export const GivenOfAVolume: Story = {
+  args: { skills: [skill('look', { written: 'look@web', storedIn: 'repository', volume: 'web', origin: 'repo', gets: 'one-repository' })] },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give to… look' }));
+    await expect(args.onGive).toHaveBeenCalledWith('look@web');
   },
 };
 

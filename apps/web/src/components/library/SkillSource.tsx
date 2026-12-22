@@ -124,9 +124,6 @@ export function CatalogSource({
   );
 }
 
-/** A field whose text takes the field's whole width, so a link is read whole where the room holds it. */
-const WHOLE = '[&_input]:w-full';
-
 /**
  * A URL, or the path of a git repository, and the skill's name where it holds several, with the press that looks it up.
  * @param props.source The text of the source.
@@ -158,7 +155,6 @@ export function UrlSource({
         description="A skills.sh link, owner/repo, a git URL or a local path."
         value={source}
         onChange={onSource}
-        className={WHOLE}
         data-skill-source-text
       />
       <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />

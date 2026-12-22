@@ -119,6 +119,7 @@ export const Asking: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: 'Remove…' }));
     await expect(canvasElement.querySelector('[data-library-skill-asks]')).toHaveTextContent('/store/skills/write-a-note');
+    await expect(canvasElement.querySelector('[data-library-skill-givers]')).toHaveTextContent('Still given by scribe.');
     await expect(args.onRemoved).not.toHaveBeenCalled();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },

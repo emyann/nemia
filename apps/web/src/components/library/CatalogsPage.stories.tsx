@@ -156,6 +156,6 @@ export const OneSkillRefused: Story = {
     const way = await form.findByRole('link', { name: 'Add to Library' });
     const to = new URL(way.getAttribute('href') ?? '', document.baseURI);
     await expect(to.pathname).toBe('/library');
-    await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', link });
+    await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', from: link });
   },
 };

@@ -8,20 +8,20 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * What the address keeps of the Blocks tab: the text, the kind and the source (`?q=&kind=&source=`), each absent for All; and whether the
- * box that adds a skill is open (`?add=skill`), with the source it is filled with (`&link=`), so another page links straight to it. A
+ * box that adds a skill is open (`?add=skill`), with the source it is filled with (`&from=`), so another page links straight to it. A
  * source from the address is only typed there, never looked up until the person asks.
  */
 const searchOf = (search: Record<string, unknown>) => {
   const kind = BLOCK_KINDS.find((one) => one === search.kind);
   const source = typeof search.source === 'string' && /^(library|builtin|@.+)$/.test(search.source) ? search.source : undefined;
   const add = search.add === 'skill' ? ('skill' as const) : undefined;
-  const link = add !== undefined && typeof search.link === 'string' && search.link !== '' ? search.link : undefined;
+  const from = add !== undefined && typeof search.from === 'string' && search.from !== '' ? search.from : undefined;
   return {
     ...filterOf(search),
     ...(kind === undefined ? {} : { kind }),
     ...(source === undefined ? {} : { source }),
     ...(add === undefined ? {} : { add }),
-    ...(link === undefined ? {} : { link }),
+    ...(from === undefined ? {} : { from }),
   };
 };
 
@@ -36,7 +36,7 @@ export const Route = createFileRoute('/library')({
 
 /** The Blocks tab, read off its address; its filters are written to it as a person chooses them. */
 function Page() {
-  const { q, kind, source, add, link } = Route.useSearch();
+  const { q, kind, source, add, from } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const view: BlocksView = { kind, source: source as BlocksView['source'] };
   return (
@@ -55,10 +55,10 @@ function Page() {
         })
       }
       addSkill={add === 'skill'}
-      link={link}
+      link={from}
       onAddSkill={(open) =>
         void navigate({
-          search: ({ add: _, link: __, ...prev }) => (open ? { ...prev, add: 'skill' as const } : prev),
+          search: ({ add: _, from: __, ...prev }) => (open ? { ...prev, add: 'skill' as const } : prev),
           hash: true,
           replace: true,
           resetScroll: false,

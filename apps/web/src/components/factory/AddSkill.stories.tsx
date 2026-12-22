@@ -1,7 +1,10 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
-import { AddSkillForm } from './AddSkill';
-import type { LibrarySkillChoice } from '../../lib/api/skills';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { AddSkill, AddSkillForm } from './AddSkill';
+import { factorySkillTableQuery, librarySkillChoicesQuery, type LibrarySkillChoice } from '../../lib/api/skills';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { phone } from '../../../.storybook/phone';
 
 /** The skills of the library the box offers: one of yours, with its words, and one of Nemia's own. */
 const SKILLS = [
@@ -112,3 +115,28 @@ export const Refused: Story = {
     await expect(within(canvasElement).getByText('shell-tips is held by the factory already.')).toBeVisible();
   },
 };
+
+/** The box itself over the factory's page, a skill of the library picked. */
+export const Box: Story = {
+  tags: ['overlay'],
+  render: ({ skills }) => (
+    <QueryClientProvider
+      client={seeded([
+        [librarySkillChoicesQuery().queryKey, skills],
+        [factorySkillTableQuery('forge').queryKey, []],
+      ])}
+    >
+      <AddSkill factory="forge" isOpen onClose={() => {}} />
+    </QueryClientProvider>
+  ),
+  play: async () => {
+    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill to forge' }));
+    await userEvent.click(await box.findByRole('radio', { name: /shell-tips/ }));
+    await userEvent.click(box.getByRole('radio', { name: /Only where named/ }));
+    await waitFor(() => expect(box.getByRole('button', { name: 'Add' })).toBeEnabled());
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** The box in a phone's window. */
+export const BoxNarrow: Story = { ...Box, beforeEach: phone };

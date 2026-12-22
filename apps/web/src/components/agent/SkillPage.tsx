@@ -175,7 +175,7 @@ function Unreadable({ error }: { error: string }) {
 function UseUnder({ detail, place, onRemoved }: { detail: SkillDetail; place: PagePlace; onRemoved: () => Promise<void> | void }) {
   const { from, name } = detail.skill;
   if (place.factory !== undefined || (from !== 'user' && from !== 'builtin')) return null;
-  return <LibraryUse origin={from} name={name} onRemoved={onRemoved} />;
+  return <LibraryUse origin={from} name={name} givers={detail.users.map((user) => user.name)} onRemoved={onRemoved} />;
 }
 
 /** The skill's stats for the range, in a box no wider than 40rem: drawn in a factory's page that was given a range, nowhere else. */

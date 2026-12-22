@@ -87,7 +87,7 @@ const BUILTIN_KEPT =
  * @param kind The kind of the definition, which says the command that takes it off a factory.
  */
 const inUse = (users: readonly string[], kind: DefinitionKind) =>
-  `${users.join(', ')} use${users.length === 1 ? 's' : ''} it: take it off each first (\`${kind === 'Skill' ? 'nemia skills drop <name>' : `nemia library rm ${kind} <name>`} --factory <factory>\`), then remove it.`;
+  `${users.join(', ')} use${users.length === 1 ? 's' : ''} it: ${kind === 'Skill' ? 'take its name off the skills line of each agent and step that names it, and it off each list (`nemia skills drop <name> --factory <factory>`)' : `take it off each first (\`nemia library rm ${kind} <name> --factory <factory>\`)`}, then remove it.`;
 
 /**
  * Why the api refuses a write of a definition, with the way to make it instead, or null where it writes it.

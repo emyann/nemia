@@ -80,7 +80,7 @@ function AddCatalog() {
       {add.isError && <Refusal error={add.error} not="Not added" />}
       {namesOneSkill(add.error) && (
         <Body size="medium" component="p" className="m-0" data-add-catalog-skill>
-          <TextLink to="/library" search={{ add: 'skill', link: add.variables?.source }}>
+          <TextLink to="/library" search={{ add: 'skill', from: add.variables?.source }}>
             Add to Library
           </TextLink>
         </Body>

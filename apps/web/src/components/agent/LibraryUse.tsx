@@ -14,7 +14,17 @@ import { ink } from '@/lib/meaning';
 import { librarySkillRemoveOf } from '@/lib/skills';
 
 /** Remove, asked twice, of the skill `name` as it was read. */
-function Remove({ name, skill, onRemoved }: { name: string; skill: LibrarySkill; onRemoved: () => Promise<void> | void }) {
+function Remove({
+  name,
+  skill,
+  givers,
+  onRemoved,
+}: {
+  name: string;
+  skill: LibrarySkill;
+  givers: readonly string[];
+  onRemoved: () => Promise<void> | void;
+}) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const remove = useMutation({
@@ -34,6 +44,7 @@ function Remove({ name, skill, onRemoved }: { name: string; skill: LibrarySkill;
     <div data-library-skill-asks className="flex min-w-0 basis-full flex-wrap items-center gap-2">
       <Body size="small" component="p" className="m-0 min-w-0 basis-full [overflow-wrap:anywhere]">
         Remove <span className="font-mono">{skill.dir}</span> and every file in it?
+        {givers.length > 0 && <span data-library-skill-givers> Still given by {givers.join(', ')}.</span>}
       </Body>
       <Button
         icon={remove.isPending ? Pending : undefined}
@@ -75,15 +86,18 @@ function Remove({ name, skill, onRemoved }: { name: string; skill: LibrarySkill;
  * The factories that use a skill of the store's library, and its Remove.
  * @param props.origin Whose skill it is: yours, or Nemia's own.
  * @param props.name The skill's name.
+ * @param props.givers The agents that give it, named before it is removed: one no factory uses would be left naming a skill that is gone.
  * @param props.onRemoved Called once it is removed, to leave its page.
  */
 export function LibraryUse({
   origin,
   name,
+  givers,
   onRemoved,
 }: {
   origin: 'user' | 'builtin';
   name: string;
+  givers: readonly string[];
   onRemoved: () => Promise<void> | void;
 }) {
   const { data: skill, error } = useQuery(librarySkillQuery(origin, name));
@@ -109,7 +123,7 @@ export function LibraryUse({
           </>
         )}
       </Body>
-      {librarySkillRemoveOf(skill).kind === 'remove' && <Remove name={name} skill={skill} onRemoved={onRemoved} />}
+      {librarySkillRemoveOf(skill).kind === 'remove' && <Remove name={name} skill={skill} givers={givers} onRemoved={onRemoved} />}
     </div>
   );
 }

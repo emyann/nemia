@@ -770,6 +770,7 @@ export {
   libraryAddList,
   libraryAddNamed,
   libraryAddWritten,
+  librarySkillUsers,
   libraryUsers,
   refOf,
   skillNamers,

@@ -116,42 +116,85 @@ export const skillGiveOf: SkillGiveOf = (holder) => {
 const FRONTMATTER = /^(---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$)[\s\S]*)$/m;
 
 /** A `skills:` line of a frontmatter: its key, its value, its comment and its line end. */
-const SKILLS_LINE = /^(skills:[ \t]*)(.*?)([ \t]+#.*|[ \t]*)(\r?\n)/m;
+const SKILLS_LINE = /^(skills:)(?:[ \t]*([^#\s].*?))?([ \t]+#.*|[ \t]*)(\r?\n)/m;
 
-/** The names a `skills:` value lists, between its brackets where it has them, each without its quotes. */
-const namesOn = (value: string) =>
-  value
-    .replace(/^\[(.*)\]$/, '$1')
+/** A `skills:` value written whole in brackets or in one pair of quotes: what opens it, what it lists, and what closes it. */
+const WRAPPED = /^(?:(\[)(.*)(\])|(["'])((?:(?!\4).)*)(\4))$/;
+
+/** A `skills:` value apart: what opens and closes it, and the names it lists, each without its quotes. */
+const valueOf = (value: string) => {
+  const [, bracket, inBrackets, bracketEnd, quote, inQuotes, quoteEnd] = WRAPPED.exec(value) ?? [];
+  const names = (inBrackets ?? inQuotes ?? value)
     .split(',')
     .map((name) => name.trim().replace(/^(['"])(.*)\1$/, '$2'))
     .filter(Boolean);
+  return { open: bracket ?? quote ?? '', names, close: bracketEnd ?? quoteEnd ?? '' };
+};
+
+/** A step's file apart at its `skills:` line, which is null where it has none. Throws as `withSkillsLine` says. */
+function skillsLineIn(text: string) {
+  const parts = text.startsWith('---') ? FRONTMATTER.exec(text) : null;
+  if (parts === null) throw new Error('The file has no frontmatter: edit the file.');
+  const [, open = '', front = '', rest = ''] = parts;
+  const line = SKILLS_LINE.exec(front);
+  if (line === null) return { open, front, rest, line };
+  const [whole, key = '', value = '', comment = '', end = ''] = line;
+  const after = front.slice(line.index + whole.length);
+  if (/^(?:[ \t]+\S|-[ \t])/.test(after) || (value.startsWith('[') && !value.endsWith(']')))
+    throw new Error('Its skills: value runs over several lines: edit the file.');
+  return { open, front, rest, line: { before: front.slice(0, line.index), key, value: valueOf(value), comment, end, after } };
+}
+
+/** A skill's name without the volume a `skills:` line may say it is of (`<skill>@<volume>`). */
+const bareOf = (name: string) => name.split('@')[0] ?? name;
+
+/**
+ * Whether `names` hold the skill, in either spelling: bare, or with the volume it is of (`<skill>@<volume>`).
+ * @param names The names a `skills:` line lists.
+ * @param skill The skill's name, in either spelling.
+ */
+export const namesSkill = (names: readonly string[], skill: string) => names.some((name) => bareOf(name) === bareOf(skill));
+
+/**
+ * The names a `skills:` line lists once the skill is given or taken back: `names` as they are where they say so already; else with the
+ * skill last, or without it in either spelling.
+ * @param names The names the line lists.
+ * @param skill The skill's name, as the line is to spell it.
+ * @param given Whether the line is to name it.
+ */
+export const skillsWith = (names: readonly string[], skill: string, given: boolean) => {
+  if (namesSkill(names, skill) === given) return names;
+  return given ? [...names, skill] : names.filter((name) => bareOf(name) !== bareOf(skill));
+};
+
+/**
+ * The names a step's file lists on its `skills:` line, none where it has no such line; null where the line cannot be read here.
+ * @param text The step's file.
+ */
+export const skillsOnFile = (text: string) => {
+  try {
+    return skillsLineIn(text).line?.value.names ?? [];
+  } catch {
+    return null;
+  }
+};
 
 /**
  * A step's file with `skill` named by its `skills:` line, or no longer: the line changed, written last in the frontmatter where there is
  * none, or taken out with its last name, and every other byte as it was. The text unchanged where the line says so already. Throws where
  * the file has no frontmatter, or the value runs over several lines, saying to edit the file.
  * @param text The step's file as read.
- * @param skill The skill's name.
+ * @param skill The skill's name, as the line is to spell it.
  * @param given Whether the line is to name it.
  */
 export function withSkillsLine(text: string, skill: string, given: boolean) {
-  const parts = text.startsWith('---') ? FRONTMATTER.exec(text) : null;
-  if (parts === null) throw new Error('The file has no frontmatter: edit the file.');
-  const [, open = '', front = '', rest = ''] = parts;
-  const line = SKILLS_LINE.exec(front);
+  const { open, front, rest, line } = skillsLineIn(text);
   if (line === null) return given ? `${open}${front}skills: ${skill}${open.endsWith('\r\n') ? '\r\n' : '\n'}${rest}` : text;
-  const [whole, key = '', value = '', comment = '', end = ''] = line;
-  const before = front.slice(0, line.index);
-  const after = front.slice(line.index + whole.length);
-  if (/^(?:[ \t]+\S|-[ \t])/.test(after) || (value.startsWith('[') && !value.endsWith(']')))
-    throw new Error('Its skills: value runs over several lines: edit the file.');
-  const names = namesOn(value);
-  if (names.includes(skill) === given) return text;
-  const next = given ? [...names, skill] : names.filter((name) => name !== skill);
+  const { before, key, value, comment, end, after } = line;
+  const next = skillsWith(value.names, skill, given);
+  if (next === value.names) return text;
   if (next.length === 0) return `${open}${before}${after}${rest}`;
-  const listed = next.join(', ');
-  const said = `${key.trimEnd()} ${value.startsWith('[') ? `[${listed}]` : listed}`;
-  return `${open}${before}${said}${comment}${end}${after}${rest}`;
+  return `${open}${before}${key} ${value.open}${next.join(', ')}${value.close}${comment}${end}${after}${rest}`;
 }
 
 /**

@@ -2,7 +2,8 @@
  * The Give sheet of a factory's skill: the factory's agents, then the steps of each of its workflows, each with one press — Give, or Take
  * back where its own file names the skill already. One of your library is changed on its own page, which it links, since it reaches every
  * factory that uses it; a repository's and Nemia's own have no press (`skillGiveOf`). A press writes that one file alone, so a refusal
- * stays on its own row; where the caller's save is another's to approve, the row says Proposed and links the proposal.
+ * stays on its own row; where a proposal still to come makes the change (the caller's save is
+ * another's to approve), the row says Proposed and links it, whoever filed it, until it is applied or declined.
  *
  * `GiveSkillList` is the list alone, drawn from its props, for its stories; `GiveSkill` reads the agents and the steps and writes, in the
  * kit's modal side sheet. A narrow row puts its press under its name.
@@ -16,8 +17,8 @@ import { invalidateSkills } from '@/lib/agentWrites';
 import { proposalsKey } from '@/lib/api/proposals';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
-import { giveSkill, skillHoldersQuery, type SkillGiven, type SkillHolderRow } from '@/lib/skillGives';
-import { PLACE_LABELS, skillGiveOf } from '@/lib/skills';
+import { giveSkill, holderKeyOf, proposalFor, skillHoldersQuery, type SkillGiven, type SkillHolderRow } from '@/lib/skillGives';
+import { namesSkill, PLACE_LABELS, skillGiveOf } from '@/lib/skills';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
 const AT_THE_RIGHT = 'ml-auto min-w-0';
@@ -31,13 +32,12 @@ const pageOf = (holder: SkillHolderRow) =>
     ? definitionLink('agent', holder.origin, holder.name, {})
     : workflowLink({}, holder.origin, holder.workflow, holder.name);
 
-/** What names one agent or step in the sheet: an agent's name, a step's behind its workflow's. */
-const keyOf = (holder: SkillHolderRow) => (holder.workflow === null ? holder.name : `${holder.workflow}/${holder.name}`);
-
-/** The link to the proposal a press filed, which takes the focus of the press it stands for. */
-function Proposed({ factory, proposal }: { factory: string; proposal: string }) {
+/** The link to the proposal that waits for this change; where a press here filed it, it takes the focus of that press. */
+function Proposed({ factory, proposal, pressed }: { factory: string; proposal: string; pressed: boolean }) {
   const at = useRef<HTMLSpanElement>(null);
-  useEffect(() => at.current?.querySelector('a')?.focus(), []);
+  useEffect(() => {
+    if (pressed) at.current?.querySelector('a')?.focus();
+  }, [pressed]);
   return (
     <span ref={at} data-give-proposed={proposal}>
       <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name: proposal }}>
@@ -59,9 +59,10 @@ function HolderOffer({
   factory: string;
   press: { data: SkillGiven | undefined; isPending: boolean; mutate: (given: boolean) => void };
 }) {
-  const named = holder.skills.includes(skill);
+  const named = namesSkill(holder.skills, skill);
   const offer = skillGiveOf({ origin: holder.origin, named });
-  if (press.data?.kind === 'proposed') return <Proposed factory={factory} proposal={press.data.proposal} />;
+  const proposal = proposalFor(holder, skill);
+  if (proposal !== null) return <Proposed factory={factory} proposal={proposal} pressed={press.data?.kind === 'proposed'} />;
   if (offer === 'none') return null;
   if (offer === 'page')
     return (
@@ -73,7 +74,7 @@ function HolderOffer({
     <Button
       variant={named ? 'outlined' : 'tonal'}
       size="xsmall"
-      aria-label={named ? `Take back ${skill} from ${keyOf(holder)}` : `Give ${skill} to ${keyOf(holder)}`}
+      aria-label={named ? `Take back ${skill} from ${holderKeyOf(holder)}` : `Give ${skill} to ${holderKeyOf(holder)}`}
       isPending={press.isPending}
       onPress={() => press.mutate(!named)}
     >
@@ -85,17 +86,21 @@ function HolderOffer({
 /** One agent or step: its name, where it is from unless it is the factory's, whether it has the skill, and its press. */
 function HolderRow({ holder, skill, factory, give }: { holder: SkillHolderRow; skill: string; factory: string; give: Give }) {
   const queryClient = useQueryClient();
-  const named = holder.skills.includes(skill);
+  const named = namesSkill(holder.skills, skill);
   const press = useMutation({
     scope: { id: `give-${factory}` },
     mutationFn: (given: boolean) => give(holder, given),
     onSuccess: async (done) => {
-      await (done.kind === 'proposed' ? queryClient.invalidateQueries({ queryKey: proposalsKey(factory) }) : invalidateSkills(queryClient));
+      await (done.kind === 'proposed'
+        ? Promise.all(
+            [proposalsKey(factory), skillHoldersQuery(factory).queryKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+          )
+        : invalidateSkills(queryClient));
     },
   });
   return (
     <li
-      data-give-holder={keyOf(holder)}
+      data-give-holder={holderKeyOf(holder)}
       data-given={named}
       className="flex min-w-0 flex-col gap-1 border-t border-outline-variant py-2 first:border-t-0"
     >
@@ -184,7 +189,7 @@ export function GiveSkillList({
 /**
  * The Give sheet of the skill `skill`: reads the factory's agents and steps, and writes each press.
  * @param props.factory The factory's name.
- * @param props.skill The skill's name; null while the sheet is shut.
+ * @param props.skill The skill's name, as a `skills:` line is to spell it; null while the sheet is shut.
  * @param props.onClose Called to close it.
  */
 export function GiveSkill({ factory, skill, onClose }: { factory: string; skill: string | null; onClose: () => void }) {

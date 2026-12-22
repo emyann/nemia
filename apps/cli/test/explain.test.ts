@@ -6,7 +6,7 @@
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CARD_KEY_MEANINGS } from 'objects';
-import { fieldRowsOf } from '../src/objects/explain.ts';
+import { fieldRowsOf } from 'objects';
 import { servedStore } from './served.ts';
 
 const store = await servedStore('nemia-cli-explain-', () => {});

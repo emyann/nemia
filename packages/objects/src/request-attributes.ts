@@ -228,6 +228,9 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'server.setPauseTimeout': at('update', 'pause', 'timeout', 'pause-timeout'),
   'server.pause': at('create', 'pause', null, 'pause'),
   'server.resume': at('delete', 'pause', null, 'resume'),
+  'server.wall': at('get', 'wall', null, 'bare'),
+  'server.allowBare': at('update', 'wall', 'bare', 'bare'),
+  'server.disallowBare': at('delete', 'wall', 'bare', 'bare'),
   'server.wait': at('get', 'feed', 'wait', 'wait'),
   'server.feed': at('get', 'feed', 'stream', null),
   'nemia.status': at('get', 'nemia', null, 'status'),
@@ -357,10 +360,10 @@ export const ACCESS_RESOURCES: readonly string[] = [
 
 /**
  * What acts on the machine outside every factory, each a plural covering its sub-resources: the catalogs and their plugins, a need's
- * fix and a harness's turn (`readiness`), an upgrade, and a new repository. Only the built-in `admin` role grants their writes; `view` and
+ * fix and a harness's turn (`readiness`), an upgrade, a new repository, and whether sessions run with no wall (`wall`). Only the built-in `admin` role grants their writes; `view` and
  * `edit` still read them.
  */
-export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories'];
+export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories', 'wall'];
 
 /** The verb a kind route does, as discovery reads it. */
 const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {

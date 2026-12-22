@@ -1,6 +1,7 @@
 /**
  * The words of the store's pause: `nemia pause` (`--now` among it, whose `--yes` is the command line's own question), `nemia
  * pause-timeout` and `nemia resume`, and the form a timeout takes (`timeoutRefusal`), which the orchestrator's pause reads the same way.
+ * And `nemia bare`, the other switch of the whole store: whether its sessions may run with no wall.
  * The pause that stands and what a pause at once would stop are read on the api alone (`paused`, `pause now`). Pure.
  */
 import type { Args, CommandWords, Flag } from './command.ts';
@@ -162,4 +163,57 @@ export const RESUME_WORDS = {
   writes: true,
   ticks: true,
   class: 'act',
+} as const satisfies CommandWords;
+
+/** `nemia bare`'s form, as each of its refusals ends on it. */
+const BARE_SHAPE = 'nemia bare [allow [--why "<words>"] | off]';
+
+/** `nemia bare allow`'s `--why`. */
+const BARE_SAID: readonly Said[] = [{ flag: '--why', key: 'why', takes: 'the words for why sessions run with no wall', cap: WHY_CAP }];
+
+/** `nemia bare allow`'s `--why`, with its refusal of a value left out. */
+const BARE_TAKES = takesOf(BARE_SAID, BARE_SHAPE);
+
+/**
+ * Why `nemia bare`'s arguments are refused before anything is read, or null: a word that is neither `allow` nor `off`, or a `--why`
+ * with nothing allowed.
+ * @param args The command line's arguments, by key.
+ */
+const bareRefusal = (args: Args) => {
+  const { set, why } = args;
+  if (set !== undefined && set !== 'allow' && set !== 'off') return `nemia bare takes allow or off, not ${String(set)}: ${BARE_SHAPE}.`;
+  if (why !== undefined && set !== 'allow') return `--why says why sessions are allowed to run with no wall: ${BARE_SHAPE}.`;
+  return BARE_SAID.map((s) => saidRefusal(args, s, BARE_TAKES)).find((r) => r !== null) ?? null;
+};
+
+/** `nemia bare`: whether the store's sessions may run with no wall where the machine cannot make one, read bare, allowed and taken back. */
+export const BARE_WORDS = {
+  name: 'bare',
+  served: [
+    { endpoint: 'server.wall', tool: false },
+    { endpoint: 'server.allowBare', tool: false },
+    { endpoint: 'server.disallowBare', tool: false },
+  ],
+  usage: '[allow [--why "<words>"] | off]',
+  help: [
+    'whether sessions run inside a wall that keeps them from the rest of your',
+    'files; bare, says how this machine stands and what to install where it',
+    'cannot make one. No session starts on such a machine until it can, or',
+    'until you allow it here:',
+    'allow: every session of this store may run with no wall, on a machine',
+    'that cannot make one; one that can still walls them all; --why: the',
+    'reason, kept beside your name',
+    'off: take it back; a session at work ends as it would have',
+    "a person's alone: refused to an agent's session, whatever its roles",
+  ],
+  spec: {
+    positionals: [{ key: 'set', takes: 'optional', kind: 'name' }],
+    flags: [...saidFlags(BARE_SAID, 'nemia bare', 'a word', BARE_TAKES, BARE_SHAPE)],
+    unknown: (arg) => `nemia bare does not take ${arg}: ${BARE_SHAPE}.`,
+    apart: (_value, flag) => takesFor(BARE_TAKES, flag),
+  },
+  check: bareRefusal,
+  writes: true,
+  ticks: true,
+  class: 'none',
 } as const satisfies CommandWords;

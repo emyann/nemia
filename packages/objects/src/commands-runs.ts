@@ -23,12 +23,13 @@ import { ASSIGN_WORDS } from './commands-runs-assign.ts';
 import { CONDITION_WORDS } from './commands-runs-condition.ts';
 import { APPROVE_WORDS, approveRefusal, RETRY_WORDS, retryRefusal, SAY_WORDS } from './commands-runs-answer.ts';
 import { PRUNE_WORDS } from './commands-runs-forget.ts';
-import { PAUSE_TIMEOUT_WORDS, PAUSE_WORDS, pauseRefusal, pauseTimeoutCheck, RESUME_WORDS, timeoutRefusal } from './commands-runs-pause.ts';
+import { BARE_WORDS, PAUSE_TIMEOUT_WORDS, PAUSE_WORDS, pauseRefusal, pauseTimeoutCheck, RESUME_WORDS, timeoutRefusal } from './commands-runs-pause.ts';
 import { START_WORDS } from './commands-runs-start.ts';
 
 export {
   APPROVE_WORDS,
   ASSIGN_WORDS,
+  BARE_WORDS,
   BY_CAP,
   CANCEL_WORDS,
   CONDITION_WORDS,
@@ -75,4 +76,5 @@ export const RUN_WORDS = [
   PAUSE_WORDS,
   PAUSE_TIMEOUT_WORDS,
   RESUME_WORDS,
+  BARE_WORDS,
 ] as const satisfies readonly CommandWords[];

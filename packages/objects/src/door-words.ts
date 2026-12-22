@@ -186,6 +186,8 @@ export { DECIDE_LABELS, type DecideLabel, LESSON_STATES, type LessonState, AGENT
 export {
   FINISHING_KINDS,
   type FinishingKind,
+  WALL_STATES,
+  type WallState,
   INTERRUPT_KINDS,
   type InterruptKind,
   METRIC_TYPES,

@@ -1,8 +1,8 @@
 /**
  * The group of the server and the machine (`ServerGroup`), added to the one `Api` (`api.ts`) beside the objects: whether the api answers
  * and what it runs, what the repository offers a step, your store, the floor's gauges (the run slots, the passes, the series, the
- * metrics, the daemon, the quota), the store's pause read, put and lifted and its timeout read and set, the flow numbers, and the feed
- * followed as server-sent events.
+ * metrics, the daemon, the quota), the store's pause read, put and lifted and its timeout read and set, the machine's wall read and the
+ * person's word that sessions run bare given and taken back, the flow numbers, and the feed followed as server-sent events.
  * None of them is a kind, so discovery lists none (`resourcesOf` skips a group no kind has).
  *
  * Each answer is a plain Schema of JSON here. Where an answer holds a deep part another reader owns — a pass's phases, a group of the flow
@@ -13,12 +13,12 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, InternalError, Invalid, NotFound } from './api-errors.ts';
+import { BadRequest, Conflict, Forbidden, InternalError, Invalid, NotFound } from './api-errors.ts';
 import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
-import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY, STATS_VIEWS } from './words.ts';
+import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY, STATS_VIEWS, WALL_STATES } from './words.ts';
 import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
@@ -225,6 +225,41 @@ export const PauseTimeoutWrite = Schema.Struct({
   }),
 }).annotate({ identifier: 'PauseTimeoutWrite' });
 export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
+
+/** A person's word that the store's sessions may run with no wall: since when, whose, and why. */
+export const BareAllowed = Schema.Struct({
+  at: Schema.String.annotate({ description: 'Since when sessions may run with no wall, as an ISO 8601 time.' }),
+  by: Schema.String.annotate({ description: 'The user who allowed it.' }),
+  why: Schema.optionalKey(Schema.String.annotate({ description: 'Why they allowed it; absent where they did not say.' })),
+  actor: Schema.optionalKey(Actor),
+}).annotate({
+  identifier: 'BareAllowed',
+  description: "A person's word that the store's sessions may run with no wall: since when, whose, and why.",
+});
+export type BareAllowed = typeof BareAllowed.Type;
+
+/** What `GET /api/wall` and the two writes of `/api/wall/bare` answer: whether the machine walls its sessions, and the person's word. */
+export const Wall = Schema.Struct({
+  state: Schema.Literals(WALL_STATES).annotate({ description: 'Whether this machine runs each session inside a wall, or cannot.' }),
+  message: Schema.String.annotate({ description: 'What the machine lacks to make a wall, or that it makes one.' }),
+  fixes: Schema.Array(
+    Schema.Struct({
+      message: Schema.String.annotate({ description: 'What the command does.' }),
+      command: Schema.String.annotate({ description: 'The command a person types on the machine.' }),
+    }).annotate({ description: 'One command that mends the machine.' }),
+  ).annotate({ description: 'The commands that let the machine make a wall; empty where it does, or where none would.' }),
+  bare: OrNull(BareAllowed, "The person's word that sessions may run with no wall; null where none stands."),
+}).annotate({
+  identifier: 'Wall',
+  description: "Whether this machine walls its sessions, what it lacks, and the person's word that they may run with no wall.",
+});
+export type Wall = typeof Wall.Type;
+
+/** `PUT /api/wall/bare`'s body, `nemia bare allow`'s `--why`. */
+export const BareWrite = Schema.Struct({
+  why: Schema.optionalKey(Schema.String.annotate({ description: 'Why sessions may run with no wall.' })),
+}).annotate({ identifier: 'BareWrite' });
+export type BareWrite = typeof BareWrite.Type;
 
 /**
  * `GET /api/stats`' query: `view` what it answers, `from` and `to` UTC days, `by` what the rows go by, and the facts kept by `agent`,
@@ -620,6 +655,22 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.delete('resume', '/api/pause', { success: Resumed, error: [NotFound, InternalError] }).annotate(
     OpenApi.Description,
     "Lifts the store's pause: each parked session goes on as the same try, and the next pass files what waits. Answers Resumed, the pause lifted.",
+  ),
+  HttpApiEndpoint.get('wall', '/api/wall', { success: Wall, error: readErrors }).annotate(
+    OpenApi.Description,
+    "Reads whether this machine runs each session inside the operating system's wall, what it lacks with the commands that mend it, and whether a person allowed sessions to run without one. While the machine cannot and nobody allowed it, no session starts. Answers Wall.",
+  ),
+  HttpApiEndpoint.put('allowBare', '/api/wall/bare', {
+    payload: BareWrite,
+    success: Wall,
+    error: [BadRequest, Forbidden, Invalid, InternalError],
+  }).annotate(
+    OpenApi.Description,
+    "Records a person's word that sessions may run with no wall where this machine cannot make one; a word that stands is kept as it is. A machine that can wall still walls every session. Refused to an agent's session (Forbidden, reason PersonOnly), whatever its roles grant. Answers Wall, as it reads then.",
+  ),
+  HttpApiEndpoint.delete('disallowBare', '/api/wall/bare', { success: Wall, error: [Forbidden, NotFound, InternalError] }).annotate(
+    OpenApi.Description,
+    "Takes back a person's word that sessions may run with no wall: where the machine cannot make one, no session starts from then on, and one at work ends as it would have. Refused to an agent's session (Forbidden, reason PersonOnly), and NotFound where no word stands. Answers Wall, as it reads then.",
   ),
   HttpApiEndpoint.get('wait', '/api/feed/wait', { query: FeedWaitQuery, success: FeedWait, error: [BadRequest, Invalid] }).annotate(
     OpenApi.Description,

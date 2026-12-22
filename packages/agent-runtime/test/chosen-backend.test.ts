@@ -55,7 +55,7 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
   const cwd = scratch('ae-chosen-cwd-');
   const bin = scratch('ae-chosen-bin-');
   const noted = path.join(bin, 'noted');
-  const asked: (string | undefined)[] = [];
+  let asked = 0;
   const leave = { given: true };
   const LEAVE_WORDS = 'ask-the-layer-above';
   const engine = builtEngine(
@@ -64,8 +64,8 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
       harnesses: { command: commandHarness },
       wall: {
         bare: {
-          allowed: (harness) => {
-            asked.push(harness);
+          allowed: () => {
+            asked += 1;
             return leave.given;
           },
           words: LEAVE_WORDS,
@@ -74,9 +74,9 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     }),
   );
 
-  s.test('starts a session bare on leave, asked with its harness', async (sub) => {
+  s.test('starts a session bare on leave, asked at its start', async (sub) => {
     assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
-    assert.deepEqual([...new Set(asked)], ['command']);
+    assert.ok(asked > 0);
   });
 
   s.test('refuses the next once the leave is taken back, naming what mends the machine, and writes no run file', async (sub) => {

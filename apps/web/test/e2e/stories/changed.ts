@@ -11,7 +11,8 @@
  *
  * The change's paths are the work's own since the merge base of HEAD and `--base`, as the factory's picture check reads them: its commits
  * along the first parent, and of a merge only its resolution, so a path a merged branch changed is not the work's; `--changed` names
- * them instead, each from the workspace root. A changed part that owes a story and that no story reaches is bare, and refused, exit 1,
+ * them instead, each from the workspace root. A changed part that owes a story (`owesAStory`, `.storybook/ladder.ts`: the look's, and a
+ * feature's that does more than compose parts, read from its source) and that no story reaches is bare, and refused, exit 1,
  * naming each and the story file to write beside it (`storiesTouched`, `touched.ts`): a story is touched when a file its imports reach,
  * through every import of the board's own (`src` and `.storybook`), is one of them, or a file every story is drawn in.
  *
@@ -38,10 +39,12 @@ import type { Browser } from 'playwright';
 import { storyNameFromExport, toId } from 'storybook/internal/csf';
 import type { StoryReach } from '../../../contracts/touched-stories.contract.ts';
 import { APPROVED, CANDIDATES, LIGHT, LIGHT_CANARIES } from '../../../.storybook/approved.ts';
+import { owesAStory, rungOf } from '../../../.storybook/ladder.ts';
+import { composesOnly } from '../../composes.ts';
 import { ownOf, reached } from '../../reach.ts';
 import { storyModuleOf } from '../../stories.ts';
 import { composeMatch, matchesOf, targetsOf, type Match } from './targets.ts';
-import { owesAStory, storiesTouched } from './touched.ts';
+import { storiesTouched } from './touched.ts';
 
 /** The board's folder, from the workspace root. */
 const BOARD = 'apps/web';
@@ -157,6 +160,12 @@ const storyFiles = (root: string) =>
     .filter((file) => isStoryFile(file) && fs.existsSync(path.join(root, file)))
     .sort();
 
+/** Whether the workspace at `root` holds `file` and it owes a story: a part of the look, or a feature that does more than compose parts. */
+const owes = (root: string, file: string) =>
+  rungOf(file) !== 'none' &&
+  fs.existsSync(path.join(root, file)) &&
+  owesAStory(rungOf(file), composesOnly(fs.readFileSync(path.join(root, file), 'utf8')));
+
 /**
  * What `changed` touches of the stories of the workspace at `root`: the ids of each touched story file, in path order, and the bare
  * parts.
@@ -166,7 +175,7 @@ const storyFiles = (root: string) =>
 const touchedOf = (root: string, changed: readonly string[]) => {
   const drawn = drawnIn(root);
   const reach = storyFiles(root).map((story) => reachOf(root, story, drawn));
-  const owing = [...new Set(changed.filter((file) => owesAStory(file) && fs.existsSync(path.join(root, file))))];
+  const owing = [...new Set(changed.filter((file) => owes(root, file)))];
   const touched = storiesTouched(changed, reach, owing);
   return { stories: touched.stories.flatMap((file) => idsOf(fs.readFileSync(path.join(root, file), 'utf8'))), bare: [...touched.bare] };
 };

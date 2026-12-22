@@ -113,7 +113,7 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
     'file',
     e.file({
       id,
-      harness: 'command',
+      harness: 'machine',
       priority: ASKED_PRIORITY,
       brief: `upgrade the server to ${tag}`,
       cwd: home,

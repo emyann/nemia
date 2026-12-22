@@ -98,7 +98,7 @@ test("a place's fix is filed as a command task with the tools folder on its PATH
   assert.equal(fix.phase, 'pending');
   const filed = engine().tasks.get(fix.id)?.spec;
   assert.ok(filed);
-  assert.equal(filed.harness, 'command');
+  assert.equal(filed.harness, 'machine');
   assert.equal(filed.cwd, ROOT);
   const env = (filed.config as { env: Record<string, string> }).env;
   assert.equal(env.PATH?.split(path.delimiter)[0], path.join(toolsDir(ROOT), 'bin'));
@@ -161,7 +161,7 @@ test("a harness's install is found by its name and filed; a fix a person types i
   assert.equal(typed.exitCode, 2);
   assert.deepEqual(engine().filings, []);
   const fix = await run(startFix({ need: DEFAULT_HARNESS }));
-  assert.equal(engine().tasks.get(fix.id)?.spec.harness, 'command');
+  assert.equal(engine().tasks.get(fix.id)?.spec.harness, 'machine');
   assert.equal(engine().tasks.get(fix.id)?.spec.cwd, ROOT);
 });
 
@@ -247,7 +247,7 @@ test("the store's tools need is found by its name and filed in the store's folde
   const fix = await run(startFix({ need: 'tools' }));
   const filed = engine().tasks.get(fix.id)?.spec;
   assert.ok(filed);
-  assert.equal(filed.harness, 'command');
+  assert.equal(filed.harness, 'machine');
   assert.equal(filed.cwd, ROOT);
   const { command } = filed.config as { command: string[] };
   assert.ok(command.at(-1)?.endsWith(toolsNeed(ROOT).fixes?.[0]?.command ?? 'no fix'), "the need's fix is what is filed");

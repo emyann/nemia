@@ -93,6 +93,20 @@ export const englishStrings: Plugin = {
   },
 };
 
+/**
+ * The Java grammar shiki's XML grammar brings for the Java of a JSP page, named and empty: the XML grammar still finds it, tags and
+ * attributes are drawn as before, and the script leaves out 27 KB no card reads.
+ */
+export const noJava: Plugin = {
+  name: 'no-java',
+  setup(build) {
+    build.onLoad({ filter: /\/@shikijs\/langs\/dist\/java\.mjs$/ }, () => ({
+      contents: "export default [{ name: 'java', scopeName: 'source.java', patterns: [], repository: {} }];",
+      loader: 'js',
+    }));
+  },
+};
+
 /** The options every bundle shares: one minified browser script, the board's `@/` alias, its CSS imports left to the stylesheet. */
 export const esbuildBase = {
   bundle: true,

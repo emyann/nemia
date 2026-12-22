@@ -1,8 +1,9 @@
 /**
  * What sdlc's CI watcher writes for one condition of one step's try (`packages/templates/sdlc/carried/ci-watch.ts`, the program
  * `programs/ci-watch/program.yaml` the daemon keeps running per factory): `conditionDue`, whether the step has reached the condition;
- * `headWrite`, the condition `ci`, CI at the head of the run's pull request; and `mergeWrite`, the condition `base-ci`, CI at the merge
- * commit the run landed as on the base branch. Pure: the watcher reads the api and GitHub, hands each what it read, and acts on its word.
+ * `pushedWrite`, the condition `pushed`, the run's branch on the remote and its pull request; `headWrite`, the condition `ci`, CI at the
+ * head of that pull request; and `mergeWrite`, the condition `base-ci`, CI at the merge commit the run landed as on the base branch. Pure:
+ * the watcher reads the api and GitHub, hands each what it read, and acts on its word.
  *
  * Level-triggered: each pass reads the world again and carries nothing between passes. Once a re-run is read from GitHub's `run_attempt`
  * (`Red`), a dispatch from the runs GitHub holds at the head (`stuck`), and a condition already decided for the try from what the api
@@ -104,12 +105,118 @@ const conditionDueSpec = spec<(checking: boolean, waits: boolean, ahead: readonl
   ensures: {
     dueExactlyWhereItIsWaitedOnAndTheChecksAheadPassed: {
       description:
-        "A condition is due exactly where the step is checking its try (its session does not run), a check of it waits on the condition, and every check listed before the first such check passed on this try: the push, which proves the pull request's head is the step's commit, comes first",
+        "A condition is due exactly where the step is checking its try (its session does not run), a check of it waits on the condition, and every check listed before the first such check passed on this try: `pushed`, which is True once the pull request's head is the step's commit, comes before `ci`",
       condition: ({ input: [checking, waits, ahead], output }) => output === (checking && waits && ahead.every((passed) => passed)),
     },
   },
 });
 export type ConditionDue = Implementation<typeof conditionDueSpec>;
+
+/**
+ * The open pull requests whose head is the run's branch: `none`; `open`, one, ready and based on the remote's default branch; `draft`, one
+ * marked a draft; `otherBase`, one based on another branch; or `several`, more than one. A closed or merged one is none of them.
+ */
+export type Opened = 'none' | 'open' | 'draft' | 'otherBase' | 'several';
+
+/**
+ * Where the push of the step's commit to the run's own branch stands in this pass: `due`, not made yet; `made`, the remote's branch is at
+ * the commit; `rejected`, the remote refused the ref; `failed`, no answer of the remote's about the ref (the network, a sign-in git could
+ * not use), which says nothing of the work.
+ */
+export type Push = 'due' | 'made' | 'rejected' | 'failed';
+
+/**
+ * Where GitHub's answer to the last write of the pull request stands in this pass (its opening, or its title, description and labels):
+ * `none`, nothing was refused; `refused`, GitHub refused what the closeout gives (HTTP 422: a title too long, no commit between the
+ * base and the branch); `failed`, any other failure, which says nothing of the work, a pull request GitHub says exists already among them.
+ */
+export type Asked = 'none' | 'refused' | 'failed';
+
+/** What the watcher read for the condition `pushed` of a step's try; read again after each act of the same pass. */
+export type PushedRead = {
+  /** The step has reached the condition (`conditionDue`). */
+  readonly due: boolean;
+  /** `True` or `False` is written for the try the step is on. */
+  readonly decided: boolean;
+  /** `gh` is on the PATH and signed in, and the step's repository has a remote `origin`. */
+  readonly reachable: boolean;
+  /**
+   * The label rules can be followed: each is well formed, each label one gives is the repository's, and one of them at least matches the
+   * run's labels; or the factory names no rule. False where the repository could not be reached is not read: `reachable` says it.
+   */
+  readonly labelled: boolean;
+  /** The step's workspace is on the run's own result branch, which is not the remote's default branch. */
+  readonly own: boolean;
+  /** The step's closeout gives a title and a description, neither blank. */
+  readonly told: boolean;
+  readonly opened: Opened;
+  readonly push: Push;
+  readonly asked: Asked;
+  /** The open pull request has the closeout's title and description and the labels the rules give, and no other a rule could give. */
+  readonly matches: boolean;
+  /** The open pull request's head is the step's commit, read again for a bounded few seconds after the push. */
+  readonly shown: boolean;
+};
+
+/**
+ * What the watcher does for the condition `pushed`: `nothing`; `push`, push the step's commit to the run's own branch, never forced;
+ * `open`, open the pull request; `update`, set its title, description and labels; `wait`, write `Unknown` with why; `pass`, write `True`
+ * with the pull request's address; `retry`, write `False` the step's own session answers; `person`, write `False` a person answers.
+ * After `push`, `open` and `update` the pass reads again and asks again; every other act ends it.
+ */
+export type PushedAct = 'nothing' | 'push' | 'open' | 'update' | 'wait' | 'pass' | 'retry' | 'person';
+
+/** Only a person can answer: no sign-in or no remote, label rules that cannot be followed, or a pull request that is not one to judge. */
+const personsOwn = (r: PushedRead) =>
+  !r.reachable || !r.labelled || r.opened === 'draft' || r.opened === 'otherBase' || r.opened === 'several';
+
+/** The step's session can answer: it is off the run's branch, gave no title or description, or the remote or GitHub refused its work. */
+const sessionsOwn = (r: PushedRead) => !r.own || !r.told || r.push === 'rejected' || r.asked === 'refused';
+
+/** The watcher may act on the world: the condition is live, and nobody has anything to answer. */
+const clear = (r: PushedRead) => live(r) && !personsOwn(r) && !sessionsOwn(r);
+
+/** The step's commit is on the remote's branch, and the last write of the pull request did not fail. */
+const landed = (r: PushedRead) => clear(r) && r.push === 'made' && r.asked === 'none';
+
+const pushedWriteSpec = spec<(read: PushedRead) => PushedAct>({
+  ensures: {
+    nothingBeforeItIsDueOrOnceDecided: {
+      description:
+        'Nothing is written, pushed or opened before the step reaches the condition, or once True or False is written for its try',
+      condition: ({ input: [r], output }) => (output === 'nothing') === !live(r),
+    },
+    aPersonAnswersWhatNoTryMends: {
+      description:
+        'False for a person is written exactly where gh is not signed in, there is no origin, the label rules cannot be followed, or the pull request is a draft, on another base or one of several, whatever the session could answer besides',
+      condition: ({ input: [r], output }) => (output === 'person') === (live(r) && personsOwn(r)),
+    },
+    theSessionAnswersItsOwn: {
+      description:
+        'False for a retry is written exactly where nothing waits on a person and the workspace is off the run branch, the closeout gives no title or description, the push was rejected, or GitHub refused the pull request as told',
+      condition: ({ input: [r], output }) => (output === 'retry') === (live(r) && !personsOwn(r) && sessionsOwn(r)),
+    },
+    pushesOnceNothingRefusesIt: {
+      description: 'The branch is pushed exactly where nothing is anyone’s to answer and the push of this pass is not made yet',
+      condition: ({ input: [r], output }) => (output === 'push') === (clear(r) && r.push === 'due'),
+    },
+    opensOnlyWhereNoneIsOpen: {
+      description: 'A pull request is opened exactly where the commit is on the remote and none is open for the branch: never a second one',
+      condition: ({ input: [r], output }) => (output === 'open') === (landed(r) && r.opened === 'none'),
+    },
+    updatesOnlyWhatDiffers: {
+      description:
+        'The open pull request is written to exactly where the commit is on the remote and its title, description or labels are not what they should be: what is right already is left alone',
+      condition: ({ input: [r], output }) => (output === 'update') === (landed(r) && r.opened === 'open' && !r.matches),
+    },
+    passesAPullRequestAtTheCommit: {
+      description:
+        "True is written exactly where the commit is on the remote and the one open pull request is as told, labelled, and at the step's commit",
+      condition: ({ input: [r], output }) => (output === 'pass') === (landed(r) && r.opened === 'open' && r.matches && r.shown),
+    },
+  },
+});
+export type PushedWrite = Implementation<typeof pushedWriteSpec>;
 
 const headWriteSpec = spec<(read: HeadRead) => Act>({
   ensures: {

@@ -10,8 +10,9 @@ change nothing outside the workspace either: no pull request, comment or issue, 
 Read files with Read, list with Glob, search with Grep or `git grep`, and use any shell command that only reads: a pipe, a loop, `sed -n` or
 `git diff --no-index` between two files is fine. The store is read through `nemia get`, `nemia step <run> <step>` and
 `nemia stats`, never through its folder. A path with a `$` in its name goes in single quotes. Where the run's change is judged on GitHub,
-you read its pull request through the GitHub server, `mcp__github__pull_request_read` with `get`, `get_status` and `get_check_runs`, by the
-number its address ends on; `gh` is refused you. A subagent you start reads none of this, so put the read-only paragraph in its prompt.
+you find its pull request by the run's branch through the GitHub server, `mcp__github__list_pull_requests` with `head` as
+`<owner>:<branch>`, and read it by its number, `mcp__github__pull_request_read` with `get`, `get_status` and `get_check_runs`; `gh` is
+refused you. A subagent you start reads none of this, so put the read-only paragraph in its prompt.
 
 Follow *How you review*, below. Sign off `done` with your findings, and with `again` true only
 when a finding is worth another round of work; false when the change is done as far as a review can tell. A finding you raised

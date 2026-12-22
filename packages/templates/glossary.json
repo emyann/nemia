@@ -25,6 +25,10 @@
       "meaning": "the labels sdlc gives its own machinery, prefixed sdlc/ so a person tells them from their own: sdlc/stage (`backlog` or `sprint`, where the card sits in the person's planning) and sdlc/state (`refine` or `ready-to-work`, how ready it is), both read by the `front-door` trigger, and sdlc/sprint (a week, such as `w48`), a planning mark nothing reads. A card with no sdlc/stage is in the backlog, and is never queued (`packages/templates/sdlc/nemia.yaml`, `apps/docs/src/content/docs/docs/sdlc.mdx`)."
     },
     {
+      "term": "pushed",
+      "meaning": "the condition of an implement step that says the run's branch is pushed at the commit the round made and its pull request is open, titled, described and labelled, with its address; written by github-landing's ci-watch program and waited on by the step's `push` check, before `ci` (`packages/templates/add-ons/github-landing/carried/pushed.ts`). local-landing has none."
+    },
+    {
       "term": "woken pass",
       "meaning": "a pass of sdlc's land or ci-watch program begun by a frame of the factory's runs' watch, which reads GitHub or git only for what the store moved; a full pass is the backstop's, every 30 s at the latest, and reads every due condition (`packages/templates/sdlc/carried/follow.ts`).",
       "type": "PassKind"

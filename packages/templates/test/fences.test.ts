@@ -293,12 +293,12 @@ test('each shared deny refuses a call of the list', () => {
   assert.deepEqual(idle, []);
 });
 
-test("every agent's fence refuses an edit of the store's definitions, three refuse gh, and Grace opens her pull request", () => {
+test("every agent's fence refuses an edit of the store's definitions, three refuse gh, and Grace reads a red CI", () => {
   const edits: Call[] = ['factories', 'workflows', 'inbox'].map((folder) => ({ tool: 'Edit', path: `/srv/nemia-store/${folder}/x` }));
   for (const agent of TEAM) assert.deepEqual(runsOf('shipped', agent, edits), [], agent);
   for (const agent of HOST) assert.deepEqual(runsOf('shipped', agent, [bash('gh pr merge 1'), bash('gh')]), [], agent);
-  const opens: Call[] = ['create_pull_request', 'update_pull_request'].map((tool) => ({ tool: `mcp__github__${tool}` }));
-  assert.deepEqual(runsOf('github', 'grace', [...opens, bash('git commit -m x')]), [...opens.map(shown), 'Bash(git commit -m x)']);
+  const reads: Call[] = ['actions_list', 'get_job_logs', 'pull_request_read'].map((tool) => ({ tool: `mcp__github__${tool}` }));
+  assert.deepEqual(runsOf('github', 'grace', [...reads, bash('git commit -m x')]), [...reads.map(shown), 'Bash(git commit -m x)']);
 });
 
 test('REFUSED: on the fences with lines cut, every agent pushes, runs a pass of the daemon and approves as the person', () => {

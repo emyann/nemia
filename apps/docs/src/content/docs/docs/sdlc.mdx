@@ -48,8 +48,8 @@ fence blocks edits to your store's factories, workflows, and inbox.
 In build and quick:
 
 - When its check fails, implement retries on its own, up to twice per round, and receives what the check printed.
-- For a failure only you can resolve (no `gh`, a draft pull request, CI that never ran), its scripts exit with code 78. Implement's
-  check failure policy lists that code, so the run waits for you instead of retrying.
+- For a failure only you can resolve, the run waits for you instead of retrying: on GitHub, a missing `gh` sign-in or a draft pull
+  request; anywhere, a check of your own that exits with code 78, which implement's check failure policy lists.
 - Past its budget, after its second retry, or when a check didn't finish, the run waits for you.
 
 ## Its add-ons
@@ -151,8 +151,9 @@ tests.
 
 ## Before you apply it on GitHub
 
-With github-landing, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. Before a build or
-quick run can land:
+With github-landing, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. The add-on's `ci-watch`
+program pushes each round and opens the pull request, with the title and description the implement step signed off with. Before a build
+or quick run can land:
 
 - **`gh` is signed in** on the machine the daemon runs on, with an account that can push your repository's branches and open and
   merge its pull requests.
@@ -239,6 +240,23 @@ be attached before it: list github-landing or local-landing ahead of it, as the 
 
 ```bash
 nemia factory upgrade myapp --to 18.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 19.0.0
+
+In version 19.0.0, no agent pushes or opens a pull request. github-landing's `ci-watch` program does both, on the machine the daemon
+runs on, as the account `gh` is signed in with there. Implement signs off with a `title` and a `description`, and no longer with
+`pullRequest`. github-landing and local-landing move to 2.0.0, approve-candidates to 2.1.0 and security-review to 2.2.0; each needs
+sdlc 19.
+
+If a file you changed in build or quick still names `pullRequest`, the preview lists it under `breaks:` and the upgrade waits until you
+correct it. A review step that read the address from implement can find the pull request by the run's branch instead. Runs already
+started finish the way they began.
+
+```bash
+nemia factory upgrade myapp --to 19.0.0 --dry-run
 ```
 
 Then run the command the preview prints.

@@ -4,9 +4,9 @@
  * (`fixtures/stand-in-claude.ts`, plan `mcp`: the helper run for each call, as Claude Code's docs say), a real local MCP server that
  * answers 200 to the one token it accepts now, and a real local token endpoint that counts its refreshes.
  *
- * What it holds: a call made after the held token lapsed carries the refreshed token and is answered; no token is in the task's
- * journal, a run file, a request file or the stand-in's argv; two helpers started at once make one refresh; a refresh the provider
- * refuses removes the token and the helper prints no header.
+ * What it holds: once the held token is due, the engine's tick refreshes it, and a call of the running job carries the new token and is
+ * answered; no token is in the task's journal, a run file, a request file or the stand-in's argv; and the helper only reads, and prints
+ * no header for a lapsed token.
  *
  * Real servers over `node:http`, because the helper is a child process, which MSW cannot reach (`remote-server.ts` is the precedent).
  *
@@ -23,12 +23,14 @@ import { promisify } from 'node:util';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { until, WAITED } from '../src/waits/index.ts';
+import { handedFileOf } from '../src/harness/mcp-handed.ts';
 import { holdToken, tokenFileOf, TOKENS_FOLDER } from '../src/harness/mcp-token.ts';
 
 const CONFIG = scratch('ae-helper-config-');
 process.env.CLAUDE_CONFIG_DIR = CONFIG;
 
 const { Engine } = await import('../src/index.ts');
+const { REFRESH_RETRY_MS } = await import('../src/service/mcp-refresh.ts');
 const { builtEngine } = await import('./engine.ts');
 const { STAND_IN } = await import('./attached-held.ts');
 
@@ -61,15 +63,15 @@ const mcpServer = async () => {
   return { url: `${url}/mcp`, state };
 };
 
-/** A token endpoint that answers each refresh grant with `answer` after `delayMs`, counting the refresh tokens it was shown. */
-const tokenEndpoint = async (answer: { status: number; body: object }, delayMs = 0) => {
+/** A token endpoint that answers each refresh grant with `answer`, counting the refresh tokens it was shown. */
+const tokenEndpoint = async (answer: { status: number; body: object }) => {
   const asked: string[] = [];
   const url = await listening((request, response) => {
     let text = '';
     request.on('data', (d) => (text += String(d)));
     request.on('end', () => {
       asked.push(new URLSearchParams(text).get('refresh_token') ?? '');
-      setTimeout(() => response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body)), delayMs);
+      response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
     });
   });
   return { url: `${url}/token`, asked };
@@ -135,6 +137,11 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     mcp.state.accepts.add(ACCESS_2);
     const before = calls();
     holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' }, Date.now() - 9 * HOUR);
+    const { dueInMs } = await Effect.runPromise(engine.tick());
+    assert.ok(dueInMs !== undefined && dueInMs <= REFRESH_RETRY_MS, 'the tick says when it looks at the token again');
+    const record = tokenFileOf(root, 'github', server);
+    const holds = () => JSON.parse(fs.readFileSync(record, 'utf8')).accessToken === ACCESS_2;
+    await until(t, holds, 'the tick refreshed the token', { everyMs: 50 });
     fs.writeFileSync(path.join(dir, 'mcp-call'), '');
     await until(t, () => calls() === before + 2, 'the call after the token lapsed was refused, then retried', { everyMs: 50 });
 
@@ -144,7 +151,6 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
       { bearer: ACCESS_2, status: 200 },
     ]);
     assert.deepEqual(provider.asked, [REFRESH_1], 'one refresh, with the refresh token held');
-    assert.equal(JSON.parse(fs.readFileSync(tokenFileOf(root, 'github', server), 'utf8')).accessToken, ACCESS_2);
 
     const argv = fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8');
     const initialize = fs.readFileSync(path.join(dir, 'initialize.jsonl'), 'utf8');
@@ -152,7 +158,7 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
       initialize.includes('headersHelper') && initialize.includes(path.basename(HELPER)),
       'the initialize request carries the helper command',
     );
-    assert.ok(initialize.includes(tokenFileOf(root, 'github', server)), 'and the token file’s path');
+    assert.ok(initialize.includes(handedFileOf(record)), 'and the path of the file it reads the token from');
     assert.ok(!argv.includes('headersHelper'), 'and no command line does');
     const written = filesUnder(root, path.join(root, TOKENS_FOLDER)).filter((f) => ANY_TOKEN.test(fs.readFileSync(f, 'utf8')));
     assert.deepEqual(written, [], 'no token, access or refresh, is in the journal, a run file, a request file or the stand-in’s argv');
@@ -197,22 +203,15 @@ describe('the helper, run by Claude Code as a child process', () => {
     return JSON.parse(stdout) as Record<string, string>;
   };
 
-  test('two helpers started at once on an expired token make one refresh, and both print the new token', async () => {
-    const provider = await tokenEndpoint(REFRESHED, 700);
-    const root = scratch('ae-helper-race-');
+  test('it prints no header for a lapsed token, asks the provider nothing and leaves the sign-in', async () => {
+    const provider = await tokenEndpoint(REFRESHED);
+    const root = scratch('ae-helper-lapsed-');
     const server = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
     holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' }, Date.now() - 9 * HOUR);
-    const both = await Promise.all([run(tokenFileOf(root, 'github', server)), run(tokenFileOf(root, 'github', server))]);
-    assert.deepEqual(both, [{ Authorization: `Bearer ${ACCESS_2}` }, { Authorization: `Bearer ${ACCESS_2}` }]);
-    assert.deepEqual(provider.asked, [REFRESH_1]);
-  });
-
-  test('a refresh the provider refuses removes the token, and the helper prints no header', async () => {
-    const provider = await tokenEndpoint({ status: 400, body: { error: 'invalid_grant' } });
-    const root = scratch('ae-helper-refused-');
-    const server = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
-    holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' }, Date.now() - 9 * HOUR);
-    assert.deepEqual(await run(tokenFileOf(root, 'github', server)), {});
-    assert.equal(fs.existsSync(tokenFileOf(root, 'github', server)), false);
+    const record = tokenFileOf(root, 'github', server);
+    assert.deepEqual(await run(handedFileOf(record)), {});
+    assert.deepEqual(await run(path.join(root, 'none.json')), {});
+    assert.deepEqual(provider.asked, []);
+    assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).refreshToken, REFRESH_1);
   });
 });

@@ -10,7 +10,7 @@
  * - `replaced <part>…`, which the engineer types for a part whose work her branch replaced (an earlier cut of it, its work moved or
  *   made again): it removes each `wf/<run>/<part>` branch, never another, keeping its tip as `refs/backup/wf/<run>/<part>` so nothing
  *   is lost, and prints what it removed and kept. A step may not delete a branch, so the removal is this script's, read from the run's
- *   frozen carried files (`$WF_CARRIED_FILES`) as `pull-request.ts` is; the engineer names each part she declared in her closeout.
+ *   frozen carried files (`$WF_CARRIED_FILES`); the engineer names each part she declared in her closeout.
  *
  * The run is read from `HEAD`, never given: a run's branch is `wf/<run>/<leaf>`, and its parts are the other branches under `wf/<run>/`.
  * Refuses, exit 1 on stderr with what to do next: a `HEAD` on no such branch; a verb it has not; a `replaced` with no part, or naming its

@@ -1,5 +1,6 @@
 **Nothing ran the suite on this machine.** The implement step's check is the cheap set and CI: `change.ts size`, `probe.ts`, `parts.ts`,
-the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts declares-ci` and `pull-request.ts push`, in that order, and nothing else — no static check, no test here — then the `ci` condition the factory's `ci-watch` program writes. GitHub's
+the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing) and `pull-request.ts declares-ci`, in that order, and nothing else — no static check, no test here — then the
+conditions `pushed` and `ci`, which the factory's `ci-watch` program writes: it pushed the branch and opened the pull request. GitHub's
 `${{ settings.ciCheck }}` context judged the repository's suite on the commit implement pushed, and your brief hands you the check's
 exit and the end of its output, that verdict in it; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
@@ -7,7 +8,10 @@ Run the repository's static check yourself, the one command its instructions nam
 where a finding needs a run to stand on; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on
 the commit implement pushed, and its verdict is in the check you are handed.
 
-**Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
+**Read the pull request and its checks**, read-only. Find it by the run's branch, the one your workspace is on (`git branch --show-current`): `mcp__github__list_pull_requests` with
+the repository's `owner` and `repo` (`git remote get-url origin`), `head` as `<owner>:<branch>` and `state` `open`. Then read it by its
+number, `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`.
+Its title and body are the `title` and `description` implement signed off with. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
 the commit you are reviewing. You open, edit, comment on, merge and close none.
 
 **On GitHub**, a pull request whose `mergeable` is anything but `MERGEABLE` (an `UNKNOWN` read once more first) is a merge that does not go clean, the fourth reason above. Where the factory names a refresh (its `landingRefresh`, here `${{ settings.landingRefresh }}`; empty, it names none), a

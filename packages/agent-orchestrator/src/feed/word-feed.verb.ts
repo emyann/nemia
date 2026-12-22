@@ -22,11 +22,12 @@ import type { Assessment } from '../tick/assess.ts';
 import type { RunSlot } from '../cap/cap.ts';
 import type { RunRead } from '../tick/told.verb.ts';
 import { driftWords } from '../revisions/revisions.ts';
+import type { GateAsking } from '../step-asks/step-asks.ts';
 import type { Behind } from '../revisions/pin.verb.ts';
 
-/** What `wordFeed` reads of the pass's admission (`Admission` in advance.verb.ts): who the run waits on, the slot that holds it, and the
- * runs it is held until. */
-type Admitted = { waiting: Wait[]; held: RunSlot | undefined; parent: (id: string) => ParentRun };
+/** What `wordFeed` reads of the pass's admission (`Admission` in advance.verb.ts): who the run waits on, the slot that holds it, the runs
+/** it is held until, and what each step at its gate asks. */
+type Admitted = { waiting: Wait[]; held: RunSlot | undefined; parent: (id: string) => ParentRun; asking: ReadonlyMap<string, GateAsking> };
 
 /**
  * The feed's words for the run and each step (`feedWords`), off what the pass read before it filed anything: `behind` is what the pass
@@ -65,6 +66,7 @@ export function wordFeed(
       parkedOf: (taskId) => parkedOf(views.get(taskId)),
       memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
       holds: holdsOf(run, admission.parent),
+      asking: admission.asking,
       now,
     }),
     run,

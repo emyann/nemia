@@ -323,7 +323,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
 const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
   acted(at, async (s) => {
     const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, actor: actorOf(s.caller) }));
-    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray } = done;
+    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold } = done;
     return {
       step,
       try: tried,
@@ -334,6 +334,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
       loop,
       ...given('next', next),
       caps,
+      ...given('hold', hold),
       ...given('takenBack', takenBack),
       ...given('stray', stray),
     };
@@ -373,6 +374,7 @@ const written = (at: At & { readonly step: string; readonly condition: string },
         lastTransitionTime: done.transitionedAt,
         reason: done.reason ?? null,
         unblock: done.unblock ?? null,
+        ...given('by', done.actor),
       },
     };
   });

@@ -18,7 +18,7 @@ import {
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 import { amountArg, listArg, namespaceOfRun, said, switchArg, textArg } from '../requests.ts';
-import { runOf } from './act.ts';
+import { awaitedNames, runList, runOf } from './act.ts';
 import { answersOf } from './answers.ts';
 
 /**
@@ -193,12 +193,14 @@ export function changesNamed(flag: 'accept' | 'decline', typed: readonly string[
 }
 
 /** What the next tick files once a step is approved, in words. */
-const thenWords = ({ step, next }: RunApproved) =>
-  next === 'step'
-    ? `the next tick files ${step}`
-    : next === 'waiting'
-      ? 'the next tick files what waits on it'
-      : 'nothing waits on it: its run can be decided';
+const thenWords = ({ step, next, hold }: RunApproved) =>
+  hold
+    ? 'the changes you accepted are filed at the next tick, and what follows waits'
+    : next === 'step'
+      ? `the next tick files ${step}`
+      : next === 'waiting'
+        ? 'the next tick files what waits on it'
+        : 'nothing waits on it: its run can be decided';
 
 /**
  * What `nemia approve` printed: an approval taken back (`--off`), the loop accepted as it stands, or the try approved, with what, each cap
@@ -208,7 +210,7 @@ const thenWords = ({ step, next }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted } = approved;
+  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -228,6 +230,9 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
   const words = answered ? ', with your answers' : message !== null ? ', with your words' : '';
   return [
     `${runId}  approved: try ${tryNo} of ${step}${words} — ${thenWords(approved)}`,
+    ...(hold
+      ? [`   held until ${runList(awaitedNames(hold.runs, hold.cards))} succeeds — nemia hold ${runId} --off goes on without it`]
+      : []),
     ...(caps ?? []).map(
       (c) => `   cap  ${c.step} ${dollars(c.usd)}${c.above && c.workflow !== null ? ` (above the workflow's ${dollars(c.workflow)})` : ''}`,
     ),

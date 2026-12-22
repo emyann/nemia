@@ -180,11 +180,11 @@ and the change, a confirmed rule covers it, and the agent didn't propose it.
 
 Each session Nemia starts for a step's try gets its own token, `WF_SESSION_TOKEN`, and so does Nemia's own session. The client sends
 it with every request, and the API reads from it who is asking: that agent, in that factory, run, and step, while the try is live. A
-token whose try has ended, or that Nemia never issued, is rejected. A request with no token is treated as you.
+token whose try has ended, or that Nemia never issued, is rejected. So is a request with no token.
 
-That means any process of yours on the machine is you, and so is a session that drops its token. Nemia's fence and the read-only
-agents of [sdlc](/docs/sdlc/) refuse any command that sets a variable before `nemia`, which is how a session would drop its token. You
-don't have a credential of your own yet.
+When you run `nemia` yourself, it sends a credential that the server keeps for you in its store. The
+[wall](/docs/install/) a session runs behind hides that credential, so a session that drops its token is rejected instead of being taken
+for you. If you let sessions run without a wall, they can read it and act as you.
 
 ## Sources
 

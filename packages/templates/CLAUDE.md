@@ -14,18 +14,17 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
 - `blank/` — the empty template: what a factory made from none is put on when it takes its first add-on (the orchestrator names it, `BLANK`),
   and what a person starts from to add workflows one at a time. It holds nothing but its manifest.
 - `add-ons/<name>/` — the add-ons Nemia ships, each a package that extends a template (`packages/agent-orchestrator/README.md`, *An add-on*),
-  attached by its name: `nemia factory upgrade <factory> --add-on <name>`. `github-landing` and `local-landing` are the two ways sdlc 19 lands, each inserting the `land` wait node after review (so attaching both is refused),
+  attached by its name: `nemia factory upgrade <factory> --add-on <name>`. `github-landing` and `local-landing` are the two ways sdlc 20 lands, each inserting the `land` wait node after review (so attaching both is refused),
   with its own `programs/land/program.yaml` that runs sdlc's shared `carried/land.ts`; `github-landing` also brings `programs/ci-watch`, its scripts (`ci-watch.ts`; `pushed.ts`, which it settles the condition `pushed` by: the push of the run's branch, its pull request opened or updated from implement's `title` and `description`, its labels; `github.ts`, the calls of `gh` both make; `rerun.ts`; and `pull-request.ts`, whose one verb, `declares-ci`, says whether the repository declares CI), implement's `push` (a wait on `pushed`), `round` and `ci` checks, the `github` MCP server on implement and review, and the settings only GitHub reads. A new sdlc factory starts with `github-landing` where its first volume was cloned from github.com and with `local-landing` otherwise (`spec.addOns`), and an upgrade from 17 attaches the one its `github` setting named (`spec.upgrade`). `approve-candidates` inserts a command node before the landing (hired to grace) that runs its `carried/approve.ts` with the factory's `approveCommand` on the candidates the review's
   closeout names, commits, and on GitHub the landing's turn pushes the commit; it was part of sdlc up to 16, so a factory on 16 that uses it takes it as it upgrades to 17
   (`--to <version> --add-on approve-candidates`). `security-review` inserts a step before review, its agent the add-on's own, and hands
   its findings to review. `nemia template lint add-ons/<name> --template sdlc` reads one in the template, and `test/add-ons.test.ts`
   assembles each alone and both together, and loads their workflows. An add-on has its own version and its own record in `released.json`.
-- `sdlc/fences/` — the fence lines all of sdlc's agents share, each a YAML list of strings with each rule's reason beside it, named
+- `sdlc/fences/` — the fence lines all of sdlc's agents share, a YAML list of strings with each rule's reason beside it, named
   by an agent's list as `- { path: fences/<file>.yaml }` and written out whole by the render. Every agent runs `auto` with no allow list and
-  no `tools:` list (front-door's `door` has one, since a judge whose fence writes is refused at load), and takes both files: `every-agent.deny.yaml` (what reaches past the step: a push, a kill by name, a session by hand, the harness's settings,
-  GitHub's merge) and `machine.deny.yaml` (what nemia does on this machine without its api, the session's token and the person's
-  credentials). A group marked *Until isolation* stands in for a sandbox and is
-  removed when sessions run in one; `machine.deny.yaml` goes whole. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
+  no `tools:` list (front-door's `door` has one, since a judge whose fence writes is refused at load), and takes the one file, `every-agent.deny.yaml`: what reaches past the step and the wall does not hold (a push, a kill by name, a session by hand, the harness's settings,
+  GitHub's merge). The wall a session runs behind holds the rest: the store, the client's config and whatever else of the home it is not given. Each group kept says what the wall lets
+  through, and goes when it no longer does. A fence is one text on every machine, so a rule macOS alone needs stays on all. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
   instructions, as the read-only agents' (Iris, Agora, Usher) say they change nothing, and Seldon's that he writes what his step names alone. `test/fences.test.ts` proves on the rendered fences what
   each refuses, and that ordinary work runs. A line holding a `${{ settings.… }}` stays on the agent: a shared file's lines are not
   rendered with the settings.

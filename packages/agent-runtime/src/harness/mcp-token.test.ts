@@ -1,9 +1,10 @@
 /**
  * The runtime's held tokens of the servers signed in to by a code: the file's place and mode, the refresh before a session is handed a
- * token, the refresh used once, and what a spawn is given. What matters, each with the fixture that breaks it: the token is on the
- * token's file path rides `mcpTokenFiles` and no token rides anywhere, the task's `config`, which is journalled, least; a changed header
+ * token, the refresh used once, what a session reads (`token.json`), and what a spawn is given. What matters, each with the fixture that
+ * breaks it: the path of `token.json` rides `mcpTokenFiles` and no token rides anywhere, the task's `config`, which is journalled, least;
+ * `token.json` holds no refresh token, says when a refresh is under way and is mended where it differs from the record; a changed header
  * finds no token; two asks at once make one refresh request, held by a lock whose dead holder is broken and whose live holder is waited
- * for; a refresh the provider refuses removes the token; one that could not be sent removes nothing.
+ * for; a refresh the provider refuses removes the token; one that could not be sent removes nothing; a sign-out made meanwhile stands.
  */
 import { afterAll, afterEach, beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { keptRequest } from './claude/attached-file.ts';
 import {
   dropToken,
   heldToken,
-  type HelperBounds,
+  type RefreshBounds,
   holdToken,
   MCP_HEADERS_BIN,
   REFRESH_MARGIN_MS,
@@ -26,6 +27,7 @@ import {
   TOKENS_FOLDER,
   withTokenHelpers,
 } from './mcp-token.ts';
+import { handedFileOf, tokenHanded } from './mcp-handed.ts';
 import { processStart } from '../process/alive.ts';
 import type { SpawnRequest, RemoteMcpServer } from './seam.ts';
 
@@ -44,10 +46,16 @@ const FROM = { tokenEndpoint: 'https://github.com/login/oauth/access_token', cli
 const T0 = Date.UTC(2026, 10, 26, 12, 0, 0);
 const HOUR = 3_600_000;
 
-/** The bounds of a helper's run, shortened: no test waits a shipped bound out. */
-const SHORT: HelperBounds = { totalMs: 9000, refreshMs: 2000, waitMs: 300, pollMs: 10 };
+/** The bounds of an ask, shortened: no test waits a shipped bound out. */
+const SHORT: RefreshBounds = { totalMs: 9000, refreshMs: 2000, waitMs: 300, pollMs: 10 };
 
-/** `heldToken` of the file a server's token is held in under `root`. */
+/** What the session's file of `root`'s `github` holds, undefined where there is none. */
+const handed = (root: string) => {
+  const file = handedFileOf(tokenFileOf(root, 'github', GITHUB));
+  return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>) : undefined;
+};
+
+/** `heldToken` of the record a server's token is held in under `root`. */
 const held = (root: string, name: string, server: RemoteMcpServer, now?: number) => heldToken(tokenFileOf(root, name, server), now, SHORT);
 
 /** A grant living `seconds`, with a refresh token living half a year. */
@@ -86,7 +94,18 @@ describe('holdToken: a token is one file of its own, at mode 0600, filed by the 
       tokenEndpoint: FROM.tokenEndpoint,
       clientId: FROM.clientId,
     });
-    assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)], 'no temporary file is left beside it');
+    const folder = path.dirname(handedFileOf(file));
+    assert.deepEqual(fs.readdirSync(path.dirname(file)).sort(), [path.basename(folder), path.basename(file)], 'no temporary file is left');
+  });
+
+  test('what a session reads is alone in a folder, owner-only, and holds the access token and its expiry, nothing a refresh needs', () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    const file = handedFileOf(tokenFileOf(root, 'github', GITHUB));
+    assert.deepEqual(handed(root), { accessToken: 'at-1', expiresAt: T0 + 8 * HOUR });
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)]);
   });
 
   test('a changed header, url or name finds no token; the record’s own key order does not matter', async () => {
@@ -106,6 +125,12 @@ describe('holdToken: a token is one file of its own, at mode 0600, filed by the 
     holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
     assert.equal(dropToken(root, 'github', GITHUB), true);
     assert.equal(dropToken(root, 'github', GITHUB), false);
+    assert.equal(handed(root), undefined);
+    assert.equal(
+      fs.existsSync(path.dirname(handedFileOf(tokenFileOf(root, 'github', GITHUB)))),
+      true,
+      'the folder a session is bound to stays',
+    );
     assert.equal(await held(root, 'github', GITHUB, T0), undefined);
   });
 });
@@ -190,6 +215,12 @@ describe('heldToken: a token due is refreshed before a session is handed it', ()
     refreshing(() => HttpResponse.json({ error: 'invalid_grant' }));
     assert.equal(await held(root, 'github', GITHUB, T0 + 9 * HOUR), undefined);
     assert.equal(fs.existsSync(tokenFileOf(root, 'github', GITHUB)), false);
+    assert.equal(handed(root), undefined);
+    assert.equal(
+      fs.existsSync(path.dirname(handedFileOf(tokenFileOf(root, 'github', GITHUB)))),
+      true,
+      'the folder a session is bound to stays',
+    );
   });
 
   test('a refresh that could not be sent hands no token this time and removes nothing', async () => {
@@ -223,6 +254,80 @@ describe('heldToken: a token due is refreshed before a session is handed it', ()
   });
 });
 
+describe('heldToken: what a session reads follows the record', () => {
+  test('a refresh is marked for the sessions while it runs, and the new token written with no mark', async () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    const now = T0 + 9 * HOUR;
+    const during: unknown[] = [];
+    refreshing(() => {
+      during.push(handed(root));
+      return HttpResponse.json({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 28800 });
+    });
+    await held(root, 'github', GITHUB, now);
+    const [marked] = during as { accessToken: string; refreshingUntil: number }[];
+    assert.equal(marked?.accessToken, 'at-1');
+    assert.ok(marked.refreshingUntil >= now + SHORT.refreshMs, 'the mark lasts as long as the request may');
+    const after = handed(root);
+    assert.equal(after?.accessToken, 'at-2');
+    assert.equal(after !== undefined && 'refreshingUntil' in after, false);
+  });
+
+  test('a refresh that could not be sent leaves what a session reads as it was, with no mark', async () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    server.use(http.post(FROM.tokenEndpoint, () => HttpResponse.error()));
+    await held(root, 'github', GITHUB, T0 + 8 * HOUR - 1000);
+    assert.deepEqual(handed(root), { accessToken: 'at-1', expiresAt: T0 + 8 * HOUR });
+  });
+
+  test('a record with nothing for a session to read, or another token, gets it written, and the provider is not asked', async () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    const file = handedFileOf(tokenFileOf(root, 'github', GITHUB));
+    const asked = refreshing(() => HttpResponse.json({ access_token: 'never' }));
+    fs.rmSync(path.dirname(file), { recursive: true });
+    assert.equal(await held(root, 'github', GITHUB, T0), 'at-1');
+    assert.equal(handed(root)?.accessToken, 'at-1');
+    fs.writeFileSync(file, JSON.stringify({ accessToken: 'at-0', expiresAt: null }));
+    assert.equal(await held(root, 'github', GITHUB, T0), 'at-1');
+    assert.equal(handed(root)?.accessToken, 'at-1');
+    assert.equal(asked.length, 0);
+  });
+
+  test('a sign-out made while a refresh runs is not undone by its answer, and a new sign-in is not written over', async () => {
+    const root = scratch('ae-mcp-token-');
+    const answer = { access_token: 'at-2', refresh_token: 'rt-2', expires_in: 28800 };
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    refreshing(() => {
+      dropToken(root, 'github', GITHUB);
+      return HttpResponse.json(answer);
+    });
+    assert.equal(await held(root, 'github', GITHUB, T0 + 9 * HOUR), undefined);
+    assert.equal(fs.existsSync(tokenFileOf(root, 'github', GITHUB)), false);
+    assert.equal(handed(root), undefined);
+
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM, T0);
+    refreshing(() => {
+      holdToken(root, 'github', GITHUB, grant('at-9'), FROM, T0 + 9 * HOUR);
+      return HttpResponse.json(answer);
+    });
+    assert.equal(await held(root, 'github', GITHUB, T0 + 9 * HOUR), 'at-9');
+    assert.equal(handed(root)?.accessToken, 'at-9');
+  });
+
+  test('a session that reads its token while a refresh is marked is handed the new one, and past its wait the one that lives', async () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1'), FROM);
+    const file = handedFileOf(tokenFileOf(root, 'github', GITHUB));
+    fs.writeFileSync(file, JSON.stringify({ ...handed(root), refreshingUntil: Number.MAX_SAFE_INTEGER }));
+    assert.equal(await tokenHanded(file, { waitMs: 20, pollMs: 5 }), 'at-1');
+    const waiting = tokenHanded(file, { waitMs: 9000, pollMs: 5 });
+    holdToken(root, 'github', GITHUB, grant('at-2'), FROM);
+    assert.equal(await waiting, 'at-2');
+  });
+});
+
 describe('tokened: a spawn is handed the token files on `mcpTokenFiles`, and the task’s config is untouched', () => {
   const spawning = () => {
     const spawned: SpawnRequest[] = [];
@@ -242,9 +347,31 @@ describe('tokened: a spawn is handed the token files on `mcpTokenFiles`, and the
     const config = { mcp: { github: GITHUB, local: { command: 'npx' } } };
     const before = JSON.stringify(config);
     await Effect.runPromise(tokened(ops, root).spawn({ name: 'ae/t/1', brief: 'work', cwd: root, config }));
-    assert.deepEqual(spawned[0]?.mcpTokenFiles, { github: tokenFileOf(root, 'github', GITHUB) });
+    assert.deepEqual(spawned[0]?.mcpTokenFiles, { github: handedFileOf(tokenFileOf(root, 'github', GITHUB)) });
     assert.equal(JSON.stringify(spawned[0]?.config), before);
     assert.equal(JSON.stringify(spawned[0]).includes('planted-token'), false);
+  });
+
+  test('a due token is refreshed before the spawn, and the token files a request carried are replaced, or dropped where none is held', async () => {
+    const root = scratch('ae-mcp-token-');
+    holdToken(root, 'github', GITHUB, grant('at-1', 60), FROM);
+    refreshing(() => HttpResponse.json({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 28800 }));
+    const { spawned, ops } = spawning();
+    const seen: unknown[] = [];
+    const watched = {
+      spawn: (r: SpawnRequest) =>
+        Effect.andThen(
+          Effect.sync(() => void seen.push(handed(root)?.accessToken)),
+          ops.spawn(r),
+        ),
+    };
+    const stale = { name: 'ae/t/1', brief: 'work', cwd: root, config: { mcp: { github: GITHUB } }, mcpTokenFiles: { github: '/old.json' } };
+    await Effect.runPromise(tokened(watched, root).spawn(stale));
+    assert.deepEqual(seen, ['at-2']);
+    assert.deepEqual(spawned[0]?.mcpTokenFiles, { github: handedFileOf(tokenFileOf(root, 'github', GITHUB)) });
+    dropToken(root, 'github', GITHUB);
+    await Effect.runPromise(tokened(watched, root).spawn(stale));
+    assert.equal(spawned[1] !== undefined && 'mcpTokenFiles' in spawned[1], false);
   });
 
   test('a task with no remote server, or none signed in to, is spawned as it was', async () => {

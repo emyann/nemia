@@ -18,6 +18,7 @@ import { codex } from '../harness/codex/codex.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { handedFileOf } from '../harness/mcp-handed.ts';
 import { holdToken, tokenFileOf } from '../harness/mcp-token.ts';
 
 const CLAUDE: Record<string, HarnessConfig> = { claude: 'claude' };
@@ -99,7 +100,7 @@ const claudeLike = (signedIn: readonly string[] = []) => {
 const statusOf = (read: { read: boolean; servers?: readonly { status: string }[] }) => (read.read ? read.servers?.[0]?.status : 'unread');
 
 describe("mcpStateVerbOf: a server signed in by a code is read with its helper, and a factory's folder is its own", () => {
-  test('a server with a token held under the root is handed a headersHelper naming that file, and one with none is handed none', async () => {
+  test('a server with a token held under the root is handed a headersHelper naming the file a session reads, and one with none is handed none', async () => {
     const root = scratch('ae-state-root-');
     const folder = scratch('ae-state-folder-');
     const signed = serverWith('context');
@@ -111,7 +112,10 @@ describe("mcpStateVerbOf: a server signed in by a code is read with its helper, 
     };
     await Effect.runPromise(mcpStateVerbOf(CLAUDE, root, undefined, ask)({ github: signed, other: serverWith('repos') }, folder));
     const [handed] = seen as { github: { headersHelper?: string }; other: { headersHelper?: string } }[];
-    assert.ok(handed?.github.headersHelper?.includes(tokenFileOf(root, 'github', signed)), String(handed?.github.headersHelper));
+    assert.ok(
+      handed?.github.headersHelper?.includes(handedFileOf(tokenFileOf(root, 'github', signed))),
+      String(handed?.github.headersHelper),
+    );
     assert.equal(handed?.other.headersHelper, undefined);
   });
   test("two factories' servers of one name: the one not signed in leaves its entry in its own folder, and the signed-in one reads connected", async () => {

@@ -165,7 +165,7 @@ Calls `POST /api/namespaces/:namespace/cards`.
 
 Its arguments:
 
-- namespace: The namespace the list is of: the name of a factory, default for one that names none.
+- namespace (--factory at a shell): The namespace the list is of: the name of a factory, default for one that names none.
 - body (<idea> at a shell): The card's idea, in markdown: its first line is its title.
 - workflow (--workflow at a shell): The workflow that runs the card, by name.
 - from: Retired, read and ignored: the factory finds the workflow.

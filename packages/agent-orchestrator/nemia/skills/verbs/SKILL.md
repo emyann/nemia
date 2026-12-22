@@ -195,7 +195,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                whether your subscription token is kept, its file and its mode, when it
                                was set and the days left of its year, warned of a month before it ends:
                                never the token
-                               CLI only: it sets up this machine's client, which a session on the port does not use
+                               CLI only: the token is the person's own, kept on the machine the store is on and read there from the terminal; no caller of the port reads or writes it
   nemia version [--json]
                                this nemia's release, an install's tag or a checkout, and its folder;
                                the release the store's releases/current names; and the release the

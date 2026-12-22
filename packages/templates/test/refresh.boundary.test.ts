@@ -147,6 +147,18 @@ test('REFUSED: a conflict outside the derived paths, a command that writes outsi
   assert.ok(written(r).message.includes('cannot cut: fix it'), `the command's stderr is quoted:\n${written(r).message}`);
 });
 
+test('the push of a refresh runs no hook of the worktree, which a session may have written', () => {
+  const w = world('derived');
+  const ran = `${w.marker}-hook`;
+  const hooks = path.join(path.dirname(w.marker), 'planted-hooks');
+  fs.mkdirSync(hooks);
+  fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/bin/sh\ntouch '${ran}'\nexit 1\n`, { mode: 0o755 });
+  gitIn(w.repo, 'config', 'core.hooksPath', hooks);
+  assert.equal(written(turn(w, given(commands(w).cut))).status, 'True');
+  assert.notEqual(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'the branch is pushed');
+  assert.ok(!fs.existsSync(ran), 'the hook did not run');
+});
+
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {
   const w = world('derived');
   const r = turn(w, given(commands(w).needs, installs(w).deps));

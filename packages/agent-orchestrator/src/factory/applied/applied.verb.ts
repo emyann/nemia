@@ -44,7 +44,7 @@ import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest, shellArg } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
-import { declaredSettings, type FactorySpec } from '../../template/index.ts';
+import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
   digestOf,
@@ -102,8 +102,8 @@ import { filedByAPerson } from '../upgrade/filer.verb.ts';
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
  * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
- * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), and the agent its wiring hires into
- * each `<workflow>/<step>`.
+ * `<name>/<path>`), the settings held that it declares none of, dropped (none where nothing was held), the agent its wiring hires into
+ * each `<workflow>/<step>`, and the closeout fields its version says it removes (`spec.upgrade.removedOutputs`).
  */
 export type RenderedAt = {
   name: string;
@@ -114,6 +114,7 @@ export type RenderedAt = {
   source: Entry[];
   dropped: readonly string[];
   hires: Readonly<Record<string, string>>;
+  removedOutputs: readonly string[];
 };
 
 /**
@@ -208,7 +209,9 @@ function renderOpened(read: OpenTemplate, digest: string, given: readonly string
     bytes: Buffer.from(file.bytes),
     mode: file.mode,
   }));
-  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, hires: rendered.wiring.hires } satisfies
+  const { hires } = rendered.wiring;
+  const removedOutputs = spec.upgrade?.removedOutputs ?? [];
+  return { name: read.name, version: spec.version, digest, params, entries, source, dropped, hires, removedOutputs } satisfies
     | RenderedAt
     | Unrendered as RenderedAt | Unrendered;
 }
@@ -572,9 +575,7 @@ function upgradePass(
   if (broken.length) {
     const more = broken.length > 1 ? ` (and ${broken.length - 1} more)` : '';
     const own = mergeBreaks(now.entries, ours, now).includes(broken[0] ?? '');
-    const why = own
-      ? `the template at ${template.version} leaves a workflow that does not load`
-      : 'merged with your changes, it leaves a workflow that does not load';
+    const why = own ? `the template at ${template.version} breaks a workflow` : 'merged with your changes, it breaks a workflow';
     const status: Status = {
       version: last.version,
       ...(last.template === undefined ? {} : { template: last.template }),
@@ -585,7 +586,7 @@ function upgradePass(
           'Applied',
           false,
           'MergeBreaks',
-          `The upgrade to ${template.version}: ${why}, so the tree is left as it is: ${broken[0]}${more} Change ${own ? 'the template' : 'the tree or your choices'} so it loads, or take the upgrade back.`,
+          `The upgrade to ${template.version}: ${why}, so the tree is left as it is: ${broken[0]}${more} Correct ${own ? 'the template' : 'the tree or your choices'}, or take the upgrade back.`,
         ),
       ],
     };
@@ -605,21 +606,24 @@ function upgradePass(
 }
 
 /**
- * Why a workflow of the merged tree `merged` does not load where it loads in the tree `ours` now, a line each: what an upgrade must not
- * break, the whole factory checked after the merge, so a workflow already broken before it does not hold the upgrade back.
+ * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, and a file that
+ * still names a closeout field the version removed (`removedOutputLines`). What an upgrade must not break, the whole factory checked
+ * after the merge, so what was already broken before it does not hold the upgrade back.
  * @param merged The files of the tree the upgrade composed.
  * @param ours The files of the tree now.
- * @param now The template rendered at the version wanted, whose hires and settings fill the steps.
+ * @param now The template rendered at the version wanted, whose hires and settings fill the steps and which says what it removed.
  */
 export function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
-  const loads = (files: readonly Entry[]) =>
-    loadRefusals(
+  const broken = (files: readonly Entry[]) => [
+    ...loadRefusals(
       files.map((file) => ({ path: file.path, bytes: file.bytes, mode: file.mode ?? 0o644 })),
       now.hires,
       now.params,
-    );
-  const before = new Set(loads(ours));
-  return loads(merged).filter((line) => !before.has(line));
+    ),
+    ...removedOutputLines(files, now.removedOutputs),
+  ];
+  const before = new Set(broken(ours));
+  return broken(merged).filter((line) => !before.has(line));
 }
 
 /**

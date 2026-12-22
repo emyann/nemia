@@ -1,8 +1,9 @@
 /**
- * `nemia step <run> <step> [--try <n>] [--include <parts>] [--json]`, its words parsed against `objects`' `STEP_WORDS`, read from the api
- * through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the step signed off with — the one
- * `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With `--include` or `--json` it prints the
- * parts named (the tries where none) as YAML, or as JSON.
+ * `nemia step <run> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`, its words parsed against `objects`'
+ * `STEP_WORDS`, read from the api through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the
+ * step signed off with — the one `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With
+ * `--include` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields` names
+ * whole; the bare command prints every field whole already, and refuses it.
  *
  * The api answers a closeout's short output fields and a page of its body unless asked for more: the bare command prints it whole, so it
  * asks every field (`fields=*`) and reads the body on from each page's `bodyNext` until none is left (`whole`), of the one try it prints:
@@ -72,19 +73,28 @@ const whole = (client: ObjectsClient, runId: string, step: string, read: StepTry
 /**
  * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given, or the parts `--include` names;
  * answers 0.
- * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, `--try`, `--include` and `--json`.
+ * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, `--try`, `--include`, `--fields` and `--json`.
  */
 export async function step(args: Args) {
   const runId = textArg(args, 'runId') ?? '';
   const name = textArg(args, 'step') ?? '';
   const tryNo = textArg(args, 'try');
   const include = textArg(args, 'include');
+  const fields = textArg(args, 'fields');
   if (include !== undefined || switchArg(args, 'json'))
     return answered('step', args, (c) =>
       c.steps.step({
         params: { runId, step: name },
-        query: { ...(tryNo === undefined ? {} : { try: tryNo }), ...(include === undefined ? {} : { include }) },
+        query: {
+          ...(tryNo === undefined ? {} : { try: tryNo }),
+          ...(include === undefined ? {} : { include }),
+          ...(fields === undefined ? {} : { fields }),
+        },
       }),
+    );
+  if (fields !== undefined)
+    throw new Refused(
+      `nemia step prints every field whole without --json: drop --fields, or type \`nemia step ${runId} ${name} --fields ${fields} --json\``,
     );
   const read = await asked('step', (client) =>
     Effect.flatMap(

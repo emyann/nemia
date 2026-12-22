@@ -8,8 +8,8 @@
  * files (`WF_CARRIED_FILES`, the rendered carried folder) on a base that holds none of the team, and refused, never read from the base,
  * where the variable is unset.
  *
- * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), for the two clauses that push the branch and read CI on
- * GitHub (`github=true`); at sdlc's default, in the checkout, the check runs the local check in their place, and pushes nothing.
+ * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), so that either way, with github-landing and at sdlc's default
+ * in the checkout, the check is seen to push nothing and to call no `gh`: the push is the `ci-watch` program's.
  *
  * Its subject is git and a spawned script: a boundary file.
  */
@@ -295,18 +295,13 @@ test("REFUSED: implement's check, with no frozen workflow files named, reads no 
 /** An `npx` and an `npm` that fail whatever they are handed: a check that passes over them ran no test, no types, no lint, no page. */
 const UNRUNNABLE: Failing = { npx: 3, e2e: 4, npm: 5 };
 
-test("REFUSED at shipped defaults: implement's check, as rendered, runs its five clauses in order, refuses on each one's refusal, and runs no npm or npx", () => {
+test("REFUSED at shipped defaults: implement's check, as rendered, runs its clauses in order, pushes nothing and calls no gh, refuses on each one's refusal, and runs no npm or npx", () => {
   const { repo, base } = workOn({ 'apps/api/src/a.ts': 'x\n', 'apps/web/src/routes/x.tsx': 'export const x = 1;\n' });
   const files = scratch('wf-quick-files-');
   const signed = { plan: 'p' };
   const run = (closeout: Record<string, unknown>, failing: Failing = {}, rules?: readonly Rule[]) =>
     shipped(repo, base, closeout, { ...UNRUNNABLE, ...failing }, files, rules);
-  const PRINTS = [
-    /nemia size: 2 files, 2 lines/,
-    /no live probe of run r-1/,
-    /nemia parts: run r-1 has no branch but/,
-    /nemia pr: #7 is at [0-9a-f]{12}, the commit this check judges/,
-  ];
+  const PRINTS = [/nemia size: 2 files, 2 lines/, /no live probe of run r-1/, /nemia parts: run r-1 has no branch but/];
   const printed = (ran: Ran) => PRINTS.map((line) => ran.out.search(line));
 
   const passed = run(signed);
@@ -328,7 +323,7 @@ test("REFUSED at shipped defaults: implement's check, as rendered, runs its five
   assert.match(probing.err, /cannot tell which probes are live/);
   assert.deepEqual(
     printed(probing).map((at) => at >= 0),
-    [true, false, false, false],
+    [true, false, false],
     'the probes are read second, after the size',
   );
 
@@ -341,21 +336,12 @@ test("REFUSED at shipped defaults: implement's check, as rendered, runs its five
   assert.match(unsettled.err, /nemia parts: `wf\/r-1\/p1`/);
   assert.deepEqual(
     printed(unsettled).map((at) => at >= 0),
-    [true, true, false, false],
-    'the parts are read third, after the probes, and a part left out refuses before anything is pushed',
+    [true, true, false],
+    'the parts are read third, after the probes, and a part left out refuses',
   );
   git(repo, 'branch', '-D', 'wf/r-1/p1');
 
-  const unopened = run(signed, {}, [...passing(repo).filter((rule) => rule.when !== 'pr list'), { when: 'pr list', out: '[]' }]);
-  assert.notEqual(unopened.code, 0, unopened.out);
-  assert.match(unopened.err, /no open pull request has wf\/r-1\/run as its head/);
-  assert.deepEqual(
-    printed(unopened).map((at) => at >= 0),
-    [true, true, true, false],
-    'the branch is pushed fourth, after the parts are read',
-  );
-
-  for (const refused of [probing, unsettled, unopened]) assert.deepEqual(refused.said, []);
+  for (const refused of [probing, unsettled]) assert.deepEqual(refused.said, []);
 });
 
 test("REFUSED at shipped defaults, in the checkout: implement's check runs the size, the probes, the parts and the local check, in that order, pushes nothing and calls no gh", () => {
@@ -399,7 +385,7 @@ test("REFUSED at shipped defaults, in the checkout: implement's check runs the s
   assert.equal(bareTip(), '');
 });
 
-test("the factory's own check, set, runs after the parts and before the push or the local check, either way, and its refusal pushes nothing", () => {
+test("the factory's own check, set, runs after the parts and before the local check, either way, and neither its pass nor its refusal pushes anything", () => {
   const bareTip = (repo: string) => execFileSync('git', ['-C', repo, 'ls-remote', 'origin'], { encoding: 'utf8' });
   const run = ({ repo, base }: { repo: string; base: string }, way: keyof typeof OWN_RENDERED, exit: number) => {
     const { bin, said } = stubs();
@@ -432,7 +418,7 @@ test("the factory's own check, set, runs after the parts and before the push or 
     /own check ran for r-1/,
   ];
   const PRINTS = {
-    github: [...ahead, /nemia pr: #7 is at [0-9a-f]{12}, the commit this check judges/],
+    github: ahead,
     local: [...ahead, /local check ran/],
   };
   for (const way of ['github', 'local'] as const) {
@@ -444,7 +430,7 @@ test("the factory's own check, set, runs after the parts and before the push or 
       printed(passed).every((at, i, all) => at >= 0 && (i === 0 || at > (all[i - 1] ?? -1))),
       `${way}: each clause prints its line, in order:\n${passed.out}`,
     );
-    if (way === 'local') assert.equal(bareTip(made.repo), '', 'in the checkout nothing is pushed');
+    assert.equal(bareTip(made.repo), '', `${way}: nothing is pushed`);
   }
   for (const way of ['github', 'local'] as const) {
     const made = workOn({ 'src/a.ts': 'x\n' });
@@ -453,7 +439,7 @@ test("the factory's own check, set, runs after the parts and before the push or 
     assert.deepEqual(
       PRINTS[way].map((line) => refused.out.search(line) >= 0),
       PRINTS[way].map((_, i) => i < ahead.length),
-      `${way}: its refusal stops the check after it, before the push or the local check:\n${refused.out}`,
+      `${way}: its refusal stops the check after it, before the local check:\n${refused.out}`,
     );
     assert.equal(bareTip(made.repo), '', `${way}: and nothing is pushed`);
   }
@@ -562,9 +548,9 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const { before, github, local } = waysOf(CHECK);
   const check = before + github;
   const clauses = [
-    ...check.matchAll(/node\s+"\$\{WF_(?:WORKFLOW|CARRIED)_FILES:\?[^}]*\}\/([\w-]+\.ts)"\s+(size|tests|pages|push|declares-ci|wait)?/g),
+    ...check.matchAll(/node\s+"\$\{WF_(?:WORKFLOW|CARRIED)_FILES:\?[^}]*\}\/([\w-]+\.ts)"\s+(size|tests|pages|declares-ci|wait)?/g),
   ].map(([, script, verb]) => (verb ? `${script} ${verb}` : script));
-  assert.deepEqual(clauses, ['change.ts size', 'probe.ts', 'parts.ts', 'pull-request.ts push']);
+  assert.deepEqual(clauses, ['change.ts size', 'probe.ts', 'parts.ts'], 'and no clause after the local check: the push is a condition');
   assert.ok(check.length > 0 && CHECK.includes('pull-request.ts" declares-ci'), 'and the local branch asks whether CI is declared first');
   assert.equal(local, '; else { node "$WF_CARRIED_FILES/local-check.ts" --runner npm; }; fi');
   const localCheck = local.slice('; else { '.length, -'; }; fi'.length);
@@ -582,11 +568,9 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const runsHere = new RegExp(
     `runs\\s+${ahead.map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``).join(',\\s+')},\\s+${OWN_SAID},?\\s+and\\s+the\\s+local\\s+check,\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
-  const ticked = [...clauses.slice(0, 3), 'pull-request.ts declares-ci', 'pull-request.ts push'].map(
-    (clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``,
-  );
+  const ticked = clauses.map((clause) => `\`${clause.replace('.', '\\.').replace(' ', '\\s+')}\``);
   const runs = new RegExp(
-    `runs\\s+${ticked.slice(0, ahead.length).join(',\\s+')},\\s+${OWN_SAID},\\s+${ticked.slice(ahead.length, -1).join(',\\s+')}\\s+and\\s+${ticked.at(-1)},\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
+    `runs\\s+${ticked.join(',\\s+')},\\s+${OWN_SAID}\\s+and\\s+\`pull-request\\.ts\\s+declares-ci\`,\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
   const noted = (addOn: string) => fs.readFileSync(path.join(ADD_ONS, addOn, 'quick-implement.md'), 'utf8');
   assert.match(noted('github-landing'), runs, 'github-landing says what the check runs');

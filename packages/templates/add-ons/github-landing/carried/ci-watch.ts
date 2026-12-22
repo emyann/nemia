@@ -1,24 +1,26 @@
 /**
- * `node ci-watch.ts --check <name> --wait-on-ci <true|false> [--once]` — sdlc's watch on CI, the program `programs/ci-watch/program.yaml`
- * the daemon keeps running per factory (`$WF_FACTORY`), run from the factory's carried files with `gh`'s sign-in and the program's own
- * session token. It writes the two conditions the steps of `build` and `quick` wait on, so no check waits on CI:
+ * `node ci-watch.ts --check <name> --wait-on-ci <true|false> [--labels <rules>] [--once]` — sdlc's watch on CI, the program
+ * `programs/ci-watch/program.yaml` the daemon keeps running per factory (`$WF_FACTORY`), run from the factory's carried files with `gh`'s
+ * sign-in and the program's own session token. It writes the three conditions the steps of `build` and `quick` wait on, so no check
+ * pushes or waits on CI:
  *
+ * - `pushed`, the round's commit on the run's own branch at `origin` and its one pull request, opened or brought up to date from the
+ *   step's closeout and labelled by the factory's rules (`--labels`, `pullRequestLabels`): `pushed.ts` does it and says what is written.
  * - `ci`, CI at the head of the run's pull request: `<name>` is the CI context branch protection requires of the base branch (`ciCheck`).
  *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, brought up to the base.
  * - `base-ci`, CI at the merge commit the run landed as on the base branch, where `--wait-on-ci` is true (`landingWaitsOnCi`).
  *
  * Each pass, woken by a frame of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
- * the factory's runs not finished (`nemia get runs --field-selector
- * status.state!=finished`, the same set the watch follows), and for each step that is checking and waits on one of the conditions it asks
- * `conditionDue` (`ci-write.ts`):
- * the condition is read only once every check before it has passed on this try, so a write never speaks of a head the step's checks have
- * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
- * (`gh`, in the step's workspace) and act on what `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with
- * words, the step waiting; re-run the failed jobs of a red that is not the change's, once; dispatch a workflow run GitHub queued and never
- * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives
+ * the factory's runs not finished (`nemia get runs --field-selector status.state!=finished`, the same set the watch follows), and for
+ * each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`): the condition is read only once
+ * every check before it has passed on this try, so a write never speaks of a head the step's checks have not proved (`pushed` is True
+ * once the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub (`gh`, in the
+ * step's workspace) and act on what `pushedWrite`, `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with
+ * words, the step waiting; re-run the failed jobs of a red that is not the change's, once; dispatch a workflow run GitHub queued and
+ * never started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives
  * <paths> [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's
- * workspace, derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that
- * head: a conflict only in those files costs the try nothing. One outside them, a path left unmerged, is written `False` for a retry on
+ * workspace, derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head:
+ * a conflict only in those files costs the try nothing. One outside them, a path left unmerged, is written `False` for a retry on
  * implement, whose session is asked to merge the base itself (`send-back.ts`, `retriedBack`) while fewer than two merges were asked of
  * it, the landing's send-backs among them, then `False` for a person, saying how many merges were asked. On the land step, a wait node
  * with no branch of its own (the api serves it the repository's checkout as its workspace, or none), a conflict no refresh mends — the
@@ -31,7 +33,8 @@
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a
  * watcher started again does what the one before it would have done, never a second re-run. A pull request whose head is not the tip
  * of the run's result branch, as git reads it in the step's workspace, is not the step's: nothing is written for it. A read that fails
- * for one run is said on stderr and the pass goes on to the next; `gh` signed out or missing writes nothing, and the steps wait.
+ * for one run is said on stderr and the pass goes on to the next, the steps waiting; for `pushed` it is written `Unknown` with its
+ * words, and `gh` signed out or missing `False` for a person.
  *
  * It polls GitHub: the server is reachable over Tailscale only, so no webhook reaches it. A woken pass reads GitHub only for a condition
  * nothing is written for yet (`pace.ts`); the 30 s pass reads every due one. A red is told by what GitHub says and what the red
@@ -46,8 +49,8 @@
  * merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base;
  * `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
- * carried folder whole.
+ * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `github.ts`, `pace.ts`, `pushed.ts`, `refresh.ts`, `rerun.ts`, `send-back.ts` and
+ * `exec.ts`, beside it: the run freezes the carried folder whole.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -75,7 +78,9 @@ import { SENT_BACK, forwarded, retriedBack, sentBack } from './send-back.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
+import { Unread, gh, parsed } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
+import { judgePushed } from './pushed.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 
@@ -114,13 +119,21 @@ type ServedStep = {
 };
 
 /** A served run, as far as the watcher reads one. */
-type ServedRun = { metadata: { name: string }; spec?: { repo: string | null }; status: { steps: ServedStep[] } };
+type ServedRun = {
+  metadata: { name: string; labels?: Record<string, string> };
+  spec?: { repo: string | null };
+  status: { steps: ServedStep[] };
+};
 
 /**
- * What the factory names for refreshing a round's conflicting pull request (`landingRefresh`, `landingDerives`, `landingInstall`, as
- * `--refresh`, `--derives` and `--install`): each empty where the factory names none.
+ * What the factory names: the CI context (`ciCheck`, `--check`), whether it waits on CI at the merge (`landingWaitsOnCi`,
+ * `--wait-on-ci`), its label rules (`pullRequestLabels`, `--labels`), and for refreshing a round's conflicting pull request
+ * `landingRefresh`, `landingDerives` and `landingInstall` (`--refresh`, `--derives` and `--install`): each empty where it names none.
  */
-type Given = { refresh: string; derives: string; install: string };
+type Given = { check: string; waits: boolean; labels: string; refresh: string; derives: string; install: string };
+
+/** The conditions the watcher writes, in the order a step waits on them. */
+const CONDITIONS = ['pushed', 'ci', 'base-ci'] as const;
 
 /** The folder the program started in, which a pass returns to after a refresh moved into a step's workspace. */
 const HOME = process.cwd();
@@ -156,30 +169,6 @@ const BACKSTOP_SECONDS = 30;
 
 /** What starts a message the watcher writes after a dispatch GitHub refused, so that the same refusal is not asked again each pass. */
 const REFUSED_DISPATCH = 'not dispatched';
-
-/** The refusal where GitHub could not be read: said on stderr for the run and the pass goes on. */
-class Unread extends Refusal {}
-
-/**
- * What `gh` printed for `args` in `cwd`; refuses, naming what was asked, where `gh` fails or is not there.
- * @param cwd The folder `gh` resolves the repository from.
- * @param args The words after `gh`.
- */
-function gh(cwd: string, ...args: string[]) {
-  const ran = run('gh', args, cwd);
-  if (ran.missing) throw new Unread('no `gh` on the PATH: install it (https://cli.github.com) and run `gh auth login`');
-  if (ran.status !== 0) throw new Unread(`\`gh ${args.join(' ')}\` failed: ${ran.err}`);
-  return ran.out.trim();
-}
-
-/** `text` parsed as JSON; refuses, naming `what`, where it is none. */
-function parsed<T>(what: string, text: string) {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new Unread(`cannot read ${what}, which is no JSON: ${text.trim().slice(0, 200)}`);
-  }
-}
 
 /** Whatever `gh` printed for `args` in `cwd`, a failure included, for a read whose failure is no refusal. */
 const read = (cwd: string, ...args: string[]) => run('gh', args, cwd);
@@ -497,7 +486,15 @@ const short = (sha: string) => sha.slice(0, 12);
 const sentBackIn = (served: ServedStepCheck) => served.condition?.status === 'Unknown' && served.condition.reason === SENT_BACK;
 
 /** What the watcher knows of a step it is asked about: the run, the step's try and its workspace's result branch. */
-type Asked = { id: string; step: ServedStep; tried: number; cwd: string; branch: string; repo: string | null };
+type Asked = {
+  id: string;
+  labels: Record<string, string>;
+  step: ServedStep;
+  tried: number;
+  cwd: string;
+  branch: string;
+  repo: string | null;
+};
 
 /**
  * The commit the run's result branch is at, as git reads it in the repository of `a.cwd`, for every step, the land step included: the
@@ -531,7 +528,7 @@ const absentSaid = (branch: string, prs: readonly Pr[]) => {
   const open = prs.filter((pr) => pr.state === 'OPEN').length;
   if (merged > 1) return `${merged} pull requests of \`${branch}\` are merged: a person says which landed`;
   if (open > 1) return `${open} pull requests of \`${branch}\` are open, and CI judges one: close the others`;
-  return `no pull request of \`${branch}\` is open: open it through the GitHub server (\`create_pull_request\`), as the engineer's note says`;
+  return `no pull request of \`${branch}\` is open: the condition \`pushed\` opens it, so it was closed since, or a person opens it again`;
 };
 
 /** What a refusal to refresh ends with: the merge a person types. */
@@ -905,10 +902,19 @@ const aheadOf = (checks: readonly ServedStepCheck[], name: string) => {
   return checks.slice(0, at < 0 ? 0 : at).map((c) => c.verdict?.result === 'passed');
 };
 
+/** What is to be written for the condition `name` of the step, once what it asks is done; undefined where nothing is. */
+function judged(a: Asked, waiting: ServedStepCheck, name: (typeof CONDITIONS)[number], given: Given) {
+  if (name === 'ci') return judgeHead(a, waiting, given.check, true, given);
+  if (name === 'base-ci') return judgeMerge(a, waiting, given.check, given.waits, true);
+  if (decidedIn(waiting)) return undefined;
+  const { id, labels, tried, cwd } = a;
+  return judgePushed({ id, labels, step: a.step.name, tried, branch: a.step.branch ?? a.branch, cwd }, given.labels);
+}
+
 /** One condition of one step, read and written; a refusal of the read is said, and the pass goes on. */
-function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', check: string, waits: boolean, given: Given) {
+function settle(a: Asked, waiting: ServedStepCheck, name: (typeof CONDITIONS)[number], given: Given) {
   try {
-    const written = name === 'ci' ? judgeHead(a, waiting, check, true, given) : judgeMerge(a, waiting, check, waits, true);
+    const written = judged(a, waiting, name, given);
     if (written) write(a, waiting, name, written);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
@@ -919,16 +925,14 @@ function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', chec
 /**
  * One pass over one served run: each due condition read and acted on. A read that fails for a condition is said and the next goes on.
  * @param served The run as the api serves it.
- * @param check The CI context's name (`ciCheck`).
- * @param waits Whether the factory waits on CI at the merge (`landingWaitsOnCi`).
- * @param given What the factory names for refreshing a conflicting pull request.
+ * @param given What the factory names.
  * @param kind Whether the pass is the backstop's, or a line woke it and it reads GitHub only for a condition nothing is written for yet.
  */
-function passOver(served: ServedRun, check: string, waits: boolean, given: Given, kind: PassKind) {
+function passOver(served: ServedRun, given: Given, kind: PassKind) {
   const branch = branchOfRun(served);
   for (const step of served.status.steps) {
     const checks = checksOf(step);
-    for (const name of ['ci', 'base-ci'] as const) {
+    for (const name of CONDITIONS) {
       const waiting = checks.find((c) => c.condition?.name === name);
       const due = conditionDue(step.status === 'checking', waiting !== undefined, aheadOf(checks, name));
       if (!waiting || !due) continue;
@@ -939,7 +943,8 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
         continue;
       }
       const tried = step.current?.try ?? waiting.condition?.try ?? 1;
-      settle({ id: served.metadata.name, step, tried, cwd, branch, repo: served.spec?.repo ?? null }, waiting, name, check, waits, given);
+      const { name: id, labels = {} } = served.metadata;
+      settle({ id, labels, step, tried, cwd, branch, repo: served.spec?.repo ?? null }, waiting, name, given);
     }
   }
 }
@@ -958,6 +963,7 @@ async function main() {
     options: {
       check: { type: 'string' },
       'wait-on-ci': { type: 'string' },
+      labels: { type: 'string' },
       refresh: { type: 'string' },
       derives: { type: 'string' },
       install: { type: 'string' },
@@ -976,13 +982,16 @@ async function main() {
     return 1;
   }
   const given: Given = {
+    check,
+    waits: waitOn === 'true',
+    labels: (values.labels ?? '').trim(),
     refresh: (values.refresh ?? '').trim(),
     derives: (values.derives ?? '').trim(),
     install: (values.install ?? '').trim(),
   };
   const pass = (kind: PassKind) => {
     try {
-      for (const served of unfinished()) passOver(served, check, waitOn === 'true', given, kind);
+      for (const served of unfinished()) passOver(served, given, kind);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       process.stderr.write(`nemia ci-watch: ${err.message}\n`);

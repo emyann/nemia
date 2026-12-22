@@ -605,8 +605,8 @@ const installsSaid = (factory: Factory, base: readonly Entry[], render: Rendered
 };
 
 /**
- * Why a workflow would not load once the upgrade's clean merge is written, a line each, as the pass would hold it (`MergeBreaks`):
- * left out where the merge leaves a conflict, which the person settles first, and where every workflow loads.
+ * What the upgrade's clean merge would break once written, a line each, as the pass would hold it (`MergeBreaks`): left out where the
+ * merge leaves a conflict, which the person settles first, and where it breaks nothing.
  */
 const breaksSaid = (merge: TreeMerge, ours: readonly Entry[], render: RenderedAt) => {
   if (merge.conflicts.length) return {};

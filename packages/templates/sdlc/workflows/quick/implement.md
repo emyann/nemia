@@ -42,7 +42,7 @@ repository marks `linguist-generated`) left out, said as a fact and refused by n
 tests to make it look smaller: the review reads every line.
 
 **Merge the base before you sign off**, on every try: the base moves while you work, and a base you did not merge is one the
-landing refuses rather than lands: on GitHub, CI judges the commit your check pushes and nothing judges the merged tree afterwards —
+landing refuses rather than lands: on GitHub, CI judges the commit pushed for your step and nothing judges the merged tree afterwards —
 the landing program merges at the head `ci` judged — so GitHub may call the pull request unmergeable; in this checkout, the landing program stages your branch
 on the base as it is then, runs the local check on the merged tree, and takes a merge that conflicts or breaks it back. The measure counts your own change alone, from the base you merged last. The base is the branch the repository's own checkout is on, and from your worktree git names its tip
 `main-worktree/HEAD`, whatever that branch is called. Commit your work, then `git merge main-worktree/HEAD`:

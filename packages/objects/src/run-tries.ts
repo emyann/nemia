@@ -43,15 +43,8 @@ const Asked = Schema.Struct({
 /** A JSON object whose keys a step's workflow decides (a closeout's `output`, the schema it was read by). */
 const Fields = Schema.Record(Schema.String, Schema.Unknown);
 
-/**
- * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
- * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props and the keys of the nodes it holds. A field of
- * the output is the node `field:<name>`, which names the field and repeats none of its value: a prop the field fills is bound to it,
- * `{ "$state": "/output/<field>" }`, and read from the closeout's `output` by whoever draws it. The props once held the values
- * themselves, a break of `nemia/v1` made at once.
- */
-export const CloseoutView = Schema.Struct({
-  source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
+/** A view's root and its nodes, as a closeout's and its gate's are both served. */
+const VIEW_NODES = {
   root: Schema.String.annotate({ description: 'The key of the node the view starts from.' }),
   elements: Schema.Record(
     Schema.String,
@@ -64,7 +57,25 @@ export const CloseoutView = Schema.Struct({
       children: Strings.annotate({ description: 'The keys of the nodes it holds, in order.' }),
     }),
   ).annotate({ description: 'The nodes, by key; a field of the output is the node `field:<name>`.' }),
+};
+
+/**
+ * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
+ * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props and the keys of the nodes it holds. A field of
+ * the output is the node `field:<name>`, which names the field and repeats none of its value: a prop the field fills is bound to it,
+ * `{ "$state": "/output/<field>" }`, and read from the closeout's `output` by whoever draws it. The props once held the values
+ * themselves, a break of `nemia/v1` made at once.
+ */
+export const CloseoutView = Schema.Struct({
+  source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
+  ...VIEW_NODES,
 });
+
+/**
+ * A gate's view, resolved (`GateView`, the orchestrator's view.ts): what a surface draws of the closeout where a person decides at its
+ * gate, as its step's author wrote it (`gateView:`), in the same nodes as `CloseoutView`, read from the same `output`.
+ */
+export const GateView = Schema.Struct(VIEW_NODES);
 
 /**
  * What a try signed off with, as the page reads it (`StepCloseout`, tries.verb.ts): its outcome, summary, body and needs, the files and
@@ -127,6 +138,13 @@ export const StepCloseout = Schema.Struct({
     CloseoutView.annotate({
       description:
         'What a surface draws of the closeout: each given field as a part of the catalog with its props, on a read that names every field (?fields=*); absent otherwise.',
+    }),
+  ),
+  /** What a surface draws of the closeout at its gate (`GateView`), on a read that names every field; absent from any other. */
+  gateView: Schema.optionalKey(
+    GateView.annotate({
+      description:
+        "What a surface draws of the closeout at the step's gate, as the step's author wrote it, on a read that names every field (?fields=*); absent otherwise, where the author wrote none, and where every field it reads is empty.",
     }),
   ),
   /**
@@ -213,7 +231,7 @@ export const closeoutNarrowed = (
   const from = Math.max(0, body.from);
   const to = from + Math.min(Math.max(1, body.limit), BODY_PAGE.most);
   const whole = closeout.body;
-  const { bodyNext: _bodyNext, view, ...rest } = closeout;
+  const { bodyNext: _bodyNext, view, gateView, ...rest } = closeout;
   return {
     ...rest,
     ...(artifacts ? {} : { artifacts: [], artifactsLeftOut: closeout.artifacts.length }),
@@ -224,6 +242,7 @@ export const closeoutNarrowed = (
     ...(closeout.shapes === undefined ? {} : { shapes: kept(closeout.shapes) }),
     raw: fields?.includes('*') === true ? rawNarrowed(closeout.raw, from, to, artifacts) : null,
     ...(fields?.includes('*') === true && view !== undefined ? { view } : {}),
+    ...(fields?.includes('*') === true && gateView !== undefined ? { gateView } : {}),
     outputLeftOut: Object.keys(closeout.output).filter((name) => !keeps(name)),
   };
 };

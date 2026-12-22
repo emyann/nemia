@@ -321,6 +321,7 @@ export type AgentSchema = AgentSidecar;
 const SIDECARS = [
   { key: 'output' as const, what: 'result schema', a: 'the result schema', suggest: (name: string) => `${name}.schema.json` },
   { key: 'view' as const, what: 'closeout view', a: 'the closeout view', suggest: (name: string) => `${name}.view.json` },
+  { key: 'gateView' as const, what: 'gate view', a: 'the gate view', suggest: (name: string) => `${name}.gate-view.json` },
 ];
 
 /**
@@ -666,12 +667,14 @@ export function removeAgent(
       return undefined;
     }
   };
-  const mine = SIDECARS.map(({ key }) => ({ key, named: frontmatterKey(read(`${name}.md`) ?? '', key) }));
+  const mine = SIDECARS.map(({ key }) => frontmatterKey(read(`${name}.md`) ?? '', key));
   fs.rmSync(file);
   const removed = [`${name}.md`];
-  for (const { key, named } of mine) {
+  for (const named of mine) {
     if (named === undefined || !/^[^\\/]+\.json$/.test(named)) continue;
-    const shared = fs.readdirSync(at).some((f) => f.endsWith('.md') && frontmatterKey(read(f) ?? '', key) === named);
+    const shared = fs
+      .readdirSync(at)
+      .some((f) => f.endsWith('.md') && SIDECARS.some(({ key }) => frontmatterKey(read(f) ?? '', key) === named));
     const sidecarAt = path.join(at, named);
     if (!shared && fs.lstatSync(sidecarAt, { throwIfNoEntry: false })?.isFile()) {
       fs.rmSync(sidecarAt);

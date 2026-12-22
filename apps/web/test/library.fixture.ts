@@ -144,6 +144,7 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     gate: true,
     output: 'ship.schema.json',
     view: null,
+    gateView: null,
     tally: [],
     loop: null,
     rounds: null,

@@ -472,18 +472,22 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(output('implement.md'), implement, ['output'], 'no schema of workflows/dev/');
     assertRefused(output('x.md'), implement, ['output'], 'no schema of workflows/dev/');
   });
-  test("an agent's view and a step's own are carried beside them, and a step's that is no file of its workflow's folder is refused", () => {
-    const viewed = (named: string) =>
-      refusalsOf(
-        (docs) => (docs[AGENT].spec.view = { path: 'agents/implementer/view.json' }),
-        (others) => [...others, 'agents/implementer/view.json', 'workflows/dev/implement.view.json'],
-        undefined,
-        stepText('implement', (lines) => [...lines, `view: ${named}`]),
-      );
-    assert.deepEqual(viewed('implement.view.json'), []);
-    for (const named of ['missing.view.json', '../dev/implement.view.json', '/etc/x.json'])
-      assertRefused(viewed(named), 'workflows/dev/implement.md', ['view'], 'no view of workflows/dev/');
-  });
+  for (const [key, ext, what] of [
+    ['view', 'view.json', 'no view of workflows/dev/'],
+    ['gateView', 'gate-view.json', 'no gate view of workflows/dev/'],
+  ] as const)
+    test(`the \`${key}:\` of an agent and of a step is carried beside each, and a step's that is no file of its workflow's folder is refused`, () => {
+      const viewed = (named: string) =>
+        refusalsOf(
+          (docs) => (docs[AGENT].spec[key] = { path: `agents/implementer/${ext}` }),
+          (others) => [...others, `agents/implementer/${ext}`, `workflows/dev/implement.${ext}`],
+          undefined,
+          stepText('implement', (lines) => [...lines, `${key}: ${named}`]),
+        );
+      assert.deepEqual(viewed(`implement.${ext}`), []);
+      for (const named of [`missing.${ext}`, `../dev/implement.${ext}`, '/etc/x.json'])
+        assertRefused(viewed(named), 'workflows/dev/implement.md', [key], what);
+    });
   test("a setting the workflow's page does not declare is refused in a step key, and a declared one passes", () => {
     const design = 'workflows/dev/design.md';
     const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ settings.spend }}']);

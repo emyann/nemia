@@ -23,14 +23,15 @@ const declarer = (o: OutputOwner) =>
  * @param agent The name of the step's agent, as a refusal names its declarer.
  * @param fromAgent The agent's `output:` declaration, undefined where it declares none.
  * @param own The step's own `output:` declaration, undefined where it declares none.
- * @param views The agent's `view:` and the step's own, each undefined where it writes none: the step's replaces the agent's whole.
+ * @param views The agent's `view:` and `gateView:` and the step's own, each undefined where it writes none: the step's replaces the
+ *   agent's whole, one with no word on the other.
  */
 export function mergedOutput(
   step: string,
   agent: string,
   fromAgent: StepOutput | undefined,
   own: StepOutput | undefined,
-  views: { agent?: StepView; step?: StepView } = {},
+  views: { agent: Views; step: Views } = { agent: {}, step: {} },
 ) {
   const declaring = own ?? fromAgent;
   if (!declaring) return undefined;
@@ -60,24 +61,41 @@ export function mergedOutput(
     additionalProperties: false as const,
   };
   const merged = { file: declaring.file, schema, owners, ...shapesKept({ ...fromAgent?.shapes, ...own?.shapes }) };
-  return withView(step, merged, views.step ?? views.agent);
+  return withViews(step, merged, viewsMerged(views));
 }
 
+/** The views written of one output: how its closeout reads, and what its gate shows of it. */
+type Views = { view?: StepView | undefined; gateView?: StepView | undefined };
+
+/** Each view of a step with an agent: the step's own, else its agent's, one with no word on the other. */
+const viewsMerged = ({ agent, step }: { agent: Views; step: Views }) => ({
+  view: step.view ?? agent.view,
+  gateView: step.gateView ?? agent.gateView,
+});
+
 /**
- * `output` with the view its step's author wrote, checked against the fields the output declares (`viewChecked`); `output` as it is
- * where there is none. Refuses a view on a step that declares no output: it places fields, and there are none.
+ * `output` with the views its step's author wrote, each checked against the fields the output declares (`viewChecked`); `output` as it
+ * is where there is none. Refuses a view on a step that declares no output: it places fields, and there are none.
  * @param step The step's name, which a refusal starts with.
  * @param output The step's output, undefined where it declares none.
- * @param view The view the step's author wrote, undefined where none.
+ * @param views The views the step's author wrote, each undefined where none.
  */
-export function withView(step: string, output: StepOutput | undefined, view: StepView | undefined) {
-  if (view === undefined) return output;
-  if (output === undefined)
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'view',
-      message: `${step}: \`view: ${view.file}\` places the fields of an \`output:\`, and this step declares none. Give it an \`output:\` schema, or delete the line.`,
-    });
-  viewChecked(step, view, output);
-  return { ...output, view };
+export function withViews(step: string, output: StepOutput | undefined, views: Views) {
+  let held = output;
+  for (const [key, use] of [
+    ['view', 'closeout'],
+    ['gateView', 'gate'],
+  ] as const) {
+    const view = views[key];
+    if (view === undefined) continue;
+    if (held === undefined)
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${step}: \`${key}: ${view.file}\` places the fields of an \`output:\`, and this step declares none. Give it an \`output:\` schema, or delete the line.`,
+      });
+    viewChecked(step, view, held, use);
+    held = { ...held, [key]: view };
+  }
+  return held;
 }

@@ -318,14 +318,17 @@ describe("what a render writes into a factory's tree, read back as today's folde
     assert.equal(at('workflows/agents/reviewer.schema.json'), schema, "an agent's schema is carried as it is");
     assert.match(fs.readFileSync(path.join(rendered(dir).tree, 'workflows/agents/reviewer.md'), 'utf8'), /^Read ci\.$/m, 'its default');
   });
-  test("an agent's view.json is rendered beside it as <name>.view.json, and the agent's file names it", () => {
+  test("an agent's view.json and gate-view.json are rendered beside it as <name>.view.json and <name>.gate-view.json, and its file names them", () => {
     const { dir } = exported();
     const view = '{"root":"root","elements":{"root":{"type":"Stack","props":{},"children":[]}}}\n';
     fs.writeFileSync(path.join(dir, 'agents/reviewer/view.json'), view);
+    fs.writeFileSync(path.join(dir, 'agents/reviewer/gate-view.json'), `${view}\n`);
     const { tree, out } = rendered(dir);
     assert.deepEqual(out.refusals, []);
     assert.equal(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.view.json'), 'utf8'), view);
     assert.match(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'), /^view: reviewer\.view\.json$/m);
+    assert.equal(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.gate-view.json'), 'utf8'), `${view}\n`);
+    assert.match(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'), /^gateView: reviewer\.gate-view\.json$/m);
   });
   test("a template's RULES.md, or its manifest's rules, is rendered as the tree's RULES.md; a template with neither renders none", () => {
     const { dir } = exported();
@@ -550,7 +553,7 @@ describe("a template's carried folder and its shared lines, as the render writes
       /^ {4}allowedTools: Bash\(git diff:\*\), Bash\(git log:\*\), Bash\(ls:\*\), Bash\(wc:\*\)$/m,
     );
   });
-  test("an agent's view and a step's go through the export, the template's check and the render, and load as the repository's do", () => {
+  test("an agent's views and a step's go through the export, the template's check and the render, and load as the repository's do", () => {
     const repo = scratch('wf-render-repo-');
     fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
     const at = (file: string) => path.join(repo, 'workflows', file);
@@ -566,19 +569,29 @@ describe("a template's carried folder and its shared lines, as the render writes
     fs.writeFileSync(at('dev/of-step.view.json'), view('From the step'));
     setKey(path.join(repo, 'workflows'), 'agents/reviewer.md', 'view', 'of-agent.view.json');
     setKey(path.join(repo, 'workflows'), 'dev/review.md', 'view', 'of-step.view.json');
+    fs.writeFileSync(at('agents/of-agent.gate-view.json'), view('The agent, at the gate'));
+    fs.writeFileSync(at('dev/of-step.gate-view.json'), view('The step, at the gate'));
+    setKey(path.join(repo, 'workflows'), 'agents/reviewer.md', 'gateView', 'of-agent.gate-view.json');
+    setKey(path.join(repo, 'workflows'), 'dev/review.md', 'gateView', 'of-step.gate-view.json');
     const dir = path.join(scratch('wf-render-out-'), 'team');
     exportTemplate({ dir, from: repo });
     assert.deepEqual(checkedTree(openTemplate(dir), packageSkillNames()).problems, []);
     const { tree, out } = rendered(dir);
     assert.deepEqual(out.refusals, []);
-    const titleIn = (workflow: string, step: string, agents: Record<string, string>) =>
-      loadWorkflows(path.join(tree, 'workflows', workflow), {}, { factory: 'team', workflow, agents }).find((s) => s.name === step)?.output
-        ?.view?.spec.elements.said;
-    const said = (title: string) => ({ type: 'Group', props: { title }, children: ['field:findings'] });
-    assert.deepEqual(titleIn('dev', 'review', { implement: 'implementer', review: 'reviewer', ship: 'shipper' }), said('From the step'));
+    const titleIn = (workflow: string, step: string, agents: Record<string, string>) => {
+      const output = loadWorkflows(path.join(tree, 'workflows', workflow), {}, { factory: 'team', workflow, agents }).find(
+        (s) => s.name === step,
+      )?.output;
+      return [output?.view, output?.gateView].map((one) => one?.spec.elements.said);
+    };
+    const said = (...titles: string[]) => titles.map((title) => ({ type: 'Group', props: { title }, children: ['field:findings'] }));
+    assert.deepEqual(
+      titleIn('dev', 'review', { implement: 'implementer', review: 'reviewer', ship: 'shipper' }),
+      said('From the step', 'The step, at the gate'),
+    );
     assert.deepEqual(
       titleIn('triage', 'plan', { 'build-backend': 'implementer', 'build-web': 'implementer', notes: 'implementer', plan: 'reviewer' }),
-      said('From the agent'),
+      said('From the agent', 'The agent, at the gate'),
     );
   });
   test('a workflow named carried is refused by name, since carried/ beside the workflows is the carried folder', () => {

@@ -897,6 +897,7 @@ const EVERY: Record<
     NodeKey,
     | 'workspace'
     | 'view'
+    | 'gateView'
     | 'slot'
     | 'agent'
     | 'skills'

@@ -5,8 +5,8 @@
  * skill's folder (`workflows/skills/<skill>/…`) by that Skill; a step's hire in the wiring (`factory.json#hires.<workflow>/<step>`) by that
  * Hire, named `<workflow>.<step>`; the rules and the instruction (`RULES.md`, `NEMIA.md`) by the Factory itself. Any other conflict — a
  * carried file (`workflows/carried/…`), which no object holds, the wiring's other keys (its revisions policy is the person's setting) or
- * the wiring whole, an agent's view (`<agent>.view.json`), which no proposal of an Agent carries, a file nested deeper in a workflow's
- * folder, one that is not text, or one anywhere else — is resolved by the person's
+ * the wiring whole, an agent's views (`<agent>.view.json`, `<agent>.gate-view.json`), which no proposal of an Agent carries, a file nested
+ * deeper in a workflow's folder, one that is not text, or one anywhere else — is resolved by the person's
  * choice, as before (`resolvedBy`). The pass reads, for each owner with conflicts, the proposal `resolutions.json` names for it, as it is
  * now, and takes the owner's files from the tree only once that proposal applied (`resolutionOf`); until then its conflicts wait, and
  * the status says on what. Pure.

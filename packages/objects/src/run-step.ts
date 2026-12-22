@@ -274,9 +274,7 @@ export const StepCondition = Schema.Struct({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
   }),
-  by: Schema.optionalKey(Actor).annotate({
-    description: 'The person who wrote it, where it is a thing to do the step asks; absent on a condition a check waits on.',
-  }),
+  by: Schema.optionalKey(Actor),
 }).annotate({
   identifier: 'StepCondition',
   description:

@@ -334,7 +334,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
       loop,
       ...given('next', next),
       caps,
-      ...given('hold', hold),
+      ...given('hold', hold ?? undefined),
       ...given('takenBack', takenBack),
       ...given('stray', stray),
     };

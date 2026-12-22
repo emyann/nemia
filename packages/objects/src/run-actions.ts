@@ -455,14 +455,12 @@ export const RunApproved = Schema.Struct({
     }),
   ),
   hold: Schema.optionalKey(
-    Schema.NullOr(
-      Schema.Struct({
-        runs: Strings.annotate({ description: 'The runs it waits for, each until it succeeds.' }),
-        cards: Strings.annotate({ description: 'The cards it waits for, each until its work succeeds.' }),
-      }),
-    ).annotate({
+    Schema.Struct({
+      runs: Strings.annotate({ description: 'The runs it waits for, each until it succeeds.' }),
+      cards: Strings.annotate({ description: 'The cards it waits for, each until its work succeeds.' }),
+    }).annotate({
       description:
-        'The hold the approval put on the run, until every wait the step asks is met: nemia hold <run> --off lifts it by hand; null where it put none.',
+        'The hold the approval put on the run, until every wait the step asks is met: nemia hold <run> --off lifts it by hand; absent where it put none.',
     }),
   ),
   takenBack: Schema.optionalKey(

@@ -1,9 +1,10 @@
 /**
  * What `ci-watch.ts` writes for one condition of one step's try, decided from what it read: whether the step has reached the condition
  * (`conditionDue`), what is done for the condition `pushed`, the run's branch on the remote and its pull request (`pushedWrite`), for
- * `ci`, CI at the head of that pull request (`headWrite`), and for `base-ci`, CI at the merge commit on the base branch (`mergeWrite`). Pure, reading no process and calling nothing; the laws are proved by
- * `contracts/ci-write.contract.ts`, beside the template. It imports only that contract's types, by a whole `import type`, which the run's
- * type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
+ * `ci`, CI at the head of that pull request (`headWrite`), and for `base-ci`, CI at the merge commit on the base branch (`mergeWrite`).
+ * Pure, reading no process and calling nothing; the laws are proved by `contracts/ci-write.contract.ts`, beside the template. It imports
+ * only that contract's types, by a whole `import type`, which the run's type stripping erases, so the frozen copy, where no
+ * `contracts/` sits, loads nothing of it.
  */
 import type {
   Act,

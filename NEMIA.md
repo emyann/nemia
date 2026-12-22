@@ -78,7 +78,7 @@ a run that passes it is the person's to continue.
 
 ## Never
 
-- Push, open a pull request or merge into `main` by hand: a run pushes through `packages/templates/add-ons/github-landing/carried/pull-request.ts`, its implement step opens the pull request through the GitHub server,
+- Push, open a pull request or merge into `main` by hand: sdlc's `ci-watch` program pushes a run's branch and opens its pull request (`packages/templates/add-ons/github-landing/carried/pushed.ts`),
   and a run's pull request is merged by sdlc's landing program (`packages/templates/sdlc/carried/land.ts`) once its review passes, or
   after the person approves the review on a run started with `--gate review`.
 - Stop a process by its name: a run is cancelled with `nemia cancel`, held with `nemia hold`.

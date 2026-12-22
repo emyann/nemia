@@ -11,8 +11,8 @@ import { BARE, MISSING, WALLED, WALLED_WITH_A_WORD } from '../../../.storybook/f
 import { settled } from '../../../.storybook/play';
 import { WallRow } from './WallRow';
 
-/** What a story draws: the wall as it is read first, in a box as wide as `width`. */
-type Args = { wall: Wall; width: number };
+/** What a story draws: the wall as it is read first, in a box as wide as `width`, and whether the api is read again (`reads`). */
+type Args = { wall: Wall; width: number; reads?: boolean };
 
 /** The writes the api was sent, in order: each its method, and its body where it has one. */
 const sent: { method: string; body?: BareWrite }[] = [];
@@ -22,6 +22,13 @@ function Read() {
   const wall = useQuery(wallQuery).data;
   return wall && <WallRow wall={wall} />;
 }
+
+/** A client seeded with `wall`, which reads the api again once a write asks it to where `reads` says so. */
+const clientOf = (wall: Wall, reads: boolean) => {
+  const client = seeded([[wallQuery.queryKey, wall]]);
+  if (reads) client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+  return client;
+};
 
 /** The api's two writes, each kept and answered as the machine without bubblewrap reads after it. */
 const writes = [
@@ -48,8 +55,8 @@ const meta: Meta<Args> = {
   beforeEach: () => {
     sent.length = 0;
   },
-  render: ({ wall, width }) => (
-    <QueryClientProvider client={seeded([[wallQuery.queryKey, wall]])}>
+  render: ({ wall, width, reads = false }) => (
+    <QueryClientProvider client={clientOf(wall, reads)}>
       <div data-box style={{ width }}>
         <CutFrame size={12}>
           <ul style={{ padding: '0 16px' }}>
@@ -72,6 +79,10 @@ const commandsOf = (root: HTMLElement) => [...root.querySelectorAll('[data-copy-
 
 /** The ask, once the press on the switch opened it. */
 const askOf = (root: HTMLElement) => within(root).findByRole('form', { name: 'Allow bare' });
+
+/** What the row says of a write that failed, once it is said. */
+const troubleOf = (root: HTMLElement) =>
+  waitFor(() => root.querySelector<HTMLElement>('[role="alert"][data-wall-trouble]') ?? Promise.reject(new Error('no failure is said')));
 
 /** The machine walls its sessions: the word alone, no command and no switch. */
 export const Walled: Story = {
@@ -158,7 +169,7 @@ export const Cancelled: Story = {
       await userEvent.click(switchOf(canvasElement));
       await close(await askOf(canvasElement));
       await expect(switchOf(canvasElement)).toHaveFocus();
-      await waitFor(() => expect(canvasElement.querySelector('[data-wall-ask]')).toBeNull());
+      await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
     }
     await expect(sent).toEqual([]);
     await settled(canvasElement);
@@ -175,7 +186,7 @@ export const Allowed: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Bare'));
     await expect(sent).toEqual([{ method: 'PUT', body: { why: 'no root here' } }]);
     await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
-    await waitFor(() => expect(canvasElement.querySelector('[data-wall-ask]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
     await settled(canvasElement);
   },
 };
@@ -186,7 +197,7 @@ export const AllowedWithNoWhy: Story = {
     await userEvent.click(switchOf(canvasElement));
     await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(sent).toEqual([{ method: 'PUT', body: {} }]));
-    await waitFor(() => expect(canvasElement.querySelector('[data-wall-ask]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-wall-folds="ask"]')).toBeNull());
     await settled(canvasElement);
   },
 };
@@ -203,14 +214,49 @@ export const Refused: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(switchOf(canvasElement));
     await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
-    const alert = await waitFor(() => {
-      const said = within(canvasElement).queryAllByRole('alert');
-      return said.find((one) => one.hasAttribute('data-wall-refused')) ?? Promise.reject(new Error('no refusal is said'));
-    });
+    const alert = await troubleOf(canvasElement);
     await expect(alert).toHaveTextContent('Not changed: only a person allows bare');
     await expect(switchOf(canvasElement)).not.toBeChecked();
-    await expect(canvasElement.querySelector('[data-wall-ask]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-wall-folds="ask"]')).not.toBeNull();
     await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
+    await settled(canvasElement);
+  },
+};
+
+/** The write is answered with what the board cannot read: it may have landed, so the row never says that nothing changed. */
+export const Unread: Story = {
+  parameters: {
+    msw: [http.put('/api/wall/bare', () => HttpResponse.json({ state: 'missing' }))],
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(switchOf(canvasElement));
+    await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
+    const alert = await troubleOf(canvasElement);
+    await expect(alert).toHaveTextContent(/^Not confirmed: .*May be allowed already/);
+    await expect(alert).not.toHaveTextContent('Not changed');
+    await waitFor(() => expect(switchOf(canvasElement)).toHaveFocus());
+    await settled(canvasElement);
+  },
+};
+
+/** The same answer where the write did land: the wall read after it says Bare, and neither the failure nor the ask stays. */
+export const UnreadButAllowed: Story = {
+  args: { reads: true },
+  parameters: {
+    msw: [
+      http.get('/api/wall', () => HttpResponse.json(sent.length === 0 ? MISSING : BARE)),
+      http.put('/api/wall/bare', () => {
+        sent.push({ method: 'PUT' });
+        return HttpResponse.json({ state: 'missing' });
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(switchOf(canvasElement));
+    await userEvent.click(within(await askOf(canvasElement)).getByRole('button', { name: 'Allow' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-piece-word]')).toHaveTextContent('Bare'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-wall-trouble], [data-wall-folds="ask"]')).toBeNull());
+    await expect(switchOf(canvasElement)).toBeChecked();
     await settled(canvasElement);
   },
 };

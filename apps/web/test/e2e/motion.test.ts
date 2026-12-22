@@ -220,8 +220,9 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
-test("what is asked before bare folds open under the wall's switch; under reduced motion it is open at once", WAITED, async () => {
-  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-ask]', '[data-wall]', count);
+test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
+  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
+  const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);
   await opened('store-wallrow--missing', false, async (page) => {
     const frames = await asked(page, 40);
     const heights = frames.flatMap((frame) => frame.height);
@@ -235,6 +236,23 @@ test("what is asked before bare folds open under the wall's switch; under reduce
   await opened('store-wallrow--missing', true, async (page) => {
     const heights = (await asked(page, 20)).flatMap((frame) => frame.height);
     assert.ok(heights.length > 0 && heights.every((height) => height === heights.at(-1)), `open at once: ${heights}`);
+  });
+  await opened('store-wallrow--bare', false, async (page) => {
+    const frames = await takenBack(page);
+    const boxes = frames.map((frame) => frame.box);
+    const first = boxes[0];
+    const last = boxes.at(-1);
+    assert.ok(first !== undefined && last !== undefined, 'the row was watched');
+    assert.ok(last < first && frames.at(-1)?.count === 0, `who allowed it is gone by the last frame: ${boxes}`);
+    assert.ok(
+      boxes.some((box) => box < first && box > last),
+      `the row closes over it by degrees: ${boxes}`,
+    );
+  });
+  await opened('store-wallrow--bare', true, async (page) => {
+    const frames = await takenBack(page);
+    assert.ok(frames.at(-1)?.count === 0 && frames.every((frame) => frame.leaving === 0), 'gone at once');
+    assert.equal(new Set(frames.map((frame) => frame.box)).size, 2, 'the row is one height, then the other');
   });
 });
 

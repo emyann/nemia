@@ -6,7 +6,7 @@
  */
 import path from 'node:path';
 import { memoryBytesOf, memoryQuantityRefusal } from 'agent-runtime/vocabulary';
-import { CLOSEOUT_FIELDS, COUNTS, type OutputSchema, refuse, shapesKept, type StepSpec } from '../step/step.ts';
+import { CLOSEOUT_FIELDS, COUNTS, type OutputSchema, refuse, shapesKept, type StepSpec, type StepView } from '../step/step.ts';
 import { declarationOf, DEFAULT_HARNESS, fenceKeyOf, HARNESSES, isRemoteHarness, REMOTE_NAME, remoteNameOf } from '../harness/harness.ts';
 import { looseAt } from '../closeout/index.ts';
 import { expandShapes, SHAPE_KEY } from '../question/index.ts';
@@ -561,6 +561,48 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
     );
   }
   return { file, schema: schema as OutputSchema, ...shapesKept(shaped.shapes) };
+}
+
+/**
+ * Refuses with a `view:` cause.
+ * @param message What is wrong and the fix.
+ * @param reason The cause's code: the file is not there, or it is not one the run can use.
+ */
+function refuseView(message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
+  refuse({ reason, field: 'view', message });
+}
+
+/**
+ * The view a `view:` line names, read and refused unless it is a json-render spec (an object with a `root` and its `elements`). What its
+ * nodes may hold is checked once the step's fields are known (`viewChecked`).
+ * @param step A step's name or an agent's file, which a refusal starts with.
+ * @param file The `view:` line's value, a path from the folder of the file that writes it; undefined where none is written.
+ * @param read Reads a file of that folder by its path, undefined where it is not there; undefined where the step was read without
+ * its folder, which refuses a `view:`.
+ */
+export function viewFileOf(step: string, file: string | undefined, read: ((file: string) => string | undefined) | undefined) {
+  if (file === undefined) return undefined;
+  const named = `${step}: \`view: ${file}\``;
+  if (path.isAbsolute(file) || path.normalize(file).split(/[\\/]/)[0] === '..') {
+    refuseView(`${named} names a file outside the folder. A view lives beside what writes it: name a file from there, or delete the line.`);
+  }
+  if (!read)
+    refuseView(
+      `${named} names a file beside the step, and this step was read without its folder. Read it with its folder, as a start reads one.`,
+    );
+  const text = read(file);
+  if (text === undefined)
+    refuseView(`${named} is not there. Write the json-render spec beside it, correct the path, or delete the line.`, 'FieldValueNotFound');
+  let spec: unknown;
+  try {
+    spec = JSON.parse(text);
+  } catch (e) {
+    refuseView(`${named} is not JSON (${(e as Error).message}). It is a json-render spec: an object with a \`root\` and its \`elements\`.`);
+  }
+  if (!isObject(spec) || typeof spec.root !== 'string' || !isObject(spec.elements)) {
+    refuseView(`${named} is not a view. Give it a \`root\`, the key of its first node, and \`elements\`, its nodes by key.`);
+  }
+  return { file, spec: { root: spec.root, elements: spec.elements } } satisfies StepView;
 }
 
 /** Whether harness `harness` is one the runtime declares, taking none of the flags that carry a plugin and a prompt (`claudeFlags`). */

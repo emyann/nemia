@@ -3717,7 +3717,11 @@ const AROUND = {
         description: 'Work what comes after the gate waits for: it is held until that work succeeds.',
         properties: {
           kind: { type: 'string', enum: ['wait'] },
-          name: { type: 'string', description: 'A lowercase word this ask is found by.' },
+          name: {
+            type: 'string',
+            description:
+              'A lowercase word (letters, digits, dashes) this ask is found by. Once each, and no name a check of the step waits on.',
+          },
           on: {
             type: 'object',
             properties: {
@@ -3737,7 +3741,11 @@ const AROUND = {
         description: 'Something only a person can do, outside Nemia. A person says when it is done.',
         properties: {
           kind: { type: 'string', enum: ['do'] },
-          name: { type: 'string', description: 'A lowercase word this ask is found by.' },
+          name: {
+            type: 'string',
+            description:
+              'A lowercase word (letters, digits, dashes) this ask is found by. Once each, and no name a check of the step waits on.',
+          },
           what: { type: 'string', description: 'What the person does, in one line.' },
           why: { type: 'string', description: 'Why it is needed, in one line a person reads.' },
         },

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
+import { fillsItsBox } from '../../../.storybook/play';
 import { CutComboBox } from './CutComboBox';
-import { fillsItsBox } from './fills.fixture';
 import { ON_PLAIN } from './stories.fixture';
 
 /** The look's line of text with suggestions: its label above, the cut field, and the suggestions in a list beside it. */
@@ -34,7 +34,7 @@ export const Suggesting: Story = {
     );
   },
   play: async ({ args, canvasElement, userEvent }) => {
-    await fillsItsBox(within(canvasElement).getByRole('combobox', { name: 'Labels' }));
+    await fillsItsBox(userEvent, within(canvasElement).getByRole('combobox', { name: 'Labels' }));
     await userEvent.click(await within(document.body).findByRole('option', { name: /area: board/ }));
     await expect(args.onPick).toHaveBeenCalledWith('area=board');
   },

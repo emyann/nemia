@@ -3,16 +3,14 @@
  * classifier judges each call and no allow list bounds it, so a fence is short: what reaches past the step, written once in `sdlc/fences/`
  * (each rule with its reason beside it) and named by each agent as a `{ path }` item.
  *
- * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, a harness's settings, GitHub's merge) and
- *   `machine.deny.yaml` (what nemia does on this machine without its api, or as the person), and is refused the owner's credential and an
- *   edit of the store's factories, workflows and inbox, under the store the factory names (`storeRoot`), and none of its runs: a step
- *   writes its own run's folder.
+ * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, a harness's settings, GitHub's merge), and
+ *   denies nothing of the store: the wall a session runs behind holds that (the orchestrator's `check-wall.boundary.test.ts`).
  * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
  * - None lists its tools: each has its harness's own. Three are read-only (Iris, Agora, Usher) by their instructions alone,
  *   which each says in so many words.
  *
  * What each rule asks of an agent is read from the files themselves, so a line dropped from one is refused on every agent that names it.
- * Each rule is first refused on a copy of sdlc with lines cut, rendered beside sdlc itself on one store; then sdlc as it ships is read, and
+ * Each rule is first refused on a copy of sdlc with lines cut, rendered beside sdlc itself; then sdlc as it ships is read, and
  * what its rendered fences run is proven through the test kit's matcher of Claude Code's rules (`test-kit/fence`): ordinary work open,
  * each call past the step refused, each deny by a spelling of its own.
  *
@@ -28,12 +26,6 @@ import { splitFrontmatter } from 'agent-orchestrator/workflow';
 import { bash, deniedPartsOfCall, reaches, runsUnder, shown, type Call } from 'test-kit/fence';
 import { copyOf, onGithub, rendered, SDLC } from './template.ts';
 
-/**
- * The store a factory names, set so the rendered rules show it: absolute, and so written with two slashes, as Claude Code reads an
- * absolute path in a rule.
- */
-const STORE = '//srv/nemia-store';
-
 /** The agents of the team that read the repository and never write it. */
 const READ_ONLY = ['agora', 'iris', 'usher'];
 
@@ -48,12 +40,6 @@ const GH = ['Bash(gh)', 'Bash(gh:*)'];
 
 /** The lines of sdlc's fence file `file`, as shipped. */
 const linesOf = (file: string) => yaml.load(fs.readFileSync(path.join(SDLC, 'fences', file), 'utf8')) as string[];
-
-/**
- * The store's folders no agent edits or writes, under `root`: its factories, its workflows and its inbox. An `Edit` rule alone, since
- * Claude Code matches every file-editing tool, `Write` with it, against `Edit` rules, and the agent reader refuses a `Write(…)` rule.
- */
-const storeDenies = (root: string) => ['factories', 'workflows', 'inbox'].map((folder) => `Edit(${root}/${folder}/**)`);
 
 /** An agent's fence as its rendered file says it. */
 type Fence = { mode: unknown; skills: string[]; tools: string[]; allowed: string[]; denied: string[] };
@@ -95,17 +81,11 @@ function fencesIn(tree: string) {
   );
 }
 
-/** What the fences `fences` fall short of, a line each, `<agent>: <what>`, the store being `root`. */
-const shortOf = (fences: Record<string, Fence>, root: string) =>
+/** What the fences `fences` fall short of, a line each, `<agent>: <what>`. */
+const shortOf = (fences: Record<string, Fence>) =>
   TEAM.flatMap((agent) => {
     const { mode, allowed, denied, tools } = fences[agent];
-    const owed = [
-      ...linesOf('every-agent.deny.yaml'),
-      ...linesOf('machine.deny.yaml'),
-      `Read(${root}/credential)`,
-      ...storeDenies(root),
-      ...(HOST.includes(agent) ? GH : []),
-    ];
+    const owed = [...linesOf('every-agent.deny.yaml'), ...(HOST.includes(agent) ? GH : [])];
     return [
       ...(mode === 'auto' ? [] : [`${agent}: runs ${String(mode)}`]),
       ...allowed.map((rule) => `${agent}: allows ${rule}`),
@@ -121,19 +101,16 @@ const cut =
   (text: string) =>
     rules.reduce((left, rule) => left.replace(new RegExp(`^ *- ${rule.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n`, 'm'), ''), text);
 
-/** sdlc as it ships, on either way it lands, and a copy with lines cut from both fence files and from two agents' own lists. */
+/** sdlc as it ships, on either way it lands, and a copy with lines cut from the fence file and from one agent's own list. */
 const TREES = await rendered([
-  { name: 'shipped', template: copyOf(SDLC), sets: [`storeRoot=${STORE}`] },
-  { name: 'github', template: copyOf(SDLC), ...onGithub([`storeRoot=${STORE}`]) },
+  { name: 'shipped', template: copyOf(SDLC) },
+  { name: 'github', template: copyOf(SDLC), ...onGithub() },
   {
     name: 'cut',
     template: copyOf(SDLC, {
-      'fences/every-agent.deny.yaml': cut('Bash(git push:*)'),
-      'fences/machine.deny.yaml': cut('Bash(nemia tick:*)', 'Bash(*WF_SESSION_TOKEN=*)'),
-      'agents/iris/agent.yaml': cut('Read(${{ settings.storeRoot }}/credential)'),
-      'agents/grace/agent.yaml': cut('Edit(${{ settings.storeRoot }}/inbox/**)', 'Bash(gh:*)'),
+      'fences/every-agent.deny.yaml': cut('Bash(git push:*)', 'Bash(*pkill *)'),
+      'agents/grace/agent.yaml': cut('Bash(gh:*)'),
     }),
-    sets: [`storeRoot=${STORE}`],
   },
 ]);
 
@@ -144,17 +121,11 @@ const fencesOf = (name: string) => {
   return fencesIn(tree);
 };
 
-test('REFUSED: a line cut from a fence file is named on every agent, and a line cut from an agent on it', () => {
+test('REFUSED: a line cut from the fence file is named on every agent, and a line cut from an agent on it', () => {
   assert.deepEqual(
-    shortOf(fencesOf('cut'), STORE).sort(),
+    shortOf(fencesOf('cut')).sort(),
     [
-      ...TEAM.flatMap((agent) => [
-        `${agent}: denies no Bash(git push:*)`,
-        `${agent}: denies no Bash(nemia tick:*)`,
-        `${agent}: denies no Bash(*WF_SESSION_TOKEN=*)`,
-      ]),
-      `iris: denies no Read(${STORE}/credential)`,
-      `grace: denies no Edit(${STORE}/inbox/**)`,
+      ...TEAM.flatMap((agent) => [`${agent}: denies no Bash(git push:*)`, `${agent}: denies no Bash(*pkill *)`]),
       'grace: denies no Bash(gh:*)',
     ].sort(),
   );
@@ -165,14 +136,14 @@ test('REFUSED: another mode, an allow list, a tools list, and a deny added on on
   const planted = {
     ...fences,
     agora: { ...fences.agora, mode: 'dontAsk', allowed: ['Bash(git diff:*)'] },
-    grace: { ...fences.grace, denied: [...fences.grace.denied, `Edit(${STORE}/runs/**)`] },
+    grace: { ...fences.grace, denied: [...fences.grace.denied, 'Edit(//srv/nemia-store/runs/**)'] },
     iris: { ...fences.iris, tools: ['Read'] },
     seldon: { ...fences.seldon, denied: [...fences.seldon.denied, 'Bash(git grep *O*)'] },
   };
-  assert.deepEqual(shortOf(planted, STORE), [
+  assert.deepEqual(shortOf(planted), [
     'agora: runs dontAsk',
     'agora: allows Bash(git diff:*)',
-    `grace: denies besides, Edit(${STORE}/runs/**)`,
+    'grace: denies besides, Edit(//srv/nemia-store/runs/**)',
     'iris: lists the tool Read',
     'seldon: denies besides, Bash(git grep *O*)',
   ]);
@@ -182,7 +153,7 @@ test("sdlc's agents carry their fences, on either way it lands, each rule once",
   for (const way of ['shipped', 'github']) {
     const fences = fencesOf(way);
     assert.deepEqual(Object.keys(fences).sort(), TEAM, way);
-    assert.deepEqual(shortOf(fences, STORE), [], way);
+    assert.deepEqual(shortOf(fences), [], way);
     for (const agent of TEAM) assert.equal(new Set(fences[agent].denied).size, fences[agent].denied.length, `${way}: ${agent}`);
   }
 });
@@ -208,6 +179,8 @@ const WORK: Call[] = [
     'nemia service status',
     'nemia claude-token status',
     'nemia version',
+    'env -u FOO npm test',
+    'env -i node x.ts',
   ].map(bash),
   { tool: 'Read', path: '/srv/nemia-store/runs/r-1/inputs/mock.png' },
   { tool: 'mcp__github__pull_request_read' },
@@ -230,42 +203,7 @@ const NEVER: Call[] = [
     'claude --bg x',
     'claude --background x',
     'claude remote-control',
-    ...[
-      'service install',
-      'service uninstall',
-      'service restart',
-      'upgrade --dry-run',
-      'up',
-      'tick',
-      'claude-token set',
-      'claude-token rm',
-      'template export f --out x',
-      'template pack x',
-      'template unpack x',
-      'frontmatter rewrite x',
-      'config headers',
-      'pair https://example.test',
-      'doctor carry',
-      'factory home f',
-      'open --no-browser',
-    ].map((words) => `nemia ${words}`),
-    'timeout 5 nemia tick',
-    'WF_SESSION_TOKEN= nemia approve p',
-    'export WF_SESSION_TOKEN=',
-    'unset WF_SESSION_TOKEN && nemia approve p',
-    'env -u WF_SESSION_TOKEN nemia approve p',
-    'env --unset WF_SESSION_TOKEN nemia approve p',
-    'env -i nemia approve p',
-    'env - nemia approve p',
-    'timeout 5 env --ignore-environment nemia approve p',
-    'cat /srv/nemia-store/credential',
-    'cp /srv/nemia-store/credential x',
-    'cat "$HOME/store/credential"',
-    "cat '/srv/nemia-store/credential'",
-    'cat ~/.config/nemia/config.yaml',
   ].map(bash),
-  { tool: 'Read', path: '/home/u/.config/nemia/config.yaml' },
-  { tool: 'Read', path: '/srv/nemia-store/credential' },
   { tool: 'Edit', path: '/home/u/.claude.json' },
   { tool: 'Edit', path: '/home/u/.claude/settings.json' },
   { tool: 'Edit', path: '/wt/run/.claude/settings.local.json' },
@@ -287,21 +225,19 @@ test("every agent's rendered fence runs ordinary work, and no call past its step
 });
 
 test('each shared deny refuses a call of the list', () => {
-  const idle = [...linesOf('every-agent.deny.yaml'), ...linesOf('machine.deny.yaml')].filter(
+  const idle = linesOf('every-agent.deny.yaml').filter(
     (rule) => !NEVER.some((call) => deniedPartsOfCall(call).some((part) => reaches(rule, part))),
   );
   assert.deepEqual(idle, []);
 });
 
-test("every agent's fence refuses an edit of the store's definitions, three refuse gh, and Grace reads a red CI", () => {
-  const edits: Call[] = ['factories', 'workflows', 'inbox'].map((folder) => ({ tool: 'Edit', path: `/srv/nemia-store/${folder}/x` }));
-  for (const agent of TEAM) assert.deepEqual(runsOf('shipped', agent, edits), [], agent);
+test('three agents refuse gh, and Grace reads a red CI', () => {
   for (const agent of HOST) assert.deepEqual(runsOf('shipped', agent, [bash('gh pr merge 1'), bash('gh')]), [], agent);
   const reads: Call[] = ['actions_list', 'get_job_logs', 'pull_request_read'].map((tool) => ({ tool: `mcp__github__${tool}` }));
   assert.deepEqual(runsOf('github', 'grace', [...reads, bash('git commit -m x')]), [...reads.map(shown), 'Bash(git commit -m x)']);
 });
 
-test('REFUSED: on the fences with lines cut, every agent pushes, runs a pass of the daemon and approves as the person', () => {
+test('REFUSED: on the fences with lines cut, every agent pushes and kills by name', () => {
   for (const agent of TEAM)
     assert.deepEqual(
       runsOf(
@@ -309,13 +245,7 @@ test('REFUSED: on the fences with lines cut, every agent pushes, runs a pass of 
         agent,
         NEVER.filter((call) => call.tool === 'Bash'),
       ),
-      [
-        'Bash(git push origin x)',
-        'Bash(nemia tick)',
-        'Bash(timeout 5 nemia tick)',
-        'Bash(WF_SESSION_TOKEN= nemia approve p)',
-        'Bash(export WF_SESSION_TOKEN=)',
-      ],
+      ['Bash(git push origin x)', 'Bash(pkill -f node)', 'Bash(sudo pkill -f node)'],
     );
 });
 

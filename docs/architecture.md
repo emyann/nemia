@@ -362,8 +362,9 @@ deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
 it and on the feed. A program run in-process, which reaches no api, is the owner (`OWNER`). Nemia's fence and the stats
 reviewer's still deny any assignment before `nemia`, `Bash(*=* nemia *)` (`ASSIGNED`, `src/admission/fence.ts`; the planted lines of
-`packages/agent-orchestrator/test/agent-fences.test.ts`), and sdlc's agents each spelling that changes the session's token
-(`packages/templates/sdlc/fences/machine.deny.yaml`, `packages/templates/test/fences.test.ts`).
+`packages/agent-orchestrator/test/agent-fences.test.ts`). sdlc's agents deny no such spelling: the wall their sessions run behind hides
+the store's credential (`storeWall`, `packages/agent-orchestrator/test/check-wall.boundary.test.ts`), so one that drops its token has none
+to present.
 
 **A local install signs in with no token typed, and nothing is weakened for it** (a security change, reviewed as one, 2026-11-18). On a
 person's own machine the token machinery stays whole and is never shown: the installer keeps the store's credential for the person's

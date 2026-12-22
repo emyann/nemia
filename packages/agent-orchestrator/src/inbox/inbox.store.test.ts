@@ -895,15 +895,11 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
     );
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
-  test.for(['workflow', 'factory'])('a label of the key the card takes as its own, %s, names that key and its flag', (key) => {
-    let refused: unknown;
-    try {
-      addToInbox({ text: 'Cache the views', labels: ['team=core', `${key}=x`] });
-    } catch (err) {
-      refused = err;
-    }
-    assert.ok(refused instanceof Error && refused.message.includes(`--${key} `), 'the flag to give it by');
-    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.labels' })(refused);
+  test.for(['workflow', 'factory'])('a label of the key the card takes as its own, %s', (key) => {
+    assert.throws(
+      () => addToInbox({ text: 'Cache the views', labels: ['team=core', `${key}=x`] }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.labels' }),
+    );
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
   test('a queue of a card already queued is Conflict, naming the card and no run', async () => {

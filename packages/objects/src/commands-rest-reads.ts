@@ -25,7 +25,7 @@ export const LOGS_WORDS = {
         twice: 'nemia logs takes --tail once.',
       },
     ],
-    unknown: (arg) => `nemia logs takes one run's id, one step's name and --tail <n>: not ${arg}.`,
+    unknown: (arg) => `nemia logs takes one run's id and one step's name, and --tail <n>: not ${arg}.`,
   },
   writes: false,
   class: 'read',

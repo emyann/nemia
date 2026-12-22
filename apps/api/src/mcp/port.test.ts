@@ -320,6 +320,17 @@ test('inbox_add files a card with the workflow it is given', async () => {
   await client.close();
 });
 
+test.for(['workflow', 'factory'])('REFUSED: inbox_add given %s as a label names the key of its own to give it by', async (key) => {
+  const client = await connected(app);
+  const result = await client.callTool({
+    name: 'inbox_add',
+    arguments: { namespace: 'default', body: 'port: Label a card', label: [`${key}=x`] },
+  });
+  assert.equal(result.isError, true);
+  assert.ok(textOf(result).includes(`\`${key}\``), textOf(result));
+  await client.close();
+});
+
 for (const era of ERAS)
   test(`${era}: a tool's write is recorded once, as the person whose token the port was given; the port's own POST is not`, async () => {
     const id = `r-port-audited-${era}`;

@@ -89,7 +89,7 @@ test("a place need's fix: filed with its answers, read back as it settles, and i
   assert.equal(started.status, 200, await started.clone().text());
   const fix = (await started.json()) as Fix;
   assert.equal(fix.phase, 'pending');
-  assert.equal(engine().tasks.get(fix.id)?.spec.harness, 'command', 'filed on the engine as a command task');
+  assert.equal(engine().tasks.get(fix.id)?.spec.harness, 'machine', 'filed on the engine as a command task of the machine');
 
   engine().settle(fix.id, 'succeeded', { exitCode: 0, printed: { stdout: 'Lin <lin@example.com>\n' } });
   const read = (await (await send('GET', `/api/readiness/fixes/${fix.id}`)).json()) as Fix;

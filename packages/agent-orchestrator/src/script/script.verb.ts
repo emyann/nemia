@@ -1,6 +1,7 @@
 /**
  * A condition whose eval is a script (`route: { script: <path> }`): filed as a command task under the id its step would get
- * (`stepTaskId`), run from the run's frozen copy of its workflow folder and told what a check is told (`CheckEnv`), with the request it
+ * (`stepTaskId`), run from the run's frozen copy of its workflow folder, told what a check is told (`CheckEnv`) and mounted what a check is
+ * mounted (`checkMountsOf`), with the request it
  * reads (`WF_REQUEST`) and the file it answers in (`WF_ANSWER`), which the runtime reads once at exit and keeps on the attempt. What it
  * answered is read off that attempt on every pass (`scriptCloseouts`), and its route copied onto its record once per try (`fileScripts`).
  * A verb, reaching the runtime through the client (`runtime-client.ts`).
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { asked, type Engine, type TaskView } from '../runtime-client.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf, type Verdict } from '../check/index.ts';
+import { checkMountsOf } from '../check/check-mounts/check-mounts.ts';
 import { stepTaskId, tryOf, type CloseoutAsked, type Run, type TaskPhase } from '../record/record.ts';
 import { routeWords, type StepSpec } from '../step/step.ts';
 import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
@@ -20,6 +22,7 @@ import { artifactsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { attemptIn, isScript, scriptRead } from './script.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { besideHeard } from '../workspace/beside.store.ts';
 
 /** The files a script condition is handed in its artifacts folder: the request it reads, and the answer it writes. */
 const REQUEST_FILE = 'route-request.json';
@@ -73,7 +76,8 @@ export function answerTables(f: Pick<ScriptFiling, 'run' | 'reads'>) {
 
 /**
  * Copy each script condition's route onto its record once for the try it is on (`StepRecord.route`, `by: 'script'`), then file each ready
- * script condition the engine does not hold, until the pass may file no more. Answers with the conditions filed; the caller files the rest.
+ * script condition the engine does not hold, until the pass may file no more. Answers with the conditions filed: one left out, its place
+ * unheard or no script of it frozen, is filed by nobody on this pass, and the next asks again.
  */
 export const fileScripts = Effect.fn('fileScripts')(function* (f: ScriptFiling, ready: readonly string[]) {
   const { run, reads } = f;
@@ -94,7 +98,10 @@ export const fileScripts = Effect.fn('fileScripts')(function* (f: ScriptFiling, 
   return filed;
 });
 
-/** File one script condition, or adopt the task a pass before this one filed under its id: answers with whether it is on the record. */
+/**
+ * File one script condition, or adopt the task a pass before this one filed under its id: answers with whether it is on the record, which
+ * it is not where the run froze no script or the place did not say what the workspace needs besides itself (`besideHeard`).
+ */
 const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec & { routes: Record<string, string[]> }) {
   const home = yield* StoreRoot;
   const { e, run } = f;
@@ -107,6 +114,10 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
   }
   const taskId = stepTaskId(run, step.name, tryOf(run, step.name));
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
+    const parent = [...step.after].sort()[0];
+    const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
+    const beside = yield* besideHeard(f, { name: step.name }, workspace);
+    if (!beside) return false;
     const files = path.resolve(artifactsDir(home, run, step.name));
     fs.mkdirSync(files, { recursive: true });
     const request = path.join(files, REQUEST_FILE);
@@ -114,8 +125,6 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
     const closeouts = Object.fromEntries(step.after.map((p) => [p, f.reads.signedOff(p)?.output ?? {}]));
     fs.writeFileSync(request, `${JSON.stringify({ v: 1, step: step.name, routes: routeWords(step), closeouts }, null, 2)}\n`);
     fs.rmSync(answer, { force: true });
-    const parent = [...step.after].sort()[0];
-    const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
     const workflowFiles = frozenDir(home, run.workflowFiles);
     const command = ['node', path.join(workflowFiles, script)];
     const env = {
@@ -138,7 +147,13 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
         brief: command.join(' '),
         cwd: workspace,
         deadlineSeconds: step.deadlineSeconds ?? CHECK_DEADLINE_SECONDS,
-        config: { command, env, niceness: CHECK_NICENESS, terminationMessagePath: answer },
+        config: {
+          command,
+          env,
+          niceness: CHECK_NICENESS,
+          terminationMessagePath: answer,
+          mounts: checkMountsOf(run, step, env, { beside }),
+        },
       }),
     );
   }

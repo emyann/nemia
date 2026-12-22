@@ -84,8 +84,8 @@ the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/h
 - **Codex** holds a read-only mount and is given nothing for it: its `read-only` and `workspace-write` sandboxes read the whole
   disk and write only the workspace. It refuses a read-only mount in `danger-full-access`, which writes everywhere, and a writable
   one, which only `--add-dir` would give and `exec resume` rejects.
-- **The command harness and a remote agent** hold none: a command reads the disk it runs on as it is, and a remote agent has none
-  of this machine's disk. A `RunnerOps` brought as its own is handed them.
+- **The command harness and a remote agent** hold none: a command has no rule about a folder, so one it is given is marked
+  `backendOnly`, below, and a remote agent has none of this machine's disk. A `RunnerOps` brought as its own is handed them.
 
 A mount marked `backendOnly: true` is given to the backend that runs the session (`docs/backends.md`) and the harness is told nothing
 of it (`harnessMounts`): Claude Code gets no added directory and no rule, and neither Codex nor the command harness refuses it, in either
@@ -485,7 +485,8 @@ sessions it keeps, the Engine verbs it answers; every check that used to name a 
 booleans it replaced (`claudeFlags`, `codexArgs`, `commandArgs`, `env`, `projectMcp`, `enabledSkills`, `mounts`, `callAdmission`) are
 refused by name at `Engine.layer`. `HarnessSpec` is a command, an optional start event, its `can`, and
 optionally the words it refuses, a reader of what it prints, and where it keeps its conversation. Given to
-`Engine.layer`, it may name a `pool` to share the engine's ceiling with another harness (*Queued and admitted*):
+`Engine.layer`, it may say `privileged: true` to run its tasks on the host, outside the wall (`docs/backends.md`, *A privileged
+harness*), and name a `pool` to share the engine's ceiling with another harness (*Queued and admitted*):
 
 ```ts
 export const codex: HarnessSpec = {

@@ -1,0 +1,14 @@
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#ReadyWithStart
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#NoFactoryYet
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#ReadyWithStartNarrow
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#ReadyWithoutStart
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#ReadyWithoutStartNarrow
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#MissingWithStart
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#MissingWithStartNarrow
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#MissingWithoutStart
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#MissingWithoutStartNarrow
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#PersonOnly
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#Held
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#TickRenameAdd
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#RenameAfterTick
+apps/web/src/components/library/CatalogAddSheet.stories.tsx#Cancelled

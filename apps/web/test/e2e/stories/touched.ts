@@ -1,20 +1,9 @@
 /**
  * Which of the board's stories a change touches, and which changed part no story reaches (`storiesTouched`, proved by
- * `contracts/touched-stories.contract.ts`), and which file of the board owes a story (`owesAStory`): what `changed.ts` refuses (a
- * changed part no story reaches), and what `test/stories.test.ts` holds the tree to. Pure: the paths, the reach and what owes are read by
- * the caller.
+ * `contracts/touched-stories.contract.ts`): what `changed.ts` pictures and refuses. Pure: the paths, the reach and what owes a story
+ * (`owesAStory`, `.storybook/ladder.ts`) are read by the caller.
  */
 import type { StoriesTouched } from '../../../contracts/touched-stories.contract.ts';
-
-/**
- * Whether `file`, by its path from the workspace root, owes a story beside it: a component or a page body of the board's
- * `src/components`, never a story itself and never the vendored `ui/` (shadcn's and the ds kit's) and `ai-elements/`.
- * @param file The path from the workspace root.
- */
-export const owesAStory = (file: string) =>
-  /^apps\/web\/src\/components\/.+\.tsx$/.test(file) &&
-  !file.endsWith('.stories.tsx') &&
-  !/^apps\/web\/src\/components\/(ui|ai-elements)\//.test(file);
 
 /**
  * The stories `changed` touches, each story of `reach` whose imports reach a changed path, once each in the reach's order; and the

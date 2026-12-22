@@ -17,7 +17,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
  * `DESIGN.md` the pages do not yet obey, which `test/rulebook.test.ts` holds — a kit accent role written by the board's own parts
  * (`accentRole`), the retiring `money` meaning (`money`), a raw type class where the kit's primitive belongs (`rawType`) and a surface
  * role the board's parts write none of (`kitSurface`); then a text too long for its place, which `test/few-words.test.ts` holds
- * (`longText`).
+ * (`longText`); then the stories test's two of what a story is for: a story file beside a feature that only composes parts and holds no
+ * state (`composed`), and each story of a file that holds more than a part's states come to (`crowded`).
  */
 export type BaselineList =
   | 'storyless'
@@ -29,7 +30,9 @@ export type BaselineList =
   | 'money'
   | 'rawType'
   | 'kitSurface'
-  | 'longText';
+  | 'longText'
+  | 'composed'
+  | 'crowded';
 
 /** The folder every source path of an entry starts with. */
 const SRC = 'apps/web/src/';

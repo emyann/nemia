@@ -9,16 +9,20 @@
  * toolchain alone), and MSW, whose worker is served from
  * `.storybook/public` to Storybook alone, never in the board's build, so a page story answers its reads from fixtures. The ds kit's own
  * published Storybook is composed beside ours (`refs`): its stories load in the person's browser from the kit's site, and no check of ours
- * runs them. It sends no telemetry and asks for no update.
+ * runs them. The sidebar shows the building blocks alone, the look's stories and that kit: every other story is taken off it by the tag
+ * `shelved` gives it (`ladder.ts`), and stays in the index, so it runs, is pictured and opens by its address as before. It sends no
+ * telemetry and asks for no update.
  */
 import type { StorybookConfig } from '@storybook/react-vite';
 import { PRECOMPRESSED } from '../precompressed.ts';
+import { shelved } from './ladder.ts';
 import { withoutTheRouter } from './router.ts';
 import { schemePlugins } from './schemeBuild.ts';
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../src/components/!(ui|ai-elements)/**/*.stories.tsx'],
+  experimental_indexers: (existing) => shelved(existing ?? []),
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest', 'msw-storybook-addon', '@storybook/addon-themes'],
   staticDirs: ['./public'],
   refs: { kit: { title: 'Design system kit', url: 'https://french-tech-homies.github.io/design-system/' } },

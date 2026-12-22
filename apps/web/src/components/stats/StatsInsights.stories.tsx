@@ -43,7 +43,7 @@ export const All: Story = {
 export const None: Story = { args: { insights: [] } };
 
 /** Review access asks her which of the agent's blocked actions to allow, and sends nothing. */
-export const ReviewAccess: Story = {
+export const AccessAsked: Story = {
   args: { insights: [{ ...statsOverviewWeek.insights[0], agent: 'implementer' }] },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));
@@ -83,7 +83,7 @@ export const Narrow: Story = {
 };
 
 /** A Review access on an insight that names a bare call asks about that call, not about all the agent's blocked actions. */
-export const ReviewAccessBareCall: Story = {
+export const AccessAskedBareCall: Story = {
   args: { insights: [{ ...statsOverviewWeek.insights[0], agent: 'implementer', step: 'build', call: 'Bash' }] },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));

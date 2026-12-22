@@ -45,6 +45,10 @@ The workflow is refused, where it is checked, with the node and the fix, when a 
 
 A run keeps the view it started with. A closeout with no view reads as it always has.
 
+## Read one from the API
+
+A step read with `fields=*` serves its closeout's `view` beside its `output`. The view does not repeat the output: a prop filled by a field is `{ "$state": "/output/<field>" }`, a JSON Pointer to the value in that same `output`.
+
 ## The catalog
 
 ```generated

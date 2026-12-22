@@ -154,9 +154,8 @@ function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; rep
     questions: (field: string) => closeout?.questions.find((q) => q.field === field)?.questions ?? null,
     budgets: step.gate?.budgets ?? null,
     changes: step.gate?.changes ?? null,
-    value: null,
+    output: closeout?.output ?? {},
     headed: false,
-    values: Object.fromEntries(gave.fields.map((field) => [field.name, field.value])),
     titled: true,
   };
   return (

@@ -313,7 +313,11 @@ test("the board's stories: every story titled in a category, and each other rule
     'keep a story a state, size or variant, and put data examples in a test',
   );
   const names = teamNames(files());
-  for (const known of ['build', 'design', 'grace']) assert.ok(names.includes(known), `the team's names are read: ${known}`);
+  assert.ok(
+    files().some((file) => file.startsWith(`${TEAM}agents/`)),
+    "the team's agents are read",
+  );
+  for (const known of ['build', 'design']) assert.ok(names.includes(known), `the team's workflows and steps are read: ${known}`);
   assert.deepEqual(
     modules.flatMap(({ file, module }) => teamNamed(file, module, names)),
     [],

@@ -100,7 +100,8 @@ export const Wide: Story = {
 
 /** The same in a phone's column. */
 export const Narrow: Story = {
-  ...Wide,
+  args: { label: 'Source', placeholder: 'owner/repo or a URL' },
+  play: async ({ canvasElement }) => fillsItsBox(canvasElement, 'Source'),
   render: (args) => (
     <div style={{ ...ON_PLAIN, width: 320 }}>
       <CutTextField {...args} />

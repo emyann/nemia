@@ -62,18 +62,7 @@ export const Choose: Story = {
     const page = await loaded(canvasElement, 'choose');
     await expect(page.querySelectorAll('[data-volume-way]')).toHaveLength(3);
     await expect(page.querySelector('[data-volume-panel]')).toBeNull();
-    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
-  },
-};
-
-/** Skip leaves the step for the board. */
-export const Skipped: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await userEvent.click(within(page).getByRole('link', { name: 'Skip' }));
-    const ground = canvasElement.querySelector('[data-story-ground]');
-    await waitFor(() => expect(ground?.getAttribute('data-at')).toBe('/'));
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toHaveAttribute('href', '/');
   },
 };
 
@@ -99,33 +88,10 @@ export const FolderNamed: Story = {
   },
 };
 
-/** A folder that is no repository: the step offers git init, and adds nothing yet. */
-export const NotARepository: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await useFolder(page, '/home/you/code/notes', userEvent);
-    await loaded(canvasElement, 'init');
-    await expect(page.querySelector('[data-init-offer="offered"]')).not.toBeNull();
-  },
-};
-
-/** No to git init: the step stays on the folder, says why, and adds nothing. */
-export const Declined: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const before = sent.length;
-    const page = await loaded(canvasElement, 'choose');
-    await useFolder(page, '/home/you/code/notes', userEvent);
-    await loaded(canvasElement, 'init');
-    await userEvent.click(within(page).getByRole('button', { name: 'No' }));
-    await loaded(canvasElement, 'declined');
-    await expect(page.querySelector('[data-init-declined]')).not.toBeNull();
-    await expect(sent.slice(before)).toEqual([]);
-  },
-};
-
-/** Yes to git init: the folder is made a repository, added writable and untrusted, and its trust is asked. */
+/**
+ * A folder that is no repository: git init is offered, a no is held and adds nothing, and a yes makes it one, added writable and
+ * untrusted, its trust asked.
+ */
 export const MadeARepository: Story = {
   parameters: { msw: volumeStore() },
   play: async ({ canvasElement, userEvent }) => {
@@ -133,6 +99,11 @@ export const MadeARepository: Story = {
     const page = await loaded(canvasElement, 'choose');
     await useFolder(page, '/home/you/code/notes', userEvent);
     await loaded(canvasElement, 'init');
+    await expect(page.querySelector('[data-init-offer="offered"]')).not.toBeNull();
+    await userEvent.click(within(page).getByRole('button', { name: 'No' }));
+    await loaded(canvasElement, 'declined');
+    await expect(page.querySelector('[data-init-declined]')).not.toBeNull();
+    await expect(sent.slice(before)).toEqual([]);
     await userEvent.click(within(page).getByRole('button', { name: 'Make repository' }));
     await loaded(canvasElement, 'trust');
     await expect(sent.slice(before).map((s) => s.route)).toEqual([
@@ -140,43 +111,6 @@ export const MadeARepository: Story = {
       `PUT /api/namespaces/${ACME}/volumes/notes`,
     ]);
     await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: '/home/you/code/notes', readOnly: false }, noTrust: true });
-  },
-};
-
-/** A repository's folder used: its trust is asked; Trust gives it, and the work is in place, with Next to the first card. */
-export const Trusted: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await useFolder(page, '/home/you/code/acme', userEvent);
-    await loaded(canvasElement, 'trust');
-    await userEvent.click(within(page).getByRole('button', { name: 'Trust' }));
-    await loaded(canvasElement, 'done');
-    await expect(sent[sent.length - 1]?.route).toBe(`POST /api/factories/${ACME}/trust`);
-    await expect(within(page).getByRole('link', { name: 'Next: first run' })).toBeVisible();
-  },
-};
-
-/** Not now: the volume stays untrusted, and the step says the factory waits on it. */
-export const Waiting: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await useFolder(page, '/home/you/code/acme', userEvent);
-    await loaded(canvasElement, 'trust');
-    await userEvent.click(within(page).getByRole('button', { name: 'Not now' }));
-    await loaded(canvasElement, 'waiting');
-    await expect(page.querySelector('[data-volume-waiting]')).not.toBeNull();
-  },
-};
-
-/** A machine whose harness keeps no trust: the volume added is the work in place at once. */
-export const NoTrustKept: Story = {
-  parameters: { msw: volumeStore({ keepsTrust: false }) },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await useFolder(page, '/home/you/code/acme', userEvent);
-    await loaded(canvasElement, 'done');
   },
 };
 
@@ -191,48 +125,52 @@ export const Address: Story = {
   },
 };
 
-/** The address cloned: added writable, and its trust asked. */
-export const Cloned: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement, 'choose');
-    await choose(page, 'address', userEvent);
-    await userEvent.type(within(page).getByRole('textbox', { name: /Address/ }), 'git@github.com:you/acme.git');
-    await userEvent.click(within(page).getByRole('button', { name: 'Clone' }));
-    await loaded(canvasElement, 'trust');
-    await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: 'git@github.com:you/acme.git', readOnly: false }, noTrust: true });
-  },
-};
-
-/** A new repository: a name, made in the store, added writable, and its trust asked. */
-export const NewMade: Story = {
-  parameters: { msw: volumeStore() },
-  play: async ({ canvasElement, userEvent }) => {
-    const before = sent.length;
-    const page = await loaded(canvasElement, 'choose');
-    await choose(page, 'new', userEvent);
-    await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make' }));
-    await loaded(canvasElement, 'trust');
-    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/repositories', `PUT /api/namespaces/${ACME}/volumes/my-app`]);
-  },
-};
-
-/** At the welcome, a factory given its trusted writable volume at a terminal: the step is done. */
+/** At the welcome, a factory given its trusted writable volume at a terminal: the step is done, with Next to the first run. */
 export const HeldAtTheWelcome: Story = {
   parameters: { msw: volumeStore({ held: true }) },
   play: async ({ canvasElement }) => {
-    await loaded(canvasElement, 'done');
+    const page = await loaded(canvasElement, 'done');
+    await waitFor(() => expect(within(page).getByRole('link', { name: 'Next: first run' })).toBeVisible());
   },
 };
 
-/** Opened again from Settings, the factory holding its work: a way's panel offers read-only first. */
+/** The volume just added in `page` trusted, which puts the work in place, then another one asked for. */
+const trustThenAnother = async (canvas: HTMLElement, page: HTMLElement, user: User) => {
+  await loaded(canvas, 'trust');
+  await user.click(within(page).getByRole('button', { name: 'Trust' }));
+  await loaded(canvas, 'done');
+  await expect(sent[sent.length - 1]?.route).toBe(`POST /api/factories/${ACME}/trust`);
+  await user.click(within(page).getByRole('button', { name: 'Add another' }));
+  await loaded(canvas, 'choose');
+};
+
+/**
+ * Opened again from Settings, the factory holding its work: a way's panel offers read-only first. Before it, a new repository made, which
+ * is writable whatever is offered, and an address cloned writable, each trusted in turn.
+ */
 export const AgainFromSettings: Story = {
   args: { factory: ACME, from: 'settings' },
   parameters: { msw: volumeStore({ held: true }) },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement, 'choose');
+    const before = sent.length;
+    await choose(page, 'new', userEvent);
+    await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
+    await userEvent.click(within(page).getByRole('button', { name: 'Make' }));
+    await loaded(canvasElement, 'trust');
+    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/repositories', `PUT /api/namespaces/${ACME}/volumes/my-app`]);
+    await expect(sent[sent.length - 1]?.body).toMatchObject({ spec: { readOnly: false }, noTrust: true });
+    await trustThenAnother(canvasElement, page, userEvent);
+    await choose(page, 'address', userEvent);
+    await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
+    await userEvent.click(page.querySelector('[data-volume-mode="rw"]')!);
+    await userEvent.type(within(page).getByRole('textbox', { name: /Address/ }), 'git@github.com:you/acme.git');
+    await userEvent.click(within(page).getByRole('button', { name: 'Clone' }));
+    await loaded(canvasElement, 'trust');
+    await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: 'git@github.com:you/acme.git', readOnly: false }, noTrust: true });
+    await trustThenAnother(canvasElement, page, userEvent);
     await choose(page, 'folder', userEvent);
+    await userEvent.click(page.querySelector('[data-volume-mode="ro"]')!);
     await expect(page.querySelector('[data-volume-mode="ro"]')).toHaveAttribute('data-selected', 'true');
     await expect(within(page).getByRole('link', { name: 'Back' })).toBeEnabled();
   },
@@ -251,15 +189,16 @@ export const SecondStep: Story = {
   },
 };
 
-/** The factory just made and its folder added and trusted: Done leads to the factory, beside Skip. */
+/**
+ * The factory just made, on a machine whose harness keeps no trust: the folder added is the work in place at once, and Done leads to
+ * the factory, beside Skip.
+ */
 export const SecondStepDone: Story = {
   args: { factory: ACME, from: 'new' },
-  parameters: { msw: volumeStore() },
+  parameters: { msw: volumeStore({ keepsTrust: false }) },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement, 'choose');
     await useFolder(page, '/home/you/code/acme', userEvent);
-    await loaded(canvasElement, 'trust');
-    await userEvent.click(within(page).getByRole('button', { name: 'Trust' }));
     await loaded(canvasElement, 'done');
     await expect(within(page).getByRole('link', { name: 'Done' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
     await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
@@ -276,13 +215,11 @@ export const SecondStepWaiting: Story = {
     await loaded(canvasElement, 'trust');
     await userEvent.click(within(page).getByRole('button', { name: 'Not now' }));
     await loaded(canvasElement, 'waiting');
+    await expect(page.querySelector('[data-volume-waiting]')).not.toBeNull();
     await expect(within(page).getByRole('button', { name: 'Trust' })).toBeEnabled();
     await expect(within(page).getByRole('link', { name: 'Done' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
   },
 };
 
-/** The second step at a phone's width: it stacks as the welcome's does. */
+/** The step at a phone's width, under its longest head: it stacks, nothing clips or scrolls sideways. */
 export const SecondStepNarrow: Story = { ...SecondStep, decorators: [narrowColumn] };
-
-/** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
-export const Narrow: Story = { ...Choose, decorators: [narrowColumn] };

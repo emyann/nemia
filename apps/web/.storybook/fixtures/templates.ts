@@ -81,7 +81,10 @@ export const sent: { route: string; body: unknown }[] = [];
 /** The words the api refuses a name taken with. */
 export const TAKEN = 'a factory named my-app is already filed: choose another name, or remove it with nemia delete factories/my-app';
 
-/** The words the api refuses a name it does not take with. */
+/** A name the api does not take. */
+export const MISNAMED = 'My App';
+
+/** The words the api refuses `MISNAMED` with. */
 export const BAD_NAME = 'My App is no name for a factory: use lowercase letters, digits and dashes, such as my-app';
 
 /** The words the api refuses a template's setting with: it names no cause, as every refusal of a template. */
@@ -90,11 +93,17 @@ export const BAD_SETTING = 'the template sdlc has no value "x y" for frontDoorLa
 /** The words the api refuses a person whose role may not create a factory with. */
 export const NOT_ALLOWED = 'the user you may not create factories: ask an owner of this server for the role';
 
-/** The name taken, refused with a conflict that names no cause. */
-const taken = { status: 409, body: refusal(409, TAKEN) } as const;
+/** A create refused: its status and its body. */
+type RefusedWith = { status: number; body: object };
 
-/** The handlers of a store that serves `items` and answers each write, or refuses each with `refused` where it is given. */
-const answering = (items: readonly Template[], refused?: { status: number; body: object }) => [
+/** How `name` is refused: `MISNAMED` as no name, its cause naming the field, and any other as taken, a conflict that names no cause. */
+const nameRefusal = (name: string) =>
+  name === MISNAMED
+    ? { status: 422, body: refusal(422, BAD_NAME, { causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] }) }
+    : { status: 409, body: refusal(409, TAKEN) };
+
+/** The handlers of a store that serves `items` and answers each write, or, given `refusedFor`, refuses each as it says of the name. */
+const answering = (items: readonly Template[], refusedFor?: (name: string) => RefusedWith) => [
   http.get('/api/templates', () => HttpResponse.json(listOf(items))),
   http.post('/api/factories', async ({ request }) => {
     const body: unknown = await request.json();
@@ -102,6 +111,7 @@ const answering = (items: readonly Template[], refused?: { status: number; body:
     await delay(150);
     const name = typeof body === 'object' && body !== null ? String(Reflect.get(body, 'name')) : '';
     const made = typeof body === 'object' && body !== null && Reflect.has(body, 'template');
+    const refused = refusedFor?.(name);
     return refused ? HttpResponse.json(refused.body, { status: refused.status }) : HttpResponse.json(created(name, made));
   }),
 ];
@@ -109,20 +119,14 @@ const answering = (items: readonly Template[], refused?: { status: number; body:
 /** sdlc served, and every write answered. */
 export const templatesServed = answering([SDLC]);
 
-/** sdlc served, and every write refused: the name is taken. */
-export const writesRefused = answering([SDLC], taken);
-
-/** sdlc served, and every write refused: the name is one the api does not take, its cause naming the field. */
-export const nameRefused = answering([SDLC], {
-  status: 422,
-  body: refusal(422, BAD_NAME, { causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] }),
-});
+/** sdlc served, and every write refused for its name: taken, or, for `MISNAMED`, one the api does not take. */
+export const writesRefused = answering([SDLC], nameRefusal);
 
 /** sdlc served, and every write refused: the template or its settings, with no cause. */
-export const templateRefused = answering([SDLC], { status: 422, body: refusal(422, BAD_SETTING) });
+export const templateRefused = answering([SDLC], () => ({ status: 422, body: refusal(422, BAD_SETTING) }));
 
 /** sdlc served, and every write refused: the person's role may not create a factory. */
-export const createRefused = answering([SDLC], { status: 403, body: refusal(403, NOT_ALLOWED) });
+export const createRefused = answering([SDLC], () => ({ status: 403, body: refusal(403, NOT_ALLOWED) }));
 
 
 /** The factory `name` as the api serves it, on no volume. */

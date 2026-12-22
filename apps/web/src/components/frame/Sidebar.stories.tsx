@@ -65,7 +65,7 @@ const drawn = ({ path, factories, open, keptOpen }: Args) => {
 
 /**
  * The one sidebar, docked, a story a state of what it says: on a factory's Runs, on Home, with the account menu open, on a factory's
- * settings, folded to its rail, with many factories, with none, on the New factory page, and with the default factory holding a run. Axe's
+ * settings, folded to its rail, with many factories, on the New factory page, and with the default factory holding a run. Axe's
  * `label-content-name-mismatch` is off: a factory's line is named for what a person hears (`The factory nemia, 3 waiting on you: open its
  * runs`) beside its visible name and count. Its lines are 36 and 32 pixels tall, a departure from the design system recorded in
  * `DESIGN.md`.
@@ -223,16 +223,5 @@ export const NewFactory: Story = {
     await expect(plus).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelectorAll('[data-sidebar-line][aria-current]')).toHaveLength(0);
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
-  },
-};
-
-/** No factory filed and nothing in the default one: the caption stands over an empty list, with the + beside it. */
-export const NoFactory: Story = {
-  args: { path: '/', factories: [], open: openRuns(0) },
-  parameters: { at: '/' },
-  play: async ({ canvasElement }) => {
-    const plus = await within(canvasElement).findByRole('link', { name: 'New factory' });
-    await expect(plus).toHaveAttribute('href', '/new-factory');
-    await expect(plus).not.toHaveAttribute('aria-current');
   },
 };

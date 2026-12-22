@@ -93,6 +93,7 @@ import {
   TASKS_EXTENSION,
   taskAnswerOf,
 } from './tasks.ts';
+import { applyCalled } from './apply.ts';
 import { generalCallOf } from './general.ts';
 import type { ApiEnv } from '../layer.ts';
 import { grantCallerOf } from '../caller/index.ts';
@@ -283,12 +284,13 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
 
 /**
  * A call of `tool` with `args`: a general tool's is handed to the endpoint of the kind it names (`generalCallOf`, general.ts) and
- * answered as that endpoint's tool is; any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's
- * defaults and the port's page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's
- * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other read past it answered in parts (`answerPartOf`),
- * its first part at first, each part naming the `answerPart` of the next, and so is a write's dry run (`writes`); a write sent once and
- * never refused for its answer's size (`writeCalled`), and never sent with an `answerPart`. A path name not given is refused before any
- * request, naming it; a card's file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
+ * answered as that endpoint's tool is, but `apply`'s, which reads the object it is given before it writes it (`applyCalled`, apply.ts);
+ * any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's defaults and the port's page
+ * (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's `limit` halved, a read from a
+ * cursor's `last` or `limit` (`countKeyOf`) — any other read past it answered in parts (`answerPartOf`), its first part at first, each
+ * part naming the `answerPart` of the next, and so is a write's dry run (`writes`); a write sent once and never refused for its answer's
+ * size (`writeCalled`), and never sent with an `answerPart`. A path name not given is refused before any request, naming it; a card's
+ * file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call.
@@ -299,6 +301,15 @@ export async function called(tool: PortTool, args: Readonly<Record<string, unkno
   const { [ANSWER_PART_KEY]: part, ...rest } = args;
   const token = typeof part === 'string' ? part : undefined;
   if (tool.kind !== 'general') return calledLink(tool, rest, from, app, signal, token);
+  if (tool.verb === 'apply')
+    return applyCalled(
+      rest,
+      {
+        read: (one, asked) => answerOf(one, asked, from, app, signal),
+        send: (one, sent, line) => calledLink(one, sent, from, app, signal, token, line),
+      },
+      token,
+    );
   const call = generalCallOf(tool, rest);
   if (call.kind === 'refused') return failed(call.message) satisfies CallToolResult as CallToolResult;
   return calledLink(call.tool, call.args, from, app, signal, token);
@@ -313,6 +324,7 @@ export async function called(tool: PortTool, args: Readonly<Record<string, unkno
  * @param app The app whose fetch answers the call.
  * @param signal What aborts the call, where one is given.
  * @param part The `answerPart` the call gave, which names the part of a long answer to read, where it gave one.
+ * @param line A line every answer but an error ends on, counted in the bound; none where it is left out.
  */
 async function calledLink(
   tool: CalledTool,
@@ -321,6 +333,7 @@ async function calledLink(
   app: Fetching,
   signal?: AbortSignal,
   part?: string,
+  line?: string,
 ) {
   const missing = tool.pathKeys.filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
   if (missing.length > 0)
@@ -330,22 +343,29 @@ async function calledLink(
   const given = tool.fileKeys.length === 0 ? { args } : await inlined(tool.fileKeys, args, { fetch: app.fetch, from, signal });
   if ('refused' in given) return failed(`${tool.name} was not called: ${given.refused}`) satisfies CallToolResult as CallToolResult;
   let sent = argsSent(tool, given.args);
-  if (writes(tool, sent)) return writeCalled(tool, sent, from, app, signal, part);
-  if (part !== undefined) return partCalled(tool, sent, part, from, app, signal);
+  const bound = ANSWER_BOUND - (line?.length ?? 0);
+  if (writes(tool, sent)) return ended(await writeCalled(tool, sent, from, app, bound, signal, part), line);
+  if (part !== undefined) return ended(await partCalled(tool, sent, part, from, app, bound, signal), line);
   const first = sent;
   for (;;) {
     const result = await answerOf(tool, sent, from, app, signal);
     const size = sizeOf(result);
-    const fit = answerFit(size, ANSWER_BOUND, pageOf(tool, sent));
-    if (fit.kind === 'answer') return result satisfies CallToolResult as CallToolResult;
+    const fit = answerFit(size, bound, pageOf(tool, sent));
+    if (fit.kind === 'answer') return ended(result, line);
     const key = countKeyOf(tool, sent);
     if (fit.kind === 'parts' || key === null) {
       const counted = key !== null && sent[key] !== first[key] ? { key, value: sent[key] } : undefined;
-      return partOf(tool, sent, result, 0, counted);
+      return ended(partOf(tool, sent, result, 0, counted, bound), line);
     }
     sent = { ...sent, [key]: fit.limit };
   }
 }
+
+/** `result` ending on `line`, a text of its own after the rest, where one is given and the result is no error. */
+const ended = (result: CallToolResult, line: string | undefined) =>
+  (line === undefined || result.isError === true
+    ? result
+    : { ...result, content: [...result.content, { type: 'text', text: line }] }) satisfies CallToolResult;
 
 /** The text of `result`'s first item: the answer's JSON, a `Table`'s lines, or an error's sentence. */
 const textOfResult = (result: CallToolResult) => {
@@ -394,6 +414,7 @@ const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
  * @param result The answer, past the bound.
  * @param from Where the part starts.
  * @param counted The count the page was halved to, where it was, for the note to name.
+ * @param bound The most characters the part may hold.
  */
 function partOf(
   tool: CalledTool,
@@ -401,10 +422,11 @@ function partOf(
   result: CallToolResult,
   from: number,
   counted: { readonly key: string; readonly value: unknown } | undefined,
+  bound: number,
 ) {
   const text = textOfResult(result);
   if (result.isError === true) return errorOf(text, statusIn(result.structuredContent));
-  const cut = answerPartOf(text, ANSWER_BOUND - PART_NOTE_ROOM, from);
+  const cut = answerPartOf(text, bound - PART_NOTE_ROOM, from);
   if (cut.kind === 'refused') return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const next = cut.next === null ? undefined : partTokenOf(cut.next, answerDigestOf(text));
   const keys = narrowingOf(readOf(tool)?.narrow, tool.queryKeys, sent);
@@ -424,6 +446,7 @@ function partOf(
  * @param part The `answerPart` the call gave.
  * @param from The request to the port that carried the call.
  * @param app The app whose fetch answers the call.
+ * @param bound The most characters the answer may hold.
  * @param signal What aborts the call, where one is given.
  */
 async function partCalled(
@@ -432,25 +455,27 @@ async function partCalled(
   part: string,
   from: Request,
   app: Fetching,
+  bound: number,
   signal?: AbortSignal,
 ) {
   const token = partTokenRead(part);
   if (token === undefined) return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
   if (result.isError === true) return errorOf(textOfResult(result), statusIn(result.structuredContent));
-  if (sizeOf(result) <= ANSWER_BOUND || answerDigestOf(textOfResult(result)) !== token.digest)
+  if (sizeOf(result) <= bound || answerDigestOf(textOfResult(result)) !== token.digest)
     return failed(answerChanged(tool.name)) satisfies CallToolResult as CallToolResult;
-  return partOf(tool, sent, result, token.from, undefined);
+  return partOf(tool, sent, result, token.from, undefined, bound);
 }
 
 /**
  * A call of `tool`, a write (its method no GET), with `args` as sent, made once (`answerOf`), and never asked again: an answer within
- * `ANSWER_BOUND` as it is; past it, a success that says what was written and the read that answers it whole (`writtenPastTheBound`), a
+ * `bound` as it is; past it, a success that says what was written and the read that answers it whole (`writtenPastTheBound`), a
  * refusal its `Status`, its `message` cut to the bound. A write given an `answerPart` is refused before it is sent (`partOfAWrite`).
  * @param tool The write's tool.
  * @param sent The arguments it is sent with.
  * @param from The request to the port that carried the call.
  * @param app The app whose fetch answers the call.
+ * @param bound The most characters the answer may hold.
  * @param signal What aborts the call, where one is given.
  * @param part The `answerPart` the call gave, where it gave one.
  */
@@ -459,16 +484,17 @@ async function writeCalled(
   sent: Readonly<Record<string, unknown>>,
   from: Request,
   app: Fetching,
+  bound: number,
   signal?: AbortSignal,
   part?: string,
 ) {
   if (part !== undefined) return failed(partOfAWrite(tool.name)) satisfies CallToolResult as CallToolResult;
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
   const size = sizeOf(result);
-  if (size <= ANSWER_BOUND) return result;
+  if (size <= bound) return result;
   const status = statusIn(result.structuredContent);
   if (result.isError) return errorOf(typeof status?.message === 'string' ? status.message : `${tool.name} was refused`, status);
-  const { text, written } = writtenPastTheBound(tool.name, size, ANSWER_BOUND, result.structuredContent);
+  const { text, written } = writtenPastTheBound(tool.name, size, bound, result.structuredContent);
   return { content: [{ type: 'text', text }], structuredContent: written } satisfies CallToolResult as CallToolResult;
 }
 

@@ -80,7 +80,8 @@ test('each general verb is one tool, whatever kinds the Api serves, hinted by th
       ['copy', false],
     ],
   );
-  for (const t of general) assert.ok(t.inputSchema.required?.includes('resource'), `${t.name} takes a resource`);
+  for (const t of general)
+    assert.ok(t.inputSchema.required?.includes(t.name === 'apply' ? 'object' : 'resource'), `${t.name} takes a resource, or an object`);
 });
 
 test('no tool name is served twice', () => {

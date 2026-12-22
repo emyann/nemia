@@ -19,6 +19,8 @@ import { handedFolders } from './handed-folders/handed-folders.ts';
 import { offeredNamesOf } from '../skills/index.ts';
 import { inWorkspace, memoryFilesOf, offeredSkillFolders, sessionStart } from './session-start/session-start.ts';
 import { DEPENDENCY_PLUGIN, GIVEN_PLUGIN } from '../step/step.ts';
+import type { Beside, BesideMount } from '../../contracts/beside-mounts.contract.ts';
+import { besideMounts } from './beside/beside.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';
 import { expandedIn } from './session-start/spelled.ts';
 
@@ -30,12 +32,13 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * deny and allow lists as the step has them, the folders the run mounts (`mounts`, frozen at start),
  * writable where the step's `writable:` names one (`stepMounts`), then its factory's volumes (`run.volumes`), a writable one writable only
  * where the step's fence writes (`volumeMounts`), then the folders its brief names beside them (`filedFolders`): its own
- * files directory, read-only, for a step that writes outside its directory only by rule (`ownMounts`), the
+ * files directory, ruled by the step's own rules, for a step that writes outside its directory only by rule (`ownMounts`), the
  * artifacts folder of each step it comes after, read-only, then the store's folders its `reads:` names, read-only, the inbox at `t.inbox`,
  * then the run's inputs folder at `t.inputs`, read-only, given only for a run given inputs or cards, then the folders of each run it is
  * handed at `t.runs`, read-only (`handedRunMounts`), then the run's copy of its workflow folder
- * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`); the key left out with none, the
- * MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
+ * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`), then what the system that runs its
+ * session alone is given (`backendMounts`): its own files directory, writable, and what its workspace needs besides itself (`t.beside`);
+ * the MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
  * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), over the variables the step passes through
  * to a harness that reads them from the task's
@@ -88,6 +91,8 @@ export const filedConfig = <Own extends object>(
     harnessFolderFor?: (harness: string) => string | undefined;
     /** The step's workspace, absolute: its worktree, or the run's. Absent: the filing of a step with none, as before homes were. */
     workspace?: string;
+    /** What the run's place says the step's workspace needs besides itself (`besideOf`): absent where nothing is filed. */
+    beside?: readonly Beside[];
     /** What the filing found on disk of where the session starts (`StartFound`): absent for a run that froze no home. */
     start?: StartFound;
     /**
@@ -107,6 +112,7 @@ export const filedConfig = <Own extends object>(
   const others = [...(stepMounts(step, run.mounts) ?? []), ...volumeMounts(step, run.volumes), ...folders(filedFolders(step, steps, t))];
   const placed = placedOf(step, run, t, others);
   const owned = placed.own(ownWith(step, run.harnessSettings, t.own));
+  const told = placed.mounts.map(mountOf);
   const { env: passedEnv, ...ownRest } = owned.own as typeof owned.own & { env?: Record<string, string> };
   return {
     model: t.model,
@@ -116,7 +122,7 @@ export const filedConfig = <Own extends object>(
     tools: step.tools,
     ...fenceRules(step, placed.rule, placed.denies),
     budgetUsd: t.budgetUsd,
-    ...mountsOf(placed.mounts.map(mountOf)),
+    ...mountsOf([...told, ...backendMounts(step, told, t)]),
     ...serversOf(step, t.servers),
     ...placed.servedFrom,
     ...folderOf(step, t.harnessFolderFor),
@@ -478,34 +484,55 @@ const stepFilesEnv = (
 const stepFilesOf = (step: Pick<StepSpec, 'name'>, runArtifacts: string) => path.join(runArtifacts, step.name);
 
 /**
- * The step's own files directory (`stepFilesOf`), read-only, for a step whose permission mode writes outside its directory only where a
+ * What the system that runs a step's session is given and its harness is told nothing of (`backendOnly`), which only a machine that walls
+ * its sessions reads: the step's own files directory (`stepFilesOf`), writable in every mode, where `told` does not name it already, and
+ * what its workspace needs besides itself (`besideMounts`). In neither the step's brief nor the folders its memory files and skills are
+ * read from. None on a remote agent, whose process no system of ours runs.
+ */
+const backendMounts = (
+  step: StepSpec,
+  told: readonly Mount[],
+  t: { runArtifacts: string; workspace?: string; beside?: readonly Beside[] },
+) => {
+  if (isRemoteHarness(step.harness)) return [];
+  const own: BesideMount = { path: stepFilesOf(step, t.runArtifacts), readOnly: false, backendOnly: true };
+  const mounted = [...told.map((m) => m.path), ...(t.workspace === undefined ? [] : [t.workspace])];
+  return [
+    ...(mounted.includes(own.path) ? [] : [own]),
+    ...besideMounts({ beside: t.beside ?? [], mounted: [...mounted, own.path], writes: !writesNothing(step) }),
+  ];
+};
+
+/**
+ * The step's own files directory (`stepFilesOf`), for a step whose permission mode writes outside its directory only where a
  * rule allows it (`writesOutsideByRule`): what its tools write there — a browser server's snapshots, screenshots and console logs — its
- * Read, Grep and Glob reach then, since a session reads no folder outside its working tree but a mounted one; and the mount, read-only,
- * takes no write from it, since it had none there. None for a step in a wider mode, one that writes outside its directory unasked: it
- * reaches the folder already and writes into it, which a read-only mount would deny, and a writable one would allow by rule what its mode
- * judged call by call — its access stays as it was. None on a harness fenced by a sandbox, which reads the disk already, nor on a remote
- * agent, filed no local field. Nor where the harness's permission rules cannot carry a character of its path (`unruledIn`, a store root
- * holding a `(`): the deny that holds it read-only could not name it, and the session runs as it did before, rather than the step being
- * refused. No other step's folder: those are the handed ones (`handedMounts`).
+ * Read, Grep and Glob reach then, since a session reads no folder outside its working tree but a mounted one. Writable, and ruled by the
+ * step's own rules (`ruled`): the harness denies it nothing there and allows it nothing more, and a machine that walls lets its programs
+ * write. None for a step in a wider mode, one that writes outside its directory unasked: it
+ * reaches the folder already and writes into it, and a mount told to its harness would allow by rule what its mode
+ * judged call by call; the system that runs it is given the folder alone (`backendMounts`). None on a harness fenced by a sandbox, which
+ * reads the disk already, nor on a remote agent, filed no local field. Nor where the harness's permission rules cannot carry a character
+ * of its path (`unruledIn`, a store root holding a `(`), which would refuse the step: the session is given it as a step in a wider mode
+ * is. No other step's folder: those are the handed ones (`handedMounts`).
  * @param step The step to file.
  * @param runArtifacts The run's artifacts folder, absolute, under which the step's files directory is.
  */
 const ownMounts = (step: StepSpec, runArtifacts: string) => {
   const own = stepFilesOf(step, runArtifacts);
   return local(step.harness) && writesOutsideByRule(modeOf(step)) && unruledIn(step.harness ?? DEFAULT_HARNESS, own) === undefined
-    ? [{ path: own, readOnly: true }]
+    ? ([{ path: own, readOnly: false, ruled: true }] satisfies Mount[])
     : [];
 };
 
 /**
- * The folders a step is filed with beyond its factory's, each read-only: those the steps before it handed over, then the store's, then
- * the run's inputs folder, the folders of the runs it is handed. And `named`, for its brief alone and no part of the filing: by the path
- * of a handed folder, which of the files its step's closeout named are there as the step is filed (`HandedFiles`), where the tick read
- * them; and `closeouts`, the paths of the handed folders that hold the step's `closeout.json` (`HANDED_CLOSEOUT`), whose files the
- * brief does not list.
+ * The folders a step is filed with beyond its factory's, each read-only but its own: those the steps before it handed over, then the
+ * store's, then the run's inputs folder, the folders of the runs it is handed. And `named`, for its brief alone and no part of the
+ * filing: by the path of a handed folder, which of the files its step's closeout named are there as the step is filed (`HandedFiles`),
+ * where the tick read them; and `closeouts`, the paths of the handed folders that hold the step's `closeout.json` (`HANDED_CLOSEOUT`),
+ * whose files the brief does not list.
  */
 export type FiledFolders = {
-  /** The step's own files directory, read-only, where its mode writes outside its directory only by rule (`ownMounts`). */
+  /** The step's own files directory, ruled by the step's rules, where its mode writes outside its directory only by rule (`ownMounts`). */
   own?: Mount[];
   handed: Mount[];
   store: Mount[];
@@ -655,7 +682,8 @@ const serversOf = (step: Pick<StepSpec, 'agent'>, record: FactoryServers | undef
 };
 
 /** `mounts` as a config holds them: the key, or none for no folder. */
-const mountsOf = (mounts: Mount[]) => (mounts.length ? { mounts } : {}) satisfies { mounts?: Mount[] } as { mounts?: Mount[] };
+const mountsOf = (mounts: (Mount | BesideMount)[]) =>
+  (mounts.length ? { mounts } : {}) satisfies { mounts?: (Mount | BesideMount)[] } as { mounts?: (Mount | BesideMount)[] };
 
 /**
  * The model a try runs on: a fresh one on the model it asked for, or the step's; any other on the one its session was started on.

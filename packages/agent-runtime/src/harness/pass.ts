@@ -1,9 +1,11 @@
 /**
  * What a harness takes passed through to it as it is: a variable of its environment or a flag of its own, named by a caller that
  * no code here names. The runtime refuses the few it owns or that would widen a session's fence, and nothing else
- * (`contracts/harness-pass.contract.ts`).
+ * (`contracts/harness-pass.contract.ts`). And of a task's mounts, those a harness is told of (`harnessMounts`). Pure: the vocabulary
+ * door loads it.
  */
 import type { PassRefusal } from '../../contracts/harness-pass.contract.ts';
+import type { Mount } from './mounts.ts';
 
 /**
  * Why the runtime refuses to pass `name` through to the harness whose knobs are `knobs`, or `undefined` where it passes: a variable or a
@@ -49,3 +51,9 @@ export const passRefusal: PassRefusal = (knobs, kind, name) => {
     };
   return undefined;
 };
+
+/**
+ * The mounts a harness is told of: every one but those that are the backend's alone (`Mount.backendOnly`).
+ * @param mounts The task's `config.mounts`; undefined where it is left out, which is none.
+ */
+export const harnessMounts = (mounts: readonly Mount[] | undefined) => (mounts ?? []).filter((m) => m.backendOnly !== true);

@@ -153,7 +153,8 @@ export type HarnessArgs = {
    * whether the session may only read it (`Mount`). Each harness renders them its own way, and one that cannot hold a mount's mode
    * refuses the task before it is journalled (`HarnessSpec.mounts`): Claude Code gives each one `--add-dir` and denies an edit
    * under a read-only one; Codex reads the whole disk in its sandboxes that write only their workspace, so it holds a read-only
-   * mount and refuses a writable one. Refused unless a list of mounts with no path given twice (`mountsRefusalOf`).
+   * mount and refuses a writable one. A mount that is the backend's alone (`backendOnly`) is asked of no local harness. Refused unless a
+   * list of mounts with no path given twice (`mountsRefusalOf`).
    */
   mounts?: Mount[];
   /**

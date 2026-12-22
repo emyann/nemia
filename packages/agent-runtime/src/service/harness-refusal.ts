@@ -7,6 +7,7 @@ import { bridgeAsked, claudeRefuses } from '../harness/claude/index.ts';
 import { remoteRefuses } from '../a2a/index.ts';
 import { own } from '../core/index.ts';
 import { misplacedOf, takersOf, type Capability } from '../harness/declaration.ts';
+import { harnessMounts } from '../harness/pass.ts';
 import { declarationOf, isRemote, isSpec, type HarnessConfig, type TaskSpec } from './options.ts';
 
 type Filed = TaskSpec & { harness: string };
@@ -20,7 +21,7 @@ type Fix = { readonly leave: (spec: Filed) => string; readonly whose?: string; r
 /**
  * One key of a task's config a harness may not take:
  * - `words`: the capabilities it is asked by; `asks`: those the task asks by it, in the order it asks them (a mount for each of `mounts`,
- *   in its mode);
+ *   in its mode, but one that is the backend's alone, asked only of a `remote` agent, which no backend of ours runs);
  * - `only`: `'local'`, asked only of a harness that runs here, a remote agent's own `refuses` saying it in its own words with every other
  *   argument (`remoteRefuses`); `'remote'`, asked only of a remote agent, a spec's process always running here (its tasks start under
  *   the engine's default limit, `defaultsOf` in `admissionOf`);
@@ -29,7 +30,7 @@ type Fix = { readonly leave: (spec: Filed) => string; readonly whose?: string; r
  */
 type Asked = {
   readonly words: readonly Capability[];
-  readonly asks: (spec: Filed) => readonly Capability[];
+  readonly asks: (spec: Filed, remote: boolean) => readonly Capability[];
   readonly only?: 'local' | 'remote';
   readonly says: (spec: Filed, capability: Capability) => string;
   readonly fix?: Fix;
@@ -146,9 +147,10 @@ const ASKED: readonly Asked[] = [
   },
   {
     words: ['readOnlyMount', 'writableMount'],
-    asks: (spec) => (spec.config?.mounts ?? []).map(mountWord),
+    asks: (spec, remote) => (remote ? (spec.config?.mounts ?? []) : harnessMounts(spec.config?.mounts)).map(mountWord),
     says: (spec, capability) => {
-      const mount = spec.config?.mounts?.find((m) => mountWord(m) === capability);
+      const asked = (m: { readOnly?: boolean }) => mountWord(m) === capability;
+      const mount = harnessMounts(spec.config?.mounts).find(asked) ?? spec.config?.mounts?.find(asked);
       const words = modeWords(capability);
       return `\`mounts\` gives the session ${mount?.path} ${words}, and the \`${spec.harness}\` harness cannot hold a ${words} mount: its session would not reach the folder as asked.`;
     },
@@ -281,9 +283,10 @@ export const harnessRefusalOf = (spec: Filed, harnesses: Record<string, HarnessC
   const can = declaration?.can;
   const range = can?.includes('contextTokens') === true ? rangeRefusalOf(spec, declaration?.contextTokens) : undefined;
   if (range !== undefined) return range;
-  const unasked = isRemote(h) ? 'local' : 'remote';
+  const remote = isRemote(h);
+  const unasked = remote ? 'local' : 'remote';
   const misplaced = misplacedOf(
-    ASKED.filter((row) => row.only !== unasked).flatMap((row) => row.asks(spec)),
+    ASKED.filter((row) => row.only !== unasked).flatMap((row) => row.asks(spec, remote)),
     can,
   );
   const row = misplaced === undefined ? undefined : ROW_OF.get(misplaced);

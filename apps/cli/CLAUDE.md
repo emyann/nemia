@@ -106,7 +106,8 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   `MOVED_COMMANDS` its words open with, else its first word (`nameOf`, after `objects`' `renamedIn`): `inbox add` over `inbox`, and a
   word a command does not take refused by its words (`apps/cli/test/route.test.ts`).
 - **The client's own verbs, `get`, `apply` and `explain`, call each kind through `KIND_CALLS`** (`src/objects/kinds.ts`), a table total
-  over `objects`' `KINDS`: a kind added to the package fails the typecheck here until it is mapped. Each says its own `--help`. A word names a resource by discovery (`GET /api`,
+  over `objects`' `KINDS`: a kind added to the package fails the typecheck here until it is mapped. Their words, spec and `--help` are `objects`' (`GET_WORDS` and its
+  neighbours, `manual`), read by `typedOf` (`src/objects/typed.ts`) through `parseArgv`: an option is added to the spec, never read by hand. A word names a resource by discovery (`GET /api`,
   `resourceNamed`), and `explain` reads the fields off `OpenApi.fromApi(Api)`, the document the api serves, computed here. YAML is read
   and written with `yaml`.
 - **Every request carries the session's token** where `WF_SESSION_TOKEN` is set and not empty, as `Authorization: Bearer <token>`

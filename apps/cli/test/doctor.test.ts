@@ -3,7 +3,7 @@
  * prints the server's pieces and adds the laptop's own under the area `client` — the server reached, the token accepted, `~/.local/bin`
  * on PATH — and still answers, non-zero, where the server takes no connection; the fix is started with its answers and its output
  * followed to its end, the code it declares shown again, and the exit is its phase's. A met piece shows the fix that removes it, a typed
- * fix the command to type; the verb it replaced, `readiness`, is refused with exit 2.
+ * fix the command to type.
  */
 import { afterAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -234,15 +234,6 @@ test('`nemia doctor fix <need>` posts the need alone where nothing else is typed
   const said = await nemia(['doctor', 'fix', 'claude'], aLaptop('nemia-fix-need-', server, GOOD));
   assert.equal(said.code, 1, said.err);
   assert.deepEqual(started.slice(from), [{ need: 'claude' }]);
-});
-
-test('REFUSED: the retired verb `readiness`, with or without its words, is a usage refusal naming `nemia doctor`', async () => {
-  const env = aLaptop('nemia-retired-', server, GOOD);
-  for (const argv of [['readiness'], ['readiness', 'fix', 'tool-auth'], ['readiness', '--local']]) {
-    const said = await nemia(argv, env);
-    assert.equal(said.code, 2, argv.join(' '));
-    assert.match(said.err, /nemia doctor/, 'the refusal names the verb to type');
-  }
 });
 
 test('`nemia doctor fix <need>`: started with its answers, its output followed, its code shown again, exit 0 on success', async () => {

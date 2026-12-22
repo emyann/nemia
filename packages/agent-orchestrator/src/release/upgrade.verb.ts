@@ -452,6 +452,9 @@ export const upgrade = Effect.fn('upgrade')(function* (
 /** How `nemia upgrade` is typed, as its refusals end on it. */
 const SHAPE = 'nemia upgrade [<tag>] [--repo <path>] [--name <name>] [--timeout <d>]';
 
+/** Why a flag about the service of the machine the verb is typed on is no key of the port's tool. */
+const THIS_SERVICE = { off: "it is about this machine's service" } as const;
+
 /** `nemia upgrade`. */
 const UPGRADE: Command<Upgraded> = {
   name: 'upgrade',
@@ -484,9 +487,15 @@ const UPGRADE: Command<Upgraded> = {
   spec: {
     positionals: [{ key: 'tag', takes: 'optional', kind: 'name' }],
     flags: [
-      { flag: '--repo', kind: 'text', key: 'repo', takes: `--repo takes the repository the tag is in: ${SHAPE}.` },
-      NAME_FLAG,
-      timeoutFlag(SHAPE),
+      {
+        flag: '--repo',
+        kind: 'text',
+        key: 'repo',
+        takes: `--repo takes the repository the tag is in: ${SHAPE}.`,
+        port: { off: "it is about this machine's install" },
+      },
+      { ...NAME_FLAG, port: THIS_SERVICE },
+      { ...timeoutFlag(SHAPE), port: THIS_SERVICE },
     ],
     unknown: (arg) => `nemia upgrade does not take ${arg}: ${SHAPE}.`,
   },

@@ -102,7 +102,7 @@ const factoryFlag = (command: string, usage: string) =>
  */
 export const SKILLS_USE_WORDS = {
   name: 'skills use',
-  served: [{ endpoint: 'skilluses.put' }],
+  served: [{ endpoint: 'skilluses.put', tool: false }],
   usage: USE_USAGE,
   help: [
     'say who gets a skill in a factory: every-run, one-repository (with',
@@ -146,7 +146,7 @@ export const SKILLS_USE_WORDS = {
 /** `nemia skills drop <name> --factory <factory>`: a factory's row of a skill forgotten. */
 export const SKILLS_DROP_WORDS = {
   name: 'skills drop',
-  served: [{ endpoint: 'skilluses.delete' }],
+  served: [{ endpoint: 'skilluses.delete', tool: false }],
   usage: DROP_USAGE,
   help: [
     "forget a factory's row of a skill: an added skill leaves its list, and a",

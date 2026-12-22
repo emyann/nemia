@@ -69,7 +69,7 @@ export const POLICY_PROPOSE_WORDS = {
         kind: 'text',
         key: 'file',
         takes: '--file takes the file of the proposal, or - to read it from stdin: nemia policy propose <agent> --file <path>',
-        only: { side: 'cli', why: 'the api is sent the words themselves, never a path to read' },
+        port: { keys: ['words'] },
       },
     ],
     unknown: (arg) => `${CLI} policy propose takes an agent's name and --file <path> (or - for stdin), not ${arg}.`,
@@ -147,7 +147,13 @@ export const POLICY_REACH_WORDS = {
     positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
     flags: [
       { flag: '--factory', kind: 'name', key: 'factory', takes: `--factory takes the factory whose steps are read: ${REACH_FORM}.` },
-      { flag: '--run', kind: 'name', key: 'runId', takes: `--run takes the run whose steps are read: ${REACH_FORM}.` },
+      {
+        flag: '--run',
+        kind: 'name',
+        key: 'runId',
+        takes: `--run takes the run whose steps are read: ${REACH_FORM}.`,
+        port: { keys: ['run'] },
+      },
     ],
     unknown: (arg) => `${CLI} policy reach takes an agent's name and --factory or --run, not ${arg}: ${REACH_FORM}.`,
   },

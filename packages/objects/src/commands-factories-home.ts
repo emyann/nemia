@@ -3,6 +3,7 @@
  * read-only, with a repository of theirs added beside it. The client asks the api for the home and starts the session itself. Pure.
  */
 import type { Args, CommandWords, Spec } from './command.ts';
+import { OPENS_HERE } from './commands-client.ts';
 import { leftOut } from './commands-flags.ts';
 
 /** The command line `nemia factory home` takes. */
@@ -46,7 +47,7 @@ function homeRefused(args: Args) {
 /** `nemia factory home`: a person's own session in a factory's home, rendered read-only on their machine, a repository added beside it. */
 export const FACTORY_HOME_WORDS = {
   name: 'factory home',
-  served: [{ endpoint: 'factories.home' }],
+  served: [{ endpoint: 'factories.home', tool: false }],
   usage: HOME_USAGE,
   help: [
     "open your own session in a factory's home, as a step's starts:",
@@ -55,8 +56,9 @@ export const FACTORY_HOME_WORDS = {
   ],
   spec: HOME_SPEC,
   check: homeRefused,
-  writes: false,
-  class: 'read',
+  writes: true,
+  class: 'none',
+  port: OPENS_HERE,
   only: {
     side: 'cli',
     why: "it starts a session on the person's machine: the api serves the home it renders as the Factory's `home` of `objects`' Api",

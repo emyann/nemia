@@ -5,7 +5,7 @@
  * `nemia get`, which has no words here. Pure.
  */
 import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
-import { answerSpec } from './commands-flags.ts';
+import { answerSpec, RUN_NAMED } from './commands-flags.ts';
 import { WATCH_WORDS } from './commands-reads-watch.ts';
 
 /** A read's refusal of a word or a flag it does not take: `nemia record takes one run's id, and --include: not --x.` */
@@ -49,6 +49,7 @@ export const RECORD_WORDS = {
     '<runId> [--include <parts>] [--json]',
     ['runId'],
     [includeFlag('record', 'record, lines, concluded, timeline')],
+    { runId: RUN_NAMED },
   ),
   writes: false,
   class: 'read',

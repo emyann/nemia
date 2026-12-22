@@ -7,11 +7,11 @@
 /**
  * What this CLI keeps beside the verbs about this machine: the readiness read, whose `doctor` and `doctor fix` the client asks the api
  * for itself (`apps/cli/src/doctor.ts`) while their help is printed here and `doctor carry` reads this machine's own files in process,
- * whatever the context; `readiness`, the retired word the client refuses naming `nemia doctor`; and `daemon`, which the client spawns
+ * whatever the context; and `daemon`, which the client spawns
  * here as `daemon --json` to start this machine's daemon on demand (`apps/cli/src/daemon.ts`): it is what starts one, not a read of a
  * store, which `nemia daemon` asks the api for itself (`apps/cli/src/reads/daemon.ts`).
  */
-export const KEPT: readonly string[] = ['doctor', 'doctor fix', 'doctor carry', 'readiness', 'daemon'];
+export const KEPT: readonly string[] = ['doctor', 'doctor fix', 'doctor carry', 'daemon'];
 
 /** The run's verbs. */
 const HELD_RUN: readonly string[] = [];

@@ -4,20 +4,13 @@
  * printed a line per key it named, then the labels as they stand, then a warning on stderr for each key a card's factory requires that it
  * lacks.
  */
-import type { Labelled } from 'objects';
+import { LABEL_WORDS, type Labelled } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
+import { switchArg } from '../commands/requests.ts';
 import { namespaceOf, oneNamed } from './one.ts';
+import { typedOf } from './typed.ts';
 import { missingLines, warned } from '../commands/inbox/card-lines.ts';
-
-const LABEL_HELP = `nemia label <resource>/<name> <key=value|key->... [--overwrite] [-n <namespace>]
-
-Edit the labels of a run or a card: key=value sets a key, key- removes it; changing a value takes --overwrite. \`nemia get -l\` selects by
-them, and the run a card starts is created with them.
-
-      --overwrite              change a value the label already has
-  -n, --namespace <namespace>  the namespace (a factory) the object is in; where none is typed, the one it is read in by its name
-`;
 
 /**
  * What an edit did, a line per key `edits` named, as `kubectl label` says it: set, changed from its value, removed, already so, or already
@@ -46,13 +39,11 @@ function labelledLines({ kind, name, labels, was }: Labelled, edits: readonly st
  * @param args The words typed after `label`: the resource and the object's name, its edits, `--overwrite` and `-n`.
  */
 export async function label(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(LABEL_HELP);
-    return 0;
-  }
-  const one = await oneNamed('label', args, ['--overwrite']);
-  const overwrite = one.rest.includes('--overwrite');
-  const edits = one.rest.filter((word) => word !== '--overwrite');
+  const typed = typedOf(LABEL_WORDS, args);
+  if (typed === undefined) return 0;
+  const one = await oneNamed('label', typed);
+  const overwrite = switchArg(typed, 'overwrite');
+  const edits = one.rest;
   if (edits.length === 0)
     throw new Refused(
       'nemia label takes the edits to make after the object: key=value to set a key, key- to remove one, `nemia label runs/<name> team=core`',

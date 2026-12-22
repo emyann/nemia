@@ -18,17 +18,17 @@ import { parseAllDocuments } from 'yaml';
 import {
   API_VERSION,
   type APIResource,
-  APPLY_SPEC,
+  APPLY_WORDS,
   DEFAULT_NAMESPACE,
   DRY_RUN_ALL,
   filesHeld,
   filesLeftOut,
   LISTED_WITHOUT,
 } from 'objects';
-import { parsed } from '../commands/commanded.ts';
 import type { ApplyOf } from '../../contracts/apply.contract.ts';
 import { asked, discovered, MINIMAL } from '../objects.ts';
 import { Refused } from '../refused.ts';
+import { typedOf } from './typed.ts';
 import { KIND_CALLS, orNone, type Prepared, type Served } from './kinds.ts';
 import { isObject } from 'effect/Predicate';
 
@@ -46,18 +46,6 @@ export const applyOf: ApplyOf = (found, writes, whole) => {
   if (found.same) return 'unchanged';
   return writes.update ? 'update' : 'no-update';
 };
-
-const APPLY_HELP = `nemia apply -f <file|-> [-n <namespace>] [--no-trust] [--dry-run]
-
-Write the objects a file holds, each as the api serves its kind: made where it is missing, written where the file changes it, left
-alone where it does not. The file is YAML or JSON: one object, a stream of documents, or a List (nemia get -o yaml prints one).
-Each prints <plural>/<name> created, configured or unchanged.
-
-  -f, --filename <file|->      the file to read, - for stdin
-  -n, --namespace <namespace>  the namespace (a factory) of an object whose file names none; default where neither does
-  --no-trust                   leave a writable Volume it makes untrusted, as the harness asks (nemia factory trust <factory> trusts it later)
-  --dry-run                    check every object as its write would, and write nothing: each prints (dry run), or the refusal its write gets
-`;
 
 /**
  * A value as JSON with its keys in order and a key that holds null left out, so two objects that say the same compare equal: a file
@@ -308,16 +296,13 @@ export function textOf(file: string, verb = 'apply') {
  * @param args The words typed after `apply`: `-f` and `-n` with their values, `--no-trust`, `--dry-run`, or `--help`.
  */
 export async function apply(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(APPLY_HELP);
-    return 0;
-  }
-  const words = parsed(APPLY_SPEC, args);
-  const file = typeof words?.file === 'string' ? words.file : undefined;
+  const words = typedOf(APPLY_WORDS, args);
+  if (words === undefined) return 0;
+  const file = typeof words.file === 'string' ? words.file : undefined;
   if (file === undefined) throw new Refused('nemia apply: name the file to write, `nemia apply -f <file>`, or `-f -` for stdin');
-  const namespace = typeof words?.namespace === 'string' ? words.namespace : undefined;
-  const noTrust = words?.noTrust === true;
-  const dryRun = words?.dryRun === DRY_RUN_ALL;
+  const namespace = typeof words.namespace === 'string' ? words.namespace : undefined;
+  const noTrust = words.noTrust === true;
+  const dryRun = words.dryRun === DRY_RUN_ALL;
   const objects = documentsOf(textOf(file), file);
   if (objects.length === 0) throw new Refused(`nemia apply: ${file} holds no object: write one, then \`nemia apply -f ${file}\``);
   const resources = await discovered('apply');

@@ -48,12 +48,24 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
 const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.decline']);
 
 /**
- * `entry` as a request of `endpoint` is judged by: out of an agent's reach where the person kept the endpoint (`KEPT_HELD`), else as
- * it is.
+ * The endpoints `apply` writes that a verb of their own links too, `library add` and `skills use`, neither of which types a dry run: a
+ * request that says one writes nothing, so it is judged a read still, as `apply --dry-run` is, and any other is asked of the person.
+ */
+const KEPT_DRY_RUNS: ReadonlySet<string> = new Set(['libraryadds.put', 'skilluses.put']);
+
+/** The class of a write asked of the person that a dry run reads. */
+const ASKED_BUT_DRY = { bare: 'ask', readsUnder: '--dry-run' } as const;
+
+/**
+ * `entry` as a request of `endpoint` is judged by: out of an agent's reach where the person kept the endpoint (`KEPT_HELD`), a read
+ * where it says a dry run and asked otherwise for one `apply` writes too (`KEPT_DRY_RUNS`), else as it is.
  * @param endpoint The endpoint the entry links, its group and name joined by a dot.
  * @param entry The entry that links it.
  */
-const keptOf = (endpoint: string, entry: AdmissionEntry) => (KEPT_HELD.has(endpoint) ? { ...entry, class: 'none' as const } : entry);
+const keptOf = (endpoint: string, entry: AdmissionEntry) => {
+  if (KEPT_HELD.has(endpoint)) return { ...entry, class: 'none' } satisfies AdmissionEntry;
+  return KEPT_DRY_RUNS.has(endpoint) ? ({ ...entry, class: ASKED_BUT_DRY } satisfies AdmissionEntry) : entry;
+};
 
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {

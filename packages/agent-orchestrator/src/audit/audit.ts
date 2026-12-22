@@ -2,7 +2,7 @@
  * The write record's pure core: whether an entry is in a read (`auditKept`, proved by `contracts/audit.contract.ts`), how long entries are
  * kept (`AUDIT_KEPT_DAYS`), and the entry a request makes (`auditEventOf`), in the shape of Kubernetes' audit Event: who made it as
  * `reviewOf` names them, the object it was aimed at, how it was answered and its take-back (a write that was answered is taken back; one
- * refused has nothing to take back), and the words given with it, on one line and cut (`messageOf`). A request that presented no token is
+ * refused has nothing to take back), and the words given with it, on one line and cut (`wordsKept`). A request that presented no token is
  * the user `system:anonymous` in the group `system:unauthenticated`, with no actor, as Kubernetes records one.
  */
 import type { AuditKeptOf } from '../../contracts/audit.contract.ts';
@@ -49,13 +49,13 @@ export type AuditInput = {
 };
 
 /** The most characters of a write's words an entry keeps. */
-const MESSAGE_MOST = 300;
+const WORDS_MOST = 300;
 
-/** A write's words as an entry keeps them: on one line, cut at `MESSAGE_MOST` with an ellipsis; null where they say nothing. */
-const messageOf = (words: string | null) => {
+/** A write's words as an entry keeps them: on one line, cut at `WORDS_MOST` with an ellipsis; null where they say nothing. */
+const wordsKept = (words: string | null) => {
   const line = Array.from((words ?? '').replace(/\s+/g, ' ').trim());
   if (line.length === 0) return null;
-  return line.length > MESSAGE_MOST ? `${line.slice(0, MESSAGE_MOST - 1).join('')}…` : line.join('');
+  return line.length > WORDS_MOST ? `${line.slice(0, WORDS_MOST - 1).join('')}…` : line.join('');
 };
 
 const ANONYMOUS = { username: 'system:anonymous', groups: ['system:unauthenticated'] } as const;
@@ -68,7 +68,7 @@ export function auditEventOf(input: AuditInput) {
   const { params } = input;
   const run = input.endpoint.startsWith('runs.') ? (params.name ?? null) : null;
   const step = input.endpoint === 'runs.refresh' ? input.body.step : (params.step ?? null);
-  const message = messageOf(input.words);
+  const words = wordsKept(input.words);
   const success = input.code >= 200 && input.code < 300;
   const back = !success
     ? null
@@ -90,7 +90,7 @@ export function auditEventOf(input: AuditInput) {
       ...(step === null ? {} : { step }),
     },
     responseStatus: { code: input.code, status: success ? 'Success' : 'Failure' },
-    ...(message === null ? {} : { message }),
+    ...(words === null ? {} : { words }),
     ...(back === null ? {} : { takeBack: { command: takeBackCommand(back.of, back.run, back.step ?? '<step>').replace(' <step>', '') } }),
   } satisfies AuditEventRecord;
 }

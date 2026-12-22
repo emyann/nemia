@@ -131,7 +131,7 @@ test('the words given with a write are in its entry, on one line and cut, and no
   await send('POST', `${RUN}/steps/implement/retry`, ALICE, { message: 7 });
 
   const kept = await read(`since=${encodeURIComponent(since)}`);
-  const said = (endpoint: string) => kept.filter((e) => e.endpoint === endpoint).map((e) => e.message);
+  const said = (endpoint: string) => kept.filter((e) => e.endpoint === endpoint).map((e) => e.words);
   assert.deepEqual(said('server.pause'), ['the disk is full']);
   assert.deepEqual(said('runs.hold'), [`${'w'.repeat(299)}…`]);
   for (const none of ['server.resume', 'runs.unhold', 'pairings.claim', 'runs.labels', 'runs.retry'])

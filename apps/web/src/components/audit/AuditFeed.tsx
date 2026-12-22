@@ -118,21 +118,21 @@ function AuditRow({ event }: { event: AuditEvent }) {
           <span data-audit-who title={event.actor === undefined ? undefined : actorWords(event.actor)} className="font-medium">
             {by.who}
           </span>{' '}
-          {said.done} {said.to} {said.name !== null && <Written event={event} name={said.name} />}
+          {[said.done, said.to].filter((part) => part !== '').join(' ')} {said.name !== null && <Written event={event} name={said.name} />}
           {said.ended !== null && (
             <MeaningTag hue="failure" data-audit-failure className="ml-2">
               {said.ended}
             </MeaningTag>
           )}
         </Body>
-        {event.message !== undefined && (
+        {event.words !== undefined && (
           <Body
             size="medium"
             component="blockquote"
-            data-audit-message
+            data-audit-words
             className="m-0 max-w-[80ch] border-l-2 border-outline pl-3 [overflow-wrap:anywhere]"
           >
-            {event.message}
+            {event.words}
           </Body>
         )}
         <Body size="small" component="p" colorRole="on-surface-variant" className="[overflow-wrap:anywhere]">
@@ -143,11 +143,10 @@ function AuditRow({ event }: { event: AuditEvent }) {
       {event.takeBack !== undefined && (
         <div
           data-audit-take-back
-          title="Run this command to take it back, before what it asked for has started."
           className="col-start-2 flex min-w-0 flex-col gap-1 pb-4 @lg/page:col-start-3 @5xl/page:col-start-4 @5xl/page:pt-4"
         >
           <Label size="medium" component="span" className="text-on-surface-variant">
-            To undo
+            To undo, run
           </Label>
           <CopyId id={event.takeBack.command} of="command" wrap />
         </div>

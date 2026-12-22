@@ -41,18 +41,18 @@ const NOBODY: AuditEvent = {
 const EVENTS: AuditEvent[] = [
   wrote('approve', '2026-11-12T11:36:00.000Z', 'runs.approve', {
     objectRef: { ...RUN, step: 'draft' },
-    message: 'Good. Keep the old rows readable for one release, then drop them.',
-    takeBack: { command: `nemia approve ${RUN.name} draft --off` },
+    words: 'Good. Keep the old rows readable for one release, then drop them.',
+    takeBack: { command: `approve ${RUN.name} draft --off` },
   }),
   wrote('pause', '2026-11-12T11:34:00.000Z', 'server.pause', {
     objectRef: { resource: 'pause' },
-    message: 'Moving the server to the new disk, back in ten minutes.',
+    words: 'Moving the server to the new disk, back in ten minutes.',
   }),
   wrote('report', '2026-11-12T11:30:00.000Z', 'runs.condition', {
     ...WATCHER,
     verb: 'update',
     objectRef: { ...RUN, step: 'build' },
-    message: 'The tests passed on the pushed commit.',
+    words: 'The tests passed on the pushed commit.',
   }),
   wrote('refused', '2026-11-12T11:12:00.000Z', 'factories.setAccess', {
     ...WATCHER,
@@ -100,7 +100,7 @@ export const Wide: Story = {
     await expect(canvasElement.querySelectorAll('[data-audit-day]')).toHaveLength(2);
     await expect(row('approve')?.querySelector('[data-audit-said] a')).toHaveAttribute('href', `/runs/${RUN.name}/steps/draft`);
     await expect(row('approve')?.querySelector('[data-audit-take-back] [data-copy-id]')).not.toBeNull();
-    await expect(row('pause')?.querySelector('[data-audit-message]')).toHaveTextContent('Moving the server');
+    await expect(row('pause')?.querySelector('[data-audit-words]')).toHaveTextContent('Moving the server');
     await expect(row('pause')?.querySelector('[data-audit-take-back]')).toBeNull();
     await expect(row('refused')?.querySelector('[data-audit-failure]')).toHaveTextContent('refused');
     await expect(row('failed')?.querySelector('[data-audit-failure]')).toHaveTextContent('failed');

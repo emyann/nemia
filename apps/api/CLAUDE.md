@@ -210,5 +210,5 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
 - **Every write is recorded once, at the door, by `writeAudited`** (`src/audit/audit.ts`, between `callerGate` and `writeGuard`): the verb comes from the
   endpoint's `REQUEST_ATTRIBUTES`, the status it was answered with is the outcome (a write the guard refuses is a Failure), and a failure to
   record is logged, never the request's. Reads are never recorded; the entries are rows of the orchestrator's `audit_events` table, in a keyspace file of their own (`db/audit.db`: a record in the store's file would move every object's revision), read by
-  `GET /api/auditevents` (owner only). A new write endpoint needs nothing here; a write that skips the chain is not recorded. `--local`
+  `GET /api/auditevents` (owner only). A new write endpoint needs nothing here, but its key in `WORDS_IN` where it takes words a person gives with it (a why, a message), the one text of a body kept; a write that skips the chain is not recorded. `--local`
   writes of the cli never reach the api and are not recorded.

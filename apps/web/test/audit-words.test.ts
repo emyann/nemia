@@ -66,7 +66,7 @@ test('who made it is said short, with the token or the run beside it', () => {
     who: 'reviewer',
     through: 'from r-1',
   });
-  assert.equal(auditBy(event({ user: { username: 'system:anonymous', groups: [] } })).who, 'Someone not signed in');
+  assert.equal(auditBy(event({ user: { username: 'system:anonymous', groups: [] } })).who, 'Someone unknown');
 });
 
 test('the writes fall on the days of the zone asked, in the order they came', () => {

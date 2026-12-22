@@ -274,7 +274,7 @@ export function auditSaid(event: AuditEvent) {
  */
 export function auditBy(event: AuditEvent) {
   const { actor, user } = event;
-  if (actor === undefined) return { who: user.username === 'system:anonymous' ? 'Someone not signed in' : user.username, through: null };
+  if (actor === undefined) return { who: user.username === 'system:anonymous' ? 'Someone unknown' : user.username, through: null };
   if (actor.kind === 'user') return { who: actor.user ?? 'owner', through: actor.token === undefined ? null : `on ${actor.token}` };
   return { who: actor.agent ?? 'An agent', through: actor.run === undefined ? null : `from ${actor.run}` };
 }

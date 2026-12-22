@@ -21,10 +21,10 @@ const rowOf = (page: Page, name: string) => page.locator(`[data-audit-page="load
 
 export default {
   /**
- * The audit log says what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each a
- * sentence that opens on `owner` and links to its run's page (the step's for the try), the try with the words given with it and the
- * command that undoes it to copy, the label with neither. A Who that wrote nothing reads as no writes. The try is taken back at the end,
- * and its ask file dropped; the record itself stays, which the leftover check lets through.
+   * The audit log says what the owner wrote: a try asked of a seeded run's blocked step and a label put on another run are rows, each a
+   * sentence that opens on `owner` and links to its run's page (the step's for the try), the try with the words given with it and the
+   * command that undoes it to copy, the label with neither. A Who that wrote nothing reads as no writes. The try is taken back at the end,
+   * and its ask file dropped; the record itself stays, which the leftover check lets through.
    */
   name: 'audit',
   route: '/audit',
@@ -42,7 +42,7 @@ export default {
         [`owner retried ${FAKE.blocked} in ${FAKE.id}`],
         'the try is said as what happened',
       );
-      await expectTexts(retry.locator('[data-audit-message]'), [WORDS], 'the words given with the try are in its row');
+      await expectTexts(retry.locator('[data-audit-words]'), [WORDS], 'the words given with the try are in its row');
       await expectCount(
         retry.locator(`[data-audit-said] a[href="/runs/${FAKE.id}/steps/${FAKE.blocked}"]`),
         1,
@@ -54,7 +54,7 @@ export default {
         "the try's take-back is a command to copy",
       );
       await expectCount(label.locator(`[data-audit-said] a[href="/runs/${LANDED.id}"]`), 1, "the label's object links to its run");
-      await expectCount(label.locator('[data-audit-take-back], [data-audit-message]'), 0, 'a label has no take-back and no words');
+      await expectCount(label.locator('[data-audit-take-back], [data-audit-words]'), 0, 'a label has no take-back and no words');
       await settled(page);
       await photograph(page, path.join(OUT, `audit-list-${await themeOf(page)}.png`));
       await page.getByRole('textbox', { name: 'Who' }).fill('nobody-wrote-this');

@@ -31,7 +31,7 @@ const lineOf = (e: AuditEvent) =>
     objectWords(e),
     `${e.responseStatus.code} ${e.responseStatus.status}`,
     e.takeBack?.command ?? 'none',
-    ...(e.message === undefined ? [] : [JSON.stringify(e.message)]),
+    ...(e.words === undefined ? [] : [JSON.stringify(e.words)]),
   ].join('  ');
 
 /**

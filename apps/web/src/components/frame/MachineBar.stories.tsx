@@ -2,31 +2,39 @@ import type { CSSProperties } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { pauseQuery, type Paused } from '@/lib/api/pause';
 import { versionQuery, type Version } from '@/lib/api/version';
+import { wallQuery } from '@/lib/api/wall';
+import type { Wall } from 'objects';
 import { NemiaChatProvider } from '@/lib/useNemiaChat';
 import { frameRunsQuery } from '../nav/nav';
 import { MachineBar } from './MachineBar';
 import { PAUSED, quietChat, RUNNING } from '../../../.storybook/fixtures/frame';
 import { openRuns, seeded } from '../../../.storybook/fixtures/proposals';
+import { BARE } from '../../../.storybook/fixtures/wall';
 
-/** What a story of the bar reads: the pause, how many runs wait on the person, and the api's version where it is read. */
-type Args = { read: Paused; waiting: number; version?: Version };
+/**
+ * What a story of the bar reads: the pause, how many runs wait on the person, the api's version and the machine's wall where they are
+ * read; and how wide the bar is, 960 where it does not say.
+ */
+type Args = { read: Paused; waiting: number; version?: Version; wall?: Wall; width?: number };
 
 /** The page the bar stands under. */
 const PATH = '/runs';
 
-/** The machine bar at the foot of a window 960 wide, its reads seeded, her chat at rest. */
-const drawn = ({ read, waiting, version }: Args) => (
+/** The machine bar at the foot of a window `width` wide, its reads seeded, her chat at rest. */
+const drawn = ({ read, waiting, version, wall, width = 960 }: Args) => (
   <QueryClientProvider
     client={seeded([
       [pauseQuery.queryKey, read],
       [frameRunsQuery(PATH).queryKey, openRuns(waiting)],
       ...(version === undefined ? [] : [[versionQuery.queryKey, version] as const]),
+      ...(wall === undefined ? [] : [[wallQuery.queryKey, wall] as const]),
     ])}
   >
     <NemiaChatProvider>
-      <div style={{ width: 960, '--frame-foot': '2rem' } as CSSProperties}>
+      <div style={{ width, '--frame-foot': '2rem' } as CSSProperties}>
         <MachineBar path={PATH} feed="open" />
       </div>
     </NemiaChatProvider>
@@ -34,8 +42,8 @@ const drawn = ({ read, waiting, version }: Args) => (
 );
 
 /**
- * The machine bar, a story a state: every factory running, every factory paused, and the version of an installed release, of its own
- * tag and of another. Its line is the kit's `Pressable`, pressed whole to
+ * The machine bar, a story a state: every factory running, every factory paused, sessions running with no wall, and the version of an
+ * installed release, of its own tag and of another. Its line is the kit's `Pressable`, pressed whole to
  * open the gauges; the pause beside it is the kit's text `Button` (`PauseButton`'s own stories open its popover).
  *
  * Axe's `label-content-name-mismatch` alone is off, for the line: its name says the machine as a sentence (`This machine: daemon
@@ -86,5 +94,40 @@ export const InstalledAnotherTag: Story = {
   args: { version: { version: '1.66.0', release: { kind: 'install', root: '/opt/nemia/v1.65.0', tag: 'v1.65.0' } } },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-version-line]')?.textContent).toBe('v1.66.0 · v1.65.0'));
+  },
+};
+
+/** Sessions run with no wall: the mark stands between the line and the pause, and the line keeps its quota. */
+export const Bare: Story = {
+  args: { wall: BARE },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('link', { name: 'Bare: sessions run with no wall' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-quota-line]')).toBeVisible();
+  },
+};
+
+/**
+ * The tightest bar: a phone's window, every factory paused and sessions running with no wall. The quota gives its place to the mark and
+ * stays in the line's name; the line's words, the mark and the pause each keep room to be read, inside the bar.
+ */
+export const BareNarrow: Story = {
+  args: { read: PAUSED, wall: BARE, width: 360 },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(360, 800);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('[data-machine-bar]')!;
+    await waitFor(() => expect(within(canvasElement).getByText('Paused')).toBeVisible());
+    await expect(within(canvasElement).getByRole('button', { name: /, quota / })).toBeVisible();
+    await expect(bar.querySelector('[data-quota-line]')).not.toBeVisible();
+    await expect(bar.querySelector('[data-gauges-button] .truncate')!.getBoundingClientRect().width).toBeGreaterThan(48);
+    const mark = bar.querySelector('[data-wall-mark]')!.getBoundingClientRect();
+    await expect(mark.left).toBeGreaterThanOrEqual(bar.querySelector('[data-gauges-button]')!.getBoundingClientRect().right);
+    await expect(mark.right).toBeLessThanOrEqual(bar.querySelector('[data-pause]')!.getBoundingClientRect().left);
+    await expect(bar.querySelector('[data-pause]')!.getBoundingClientRect().right).toBeLessThanOrEqual(bar.getBoundingClientRect().right);
   },
 };

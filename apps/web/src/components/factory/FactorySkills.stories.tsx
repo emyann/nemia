@@ -142,6 +142,7 @@ export const Mixed: Story = {
     const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
     await expect(removes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['grilling', 'shell-tips']);
     await expect(canvasElement.querySelector('[data-factory-skill="tidy"] [data-skill-kept]')).not.toBeNull();
+    await expectReadable(canvasElement);
   },
 };
 
@@ -189,23 +190,11 @@ export const Narrow: Story = {
   },
 };
 
-/** The same list in a wide window: the rows are a table under its headings, a long name whole and no step split. */
+/**
+ * The same list in a wide window, where the page caps it at 768 px: the rows are a table under its headings, a long name takes a second
+ * line and no step is split.
+ */
 export const Wide: Story = {
-  decorators: [
-    (Story) => (
-      <div style={{ width: 1100 }}>
-        <Story />
-      </div>
-    ),
-  ],
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
-    await expectReadable(canvasElement);
-  },
-};
-
-/** The same list at the page's own width (768 px): the narrowest table, where a long name takes a second line and no step is split. */
-export const PageWidth: Story = {
   decorators: [
     (Story) => (
       <div style={{ width: 768 }}>
@@ -214,6 +203,7 @@ export const PageWidth: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-stored] > span')).not.toBeVisible();
     await expectReadable(canvasElement);
   },

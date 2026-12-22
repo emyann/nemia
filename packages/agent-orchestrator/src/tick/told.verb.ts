@@ -17,6 +17,7 @@ import { mcpServerOf, over, type ClaudeFlags, type CodexArgs, type Engine, type 
 import {
   isRepositoryRun,
   lackedOf,
+  refusedAsksOf,
   type CloseoutAsked,
   type Run,
   type StepRecord,
@@ -549,7 +550,9 @@ export const tryTold = (
     ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] }
     : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
-  ...(stepMeaningOf(t.status).closeoutRefused ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps) : {}),
+  ...(stepMeaningOf(t.status).closeoutRefused
+    ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps, refusedAsksOf(f.run.steps[r.step]))
+    : {}),
 });
 
 /**

@@ -16,7 +16,7 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import type { RunPart } from '../../contracts/run-write.contract.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { Informed } from '../../contracts/informed.contract.ts';
-import type { HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
+import type { AskWaitKeepsOut, HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
 
 /**
  * What one pass of a run read and did, as `advance` knows it once it has decided — every fact that says the next pass, with the same
@@ -44,6 +44,8 @@ export type RestFacts = {
   /** Whether it counts against the cap on runs in flight, or the cap holds it: both read other runs. */
   inFlight: boolean;
   held: boolean;
+  /** Whether a step waits at its gate with a wait it asks still open: whether that work succeeds is theirs. */
+  openWait: boolean;
 };
 
 /**
@@ -64,6 +66,14 @@ export const atRest = (f: RestFacts) => restBlockers(f).length === 0;
  * @public
  */
 export const holdKeepsOut: HoldKeepsOut = (run) => run.held && !run.cancelled;
+
+/**
+ * Whether a wait a step asks at its gate keeps a run out of rest: the pass of such a run reads the work it waits on, to say where it
+ * stands, which no input the memo watches says. Pure.
+ * @param run Whether a step waits at its gate with a wait open, and whether the run was cancelled.
+ * @public
+ */
+export const askWaitKeepsOut: AskWaitKeepsOut = (run) => run.openWait && !run.cancelled;
 
 /**
  * The files a person keeps beside a run that keep it out of the memo while it is not called off: a hold, whose runs succeed on their own,
@@ -94,6 +104,7 @@ export function restBlockers(f: RestFacts) {
   if (f.waiting.length) out.push('waiting');
   if (f.inFlight) out.push('inFlight');
   if (f.held) out.push('held');
+  if (askWaitKeepsOut({ openWait: f.openWait, cancelled: Boolean(f.run.cancelledAt) })) out.push('ask');
   return out;
 }
 

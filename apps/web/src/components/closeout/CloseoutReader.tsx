@@ -154,6 +154,7 @@ function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; rep
     questions: (field: string) => closeout?.questions.find((q) => q.field === field)?.questions ?? null,
     budgets: step.gate?.budgets ?? null,
     changes: step.gate?.changes ?? null,
+    asks: step.stepAsks ?? null,
     output: closeout?.output ?? {},
     headed: false,
     titled: true,
@@ -249,6 +250,7 @@ function Part({
         questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
         budgets={step.gate?.budgets ?? null}
         changes={step.gate?.changes ?? null}
+        asks={step.stepAsks ?? null}
         awaiting={step.gate?.awaiting ?? false}
       />
     </div>

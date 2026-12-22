@@ -187,8 +187,12 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   if (run.after?.length || (holdOf(run) && !run.cancelledAt)) return undefined;
   if (!runTasks(run).every((id) => read.views.has(id))) return undefined;
   const listed: Listed = { views: read.views, tasksOf: new Map(), unreadable: new Map() };
-  return yield* judgedOne(e, home, run, listed, git, programs, store);
+  const one = yield* judgedOne(e, home, run, listed, git, programs, store);
+  return one.judgement !== undefined && waitsAtGate(one.judgement.judged) ? undefined : one;
 });
+
+/** Whether a step at its gate asks a wait still open, so what the run says moves with work of others' no write of its own tells. */
+const waitsAtGate = (judged: Judgement['judged']) => [...judged.asking.values()].some((gate) => gate.waits > 0);
 
 /**
  * Whether a judgement may be kept across passes: a run at rest, which nothing but a person, git or the engine's journals can move. Its
@@ -197,7 +201,16 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
  * in rest.ts) reads what a pass would file; this reads what the run is judged as.
  */
 export const restingOf = Effect.fnUntraced(function* (e: Engine, { run, judged, asked, views }: Judgement) {
-  if (run.stepsFiles === undefined || holdOf(run) || asked.failed || judged.moving || judged.waiting || judged.holding) return false;
+  if (
+    run.stepsFiles === undefined ||
+    holdOf(run) ||
+    asked.failed ||
+    judged.moving ||
+    judged.waiting ||
+    judged.holding ||
+    waitsAtGate(judged)
+  )
+    return false;
   if (!run.pruned && judged.status === 'running') return false;
   return [...(yield* viewsOf(run, seenBy(e, views))).values()].every((view) => view.state.settled);
 });

@@ -12,6 +12,8 @@ import type { RunSlot } from '../cap/cap.ts';
 import { runSlots } from '../cap/cap.verb.ts';
 import { isRepositoryRun, runTasks, unjudgedWords, unloadedWords, type Run, type TaskPhase } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
+import { gatesAsking } from '../step-asks/served.verb.ts';
+import { waitsRead } from '../inbox/waited.verb.ts';
 import { holdsOf, waitsOf, type ParentRun } from '../wait/wait.ts';
 import { listing, type Listing, type RunsListed, type Unjudged } from './list.ts';
 import { assess, type Assessment } from '../tick/assess.ts';
@@ -33,7 +35,6 @@ import {
   closeoutOf,
   deniedOf,
   ranOnOf,
-  parentsRead,
   passParents,
   type Parents,
   saidCount,
@@ -126,9 +127,14 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
   const assessed = assess(read);
   const decided = decision(read, how.merged ?? mergedOf(run, git), assessed);
   const assessOf = (on: Run) => assess({ ...read, run: on }) satisfies Assessment;
-  const parent = how.parent ?? (yield* parentsRead(run, how.parents).pipe(over(e)));
+  const parent = how.parent ?? (yield* waitsRead(run, how.parents).pipe(over(e)));
   const scripted = base.signedOff;
   const now = yield* Clock.currentTimeMillis;
+  const asking = yield* gatesAsking(
+    run,
+    { steps, closeoutOf: scripted, wordOf: (name) => assessed.stepWords.get(name)?.status },
+    how.parents,
+  ).pipe(over(e));
   const listed = listing({
     steps: how.shown ?? steps,
     read,
@@ -150,6 +156,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
     answerOf: (taskId) => views.get(taskId)?.state.attempts.at(-1)?.terminationMessage,
     holds: holdsOf(run, parent),
+    asking,
   });
   return {
     ...listed,

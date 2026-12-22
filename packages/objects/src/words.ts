@@ -263,10 +263,22 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 
 /**
  * What a field of a step's declared output stands for, by its `x-shape` marker (`SHAPES`, question.ts): questions to a person, budgets
- * for the steps after it, parts to start as runs, changes for an applying node to carry out, a link, or a commit. The board
- * draws each by a widget of its own.
+ * for the steps after it, parts to start as runs, changes for an applying node to carry out, what the step asks a person for around its
+ * gate, a link, or a commit. The board draws each by a widget of its own.
  */
-export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link', 'commit'] as const;
+export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'asks', 'link', 'commit'] as const;
+
+/**
+ * What a step asks around its gate (`StepAsk`, run-step.ts): a `wait`, on a run or a card, met when that work succeeds; a `do`, something
+ * only a person can do outside Nemia, met when a person says so.
+ */
+export const STEP_ASK_KINDS = ['wait', 'do'] as const;
+
+/** Where a step's ask stands: open, or met. */
+export const STEP_ASK_STATES = ['open', 'met'] as const;
+
+/** What a step's wait names, as the store's kinds say it: a run by its id, or a card by its name. */
+export const STEP_ASK_TARGETS = ['Run', 'Card'] as const;
 
 /**
  * What one node of a closeout's view is drawn by (`CloseoutView`, run-tries.ts): a stack of nodes, or the part a field's widget picks
@@ -288,6 +300,7 @@ export const VIEW_PARTS = [
   'Changes',
   'Questions',
   'Budgets',
+  'Asks',
   'Json',
 ] as const;
 
@@ -329,6 +342,15 @@ export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];
+
+/** One of `STEP_ASK_KINDS`. */
+export type StepAskKind = (typeof STEP_ASK_KINDS)[number];
+
+/** One of `STEP_ASK_STATES`. */
+export type StepAskState = (typeof STEP_ASK_STATES)[number];
+
+/** One of `STEP_ASK_TARGETS`. */
+export type StepAskTarget = (typeof STEP_ASK_TARGETS)[number];
 
 /** Who wrote a closeout's view: Nemia's default one, or the step's author. */
 export const VIEW_SOURCES = ['default', 'authored'] as const;

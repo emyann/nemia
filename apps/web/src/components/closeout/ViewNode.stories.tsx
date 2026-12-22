@@ -20,6 +20,7 @@ const MADE = {
   questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
   budgets: RUN.step.gate?.budgets ?? null,
   changes: RUN.step.gate?.changes ?? null,
+  asks: RUN.step.stepAsks ?? null,
   output: CLOSEOUT.output,
   headed: false,
 } satisfies Made;
@@ -51,7 +52,7 @@ type Story = StoryObj<{ view: View }>;
 export const Catalog: Story = {
   play: async ({ canvasElement }) => {
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(14);
+    await expect(new Set(parts).size).toBe(15);
     await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },

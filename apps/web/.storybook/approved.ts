@@ -41,7 +41,7 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-foragainst--narrow',
   'look-fileview--narrow',
   'look-fileview--wide',
-  'look-graphmark--build-m',
+  'look-graphmark--alone-m',
   'look-graphmark--states',
   'look-graphmark--at-work-m',
   'pages-workflows--in-a-factory',

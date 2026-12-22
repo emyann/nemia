@@ -1,7 +1,7 @@
 # Architecture
 
 Three packages and three apps, in layers. Each layer owns one thing and is reached through a
-short list of entries, its public contract. Four rules keep it that way, and each is a test that fails the suite when
+short list of entries, its public contract. The rules below keep it that way, and each is a test that fails the suite when
 broken. This page says what the tests hold; the tests are the rules.
 
 ## The layers
@@ -968,6 +968,15 @@ type no row registers is refused; (b) comparing a registered lifecycle with a wo
 the type's own is refused, today's counts held per type and file in `machines.baseline.ts`, which only shrinks; (c) a machine's writers are
 called from its store alone, and the store names its move function. A type is known by its words, so a field built from a schema with no
 alias is held to the same row.
+
+**6. The run engine never imports packaging.** Packaging is the code that brings a package (a template, an add-on, a skill catalog or
+plugin, an agent source) into a factory and keeps it up to date: `src/template`, `adopt`, `archive`, `sources`, `factory/applied`,
+`factory/upgrade` and the `skills/catalog`, `install` and `plugin` files. The engine is every other file of `src` and `bin`: a new folder
+is held by the rule the day it is written. What is no engine and may import packaging is listed with why:
+`src/command`, `apply`, `controller`, `definition-index`, `factory` (the whole folder but its two packaging parts), `library`, `propose`,
+`model` and the package's entry, `src/runner.ts`. The rule counts value imports; a type
+import is erased. Packaging may import the engine. `packages/agent-orchestrator/test/packaging.test.ts` holds it over
+`test/groups.ts`, with no baseline, and its refusal names the import and both fixes.
 
 ## Folders, in every package
 

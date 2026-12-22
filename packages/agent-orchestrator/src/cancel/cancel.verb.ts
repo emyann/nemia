@@ -10,7 +10,7 @@ import { EngineService } from '../runtime-client.ts';
 import { type Run } from '../record/record.ts';
 import { cancelPlan, type CancelPlan } from './cancel.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
-import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
+import { readAndAdopt } from '../tick/run-adopt.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
 import { stopAsked } from '../tick/held.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';

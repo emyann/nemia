@@ -155,10 +155,11 @@ export type EngineOptions = {
    */
   keptRoom?: KeptRoomOption;
   /**
-   * Asked on every pass before it admits: while it says true the pass admits no queued task, as a node marked `unschedulable` takes no
-   * new Pod; what is at work goes on, `admit` still admits, and a task filed unqueued still starts. Absent: always schedulable.
+   * Asked on every pass before it admits, of each pool a queued task waits in: while it says true of a pool the pass admits no queued
+   * task of it, as a node marked `unschedulable` takes no new Pod but those that tolerate it (a DaemonSet's); what is at work goes on,
+   * `admit` still admits, and a task filed unqueued still starts. Absent: every pool is always schedulable.
    */
-  unschedulable?: () => boolean;
+  unschedulable?: (pool: string) => boolean;
   /**
    * Where the file-backed store lives. Required, and with no default: an engine made with no root would write into the person's own
    * `~/.agent-engine`, so the caller that knows where the store is says so (`AE_ROOT`, read in `src/cli/main.ts` alone). Ignored when
@@ -683,7 +684,7 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   const holders = holdersRefusalOf(options);
   if (holders) return holders;
   if (options.unschedulable !== undefined && typeof options.unschedulable !== 'function') {
-    return '`unschedulable` is a function, `() => boolean`, asked on every pass: give one, or leave it out.';
+    return '`unschedulable` is a function, `(pool) => boolean`, asked on every pass: give one, or leave it out.';
   }
   if (options.credentials !== undefined && typeof options.credentials !== 'function') {
     return '`credentials` is a function, `(scheme, agentUrl, harness) => secret | undefined`: give one, or leave it out.';

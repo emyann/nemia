@@ -40,6 +40,9 @@ orchestrator counts; it imports nothing, as the rest does.
   otherwise, and the write way `library`). From then on a key added to an object is optional, and no key changes its meaning or its
   type under the same `apiVersion`: a reader of an older store, or an older client, reads the object still, and a change that breaks a
   reader is a new version beside this one, never an edit of it.
+- **No module does anything when it is imported** but define what it exports: `package.json` says `"sideEffects": false`, so a bundler
+  drops each module whose names nobody takes (the command words, from the board's and the Design System artifact's scripts). One that
+  registered or changed something at import would be dropped with it.
 - **It imports `effect` and nothing else**: no workspace package, no node built-in, no path out of `src` but a contract's type
   (`import type` of `../contracts/<name>.contract.ts`, which the verifier proves the function by: `discovery.ts`'s `resourcesOf`). The
   board runs it in a browser, and the layers above share it, so a reach to any of them would be a cycle. The lint block for

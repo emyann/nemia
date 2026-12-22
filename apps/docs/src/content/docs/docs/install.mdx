@@ -336,7 +336,7 @@ Set `NEMIA_RELEASE_CHECK=off` in its environment to turn this off. A checkout of
 
 The board's _Settings_ page opens on the server's release: the one it runs and, once the daemon has found a newer one, that release
 with a link to its notes and an _Upgrade_ button. Clicking it asks for confirmation, then runs `nemia upgrade <tag>` on the server,
-exactly as if you typed it there. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
+exactly as if you typed it there. It runs while the server is paused too, and the pause stays on. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
 says so, and reads the output again once the daemon is back. It then shows the release the server now runs, or the upgrade's error
 and its log, with the server still on its previous release. Anything the new release needs before runs can start is shown next to
 it, with its fix.

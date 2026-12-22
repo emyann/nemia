@@ -419,12 +419,13 @@ function lookups({ agents, skills }: ExportFound) {
       const agent = at?.found.get(name);
       if (!at || agent === undefined) return undefined;
       if (agent instanceof Error) return { refused: agent.message };
-      const output = agent.keys.output;
+      const beside = (file: string | undefined) => (file ? fs.readFileSync(path.join(at.dir, file), 'utf8') : undefined);
       return {
         name,
         file: path.join(at.dir, `${name}.md`),
         agent,
-        output: output ? fs.readFileSync(path.join(at.dir, output), 'utf8') : undefined,
+        output: beside(agent.keys.output),
+        view: beside(agent.keys.view),
       };
     },
     skill: (name) => {

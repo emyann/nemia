@@ -153,6 +153,7 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   checkFailurePolicy: null,
   gate: null,
   output: null,
+  view: null,
   tally: [],
   loop: null,
   rounds: null,

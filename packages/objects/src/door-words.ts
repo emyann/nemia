@@ -299,7 +299,9 @@ export {
   UPGRADE_STREAM_EVENTS,
   type UpgradeStreamEventName,
   VIEW_PARTS,
+  VIEW_SOURCES,
   type ViewPart,
+  type ViewSource,
 } from './words.ts';
 export { OOM_KILLED_BY } from './words.ts';
 export type { OomKilledBy } from './words.ts';

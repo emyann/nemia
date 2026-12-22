@@ -6,8 +6,10 @@
  * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import { fieldKey, VIEW_PARTS, type ViewPart, type ViewPartProps } from 'objects';
+import type { ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
+import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
+import { viewRefusals } from './refusals.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
 const VIEW_SCHEMA = defineSchema((s) => ({
@@ -40,6 +42,7 @@ const NONE = z.object({});
 /** The props each part takes, in zod, each held to the props objects declares for the part. */
 const PROPS = {
   Stack: NONE,
+  Group: z.object({ title: z.string() }),
   Prose: z.object({ text: z.string() }),
   Tag: z.object({ word: z.string() }),
   Figure: z.object({ value: z.string() }),
@@ -59,6 +62,7 @@ const PROPS = {
 /** What each part is for, in a line a view's author reads. */
 const SAID: Record<ViewPart, string> = {
   Stack: 'Its children in a column.',
+  Group: 'Its children in a column, under a title.',
   Prose: 'A text, read as markdown.',
   Tag: 'A word as a tag.',
   Figure: 'A number, alone.',
@@ -75,13 +79,158 @@ const SAID: Record<ViewPart, string> = {
   Json: 'A value as the JSON it came as.',
 };
 
+/**
+ * The catalog's parts, the keys of `PROPS`: `satisfies` above holds them to `ViewPart`, both ways. Not read from `objects`, whose door
+ * loads the effect barrel into the pure entries this file is reached from (`test/refusal.test.ts`).
+ */
+const VIEW_PARTS = Object.keys(PROPS) as ViewPart[];
+
+/**
+ * The key of the node that draws a field, `fieldKey` of `objects`, which this file cannot load.
+ * @param name The field's name.
+ */
+const fieldKey = (name: string) => 'field:' + name;
+
 /** The catalog: every part a view may name, display only, with no action. */
 const CATALOG = defineCatalog(VIEW_SCHEMA, {
   components: Object.fromEntries(
-    VIEW_PARTS.map((part) => [part, { props: PROPS[part], slots: part === 'Stack' ? ['default'] : [], description: SAID[part] }]),
+    VIEW_PARTS.map((part) => [
+      part,
+      { props: PROPS[part], slots: part === 'Stack' || part === 'Group' ? ['default'] : [], description: SAID[part] },
+    ]),
   ),
   actions: {},
 });
+
+/** The path `value` binds a prop to, where it is `{ "$state": "<path>" }` and nothing more; undefined for any other value. */
+const pathOf = (value: unknown) =>
+  isRecord(value) && Object.keys(value).length === 1 && typeof value.$state === 'string' ? value.$state : undefined;
+
+/** Whether `value` holds a key json-render reads as an expression (`$state`, `$cond`, `$template`, …), at any depth. */
+const expressed = (value: unknown) => {
+  let found = false;
+  JSON.stringify(value, (key, inner: unknown) => {
+    if (key.startsWith('$')) found = true;
+    return inner;
+  });
+  return found;
+};
+
+/** Whether `value` is an object with keys: not null, not a list. */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The keys a node of a view may have; `on` and `watch` have a refusal of their own (`Acts`). */
+const NODE_KEYS: readonly string[] = ['type', 'props', 'children', 'on', 'watch'];
+
+/** What is wrong with an element's own shape and the fix, each said after the node's name; none for a node as json-render has it. */
+const shapeFaults = (element: unknown) => {
+  if (!isRecord(element)) return ['is no object: write its `type`, its `props` and its `children`, or delete it.'];
+  const { type, props, children } = element;
+  return [
+    ...(typeof type === 'string' ? [] : ['has no `type`: name a part of the catalog.']),
+    ...(isRecord(props) ? [] : ['has no `props` object: write the props its part takes, `{}` for none.']),
+    ...(Array.isArray(children) && children.every((child) => typeof child === 'string')
+      ? []
+      : ['has no `children` list of keys: write the keys of the nodes it holds, `[]` for none.']),
+    ...Object.keys(element)
+      .filter((key) => !NODE_KEYS.includes(key))
+      .map((key) => `has a key \`${key}\`, and a node has \`type\`, \`props\` and \`children\` alone, so that none is hidden: delete it.`),
+  ];
+};
+
+/** One node of a view's file as the refusals' contract reads it, of an element whose shape is a node's (`shapeFaults`). */
+const writtenNodeOf = (key: string, element: unknown) => {
+  const node = element as { type: string; props: Record<string, unknown>; children: string[]; on?: unknown; watch?: unknown };
+  return {
+    key,
+    type: node.type,
+    children: node.children,
+    acts: node.on !== undefined || node.watch !== undefined,
+    bound: Object.values(node.props).flatMap((value) => pathOf(value) ?? []),
+    props: node.props,
+  };
+};
+
+/** The keys of the nodes that hold themselves, through their children, or that hold one that does: such a view has no end to draw. */
+const circling = (nodes: readonly { key: string; children: readonly string[] }[]) => {
+  let left = nodes;
+  for (;;) {
+    const keys = new Set(left.map((node) => node.key));
+    const next = left.filter((node) => node.children.some((child) => keys.has(child)));
+    if (next.length === left.length) return left.map((node) => node.key);
+    left = next;
+  }
+};
+
+/** What is wrong with a node's props and the fix, each said after the node's name: one missing, unknown, computed or of the wrong type. */
+const propFaults = (node: ReturnType<typeof writtenNodeOf>) => {
+  const shape = (PROPS as Record<string, z.ZodObject<z.ZodRawShape> | undefined>)[node.type]?.shape;
+  if (shape === undefined) return [];
+  const takes = Object.keys(shape)
+    .map((k) => `\`${k}\``)
+    .join(', ');
+  const missing = Object.entries(shape)
+    .filter(([prop, taken]) => !Object.hasOwn(node.props, prop) && !(taken as z.ZodType).safeParse(undefined).success)
+    .map(([prop]) => `is a \`${node.type}\` with no \`${prop}\`, which the part needs: write it.`);
+  const written = Object.entries(node.props).flatMap(([prop, value]) => {
+    const taken = shape[prop] as z.ZodType | undefined;
+    if (taken === undefined) return [`gives \`${prop}\`, which a \`${node.type}\` does not take (it takes ${takes || 'none'}): delete it.`];
+    if (pathOf(value) !== undefined) return [];
+    if (expressed(value))
+      return [`computes \`${prop}\` by an expression: bind it with \`{ "$state": "/output/<field>" }\` alone, or write its value.`];
+    if (taken.safeParse(value).success) return [];
+    return [
+      `gives \`${prop}\` a value a \`${node.type}\` does not take: write one the catalog says, or bind it with \`{ "$state": "/output/<field>" }\`.`,
+    ];
+  });
+  return [...missing, ...written];
+};
+
+/** Throws a `WorkflowError` with a cause on `view` for each of `messages`; nothing for none. */
+const refuseEach = (messages: readonly string[]) => {
+  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field: 'view', message }) satisfies FileCause);
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
+};
+
+/**
+ * Refuses `view`, a step's view, unless it is a view of the step's output: first each element that has not a node's shape, then Nemia's
+ * own rules (`viewRefusals`), a node that holds itself, and what the catalog says of each prop (json-render's side, held in zod): a prop
+ * is a literal or one `$state` path, so every field a view reads is known here. A bound prop's value is read at serving. Throws a
+ * `WorkflowError` with a cause per refusal, each naming the step, the view's file, the node and the fix.
+ * @param step The step's name, which a refusal starts with.
+ * @param view The view and its file.
+ * @param output The step's joined output: the fields the view places.
+ */
+export function viewChecked(step: string, view: StepView, output: StepOutput) {
+  const where = `${step}: \`view: ${view.file}\``;
+  const elements = Object.entries(view.spec.elements);
+  refuseEach(elements.flatMap(([key, element]) => shapeFaults(element).map((fault) => `${where}: node \`${key}\` ${fault}`)));
+  const nodes = elements.map(([key, element]) => writtenNodeOf(key, element));
+  const fields = Object.keys(output.schema.properties).map((name) => ({ name, shaped: output.shapes?.[name] !== undefined }));
+  const circle = circling(nodes);
+  refuseEach([
+    ...viewRefusals({ root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
+    ...(circle.length === 0
+      ? []
+      : [
+          `${where}: nodes ${circle.map((key) => `\`${key}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
+        ]),
+    ...nodes.flatMap((node) => propFaults(node).map((fault) => `${where}: node \`${node.key}\` ${fault}`)),
+  ]);
+}
+
+/**
+ * The catalog as a person reads it: each part with what it is for, whether it holds other nodes, and the props it takes, as JSON Schema.
+ * What the docs' catalog page is written from (`test/view-catalog.ts`).
+ * @public
+ */
+export const catalogRead = () =>
+  VIEW_PARTS.map((part) => ({
+    part,
+    said: SAID[part],
+    holds: part === 'Stack' || part === 'Group',
+    props: z.toJSONSchema(PROPS[part]) as { properties?: Record<string, unknown>; required?: string[] },
+  }));
 
 /** The most nodes a served view may hold: a view that repeats over a long list is cut there. */
 const MAX_NODES = 500;
@@ -136,4 +285,29 @@ export function viewServed(view: { root: string; elements: Record<string, unknow
   const elements: Record<string, Served> = {};
   const root = flat(result.root, output, elements);
   return root === null ? null : { root, elements };
+}
+
+/**
+ * `view`, as `viewServed` answered it, with each field that holds something and that it does not draw added at the end of its root, drawn
+ * by Nemia's own node: a holder whose bound title turned out empty is left out at serving with all it held, and no field goes with it.
+ * @param view The view served.
+ * @param fields The step's fields in the schema's order, each with the node Nemia draws it by, or null where it holds nothing.
+ */
+export function withHeld(
+  view: { root: string; elements: Readonly<Record<string, Served>> },
+  fields: readonly { name: string; node: ViewElement | null }[],
+) {
+  const lost = fields.flatMap(({ name, node }) =>
+    node === null || Object.hasOwn(view.elements, fieldKey(name))
+      ? []
+      : [[fieldKey(name), { type: node.type, props: node.props, children: [...node.children] } satisfies Served] as const],
+  );
+  const root = view.elements[view.root];
+  if (root === undefined || lost.length === 0) return view;
+  const elements: Record<string, Served> = {
+    ...view.elements,
+    ...Object.fromEntries(lost),
+    [view.root]: { ...root, children: [...root.children, ...lost.map(([key]) => key)] },
+  };
+  return { root: view.root, elements };
 }

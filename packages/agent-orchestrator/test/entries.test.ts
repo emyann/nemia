@@ -19,6 +19,7 @@ const PINNED: Record<string, string[]> = {
     'libraryServerTaken',
     'libraryServerThere',
     'libraryServerWritten',
+    'librarySkillUsers',
     'libraryUsers',
     'recordBuiltinCopy',
     'forgetInstall',

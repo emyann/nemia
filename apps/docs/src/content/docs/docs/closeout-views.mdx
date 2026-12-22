@@ -10,7 +10,7 @@ output: themis.schema.json
 view: themis.view.json
 ```
 
-A step's own `view:` replaces its agent's whole, and a step may write one where its agent lets it write `output:`. In a template, an agent's view is `agents/<name>/view.json`.
+A step's own `view:` replaces its agent's whole, and a step may write one where its agent lets it write `output:`. In a template, an agent's view is `agents/<name>/view.json`, and a step's is a file of its workflow's folder.
 
 ## Write one
 
@@ -29,14 +29,17 @@ A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements
 
 ## What Nemia adds, and what it refuses
 
-A field that holds something and that the view does not place is added at the end of the root, in the schema's order, so a view cannot hide a field. A field that holds nothing is not drawn.
+A field that holds something and that the view does not show is added at the end of the root, in the schema's order, so a view cannot hide a field. A field that holds nothing is not drawn.
 
 The workflow is refused, where it is checked, with the node and the fix, when a view:
 
 - has no root, or a root that is not a `Stack` or a `Group`;
-- names a part the catalog does not, or a prop a part does not take;
+- has an element without its `type`, its `props` or its list of `children`, or with any other key (`visible` and `repeat` could hide a field);
+- names a part the catalog does not, leaves out a prop the part needs, or gives one it does not take;
+- computes a prop: a prop is a plain value, or the whole of it is `{ "$state": "/output/<field>" }`;
 - writes out `Parts`, `Changes`, `Questions` or `Budgets`: place that field by name, and Nemia draws it;
 - puts children under a part that holds none, or names a child that is no node and no declared field;
+- holds a node inside itself;
 - acts or watches (a view is read-only);
 - draws or binds a field the step does not declare.
 

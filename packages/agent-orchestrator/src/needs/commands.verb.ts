@@ -10,12 +10,14 @@ import { Effect, Stream } from 'effect';
 import { JOB_PHASE_MEANS, readinessSaid, type Fix, type Readiness } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
-import { tried } from '../runtime-client.ts';
+import { tried, wallNow } from '../runtime-client.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { carryHarnesses, type CarryRan } from '../release/carry.store.ts';
 import { runningRelease } from '../release/version.verb.ts';
 import { linkNemia, toolsNemia } from '../release/nemia-link.store.ts';
+import { putWallWarned, readBare, removeWallWarned, wallWarned } from '../wall/bare.store.ts';
+import { carryVerdict, carryWords, wallNeedState, wallServed } from '../wall/wall.ts';
 import { followFix, startFix } from './fix.verb.ts';
 import { readinessOf } from './readiness.verb.ts';
 
@@ -206,10 +208,27 @@ const DOCTOR_FIX: Command<Fix> = {
 };
 
 /**
+ * An upgrade onto this release told once, before it switches, that it would hold every run of the store at `home`: `Invalid`, in the one
+ * line an upgrade shows of a carry (`carryWords`). The mark it leaves lets the same upgrade typed again go on, and goes once nothing
+ * would be held.
+ */
+const carriedOverWall = Effect.fnUntraced(function* (home: string) {
+  const wall = wallServed(yield* Effect.promise(wallNow), readBare(home));
+  const need = wallNeedState(wall.state, wall.bare !== null);
+  if (need !== 'missing') removeWallWarned(home);
+  if (carryVerdict(need, wallWarned(home)) === 'goes') return;
+  putWallWarned(home, new Date().toISOString());
+  return yield* Effect.fail(
+    new Invalid({ message: `nemia doctor carry: ${carryWords(wall)}`, details: { causes: [{ reason: 'NotInstalled' }] } }),
+  );
+});
+
+/**
  * `nemia doctor carry`: each harness the store at its root holds activated, or the release this runs from or another installed release
  * carries in its own tree, installed at this release's pins (`carryHarnesses`), each said as it goes. Refused (`Invalid`, exit 2) where
  * an install fails, after trying the rest, naming `nemia doctor fix <harness>`. And the tools folder's `nemia` linked to the launcher
  * under the store's pointer where it is not (`linkNemia`), so a store installed before the link was made gets it at its next upgrade.
+ * Last, refused once where this release would hold every run of the store, since the machine cannot wall (`carriedOverWall`).
  * Run on this machine alone: `nemia upgrade` runs the new release's before it switches to it.
  */
 export const DOCTOR_CARRY: Command<CarryRan> = {
@@ -238,6 +257,7 @@ export const DOCTOR_CARRY: Command<CarryRan> = {
           }),
         );
       }
+      yield* carriedOverWall(home);
       return ran;
     }),
   print: (ran) => [ran.harnesses.length ? `carried ${ran.harnesses.map((h) => `${h.name} ${h.pin}`).join(', ')}` : 'no harness to carry'],

@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Effect, Exit, Option } from 'effect';
 import { DEFAULT_HARNESS, HARNESS_DECLARATIONS, memoryBytesOf } from 'agent-runtime/vocabulary';
-import type { HarnessCheck, Need, NeedState, Readiness, ReadinessCost, ReadinessFix, ReadinessPiece, ReadinessState } from 'objects';
+import type { HarnessCheck, Need, NeedState, Readiness, ReadinessCost, ReadinessFix, ReadinessPiece, ReadinessState, Wall } from 'objects';
 import { pathLedByTools, StoreRoot, toolsBinDir, toolsDir } from '../config/root.store.ts';
 import {
   cgroupParent,
@@ -41,7 +41,10 @@ import { factoryFills } from '../factory/rules/rules.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { EngineService, tried, trustedFolder } from '../runtime-client.ts';
+import { EngineService, tried, trustedFolder, wallNow } from '../runtime-client.ts';
+import { readBare } from '../wall/bare.store.ts';
+import { ALLOW_LINE, bareWarning, WALL_NEED, wallNeedState, wallServed } from '../wall/wall.ts';
+import { wallOf } from '../wall/read.verb.ts';
 import { latestTurnCheck, turnHarnesses } from '../harness-turn/harness-turn.verb.ts';
 import { nemiaDir, readUntrusted } from '../nemia/nemia.store.ts';
 import { archiveInstall, type Running } from '../release/index.ts';
@@ -153,6 +156,20 @@ const MEMORY_FIT: Of = { name: 'memory-fit', area: 'machine', cost: 'server' };
 
 /** Whether the sessions' slice holds them to what the machine allocates keeps the server up: a run waits on none. */
 const SESSIONS_SLICE: Of = { name: 'sessions-slice', area: 'machine', cost: 'server' };
+
+/** The wall each session runs inside: where the machine makes none and nobody allowed bare, every run waits. */
+const WALL: Of = { name: WALL_NEED, area: 'machine', cost: 'run' };
+
+/** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
+const wallPiece = (wall: Wall) => {
+  const state = wallNeedState(wall.state, wall.bare !== null);
+  const said = bareWarning(wall) ?? wall.message;
+  if (state !== 'missing') return piece(WALL, state, said);
+  return piece(WALL, state, said, [
+    ...wall.fixes.map((f) => typed(f.message, f.command)),
+    typed('or let every session of this store run with no wall', ALLOW_LINE),
+  ]);
+};
 
 /** A factory: a run starts in one. */
 const FACTORY: Of = { name: 'factory', area: 'factory', cost: 'run' };
@@ -924,11 +941,15 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const installs: ReadonlyMap<string, LastInstall> = Option.isNone(engine)
     ? new Map()
     : yield* lastInstallsOf(home, memo.harnessNeeds).pipe(Effect.provideService(EngineService, engine.value));
+  const wall = Option.isNone(engine)
+    ? wallServed(yield* Effect.promise(wallNow), readBare(home))
+    : yield* wallOf(engine.value, home);
   const pieces: ReadinessPiece[] = [
     ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories)), installs),
     ...servicePieces(facts),
     bindPiece(facts),
     ...machinePieces(home, facts),
+    wallPiece(wall),
     ...needPieces(memo, workflows, untrusted),
     ...repositoryPieces(memo, factories, untrusted),
     factoryPiece(factories),

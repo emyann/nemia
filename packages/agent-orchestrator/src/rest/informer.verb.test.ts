@@ -32,6 +32,7 @@ import {
   WHOLE_KEPT,
   type InformerMemo,
 } from './informer.verb.ts';
+import { NeedsMemory, needsMemo } from '../needs/needs.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 
 const ROOT = scratch('wf-informer-');
@@ -200,6 +201,19 @@ test('a moving run is served within the pass that judged it, and judged again on
   assert.equal(await judges((traced) => objectOf(id, informer, traced)), 1, 'the next pass began: its sightings of the harness are stale');
   assert.equal(await judges((traced) => objectOf(id, informer, traced)), 0, 'what that read judged is served within this pass');
   assert.equal(await judges((traced) => listOf(informer, traced)), 0, 'to the list too');
+});
+
+test("a run already begun is judged again when the machine's wall reads otherwise, with no pass between and nothing else moved", async () => {
+  const id = await atWork();
+  const informer = informerMemo();
+  await tick(informer);
+  const over = (traced: Wrap) => objectOf(id, informer, (p) => traced(Effect.provideService(p, NeedsMemory, memo)));
+  const memo = needsMemo(ROOT);
+  await over(asIs);
+  assert.equal(await judges(over), 0, 'served as judged while the wall reads the same');
+  engine().plantWall({ kind: 'missing', words: 'no wall here', fixes: [] });
+  assert.equal(await judges(over), 1, 'judged again');
+  assert.equal(await judges(over), 0, 'and kept');
 });
 
 test('a restart rebuilds it: a cold informer answers the object and the list as the warm one does', async () => {

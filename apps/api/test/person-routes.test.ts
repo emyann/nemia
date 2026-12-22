@@ -1,9 +1,10 @@
 /**
- * The eighteen routes that were the person's alone (the catalogs' writes, a factory's access mode, the folders, the pairing
- * approval and first-visit link, the readiness fixes and turn, the tokens, the upgrade) are `admin`'s alone now, judged by roles like any
+ * The twenty routes that were the person's alone (the catalogs' writes, a factory's access mode, the folders, the pairing
+ * approval and first-visit link, the readiness fixes and turn, the tokens, the upgrade, the word that sessions run with no wall) are `admin`'s alone now, judged by roles like any
  * call. One table walks each route for a session bound to nothing, a session bound to `edit`, a session bound to `admin`, a user of each
  * built-in role and the owner: before, any session was refused `person-only` and any user passed; now only a caller an `admin` binding
- * holds passes the roles, and a session is refused `NoUser` where the route mints a token for the user who approves. Statuses and refusal
+ * holds passes the roles, and a session is refused `NoUser` where the route mints a token for the user who approves, and `PersonOnly`
+ * where it allows sessions to run with no wall or takes that back. Statuses and refusal
  * words are asserted, never a sentence. An allowed caller's request is shaped to do nothing (a catalog, a folder, a need, a tag that does
  * not exist), so its answer is whatever the route answers after the roles, never 403.
  *
@@ -41,10 +42,11 @@ const reasonOf = async (res: Response) =>
   ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
     ?.causes?.[0]?.reason;
 
-/** A route: its method, its path and a body of its shape that does nothing; `mints` where it mints a token for the caller's user. */
-type Route = { readonly method: string; readonly url: string; readonly body?: unknown; readonly mints?: true };
+/** A route: its method, its path and a body of its shape that does nothing; `mints` where it mints a token for the caller's
+ * user, `person` where no session passes it, whatever its roles. */
+type Route = { readonly method: string; readonly url: string; readonly body?: unknown; readonly mints?: true; readonly person?: true };
 
-/** The eighteen routes. */
+/** The twenty routes. */
 const ROUTES = [
   { method: 'POST', url: '/api/catalogs', body: { source: '/no/such/repository' } },
   {
@@ -68,6 +70,8 @@ const ROUTES = [
   { method: 'POST', url: '/api/tokens', body: { name: 'person-routes-minted', user: 'person-routes-nobody' } },
   { method: 'DELETE', url: '/api/tokens/nosuch' },
   { method: 'POST', url: '/api/upgrades', body: { tag: '../nosuch' } },
+  { method: 'PUT', url: '/api/wall/bare', body: {}, person: true },
+  { method: 'DELETE', url: '/api/wall/bare', person: true },
 ] satisfies readonly Route[];
 
 /** A session of the agent `agent`, filed on the stand-in engine and working. */
@@ -101,7 +105,7 @@ const bindAgent = async (agent: string, role: string) => {
 /** A caller of the table: who it is, its token, whether an `admin` binding holds it, and whether it is a session. */
 type Caller = { readonly label: string; readonly bearer: string; readonly admin: boolean; readonly session: boolean };
 
-test('REFUSED 403: no route of the eighteen is passed by a caller without an admin binding; each is passed by one that has it', async () => {
+test('REFUSED 403: no route of the twenty is passed by a caller without an admin binding; each is passed by one that has it', async () => {
   const none = sessionOf('person-routes-none');
   const edit = sessionOf('person-routes-edit');
   const admin = sessionOf('person-routes-admin');
@@ -131,7 +135,7 @@ test('REFUSED 403: no route of the eighteen is passed by a caller without an adm
     for (const route of ROUTES) {
       const res = await send(route.method, route.url, caller.bearer, route.body);
       const reason = res.status === 403 ? await reasonOf(res) : undefined;
-      const expected = !caller.admin ? 'Ungranted' : caller.session && 'mints' in route ? 'NoUser' : undefined;
+      const expected = !caller.admin ? 'Ungranted' : caller.session && 'mints' in route ? 'NoUser' : caller.session && 'person' in route ? 'PersonOnly' : undefined;
       if (res.status === 403 ? reason !== expected : expected !== undefined)
         wrong.push(
           `${caller.label}: ${route.method} ${route.url} answered ${res.status} ${reason ?? ''}, expected ${expected ?? 'not 403'}`,

@@ -25,6 +25,9 @@ import { isRepositoryRun, type Run } from '../record/record.ts';
 import { isScript } from '../script/script.store.ts';
 import { loadClaudeToken, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import type { StepSpec } from '../step/step.ts';
+import type { Engine } from '../runtime-client.ts';
+import { wallHeld } from '../wall/wall.ts';
+import { wallOf } from '../wall/read.verb.ts';
 import { harnessesOfRun, harnessesWithNeeds, harnessNeedsOf, signInNeedOf } from './harness.ts';
 import { fixCommandOf, needsOfRun, needStateOf, type FixAt, type NeedHeld, type NeedRan } from './needs.ts';
 
@@ -66,7 +69,9 @@ export const checkKey = (at: CheckAt) =>
  * reading by its key (`readings`), the checks a read asked for since the last sweep (`asked`), which the next sweep reads again, the
  * needs of the builtin places as the daemon's place declared them (`placeNeeds`), the needs of every harness the runtime declares
  * (`harnessNeeds`, `declaredHarnessNeeds`), the count of readings changed (`version`, what the
- * informer checks a run that has filed nothing against), and how long a check may run (`checkMs`). Lost at a restart, and read afresh.
+ * informer checks a run that has filed nothing against), the machine's wall as it was last read (`wall`) and the count of its changes
+ * (`wallVersion`, what the informer checks a run already begun against), and how long a check may run (`checkMs`). Lost at a restart,
+ * and read afresh.
  */
 export type NeedsMemo = {
   readonly home: string;
@@ -75,6 +80,8 @@ export type NeedsMemo = {
   placeNeeds: readonly Need[];
   readonly harnessNeeds: readonly Need[];
   version: number;
+  wall: string | undefined;
+  wallVersion: number;
   readonly checkMs: number;
 };
 
@@ -101,6 +108,8 @@ export const needsMemo = (home: string, checkMs: number = NEEDS_CHECK_MS) =>
     placeNeeds: [],
     harnessNeeds: declaredHarnessNeeds(),
     version: 0,
+    wall: undefined,
+    wallVersion: 0,
     checkMs,
   }) satisfies NeedsMemo as NeedsMemo;
 
@@ -431,9 +440,43 @@ export const runNeedNames = (
  * (checked in the run's repository) are read off the memory alone, which every sweep fills: one not read yet is `unknown`, and holds
  * nothing, so a process that never sweeps holds no run on a harness. A workflow's own need of `scope: repository` is checked in the run's
  * repository (`ownCheckOf`), and reads missing for a run in none, saying so (`noRepositoryMessage`).
+ *
+ * After them, the machine's wall (`wallNeedRead`), the one need of every session: of any run nobody called off, begun or not.
+ * @param memo The process's memory of its needs, or undefined where none is kept.
+ * @param run The run's record.
+ * @param steps The run's frozen steps.
+ * @param e The engine the run's sessions start on, which reads the machine's wall.
  */
-export const runNeeds = Effect.fnUntraced(function* (memo: NeedsMemo | undefined, run: Run, steps: readonly StepSpec[] = []) {
-  if (memo === undefined || run.workflowFiles === undefined || !heldOnNeeds(run)) return [] as NeedHeld[];
+export const runNeeds = Effect.fnUntraced(function* (
+  memo: NeedsMemo | undefined,
+  run: Run,
+  steps: readonly StepSpec[],
+  e: Pick<Engine, 'wall'>,
+) {
+  if (memo === undefined || run.cancelledAt) return [] as NeedHeld[];
+  return [...(yield* startNeeds(memo, run, steps)), yield* wallNeedRead(memo, e)] satisfies NeedHeld[] as NeedHeld[];
+});
+
+/**
+ * The need `wall` as it reads now: the machine by the engine, the person's word off the store. Counted in the memory's versions where it
+ * changed, so the informer judges again each run it may hold, begun or not.
+ * @param memo The process's memory of its needs.
+ * @param e The engine the sessions start on.
+ */
+export const wallNeedRead = Effect.fnUntraced(function* (memo: NeedsMemo, e: Pick<Engine, 'wall'>) {
+  const need = wallHeld(yield* wallOf(e, memo.home));
+  const read = JSON.stringify(need);
+  if (memo.wall !== read) {
+    memo.wall = read;
+    memo.wallVersion++;
+    memo.version++;
+  }
+  return need satisfies NeedHeld;
+});
+
+/** The needs a run waits on before its first session (`runNeeds`), none of a run begun or frozen with no copy of its folder. */
+const startNeeds = Effect.fnUntraced(function* (memo: NeedsMemo, run: Run, steps: readonly StepSpec[]) {
+  if (run.workflowFiles === undefined || !heldOnNeeds(run)) return [] as NeedHeld[];
   const workflowFiles = frozenDir(memo.home, run.workflowFiles);
   const carriedFiles = run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(memo.home, run.carriedFiles) };
   const factory = run.factory === undefined ? {} : { factory: run.factory };
@@ -513,8 +556,10 @@ const fixWords = (need: Need, fromPlace: boolean, at: FixAt | undefined) => {
 };
 
 /**
- * Where the memory's version stands for `run`: what the informer keeps beside a run that has filed nothing, and none for any other.
+ * Where the memory's version stands for `run`, which the informer keeps beside it: every need's for a run that has filed nothing, and the
+ * wall's alone for one already begun.
  * @param memo The process's memory of its needs, or undefined where none is kept.
  * @param run The run's record.
  */
-export const needsVersionOf = (memo: NeedsMemo | undefined, run: Run) => (memo === undefined || hasStarted(run) ? undefined : memo.version);
+export const needsVersionOf = (memo: NeedsMemo | undefined, run: Run) => 
+  memo === undefined ? undefined : hasStarted(run) ? memo.wallVersion : memo.version;

@@ -475,6 +475,7 @@ function listedSteps(
   const heldLoops = new Set<string>();
   const atGates = new Set<string>();
   const priced = new Set<string>();
+  const neededBy = new Set(assessed.dueOnNeeds?.steps);
   const rows = steps.map((step) => {
     const row: Listing['steps'][number] = lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
@@ -494,7 +495,8 @@ function listedSteps(
               ? acceptedNote(step, run, accepted)
               : tryNote(step, run.steps[step.name], steps, Boolean(answerOf(run, step.name, answers)));
     const gate = atGates.has(step.name) && !retry ? gateNote(run, step.name, sendBackTo(step, run)) : '';
-    const note = [tried, gate, row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
+    const needed = neededBy.has(step.name) && !notFiled(run, step) ? waitingOnNeedsWord(assessed.waitingOnNeeds ?? []) : '';
+    const note = [tried, gate, needed, row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
     const roundDue = round && !retry ? { roundDue: true as const } : {};
     return { ...row, ...(note ? { note } : {}), ...roundDue, ...taskRow(run.steps[step.name]?.taskId, ranOnOf, deniedOf), ...cost };
   });
@@ -506,7 +508,7 @@ function listedSteps(
     const { status: stoodAs, own } = stoodOf(step);
     const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
     if (notFiled(run, step) && !atGate(stands)) {
-      return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds), branch };
+      return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds, neededBy.has(name)), branch };
     }
 
     const status = refiled.has(name) ? own : stands;
@@ -581,10 +583,18 @@ const notFiled = (run: Pick<Run, 'steps'>, step: StepSpec) => !waitFiled(step, r
 
 /**
  * A step not filed: waiting on the steps before it (`Pending`), on the runs it `waits` on (`waitWord`; `Waiting` on `run`), on the needs
- * of its run that are missing (`waitingOnNeedsWord`, `waiting on <need>: <fix>`, beside its phase: `Pending`), on a run slot the limit
+ * of its run that are missing (`waitingOnNeedsWord`, `waiting on <need>: <fix>`, beside its phase: `Pending`; in a run already begun,
+ * where the step is due but for them, `dueOnNeeds`), on a run slot the limit
  * `held` it for (`slotWord`; `Waiting` on `limit`), or on nothing yet (`Pending`).
  */
-function unfiled(step: StepSpec, waits: readonly Wait[], held: RunSlot | undefined, needs: readonly NeedWaited[] | undefined) {
+function unfiled(
+  step: StepSpec,
+  waits: readonly Wait[],
+  held: RunSlot | undefined,
+  needs: readonly NeedWaited[] | undefined,
+  dueOnNeeds: boolean,
+) {
+  if (needs?.length && dueOnNeeds) return { message: waitingOnNeedsWord(needs), ...coded({ reason: 'Pending' }) };
   if (step.after.length) return { message: 'pending', ...coded({ reason: 'Pending' }) };
   if (waits.length) return { message: waitWord(waits), ...coded({ reason: 'Waiting', on: 'run' }) };
   if (needs?.length) return { message: waitingOnNeedsWord(needs), ...coded({ reason: 'Pending' }) };

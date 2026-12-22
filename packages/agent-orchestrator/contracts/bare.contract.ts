@@ -15,11 +15,8 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind, NeedState } from 'objects';
 
-/**
- * What the engine says of the machine's wall: it walls its sessions; it cannot (`missing`), with what to install; or the wall is turned
- * off in the engine's own environment (`off`, `AE_WALL=off`, the test suite's switch), which whoever starts the daemon sets.
- */
-export type WallKind = 'walls' | 'missing' | 'off';
+/** What the engine says of the machine's wall: it walls its sessions, or it cannot (`missing`), with what to install. */
+export type WallKind = 'walls' | 'missing';
 
 const wallNeedStateSpec = spec<(wall: WallKind, bareAllowed: boolean) => NeedState>({
   ensures: {
@@ -34,10 +31,6 @@ const wallNeedStateSpec = spec<(wall: WallKind, bareAllowed: boolean) => NeedSta
     aPersonsWordIsMet: {
       description: 'A machine that cannot wall holds no run once a person has allowed bare',
       condition: ({ input: [wall, bareAllowed], output }) => wall !== 'missing' || !bareAllowed || output === 'met',
-    },
-    turnedOffIsMet: {
-      description: 'An engine started with its wall off holds no run: whoever started it said so',
-      condition: ({ input: [wall], output }) => wall !== 'off' || output === 'met',
     },
   },
 });

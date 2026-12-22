@@ -145,17 +145,20 @@ const proposeFlag = (flag: string, key: string) => ({
   twice: `nemia propose takes ${flag} once; see \`nemia propose --help\``,
 });
 
+/** The two tools of `nemia propose`, both of which take what the proposal says. */
+const PROPOSE_TOOLS = ['propose', 'propose_undo'] as const;
+
 /** `nemia propose`'s spec: the file, the objects themselves or the proposal to undo, and what the proposal says. */
 const PROPOSE_SPEC: Spec = {
   positionals: [],
   flags: [
     { ...proposeFlag('-f', 'file'), port: { keys: ['objects'] } },
     { ...proposeFlag('--filename', 'file'), port: { keys: ['objects'] } },
-    proposeFlag('-n', 'namespace'),
-    proposeFlag('--namespace', 'namespace'),
+    { ...proposeFlag('-n', 'namespace'), port: { keys: ['namespace'], on: PROPOSE_TOOLS } },
+    { ...proposeFlag('--namespace', 'namespace'), port: { keys: ['namespace'], on: PROPOSE_TOOLS } },
     proposeFlag('--at', 'applyAt'),
-    proposeFlag('--title', 'title'),
-    proposeFlag('--body', 'body'),
+    { ...proposeFlag('--title', 'title'), port: { keys: ['title'], on: PROPOSE_TOOLS } },
+    { ...proposeFlag('--body', 'body'), port: { keys: ['body'], on: PROPOSE_TOOLS } },
     proposeFlag('--objects', 'objects'),
     { ...proposeFlag('--undo', 'undo'), port: { tool: 'propose_undo', keys: ['name'] } },
   ],

@@ -73,10 +73,11 @@ type Filling = Record<string, string | number | boolean | readonly string[] | un
 /**
  * What a word of a command line is on the MCP port, where it is not the key of its own name on the command's tool: the keys of the
  * command's tools it gives (`keys`), the one of its tools it picks (`tool`: `--off` of `nemia hold` calls `unhold`), or why the port has
- * nothing of it (`off`). A word that says none is the key it fills (`Flag.key`, `Flag.sets`), judged by `portBreaks`.
+ * nothing of it (`off`). A word that says none is the key it fills (`Flag.key`, `Flag.sets`), judged by `portBreaks`. Its keys are those of
+ * the tools `on` names; with none named, of the one it picks, else of every tool for a positional and of the first alone for a flag.
  */
 export type WordPort =
-  | { readonly keys: readonly [string, ...string[]]; readonly tool?: string }
+  | { readonly keys: readonly [string, ...string[]]; readonly tool?: string; readonly on?: readonly [string, ...string[]] }
   | { readonly tool: string }
   | { readonly off: string };
 

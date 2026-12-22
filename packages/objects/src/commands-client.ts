@@ -11,7 +11,7 @@ import { dashedRefusal, generalUnknown, namespaceFlags, RESOURCE_WORD } from './
 type ClientWords = Omit<CommandWords, 'spec' | 'port'> & { readonly spec?: Spec; readonly port: { readonly off: string } };
 
 /** Why a verb about the client's own setup is off the port. */
-export const SETS_UP = { off: "it sets up this machine's client, which a session on the port does not use" } as const;
+const SETS_UP = { off: "it sets up this machine's client, which a session on the port does not use" } as const;
 
 /** Why a verb that opens something on the person's machine is off the port. */
 export const OPENS_HERE = { off: "it opens a session or an editor on the person's machine" } as const;

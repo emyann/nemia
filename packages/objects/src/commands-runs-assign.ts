@@ -3,7 +3,7 @@
  * is over, or an ask goes unanswered past their time (`--for`, an hour unless another is given). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { RUN_NAMED, saidFlags, saidRefusal, takesFor, takesOf, type Said } from './commands-flags.ts';
+import { NAMESPACE_FOUND, RUN_NAMED, saidFlags, saidRefusal, takesFor, takesOf, type Said } from './commands-flags.ts';
 import { BY_CAP, WHY_CAP } from './commands-runs-act.ts';
 import { timeoutRefusal } from './commands-runs-pause.ts';
 
@@ -44,6 +44,7 @@ function assignRefusal(args: Args) {
 /** `nemia assign`: a run in someone's hand; with `--off`, given back now. */
 export const ASSIGN_WORDS = {
   name: 'assign',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.assign' }, { endpoint: 'runs.unassign', as: 'unassign' }],
   usage: '<runId> [--to <name>] [--why "<words>"] [--for <d>]',
   help: [

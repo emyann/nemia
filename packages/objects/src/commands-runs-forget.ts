@@ -3,7 +3,7 @@
  * person's y). A run itself is forgotten by `nemia delete runs/<id>`. Pure.
  */
 import type { CommandWords } from './command.ts';
-import { RUN_NAMED } from './commands-flags.ts';
+import { NAMESPACE_FOUND, RUN_NAMED } from './commands-flags.ts';
 
 /** `nemia prune`: the space runs that are over hold, listed with its size and freed on `--yes`, or on y at the prompt. */
 export const PRUNE_WORDS = {
@@ -43,6 +43,6 @@ export const PRUNE_WORDS = {
   },
   writes: true,
   class: 'ask',
-  port: { own: { preview: 'the shell previews before it asks' } },
+  port: { own: { ...NAMESPACE_FOUND, preview: 'the shell previews before it asks' } },
   only: { side: 'cli', why: "the api serves it as the Run's `prune` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

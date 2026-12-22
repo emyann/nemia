@@ -38,9 +38,6 @@ export type PortBreak = {
   readonly message: string;
 };
 
-/** Why a verb whose command line takes no namespace has none to give, where its tool asks one. */
-const NAMESPACE_FOUND = 'the shell takes no namespace: the client finds it by the name typed';
-
 /**
  * The reason a verb or a word gives for having no counterpart on the MCP port, null where it names one or says nothing.
  * @param port What the verb or the word says of the port.
@@ -98,6 +95,20 @@ const VERB_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
   stale: 'has a tool on the MCP port and says why it has none: take `port.off` out',
 };
 
+/** The tools `port` says its word gives its keys to, where it says them. */
+const toolsSaid = (port: WordPort | undefined) => (port !== undefined && 'on' in port ? port.on : undefined);
+
+/**
+ * The names of the tools a word gives its keys to: those it says (`on`), else the one it picks, else every one for a positional, typed
+ * whichever is called, and the first alone for a flag. A word with a reason is held against every tool, since it says none has it.
+ */
+function reachedBy({ word, positional }: SpecWord, tools: readonly ToolWords[]) {
+  const every = tools.map(({ name }) => name);
+  if (reasonOf(word) !== null) return every;
+  const tool = toolPicked(word.port);
+  return toolsSaid(word.port) ?? (tool !== undefined ? [tool] : positional ? every : every.slice(0, 1));
+}
+
 /** The break of `word` in `entry` where it stands other than `said`, its sentence ending on `fix`. */
 const breakOf = (
   entry: string,
@@ -110,28 +121,41 @@ const breakOf = (
     ? []
     : [{ entry, word, seat, verdict, message: `${word === null ? entry : `${entry}'s ${word}`} ${fix[verdict]}` }]) satisfies PortBreak[];
 
-/** A word of a spec as the rule reads it: how a break spells it, and what it says. */
-const wordsOf = (spec: NonNullable<PortEntry['spec']>) => [
-  ...spec.positionals.map((word: Positional) => ({ spelled: `<${word.key}>`, word: word as Pick<Flag, 'key' | 'sets' | 'port' | 'only'> })),
-  ...spec.flags.map((word) => ({ spelled: word.flag, word: word as Pick<Flag, 'key' | 'sets' | 'port' | 'only'> })),
-];
+/** A word of a spec as the rule reads it: how a break spells it, whether it is a positional, and what it says. */
+type SpecWord = {
+  readonly spelled: string;
+  readonly positional: boolean;
+  readonly word: Pick<Flag, 'key' | 'sets' | 'port' | 'only'>;
+};
 
-/** The breaks of the words of `entry`'s spec, with the keys and the tools of `tools` they give. */
+/** Why `word` has no key on the port, by its `port` or by its `only`, null where it says neither. */
+const reasonOf = (word: SpecWord['word']) => offPortWhy(word.port) ?? word.only?.why ?? null;
+
+/** The words of `spec`, its positionals first. */
+const wordsOf = (spec: NonNullable<PortEntry['spec']>) =>
+  [
+    ...spec.positionals.map((word: Positional) => ({ spelled: `<${word.key}>`, positional: true, word })),
+    ...spec.flags.map((word) => ({ spelled: word.flag, positional: false, word })),
+  ] satisfies SpecWord[] as SpecWord[];
+
+/** The breaks of the words of `entry`'s spec, with the keys they give to each of `tools`, by its name, and the tools they pick. */
 function wordBreaks(entry: string, spec: NonNullable<PortEntry['spec']>, tools: readonly ToolWords[]) {
-  const keys = new Set(tools.flatMap(keysOf));
-  const given = new Set<string>();
+  const keys = new Map(tools.map((tool) => [tool.name, new Set(keysOf(tool))]));
+  const given = new Map(tools.map(({ name }) => [name, new Set<string>()]));
   const picked = new Set<string>();
-  const breaks = wordsOf(spec).flatMap(({ spelled, word }) => {
-    const off = offPortWhy(word.port);
-    const named = off === null ? wordKeysOf(word) : filledBy(word);
+  const breaks = wordsOf(spec).flatMap((read) => {
+    const { spelled, word } = read;
+    const why = reasonOf(word);
+    const named = why === null ? wordKeysOf(word) : filledBy(word);
     const tool = toolPicked(word.port);
+    const reached = reachedBy(read, tools);
     const paired =
       (named.length > 0 || tool !== undefined) &&
-      named.every((key) => keys.has(key)) &&
-      (tool === undefined || tools.some(({ name }) => name === tool));
-    if (paired) for (const key of named) given.add(key);
+      named.every((key) => reached.some((name) => keys.get(name)?.has(key))) &&
+      (toolsSaid(word.port) ?? []).every((name) => named.some((key) => keys.get(name)?.has(key))) &&
+      (tool === undefined || keys.has(tool));
+    if (paired) for (const name of reached) for (const key of named) given.get(name)?.add(key);
     if (paired && tool !== undefined) picked.add(tool);
-    const why = off ?? (paired ? null : (word.only?.why ?? null));
     return breakOf(entry, spelled, 'cli', pairVerdict(paired, why), WORD_FIX);
   });
   return { breaks, given, picked };
@@ -139,21 +163,20 @@ function wordBreaks(entry: string, spec: NonNullable<PortEntry['spec']>, tools: 
 
 /**
  * The breaks of `tools`, the verb's, against what its words give: each tool but the first, which the verb alone calls, picked by a word;
- * each key given by one; and each reason of `own` naming a tool or a key there is.
+ * each key of a tool given to that tool by one; and each reason of `own` naming a tool or a key there is.
  */
 function toolBreaks(
   entry: string,
   tools: readonly ToolWords[],
-  { given, picked }: { readonly given: ReadonlySet<string>; readonly picked: ReadonlySet<string> },
+  { given, picked }: { readonly given: ReadonlyMap<string, ReadonlySet<string>>; readonly picked: ReadonlySet<string> },
   own: Readonly<Record<string, string>>,
 ) {
   const reason = (name: string) => (Object.hasOwn(own, name) ? (own[name] ?? null) : null);
   const found = tools.flatMap((tool, at) => [
     ...breakOf(entry, tool.name, 'port', pairVerdict(at === 0 || picked.has(tool.name), reason(tool.name)), TOOL_FIX),
-    ...keysOf(tool).flatMap((key) => {
-      const why = reason(key) ?? (key === 'namespace' && !given.has(key) ? NAMESPACE_FOUND : null);
-      return breakOf(entry, `${tool.name}.${key}`, 'port', pairVerdict(given.has(key), why), TOOL_FIX);
-    }),
+    ...keysOf(tool).flatMap((key) =>
+      breakOf(entry, `${tool.name}.${key}`, 'port', pairVerdict(given.get(tool.name)?.has(key) ?? false, reason(key)), TOOL_FIX),
+    ),
   ]);
   const there = new Set(tools.flatMap((tool) => [tool.name, ...keysOf(tool)]));
   const gone = Object.keys(own).filter((name) => !there.has(name));

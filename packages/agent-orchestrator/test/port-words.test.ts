@@ -99,6 +99,20 @@ describe('REFUSED: planted on the port alone', () => {
       [['hold', 'planted_tool', 'port', 'unsaid']],
     );
   });
+  test("a key of a verb's second tool, though a flag of its first has that name", () => {
+    const served = [{ endpoint: 'runs.hold' }, { endpoint: 'runs.assign', as: 'unhold' }] as const;
+    assert.deepEqual(
+      facts([{ ...HOLD_WORDS, served }]).filter(([, word]) => word === 'unhold.why'),
+      [['hold', 'unhold.why', 'port', 'unsaid']],
+    );
+  });
+  test('a namespace no word gives and no reason covers', () => {
+    const { port: _port, ...silent } = HOLD_WORDS;
+    assert.deepEqual(facts([silent]), [
+      ['hold', 'hold.namespace', 'port', 'unsaid'],
+      ['hold', 'unhold.namespace', 'port', 'unsaid'],
+    ]);
+  });
   test('a key of an endpoint no word gives', () => {
     const planted = {
       name: 'hold',
@@ -138,7 +152,14 @@ describe('REFUSED: a reason that says nothing, or that is no longer true', () =>
     const flag = holding(HOLD_WORDS.spec.flags.map((f) => (f.flag === '--until' ? { ...f, port: { off: 'it has none' } } : f)));
     assert.ok(facts([flag]).some(([, word, seat, verdict]) => word === '--until' && seat === 'cli' && verdict === 'stale'));
   });
+  test("one of a flag's `only`, whose key the tool takes", () => {
+    const only = { side: 'cli', why: 'no key of the tool' } as const;
+    const flag = holding(HOLD_WORDS.spec.flags.map((f) => (f.flag === '--why' ? { ...f, only } : f)));
+    assert.ok(facts([flag]).some(([, word, seat, verdict]) => word === '--why' && seat === 'cli' && verdict === 'stale'));
+  });
   test('one of `own` that names no tool or key of the verb', () => {
-    assert.deepEqual(facts([{ ...HOLD_WORDS, port: { own: { gone: 'a key there was' } } }]), [['hold', 'gone', 'port', 'stale']]);
+    assert.deepEqual(facts([{ ...HOLD_WORDS, port: { own: { ...HOLD_WORDS.port.own, gone: 'a key there was' } } }]), [
+      ['hold', 'gone', 'port', 'stale'],
+    ]);
   });
 });

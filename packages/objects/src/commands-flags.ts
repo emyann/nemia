@@ -138,6 +138,9 @@ export const PRINTS = { off: 'it changes how the shell prints the answer; the po
 /** Why no flag gives a key an endpoint still reads from a caller of before, and does nothing with. */
 export const RETIRED_KEY = 'retired: read and ignored, or refused';
 
+/** Why a verb that finds what it acts on by the name typed gives its tools no namespace: its `port.own`, or a part of it. */
+export const NAMESPACE_FOUND = { namespace: 'the shell takes no namespace: the client finds it by the name typed' } as const;
+
 /** `<runId>` on the port, whose tools of a run name it as every object is named. */
 export const RUN_NAMED = { keys: ['name'] } as const satisfies WordPort;
 

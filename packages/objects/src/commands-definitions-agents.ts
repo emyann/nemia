@@ -60,6 +60,7 @@ function agentsRefusal(args: Args) {
 /** `nemia agents card`: one agent in the shape of an A2A Agent Card, from the place it is in. */
 export const AGENTS_CARD_WORDS = {
   name: 'agents card',
+  port: { own: { namespace: "the shell reads an agent in the default namespace alone, and a factory's own card is read on the port" } },
   served: [{ endpoint: 'agents.card' }],
   usage: '<name> [--repo .] [--from repo|user|builtin]',
   help: [
@@ -131,6 +132,7 @@ const CUSTOM_REPO = {
   key: 'repo',
   takes: '--repo takes the repository whose agents to look in: nemia agents custom <name> --repo <r>',
   twice: customTwice('--repo'),
+  port: { keys: ['repo'], on: ['agents_custom', 'agents_custom_put'] },
 } as const satisfies Flag;
 
 /** `nemia agents custom`'s spec: the agent's name, then `--file`, `--clear` or `--repo`. */

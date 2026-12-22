@@ -5,7 +5,7 @@
  * needs of the orchestrator (a message's or a budget's own refusal) is the handler's to refuse. Pure.
  */
 import { type Args, type CommandWords, commandLine, type Flag } from './command.ts';
-import { RETIRED_KEY, RUN_NAMED } from './commands-flags.ts';
+import { NAMESPACE_FOUND, RETIRED_KEY, RUN_NAMED } from './commands-flags.ts';
 
 /** What `nemia retry`'s and `nemia approve`'s help say of `--answer`. */
 const ANSWER_HELP = [
@@ -111,6 +111,7 @@ export const retryRefusal = (args: Args) =>
 /** `nemia retry`: another try of a step, or with `--round` another round of a loop out of rounds. */
 export const RETRY_WORDS = {
   name: 'retry',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.retry' }],
   usage:
     '<runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off',
@@ -215,6 +216,7 @@ export const approveRefusal = (args: Args): string | null => {
 /** `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands. */
 export const APPROVE_WORDS = {
   name: 'approve',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.approve' }],
   usage:
     '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--message "<words>"] | <runId> <step> --off',
@@ -348,6 +350,6 @@ export const SAY_WORDS = {
   check: (args) => (args['as'] === undefined ? null : SAY_AS_RETIRED),
   writes: true,
   class: 'act',
-  port: { own: { from: RETIRED_KEY } },
+  port: { own: { ...NAMESPACE_FOUND, from: RETIRED_KEY } },
   only: { side: 'cli', why: "the api serves it as the Run's `say` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

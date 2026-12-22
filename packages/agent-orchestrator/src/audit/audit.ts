@@ -2,8 +2,9 @@
  * The write record's pure core: whether an entry is in a read (`auditKept`, proved by `contracts/audit.contract.ts`), how long entries are
  * kept (`AUDIT_KEPT_DAYS`), and the entry a request makes (`auditEventOf`), in the shape of Kubernetes' audit Event: who made it as
  * `reviewOf` names them, the object it was aimed at, how it was answered and its take-back (a write that was answered is taken back; one
- * refused has nothing to take back), and the words given with it, on one line and cut (`wordsKept`). A request that presented no token is
- * the user `system:anonymous` in the group `system:unauthenticated`, with no actor, as Kubernetes records one.
+ * refused has nothing to take back), or that it is itself the take-back of an earlier one, and the words given with it, on one line and
+ * cut (`wordsKept`). A request that presented no token is the user `system:anonymous` in the group `system:unauthenticated`, with no
+ * actor, as Kubernetes records one.
  */
 import type { AuditKeptOf } from '../../contracts/audit.contract.ts';
 import type { ResourceVerb } from 'objects';
@@ -39,7 +40,7 @@ export type AuditInput = {
   readonly endpoint: string;
   readonly resource: string;
   readonly subresource: string | null;
-  /** The path's parameters by name (`namespace`, `name`, `step`). */
+  /** The path's parameters by name (`namespace`, `name`, `step`; `factory` where a factory's own path names it so). */
   readonly params: Readonly<Record<string, string>>;
   /** What of the body a take-back reads: `off`, `round`, `base` and the `step` of a refresh. */
   readonly body: { readonly off: boolean; readonly round: boolean; readonly base: boolean; readonly step: string | null };
@@ -58,6 +59,12 @@ const wordsKept = (words: string | null) => {
   return line.length > WORDS_MOST ? `${line.slice(0, WORDS_MOST - 1).join('')}…` : line.join('');
 };
 
+/** The name of what a write was aimed at: the path's `name`, or its `factory` where a factory's own path calls it so. */
+const nameOf = ({ resource, params }: AuditInput) => params.name ?? (resource === 'factories' ? params.factory : undefined);
+
+/** Whether a write is itself the take-back of an earlier one: `off`, which a refresh takes with `base` alone. */
+const isTakeBack = ({ endpoint, body }: AuditInput) => body.off && (endpoint !== 'runs.refresh' || body.base);
+
 const ANONYMOUS = { username: 'system:anonymous', groups: ['system:unauthenticated'] } as const;
 
 /**
@@ -68,6 +75,7 @@ export function auditEventOf(input: AuditInput) {
   const { params } = input;
   const run = input.endpoint.startsWith('runs.') ? (params.name ?? null) : null;
   const step = input.endpoint === 'runs.refresh' ? input.body.step : (params.step ?? null);
+  const name = nameOf(input);
   const words = wordsKept(input.words);
   const success = input.code >= 200 && input.code < 300;
   const back = !success
@@ -86,11 +94,12 @@ export function auditEventOf(input: AuditInput) {
       resource: input.resource,
       ...(input.subresource === null ? {} : { subresource: input.subresource }),
       ...(params.namespace === undefined ? {} : { namespace: params.namespace }),
-      ...(params.name === undefined ? {} : { name: params.name }),
+      ...(name === undefined ? {} : { name }),
       ...(step === null ? {} : { step }),
     },
     responseStatus: { code: input.code, status: success ? 'Success' : 'Failure' },
     ...(words === null ? {} : { words }),
+    ...(isTakeBack(input) ? { takesBack: true } : {}),
     ...(back === null ? {} : { takeBack: { command: takeBackCommand(back.of, back.run, back.step ?? '<step>').replace(' <step>', '') } }),
   } satisfies AuditEventRecord;
 }

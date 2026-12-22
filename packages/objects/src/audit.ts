@@ -2,7 +2,8 @@
  * The record of the writes the api takes (`AuditGroup`, `GET /api/auditevents`), in the shape of Kubernetes' audit Event
  * (`audit.k8s.io/v1`): one entry for each request that writes, whoever made it. It leaves out Kubernetes' `stage` and `level` (one stage
  * is recorded, once the response is complete) and the request and response bodies (a pairing's claim carries a secret), and adds `actor`,
- * `endpoint`, `words` (those given with the write, the one thing of a body it keeps) and `takeBack`. Plain Schemas of JSON. Pure.
+ * `endpoint`, `words` (those given with the write, the one text of a body it keeps), `takesBack` and `takeBack`. Plain Schemas of
+ * JSON. Pure.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
@@ -54,6 +55,12 @@ export const AuditEvent = Schema.Struct({
     Schema.String.annotate({
       description:
         "The words given with the write (why a pause, what an approval or a retry says), on one line, cut at 300 characters. Nemia's addition; absent where none were given, or for a write that takes none. Nothing else of the request's body is kept.",
+    }),
+  ),
+  takesBack: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "True for a write that itself takes an earlier one back (a retry, an approval or a merge of the base sent with off). Nemia's addition; absent for any other.",
     }),
   ),
   takeBack: Schema.optionalKey(

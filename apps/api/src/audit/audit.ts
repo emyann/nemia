@@ -3,19 +3,20 @@
  * (`writeAudited`), whoever made it — the owner, Nemia, a step's session, another user, an anonymous client of the three open routes —
  * and the MCP port's writing tools too, which send their write to the `Api` through the app's own fetch. A write the guard refuses is
  * recorded as a failure; a request no token was presented for on an open route is recorded as the anonymous user, never as the owner the
- * gate takes it for. Reads are never recorded (`auditedOf`, proved by `contracts/audited.contract.ts`). Of a body, only what a take-back
- * reads (`off`, `round`, `base`, `step`) and the words given with the write are read, from a clone, each by its key and only for the
- * endpoints named here (`READS_BODY`, `WORDS_IN`): a body that carries a secret is never read. A failure to record is logged and never
- * changes the answer.
+ * gate takes it for. Reads are never recorded (`auditedOf`, proved by `contracts/audited.contract.ts`), nor is a preview, which writes
+ * nothing (`?dryRun=All`, or its endpoint's `previewKey` true in the body). Of a body, only what a take-back reads (`off`, `round`,
+ * `base`, `step`), the words given with the write and that key are read, from a clone, each by its key and only for the endpoints that
+ * take one (`READS_BODY`, `WORDS_IN`): a body that carries a secret is never read. A failure to record is logged and never changes the
+ * answer.
  */
 import { Cause, Effect, Exit } from 'effect';
 import type { MiddlewareHandler } from 'hono';
 import { auditRecorded } from 'agent-orchestrator';
-import { READS_BY_POST, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
+import { DRY_RUN_ALL, READS_BY_POST, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 import type { AuditedOf } from '../../contracts/audited.contract.ts';
 import type { ApiEnv } from '../layer.ts';
 import { answered } from '../caller/caller.ts';
-import { endpointOf, endpointParams } from '../objects/endpoints.ts';
+import { endpointOf, endpointParams, type Endpoint } from '../objects/endpoints.ts';
 
 /**
  * Whether a request whose endpoint has `verb` is recorded: every write, no read, nothing no endpoint serves.
@@ -41,6 +42,7 @@ const WORDS_IN: Partial<Record<ApiEndpointName, string>> = {
   'runs.condition': 'message',
   'runs.say': 'text',
   'runs.create': 'brief',
+  'cards.start': 'brief',
   'proposals.create': 'title',
   'proposals.undo': 'title',
 };
@@ -55,11 +57,12 @@ async function keysOf(request: Request) {
   }
 }
 
-/** What the record reads of a write's body: what its take-back reads, and the words given with it. */
-async function bodyRead(endpoint: ApiEndpointName, request: Request) {
+/** What the record reads of a write's body: what its take-back reads, the words given with it, and whether it only asks for a preview. */
+async function bodyRead({ name, previewKey }: Endpoint, request: Request) {
+  const endpoint = name as ApiEndpointName;
   const key = WORDS_IN[endpoint];
   const takesBack = READS_BODY.includes(endpoint);
-  const read: Readonly<Record<string, unknown>> = takesBack || key !== undefined ? await keysOf(request) : {};
+  const read: Readonly<Record<string, unknown>> = takesBack || key !== undefined || previewKey !== undefined ? await keysOf(request) : {};
   const words = key === undefined ? undefined : read[key];
   const body: TakeBackBody = {
     off: takesBack && read.off === true,
@@ -67,7 +70,7 @@ async function bodyRead(endpoint: ApiEndpointName, request: Request) {
     base: takesBack && read.base === true,
     step: takesBack && typeof read.step === 'string' ? read.step : null,
   };
-  return { body, words: typeof words === 'string' ? words : null };
+  return { body, words: typeof words === 'string' ? words : null, preview: previewKey !== undefined && read[previewKey] === true };
 }
 
 /**
@@ -84,11 +87,13 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
     endpoint === undefined ||
     attributes === undefined ||
     !auditedOf({ verb: attributes.verb }) ||
-    READS_BY_POST.includes(endpoint.name as ApiEndpointName)
+    READS_BY_POST.includes(endpoint.name as ApiEndpointName) ||
+    (endpoint.previewQuery && c.req.query('dryRun') === DRY_RUN_ALL)
   )
     return next();
   const received = Date.now();
-  const { body, words } = await bodyRead(endpoint.name as ApiEndpointName, c.req.raw);
+  const { body, words, preview } = await bodyRead(endpoint, c.req.raw);
+  if (preview) return next();
   await next();
   const exit = await c.var.runtime.runPromiseExit(
     auditRecorded({

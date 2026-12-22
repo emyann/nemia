@@ -22,6 +22,10 @@ export type Endpoint = {
   readonly path: string;
   readonly pattern: RegExp;
   readonly kinds: readonly string[];
+  /** Whether it previews itself under `?dryRun=All`. */
+  readonly previewQuery: boolean;
+  /** The key of its body that, true, makes the request a preview; none where its body has no such key. */
+  readonly previewKey: string | undefined;
 };
 
 /** The `kind` a schema answers, where it is a literal: `RunList` for a list of runs; each member's for a union. */
@@ -31,6 +35,16 @@ const kindsOf = (ast: SchemaAST.AST): string[] => {
   if (!SchemaAST.isObjects(ast)) return [];
   const kind = ast.propertySignatures.find((p) => p.name === 'kind')?.type;
   return kind !== undefined && SchemaAST.isLiteral(kind) && typeof kind.literal === 'string' ? [kind.literal] : [];
+};
+
+/** The keys of a body that, true, ask an endpoint to say what it would do and write nothing. */
+const PREVIEW_KEYS: readonly string[] = ['dryRun', 'preview'];
+
+/** The keys of `schema`'s object, each member's where it is a union of them; none where there is no schema or it is no object. */
+const keysOf = (schema: { readonly ast: SchemaAST.AST } | undefined) => {
+  if (schema === undefined) return [];
+  const members = SchemaAST.isUnion(schema.ast) ? schema.ast.types : [schema.ast];
+  return members.flatMap((ast) => (SchemaAST.isObjects(ast) ? ast.propertySignatures.map((p) => String(p.name)) : []));
 };
 
 /** A path of the `Api` as a pattern of the paths it serves: each `:name` one segment, captured under its name. */
@@ -48,6 +62,8 @@ export const ENDPOINTS: readonly Endpoint[] = Object.values(Api.groups)
     path: endpoint.path,
     pattern: patternOf(endpoint.path),
     kinds: [...endpoint.success].flatMap((schema) => kindsOf(schema.ast)),
+    previewQuery: keysOf(endpoint.query).includes('dryRun'),
+    previewKey: [...endpoint.payload.values()].flatMap(({ schemas }) => schemas.flatMap(keysOf)).find((key) => PREVIEW_KEYS.includes(key)),
   }))
   .sort((a, b) => namesIn(a.path) - namesIn(b.path));
 

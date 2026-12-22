@@ -3,7 +3,8 @@
  * /api/auditevents`): two users and one step's session write, and a read of one user's writes since a time answers theirs alone, newest
  * first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no token
  * on an open route is the anonymous user; the words given with a write are kept on one line and cut, and nothing else of a body is; a
- * read is never recorded; and the read is the owner's, a user bound to view refused it.
+ * preview is not recorded; a take-back is said as one; a read is never recorded; and the read is the owner's, a user bound to view
+ * refused it.
  *
  * On the stand-ins: the runtime's test engine, its task `t-audit` at work so the session's token is live, and the test place, under the
  * run record this file seeds.
@@ -129,14 +130,48 @@ test('the words given with a write are in its entry, on one line and cut, and no
   await send('POST', '/api/pairings/p-1/claim', null, { secret: SECRET, message: SECRET, why: SECRET });
   await send('POST', `${RUN}/labels`, ALICE, { labels: ['audit=words'], overwrite: true, message: SECRET });
   await send('POST', `${RUN}/steps/implement/retry`, ALICE, { message: 7 });
+  await send('POST', `${RUN}/steps/implement/approve`, ALICE, { message: 'Good, land it.', answers: SECRET });
+  await send('POST', '/api/namespaces/default/cards/no-such-card/start', ALICE, { brief: 'Only the first half.', repo: SECRET });
 
   const kept = await read(`since=${encodeURIComponent(since)}`);
   const said = (endpoint: string) => kept.filter((e) => e.endpoint === endpoint).map((e) => e.words);
   assert.deepEqual(said('server.pause'), ['the disk is full']);
   assert.deepEqual(said('runs.hold'), [`${'w'.repeat(299)}…`]);
+  assert.deepEqual(said('runs.approve'), ['Good, land it.'], 'kept though the approval was refused');
+  assert.deepEqual(said('cards.start'), ['Only the first half.']);
   for (const none of ['server.resume', 'runs.unhold', 'pairings.claim', 'runs.labels', 'runs.retry'])
     assert.deepEqual(said(none), [undefined], none);
   assert.ok(!JSON.stringify(kept).includes(SECRET), 'no other key of a body is in the record');
+});
+
+test('a preview writes nothing and is not recorded, by its query or its body; a write that takes no preview is, whatever its query says', async () => {
+  const since = new Date().toISOString();
+  const previewed = await send('PUT', '/api/clusterroles/look?dryRun=All', PERSON_TOKEN, { rules: [] });
+  assert.equal(previewed.status, 200, await previewed.text());
+  await send('POST', `${RUN}/prune`, PERSON_TOKEN, { preview: true });
+  await send('POST', '/api/skills/no-such-skill/update', PERSON_TOKEN, { dryRun: true });
+  await send('POST', `${RUN}/prune`, PERSON_TOKEN, { preview: false });
+  await send('POST', `${RUN}/labels?dryRun=All`, PERSON_TOKEN, { labels: ['audit=real'], overwrite: true });
+  const kept = await read(`since=${encodeURIComponent(since)}`);
+  assert.deepEqual(kept.map((e) => e.endpoint).sort(), ['runs.labels', 'runs.prune']);
+});
+
+test('an entry names the factory its path names, and says a write that takes an earlier one back', async () => {
+  const since = new Date().toISOString();
+  await send('POST', '/api/factories/no-such-factory/upgrade', PERSON_TOKEN, {});
+  await send('POST', `${RUN}/refresh`, PERSON_TOKEN, { base: true, off: true });
+  await send('POST', `${RUN}/refresh`, PERSON_TOKEN, { base: true });
+  await send('POST', `${RUN}/steps/implement/approve`, PERSON_TOKEN, { off: true });
+  const kept = [...(await read(`since=${encodeURIComponent(since)}`))].reverse();
+  assert.deepEqual(
+    kept.map((e) => [e.endpoint, e.objectRef?.name, e.takesBack]),
+    [
+      ['factories.upgrade', 'no-such-factory', undefined],
+      ['runs.refresh', R, true],
+      ['runs.refresh', R, undefined],
+      ['runs.approve', R, true],
+    ],
+  );
 });
 
 test('a write the roles refuse is recorded once, as a failure with its status', async () => {
@@ -157,13 +192,13 @@ test('a request with no token on an open route is recorded as the anonymous user
 });
 
 test('the draft of a file’s spec, a POST that writes nothing, is not recorded; the chat’s read mark, a write, is', async () => {
-  const before = (await read('')).length;
+  const since = `since=${encodeURIComponent(new Date().toISOString())}`;
   await send('POST', '/api/namespaces/default/skills/read', PERSON_TOKEN, {
     files: [{ path: 'SKILL.md', text: '---\nname: a\ndescription: b\n---\nx\n' }],
   });
-  assert.equal((await read('')).length, before, 'a read sent by POST adds no entry');
+  assert.equal((await read(since)).length, 0, 'a read sent by POST adds no entry');
   await send('POST', '/api/nemia/chat/read', PERSON_TOKEN, { event: 'none' });
-  assert.equal((await read('')).length, before + 1, 'a write the verb calls create adds one');
+  assert.equal((await read(since)).length, 1, 'a write the verb calls create adds one');
 });
 
 test('REFUSED 403: the record is the owner’s to read, a user bound to view is refused it', async () => {

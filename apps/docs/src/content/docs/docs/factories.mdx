@@ -23,6 +23,8 @@ nemia apply -f hire.yaml -n pipao                    # a Hire named build.implem
 nemia start "add a flag" --workflows build --factory pipao
 ```
 
+On the board, the + beside _Factories_ in the sidebar opens the form that creates one, at any time.
+
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
 [sdlc](/docs/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name. A factory, made from a template or
 not, can take add-ons that insert steps into its workflows or add to the steps they have

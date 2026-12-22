@@ -1,6 +1,6 @@
 /**
  * The templates Nemia builds in (`GET /api/templates`), each `objects`' `Template` as the api serves it: what it is, its workflows and
- * agents, and each problem that stops it being applied. Read by the welcome's factory step, which applies one by its name. And the
+ * agents, and each problem that stops it being applied. Read by the form that creates a factory, which applies one by its name. And the
  * Library's Templates and a template's page, which read one with its workflows and agents. And the
  * template a factory applied, at the version it applied (`/api/factories/<name>/template`), which the Template tab of its settings
  * draws; not polled, since the applied version holds still, and keyed under the factory so a write that reads the factories again reads

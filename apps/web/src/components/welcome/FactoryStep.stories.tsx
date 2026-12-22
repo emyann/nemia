@@ -47,12 +47,12 @@ const loaded = async (canvas: HTMLElement) => {
 const choose = async (page: HTMLElement, way: string, user: { click: (e: Element) => Promise<void> }) =>
   user.click(page.querySelector<HTMLElement>(`[data-factory-way="${way}"]`)!);
 
-/** No factory yet: the three tiles, no panel, and the skip. */
+/** No factory yet: the two tiles, no panel, and the skip. */
 export const Choose: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
     await expect(page).toHaveAttribute('data-factory-step', 'choose');
-    await expect(page.querySelectorAll('[data-factory-way]')).toHaveLength(3);
+    await expect(page.querySelectorAll('[data-factory-way]')).toHaveLength(2);
     await expect(page.querySelector('[data-factory-panel]')).toBeNull();
     await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
     await expect(within(page).queryByRole('link', { name: /Next|On to/ })).toBeNull();
@@ -72,22 +72,13 @@ export const NemiaChosen: Story = {
   },
 };
 
-/** From a template chosen: its form, sdlc offered. */
-export const TemplateChosen: Story = {
+/** Use a form chosen: the form that creates any factory, sdlc offered. */
+export const FormChosen: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
-    await choose(page, 'template', userEvent);
-    await expect(page.querySelector('[data-factory-panel="template"] [data-template-offer="sdlc"]')).not.toBeNull();
+    await choose(page, 'form', userEvent);
+    await expect(page.querySelector('[data-factory-panel="form"] [data-template-offer="sdlc"]')).not.toBeNull();
     await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
-  },
-};
-
-/** From scratch chosen: its form. */
-export const ScratchChosen: Story = {
-  play: async ({ canvasElement, userEvent }) => {
-    const page = await loaded(canvasElement);
-    await choose(page, 'scratch', userEvent);
-    await expect(page.querySelector('[data-factory-panel="scratch"] [data-scratch-form]')).not.toBeNull();
   },
 };
 
@@ -95,9 +86,9 @@ export const ScratchChosen: Story = {
 export const MadeFromTemplate: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
-    await choose(page, 'template', userEvent);
+    await choose(page, 'form', userEvent);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make factory' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Create factory' }));
     await waitFor(() => expect(page).toHaveAttribute('data-factory-step', 'made'), { timeout: 5000 });
     await expect(within(page).getByText('my-app is made.')).toBeVisible();
     await expect(page.querySelector('[data-factory-no-volume]')).not.toBeNull();
@@ -112,9 +103,10 @@ export const MadeFromTemplate: Story = {
 export const Guide: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
-    await choose(page, 'scratch', userEvent);
+    await choose(page, 'form', userEvent);
+    await userEvent.click(page.querySelector('[data-template-none]')!);
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
-    await userEvent.click(within(page).getByRole('button', { name: 'Make factory' }));
+    await userEvent.click(within(page).getByRole('button', { name: 'Create factory' }));
     await waitFor(() => expect(page).toHaveAttribute('data-factory-step', 'guide'), { timeout: 5000 });
     await expect(page.querySelector('[data-factory-made]')).not.toBeNull();
     await expect(page.querySelectorAll('[data-guide]')).toHaveLength(3);

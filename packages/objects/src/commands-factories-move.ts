@@ -92,7 +92,10 @@ function moveRefused(args: Args) {
 /** `nemia factory move`: a factory read whole from one context's store and filed on another's, never trusted there. */
 export const FACTORY_MOVE_WORDS = {
   name: 'factory move',
-  served: [{ endpoint: 'factories.import' }, { endpoint: 'factories.export', as: 'factory_export' }],
+  served: [
+    { endpoint: 'factories.import', tool: false },
+    { endpoint: 'factories.export', tool: false },
+  ],
   usage: MOVE_USAGE,
   help: [
     "move a factory to the store another context names: its file, its tree's",

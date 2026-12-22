@@ -48,7 +48,7 @@ const addCheck = (verb: string) => (args: Args) => {
 /** `nemia library add <kind> <name> --factory <factory>`: a library item added to a factory, which resolves it from then on. */
 export const LIBRARY_ADD_WORDS = {
   name: 'library add',
-  served: [{ endpoint: 'libraryadds.put' }],
+  served: [{ endpoint: 'libraryadds.put', tool: false }],
   usage: ADD_USAGE,
   help: ['add an item of the library to a factory, which resolves it from then on'],
   spec: addSpec('add'),
@@ -61,7 +61,7 @@ export const LIBRARY_ADD_WORDS = {
 /** `nemia library rm <kind> <name> --factory <factory>`: a factory's add taken off, the item left in the library. */
 export const LIBRARY_RM_WORDS = {
   name: 'library rm',
-  served: [{ endpoint: 'libraryadds.delete' }],
+  served: [{ endpoint: 'libraryadds.delete', tool: false }],
   usage: ADD_USAGE,
   help: ['take an add off a factory: the item stays in the library'],
   spec: addSpec('rm'),

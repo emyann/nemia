@@ -5,7 +5,7 @@
  */
 import { INBOX_MANUAL } from './commands-reads-inbox.ts';
 import { CLI, type Args, type CommandWords, type Flag, type Spec } from './command.ts';
-import { leftOut } from './commands-flags.ts';
+import { leftOut, RETIRED_KEY } from './commands-flags.ts';
 
 /** What one of `nemia inbox add`'s value flags names, once per card. */
 const ADD_NAMES: Readonly<Record<string, string>> = { '--workflow': 'workflow', '--factory': 'factory' };
@@ -44,6 +44,7 @@ const ADD_FLAGS: readonly Flag[] = [
     key: 'file',
     many: true,
     takes: `--file takes a file for the card to carry, read where the command is typed and uploaded first: ${CLI} inbox add "<idea>" --file ./shot.png`,
+    port: { keys: ['files'] },
   },
 ];
 
@@ -52,7 +53,7 @@ const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names it
 
 /** `nemia inbox add`'s spec: the idea, then its flags; `--repo` refused (`ADD_REPO_REFUSAL`). */
 const ADD_SPEC: Spec = {
-  positionals: [{ key: 'idea', takes: 'required', kind: 'text' }],
+  positionals: [{ key: 'idea', takes: 'required', kind: 'text', port: { keys: ['body'] } }],
   flags: ADD_FLAGS,
   unknown: (arg) =>
     arg === '--repo' || arg.startsWith('--repo=')
@@ -78,6 +79,7 @@ export const INBOX_ADD_WORDS = {
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
   manual: INBOX_MANUAL,
+  port: { own: { from: RETIRED_KEY, repo: RETIRED_KEY } },
   writes: true,
   class: 'act',
   only: {
@@ -100,7 +102,7 @@ const QUEUE_SPEC: Spec = {
       takes: QUEUE_WORKFLOW_TAKES,
       twice: `${CLI} inbox queue takes --workflow once: a card starts on one workflow.`,
     },
-    { flag: '--off', kind: 'switch', key: 'off' },
+    { flag: '--off', kind: 'switch', key: 'off', port: { tool: 'inbox_unqueue' } },
   ],
   unknown: (arg) =>
     arg.startsWith('-')
@@ -219,7 +221,7 @@ export const INBOX_DETACH_WORDS = {
   spec: {
     positionals: [
       { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'files', takes: 'many', kind: 'text' },
+      { key: 'files', takes: 'many', kind: 'text', port: { keys: ['file'] } },
     ],
     flags: [],
     unknown: (arg) => `${CLI} inbox detach does not take ${arg}. It takes the card's name, then the names of its files to take off.`,
@@ -236,7 +238,7 @@ export const INBOX_DETACH_WORDS = {
 /** `nemia inbox files`: the files a card carries, as the card's read says them, and one of them written out with `--get`. */
 export const INBOX_FILES_WORDS = {
   name: 'inbox files',
-  served: [{ endpoint: 'cards.getAll' }],
+  served: [{ endpoint: 'cards.getAll', tool: false }],
   usage: '<name> [--get <file> [--out <path>]]',
   help: [
     'list the files a card carries; --get writes one of them out,',

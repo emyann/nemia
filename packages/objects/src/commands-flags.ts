@@ -3,7 +3,7 @@
  * (`selectorFlag`), the refusal of a text flag's value left out (`leftOut`), and `--json` with the words of a read that prints the api's
  * answer (`ANSWER_JSON`, `answerSpec`). Pure.
  */
-import type { Args, Flag, Positional, Spec } from './command.ts';
+import type { Args, Flag, Positional, Spec, WordPort } from './command.ts';
 
 /** `--why`, `--by` or `--to`: the flag, the key it fills, what it takes as its refusals say it, and the longest it may be. */
 export type Said = {
@@ -117,6 +117,7 @@ export const selectorFlag = (command: string) =>
     key: 'selector',
     many: true,
     takes: `${command} -l takes a selector of the runs' labels: ${SELECTOR_FLAG_FORM}`,
+    port: { keys: ['labelSelector'] },
   }) satisfies Flag;
 
 /**
@@ -130,6 +131,15 @@ export const DRY_RUN = { flag: '--dry-run', kind: 'switch', sets: { dryRun: DRY_
 
 /** `--no-trust`, on `nemia factory add` and `nemia apply`: what is filed or written is left untrusted, no place trusted for a harness. */
 export const NO_TRUST = { flag: '--no-trust', kind: 'switch', key: 'noTrust' } as const satisfies Flag;
+
+/** What a flag that says how the shell prints an answer is on the port. */
+export const PRINTS = { off: 'it changes how the shell prints the answer; the port answers the same data' } as const satisfies WordPort;
+
+/** Why no flag gives a key an endpoint still reads from a caller of before, and does nothing with. */
+export const RETIRED_KEY = 'retired: read and ignored, or refused';
+
+/** `<runId>` on the port, whose tools of a run name it as every object is named. */
+export const RUN_NAMED = { keys: ['name'] } as const satisfies WordPort;
 
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
 const ANSWER_JSON = {
@@ -146,10 +156,20 @@ const ANSWER_JSON = {
  * @param usage Its usage after the name, which ends each refusal.
  * @param positionals The keys of its positionals, in order, each required.
  * @param flags The flags it takes besides `--json`.
+ * @param port What a positional is on the MCP port, by its key, where that is not the tool's key of its own name.
  */
-export const answerSpec = (command: string, usage: string, positionals: readonly string[] = [], flags: readonly Flag[] = []) =>
+export const answerSpec = (
+  command: string,
+  usage: string,
+  positionals: readonly string[] = [],
+  flags: readonly Flag[] = [],
+  port: Readonly<Record<string, WordPort>> = {},
+) =>
   ({
-    positionals: positionals.map((key) => ({ key, takes: 'required', kind: 'name' }) satisfies Positional),
+    positionals: positionals.map((key) => {
+      const named = port[key];
+      return { key, takes: 'required', kind: 'name', ...(named === undefined ? {} : { port: named }) } satisfies Positional;
+    }),
     flags: [...flags, ANSWER_JSON],
     unknown: (arg) => `nemia ${command} does not take ${arg}: nemia ${command} ${usage}.`,
     ...(positionals.length > 0

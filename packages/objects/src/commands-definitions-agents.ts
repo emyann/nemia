@@ -4,7 +4,7 @@
  * files are and one copied into the person's library, a person's custom instructions for one, and one of the library's removed and tried.
  * Listed by `commands-definitions.ts`. Pure.
  */
-import { CLI, type Args, type CommandWords, type Flag, type Positional, type Spec } from './command.ts';
+import { CLI, type Args, type CommandWords, type Flag, type Positional, type Spec, type WordPort } from './command.ts';
 import { leftOut } from './commands-flags.ts';
 import { writerSpec } from './commands-writers.ts';
 
@@ -29,6 +29,7 @@ const AGENTS_FLAGS = (['--repo', '--from'] as const).map(
       key: flag.slice(2),
       takes: AGENTS_TAKES[flag],
       twice: `${CLI} agents card takes ${flag} once: an agent is read from one ${flag === '--repo' ? 'repository' : 'place'}.`,
+      ...(flag === '--from' ? { port: { keys: ['origin'] as const } } : {}),
     }) satisfies Flag,
 );
 
@@ -110,6 +111,9 @@ export const AGENTS_SOURCES_WORDS = {
 /** The refusal of a value flag of `nemia agents custom` given twice. */
 const customTwice = (flag: string) => `${CLI} agents custom takes ${flag} once: one agent's words are one file.`;
 
+/** What the flags that write an agent's custom instructions are on the port: bare, the verb is the read. */
+const CUSTOM_PUT = { tool: 'agents_custom_put', keys: ['words'] } as const satisfies WordPort;
+
 /** `--file <path>`, or `-` for stdin: the words to write, read by the command line's runner. */
 const CUSTOM_FILE = {
   flag: '--file',
@@ -117,7 +121,7 @@ const CUSTOM_FILE = {
   key: 'file',
   takes: '--file takes the file whose words to write, or - to read them from stdin: nemia agents custom <name> --file <path>',
   twice: customTwice('--file'),
-  only: { side: 'cli', why: 'the api is sent the words themselves, never a path to read' },
+  port: CUSTOM_PUT,
 } as const satisfies Flag;
 
 /** `--repo <r>`: the repository whose agents a name is looked for in. */
@@ -127,13 +131,12 @@ const CUSTOM_REPO = {
   key: 'repo',
   takes: '--repo takes the repository whose agents to look in: nemia agents custom <name> --repo <r>',
   twice: customTwice('--repo'),
-  only: { side: 'cli', why: 'the api looks in the repository the request is served on (?repo=)' },
 } as const satisfies Flag;
 
 /** `nemia agents custom`'s spec: the agent's name, then `--file`, `--clear` or `--repo`. */
 const CUSTOM_SPEC: Spec = {
   positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
-  flags: [CUSTOM_FILE, CUSTOM_REPO, { flag: '--clear', kind: 'switch', key: 'clear' }],
+  flags: [CUSTOM_FILE, CUSTOM_REPO, { flag: '--clear', kind: 'switch', key: 'clear', port: CUSTOM_PUT }],
   unknown: (arg) =>
     `${CLI} agents custom takes one agent's name, then --file <path> (or --file - for stdin), --clear or --repo <r>, not ${arg}.`,
   apart: (_value, flag) => (flag === '--repo' ? CUSTOM_REPO.takes : CUSTOM_FILE.takes),
@@ -167,7 +170,7 @@ export const AGENTS_CUSTOM_WORDS = {
 
 /** The place an agent is named on, and its name. */
 const PLACE_AND_NAME: readonly Positional[] = [
-  { key: 'from', takes: 'required', kind: 'name' },
+  { key: 'from', takes: 'required', kind: 'name', port: { off: 'it says `user`, the one library an agent is tried from' } },
   { key: 'name', takes: 'required', kind: 'name' },
 ];
 

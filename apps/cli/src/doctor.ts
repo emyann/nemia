@@ -46,9 +46,6 @@ import { blocksOf } from './watch/watch.ts';
 /** The verb, as a person types it. */
 const DOCTOR_VERB = 'doctor';
 
-/** The word the verb was spelled before it was `doctor`: refused where typed, naming `nemia doctor` (`retiredVerb`). */
-export const RETIRED_VERB = 'readiness';
-
 /** What `nemia doctor` says of itself. */
 const USAGE = [
   'nemia doctor [--json]               what the server needs to run, and this laptop, each in place or missing',
@@ -59,12 +56,6 @@ const USAGE = [
 
 /** A `nemia doctor` typed otherwise than its usage: refused, exit 2, naming it. */
 const misused = (said: string) => new Refused(`nemia doctor: ${said}. Type one of:\n${USAGE.join('\n')}`);
-
-/** The retired verb typed: refused, exit 2, naming the verb that took its place. */
-export const retiredVerb = () =>
-  new Refused(
-    `nemia ${RETIRED_VERB} is now nemia ${DOCTOR_VERB}: type \`nemia ${DOCTOR_VERB}\` (\`nemia ${DOCTOR_VERB} -h\` for its usage)`,
-  );
 
 /** The client's own pieces' names. */
 const CLIENT_PIECES = ['server-reached', 'token-accepted', 'local-bin-on-path'] as const;

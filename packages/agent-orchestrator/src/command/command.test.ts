@@ -175,8 +175,6 @@ test("the help of the commands this CLI still serves — the machine's and those
       "                               install, at this release's pins, each harness the store has activated",
       '                               or a release of it carries: what nemia upgrade runs of the new release',
       '                               before it switches',
-      '  nemia readiness',
-      '                               retired: nemia doctor reads what it read',
       '  nemia claude-token set',
       '                               keep your subscription token, the one claude setup-token prints, in the',
       "                               store's claude-token file, readable by you alone (0600): typed at the",

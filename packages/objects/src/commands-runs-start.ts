@@ -2,8 +2,8 @@
  * The words of `nemia start`: a run of a workflow, named by its name, from a brief in words or a file's text, or of an inbox card by its
  * name. A plan folder and a workflow given as a path are the client's to refuse, naming the start by name. Pure.
  */
-import type { CommandWords, Flag, Spec } from './command.ts';
-import { leftOut } from './commands-flags.ts';
+import type { CommandWords, Flag, Spec, WordPort } from './command.ts';
+import { leftOut, RETIRED_KEY } from './commands-flags.ts';
 
 /** Why a value flag of `nemia start` is taken once, as its refusal says it. */
 const ONCE: Readonly<Record<string, string>> = {
@@ -13,8 +13,11 @@ const ONCE: Readonly<Record<string, string>> = {
   '--factory': 'is started in one factory',
 };
 
-/** One of `nemia start`'s value flags: taken once, unless `many`; `cli`, why the api does not take it as typed, where it does not. */
-function startFlag(flag: string, key: string, takes: string, how: { many?: true; cli?: string } = {}) {
+/**
+ * One of `nemia start`'s value flags: taken once, unless `many`; `cli`, why the api does not take it as typed, where it does not; `port`,
+ * the key it is there, where that is not its own.
+ */
+function startFlag(flag: string, key: string, takes: string, how: { many?: true; cli?: string; port?: WordPort } = {}) {
   return {
     flag,
     kind: 'text',
@@ -22,17 +25,19 @@ function startFlag(flag: string, key: string, takes: string, how: { many?: true;
     takes: `${flag} takes ${takes}`,
     ...(how.many ? { many: true } : { twice: `nemia start takes ${flag} once: a run ${ONCE[flag]}.` }),
     ...(how.cli !== undefined ? { only: { side: 'cli', why: how.cli } } : {}),
+    ...(how.port !== undefined ? { port: how.port } : {}),
   } satisfies Flag;
 }
 
 /** `nemia start`'s spec: the brief, then its flags, each value flag also as `--flag=<value>`. */
 const START_SPEC: Spec = {
-  positionals: [{ key: 'brief', takes: 'required', kind: 'text' }],
+  positionals: [{ key: 'brief', takes: 'required', kind: 'text', port: { tool: 'inbox_start', keys: ['brief', 'name'] } }],
   flags: [
     startFlag(
       '--workflows',
       'workflows',
       'the name of the workflow the run is of, as its factory offers it: nemia start <brief> --workflows <name>',
+      { port: { keys: ['workflow'] } },
     ),
     startFlag('--repo', 'repo', 'a repository, to find the factory the run is started in: nemia start <brief> --repo <r>'),
     startFlag('--after', 'after', 'the run this one waits on, by its id: nemia start <brief> --after <runId> [--after <runId> ...]', {
@@ -76,11 +81,13 @@ const START_SPEC: Spec = {
       '--brief',
       'instead',
       'what the run is asked to do in place of an inbox card\'s body, as text or a file: nemia start <card> --brief "<brief>"',
+      { port: { keys: ['brief'] } },
     ),
     startFlag(
       '--factory',
       'factory',
       "the factory the run is started in, whose hires fill the workflow's steps; without it, the one whose repository holds --repo: nemia start <brief> --factory <name>",
+      { port: { keys: ['namespace'] } },
     ),
     { flag: '--no-worktree', kind: 'switch', key: 'noWorktree' },
   ],
@@ -152,5 +159,11 @@ export const START_WORDS = {
   writes: true,
   ticks: true,
   class: 'act',
+  port: {
+    own: {
+      from: 'the shell runs the workflow its factory offers; the port may say which of two origins',
+      card: RETIRED_KEY,
+    },
+  },
   only: { side: 'cli', why: "the api serves it as the Run's `create` of `objects`' Api, calling this handler with the folder it found" },
 } as const satisfies CommandWords;

@@ -118,5 +118,6 @@ export const WATCH_WORDS = {
   },
   writes: false,
   class: 'read',
+  port: { off: 'it follows a stream until it is stopped; `wait` answers once what it waited on' },
   only: { side: 'cli', why: 'it follows the feed on a terminal until ^C; the board reads what changed from the api' },
 } as const satisfies CommandWords;

@@ -3,6 +3,7 @@
  * template's program (`WRITTEN_CONDITION_STATUSES`). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
+import { RUN_NAMED } from './commands-flags.ts';
 import { isConditionReason } from './run-step.ts';
 import { CHECK_UNBLOCKS, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
@@ -51,7 +52,7 @@ export const CONDITION_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'required', kind: 'name' },
       { key: 'condition', takes: 'required', kind: 'name' },
     ],

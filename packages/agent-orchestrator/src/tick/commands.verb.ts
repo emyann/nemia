@@ -1,4 +1,5 @@
 /** `nemia tick` and `nemia up`, which the CLI alone serves and runs itself: their specs, refusals and help, with no handler. */
+import { HOLDS_DAEMON } from 'objects';
 import { everyOf } from '../daemon/daemon.ts';
 import type { Args } from '../command/command.ts';
 import type { Ran } from '../command/entry.verb.ts';
@@ -29,6 +30,7 @@ export const TICK: Ran = {
   },
   writes: true,
   class: 'none',
+  port: HOLDS_DAEMON,
   only: { side: 'cli', why: 'a pass is run where the store is, by a person or by a daemon; the api serves none on a route' },
 };
 
@@ -75,5 +77,6 @@ export const UP: Ran = {
   check: upRefusal,
   writes: true,
   class: 'none',
+  port: HOLDS_DAEMON,
   only: { side: 'cli', why: 'nemia up holds the store as long as its process lives; the api holds none' },
 };

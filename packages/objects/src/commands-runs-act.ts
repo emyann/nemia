@@ -4,7 +4,7 @@
  * (a label query's grammar, a wait's bound) is the handler's to refuse. Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { saidFlags, saidRefusal, selectorFlag, takesFor, takesOf, type Said } from './commands-flags.ts';
+import { RUN_NAMED, saidFlags, saidRefusal, selectorFlag, takesFor, takesOf, type Said } from './commands-flags.ts';
 
 /** The longest a `--why` a hold or a pause is given may be, in characters: the orchestrator's `WHY_CAP`. */
 export const WHY_CAP = 200;
@@ -19,7 +19,7 @@ export const CANCEL_WORDS = {
   usage: '<runId>',
   help: ['stop what it has in flight; file nothing more'],
   spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [],
     unknown: (arg) => `nemia cancel takes one run's id: not ${arg}.`,
   },
@@ -46,7 +46,7 @@ export const RESEND_WORDS = {
     'the run is cancelled when it waits on you. A run a card started: nemia inbox resend',
   ],
   spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [
       {
         flag: '--workflow',
@@ -128,11 +128,11 @@ export const HOLD_WORDS = {
     'if it had never been put',
   ],
   spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [
       { flag: '--until', kind: 'text', key: 'until', takes: UNTIL_TAKES, many: true },
       ...saidFlags(HOLD_SAID, 'nemia hold', 'a hold', HOLD_TAKES, HOLD_SHAPE),
-      { flag: '--off', kind: 'switch', key: 'off' },
+      { flag: '--off', kind: 'switch', key: 'off', port: { tool: 'unhold' } },
     ],
     unknown: (arg) => `nemia hold does not take ${arg}. It takes the run, then the runs it waits on or --off: ${HOLD_SHAPE}.`,
     apart: (_value, flag) => takesFor(HOLD_TAKES, flag),
@@ -157,7 +157,7 @@ export const RELEASE_WORDS = {
     'that has already succeeded or been released.',
   ],
   spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [],
     unknown: (arg) => `nemia release takes one run's id: not ${arg}.`,
   },
@@ -180,7 +180,7 @@ export const ROUTE_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'required', kind: 'name' },
       { key: 'route', takes: 'required', kind: 'name' },
     ],
@@ -227,7 +227,7 @@ export const REFRESH_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'optional', kind: 'name' },
     ],
     flags: [

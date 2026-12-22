@@ -12,6 +12,7 @@
  * `--check` writes nothing, and exits 1 where a rewrite is due, as a formatter's `--check` does; a file refused exits 2, the refusal's
  * code, with or without it. Either way the lines are the error's words, on stderr.
  */
+import { READS_DISK } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -217,6 +218,7 @@ export const FRONTMATTER_REWRITE: Command<Rewritten> = {
   writes: true,
   class: 'ask',
   asksAlways: true,
+  port: READS_DISK,
   only: { side: 'cli', why: 'it rewrites files on the machine nemia runs on, folders a person names among them' },
   handler: (args) =>
     Effect.flatMap(StoreRoot, (home) =>

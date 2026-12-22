@@ -20,11 +20,13 @@ export const REFUSED_WORDS: readonly string[] = [
 
 /**
  * The names that carry a refused word today, each with the decision that renames it (decision 8: one spelling to list, to read one thing,
- * and to remove). The list only shrinks: a name leaves it as its decision renames it, and none joins it.
+ * and to remove). The list only shrinks: a name leaves it as its decision renames it, and no new name joins it; `skills drop`, typed
+ * before the table held the client's own verbs, is said here since it does.
  */
 export const PENDING: readonly { readonly name: string; readonly decision: 8 }[] = [
   { name: 'decide', decision: 8 },
   { name: 'agents card', decision: 8 },
+  { name: 'skills drop', decision: 8 },
 ];
 
 /** The flags no command may take, each renamed by decision 7 and still read as its former spelling (`RENAMED_FLAGS`). */

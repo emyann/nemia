@@ -41,6 +41,7 @@ export const ADMIT: Ran = {
   check: (args) => (typeof args.auto === 'string' ? (agentNameRefusal(args.auto) ?? null) : null),
   writes: false,
   class: 'read',
+  port: { off: 'a harness runs it on this machine before each call, to judge the call' },
   only: { side: 'cli', why: "a session's hook asks it before each call, on its own machine" },
 };
 

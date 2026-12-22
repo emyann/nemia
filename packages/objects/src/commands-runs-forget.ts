@@ -3,6 +3,7 @@
  * person's y). A run itself is forgotten by `nemia delete runs/<id>`. Pure.
  */
 import type { CommandWords } from './command.ts';
+import { RUN_NAMED } from './commands-flags.ts';
 
 /** `nemia prune`: the space runs that are over hold, listed with its size and freed on `--yes`, or on y at the prompt. */
 export const PRUNE_WORDS = {
@@ -26,16 +27,22 @@ export const PRUNE_WORDS = {
     'deleted (nemia delete runs) and no other run names it.',
   ],
   spec: {
-    positionals: [{ key: 'runId', takes: 'many', kind: 'name' }],
+    positionals: [{ key: 'runId', takes: 'many', kind: 'name', port: RUN_NAMED }],
     flags: [
       { flag: '--unmerged', kind: 'switch', key: 'unmerged' },
       { flag: '--artifacts', kind: 'switch', key: 'artifacts' },
-      { flag: '--yes', kind: 'switch', key: 'yes' },
+      {
+        flag: '--yes',
+        kind: 'switch',
+        key: 'yes',
+        port: { off: 'it skips a question the shell asks; the port asks by the class of the call' },
+      },
     ],
     unknown: (arg) =>
       `nemia prune does not take ${arg}. It takes the runs to prune — none is every run — then --unmerged, --artifacts and --yes: nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes].`,
   },
   writes: true,
   class: 'ask',
+  port: { own: { preview: 'the shell previews before it asks' } },
   only: { side: 'cli', why: "the api serves it as the Run's `prune` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

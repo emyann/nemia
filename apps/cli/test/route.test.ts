@@ -20,7 +20,9 @@ import { COMMAND_WORDS, renamedIn } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
+import { CLI_VERBS, TABLE } from 'agent-orchestrator';
 import { MACHINE_VERBS, MOVED_COMMANDS, nameOf } from '../src/route.ts';
+import { CLIENT_VERBS, FIRST_VERBS, READ_VERBS, SERVER_UPGRADE } from '../src/verbs.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
@@ -29,6 +31,38 @@ test("`MOVED_COMMANDS` are the names of `objects`' `COMMAND_WORDS`, in their ord
     MOVED_COMMANDS,
     COMMAND_WORDS.map((words) => words.name),
   );
+});
+
+/** Each name this client dispatches whole, and each first word it takes with whatever follows it. */
+const DISPATCHED = {
+  whole: [...MOVED_COMMANDS, ...CLIENT_VERBS, ...FIRST_VERBS, SERVER_UPGRADE] as readonly string[],
+  first: [...READ_VERBS, ...MACHINE_VERBS] as readonly string[],
+};
+
+/** Where the names the client dispatches and those of `table` differ: dispatched and in no entry, and an entry nothing dispatches. */
+const undeclared = (
+  dispatched: typeof DISPATCHED,
+  table: readonly { readonly name: string; readonly only?: { readonly side: string } }[],
+) => {
+  const names = table.filter((entry) => entry.only?.side !== 'api').map((entry) => entry.name);
+  const firstOf = (name: string) => name.split(' ')[0] ?? '';
+  return {
+    noEntry: [
+      ...dispatched.whole.filter((name) => !names.includes(name)),
+      ...dispatched.first.filter((word) => !names.some((name) => firstOf(name) === word)),
+    ],
+    noRunner: names.filter((name) => !dispatched.whole.includes(name) && !dispatched.first.includes(firstOf(name))),
+  };
+};
+
+test('every word the client dispatches is a verb of the command table, and every verb of it with a command line is dispatched', () => {
+  assert.deepEqual(undeclared(DISPATCHED, [...TABLE, ...CLI_VERBS]), { noEntry: [], noRunner: [] });
+});
+
+test('REFUSED: a word the client dispatches that no entry declares, and an entry nothing dispatches, are each named', () => {
+  const table = [...TABLE, ...CLI_VERBS];
+  assert.deepEqual(undeclared({ ...DISPATCHED, whole: [...DISPATCHED.whole, 'planted'] }, table), { noEntry: ['planted'], noRunner: [] });
+  assert.deepEqual(undeclared(DISPATCHED, [...table, { name: 'planted' }]), { noEntry: [], noRunner: ['planted'] });
 });
 
 test('`nameOf`: the longest moved name a command opens with, else its first word', () => {

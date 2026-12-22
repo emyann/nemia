@@ -63,13 +63,13 @@ Calls `POST /api/namespaces/:namespace/runs`.
 
 Its arguments:
 
-- namespace: The namespace, a run's factory (default for one that names none).
+- namespace (--factory at a shell): The namespace, a run's factory (default for one that names none).
 - repo (--repo at a shell): The folder whose repository holds the factory that places the run, for a start in default.
 - models (--model at a shell): Each step's model for this run alone, step to model, as `--model <step>=<model>` gives it.
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
 - noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
-- workflow: The workflow to run, by name.
+- workflow (--workflows at a shell): The workflow to run, by name.
 - from: Where the workflow is read from when both the repository and the user library have it: repo or user.
 - after (--after at a shell): The runs its first steps wait on to succeed (--after), by id.
 - context (--from at a shell): The runs whose conclusions it is handed as context (--context), by id; it does not wait on them.
@@ -135,9 +135,9 @@ Calls `POST /api/namespaces/:namespace/cards/:name/start`.
 
 Its arguments:
 
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-- workflow: The workflow its run is started on, by name; the card's own `workflow:` when it names none.
+- namespace (--factory at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<brief> at a shell): The object's name, unique in its namespace for its kind.
+- workflow (--workflows at a shell): The workflow its run is started on, by name; the card's own `workflow:` when it names none.
 - from: Retired, read and ignored: the factory finds the workflow.
 - after (--after at a shell): The runs its first steps wait on to succeed, by id.
 - context (--from at a shell): The runs whose conclusions it is handed as context, by id; it does not wait on them.
@@ -166,14 +166,14 @@ Calls `POST /api/namespaces/:namespace/cards`.
 Its arguments:
 
 - namespace: The namespace the list is of: the name of a factory, default for one that names none.
-- body: The card's idea, in markdown: its first line is its title.
+- body (<idea> at a shell): The card's idea, in markdown: its first line is its title.
 - workflow (--workflow at a shell): The workflow that runs the card, by name.
 - from: Retired, read and ignored: the factory finds the workflow.
 - repo: Retired and refused: the factory places the card's run.
 - factory (--factory at a shell): The factory the card is filed in.
 - label (--label at a shell): The labels the card is filed with, each as `key=value`.
 - after (--after at a shell): The cards it waits on, by name: it is queued and started only once each has succeeded.
-- files: The files the card carries, each a File uploaded to the card's namespace first, by its id.
+- files (--file at a shell): The files the card carries, each a File uploaded to the card's namespace first, by its id.
 
 ## inbox_queue
 
@@ -245,7 +245,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/resend`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - workflow (--workflow at a shell): The workflow the card sent on is queued on, by name; absent, it names none, for its factory's card triggers.
 
 ## inbox_attach
@@ -282,7 +282,7 @@ Its arguments:
 
 - namespace: The namespace the object is in: the name of its factory, default for one that names none.
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- file: The file's name in the card.
+- file (<files> at a shell): The file's name in the card.
 
 ## factory_add
 
@@ -356,7 +356,7 @@ Its arguments:
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - to (--to at a shell): The version wanted.
 - template (--template at a shell): The template to read it from, where another than the factory names.
-- addOns (--add-on at a shell): The add-ons to attach, or to move to the version read, each as a template is given.
+- addOns (--add-on, --block at a shell): The add-ons to attach, or to move to the version read, each as a template is given.
 - detach (--detach at a shell): The add-ons to detach, by name.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`.
 - renames (--rename at a shell): The names the workflow blocks attached take in the factory; the block keeps its identity.
@@ -387,7 +387,7 @@ Its arguments:
 - conflict (<conflict> at a shell): The conflict, as the preview names it.
 - ours (--ours at a shell): Whether to keep the factory's side.
 - theirs (--theirs at a shell): Whether to take the template's side.
-- text: The words the conflict becomes: the text of a file, never its path.
+- text (--file at a shell): The words the conflict becomes: the text of a file, never its path.
 
 ## factory_words
 
@@ -411,7 +411,7 @@ Calls `GET /api/factories/:name/words`.
 
 Its arguments:
 
-- name: The factory's name.
+- name (<factory> at a shell): The factory's name.
 
 ## factory_words_put
 
@@ -435,10 +435,10 @@ Calls `PUT /api/factories/:name/words`.
 
 Its arguments:
 
-- name: The factory's name.
-- rules: The rules every agent hired into the factory is told; null removes them.
-- instruction: The text the store keeps for the factory's instruction; null removes it.
-- place: Where the factory's instruction is kept: { path } a file in its first folder, { store: true } the store, or null for NEMIA.md again.
+- name (<factory> at a shell): The factory's name.
+- rules (--rules, --clear-rules at a shell): The rules every agent hired into the factory is told; null removes them.
+- instruction (--instruction, --clear-instruction at a shell): The text the store keeps for the factory's instruction; null removes it.
+- place (--path, --store, --clear-place at a shell): Where the factory's instruction is kept: { path } a file in its first folder, { store: true } the store, or null for NEMIA.md again.
 
 ## factory_trust
 
@@ -454,7 +454,7 @@ Calls `POST /api/factories/:name/trust`.
 
 Its arguments:
 
-- name: The factory's name.
+- name (<factory> at a shell): The factory's name.
 
 ## retry
 
@@ -494,7 +494,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/retry`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
 - mode (--continue, --fresh, --recheck, --model at a shell): How the step is tried again: continue its session, start it fresh, or recheck its work; nudge is continue's former spelling. Left out, continue.
 - off (--off at a shell): Takes back the try asked of the step and not yet filed (--off), or with round the round asked of its loop, setting the ask aside: no model, words, budget, answers or check beside it.
@@ -502,7 +502,7 @@ Its arguments:
 - round (--round at a shell): Whether this asks another round of the loop the step closes (--round), not another try.
 - message (--message at a shell): The words the try is told: an answer to its needs, or what to do differently.
 - budget (--budget at a shell): A raise of the step's cap in dollars (--budget), above what its tries have cost.
-- answers: One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
+- answers (--answer at a shell): One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - check (--check at a shell): With mode recheck, the one refused check of the step to run again (--check), by its name under checks:, every other check's task kept; left out, every check that did not pass runs again.
 
 ## approve
@@ -552,14 +552,14 @@ Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/approve`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
 - off (--off at a shell): Takes back the approval of a step that stands approved while nothing it approved has been filed (--off), with none of the keys below.
 - message (--message at a shell): The words given with the approval, which the steps after it are told.
-- answers: One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
-- budgets: The caps the approval sets on the steps after it, each a step and its dollars.
-- declined: The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
-- accepted: The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
+- answers (--answer at a shell): One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
+- budgets (--budget at a shell): The caps the approval sets on the steps after it, each a step and its dollars.
+- declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
+- accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
 
 ## route
 
@@ -578,7 +578,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/route`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
 - route (<route> at a shell): The route the condition takes, one of its routes:.
 
@@ -608,7 +608,7 @@ Calls `PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:conditi
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
 - condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:.
 - status (--status at a shell): True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.
@@ -645,7 +645,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/refresh`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): With base, the looping step whose loop's work merges its base.
 - base (--base at a shell): Whether the loop's work is sent to merge its base (--base), rather than the run pinned to the new revisions.
 - off (--off at a shell): With base, takes back the merge of the base asked of the loop and not yet filed (--off), setting the ask aside.
@@ -674,7 +674,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/say`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
 - text (<text> at a shell): The words said to the step's running session.
 - from: Retired: who wrote the words is the caller the token says. One naming an agent is refused; one naming the person is read no further.
@@ -752,9 +752,9 @@ Its arguments:
 - agent (--agent at a shell): Keep the facts of this agent.
 - step (--step at a shell): Keep the facts of this step.
 - workflow (--workflow at a shell): Keep the facts of this workflow.
-- ofFactory: Keep the facts of this factory.
-- ofRepo: Keep the facts of this repository.
-- labelSelector: A label query, given once or again: keep the runs whose labels one of them takes.
+- ofFactory (--factory at a shell): Keep the facts of this factory.
+- ofRepo (--repo at a shell): Keep the facts of this repository.
+- labelSelector (-l at a shell): A label query, given once or again: keep the runs whose labels one of them takes.
 
 ## step_file
 
@@ -836,7 +836,7 @@ Its arguments:
 
 - namespace: The namespace the object is in: the name of its factory, default for one that names none.
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
+- origin (--from at a shell): The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, or a folder under one, read as that repository; absent, the person's library and the builtins alone.
 
 ## agents_sources
@@ -896,7 +896,7 @@ Its arguments:
 
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
-- words: What the agent is told after its own instructions; the last write wins. null removes them.
+- words (--file, --clear at a shell): What the agent is told after its own instructions; the last write wins. null removes them.
 
 ## agents_run
 
@@ -929,7 +929,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/cancel`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 
 ## hold
 
@@ -958,7 +958,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/hold`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - until (--until at a shell): The runs the hold waits on to succeed (--until); left out, a hold only a person lifts.
 - why (--why at a shell): The person's words for why, one line.
 - by (--by at a shell): Who puts the hold, one line.
@@ -990,7 +990,7 @@ Calls `DELETE /api/namespaces/:namespace/runs/:name/hold`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 
 ## release
 
@@ -1010,7 +1010,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/release`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 
 ## assign
 
@@ -1036,7 +1036,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/assignee`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - to (--to at a shell): Who has the run in hand, one line; left out, the OS user of the client that asks.
 - why (--why at a shell): The words for why they have it, one line.
 - for (--for at a shell): How long an ask may wait on them before the run is the person’s move again, as 90s, 10m or 2h (1s to 23h); left out, 1h.
@@ -1065,7 +1065,7 @@ Calls `DELETE /api/namespaces/:namespace/runs/:name/assignee`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 
 ## wait
 
@@ -1086,7 +1086,7 @@ Calls `GET /api/feed/wait`.
 
 Its arguments:
 
-- labelSelector: A label query, given once or again, each as `nemia watch -l` takes it.
+- labelSelector (-l at a shell): A label query, given once or again, each as `nemia watch -l` takes it.
 - from (--from at a shell): The cursor to read from; the feed's end when none.
 - for (--for at a shell): The bound, as `nemia wait --for` takes it (30s, 4m).
 
@@ -1117,7 +1117,7 @@ Calls `POST /api/namespaces/:namespace/runs/:name/prune`.
 Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
+- name (<runId> at a shell): The run's name.
 - unmerged (--unmerged at a shell): Prunes a run nobody merged (--unmerged).
 - artifacts (--artifacts at a shell): Prunes its steps' files too (--artifacts).
 - preview: Judges and lists it with what it would free, removing nothing, as nemia prune does before it asks.
@@ -1271,7 +1271,7 @@ Calls `PUT /api/policy/:name/proposal`.
 Its arguments:
 
 - name (<name> at a shell): The agent's name.
-- words: The proposal as JSON text, `{ "rules": [...], "guidance": [...] }`: the rules it proposes and the words kept as guidance.
+- words (--file at a shell): The proposal as JSON text, `{ "rules": [...], "guidance": [...] }`: the rules it proposes and the words kept as guidance.
 
 ## policy_confirm
 
@@ -1328,7 +1328,7 @@ Its arguments:
 
 - name (<name> at a shell): The agent's name.
 - factory (--factory at a shell): The factory whose steps at their gate are read; exactly one of `factory` and `run`.
-- run: The run whose steps at their gate are read; exactly one of `factory` and `run`.
+- run (--run at a shell): The run whose steps at their gate are read; exactly one of `factory` and `run`.
 
 ## doctor
 
@@ -1367,7 +1367,7 @@ Its arguments:
 - factory (--factory at a shell): The factory of a workflow's need, or the factory alone of a repository's need; absent for a place's or a harness's.
 - workflow (--workflow at a shell): The workflow of a workflow's need.
 - index (--index at a shell): Which of its fixes to start; the first where left out.
-- answers: The answers its asks were given, by their names.
+- answers (--answer at a shell): The answers its asks were given, by their names.
 
 ## token_add
 
@@ -1389,7 +1389,7 @@ Its arguments:
 
 - name (<name> at a shell): The new token's name: the device or the use it is for.
 - user (--user at a shell): The user a request presenting it signs in, by name (owner for your own device).
-- expiresAt: When the token expires, an ISO 8601 time after now; left out, it never expires.
+- expiresAt (--expires at a shell): When the token expires, an ISO 8601 time after now; left out, it never expires.
 
 ## token_ls
 
@@ -1558,8 +1558,8 @@ Calls `GET /api/runs/:runId/decision`.
 
 Its arguments:
 
-- runId: The run's id.
-- sensitive: Comma-separated globs whose changed files the decision shows in full (nemia decide --sensitive); else the `radius.checkAffecting` of its factory, none where it sets none.
+- runId (<runId> at a shell): The run's id.
+- sensitive (--sensitive at a shell): Comma-separated globs whose changed files the decision shows in full (nemia decide --sensitive); else the `radius.checkAffecting` of its factory, none where it sets none.
 - diffs: Comma-separated paths whose diffs it answers whole, * for every one; every other file's lines are left out, its path and counts kept. Not given, no diff is answered whole.
 
 - On the port: Sends diffs= where the call gives no diffs: give it to ask otherwise.
@@ -1578,14 +1578,14 @@ Calls the endpoint of the resource's kind, found through discovery when it is ca
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name; left out, the kind's objects are listed.
-- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
-- limit: The most items a list page holds, a whole number from 1.
-- continue: The token of the next page, as the last page named it.
-- labelSelector: The labels the items must hold, comma-joined: team=core,tier!=gold.
-- fieldSelector: The fields the items must hold, in the kind's own terms, as `explain <resource>` says.
+- resource (<resource> at a shell): The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name (<name> at a shell): The object's name; left out, the kind's objects are listed.
+- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
+- allNamespaces (-A, --all-namespaces at a shell): Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- limit (--limit at a shell): The most items a list page holds, a whole number from 1.
+- continue (--continue at a shell): The token of the next page, as the last page named it.
+- labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
+- fieldSelector (--field-selector at a shell): The fields the items must hold, in the kind's own terms, as `explain <resource>` says.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
@@ -1623,9 +1623,9 @@ Calls the endpoint of the resource's kind, found through discovery when it is ca
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
+- resource (<resource> at a shell): The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name (<names> at a shell): The object's name.
+- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 
 ## label
@@ -1641,12 +1641,12 @@ Calls the endpoint of the resource's kind, found through discovery when it is ca
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
+- resource (<resource> at a shell): The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name (<resource> at a shell): The object's name.
+- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
-- labels: The edits, in kubectl's words: key=value to set a label, key- to remove one.
-- overwrite: Whether a set may change a value the label already has; left out, it may not.
+- labels (<labels> at a shell): The edits, in kubectl's words: key=value to set a label, key- to remove one.
+- overwrite (--overwrite at a shell): Whether a set may change a value the label already has; left out, it may not.
 
 ## copy
 
@@ -1661,9 +1661,9 @@ Calls the endpoint of the resource's kind, found through discovery when it is ca
 
 Its arguments:
 
-- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
-- name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
+- resource (<resource> at a shell): The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name (<name> at a shell): The object's name.
+- namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 
 ## propose
@@ -1679,12 +1679,12 @@ Calls `POST /api/namespaces/:namespace/proposals`.
 
 Its arguments:
 
-- namespace: The factory's namespace.
+- namespace (-n, --namespace at a shell): The factory's namespace.
 - dryRun: All previews the call: nothing is written, and the answer is the plan.
-- objects: The objects the proposal applies, each as apply takes it.
-- applyAt: When the proposal applies; absent: at approval.
-- title: The title: one line that says what the proposal changes.
-- body: What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.
+- objects (-f, --filename, --objects at a shell): The objects the proposal applies, each as apply takes it.
+- applyAt (--at at a shell): When the proposal applies; absent: at approval.
+- title (--title at a shell): The title: one line that says what the proposal changes.
+- body (--body at a shell): What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.
 
 ## propose_undo
 
@@ -1699,10 +1699,10 @@ Calls `POST /api/namespaces/:namespace/proposals/:name/undo`.
 
 Its arguments:
 
-- namespace: The factory's namespace.
-- name: The object's name in the namespace.
-- title: The title: one line that says what the proposal changes.
-- body: Why it is undone, as Markdown, in the proposer's words; absent where the title says it.
+- namespace (-n, --namespace at a shell): The factory's namespace.
+- name (--undo at a shell): The object's name in the namespace.
+- title (--title at a shell): The title: one line that says what the proposal changes.
+- body (--body at a shell): Why it is undone, as Markdown, in the proposer's words; absent where the title says it.
 
 ## proposals_approve
 
@@ -1767,7 +1767,7 @@ Calls `GET /api/runs/:name/record`.
 
 Its arguments:
 
-- name: The run's name, found among the runs the store lists in any namespace.
+- name (<runId> at a shell): The run's name, found among the runs the store lists in any namespace.
 - include (--include at a shell): The parts the read answers, comma-separated: record, lines, concluded, timeline; record where none is named.
 
 ## step
@@ -1832,7 +1832,7 @@ Calls `GET /api/factories/:name/commands`.
 
 Its arguments:
 
-- name: The factory's name.
+- name (<factory> at a shell): The factory's name.
 
 ## factory_permissions
 
@@ -1849,7 +1849,7 @@ Calls `GET /api/factories/:name/permissions`.
 
 Its arguments:
 
-- name: The factory's name.
+- name (<factory> at a shell): The factory's name.
 
 ## factory_server_sign-in
 
@@ -1865,8 +1865,8 @@ Calls `GET /api/namespaces/:namespace/mcpservers/:name/sign-in`.
 
 Its arguments:
 
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<server> at a shell): The object's name, unique in its namespace for its kind.
 
 ## workflows_keys
 

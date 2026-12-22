@@ -17,7 +17,10 @@ export {
   type Flag,
   type Positional,
   type Spec,
+  type VerbPort,
+  type WordPort,
 } from './command.ts';
+export { type PairVerdict, portBreaks, type PortBreak, wordKeysOf } from './port-words.ts';
 export {
   COMMAND_WORDS,
   MOVED_COMMANDS,
@@ -43,7 +46,7 @@ export {
   takesOf,
   type Said,
 } from './commands-flags.ts';
-export { MACHINE_VERBS, type MachineVerb, STREAM_COMMANDS, type StreamCommand } from './commands-machine.ts';
+export { HOLDS_DAEMON, MACHINE_VERBS, type MachineVerb, READS_DISK, STREAM_COMMANDS, type StreamCommand } from './commands-machine.ts';
 export {
   APPROVE_WORDS,
   ASSIGN_WORDS,
@@ -94,8 +97,13 @@ export {
 } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from './commands-factories-templated.ts';
-export { APPLY_SPEC } from './commands-apply.ts';
-export { NO_TRUST } from './commands-flags.ts';
+export { APPLY_WORDS } from './commands-apply.ts';
+export { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, EXPLAIN_WORDS, LABEL_WORDS, PROPOSE_WORDS } from './commands-general.ts';
+export { GET_WORDS } from './commands-general-get.ts';
+export { CLIENT_WORDS, type ClientCommand, EDIT_WORDS, SETS_UP } from './commands-client.ts';
+export { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
+export { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
+export { NO_TRUST, PRINTS } from './commands-flags.ts';
 export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 export { FACTORY_MANUAL } from './commands-factories-manual.ts';
 export {

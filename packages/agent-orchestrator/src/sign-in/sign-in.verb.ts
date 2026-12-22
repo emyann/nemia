@@ -4,6 +4,7 @@
  * `status` says whether one is kept, its file's mode and its age, warning of one near or past its year, never the token. Served on
  * the CLI alone, where the store's machine is, and out of an agent's reach (class `none`) but for the status, which reads no token.
  */
+import { SETS_UP } from 'objects';
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Command } from '../command/entry.verb.ts';
@@ -99,6 +100,7 @@ const CLAUDE_TOKEN_SET: Command<ClaudeTokenSet> = {
   writes: true,
   class: 'none',
   only: CLI_ONLY,
+  port: SETS_UP,
   handler: () =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.flatMap(awaited(tokenGiven), (token) => tried(() => ({ file: writeClaudeToken(home, token) }))),
@@ -126,6 +128,7 @@ export const CLAUDE_TOKEN_STATUS: Command<ClaudeTokenStatus> = {
   writes: false,
   class: 'read',
   only: CLI_ONLY,
+  port: SETS_UP,
   handler: () => Effect.flatMap(StoreRoot, (home) => tried(() => claudeTokenStatus(home))),
   print: (status) =>
     status.state === 'set'
@@ -154,6 +157,7 @@ export const CLAUDE_TOKEN_RM: Command<ClaudeTokenRemoved> = {
   writes: true,
   class: 'none',
   only: CLI_ONLY,
+  port: SETS_UP,
   handler: () =>
     Effect.flatMap(StoreRoot, (home) => tried(() => ({ removed: removeClaudeToken(home), file: claudeTokenStatus(home).file }))),
   print: ({ removed, file }) => [

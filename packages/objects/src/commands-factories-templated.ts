@@ -154,6 +154,7 @@ const BLOCK: Flag = {
   kind: 'text',
   key: 'blocks',
   many: true,
+  port: { keys: ['addOns'] },
   takes:
     '--block takes a block a catalog lists, by its kind, its name and the catalog: --block agent/writer@alice, and workflow/ or skill/ alike',
 };
@@ -273,6 +274,7 @@ const RESOLVE_SPEC: Spec = {
       kind: 'text',
       key: 'file',
       way: true,
+      port: { keys: ['text'] },
       takes: '--file takes the file that holds what the conflict becomes: nemia factory resolve <name> <conflict> --file <path>',
     },
   ],

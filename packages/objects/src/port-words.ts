@@ -1,0 +1,193 @@
+/**
+ * What a command line and the MCP port each have of the other. Every verb of the command table names its tool or its reason to have none
+ * (`CommandWords.port`), every flag and positional of a verb with a tool the key it is or its reason to have none (`WordPort`), and every
+ * tool and key a word that gives it or a reason. `portBreaks` names what neither says, in both directions, reading each tool's keys off
+ * the `Api` (`toolWordsOf`), so a verb, a flag or a key added to one seat alone is a break. Pure.
+ */
+import type { PairVerdict, PairVerdictOf } from '../contracts/port-pair.contract.ts';
+import type { CommandWords, Flag, Positional, WordPort } from './command.ts';
+import { type DescribedApi, type ToolWords, toolWordsOf } from './tool-words.ts';
+
+export type { PairVerdict } from '../contracts/port-pair.contract.ts';
+
+/**
+ * How one thing of a seat stands (`contracts/port-pair.contract.ts`).
+ * @param paired Whether the counterpart the table names is there.
+ * @param why The reason the table gives for having none, null where it gives none.
+ */
+export const pairVerdict: PairVerdictOf = (paired, why) => {
+  if (why === null) return paired ? 'said' : 'unsaid';
+  if (why.trim() === '') return 'blank';
+  return paired ? 'stale' : 'said';
+};
+
+/** A verb of the table as the rule reads it: its words, whose spec one of the client's own verbs may lack. */
+type PortEntry = Pick<CommandWords, 'name' | 'usage' | 'help' | 'served' | 'general' | 'only' | 'port'> &
+  Partial<Pick<CommandWords, 'spec'>>;
+
+/**
+ * A break of the rule: the entry it is in; the `word` it is about, a flag as typed, a positional as `<key>`, a tool by its name, a key as
+ * `<tool>.<key>`, or null for the verb itself; the seat that has it; how it stands; and a sentence that names it and its fix.
+ */
+export type PortBreak = {
+  readonly entry: string;
+  readonly word: string | null;
+  readonly seat: 'cli' | 'port';
+  readonly verdict: Exclude<PairVerdict, 'said'>;
+  readonly message: string;
+};
+
+/** Why a verb whose command line takes no namespace has none to give, where its tool asks one. */
+const NAMESPACE_FOUND = 'the shell takes no namespace: the client finds it by the name typed';
+
+/** The reason `port` gives for having no counterpart, null where it names one or says nothing. */
+const offOf = (port: WordPort | undefined) => (port !== undefined && 'off' in port ? port.off : null);
+
+/** The tool `port` picks among its command's, where it names one. */
+const toolPicked = (port: WordPort | undefined) => (port !== undefined && 'tool' in port ? port.tool : undefined);
+
+/** The keys `word` fills of its command's arguments: its own, and each its `sets` fills. */
+const filledBy = (word: Pick<Flag, 'key' | 'sets'>) => [...(word.key === undefined ? [] : [word.key]), ...Object.keys(word.sets ?? {})];
+
+/**
+ * The keys of its command's tools that `word` gives: those its `port` names, none where it says a tool alone or a reason, else the key it
+ * fills and each its `sets` fills.
+ * @param word A flag or a positional of a command's spec.
+ */
+export const wordKeysOf = (word: Pick<Flag, 'key' | 'sets' | 'port'>) => {
+  const { port } = word;
+  if (port !== undefined) return ('keys' in port ? port.keys : []) satisfies readonly string[] as readonly string[];
+  return filledBy(word);
+};
+
+/** The keys a tool takes: its input's own, and those of each member of a payload that is one of several. */
+const keysOf = ({ inputSchema }: ToolWords) => [
+  ...new Set([
+    ...Object.keys(inputSchema.properties),
+    ...(inputSchema.anyOf ?? []).flatMap(({ properties }) =>
+      typeof properties === 'object' && properties !== null ? Object.keys(properties) : [],
+    ),
+  ]),
+];
+
+/** What to do of a word of the command line that stands so. */
+const WORD_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
+  unsaid:
+    "is no key of the command's tools and says no reason: name the key it is (`port: { keys }`) or the tool it picks (`port: { tool }`), add the key to the endpoint, or say why the port has none (`port: { off }`)",
+  blank: 'says no reason: say in `port.off` why the port has none',
+  stale: "is a key of the command's tools and says why it is none: take the reason out",
+};
+
+/** What to do of a tool, or a key of one, that stands so. */
+const TOOL_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
+  unsaid:
+    "is given by no word of the command line and says no reason: add the flag that gives it, name it on the word that does (`port`), or say why the shell has none in the verb's `port.own`",
+  blank: "says no reason: say in the verb's `port.own` why the shell has none",
+  stale:
+    "is given by a word of the command line, or is none of the verb's tools or keys, and has a reason: take it out of the verb's `port.own`",
+};
+
+/** What to do of a verb that stands so. */
+const VERB_FIX: Readonly<Record<PortBreak['verdict'], string>> = {
+  unsaid: 'has no tool on the MCP port and says no reason: link the endpoint its runner calls (`served`), or say why in `port: { off }`',
+  blank: 'says no reason: say why, in `port.off`, or in `only.why` where the api alone serves it',
+  stale: 'has a tool on the MCP port and says why it has none: take `port.off` out',
+};
+
+/** The break of `word` in `entry` where it stands other than `said`, its sentence ending on `fix`. */
+const breakOf = (
+  entry: string,
+  word: string | null,
+  seat: PortBreak['seat'],
+  verdict: PairVerdict,
+  fix: Readonly<Record<PortBreak['verdict'], string>>,
+) =>
+  (verdict === 'said'
+    ? []
+    : [{ entry, word, seat, verdict, message: `${word === null ? entry : `${entry}'s ${word}`} ${fix[verdict]}` }]) satisfies PortBreak[];
+
+/** A word of a spec as the rule reads it: how a break spells it, and what it says. */
+const wordsOf = (spec: NonNullable<PortEntry['spec']>) => [
+  ...spec.positionals.map((word: Positional) => ({ spelled: `<${word.key}>`, word: word as Pick<Flag, 'key' | 'sets' | 'port' | 'only'> })),
+  ...spec.flags.map((word) => ({ spelled: word.flag, word: word as Pick<Flag, 'key' | 'sets' | 'port' | 'only'> })),
+];
+
+/** The breaks of the words of `entry`'s spec, with the keys and the tools of `tools` they give. */
+function wordBreaks(entry: string, spec: NonNullable<PortEntry['spec']>, tools: readonly ToolWords[]) {
+  const keys = new Set(tools.flatMap(keysOf));
+  const given = new Set<string>();
+  const picked = new Set<string>();
+  const breaks = wordsOf(spec).flatMap(({ spelled, word }) => {
+    const off = offOf(word.port);
+    const named = off === null ? wordKeysOf(word) : filledBy(word);
+    const tool = toolPicked(word.port);
+    const paired =
+      (named.length > 0 || tool !== undefined) &&
+      named.every((key) => keys.has(key)) &&
+      (tool === undefined || tools.some(({ name }) => name === tool));
+    if (paired) for (const key of named) given.add(key);
+    if (paired && tool !== undefined) picked.add(tool);
+    const why = off ?? (paired ? null : (word.only?.why ?? null));
+    return breakOf(entry, spelled, 'cli', pairVerdict(paired, why), WORD_FIX);
+  });
+  return { breaks, given, picked };
+}
+
+/**
+ * The breaks of `tools`, the verb's, against what its words give: each tool but the first, which the verb alone calls, picked by a word;
+ * each key given by one; and each reason of `own` naming a tool or a key there is.
+ */
+function toolBreaks(
+  entry: string,
+  tools: readonly ToolWords[],
+  { given, picked }: { readonly given: ReadonlySet<string>; readonly picked: ReadonlySet<string> },
+  own: Readonly<Record<string, string>>,
+) {
+  const reason = (name: string) => (Object.hasOwn(own, name) ? (own[name] ?? null) : null);
+  const found = tools.flatMap((tool, at) => [
+    ...breakOf(entry, tool.name, 'port', pairVerdict(at === 0 || picked.has(tool.name), reason(tool.name)), TOOL_FIX),
+    ...keysOf(tool).flatMap((key) => {
+      const why = reason(key) ?? (key === 'namespace' && !given.has(key) ? NAMESPACE_FOUND : null);
+      return breakOf(entry, `${tool.name}.${key}`, 'port', pairVerdict(given.has(key), why), TOOL_FIX);
+    }),
+  ]);
+  const there = new Set(tools.flatMap((tool) => [tool.name, ...keysOf(tool)]));
+  const gone = Object.keys(own).filter((name) => !there.has(name));
+  return [...found, ...gone.flatMap((name) => breakOf(entry, name, 'port', 'stale', TOOL_FIX))];
+}
+
+/** The breaks of one entry, whose tools are `tools`. */
+function entryBreaks(entry: PortEntry, tools: readonly ToolWords[]) {
+  const { name, only, port, spec } = entry;
+  if (only?.side === 'api') return breakOf(name, null, 'port', pairVerdict(false, only.why), VERB_FIX);
+  const off = port !== undefined && 'off' in port ? port.off : null;
+  const verb = breakOf(name, null, 'cli', pairVerdict(tools.length > 0, off), VERB_FIX);
+  if (tools.length === 0) return verb;
+  if (spec === undefined)
+    return [
+      ...verb,
+      {
+        entry: name,
+        word: null,
+        seat: 'cli',
+        verdict: 'unsaid',
+        message: `${name} has a tool on the MCP port and no spec, so what its command line takes is said nowhere: give it its spec`,
+      },
+    ] satisfies PortBreak[];
+  const words = wordBreaks(name, spec, tools);
+  return [...verb, ...words.breaks, ...toolBreaks(name, tools, words, port !== undefined && 'own' in port ? port.own : {})];
+}
+
+/**
+ * Where the command line and the MCP port lack something of each other that the table does not say, a break each: a verb with no tool and
+ * no reason; a flag or a positional of a verb with a tool that is no key of it and says no reason; a verb with a tool and no spec; a tool
+ * or a key no word gives and no reason covers; and a reason that says nothing, or that is no longer true. An entry the api alone serves is
+ * a tool with no command line, which its `only.why` excuses.
+ * @param entries The verbs of the command table and the client's own, each with its links, its spec and what it says of the port.
+ * @param api The Api whose endpoints the links name, which each tool's keys are read off.
+ */
+export function portBreaks(entries: readonly PortEntry[], api: DescribedApi) {
+  const tools = new Map<string, ToolWords[]>();
+  for (const { verb, words } of toolWordsOf(entries, [], api)) tools.set(verb.name, [...(tools.get(verb.name) ?? []), words]);
+  return entries.flatMap((entry) => entryBreaks(entry, tools.get(entry.name) ?? []) satisfies PortBreak[] as PortBreak[]);
+}

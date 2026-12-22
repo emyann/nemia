@@ -1,10 +1,10 @@
 /**
- * A skill installed from its source, pinned, and its update, judged by what is pure (`contracts/skill-install.contract.ts` proves the first
- * and the last): what the source a person types names (`skillSourceOf`), which folder of a fetched repository is the skill
- * (`skillFolderIn`), what an update does (`skillUpdateOf`), and which files differ between two folders (`filesChanged`). The fetch, the
- * digests and the writes are `install.store.ts`'s and `install.verb.ts`'s.
+ * A skill installed from its source, pinned, and its update, judged by what is pure (`contracts/skill-install.contract.ts` proves
+ * `skillSourceOf`, `skillsShSourceOf` and `skillUpdateOf`): what the source a person types names (`sourceRead`), which folder of a
+ * fetched repository is the skill (`skillFolderIn`), what an update does (`skillUpdateOf`), and which files differ between two folders
+ * (`filesChanged`). The fetch, the digests and the writes are `install.store.ts`'s and `install.verb.ts`'s.
  */
-import type { SkillSourceOf, SkillUpdateOf } from '../../../contracts/skill-install.contract.ts';
+import type { SkillSourceOf, SkillsShSourceOf, SkillUpdateOf } from '../../../contracts/skill-install.contract.ts';
 
 const GITHUB = 'https://github.com/';
 const TREE = '/tree/';
@@ -111,12 +111,12 @@ export const skillSourceOf: SkillSourceOf = (given) => {
       message:
         'A source URL that carries a password is refused: Nemia holds no credential. Give the URL without it, and set up a git credential helper or an SSH key on the machine Nemia runs on.',
     };
-  if (isShorthand(given)) return { kind: 'git', url: GITHUB + given, ref: null, path: null };
-  if (given.startsWith('/')) return { kind: 'git', url: given, ref: null, path: null };
+  if (isShorthand(given)) return { kind: 'git', url: GITHUB + given, ref: null, path: null, skill: null };
+  if (given.startsWith('/')) return { kind: 'git', url: given, ref: null, path: null, skill: null };
   if (!hasForm(given))
     return {
       kind: 'refused',
-      message: `${given} is no source a skill is installed from: give owner/repo, a GitHub folder URL (https://github.com/<owner>/<repo>/tree/<ref>/<path>), a git URL, or the absolute path of a git repository.`,
+      message: `${given} is no source a skill is installed from: give owner/repo, a GitHub folder URL (https://github.com/<owner>/<repo>/tree/<ref>/<path>), a page of skills.sh (https://www.skills.sh/<owner>/<repo>/<skill>), a git URL, or the absolute path of a git repository.`,
     };
   if (isTree(given)) {
     const parts = treeParts(given);
@@ -125,9 +125,42 @@ export const skillSourceOf: SkillSourceOf = (given) => {
         kind: 'refused',
         message: `${given} is no folder of a repository: give https://github.com/<owner>/<repo>/tree/<ref>/<path>, with a path inside the repository.`,
       };
-    return { kind: 'git', url: parts.url, ref: parts.ref, path: parts.path };
+    return { kind: 'git', url: parts.url, ref: parts.ref, path: parts.path, skill: null };
   }
-  return { kind: 'git', url: given, ref: null, path: null };
+  return { kind: 'git', url: given, ref: null, path: null, skill: null };
+};
+
+/** Whether `name` is a name in a page's address: not empty, no query, fragment or space in it, and no step aside. */
+const isPageName = (name: string) =>
+  name.length > 0 && name !== '.' && name !== '..' && !name.includes('?') && !name.includes('#') && !name.includes(' ');
+
+/**
+ * What a page of skills.sh names, by the segments of its path: the repository on GitHub, and the skill where the page is a skill's.
+ * @param segments The segments of the page's path, its host left out.
+ * @public The contract `skill-install` proves it by its name.
+ */
+export const skillsShSourceOf: SkillsShSourceOf = (segments) => {
+  const [owner = '', repo = '', skill] = segments;
+  const isPage = (segments.length === 2 || segments.length === 3) && segments.every(isPageName) && owner !== 'site';
+  if (isPage) return { kind: 'git', url: GITHUB + owner + '/' + repo, ref: null, path: null, skill: skill ?? null };
+  return {
+    kind: 'refused',
+    message:
+      "That page of skills.sh names no repository: give a skill's page, https://www.skills.sh/<owner>/<repo>/<skill>, or a repository's, https://www.skills.sh/<owner>/<repo>.",
+  };
+};
+
+/** The addresses skills.sh answers at. */
+const SKILLS_SH = ['https://www.skills.sh', 'https://skills.sh'] as const;
+
+/**
+ * What the source `given` names, in every form a source takes: a page of skills.sh by its segments (`skillsShSourceOf`), which is never
+ * fetched, and any other text as `skillSourceOf` reads it.
+ * @param given The source as a person typed it.
+ */
+export const sourceRead = (given: string) => {
+  const site = SKILLS_SH.find((host) => given === host || given.startsWith(`${host}/`));
+  return site === undefined ? skillSourceOf(given) : skillsShSourceOf(given.slice(site.length + 1).split('/'));
 };
 
 /**

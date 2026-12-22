@@ -9,14 +9,14 @@
  * pin alone where only files outside the skill changed; and refuses a skill gone from its source, keeping its folder.
  * Its store is its own at `ROOT`, given as `ENV`.
  */
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { scratch } from 'test-kit/scratch';
-import { runWith as runEngine, gitPlaceLayer, SKILLS_INSTALL, SKILLS_UPDATE } from '../src/runner.ts';
+import { runWith as runEngine, CATALOGS_ADD, gitPlaceLayer, SKILLS_INSTALL, SKILLS_UPDATE } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
@@ -119,6 +119,22 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
     await assert.rejects(
       runWith(e, SKILLS_INSTALL.handler({ source: 'not a source' })),
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'source' }),
+    );
+  });
+
+  test('a page of skills.sh names the skill of its repository, a repository is a catalog, and another --skill beside it is refused', async () => {
+    const page = 'https://www.skills.sh/fixture/skills/other';
+    const config = path.join(ROOT, 'gitconfig');
+    fs.writeFileSync(config, `[url "${repo}"]\n\tinsteadOf = https://github.com/fixture/skills\n`);
+    vi.stubEnv('GIT_CONFIG_GLOBAL', config);
+    const planned = await runWith(e, SKILLS_INSTALL.handler({ source: page, dryRun: true }));
+    assert.equal(planned.name, 'other');
+    const catalog = await runWith(e, CATALOGS_ADD.handler({ source: 'https://www.skills.sh/fixture/skills', name: 'paged' }));
+    assert.deepEqual(catalog.status.items.map((item) => item.name).sort(), ['other', 'tidy']);
+    vi.unstubAllEnvs();
+    await assert.rejects(
+      runWith(e, SKILLS_INSTALL.handler({ source: page, skill: 'tidy' })),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Skill', field: 'skill' }),
     );
   });
 

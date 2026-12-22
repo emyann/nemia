@@ -12,12 +12,12 @@
  * the two proved helpers is unknown).
  *
  * `definitionWriteRefusal`: the api writes the person's library alone, at the store's level alone (`/api/skills`, `/api/agents`,
- * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way, and a checkout's in
- * its repository; a replace of a factory's own Workflow in its namespace is saved as an approved proposal (`saveProgram`). Its laws are
- * `contracts/definition-write.contract.ts`'s.
+ * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way, and a checkout's in its
+ * repository; a replace of a factory's own Workflow or Agent in its namespace is saved as an approved proposal (`saveProgram`). Its laws
+ * are `contracts/definition-write.contract.ts`'s.
  */
 import type { DefinitionOrigin, DefinitionServedOf, DefinitionFound, HeldOriginsOf } from '../../contracts/definition-served.contract.ts';
-import type { DefinitionWriteRefusal } from '../../contracts/definition-write.contract.ts';
+import type { DefinitionKind, DefinitionWriteRefusal } from '../../contracts/definition-write.contract.ts';
 
 export type { DefinitionFound, DefinitionListed, DefinitionOrigin } from '../../contracts/definition-served.contract.ts';
 export type { DefinitionWrite, WriteAt, WriteRefused } from '../../contracts/definition-write.contract.ts';
@@ -84,9 +84,10 @@ const BUILTIN_KEPT =
 /**
  * A library definition a factory uses is not removed.
  * @param users The factories that use it.
+ * @param kind The kind of the definition, which says the command that takes it off a factory.
  */
-const inUse = (users: readonly string[]) =>
-  `${users.join(', ')} use${users.length === 1 ? 's' : ''} it: take it off each first (\`nemia library rm <kind> <name> --factory <factory>\`), then remove it.`;
+const inUse = (users: readonly string[], kind: DefinitionKind) =>
+  `${users.join(', ')} use${users.length === 1 ? 's' : ''} it: ${kind === 'Skill' ? 'take its name off the skills line of each agent and step that names it, and it off each list (`nemia skills drop <name> --factory <factory>`)' : `take it off each first (\`nemia library rm ${kind} <name> --factory <factory>\`)`}, then remove it.`;
 
 /**
  * Why the api refuses a write of a definition, with the way to make it instead, or null where it writes it.
@@ -94,11 +95,12 @@ const inUse = (users: readonly string[]) =>
  * @param does What the write does: create, replace, remove or act.
  * @param there The origin that holds the name served now, or `none` where nothing does.
  * @param users The factories that use the definition: each that has added it or fills a step with it.
- * @param kind The kind of the definition written: a replace of a factory's own Workflow in its namespace goes on, saved as a proposal.
+ * @param kind The kind of the definition written: a replace of a factory's own Workflow or Agent in its namespace goes on, saved as a
+ * proposal.
  */
 export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, users, kind) => {
   if (at === 'factory') {
-    if (does === 'replace' && there === 'factory' && kind === 'Workflow') return null;
+    if (does === 'replace' && there === 'factory' && (kind === 'Workflow' || kind === 'Agent')) return null;
     if (does === 'create' || there === 'factory') return { kind: 'Invalid', way: 'factory', message: FACTORYS_WAY };
     if (there === 'repo') return { kind: 'Invalid', way: 'repository', message: REPOSITORYS_WAY };
     return { kind: 'Invalid', way: 'library', message: LIBRARYS_WAY };
@@ -107,5 +109,5 @@ export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, 
   if (there === 'none') return { kind: 'NotFound', message: NONE };
   if (does !== 'remove') return null;
   if (there === 'builtin') return { kind: 'Invalid', message: BUILTIN_KEPT };
-  return users.length === 0 ? null : { kind: 'Conflict', users: [...users], message: inUse(users) };
+  return users.length === 0 ? null : { kind: 'Conflict', users: [...users], message: inUse(users, kind) };
 };

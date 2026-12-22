@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { DefinitionTrail } from '../components/agent/AgentParts';
 import { SkillPage } from '../components/agent/SkillPage';
 import { skillQuery } from '../lib/api/skills.ts';
@@ -21,7 +21,8 @@ export const Route = createFileRoute('/agents_/skills/$from/$skill')({
 /** The skill's page, read off its address. */
 function Page() {
   const { from, skill } = Route.useParams();
-  return <SkillPage from={from} name={skill} place={Route.useSearch()} />;
+  const navigate = useNavigate();
+  return <SkillPage from={from} name={skill} place={Route.useSearch()} onRemoved={() => navigate({ to: '/library' })} />;
 }
 
 /** That the skill could not be loaded, and why, under where its page is. */

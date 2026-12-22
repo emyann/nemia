@@ -116,6 +116,7 @@ import type { ListedModel } from '../../contracts/listed-models.contract.ts';
 import { answerOptionsRefusalOf } from './answer-options.ts';
 import { TaskId } from '../core/model.ts';
 import { hostBackend } from '../harness/host.ts';
+import { wallBackend, wallRefusal } from '../harness/wall-backend.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
@@ -974,7 +975,11 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
  * @param options The engine's options: where its store is, the Claude Code it runs and the slice its scopes are made in.
  */
 const heldOf = (options: EngineOptions) => {
-  const backend = hostBackend({ cgroupParent: options.cgroupParent });
+  const unwalled = wallRefusal();
+  const backend =
+    process.env.AE_WALL !== 'off' && unwalled === undefined
+      ? wallBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall })
+      : hostBackend({ cgroupParent: options.cgroupParent, unwalled });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
   return { backend, attached };
 };

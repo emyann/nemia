@@ -58,7 +58,7 @@ const TRY: TryFact = {
     { name: 'types', ms: 120, verdict: 'refused' },
   ],
   pictures: { handed: 2, shown: 1 },
-  memory: { peakMb: 512, admittedMb: 1024 } as unknown as NonNullable<TryFact['memory']>,
+  memory: { peakBytes: 512 * 1024 ** 2, inUsePeakBytes: 300 * 1024 ** 2, askedBytes: 1024 ** 3 },
 };
 
 /** A fact's rows as the tables hold them, read back. */

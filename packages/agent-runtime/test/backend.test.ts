@@ -13,3 +13,9 @@ test('the host backend cannot wall, and refuses a session with no network', () =
   assert.equal(host.declared.holds.networkNone, 'refused');
   assert.equal(host.declared.holds.memoryLimit, 'refused');
 });
+
+test('the host backend the engine falls back to reads its need as missing, with the words that fix it', () => {
+  const words = 'Install bubblewrap: `sudo apt-get install bubblewrap`.';
+  assert.deepEqual(hostBackend({ unwalled: words }).declared.need, { met: false, words });
+  assert.deepEqual(hostBackend().declared.need, { met: true });
+});

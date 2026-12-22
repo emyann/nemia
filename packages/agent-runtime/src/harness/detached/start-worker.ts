@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withoutTelemetry } from '../telemetry.ts';
 import { countSpawn } from '../../core/engine/tally.ts';
-import type { Backend } from '../backend.ts';
+import type { Backend, Wrap } from '../backend.ts';
 import type { SpawnRequest } from '../seam.ts';
 
 /** The worker a detached run is spawned with, `bin/ae-worker.ts`, found from this file's own folder. */
@@ -31,17 +31,19 @@ const isDirectory = (p: string) => {
  * tells the worker to record the scope's folder; both absent, with the argv, where the host makes no scope and the run has no limit.
  * @param r The spawn asked for: its `cwd`, and its memory limit, where it has one.
  * @param backend Where the session runs: asked for its scope, or its refusal.
+ * @param own The folders the session's harness writes of its own, which a backend that walls gives back to it.
  */
-export const startable = (r: SpawnRequest, backend: Backend) => {
+export const startable = (r: SpawnRequest, backend: Backend, own?: readonly string[]) => {
   if (!isDirectory(r.cwd)) throw new Error(`cwd ${r.cwd} is not a directory`);
-  const scope = backend.place(r);
-  if (scope !== undefined && 'refused' in scope) throw new Error(scope.refused);
-  return (scope === undefined ? {} : { ...scope, scoped: true }) satisfies { memoryLimit?: number; argv?: string[]; scoped?: true } as {
-    memoryLimit?: number;
-    argv?: string[];
-    scoped?: true;
-  };
+  const placed = backend.place(r, own);
+  if (placed !== undefined && 'refused' in placed) throw new Error(placed.refused);
+  if (placed === undefined) return {} satisfies { memoryLimit?: number; argv?: string[]; scoped?: true; wrap?: Wrap } as Started;
+  const { wrap, ...scope } = placed;
+  return { ...(scope.argv.length > 0 ? { ...scope, scoped: true } : {}), ...(wrap ? { wrap } : {}) };
 };
+
+/** What `startable` answers: the scope's limit and argv where it makes one, `scoped` with the argv, and the wall's `wrap`. */
+type Started = { memoryLimit?: number; argv?: string[]; scoped?: true; wrap?: Wrap };
 
 /**
  * Starts the detached worker on the run file `file`, in `cwd`, and lets it go: in its own process group, its streams closed, in the

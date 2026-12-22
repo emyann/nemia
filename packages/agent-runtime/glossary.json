@@ -161,11 +161,26 @@
     },
     {
       "term": "Backend",
-      "meaning": "where a session runs, chosen by the runtime alone and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. The host's, a bare spawn under a cgroup scope, is the only one built (`packages/agent-runtime/docs/backends.md`).",
+      "meaning": "where a session runs, chosen by the runtime alone and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`).",
       "type": "BackendDeclaration",
       "retired": [
         { "spelling": "ExecutionPlace", "card": "runtime: Where a session runs becomes a seam with a contract" }
       ]
+    },
+    {
+      "term": "Wall",
+      "meaning": "what a walled session may reach of the disk, judged by `wallOf`: its grants, parents first, or the refusal of a folder it was handed that holds the home or a store.",
+      "type": "WallPlan"
+    },
+    {
+      "term": "Grant",
+      "meaning": "one path a wall gives back to a walled session, to read alone or to read and write.",
+      "type": "Grant"
+    },
+    {
+      "term": "Processes",
+      "meaning": "which processes a backend's session can see and signal: `own` (a pid namespace of its own) or `shared` (the host's too).",
+      "type": "Processes"
     },
     {
       "term": "Hold",

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import { CutComboBox } from './CutComboBox';
+import { fillsItsBox } from './fills.fixture';
 import { ON_PLAIN } from './stories.fixture';
 
 /** The look's line of text with suggestions: its label above, the cut field, and the suggestions in a list beside it. */
@@ -10,7 +11,10 @@ export default meta;
 
 type Story = StoryObj<typeof CutComboBox>;
 
-/** The labels in use, each with how many cards hold it: picking one is `onPick`, Enter on text no suggestion is on is `onSubmit`. */
+/**
+ * The labels in use, each with how many cards hold it: picking one is `onPick`, Enter on text no suggestion is on is `onSubmit`. The
+ * input fills the field, so a click at its right edge opens the suggestions.
+ */
 export const Suggesting: Story = {
   args: { label: 'Labels', placeholder: 'key=value', onPick: fn(), onSubmit: fn() },
   render: (args) => {
@@ -30,7 +34,7 @@ export const Suggesting: Story = {
     );
   },
   play: async ({ args, canvasElement, userEvent }) => {
-    await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Labels' }));
+    await fillsItsBox(within(canvasElement).getByRole('combobox', { name: 'Labels' }));
     await userEvent.click(await within(document.body).findByRole('option', { name: /area: board/ }));
     await expect(args.onPick).toHaveBeenCalledWith('area=board');
   },

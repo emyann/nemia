@@ -26,6 +26,9 @@ import {
   SKILL_HELD_IN,
   SKILL_LOADED_BY,
   SPAN_AT,
+  STEP_ASK_KINDS,
+  STEP_ASK_STATES,
+  STEP_ASK_TARGETS,
   WRITTEN_CONDITION_STATUSES,
 } from './words.ts';
 
@@ -269,6 +272,9 @@ export const StepCondition = Schema.Struct({
   unblock: Schema.NullOr(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
+  }),
+  by: Schema.optionalKey(Actor).annotate({
+    description: 'The person who wrote it, where it is a thing to do the step asks; absent on a condition a check waits on.',
   }),
 }).annotate({
   identifier: 'StepCondition',
@@ -660,3 +666,51 @@ export const StepBudget = Schema.Struct({
   of: NullString.annotate({ description: 'What its tries have cost of the cap, in words; null where none was measured.' }),
   over: Schema.Boolean.annotate({ description: 'Whether its tries have cost more than the cap.' }),
 });
+
+/** Where what a wait is on stands (`StepAsk`'s `on`): a run, or a card by the run its work stands at. */
+const StepAskOn = Schema.Struct({
+  kind: Schema.Literals(STEP_ASK_TARGETS).annotate({ description: 'Whether it waits on a run or on a card.' }),
+  name: Schema.String.annotate({ description: "The run's id, or the card's name." }),
+  run: NullString.annotate({
+    description: "The run waited on, or the one the card's work stands at; null where no run was started from it.",
+  }),
+  title: NullString.annotate({
+    description: "The first line of the run's brief or of the card, for a person to read; null where unknown.",
+  }),
+  status: NullString.annotate({ description: 'The run in one word, as nemia get runs says it; null where there is none to say.' }),
+  step: NullString.annotate({ description: 'The step of that run at work now; null where none is, and where the read is a list.' }),
+  costUsd: Schema.NullOr(Schema.Finite).annotate({
+    description: 'What that run has cost so far, in dollars; null where none was measured, and where the read is a list.',
+  }),
+  needsYou: Schema.Boolean.annotate({
+    description: 'Whether it waits on a person: the run asks one, or never succeeds without one.',
+  }),
+  message: Schema.String.annotate({ description: 'Where it stands, in words, with why it is never met on its own where it is not.' }),
+});
+
+/**
+ * One thing a step asks of the person around its gate (`stepAsksServed`, served.verb.ts): a wait on other work, or a thing only a person
+ * can do outside Nemia. It never blocks the approval.
+ */
+export const StepAsk = Schema.Struct({
+  name: Schema.String.annotate({ description: "The ask's name, unique among the step's asks." }),
+  kind: Schema.Literals(STEP_ASK_KINDS).annotate({
+    description: 'What is asked: wait, on a run or a card to succeed; or do, a thing only a person can do outside Nemia.',
+  }),
+  words: Schema.String.annotate({ description: 'What is asked, in one line.' }),
+  why: Schema.String.annotate({ description: 'Why the step asks it, in its own words.' }),
+  state: Schema.Literals(STEP_ASK_STATES).annotate({ description: 'Whether it is still open or met.' }),
+  metAt: NullString.annotate({
+    description: 'When it was met, an ISO 8601 time; null while it is open, and for work that succeeded, whose own run says when.',
+  }),
+  metBy: Schema.NullOr(Actor).annotate({
+    description: 'Who met it: who ticked the thing to do, or released the run waited on; null while it is open, and where nobody is named.',
+  }),
+  on: Schema.NullOr(StepAskOn).annotate({ description: 'What a wait is on and where it stands; null for a thing to do.' }),
+  holds: Schema.Boolean.annotate({ description: "Whether the step's approval holds the run until it is met, and it is not met yet." }),
+  command: NullString.annotate({ description: 'The command that meets it by hand; null once it is met, and where none does.' }),
+}).annotate({
+  identifier: 'StepAsk',
+  description: 'One thing a step asks of the person around its gate: a wait on a run or a card, or a thing to do outside Nemia.',
+});
+export type StepAsk = typeof StepAsk.Type;

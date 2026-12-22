@@ -454,6 +454,17 @@ export const RunApproved = Schema.Struct({
         'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
     }),
   ),
+  hold: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        runs: Strings.annotate({ description: 'The runs it waits for, each until it succeeds.' }),
+        cards: Strings.annotate({ description: 'The cards it waits for, each until its work succeeds.' }),
+      }),
+    ).annotate({
+      description:
+        'The hold the approval put on the run, until every wait the step asks is met: nemia hold <run> --off lifts it by hand; null where it put none.',
+    }),
+  ),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({
       description: "When and by whom the approval, or a loop's acceptance, was taken back (--off); absent for one given.",
@@ -575,6 +586,15 @@ export type RunHold = typeof RunHold.Type;
 const RunHoldWritten = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the hold was put.' }),
   until: Strings.annotate({ description: 'The runs it waits on to succeed, in the order they were named.' }),
+  cards: Schema.optionalKey(
+    Strings.annotate({ description: 'The cards it waits on, each until its work succeeds; absent where it names none.' }),
+  ),
+  gate: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The step whose approval put the hold.' }),
+      try: Schema.Finite.annotate({ description: 'The try that was approved.' }),
+    }).annotate({ description: 'The approval that put it; absent on one a person put themselves.' }),
+  ),
   why: Schema.optionalKey(Schema.String.annotate({ description: "The person's words for why; absent where none were given." })),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'Who put it; absent on a file older code wrote.' })),
   actor: Schema.optionalKey(Actor),

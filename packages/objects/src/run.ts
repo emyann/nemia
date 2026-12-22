@@ -25,6 +25,7 @@ import {
   StepFiled,
   StepGate,
   StepUsed,
+  StepAsk,
 } from './run-step.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
@@ -456,6 +457,12 @@ export const RunStepStatus = Schema.Struct({
   budget: Schema.NullOr(StepBudget).annotate({
     description: 'Its cap in dollars and what its tries have cost of it, and whether they are over; null for a step with no budget.',
   }),
+  stepAsks: Schema.optionalKey(
+    List(StepAsk).annotate({
+      description:
+        'What the step asks of the person around its gate, as its closeout declares it: waits on other work, and things to do; absent where it asks nothing.',
+    }),
+  ),
   /** How many questions its closeout asks, on a step waiting on a person whose closeout asks some (`Listing`'s `asks`); left out else. */
   asks: Schema.optionalKey(
     Schema.Finite.annotate({
@@ -518,6 +525,15 @@ export const RunHolding = Schema.Struct({
     description:
       'The runs the hold waits for, each with why it never succeeds on its own where it will not, and whether it released the hold; empty for a hold that names none.',
   }),
+  cards: Schema.optionalKey(
+    Strings.annotate({ description: 'The cards the hold waits for, by name, each until its work succeeds; absent where it names none.' }),
+  ),
+  gate: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The step whose approval put the hold.' }),
+      try: Schema.Finite.annotate({ description: 'The try that was approved.' }),
+    }).annotate({ description: 'The approval that put the hold; absent on one a person put themselves (nemia hold).' }),
+  ),
   word: Schema.String.annotate({
     description: "What nemia get runs prints under the run for its hold, with the person's why and name where the hold has them.",
   }),
@@ -737,6 +753,19 @@ export const RunStatus = Schema.Struct({
   }),
   waitingOnYou: Strings.annotate({ description: 'The steps a person has to act on, by name; empty where none waits on one.' }),
   waitingOnYouWords: Strings.annotate({ description: 'What each of those steps waits on a person for, in words, one line a step.' }),
+  asking: Schema.optionalKey(
+    List(
+      Schema.Struct({
+        step: Schema.String.annotate({ description: 'The step at its gate.' }),
+        waits: Schema.Finite.annotate({ description: 'How many waits it asks are still open.' }),
+        toDo: Schema.Finite.annotate({ description: 'How many things to do it asks are still open.' }),
+        toFile: Schema.Finite.annotate({ description: 'How many changes its approval carries out, those not declined.' }),
+      }),
+    ).annotate({
+      description:
+        'What each step at its gate asks besides a yes, as counts; no row for a step that asks nothing more, and absent where none asks more.',
+    }),
+  ),
   gates: List(RunGate).annotate({
     description: "The steps of the run that are gates, in the order they run: each waits for a person's approval after it has signed off.",
   }),

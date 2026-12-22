@@ -106,7 +106,9 @@ const runStepParams = { ...runParams, step: Schema.String.annotate({ description
 /** A condition of a step, by its name. */
 const runConditionParams = {
   ...runStepParams,
-  condition: Schema.String.annotate({ description: "The condition's name, one a check of the step waits on in its condition:." }),
+  condition: Schema.String.annotate({
+    description: "The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.",
+  }),
 };
 
 /** An action's answer, taken and not yet done: a 202. */
@@ -278,7 +280,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.",
+    "Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Named as a thing to do the step asks around its gate, True says it is done and any other status that it is not, and only a person writes it. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.",
   ),
   HttpApiEndpoint.post('say', '/api/namespaces/:namespace/runs/:name/steps/:step/say', {
     params: runStepParams,

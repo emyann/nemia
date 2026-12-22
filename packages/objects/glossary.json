@@ -573,8 +573,32 @@
     },
     {
       "term": "Field shape",
-      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, changes for an applying node to carry out, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
+      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, changes for an applying node to carry out, asks of the person around its gate, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
       "type": "FieldShape"
+    },
+    {
+      "term": "Step ask",
+      "meaning": "one thing a step asks of the person around its gate, beside the yes: a wait on a run or a card, or a thing only a person can do outside Nemia; served on the step with its state, what it waits on and the command that meets it (`stepAsks`). It never blocks the approval. A choice between options is a question, and a card to file is a change.",
+      "type": "StepAsk"
+    },
+    {
+      "term": "Step ask kind",
+      "meaning": "which of the two a step ask is: `wait`, met when the run or the card's work succeeds, or `do`, met when a person says it is done.",
+      "type": "StepAskKind"
+    },
+    {
+      "term": "Step ask state",
+      "meaning": "where a step ask stands: `open` or `met`.",
+      "type": "StepAskState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out at each read from the awaited run or the written condition, never written down"
+      }
+    },
+    {
+      "term": "Step ask target",
+      "meaning": "what a wait names: a `Run` or a `Card`.",
+      "type": "StepAskTarget"
     },
     {
       "term": "Field widget",

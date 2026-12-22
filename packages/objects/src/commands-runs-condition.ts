@@ -48,6 +48,9 @@ export const CONDITION_WORDS = {
     "machine's memory kill, while retries: has tries left), retry (the step is tried again, told the",
     'message) or person (the step waits on you at once, no retry spent). Left out, the check is',
     "judged as a command's refusal is.",
+    '<name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True',
+    'says you did it, and is kept with who and when; --status Unknown takes that back. Only a person',
+    'writes it, at the gate or once the step is approved; a wait is met by the work it names.',
   ],
   spec: {
     positionals: [

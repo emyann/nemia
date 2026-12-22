@@ -455,6 +455,10 @@ export const StepFiled = Schema.Struct({
       peakLimitBytes: NullNumber.annotate({
         description: 'The limit in bytes of the attempt that peaked there; null where no peak was measured.',
       }),
+      inUsePeakBytes: NullNumber.annotate({
+        description:
+          'The most memory its session was read to hold in use, in bytes, file cache left out, over its attempts; null where none was measured, as it is kept only under a memory limit.',
+      }),
     }),
   ).annotate({
     description:

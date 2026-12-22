@@ -74,13 +74,14 @@ const POLL_MS = 20;
  * and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the holder's shipped polls. `said` keeps every
  * line the holder logged as it holds and as it lets go, at its level, so what it says is read rather than printed.
  */
-export const holder = async (root: string, letGoMs?: number, callsShare?: number, at: ScopeAt = {}) => {
+export const holder = async (root: string, letGoMs?: number, callsShare?: number, at: ScopeAt & { memoryBeatMs?: number } = {}) => {
   const attached = attachedSessions(root, STAND_IN, {
     holdPollMs: POLL_MS,
     gonePollMs: POLL_MS,
     ...(letGoMs === undefined ? {} : { letGoMs }),
     ...(callsShare === undefined ? {} : { callsShare }),
     backend: hostBackend(at),
+    ...(at.memoryBeatMs === undefined ? {} : { memoryBeatMs: at.memoryBeatMs }),
   });
   const scope = Scope.makeUnsafe();
   const said: string[] = [];

@@ -294,6 +294,11 @@
       "type": "TaskResources"
     },
     {
+      "term": "In-use peak",
+      "meaning": "the most memory a session's scope was read to hold in use, `memory.current` less the `inactive_file` of `memory.stat` (the kubelet's working set, file cache the kernel reclaims left out), the largest of the reads its runner took: the worker's on each beat and at the harness's exit, the attached holder's on each write of the run file and on its own beat (`inUsePeakBytes`, `memoryKept`, `packages/agent-runtime/src/harness/cgroup.ts`). Sampled, so a rise between two reads is missed: at most what it held, never above it. Carried on the attempt's `memory` beside `peakBytes`, never read by `decide`; absent where no read told it.",
+      "type": "ScopeMemory"
+    },
+    {
       "term": "Memory request",
       "meaning": "a task's `resources.requests.memory`, a Kubernetes quantity, or, where it names no resources, its engine's `defaultRequests` in force when it is admitted and as each attempt starts, recorded on its `starting` entry: what admission counts it at against the machine's memory, its limit standing for it where it gives none, as Kubernetes gives a container that names a limit and no request. Refused above its limit (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/filing.ts`).",
       "type": "TaskResources"

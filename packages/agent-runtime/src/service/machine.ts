@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import type { SliceMemory } from '../../contracts/admission.contract.ts';
+import { inUseOf } from '../harness/cgroup.ts';
 
 /** The machine's memory in bytes, as one reading gave it, and the slice the engine's scopes are made in where one was read. */
 export type MachineReading = { totalBytes: number; availableBytes: number; slice?: SliceMemory };
@@ -51,7 +52,7 @@ export const sliceMemoryOf = (folder: string) => {
     const current = Number(fs.readFileSync(`${folder}/memory.current`, 'utf8').trim());
     const inactive = /^inactive_file (\d+)$/m.exec(fs.readFileSync(`${folder}/memory.stat`, 'utf8'));
     if (!Number.isFinite(current)) return undefined;
-    return { maxBytes: Number(max), usedBytes: Math.max(0, current - Number(inactive?.[1] ?? 0)) } satisfies SliceMemory;
+    return { maxBytes: Number(max), usedBytes: inUseOf(current, Number(inactive?.[1] ?? 0)) } satisfies SliceMemory;
   } catch {
     return undefined;
   }

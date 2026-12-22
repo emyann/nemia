@@ -412,6 +412,16 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
     .catch(record);
 };
 
+/** The bounds a test shortens and the harness's bin, on top of the backend (`attachedSessions`'s `options`). */
+type HolderBounds = {
+  letGoMs?: number;
+  callsShare?: number;
+  holdPollMs?: number;
+  gonePollMs?: number;
+  memoryBeatMs?: number;
+  harnessBin?: string;
+};
+
 /**
  * The attached sessions under `root`: `executable` the Claude Code they run (a test's stand-in), else the one `claudeExecutableOf` finds
  * at each session's start, `options.harnessBin` first, so a Claude Code activated after the holder started is run by the next session;
@@ -420,17 +430,14 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
  * A session's interrupt file is read on every look, never as a transition: another process's ask survives a restart of the holder,
  * and an ask that landed after its turn ended is dropped there, never kept for the next turn. `options` are its let-go's bound,
  * `letGoMs`, and the share of it the calls in flight may take, `callsShare` (`letGoOf`), and how often a call held at its hook and a
- * take-up's wait for a process to be gone read again, `holdPollMs` and `gonePollMs`, the shipped polls where none is given.
+ * take-up's wait for a process to be gone read again, `holdPollMs` and `gonePollMs`, the shipped polls where none is given, and how
+ * often a limited session's memory is read where no message has (`memoryBeatMs`, the worker's beat where none is given).
  * @param root The engine's store root, under which each session's files are kept.
  * @param executable The Claude Code every session runs, a test's stand-in; absent, each session's start finds its own.
  * @param options The let-go's bound and share, the polls, the harness's bin and the backend, each its default
  *   where absent.
  */
-export const attachedSessions = (
-  root: string,
-  executable?: string,
-  options: { letGoMs?: number; callsShare?: number; holdPollMs?: number; gonePollMs?: number; harnessBin?: string; backend?: Backend } = {},
-) => {
+export const attachedSessions = (root: string, executable?: string, options: HolderBounds & { backend?: Backend } = {}) => {
   const live = new Map<string, Live>();
   const { letGoMs = LET_GO_MS, callsShare = LET_GO_CALLS_SHARE, holdPollMs = HELD_POLL_MS, gonePollMs = GONE_POLL_MS } = options;
   let holding = false;
@@ -439,7 +446,7 @@ export const attachedSessions = (
   const sessionsDrain = () => sessionDrainOf(sessionDrainFile(root));
   const held: Held = (l) => (draining || drainsThis(root) || sessionsDrain() !== null) && l.calls.size === 0;
   const pushes = pushesOf({ root, holds: (name) => live.has(name) });
-  const given = { held, holdPollMs, backend: options.backend };
+  const given = { held, holdPollMs, backend: options.backend, memoryBeatMs: options.memoryBeatMs };
   const start = (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows = false, takenUp = false) => {
     const found = claudeExecutableOf(executable, options.harnessBin);
     const how = { ...given, ...(found ? { executable: found } : {}), ...(resume ? { resume } : {}), shows, takenUp };

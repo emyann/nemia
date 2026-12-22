@@ -172,7 +172,7 @@ describe('the views of the stats, each over the range and the same number of day
   });
 
   test('the steps view has its memory where a try ran a session of its own, and null where none did', () => {
-    const withMemory = tryOn('2026-12-07', { memory: { peakBytes: 100, askedBytes: 50 } });
+    const withMemory = tryOn('2026-12-07', { memory: { peakBytes: 100, inUsePeakBytes: 80, askedBytes: 50 } });
     const without = tryOn('2026-12-07', { step: 'other' });
     const answer = viewOf({ tries: [withMemory, without] }, 'steps');
     if (answer?.view !== 'steps') throw new Error('not the steps view');

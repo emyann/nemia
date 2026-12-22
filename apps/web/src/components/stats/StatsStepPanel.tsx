@@ -79,7 +79,7 @@ function Blocked({ row, range }: { row: StepRow; range: StatsRange }) {
   );
 }
 
-/** What the step's sessions held in memory, against what they ask for. */
+/** What the step's sessions held in memory, the kernel's peak and what they held in use without file cache, against what they ask for. */
 function Memory({ row }: { row: StepRow }) {
   const memory = row.memory;
   const asked = memory?.askedBytes ?? null;
@@ -87,10 +87,17 @@ function Memory({ row }: { row: StepRow }) {
     <Section title="Memory" empty={memory === null ? 'No sessions' : null}>
       <Item name="Median try">{memory?.medianBytes == null ? '—' : memoryWord(memory.medianBytes)}</Item>
       <Item name="Peak">{memory?.maxBytes == null ? '—' : memoryWord(memory.maxBytes)}</Item>
+      <Item name="In use, median">{memory?.inUse.medianBytes == null ? '—' : memoryWord(memory.inUse.medianBytes)}</Item>
+      <Item name="In use, peak">{memory?.inUse.maxBytes == null ? '—' : memoryWord(memory.inUse.maxBytes)}</Item>
       {memory !== null && asked !== null && <Item name="Asks">{memoryWord(asked)}</Item>}
       {memory !== null && asked !== null && (
         <Item name="Over its ask">
           {memory.aboveAsked} of {memory.measured} tries
+        </Item>
+      )}
+      {memory !== null && asked !== null && memory.inUse.measured > 0 && (
+        <Item name="In use over its ask">
+          {memory.inUse.aboveAsked} of {memory.inUse.measured} tries
         </Item>
       )}
     </Section>

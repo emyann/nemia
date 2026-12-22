@@ -1,0 +1,37 @@
+# The tick pass on a fresh copy of the live store, with each journal entry decoded once
+
+`warm.ts --from ~/.agent-workflows --engine ~/.agent-workflows/engine --passes 3 --warmup 2 --idle 0 --probes 0 --lists 0`, taken 2026-12-21 at
+`--max-old-space-size=3500` (heap limit 3871 MB), on the tree merged with main at 4b0d53f75 (the task rows' hold, `HELD_CALLS`), about 372 runs held
+(368 finished, 4 open). Copies only: the live daemon was not touched. Each run exits 1 on the live daemon's program pids (pass-copy3.txt, *The
+daemon part*), so no `--json` was written; the figures are read off the printed tables. A site's figure is MB a pass: the report's MB over 3
+passes, divided by 3.
+
+## Which journals a warm pass decoded
+
+Counted by a throwaway tally in `decodeEvents` and the engine's `view` and `list` (not committed), before the merge: a warm pass read about
+1,600 journals, each once. 1,209 of the reads were `view`s asked by `taskPhasesRead` (`views/views.verb.ts`) for the 54 runs the pass advanced:
+every task of every try of each step, since every step of sdlc has a `budget:` and so `earlierTries` is on (`underBudget`, `tick/told.verb.ts`).
+Most of them are settled. One `list` of 292 tasks and 8 `view`s of `standingOf` made the rest. Every entry of each was asked of the schema
+again on every read (`Schema.is(StoredEventsSchema)` over the whole journal), the entries of a task the rows held included.
+
+## The cut
+
+The task rows now hold a task read until four `warm` calls pass with no read of it (main, 4b0d53f75), and give its entries back as the same
+objects. `Journal.layer` now asks the schema only of the entries it has not passed (`decodeEvents`, a `WeakSet` by identity), so a held journal
+costs the decode only what was appended to it. `StoredEventsSchema`, used by nothing else, went.
+
+| figure | main (4b0d53f75), each entry decoded on every read | with each entry decoded once |
+|---|---|---|
+| pass p50, ms | 1216.5 | 883.1 |
+| pass allocated p50, MB | 516.9 | 480.9 |
+| per run held, KB | 1385.8 | 1292.9 |
+| decodeEvents (journal.ts, the read's line and `decodeEvents`'), MB a pass | 50.4 | under 6.1 (out of the top ten) |
+| used heap p50, MB | 504.0 | 499.6 |
+
+"main" is the merged tree with the `checked.has` line taken out, measured right after on a fresh copy. The pass still misses the bar of at most
+200 MB a pass. The sites left at its top: no frame of ours (107 MB a pass), `parseCloseout` (21), `sortedText` and `run-status.ts:116` (31).
+
+## The measure does not end a pass on the store
+
+`passEngine` (`reads.ts`) answers the runtime's `tick` with a stub, so no measured pass calls the store's `warm`. The task rows' hold drops a task
+after four `warm` calls with no read of it, so here nothing is dropped, which a daemon would drop only for a task read on no pass.

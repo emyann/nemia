@@ -199,6 +199,13 @@ export const StatsSteps = Schema.Struct({
           maxBytes: measured('The highest peak, in bytes.'),
           askedBytes: measured('What admission counted the latest at, in bytes.'),
           aboveAsked: count('How many peaked above what they were counted at.'),
+          inUse: Schema.Struct({
+            measured: count('How many of those had the most they held in use measured, file cache left out.'),
+            medianBytes: measured('The median of the most each held in use, in bytes.'),
+            p90Bytes: measured('The 90th percentile of the most each held in use, in bytes.'),
+            maxBytes: measured('The most any held in use, in bytes.'),
+            aboveAsked: count('How many held more in use than they were counted at.'),
+          }).annotate({ description: 'The same of the memory each session held in use, file cache left out.' }),
         }),
       ).annotate({ description: "The step's sessions' memory; null where no try ran a session of its own." }),
       before: Schema.NullOr(

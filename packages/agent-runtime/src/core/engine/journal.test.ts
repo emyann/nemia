@@ -957,3 +957,29 @@ describe('the files store keeps only the journals the engine names warm', () => 
     assert.equal(reader.held(), 0);
   });
 });
+
+test('an entry the schema passed once is not asked of again: a store that gives the same entries back is checked once', async () => {
+  let asked = 0;
+  const usage = new Proxy(
+    { costUsd: 1 },
+    {
+      get: (target, key, receiver) => {
+        asked++;
+        return Reflect.get(target, key, receiver);
+      },
+    },
+  );
+  const entries = [filedAt('2026-01-01T00:00:00Z'), { kind: 'measured', at: '2026-01-01T00:00:01Z', attempt: 1, usage }];
+  const layer = Journal.layer({
+    append: () => Effect.void,
+    read: () => Effect.succeed([...entries]),
+    list: Effect.succeed(['t1']),
+    feed: (after) => Effect.succeed({ entries: [], cursor: after }),
+  });
+  const read = () => Effect.runPromise(readOf('t1').pipe(Effect.provide(layer)));
+  const first = await read();
+  const once = asked;
+  assert.ok(once > 0, 'the first read asks the schema of the entry');
+  assert.deepEqual(await read(), first, 'the second read gives the same events');
+  assert.equal(asked, once, 'and asks nothing of the entry again');
+});

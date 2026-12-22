@@ -10,10 +10,37 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import type { InUseOf, MemoryKept, ScopeMemory } from '../../contracts/scope-memory.contract.ts';
 import type { ScopeToEnd } from '../../contracts/scope-end.contract.ts';
 
-/** What a scope's files say of its memory: the limit it ran under, its peak where the kernel keeps one, and its OOM kills. */
-export type CgroupMemory = { limitBytes: number; peakBytes?: number; oomKills: number; oom: number };
+/**
+ * What a scope's files say of its memory: the limit it ran under, its peak where the kernel keeps one, its OOM kills, and the most it
+ * was read to hold in use (`inUseOf`).
+ */
+export type CgroupMemory = ScopeMemory;
+
+/**
+ * The memory a cgroup holds in use: what it charges (`memory.current`) less its inactive file cache (`inactive_file` of
+ * `memory.stat`), the kubelet's working set; never below 0, the two files being read a moment apart.
+ * @param currentBytes The cgroup's `memory.current`, in bytes.
+ * @param inactiveFileBytes The `inactive_file` of its `memory.stat`, in bytes.
+ */
+export const inUseOf: InUseOf = (currentBytes, inactiveFileBytes) =>
+  inactiveFileBytes > currentBytes ? 0 : currentBytes - inactiveFileBytes;
+
+/**
+ * The record a runner keeps once `read` is folded into the one it `kept`: the read's limit, peak and counts, and the larger of the most
+ * in use the two carry; the record kept as it was where the read found nothing.
+ * @param kept The record kept so far, or undefined where none was.
+ * @param read What the scope's files say now, or undefined where the read found nothing.
+ */
+export const memoryKept: MemoryKept = (kept, read) => {
+  if (read === undefined) return kept;
+  const before = kept?.inUsePeakBytes;
+  const now = read.inUsePeakBytes;
+  const most = before === undefined ? now : now === undefined ? before : now > before ? now : before;
+  return { limitBytes: read.limitBytes, peakBytes: read.peakBytes, oomKills: read.oomKills, oom: read.oom, inUsePeakBytes: most };
+};
 
 /**
  * The argv put before a command to run it in a scope of its own, in `parent` (a slice's name) where given, and under `limitBytes` where
@@ -99,6 +126,16 @@ const numberIn = (file: string) => {
   }
 };
 
+/** The `inactive_file` of a cgroup's `memory.stat`, in bytes, or `undefined` where the file or the line is not there. */
+const inactiveFileOf = (folder: string) => {
+  try {
+    const line = /^inactive_file (\d+)$/m.exec(fs.readFileSync(`${folder}/memory.stat`, 'utf8'));
+    return line?.[1] === undefined ? undefined : Number(line[1]);
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * What a cgroup's `memory.events` counts, read apart: `oom_kill`, the processes of the cgroup any OOM killer ended, the machine's own
  * included (`oomKills`), and `oom`, the times the cgroup's own limit was reached and its OOM killer ran (`oom`). Never `oom_group_kill`
@@ -131,7 +168,15 @@ export const cgroupMemoryOf = (pid: number | 'self') => {
     return undefined;
   }
   const peakBytes = numberIn(`${folder}/memory.peak`);
-  return { limitBytes, ...events, ...(peakBytes === undefined ? {} : { peakBytes }) };
+  const current = numberIn(`${folder}/memory.current`);
+  const inactive = inactiveFileOf(folder);
+  const inUsePeakBytes = current === undefined || inactive === undefined ? undefined : inUseOf(current, inactive);
+  return {
+    limitBytes,
+    ...events,
+    ...(peakBytes === undefined ? {} : { peakBytes }),
+    ...(inUsePeakBytes === undefined ? {} : { inUsePeakBytes }),
+  } satisfies ScopeMemory;
 };
 
 /**

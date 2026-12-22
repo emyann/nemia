@@ -153,6 +153,7 @@ export const MemoryUseSchema = Schema.Struct({
   peakBytes: Schema.optionalKey(Schema.Finite),
   oomKills: Schema.Finite,
   oom: Schema.optionalKey(Schema.Finite),
+  inUsePeakBytes: Schema.optionalKey(Schema.Finite),
 });
 
 /**
@@ -311,10 +312,6 @@ export type StoredEvent = typeof StoredEventSchema.Type;
 
 /** The kinds of event a runtime has written. */
 const EVENT_KINDS: readonly string[] = StoredEventSchema.members.map((m) => m.schema.fields.kind.literal);
-
-/** A task's journal as a store holds it: its events, in order. */
-export const StoredEventsSchema = Schema.Array(StoredEventSchema);
-
 /** One entry of the store's feed as a store holds it: which task an event happened to. */
 export const StoredFeedEntrySchema = Schema.StructWithRest(Schema.Struct({ taskId: Schema.String, event: StoredEventSchema }), Rest);
 

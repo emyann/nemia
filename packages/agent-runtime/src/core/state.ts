@@ -13,10 +13,11 @@ import type { Refusal } from './lifecycle.ts';
 /**
  * What a task's own cgroup said of its memory, for one run under a memory limit (`resources.limits.memory`): the limit in bytes, its
  * peak where the kernel keeps one, how many processes any OOM killer ended in it, the machine's included (`oomKills`), and how many
- * times its own limit was reached (`oom`, absent on a record written before it was carried). Read by the runner off the cgroup's files
+ * times its own limit was reached (`oom`, absent on a record written before it was carried), and the most it was read to hold in use,
+ * without file cache (`inUsePeakBytes`, absent where no read told it). Read by the runner off the cgroup's files
  * (`cgroupMemoryOf`, `harness/cgroup.ts`); carried, never read by `decide`.
  */
-type MemoryUse = { limitBytes: number; peakBytes?: number; oomKills: number; oom?: number };
+type MemoryUse = { limitBytes: number; peakBytes?: number; oomKills: number; oom?: number; inUsePeakBytes?: number };
 
 /**
  * What a task asks of its host's resources, as a container's `resources`: a memory limit and a memory request, each a Kubernetes

@@ -162,6 +162,7 @@ const RunFileSchema = Schema.StructWithRest(
         peakBytes: Schema.optionalKey(Schema.Finite),
         oomKills: Schema.Finite,
         oom: Schema.optionalKey(Schema.Finite),
+        inUsePeakBytes: Schema.optionalKey(Schema.Finite),
       }),
     ),
     /** The harness's own id this run resumed, kept only for a spec whose printed totals carry the parent's. */

@@ -13,17 +13,16 @@ const CLOSEOUT = RUN.step.closeout!;
 /** The view of the reviewing step's closeout, which holds a node of every part. */
 const VIEW = CLOSEOUT.view as unknown as View;
 
-/** What the machinery made of the reviewing step's shaped fields, for the node of the field `field`. */
-const madeOf = (field: string) =>
-  ({
-    step: RUN.step.name,
-    awaiting: true,
-    questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
-    budgets: RUN.step.gate?.budgets ?? null,
-    changes: RUN.step.gate?.changes ?? null,
-    value: CLOSEOUT.output[field],
-    headed: false,
-  }) satisfies Made;
+/** What the machinery made of the reviewing step's shaped fields, and what it gave. */
+const MADE = {
+  step: RUN.step.name,
+  awaiting: true,
+  questions: (name) => CLOSEOUT.questions.find((q) => q.field === name)?.questions ?? null,
+  budgets: RUN.step.gate?.budgets ?? null,
+  changes: RUN.step.gate?.changes ?? null,
+  output: CLOSEOUT.output,
+  headed: false,
+} satisfies Made;
 
 /** A view's nodes drawn by the board's registry: the board's own component for each part the catalog names. */
 const meta: Meta<{ view: View }> = {
@@ -37,7 +36,7 @@ const meta: Meta<{ view: View }> = {
             <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
               {view.elements[key]?.type}
             </Label>
-            <ViewNode view={view} at={key} made={madeOf(key.replace(/^field:/, ''))} />
+            <ViewNode view={view} at={key} made={MADE} />
           </section>
         ))}
       </div>

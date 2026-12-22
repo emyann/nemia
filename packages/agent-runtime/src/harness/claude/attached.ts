@@ -36,6 +36,7 @@ import { elapsedMs, purseOf, type Purse } from '../../core/clock.ts';
 import { capLeft, capSpent } from '../../core/cap.ts';
 import type { Sighting, Usage } from '../../core/index.ts';
 import { RunnerError } from '../error.ts';
+import { withTokensGiven } from '../mcp-token.ts';
 import type { RunnerOps, SpawnRequest } from '../seam.ts';
 import { readTranscript } from '../transcript.ts';
 import { claudeStreamOutput } from '../detached/output.ts';
@@ -361,7 +362,9 @@ export const letGoOf = (
  * scope killed (`endScopeOf`), then
  * ended `canceled` where it was stopped, `failed` where it never named its session, `failed` with `limit: 'budget'` where its attempt
  * has spent its cap (`resumedRequest`), and else resumed by `start` under the same session id, with what is left of its cap — or
- * ended `failed` where `start` refuses it (a memory limit this host can no longer hold), so the next look does not take it up again.
+ * ended `failed` where `start` refuses it (a memory limit this host can no longer hold), so the next look does not take it up again. Its
+ * servers' tokens are worked out again and refreshed where due (`withTokensGiven`), never read off the request it kept; a holder that let
+ * go meanwhile (`holds`) starts nothing, and leaves the run to the next one.
  */
 const adoptIn =
   (
@@ -369,6 +372,7 @@ const adoptIn =
     start: (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows?: boolean, takenUp?: boolean) => void,
     stopped: (run: AttachedRun) => boolean,
     gonePollMs: number,
+    holds: () => boolean,
   ) =>
   async (run: AttachedRun) => {
     cutAsks(root, run.name);
@@ -378,11 +382,13 @@ const adoptIn =
     await gone(child, gonePollMs);
     const { childPid: _, childStart: __, calling: ___, ownerStart: ____, cut: _____, hold: ______, cgroup: _______, ...rest } = run;
     const mine: AttachedFacts = { ...rest, ...thisHolder() };
-    if (stopped(run) || !run.sessionId) return void writeRun(root, mine, stopped(run) ? 'canceled' : 'failed');
     const resumed = resumedRequest(root, run);
-    if (resumed === undefined) return void writeRun(root, { ...mine, limit: 'budget' }, 'failed');
+    const given = resumed && (await withTokensGiven(root, resumed));
+    if (stopped(run) || !run.sessionId) return void writeRun(root, mine, stopped(run) ? 'canceled' : 'failed');
+    if (given === undefined) return void writeRun(root, { ...mine, limit: 'budget' }, 'failed');
+    if (!holds()) return;
     try {
-      start(resumed, mine, noteOf(run), run.sessionId, false, true);
+      start(given, mine, noteOf(run), run.sessionId, false, true);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       writeRun(root, mine, 'failed');
@@ -455,7 +461,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
 
   const stopped = (run: AttachedRun) => fs.existsSync(filesOf(root, run.name).stop);
 
-  const adopt = adoptIn(root, start, stopped, gonePollMs);
+  const adopt = adoptIn(root, start, stopped, gonePollMs, () => holding && !draining);
 
   const paused = (at: Live) => {
     if (!at.abort || at.letGo) return;
@@ -476,7 +482,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
     if (!at && orphaned(run)) {
       const placeholder = { run, letGo: true } as Live;
       live.set(run.name, placeholder);
-      void adopt(run)
+      placeholder.done = adopt(run)
         .then(() => leftUnheld(live, placeholder))
         .catch((cause: unknown) => {
           live.delete(run.name);

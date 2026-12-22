@@ -422,6 +422,11 @@
       }
     },
     {
+      "term": "Wall word",
+      "meaning": "what the board calls the machine's wall: walled, missing (it cannot wall, so no session starts) or bare (it cannot, and a person let sessions run without), from `wallShown` (`apps/web/src/lib/wall.ts`), proved by `apps/web/contracts/wall-shown.contract.ts`.",
+      "type": "WallWord"
+    },
+    {
       "term": "Skills page",
       "meaning": "a factory's one list of every skill it uses, once each, with where each is stored, who gets it (every run, the runs in one repository, only where named) and which agents and steps name it (`apps/web/src/components/factory/FactorySkills.tsx`, at `/factories/<factory>/skills`)."
     },

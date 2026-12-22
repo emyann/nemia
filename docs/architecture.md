@@ -52,6 +52,8 @@ runtime's. Where a session runs is the runtime's too, a backend it chooses alone
 `packages/agent-runtime/docs/backends.md`): no task, step or workflow names one. It walls
 wherever the machine can; whether a session may start where it cannot is asked of the layer above at each start
 (`EngineOptions.wall.bare`), which answers with a person's word on the store (`nemia bare`, `packages/agent-orchestrator/src/wall/`).
+A factory's programs and the machine's own jobs (a need's fix, a server's upgrade) run on the host backend always, by the engine's harness
+map alone (`privileged`, `HARNESSES` in `packages/agent-orchestrator/src/runtime-client.ts`).
 
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
@@ -59,7 +61,7 @@ inbox, factories, stats, agent definitions.
 **A machine's needs, the readiness read, fixes and tickets are the orchestrator's** (`src/needs/`, `src/pairing/`): whether a need
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a
-`command` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
+`machine` task, whose output is the runtime's; a pairing or a first-visit link mints a person token at its claim through the token
 store. A harness's install and sign-in are needs too, declared by its runtime adapter (`HarnessDeclaration.needs`, on the vocabulary
 door) and read above it only through `HARNESS_DECLARATIONS` (`harnessNeedsOf`, `src/needs/harness.ts`): the orchestrator, the api, the
 client and the board name no harness. Where a harness's program is run from is the runtime's, by the Kubernetes test (a container's
@@ -123,9 +125,10 @@ again above, and a look that failed says the state is unread, which is not an ab
 or holds an SDK session. Its road is chosen from what the server's provider advertises (`routeOf`, `agent-runtime/src/harness/mcp-device.ts`, RFCs 9728
 and 8414). **By a code** (the device grant, RFC 8628, where `oauth.clientId` is named and the provider offers it): the runtime asks the
 provider for a code, answers it with the page to type it at, polls in memory by the server's name, holds the token and its refresh in a
-file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, when
-the session's Claude Code reads it: the session is given the file's path and a `headersHelper` (`bin/ae-mcp-headers.ts`,
-`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`) that Claude Code runs at each
+file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, before
+a session starts and on the engine's tick while sessions use it (`service/mcp-refresh.ts`). A session never refreshes: it is given the path of a file
+that holds the access token alone, whose folder is all the wall grants of it, and a `headersHelper` that reads it (`bin/ae-mcp-headers.ts`,
+`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`), which Claude Code runs at each
 connection and after a refused call, so a session that outlives its token reads the new one. **By the browser** (every other server): it holds a session asked `mcpAuthenticate` in memory by its
 callback port until the server reads `connected` — or until the person pastes the address their browser was sent back to, which
 `mcpSignInCallback` checks against the redirect the sign-in asked for (`callbackRefusal`, `agent-runtime/src/harness/mcp-callback.ts`)
@@ -176,7 +179,7 @@ and its harness's pool, the highest priority first (`agent-runtime/src/core/admi
 (`WF_MAX_CONCURRENT`) and files each step's momentum as its task's priority, and keeps its run slots (`src/cap/cap.ts`, `WF_MAX_RUNS`). A
 turn carries a priority of its own where its answer gives one (`Engine.answer`'s `priority`), and the engine keeps room for the turns
 at a priority or above (`keptRoom`: places beyond the ceiling, memory within the machine's room), kept by admission alone; while it is
-`unschedulable`, every queued task's wait says so. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
+`unschedulable` for a pool, the wait of every queued task there says so: a pause is so for every pool but `machine`, the server's own jobs. Which turn is a person's, and the room's size (`ASKED_PRIORITY`, `WF_KEPT_TURNS`),
 is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 
 **A call's admission** is split: running a command before a session's call and rendering it per harness is the runtime's
@@ -518,7 +521,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
-Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
+Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `pushed`, `ci`, `base-ci`, `turn` and `landed`.
 
 The sweeps `up` forks, none of them a controller:
 

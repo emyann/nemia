@@ -167,7 +167,7 @@ A landing that fails its check costs a round and the person's time. Before showi
 
 1. **Open the pull request and read `ci` green.** The landing merges the run's own pull request on GitHub and refuses anything else:
    not a draft, based on main, its head the commit the review read, `mergeable`, and the `ci` context `SUCCESS` at that commit. Its
-   address is on the implement closeout as an artifact value. A red, pending or missing `ci`, or an unmergeable pull request, means a
+   address is in the message of the implement step's `pushed` condition. A red, pending or missing `ci`, or an unmergeable pull request, means a
    round first — an approval over one only spends a session and comes back `blocked`.
 2. **Read the trial merges:** `nemia decide <run>` at an ending's gate says whether each branch merges onto main as it is now
    (`merges`), which runs in flight on main its branches conflict with and in which files (`others`, `collides`), and, after a landing
@@ -234,7 +234,7 @@ rm "$S"/node_modules; git worktree remove "$S"
      **On a machine that cannot wall its sessions** (`nemia bare` says), the first upgrade onto a release that walls them is refused once,
      before the switch, with what to install. Install it and type the upgrade again. To go on with no wall instead, type these in order:
      `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
-     through it), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
+     through it; asked through the api, `nemia server upgrade <tag>`, it starts under the pause too), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
      session the restart parks ends unstartable on the new release, for a person to retry.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release
      they started on, since the take-over's pause has no timeout and the restart signals the daemon alone (`KillMode=process`), and

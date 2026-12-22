@@ -171,8 +171,8 @@ const FINDINGS = [
 ];
 
 const CORRECTIONS = [
-  { name: 'ship', action: 'update', title: 'The implement step says the run pushes', labels: ['area=team'] },
-  { name: 'reviewer', action: 'update', title: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
+  { name: 'ship', action: 'update', body: 'The implement step says the run pushes', labels: ['area=team'] },
+  { name: 'reviewer', action: 'update', body: 'The instructions name the skill that replaced it', labels: ['area=team', 'work=fix'] },
 ];
 
 const REPORT =
@@ -209,16 +209,16 @@ const AUTHORED = {
     root: 'root',
     elements: {
       root: { type: 'Stack', props: {}, children: ['field:report', 'found', 'corrections', 'asked', 'field:spend', 'field:notes'] },
-      'field:report': { type: 'Prose', props: { text: REPORT }, children: [] },
+      'field:report': { type: 'Prose', props: { text: { $state: '/output/report' } }, children: [] },
       found: { type: 'Group', props: { title: 'What disagrees' }, children: ['word', 'field:findings'] },
       word: { type: 'Tag', props: { word: 'two rules' }, children: [] },
-      'field:findings': { type: 'Table', props: { rows: FINDINGS }, children: [] },
+      'field:findings': { type: 'Table', props: { rows: { $state: '/output/findings' } }, children: [] },
       corrections: { type: 'Group', props: { title: 'Corrections' }, children: ['field:changes'] },
-      'field:changes': { type: 'Changes', props: { items: CORRECTIONS }, children: [] },
+      'field:changes': { type: 'Changes', props: { items: { $state: '/output/changes' } }, children: [] },
       asked: { type: 'Group', props: { title: 'Open questions' }, children: ['field:open'] },
       'field:open': { type: 'Questions', props: { field: 'open' }, children: [] },
       'field:spend': { type: 'Budgets', props: {}, children: [] },
-      'field:notes': { type: 'Prose', props: { text: NOTES }, children: [] },
+      'field:notes': { type: 'Prose', props: { text: { $state: '/output/notes' } }, children: [] },
     },
   },
 };

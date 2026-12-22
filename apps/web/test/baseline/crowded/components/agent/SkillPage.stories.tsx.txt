@@ -1,0 +1,11 @@
+apps/web/src/components/agent/SkillPage.stories.tsx#Named
+apps/web/src/components/agent/SkillPage.stories.tsx#InAFactory
+apps/web/src/components/agent/SkillPage.stories.tsx#Used
+apps/web/src/components/agent/SkillPage.stories.tsx#UsedNarrow
+apps/web/src/components/agent/SkillPage.stories.tsx#Asking
+apps/web/src/components/agent/SkillPage.stories.tsx#AskingNarrow
+apps/web/src/components/agent/SkillPage.stories.tsx#Preloaded
+apps/web/src/components/agent/SkillPage.stories.tsx#Builtin
+apps/web/src/components/agent/SkillPage.stories.tsx#Installed
+apps/web/src/components/agent/SkillPage.stories.tsx#InstalledFromCatalog
+apps/web/src/components/agent/SkillPage.stories.tsx#InstalledEdited

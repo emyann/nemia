@@ -1133,6 +1133,7 @@ Its arguments:
     end recorded.
     Pausing: N sessions finishing a tool call, cut in M min while they
     do, Paused once none does; nemia get runs says each step paused.
+    The server's own jobs still start: an upgrade, and a need's fix.
     nemia start still writes a run, and approvals, retries and answers are
     kept, not acted on: the pass after nemia resume files what waits. nemia get runs,
     nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.
@@ -1773,11 +1774,13 @@ Its arguments:
 ## step
 
 ```text
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
     what a step's try signed off with: its latest, or --try <n>; --include <parts>,
     comma-separated: tries (the default), told (what the step was told, its brief
     by layer and its task by part) and path (the path its task walked through the
-    runtime's lifecycle); the other parts as YAML, --json: all as JSON
+    runtime's lifecycle); the other parts as YAML, --json: all as JSON;
+    with either, --fields <names>, comma-separated: the closeout fields to answer,
+    * for all, where a long one is left out otherwise
 ```
 
 Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.
@@ -1790,7 +1793,7 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
 - include (--include at a shell): The parts the read answers, comma-separated: tries, told, path; tries where none is named.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
+- fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
 - bodyFrom: The character the closeout body starts at; 0 where not given.
 - bodyLimit: How many characters of the closeout body to answer.
 

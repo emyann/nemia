@@ -28,7 +28,7 @@
     },
     {
       "term": "Admission wait",
-      "meaning": "why a pass left a queued task waiting, journalled as a `waits` entry when it changes and said on its view while it is queued: its pool at the ceiling (`slot`, with the pool and the ceiling), the machine's memory (`memory`, with its need, the room there was, less the memory held ahead of it, and the kept memory withheld from it), or the engine `unschedulable`, said of every queued task while it admits nothing, as a Pod's PodScheduled condition says Unschedulable. A status: no rule reads it (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/engine.ts`).",
+      "meaning": "why a pass left a queued task waiting, journalled as a `waits` entry when it changes and said on its view while it is queued: its pool at the ceiling (`slot`, with the pool and the ceiling), the machine's memory (`memory`, with its need, the room there was, less the memory held ahead of it, and the kept memory withheld from it), or the engine `unschedulable` for its pool, said of every queued task of the pool while it admits nothing into it, as a Pod's PodScheduled condition says Unschedulable. A status: no rule reads it (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/engine.ts`).",
       "type": "AdmissionWait"
     },
     {
@@ -167,11 +167,16 @@
     },
     {
       "term": "Backend",
-      "meaning": "where a session runs, chosen by the runtime alone at each start and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`).",
+      "meaning": "where a session runs, chosen by the runtime alone at each start and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`). One engine may use both: the chosen one for its sessions, the host for its privileged harnesses.",
       "type": "BackendDeclaration",
       "retired": [
         { "spelling": "ExecutionPlace", "card": "runtime: Where a session runs becomes a seam with a contract" }
       ]
+    },
+    {
+      "term": "Privileged",
+      "meaning": "a harness whose tasks run on the host, outside the wall the engine puts its other sessions behind: set on the harness in the engine's options (`privileged: true`), and never on a task, a step or a workflow (`packages/agent-runtime/docs/backends.md`).",
+      "type": "Privileged"
     },
     {
       "term": "Wall",

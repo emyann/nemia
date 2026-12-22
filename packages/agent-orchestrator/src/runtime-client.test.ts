@@ -42,15 +42,14 @@ describe("`storeWall`: what a walled session may read of the store's own and wha
   test('without XDG_CONFIG_HOME the client config is under ~/.config', () => {
     assert.match(storeWall('/srv/store', {}).denied[1] ?? '', /\.config[\\/]nemia$/);
   });
-  test("an agent's harness runs bare only on a person's word, read at each ask; a command's and a program's always may", () => {
+  test("a session runs bare only on a person's word, read at each ask", () => {
     const home = scratch('wf-store-wall-');
     const { allowed } = storeWall(home, {}).bare;
-    const asked = () => [allowed('claude'), allowed(undefined), allowed('command'), allowed('program')];
-    assert.deepEqual(asked(), [false, false, true, true]);
+    assert.equal(allowed(), false);
     allowBare(home);
-    assert.deepEqual(asked(), [true, true, true, true]);
+    assert.equal(allowed(), true);
     fs.rmSync(path.join(home, 'bare.json'));
-    assert.deepEqual(asked(), [false, false, true, true]);
+    assert.equal(allowed(), false);
   });
 });
 
@@ -70,7 +69,7 @@ describe("`storeAdmission`: the floor the engine admits above is WF_MEMORY_RESER
     const admission = storeAdmission(root, settingsOf({ WF_MEMORY_RESERVED: 'half', WF_MAX_CONCURRENT: '3' }), totalOf(16 * GI));
     assert.equal('reserved' in admission, false);
     assert.equal(admission.maxConcurrent, 3);
-    assert.equal(admission.unschedulable(), false);
+    assert.equal(admission.unschedulable('claude'), false);
   });
 });
 

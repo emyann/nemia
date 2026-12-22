@@ -456,7 +456,7 @@
     },
     {
       "term": "Pause",
-      "meaning": "the whole store paused by a person (`nemia pause`, lifted by `nemia resume`): one file, `pauseFile`, composed on read onto every run, under which no pass files new work and what is in flight runs on. The file keeps its former name, `cordon` (`PAUSE_FILE`), so that a pause put before the verbs were renamed still stands and is lifted. A take-over's pause (`nemia service restart`, `nemia upgrade`, `nemia service install --take-over`) names the process that put it (`heldBy`), and the daemon's next pass lifts it once that process is gone (`liftLapsedPause`), so it never outlives its command; a person's names none. A pause at once (`nemia pause --now`, the board's **Stop now…**, `pauseNow`) is put with a timeout of 0: each step session at work has its call cut at once and parks, going on as the same try at the resume, and each check is asked to stop and runs again; its words say so (`pauseDoes`: each working session is cut at once and parks).",
+      "meaning": "the whole store paused by a person (`nemia pause`, lifted by `nemia resume`): one file, `pauseFile`, composed on read onto every run, under which no pass files new work and what is in flight runs on; the server's own jobs, an upgrade and a need's fix (`MACHINE_HARNESS`), still start. The file keeps its former name, `cordon` (`PAUSE_FILE`), so that a pause put before the verbs were renamed still stands and is lifted. A take-over's pause (`nemia service restart`, `nemia upgrade`, `nemia service install --take-over`) names the process that put it (`heldBy`), and the daemon's next pass lifts it once that process is gone (`liftLapsedPause`), so it never outlives its command; a person's names none. A pause at once (`nemia pause --now`, the board's **Stop now…**, `pauseNow`) is put with a timeout of 0: each step session at work has its call cut at once and parks, going on as the same try at the resume, and each check is asked to stop and runs again; its words say so (`pauseDoes`: each working session is cut at once and parks).",
       "type": "Pause",
       "retired": [
         {
@@ -1159,7 +1159,7 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) restarted by the runtime when it ends; it writes the conditions its `writes:` names. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
     },
     {
       "term": "Proposal",
@@ -1454,7 +1454,7 @@
     },
     {
       "term": "Fix",
-      "meaning": "a need's fix started on this server, filed on the runtime as a `command` task so its output is kept and followed (`startFix`, `followFix`); a workflow's fix only where its factory's places are trusted (`fixRefusal`, `nemia factory trust <factory>`), a builtin place's for any person; its answers reach it as `NEMIA_ANSWER_<NAME>`.",
+      "meaning": "a need's fix started on this server, filed on the runtime as a `machine` task (a command run on the host, outside the wall) so its output is kept and followed (`startFix`, `followFix`); a workflow's fix only where its factory's places are trusted (`fixRefusal`, `nemia factory trust <factory>`), a builtin place's for any person; its answers reach it as `NEMIA_ANSWER_<NAME>`.",
       "type": "FixFollowed"
     },
     {

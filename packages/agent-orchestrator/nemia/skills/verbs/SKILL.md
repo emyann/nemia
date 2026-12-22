@@ -234,11 +234,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                round, the run in total, each step's tries); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
                                what a step's try signed off with: its latest, or --try <n>; --include <parts>,
                                comma-separated: tries (the default), told (what the step was told, its brief
                                by layer and its task by part) and path (the path its task walked through the
-                               runtime's lifecycle); the other parts as YAML, --json: all as JSON
+                               runtime's lifecycle); the other parts as YAML, --json: all as JSON;
+                               with either, --fields <names>, comma-separated: the closeout fields to answer,
+                               * for all, where a long one is left out otherwise
                                each tool's words: tools.md#step
                                on the port: step
   nemia server [--include <parts>] [--json]
@@ -511,6 +513,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                end recorded.
                                Pausing: N sessions finishing a tool call, cut in M min while they
                                do, Paused once none does; nemia get runs says each step paused.
+                               The server's own jobs still start: an upgrade, and a need's fix.
                                nemia start still writes a run, and approvals, retries and answers are
                                kept, not acted on: the pass after nemia resume files what waits. nemia get runs,
                                nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.

@@ -1169,6 +1169,9 @@ export type LessonState = (typeof LESSON_STATES)[number];
 export const FINISHING_KINDS = ['session', 'check'] as const;
 export type FinishingKind = (typeof FINISHING_KINDS)[number];
 
+/** The name of the need for the machine's wall: a run waits on it, and the readiness read lists it, by this name. */
+export const WALL_NEED = 'wall';
+
 /** Whether the machine walls its sessions, or cannot (`missing`). */
 export const WALL_STATES = ['walls', 'missing'] as const;
 export type WallState = (typeof WALL_STATES)[number];

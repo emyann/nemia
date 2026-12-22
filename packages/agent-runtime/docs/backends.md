@@ -4,13 +4,14 @@ A **backend** is where a session's process runs, and what the runtime does at it
 The runtime alone chooses it, and a task, a step, an agent or a workflow never names one. The code is `src/harness/backend.ts` (the
 seam), `src/harness/host.ts` (the host backend), `src/harness/wall-backend.ts` (the wall backend) and `src/harness/chosen-backend.ts` (the
 choice); what a backend does with a request is proved in `contracts/backend.contract.ts`, and the choice in `contracts/wall-start.contract.ts`.
+A harness the engine is configured with may be marked to run on the host whatever is chosen (*A privileged harness*).
 
 ## The choice, at each start
 
-The engine builds one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the session starts
-inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
-what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed(harness)`, asked at each start with
-the task's harness, and `words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
+The engine hands its sessions one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the
+session starts inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
+what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed()`, asked at each start, and
+`words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
 `ae` does. The orchestrator gives one, which reads a person's word (`storeWall`).
 
 **What the machine can do is read by one probe** (`wallNow`), which starts the wall's program in a child of its own, never in the
@@ -74,8 +75,10 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
 harness writes of its own (`HarnessSpec.own`, Claude Code's config and credentials folders, Codex's home)
-and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, a
-remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps the rest of the home, the runtime's store and the engine's
+and the run's own files the runner named; and, to read, the system's folders, the folders of `PATH`, the program's, the runtime's install, the
+folder of each of its own remote servers' tokens and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
+token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
+and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. It keeps the rest of the home, the runtime's store and the engine's
 `wall.denied` (the orchestrator hands its store root and Nemia's client config). What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. `readOnly` is the system's for every process the session starts.
 
@@ -94,14 +97,28 @@ remote server's token file and the engine's `EngineOptions.wall.reads`. It keeps
   bridges a filtering proxy, and this wall filters nothing.
 
 The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
-git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
+git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its
+`test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`.
+
+## A privileged harness
+
+A `HarnessSpec` in the engine's `harnesses` may say `privileged: true`: its tasks are placed by the host backend, under the same slice,
+while the engine's other sessions are walled (`runnersOf`). It is for a layer above's own trusted processes, which hold a sign-in no
+session may be given or change the machine itself: the orchestrator marks two, a factory's programs and the machine's own jobs. Any value
+but `true` is refused at `Engine.layer`. Where the engine walls nothing, it changes nothing.
+
+**It departs from a Pod.** Kubernetes has the word on the container (`securityContext.privileged`,
+kubernetes.io/docs/concepts/security/linux-kernel-security-constraints), and an admission policy says who may set it. Here there is no such
+policy between a task and the engine, so on a task the word would let whatever files one ask to leave the wall. The harness map is
+composed in one place, in code, so the word is there, and a task can only name a harness it is allowed.
 
 ## A mount only the backend is given
 
 A mount with `backendOnly: true` is given to the session by the backend, at its mode, and the harness is told nothing of it: no added
 directory, no rule, no refusal of a harness that holds no mounts. It is for what a session's programs need and its model does not: the
 orchestrator files a step's own files directory so, and what the step's workspace needs besides itself, as the run's place answers it
-(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read). On the host backend it
+(for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read); and every folder of a
+check, a script condition and a command node, since the command harness has no rule about a folder. On the host backend it
 changes nothing. A mount may be a file, and one whose path is a link is given under the path it was filed by and the path it names, so a
 configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
 metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.

@@ -84,8 +84,8 @@ the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/h
 - **Codex** holds a read-only mount and is given nothing for it: its `read-only` and `workspace-write` sandboxes read the whole
   disk and write only the workspace. It refuses a read-only mount in `danger-full-access`, which writes everywhere, and a writable
   one, which only `--add-dir` would give and `exec resume` rejects.
-- **The command harness and a remote agent** hold none: a command reads the disk it runs on as it is, and a remote agent has none
-  of this machine's disk. A `RunnerOps` brought as its own is handed them.
+- **The command harness and a remote agent** hold none: a command has no rule about a folder, so one it is given is marked
+  `backendOnly`, below, and a remote agent has none of this machine's disk. A `RunnerOps` brought as its own is handed them.
 
 A mount marked `backendOnly: true` is given to the backend that runs the session (`docs/backends.md`) and the harness is told nothing
 of it (`harnessMounts`): Claude Code gets no added directory and no rule, and neither Codex nor the command harness refuses it, in either
@@ -485,7 +485,8 @@ sessions it keeps, the Engine verbs it answers; every check that used to name a 
 booleans it replaced (`claudeFlags`, `codexArgs`, `commandArgs`, `env`, `projectMcp`, `enabledSkills`, `mounts`, `callAdmission`) are
 refused by name at `Engine.layer`. `HarnessSpec` is a command, an optional start event, its `can`, and
 optionally the words it refuses, a reader of what it prints, and where it keeps its conversation. Given to
-`Engine.layer`, it may name a `pool` to share the engine's ceiling with another harness (*Queued and admitted*):
+`Engine.layer`, it may say `privileged: true` to run its tasks on the host, outside the wall (`docs/backends.md`, *A privileged
+harness*), and name a `pool` to share the engine's ceiling with another harness (*Queued and admitted*):
 
 ```ts
 export const codex: HarnessSpec = {
@@ -1271,11 +1272,12 @@ machine writes a line per grain its memory moves, never one per pass. A status f
 and the next pass reads the machine again.
 
 **An engine can be unschedulable**, as a node is (`Node.spec.unschedulable`): `Engine.layer({ root, unschedulable })` is a
-function the pass asks before it admits, every pass, so it is never fixed when the engine is built. While it says true the
-pass admits no queued task, whatever room its pools have; what is at work goes on, a task `admit` names still starts, and
+function the pass asks before it admits, every pass, of each pool a queued task waits in, so it is never fixed when the engine is
+built. While it says true of a pool the pass admits no queued task of it, whatever room it has, and judges the other pools as ever, as
+a cordoned node still takes the Pods that tolerate it; what is at work goes on, a task `admit` names still starts, and
 so does one filed unqueued. Once it says false, the next pass admits as before. One that is not a function is refused
-(exit 2). agent-orchestrator hands it a read of its store's own flag file, so no queued task starts while the store is
-held, whichever process ticks it (`test/admission.test.ts`).
+(exit 2). agent-orchestrator hands it a read of its store's own flag file, so no queued task but the machine's own (its
+`machine` pool: an upgrade, a need's fix) starts while the store is held, whichever process ticks it (`test/admission.test.ts`).
 
 `file` writes the key on every filing, `false` when not asked for. **A filing with no key reads as queued**: it is a
 journal from before stage 4c, and a daemon restarted onto it must start nothing it has not admitted, since the layer above
@@ -2329,7 +2331,8 @@ of pure code sits beside it.
 | `src/harness/claude/login.ts` | Claude Code's own account sign-in through the SDK: `claudeLoginCodeOf` (proved by `contracts/claude-login-code.contract.ts`) and `claudeLogin`, a held session asked `claudeAuthenticate`, handed the code, awaited on `claudeOAuthWaitForCompletion` |
 | `src/harness/mcp-sign-in.ts` | a remote server signed in to and out of by the browser on Claude Code: a held session asked `mcpAuthenticate` and watched until `connected` (or handed a pasted callback, `submit`), and the sign-in cleared by an add, then `claude mcp remove --scope local`; no client secret is stored |
 | `src/harness/mcp-device.ts` | a remote server signed in to by a code (RFC 8628): its provider's metadata read to choose the road (`routeOf`), the code asked (`deviceCodeOf`), the poll (`pollOnce`) and the refresh (`refreshOnce`), each with the client id alone; its three decisions are proved by `contracts/mcp-device.contract.ts` |
-| `src/harness/mcp-token.ts` | the tokens of the servers signed in to by a code, one 0600 file each under the engine's root, and the runner wrapper `tokened` that hands each spawn their files' paths on `SpawnRequest.mcpTokenFiles`, laid as each server's `headersHelper` (`withTokenHelpers`): `bin/ae-mcp-headers.ts`, which Claude Code runs at each connection and after a refused call, prints the current token, refreshed under a lock when due (`heldToken`); the lock's decision is proved by `contracts/mcp-token.contract.ts` |
+| `src/harness/mcp-token.ts` | the tokens of the servers signed in to by a code, one 0600 record each under the engine's root, which no session is given: the host's refresh of one, under a lock when due (`heldToken`), the `token.json` derived from it for the sessions, and the runner wrapper `tokened` that refreshes what is due before a spawn and hands it those files' paths on `SpawnRequest.mcpTokenFiles`, laid as each server's `headersHelper` (`withTokenHelpers`); the lock's decision is proved by `contracts/mcp-token.contract.ts` |
+| `src/harness/mcp-handed.ts` | what a session is handed of a held token, `token.json` alone in a folder of its own (`handedFileOf`), and its reading by the helper, which writes nothing, asks no provider and waits while the host refreshes (`tokenHanded`); what it does with what it read, `tokenHandOf`, is proved by `contracts/mcp-token.contract.ts` |
 | `src/harness/transcript.ts` | the one transcript reader behind every harness's `transcript`, and its cursor |
 | `src/harness/sdk.ts` | the same four verbs on the Agent SDK, with the tradeoff written down |
 | `src/harness/index.ts` | the face of the seam, as the A2A seam and the face take it; `core/` imports `seam.ts` and `args.ts` by their own path |
@@ -2422,6 +2425,7 @@ of pure code sits beside it.
 | `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`), and the slice its scopes are made in (`sliceFolderOf`, `sliceMemoryOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
 | `src/service/mcp-state.ts` | the engine's `mcpState` verb, `mcpStateVerbOf`, and `McpStateRefused`: the state of each server a caller hands, read through Claude Code's own `query()` inside one short-lived session at the engine's root, and refused before one is opened where the record is no record of remote servers or no harness reads one |
 | `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; its word moves only by `signInMove`, through the one store (`signInsHeld`); nothing journalled |
+| `src/service/mcp-refresh.ts` | the refresh of the MCP tokens the sessions at work use, on each tick (`tokensKept`): started in the background where due, never waited for, asked again after `REFRESH_RETRY_MS` where the provider was not reached, the next one lowering `TickReport.dueInMs`; when is `refreshTurnOf`, proved by `contracts/mcp-token.contract.ts` |
 | `src/service/harness-sign-in.ts` | the engine's `harnessSignIn`, `harnessSignInState`, `harnessSignInCode` and `harnessSignInCancel`, `harnessSignInVerbsOf` and `HarnessSignInRefused`: a harness's account sign-in held in memory by the harness's name, its word moving by `signInMove`; the pasted code read by `claudeLoginCodeOf` and kept nowhere; nothing journalled |
 | `src/service/sign-in-machine.ts` | a sign-in's machine, pure: `signInMove` (proved by `contracts/mcp-sign-in.contract.ts`), what a sign-out ends in each word (`SIGN_OUT_ENDS`) and its diagram (`signInDiagram`) |
 | `src/service/test-kept.ts` | the stand-in's `kept`, which answers the sizes a test planted with `keeps` |
@@ -2450,7 +2454,7 @@ of pure code sits beside it.
 | `src/cli/compact.ts` | what `ae compact` is asked (`--yes` or nothing) and the lines it prints: per harness its captures, their bytes before and after, and each left with why |
 | `src/cli/lines.ts` | the lines `ae` prints for a person: a task, an attempt, a journal entry, a usage, the limits a task was filed with, and the sessions a pass left running (`runningText`) |
 | `bin/ae.ts` | the `ae` entry point: a refusal prints its sentence and exits 2 |
-| `bin/ae-mcp-headers.ts` | the `headersHelper` of a server signed in to by a code: prints the current `Authorization` header from its token file, refreshed under a lock when due |
+| `bin/ae-mcp-headers.ts` | the `headersHelper` of a server signed in to by a code: prints the current `Authorization` header from the file its session was given, and only reads: the host refreshes |
 | `bin/ae-worker.ts` | the detached worker: babysits one harness process, keeps the run file |
 | `bin/ae-claude-job.ts` | a Claude Code job's own process: one session on the Agent SDK's `query()`, built from the spawn request the runner wrote, printing each message as one line of the stream a job's readers read |
 | `src/core/decide.test.ts` | every branch of the decision, no harness needed |

@@ -4,8 +4,8 @@ metadata:
   name: local-landing
   description: Lands each change of build and quick in the repository's own checkout. The implement step's local check judges each round, and a landing program merges the result once the same check passes on the merged tree, with no session.
 spec:
-  version: 1.0.0
-  needs: { template: { name: sdlc, version: ">=18 <19" } }
+  version: 2.0.0
+  needs: { template: { name: sdlc, version: ">=19 <20" } }
   insert:
     - { workflow: [build, quick], node: land, after: review }
   extend:

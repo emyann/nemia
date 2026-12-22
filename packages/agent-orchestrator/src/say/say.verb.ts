@@ -50,11 +50,11 @@ export type SaidWho = { readonly caller: Caller };
  *
  * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a `NotFound`; a cancelled
  * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, one filed whose session has not begun, and
- * one whose task has settled — each a `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`, `NoSession`, `SessionEnded`); and
- * empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the engine's refusals, each a refusal of
- * its own kind in the engine's words — empty words, a harness with no way in, a session its harness does not
- * list running — and a failure to deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails with a
- * refusal, the verb's, the engine's (`toldBy`) or one a read threw; dies of anything else, a failure to deliver included (`asked`).
+ * one whose task has settled — each a `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`,
+ * `NoSession`, `SessionEnded`); and empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the
+ * engine's refusals, each a refusal of its own kind in the engine's words — empty words, a harness with no way in, a session its harness
+ * does not list running — and a failure to deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails
+ * with a refusal, the verb's, the engine's (`toldBy`) or one a read threw; dies of anything else, a failure to deliver included (`asked`).
  */
 export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, text: string, by: SaidWho) {
   const from = stepSpeaker(by.caller);

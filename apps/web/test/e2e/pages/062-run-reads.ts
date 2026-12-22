@@ -43,7 +43,7 @@ export default {
     };
     const waiting = served.status.waitingOnYou;
     const givers = served.spec.steps.find((step) => step.name === MOVES)?.after ?? [];
-    const sub = (step: string, what: 'tries' | 'told') => `/api/runs/${RUN}/steps/${step}#${what}`;
+    const sub = (step: string, what: 'tries' | 'told') => `/api/runs/${RUN}/steps/${step}#${what === 'tries' ? 'tries,artifacts' : what}`;
     page.on('request', heard);
     try {
       await page.reload({ waitUntil: 'load' });

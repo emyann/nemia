@@ -1,16 +1,19 @@
 /**
- * `nemia step <run> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`, its words parsed against `objects`'
+ * `nemia step <run> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>]
+ * [--json]`, its words parsed against `objects`'
  * `STEP_WORDS`, read from the api through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the
  * step signed off with — the one `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With
- * `--include` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields` names
- * whole; the bare command prints every field whole already, and refuses it.
+ * `--include`, `--keys` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields`
+ * names whole and the page of its body `--body-from` and `--body-limit` ask, or the keys `--keys` names alone; the bare command prints
+ * every field and the body whole already, and refuses those.
  *
  * The api answers a closeout's short output fields and a page of its body unless asked for more: the bare command prints it whole, so it
- * asks every field (`fields=*`) and reads the body on from each page's `bodyNext` until none is left (`whole`), of the one try it prints:
- * the latest is found off the tries' summaries, each asked as the api keeps it by default, so a step of many tries is never asked whole.
+ * asks every field (`fields=*`) and the files it handed on (`artifacts`), and reads the body on from each page's `bodyNext` until none is
+ * left (`whole`), of the one try it prints: the latest is found off the tries' summaries, each asked as the api keeps it by default, so a
+ * step of many tries is never asked whole.
  */
 import { Effect } from 'effect';
-import { type Args, BODY_PAGE, type StepCloseout, type StepTry } from 'objects';
+import { type Args, BODY_PAGE, type StepCloseout, type StepTry, wholeOf } from 'objects';
 import { Refused } from '../client.ts';
 import { answered } from '../commands/answer.ts';
 import { switchArg, textArg } from '../commands/requests.ts';
@@ -49,9 +52,19 @@ export const closeoutPrinted = ({ try: n, closeout, unreadable }: Pick<StepTry, 
 /** What a closeout is asked with to be read whole: every output field, and the body in pages of the most the api answers. */
 const WHOLE = { fields: '*', bodyLimit: String(BODY_PAGE.most) } as const;
 
+/** The flags that narrow a closeout where the api's answer is printed as it is, each with the key it is asked by. */
+const NARROWS = [
+  { flag: '--fields', key: 'fields' },
+  { flag: '--body-from', key: 'bodyFrom' },
+  { flag: '--body-limit', key: 'bodyLimit' },
+] as const;
+
 /** The one try of the step, its closeout asked as `query` says, as the `tries` part holds it. */
 const tryRead = (client: ObjectsClient, runId: string, step: string, tryNo: string, query: Record<string, string>) =>
-  Effect.map(client.steps.step({ params: { runId, step }, query: { try: tryNo, include: 'tries', ...query } }), ({ tries }) => tries?.[0]);
+  Effect.map(
+    client.steps.step({ params: { runId, step }, query: { try: tryNo, include: 'tries,artifacts', ...query } }),
+    (read) => wholeOf(read).tries?.[0],
+  );
 
 /** `read` with its closeout's body whole: each page after the first read from the `bodyNext` the page before answered. */
 const whole = (client: ObjectsClient, runId: string, step: string, read: StepTry) =>
@@ -73,34 +86,42 @@ const whole = (client: ObjectsClient, runId: string, step: string, read: StepTry
 /**
  * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given, or the parts `--include` names;
  * answers 0.
- * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, `--try`, `--include`, `--fields` and `--json`.
+ * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, and its flags.
  */
 export async function step(args: Args) {
   const runId = textArg(args, 'runId') ?? '';
   const name = textArg(args, 'step') ?? '';
   const tryNo = textArg(args, 'try');
   const include = textArg(args, 'include');
-  const fields = textArg(args, 'fields');
-  if (include !== undefined || switchArg(args, 'json'))
+  const narrowed = NARROWS.flatMap(({ flag, key }) => {
+    const value = textArg(args, key);
+    return value === undefined ? [] : [{ flag, key, value }];
+  });
+  const keys = textArg(args, 'keys');
+  if (include !== undefined || keys !== undefined || switchArg(args, 'json'))
     return answered('step', args, (c) =>
       c.steps.step({
         params: { runId, step: name },
         query: {
           ...(tryNo === undefined ? {} : { try: tryNo }),
           ...(include === undefined ? {} : { include }),
-          ...(fields === undefined ? {} : { fields }),
+          ...(keys === undefined ? {} : { keys }),
+          ...Object.fromEntries(narrowed.map(({ key, value }) => [key, value])),
         },
       }),
     );
-  if (fields !== undefined)
+  const [narrow] = narrowed;
+  if (narrow !== undefined)
     throw new Refused(
-      `nemia step prints every field whole without --json: drop --fields, or type \`nemia step ${runId} ${name} --fields ${fields} --json\``,
+      `nemia step prints the closeout whole without --json: drop ${narrow.flag}, or type \`nemia step ${runId} ${name} ${narrow.flag} ${narrow.value} --json\``,
     );
   const read = await asked('step', (client) =>
     Effect.flatMap(
       tryNo !== undefined
         ? Effect.succeed(tryNo)
-        : Effect.map(client.steps.step({ params: { runId, step: name }, query: {} }), ({ tries }) => tries?.at(-1)?.try.toString()),
+        : Effect.map(client.steps.step({ params: { runId, step: name }, query: {} }), (read) =>
+            wholeOf(read).tries?.at(-1)?.try.toString(),
+          ),
       (n) =>
         n === undefined
           ? Effect.succeed(undefined)

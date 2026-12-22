@@ -25,6 +25,7 @@ import {
   type RunRefreshed,
   type RunRouted,
   WAIT_WORDS,
+  wholeOf,
 } from 'objects';
 import { asked } from '../../objects.ts';
 import { factoryLine, workflowNamed } from '../inbox/card-lines.ts';
@@ -206,7 +207,7 @@ export const conditionLines = ({ condition: c }: RunConditionWritten, runId: str
 export async function condition(args: Args) {
   const name = runOf(args);
   const step = textArg(args, 'step') ?? '';
-  const run = await asked('condition', (c) => c.runs.show({ params: { name } }));
+  const run = wholeOf(await asked('condition', (c) => c.runs.show({ params: { name }, query: {} })));
   const namespace = run.metadata.namespace ?? DEFAULT_NAMESPACE;
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
@@ -312,8 +313,8 @@ export async function wait(args: Args) {
     ...selectorQuery(args),
     ...(from !== undefined ? { from } : {}),
     ...(bound !== undefined ? { for: bound } : {}),
-    ...(args.dryRun === DRY_RUN_ALL ? { dryRun: DRY_RUN_ALL } : {}),
-  } as const;
+    ...(args.dryRun === DRY_RUN_ALL ? ({ dryRun: DRY_RUN_ALL } as const) : {}),
+  };
   said(waitLines(await asked(WAIT_WORDS.name, (c) => c.server.wait({ query }), process.env, WAIT_BOUND_MS)));
   return 0;
 }

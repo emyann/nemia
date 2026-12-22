@@ -14,6 +14,7 @@ import {
   type RunRetry,
   type RunSaid,
   SAY_WORDS,
+  wholeOf,
 } from 'objects';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
@@ -38,7 +39,7 @@ async function stepOf(command: string, args: Args, namespace: string, typed: str
   const step = textArg(args, 'step');
   if (step !== undefined) return step;
   const name = runOf(args);
-  const run = await asked(command, (c) => c.runs.get({ params: { namespace, name } }));
+  const run = wholeOf(await asked(command, (c) => c.runs.get({ params: { namespace, name }, query: {} })));
   const loops = run.spec.steps.filter((s) => s.loop !== null).map((s) => s.name);
   const only = loops.length === 1 ? loops[0] : undefined;
   if (only !== undefined) return only;

@@ -75,6 +75,7 @@ import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
 import { readsBounded } from './answer-bound.ts';
 import { partsOf } from './included.ts';
+import { keysIn, partialOf } from './keys.ts';
 import { fittedTo } from './fitted.ts';
 
 /**
@@ -168,6 +169,17 @@ const one = (name: string, namespace?: string) =>
     if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } }));
     if ('unjudged' in object) return yield* Effect.fail(new Unjudged({ message: object.unjudged }));
     return object;
+  });
+
+/** The keys of a run that say which step a row is of, answered beside the keys asked under them. */
+const RUN_ROWS = ['spec.steps.name', 'status.steps.name'];
+
+/** The run `name` as `one` reads it, or the keys of it `keys` names alone, refused before the run is read where one is none of a run's. */
+const oneRead = (name: string, keys: string | undefined, namespace?: string) =>
+  Effect.gen(function* () {
+    const asked = yield* answered(async () => keysIn(keys, Run));
+    const run = yield* one(name, namespace);
+    return asked === undefined ? run : partialOf(run, asked, RUN_ROWS);
   });
 
 /**
@@ -383,7 +395,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
   handlers
     .handle('listAll', ({ query }) => page(undefined, query))
     .handle('list', ({ params: { namespace }, query }) => page(namespace, query))
-    .handle('get', ({ params: { namespace, name } }) => one(name, namespace))
+    .handle('get', ({ params: { namespace, name }, query: { keys } }) => oneRead(name, keys, namespace))
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredIn(namespace, (s) => runStart(s, payload, namespace)).pipe(Effect.tap(({ id }) => locatedAt(id))),
     )
@@ -439,7 +451,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     )
     .handle('condition', ({ params, payload }) => written(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
-    .handle('show', ({ params: { name } }) => one(name))
+    .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => {
       return answered(async (s) => {
         const parts = partsOf(include, RECORD_PARTS, ['record']);

@@ -64,6 +64,23 @@ test('get of runs with a name and no namespace reads the run by its store-wide n
   );
 });
 
+test("get of one run by its name sends the `keys` it is narrowed by to the run's own read", async () => {
+  const { seen } = await asked('get', { resource: 'runs', name: 'r-1', keys: 'status.phase' });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path]),
+    [['GET', '/api/runs/r-1?keys=status.phase']],
+  );
+});
+
+test('REFUSED: `keys` on a list, and on a kind whose read takes none, answer an error, and ask the app nothing', async () => {
+  for (const args of [{ resource: 'runs' }, { resource: 'cards', name: 'c-1' }]) {
+    const { result, seen } = await asked('get', { ...args, keys: 'status.phase' });
+    assert.equal(result.isError, true, args.resource);
+    assert.ok(textOf(result).includes('keys'), 'it names the key');
+    assert.deepEqual(seen, []);
+  }
+});
+
 test('get of runs in a namespace with no name lists that namespace, a page of twenty, as a Table', async () => {
   const { result, seen } = await asked('get', { resource: 'runs', namespace: 'default' });
   assert.deepEqual(

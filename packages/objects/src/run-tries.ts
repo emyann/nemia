@@ -138,6 +138,13 @@ export const StepCloseout = Schema.Struct({
       description: 'The fields of output a narrowed read left out, each to be asked for by name (?fields=); absent from a whole read.',
     }),
   ),
+  /** How many files a read that did not ask for them left out of `artifacts` (`closeoutNarrowed`); absent where they were asked. */
+  artifactsLeftOut: Schema.optionalKey(
+    Schema.Finite.annotate({
+      description:
+        'How many files it handed on, where a read left them out of artifacts: ask for them with ?include=artifacts. Absent where they were asked.',
+    }),
+  ),
   /** The character of `body` to read on from (`?bodyFrom=`), where a read answered one page of it and more is left; absent otherwise. */
   bodyNext: Schema.optionalKey(
     Schema.Finite.annotate({
@@ -173,21 +180,24 @@ const rawPaged = (raw: unknown, from: number, to: number) =>
 export type BodyPage = { readonly from: number; readonly limit: number };
 
 /**
- * `closeout` read narrowly, as every read of it is: what a person decides on — its outcome, summary, needs, files and values, its
+ * `closeout` read narrowly, as every read of it is: what a person decides on — its outcome, summary, needs and values, its
  * questions, replies, what it left out and was refused — whole; its `body` cut to the page `body` asks (`BODY_PAGE` by default, never
  * past its most), `bodyNext` the character to read on from where more is left; of its `output` (and the `schema` it was read by) the
  * fields `fields` names — every one where it names `*`, and where it is not given those whose JSON is at most `SHORT_FIELD` characters —
  * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, its `body` cut to the same
- * page (`rawPaged`), else left out, as null. Pure.
+ * page (`rawPaged`), else left out, as null; and the files it handed on (`artifacts`) where they are asked, else none, counted in
+ * `artifactsLeftOut`. Pure.
  *
  * @param closeout The closeout read whole.
  * @param fields The names `?fields=` lists (`fieldsNamed`), or undefined where it was not given.
  * @param body The page of its `body` asked for: the character it starts at, and how many it holds at most.
+ * @param artifacts Whether the files it handed on are asked.
  */
 export const closeoutNarrowed = (
   closeout: StepCloseout,
   fields: readonly string[] | undefined,
   body: BodyPage = { from: 0, limit: BODY_PAGE.byDefault },
+  artifacts = false,
 ) => {
   const keeps = (name: string) =>
     fields === undefined
@@ -200,6 +210,7 @@ export const closeoutNarrowed = (
   const { bodyNext: _bodyNext, view, ...rest } = closeout;
   return {
     ...rest,
+    ...(artifacts ? {} : { artifacts: [], artifactsLeftOut: closeout.artifacts.length }),
     body: whole === null ? null : whole.slice(from, to),
     ...(whole !== null && to < whole.length ? { bodyNext: to } : {}),
     output: kept(closeout.output),

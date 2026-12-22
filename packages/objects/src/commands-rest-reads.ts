@@ -5,19 +5,27 @@
 import type { CommandWords } from './command.ts';
 import { SERIES_RANGES } from './words.ts';
 
-/** `nemia logs <runId> <step>`: the session output of a step's current task. */
+/** `nemia logs <runId> <step> [--tail <n>]`: the session output of a step's current task, its last lines. */
 export const LOGS_WORDS = {
   name: 'logs',
   served: [{ endpoint: 'steps.log' }],
-  usage: '<runId> <step>',
-  help: ["that step's session output"],
+  usage: '<runId> <step> [--tail <n>]',
+  help: ["that step's session output, its last <n> lines with --tail"],
   spec: {
     positionals: [
       { key: 'runId', takes: 'required', kind: 'name' },
       { key: 'step', takes: 'required', kind: 'name' },
     ],
-    flags: [],
-    unknown: (arg) => `nemia logs takes one run's id and one step's name: not ${arg}.`,
+    flags: [
+      {
+        flag: '--tail',
+        kind: 'text',
+        key: 'tail',
+        takes: 'nemia logs --tail takes how many of the last lines to print: nemia logs <runId> <step> --tail 50',
+        twice: 'nemia logs takes --tail once.',
+      },
+    ],
+    unknown: (arg) => `nemia logs takes one run's id, one step's name and --tail <n>: not ${arg}.`,
   },
   writes: false,
   class: 'read',

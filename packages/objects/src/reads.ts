@@ -52,21 +52,24 @@ const LIST_BY_FIELD: ReadBound = { shape: 'page', narrow: ['limit', 'continue', 
 /** One object, as small as what it holds. */
 const ONE: ReadBound = { shape: 'one' };
 
-/** A closeout read by part: its output's fields by name, its body by page. */
-const CLOSEOUT: ReadBound = { shape: 'part', narrow: ['fields', 'bodyFrom', 'bodyLimit'] };
+/** A step read by part: its answer's keys by name, a closeout's output's fields by name, its body by page. */
+const STEP: ReadBound = { shape: 'part', narrow: ['keys', 'fields', 'bodyFrom', 'bodyLimit'] };
+
+/** One run judged, or the keys of it asked. */
+const RUN: ReadBound = { shape: 'one', narrow: ['keys'] };
 
 /** How each read of the `Api` is bounded, by its `<group>.<endpoint>` name. */
 export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'runs.listAll': LIST_BY_FIELD,
   'runs.list': LIST_BY_FIELD,
-  'runs.get': ONE,
-  'runs.show': { shape: 'one', why: "one run judged: its steps' statuses, one line each, its large parts read by their own endpoints" },
+  'runs.get': RUN,
+  'runs.show': RUN,
   'runs.record': {
     shape: 'one',
     why: "the run's record as it is on disk, with the lines it keeps and what it concludes: no step writes into it what grows with its life",
   },
   'runs.decision': { shape: 'part', narrow: ['diffs'] },
-  'steps.step': CLOSEOUT,
+  'steps.step': STEP,
   'steps.checkOutput': { shape: 'part', narrow: ['from', 'before', 'limit', 'last', 'match'] },
   'steps.log': { shape: 'part', narrow: ['tail'] },
   'steps.file': { shape: 'bytes', why: 'a file a step wrote, served as its bytes, never as JSON' },

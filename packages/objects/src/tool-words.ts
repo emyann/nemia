@@ -388,6 +388,11 @@ const GENERAL_INPUTS = {
         type: 'string',
         description: "The fields the items must hold, in the kind's own terms, as `explain <resource>` says.",
       },
+      keys: {
+        type: 'string',
+        description:
+          'Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.',
+      },
     },
     required: ['resource'],
     additionalProperties: true,

@@ -446,9 +446,11 @@ newest first by their own `continue` token. **Known limit:** a finished run's st
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
 sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
 by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
-reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
-read the same. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
+read the same. A run's and a step's read narrow by `?keys=`, dotted keys of the answer (`tries.checks`), answered as a
+`PartialAnswer` with those alone; a step's read counts the files its closeouts handed on (`artifactsLeftOut`) and lists them only where
+they are asked. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
 cancel, and a step's retry, approval and words — are endpoints of the same `Api` on the namespaced path alone, each handler calling the
 orchestrator's entry by its exported name with its typed `input` (`apps/api/src/objects/runs.ts`). The api serves the object, its list, its
 sub-resources and its actions through the `Api` of `objects` (`apps/api/src/objects/`, off the command table's entries and the app's one

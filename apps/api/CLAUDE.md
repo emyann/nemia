@@ -92,7 +92,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   A tool answers as an MCP task (`src/mcp/tasks.ts`) only where its link says one (`LinkTask`, `objects`), on 2026-07-28 alone, to a
   request that declares the extension: a followed task (`upgrade`) keeps nothing in the port and reads its thing again on each
   `tasks/get`, with the reader's token; a held one (`wait`) lives in the api's memory, lost at a restart, and a test waits for
-  `liveTasks()` to fall with `until`. The 2026 era asks a raw request for its `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+  `liveTasks()` to fall with `until`. A held call is asked once with its link's `check` (`wait`'s `dryRun`) before it is held, so what the
+  api refuses is the call's own error and leaves no task; a call that gives the check's key itself is answered plainly. The 2026 era asks a raw request for its `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
   headers (a task's id is its name), and the SDK lifts `inputResponses` off a request before its handler reads it.
   It says what Nemia is on `initialize` and `server/discover`, and which tools come first, for a host that defers its tools (`PORT_INSTRUCTIONS`,
   `src/mcp/instructions.ts`, each paragraph's port form of `objects`' `GUIDANCE`), every tool it names one the port lists. Every store, marked exposed (`WF_EXPOSED=1`) or not, loopback
@@ -149,6 +150,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   (`jsonLengthPast`) before HttpApi encodes it, inside the endpoint's effect where no middleware reaches, and past the bound a 422 naming
   the read's narrowing keys (`objects`' `READS`). `test/bounded.test.ts` reads every GET of the `Api` at a bound of 1 and names one that
   answers; `test/paged.test.ts` holds every `page` read to `LIST_PAGE`.
+- **`keys` narrows a run's and a step's read** (`src/objects/keys.ts`, over `objects`' `keysPicked`): a key the answer's Schema lacks is a
+  422 at `query.keys` naming the keys beside it. The port's `get` refuses it, asking the app nothing, on a list or a kind whose read
+  takes none (`src/mcp/general.ts`).
 - **A 500 says its cause beside its request line** (`causesKept` and `causesSaid`, `src/objects/serve.ts`): the `Api`'s handler is
   built with an Effect `ErrorReporter` that keeps what each request failed or died of, and the mount logs it at Error, its stack whole,
   where the answer is a 500. Effect reports a refusal too, so a 4xx says nothing more. The handler's own logger stays off

@@ -102,20 +102,27 @@ export const filedNames = () =>
 const filedAlready = (failure: Refusal) => failure._tag === 'AlreadyExists' || failure._tag === 'Conflict';
 
 /**
- * Refuses, `Invalid` and before anything is filed, a label edit that sets a key the card takes as its own (`CLOSED_LABEL_KEYS`:
- * `workflow`, `factory`), naming the key to give instead and its flag. A label of a run or of a step has no such key beside it, so the
- * shared rule of a label (`labelRefusal`) says only that none may be set.
+ * The label edits `labels` spell for a card to be filed, refused `Invalid`, before anything is, where one does not parse or sets a key the
+ * card takes as its own (`CLOSED_LABEL_KEYS`: `workflow`, `factory`), that refusal naming the key to give instead and its flag. A run or a
+ * step has no such key beside its labels, so the shared rule of a label (`labelRefusal`) says only that none may be set.
  */
-const refuseClosedLabels = (labels: readonly string[]) => {
+const labelEditsOf = Effect.fnUntraced(function* (labels: readonly string[]) {
   const closed = CLOSED_LABEL_KEYS.find((key) => labels.some((label) => label.startsWith(`${key}=`)));
-  if (closed === undefined) return Effect.void;
-  return Effect.fail(
+  const edits = parseLabelEdits(labels);
+  if (closed === undefined && !('refused' in edits)) return edits.edits;
+  const why =
+    closed !== undefined
+      ? `${closed} is no label of a card: it is the card's own key. Give it as \`${closed}\` (--${closed} <name>), and leave the label out`
+      : 'refused' in edits
+        ? edits.refused
+        : '';
+  return yield* Effect.fail(
     new Invalid({
       details: { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] },
-      message: `${closed} is no label of a card: it is the card's own key. Give it as \`${closed}\` (--${closed} <name>), and leave the label out. Nothing was filed.`,
+      message: `--label: ${why}. Nothing was filed.`,
     }),
   );
-};
+});
 
 /**
  * `nemia inbox add`: an idea filed as a card (`ideaCard`), under the slug `runId` makes of its body's first line, suffix and all, so two
@@ -134,10 +141,10 @@ const refuseClosedLabels = (labels: readonly string[]) => {
  * releases. Refused, `Invalid`, as the card's reader refuses it: a card named twice, the card itself, a name that is no card's.
  *
  * `labels` are label edits (`--label`, `key=value` / `key-`), refused `Invalid` before anything is written where one does not parse
- * (`parseLabelEdits`), or sets a key the card takes as its own (`refuseClosedLabels`). The card is filed with the labels its `from:` runs agree on, its text's own `labels:` over them, and the edits over
- * those (`inheritedLabels`); a key two of those runs disagree on is left out, and answered on `labelsLeftOut`. A label of that map whose
- * key the card's factory names with a value it does not take is refused `Invalid`, nothing filed (`labelValuesJudged`): a new card has no
- * value that stands, so its whole map is judged.
+ * (`parseLabelEdits`), or sets a key the card takes as its own (`labelEditsOf`). The card is filed with the labels its `from:` runs agree
+ * on, its text's own `labels:` over them, and the edits over those (`inheritedLabels`); a key two of those runs disagree on is left out,
+ * and answered on `labelsLeftOut`. A label of that map whose key the card's factory names with a value it does not take is refused
+ * `Invalid`, nothing filed (`labelValuesJudged`): a new card has no value that stands, so its whole map is judged.
  */
 export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   text: string;
@@ -152,15 +159,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   /** The files it carries, each a File uploaded to its namespace first, with its name and the size of the File kept (`filesKept`). */
   files?: readonly CardFileGiven[];
 }) {
-  yield* refuseClosedLabels(opts.labels ?? []);
-  const edits = parseLabelEdits(opts.labels ?? []);
-  if ('refused' in edits)
-    return yield* Effect.fail(
-      new Invalid({
-        details: { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] },
-        message: `--label: ${edits.refused}. Nothing was filed.`,
-      }),
-    );
+  const edits = yield* labelEditsOf(opts.labels ?? []);
   if (opts.repo !== undefined)
     return yield* Effect.fail(
       new Invalid({
@@ -186,9 +185,9 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
       (found) => ({ run, labels: found?.labels ?? {} }),
     ),
   );
-  const inherited = inheritedLabels({ parents, ...(read.labels !== undefined ? { card: read.labels } : {}), edits: edits.edits });
+  const inherited = inheritedLabels({ parents, ...(read.labels !== undefined ? { card: read.labels } : {}), edits });
   yield* labelValuesJudged(read.factory, inherited.labels, 'Nothing was filed.');
-  const labelled = parents.length > 0 || edits.edits.length > 0;
+  const labelled = parents.length > 0 || edits.length > 0;
   const text = labelled ? labelledText(read, inherited.labels) : idea.text;
   const leftOut: readonly LeftOut[] = inherited.leftOut;
   const door = yield* CardDoor;

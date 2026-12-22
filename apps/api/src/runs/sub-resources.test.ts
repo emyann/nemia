@@ -14,12 +14,21 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { parseWorkflow } from 'agent-orchestrator/workflow';
+import { SHORT_FIELD, type StepCloseout } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const app = eachTest(() => appOver(standIn(), stand()));
+
+/** The step, whose output declares one field. */
+const IMPLEMENT = parseWorkflow(
+  'implement',
+  '---\nkind: step\nplace: git\nharness: claude\noutput: built.schema.json\n---\nImplement it.\n',
+  () => JSON.stringify({ type: 'object', properties: { outline: { type: 'string' } }, required: ['outline'], additionalProperties: false }),
+);
 
 const R = 'r-sub';
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
@@ -36,15 +45,18 @@ plantRun(
     brief: 'Sub-resources',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
-    stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
+    stepsFiles: keepSteps(root, [{ ...IMPLEMENT, after: [] }]),
     steps: { implement: { taskId: 't-sub' } },
   }),
 );
+/** An output field too long for a read that names no field. */
+const LONG = 'y'.repeat(SHORT_FIELD + 1);
+
 beforeEachTest(() => {
   Effect.runSync(engine().file({ id: 't-sub', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle('t-sub', 'succeeded', {
     exitCode: 0,
-    closeout: { outcome: 'done', summary: 'Built it.', needs: null, artifacts: [] },
+    closeout: { outcome: 'done', summary: 'Built it.', needs: null, artifacts: ['NOTES.md'], outline: LONG },
   });
 });
 
@@ -52,6 +64,9 @@ const get = async (url: string) => {
   const res = await app().request(url);
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 };
+/** The tries a read of the step answered, whole or narrowed by its keys. */
+const triesIn = (body: Record<string, unknown>) =>
+  ((body.kind === 'PartialAnswer' ? body.answer : body) as { tries: { closeout?: Partial<StepCloseout> }[] }).tries;
 const at = `/api/runs/${R}/steps/implement`;
 
 describe("a run's step answers its tries, one try with its closeout and what it was told, by the parts asked", () => {
@@ -81,6 +96,31 @@ describe("a run's step answers its tries, one try with its closeout and what it 
     assert.equal(both.status, 200, JSON.stringify(both.body));
     assert.deepEqual(Object.keys(both.body).sort(), ['told', 'tries']);
     assert.deepEqual((both.body as { told: unknown }).told, told.body.told, 'a part is the same read alone or beside the others');
+  });
+  test('the files a closeout handed on are counted, and listed only where `include` names them or a key is theirs', async () => {
+    const closeoutAt = async (query: string) => {
+      const { body } = await get(`${at}${query}`);
+      return triesIn(body)[0]?.closeout;
+    };
+    const plain = await closeoutAt('');
+    assert.deepEqual([plain?.artifacts, plain?.artifactsLeftOut], [[], 1]);
+    for (const query of ['?include=artifacts', '?include=tries,artifacts', '?keys=tries.closeout.artifacts']) {
+      const asked = await closeoutAt(query);
+      assert.deepEqual([asked?.artifacts?.length, asked?.artifactsLeftOut], [1, undefined], query);
+    }
+  });
+  test('`keys` answers one check of one try alone, and a long output field whole though `fields` is sent empty', async () => {
+    const { status, body } = await get(`${at}?try=1&keys=tries.current`);
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.deepEqual(body, {
+      kind: 'PartialAnswer',
+      apiVersion: 'nemia/v1',
+      keys: ['tries.current'],
+      answer: { tries: [{ try: 1, current: true }] },
+    });
+    const output = await get(`${at}?fields=&keys=tries.closeout.output`);
+    assert.equal(triesIn(output.body)[0]?.closeout?.output?.outline, LONG);
+    assert.deepEqual(Object.keys(triesIn(output.body)[0]?.closeout ?? {}), ['output']);
   });
   test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {
     const { status, body } = await get(`${at}?include=tries,nonesuch`);

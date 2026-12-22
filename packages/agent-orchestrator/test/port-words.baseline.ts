@@ -8,7 +8,7 @@
 export type PortDebt = {
   readonly entry: string;
   readonly word: string | null;
-  readonly part: 'upload' | 'apply' | 'reads' | 'verbs';
+  readonly part: 'upload' | 'apply' | 'verbs';
 };
 
 /** The rows `part` closes in `entry`: each of `words`. */
@@ -28,6 +28,4 @@ export const PORT_DEBT: readonly PortDebt[] = [
   ...owed('apply', 'copy', '--file', '--keep'),
   ...owed('apply', 'propose', 'propose.dryRun'),
   ...owed('apply', 'explain', '<resource>'),
-  ...owed('reads', 'logs', 'logs.tail'),
-  ...owed('reads', 'step', 'step.bodyFrom', 'step.bodyLimit'),
 ];

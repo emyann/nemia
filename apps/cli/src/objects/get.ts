@@ -1,6 +1,6 @@
 /**
  * `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide]
- * [--show-labels] [-L <key>]... [-w [--output-watch-events]]`, as `kubectl get` reads it: the
+ * [--show-labels] [-L <key>]... [--keys <names>] [-w [--output-watch-events]]`, as `kubectl get` reads it: the
  * word resolved among the resources discovery lists (`resourceFor`), then the kind called through its table (`KIND_CALLS`). A list is in
  * the namespace `-n` names, else across all where the api lists the kind across all (the Run, the Card, the Event: `-A` adds the
  * NAMESPACE column), else in `default`; a kind no namespace holds is listed whole. One object by its name is read in the namespace `-n`
@@ -13,7 +13,8 @@
  * NAMESPACE (with `-A`), NAME, STATE (`status.phase`, else `status.state`) and AGE. `-o json` and `-o yaml` print the object or the page
  * as the api answered it — a page's items without their files' content, which a list never carries, so `nemia apply -f` refuses a page's
  * objects and reads back one object's — and `-o name` prints `<plural>/<name>`, asking the api for the object's metadata alone
- * (`AS_METADATA`), which a server's state is no part of. An empty list says so on stderr and exits 0.
+ * (`AS_METADATA`), which a server's state is no part of. `--keys` asks one run for some of its keys alone and prints what the api answers,
+ * as JSON with `-o json`, else as YAML. An empty list says so on stderr and exits 0.
  */
 import {
   type APIResource,
@@ -35,7 +36,7 @@ import { listArg, switchArg, textArg } from '../commands/requests.ts';
 import { typedOf } from './typed.ts';
 import { cardsPrinted } from './get-cards.ts';
 import { watched } from './get-watch.ts';
-import { oneRun, runsPrinted } from './get-runs.ts';
+import { oneRun, runKeys, runsPrinted } from './get-runs.ts';
 import { type Call, KIND_CALLS, type Served } from './kinds.ts';
 
 /** How `get` prints what it read. */
@@ -53,6 +54,7 @@ type GetAsked = {
   wide: boolean;
   showLabels: boolean;
   columns: string[];
+  keys: string | undefined;
   watch: boolean;
   events: boolean;
   argv: readonly string[];
@@ -96,6 +98,7 @@ function askedIn(args: Args, argv: readonly string[]) {
     wide: format === 'wide',
     showLabels: switchArg(args, 'showLabels'),
     columns: [...listArg(args, 'labelColumns')],
+    keys: textArg(args, 'keys'),
     watch: switchArg(args, 'watch'),
     events: switchArg(args, 'outputWatchEvents'),
     argv,
@@ -171,6 +174,19 @@ const printed = (answer: unknown, output: 'json' | 'yaml') =>
 /** The `Accept` a one-object read sends: its metadata alone where only the name is printed, nothing otherwise. */
 const readAccept = (output: Output) => (output === 'name' ? AS_METADATA : undefined);
 
+/** Refuses `--keys` where what is read is no one run, whose read alone takes it. */
+const refuseKeys = (resource: APIResource, typed: GetAsked) => {
+  if (typed.keys !== undefined && (resource.kind !== 'Run' || typed.name === undefined))
+    throw new Refused('nemia get: --keys narrows one run by its name: `nemia get runs <run> --keys status.phase`');
+};
+
+/** The keys `keys` of the run `name` alone, as the api answers them. */
+async function getKeys(resource: APIResource, typed: GetAsked, name: string, keys: string) {
+  refuseFlags(resource, typed);
+  process.stdout.write(printed(await runKeys(name, keys, typed.namespace), typed.output === 'json' ? 'json' : 'yaml'));
+  return 0;
+}
+
 /** One object of `resource` by its name, printed as `typed` asks. */
 async function getOne(resource: APIResource, typed: GetAsked, name: string) {
   const calls = KIND_CALLS[resource.kind];
@@ -218,6 +234,7 @@ const askedOf = (typed: GetAsked) => ({ wide: typed.wide, showLabels: typed.show
  */
 const refuseFlags = (resource: APIResource, typed: GetAsked) => {
   refuseFieldSelector(resource, typed);
+  refuseKeys(resource, typed);
   const flag = Object.entries(typed.cardsOnly).find(([, value]) => value !== undefined)?.[0];
   if (flag === undefined) return;
   if (typed.watch)
@@ -361,7 +378,13 @@ export async function get(args: readonly string[]) {
   if (words === undefined) return 0;
   const typed = askedIn(words, args);
   const resource = resourceFor('get', await discovered('get'), typed.word);
-  return (typed.name === undefined ? getList(resource, typed) : getOne(resource, typed, typed.name)).catch((failed: unknown) => {
+  const read =
+    typed.name === undefined
+      ? getList(resource, typed)
+      : typed.keys === undefined
+        ? getOne(resource, typed, typed.name)
+        : getKeys(resource, typed, typed.name, typed.keys);
+  return read.catch((failed: unknown) => {
     throw failed instanceof Refused ? refusedAs(failed, typed.output) : failed;
   });
 }

@@ -93,6 +93,11 @@ function routedCall(tool: PortGeneralTool, endpoint: string, args: Readonly<Reco
     const { resource: _resource, allNamespaces: _all, namespace: _namespace, dryRun, ...body } = args;
     const checked = tool.verb === 'apply' ? dryRunOf(tool, endpoint, routeTool.queryKeys, dryRun) : undefined;
     if (typeof checked === 'string') return { kind: 'refused', message: checked } satisfies GeneralCall;
+    if (tool.verb === 'get' && body.keys !== undefined && !routeTool.queryKeys.includes('keys'))
+      return {
+        kind: 'refused',
+        message: `${tool.name} takes keys for one run by its name alone: leave keys out, or give resource runs and the run's name`,
+      } satisfies GeneralCall;
     const rest = tool.verb === 'apply' ? { ...body, ...checked } : { ...body, ...(dryRun === undefined ? {} : { dryRun }) };
     const namespaced = routeTool.pathKeys.includes('namespace');
     return {

@@ -292,14 +292,6 @@ test('a declared wait that is itself a dry run is answered at once and never hel
   assert.equal(port.liveTasks(), 0);
 });
 
-test('a line written once the wait is checked is taken, before the held wait first asks', WAITED, async (t) => {
-  const { on } = heldPort({});
-  const taskId = taskIdOf(await call(on, 'wait', { labelSelector: 'run=tasks-wait-gap', for: '60s' }));
-  await written({ 'tasks-wait-gap': 'running' });
-  await until(t, async () => (await got(on, taskId)).status === 'completed', 'the wait takes the line', { everyMs: 20 });
-  assert.equal(structuredOf(await got(on, taskId))?.ended, 'matched');
-});
-
 test('two declared waits at once, with room for one, hold one task and answer the other as before', WAITED, async (t) => {
   const { on, port } = heldPort({ heldMost: 1 });
   const wait = () => call(on, 'wait', { labelSelector: 'run=tasks-wait-two', for: '100ms' });

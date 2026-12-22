@@ -594,6 +594,52 @@ test('`nemia step --fields <names> --json` answers a long field whole, left out 
   assert.equal((await nemia(['step', 'r-long', 'build', '--fields', 'outline'])).code, 2);
 });
 
+test('each flag that narrows a read reaches the key it names, and `nemia step` lists the files a try handed on only where they are asked', async (t) => {
+  const json = async (...argv: string[]) => {
+    const read = await nemia([...argv, '--json']);
+    assert.equal(read.code, 0, read.err);
+    return JSON.parse(read.out) as { tries: { closeout: StepCloseout }[]; answer: unknown };
+  };
+  const counted = (await json('step', RUN, 'build', '--try', '2')).tries[0]?.closeout;
+  assert.deepEqual([counted?.artifacts, counted?.artifactsLeftOut], [[], 1]);
+  const narrowed = await json('step', RUN, 'build', '--try', '2', '--keys', 'tries.closeout.summary');
+  assert.deepEqual(narrowed.answer, { tries: [{ try: 2, closeout: { summary: 'Built it.' } }] });
+  const asked: string[] = [];
+  const watching = http.createServer((req, res) => {
+    asked.push(req.url ?? '');
+    const { accept = '*/*', authorization = '' } = req.headers;
+    void fetch(new URL(req.url ?? '/', api.url), { headers: { accept, authorization } }).then(async (answered) => {
+      res.writeHead(answered.status, { 'content-type': answered.headers.get('content-type') ?? 'application/json' });
+      res.end(await answered.text());
+    });
+  });
+  await new Promise<void>((resolve) => watching.listen(0, '127.0.0.1', resolve));
+  const address = watching.address();
+  assert.ok(address !== null && typeof address === 'object');
+  lease(`http://127.0.0.1:${address.port}`);
+  t.onTestFinished(async () => {
+    lease(api.url);
+    watching.closeAllConnections();
+    await new Promise((resolve) => watching.close(resolve));
+  });
+  await json('step', RUN, 'build', '--body-from', '3', '--body-limit', '7');
+  assert.equal((await nemia(['logs', RUN, 'build', '--tail', '5'])).code, 0);
+  assert.equal((await nemia(['wait', '--dry-run', '--for', '1s'])).code, 0);
+  const run = await nemia(['get', 'runs', RUN, '--keys', 'metadata.name', '-o', 'json']);
+  assert.equal(run.code, 0, run.err);
+  assert.deepEqual((JSON.parse(run.out) as { answer: unknown }).answer, { metadata: { name: RUN } });
+  for (const key of [/bodyFrom=3/, /bodyLimit=7/, /tail=5/, /dryRun=All/, /keys=metadata\.name/]) assert.match(asked.join('\n'), key);
+});
+
+test('REFUSED: `nemia get --keys` on a list and on a kind that is no run, and `nemia wait` for no duration, exit 2', async () => {
+  for (const argv of [
+    ['get', 'runs', '--keys', 'status.phase'],
+    ['get', 'cards', 'any', '--keys', 'spec'],
+    ['wait', '--dry-run', '--for', 'soon'],
+  ])
+    assert.equal((await nemia(argv)).code, 2, argv.join(' '));
+});
+
 /** A try's closeout with nothing but its outcome and summary, which each row of `CLOSEOUT_PRINTED` fills with what it holds. */
 const bare: StepCloseout = {
   apiVersion: 'nemia/v1',

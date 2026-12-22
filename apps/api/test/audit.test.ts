@@ -1,8 +1,9 @@
 /**
- * Every write the api takes is recorded once at its door, past the caller gate, and read back by who made it and since when
- * (`GET /api/auditevents`): two users and one step's session write, and a read of one user's writes since a time answers theirs alone,
- * newest first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no
- * token on an open route is the anonymous user; a read is never recorded; and the read is the owner's, a user bound to view refused it.
+ * Every write the api takes is recorded once at its door, past the caller gate, and read back by who made it and since when (`GET
+ * /api/auditevents`): two users and one step's session write, and a read of one user's writes since a time answers theirs alone, newest
+ * first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no token
+ * on an open route is the anonymous user; the words given with a write are kept on one line and cut, and nothing else of a body is; a
+ * read is never recorded; and the read is the owner's, a user bound to view refused it.
  *
  * On the stand-ins: the runtime's test engine, its task `t-audit` at work so the session's token is live, and the test place, under the
  * run record this file seeds.
@@ -116,6 +117,26 @@ test('a read of one user’s writes since a time answers theirs alone, newest fi
   assert.equal(everyone.filter((e) => e.user.username === 'bob').length, 1);
   assert.equal(everyone.filter((e) => e.actor?.kind === 'agent' && e.actor.step === 'implement').length, 1);
   assert.equal(everyone.filter((e) => e.verb === 'get').length, 0);
+});
+
+test('the words given with a write are in its entry, on one line and cut, and nothing else of any body is kept', async () => {
+  const SECRET = 'sk-never-kept';
+  const since = new Date().toISOString();
+  await send('POST', '/api/pause', PERSON_TOKEN, { why: 'the disk\n  is full', by: SECRET });
+  await send('DELETE', '/api/pause', PERSON_TOKEN);
+  await send('POST', `${RUN}/hold`, ALICE, { why: 'w'.repeat(400), by: SECRET });
+  await send('DELETE', `${RUN}/hold`, ALICE);
+  await send('POST', '/api/pairings/p-1/claim', null, { secret: SECRET, message: SECRET, why: SECRET });
+  await send('POST', `${RUN}/labels`, ALICE, { labels: ['audit=words'], overwrite: true, message: SECRET });
+  await send('POST', `${RUN}/steps/implement/retry`, ALICE, { message: 7 });
+
+  const kept = await read(`since=${encodeURIComponent(since)}`);
+  const said = (endpoint: string) => kept.filter((e) => e.endpoint === endpoint).map((e) => e.message);
+  assert.deepEqual(said('server.pause'), ['the disk is full']);
+  assert.deepEqual(said('runs.hold'), [`${'w'.repeat(299)}…`]);
+  for (const none of ['server.resume', 'runs.unhold', 'pairings.claim', 'runs.labels', 'runs.retry'])
+    assert.deepEqual(said(none), [undefined], none);
+  assert.ok(!JSON.stringify(kept).includes(SECRET), 'no other key of a body is in the record');
 });
 
 test('a write the roles refuse is recorded once, as a failure with its status', async () => {

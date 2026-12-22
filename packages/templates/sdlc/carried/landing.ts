@@ -155,17 +155,17 @@ function descends(head: string, tip: string) {
  * @param head The commit the pull request shows.
  * @param tip The tip of the run's branch here.
  */
-function ancestry(head: string, tip: string): 'descends' | 'absent' | 'diverged' {
+function ancestry(head: string, tip: string) {
   const failed = (cmd: string, ran: { status: number | null; err: string }) =>
     new Refusal(
       `cannot tell how ${tip.slice(0, 12)} stands to ${head.slice(0, 12)}, since \`git ${cmd}\` ended with status ${ran.status ?? 'none'}: ${ran.err}`,
     );
   const known = run('git', ['cat-file', '-e', head]);
-  if (known.status === 1) return 'absent';
+  if (known.status === 1) return 'absent' as const;
   if (known.status !== 0) throw failed('cat-file -e', known);
   const ran = run('git', ['merge-base', '--is-ancestor', head, tip]);
-  if (ran.status === 0) return 'descends';
-  if (ran.status === 1) return 'diverged';
+  if (ran.status === 0) return 'descends' as const;
+  if (ran.status === 1) return 'diverged' as const;
   throw failed('merge-base --is-ancestor', ran);
 }
 

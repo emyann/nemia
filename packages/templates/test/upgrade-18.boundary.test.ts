@@ -1,8 +1,9 @@
 /**
  * A factory of sdlc 17 upgraded onto sdlc as it ships, past 18, where each landing became an add-on: one that held `github=true` gets
  * github-landing and one that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over and
- * `github` said removed; then each lands a run by the program it was given, as it did before, the rendered `run:` line of its `land`
- * program run for one pass: on a fake remote with a stub `gh` for GitHub, and in a scratch repository with no remote for the checkout.
+ * `github` said removed, as `storeRoot` is, which sdlc 20 took away; then each lands a run by the program it was given, as it did
+ * before, the rendered `run:` line of its `land` program run for one pass: on a fake remote with a stub `gh` for GitHub, and in a scratch
+ * repository with no remote for the checkout.
  * What each landing does beyond that is `land.boundary.test.ts`, and the declaration read at an upgrade is the orchestrator's
  * (`declared.test.ts`). sdlc 17 is read from git's history, the newest commit whose `released.json` records it: a clone without history
  * refuses here, saying so.
@@ -59,7 +60,7 @@ const TREES = await rendered([
     sets: ['github=true', 'ciCheck=gate', 'landingRefresh=node x.ts cut', 'landingDerives=a.json', 'landingInstall=npm ci'],
     upgrades: [TO_NOW],
   },
-  { name: 'dry', template: copyOf(OLD), sets: ['github=true'] },
+  { name: 'dry', template: copyOf(OLD), sets: ['github=true', 'storeRoot=//srv/nemia-store'] },
   { name: 'off', template: copyOf(OLD), sets: ['github=false', 'localCheck=true'], upgrades: [TO_NOW] },
   { name: 'unset', template: copyOf(OLD), sets: ['localCheck=true'], upgrades: [TO_NOW] },
 ]);
@@ -152,11 +153,14 @@ test('each upgraded checkout factory lands a run in a scratch repository with no
   }
 });
 
-test('the plan of the upgrade says github removed, and neither drops it silently nor keeps it', async () => {
+test('the plan of the upgrade says github and storeRoot removed, and neither drops one silently nor keeps it', async () => {
   const at = TREES.dry ?? assert.fail('dry');
   const plan = (await handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--dry-run'])) as {
     next: { removed?: readonly string[]; dropped: readonly string[] };
   };
-  assert.deepEqual(plan.next.removed, ['github']);
-  assert.equal(plan.next.dropped.includes('github'), false);
+  assert.deepEqual(plan.next.removed, ['github', 'storeRoot']);
+  assert.deepEqual(
+    plan.next.dropped.filter((name) => name === 'github' || name === 'storeRoot'),
+    [],
+  );
 });

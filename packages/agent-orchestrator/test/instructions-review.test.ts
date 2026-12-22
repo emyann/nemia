@@ -129,12 +129,10 @@ describe('the review a start loads', () => {
     assert.doesNotMatch(told, /nemia propose/);
   });
 
-  test("denies Themis what the template's shared fences deny every agent", () => {
+  test("denies Themis what the template's shared fence denies every agent", () => {
     const denied = new Set(stepWith(true)?.disallowedTools);
-    const fences = path.join(REPO, 'packages', 'templates', 'sdlc', 'fences');
-    const shared = ['every-agent', 'machine'].flatMap((name) =>
-      [...fs.readFileSync(path.join(fences, `${name}.deny.yaml`), 'utf8').matchAll(/^- (.+)$/gm)].map((m) => m[1] ?? ''),
-    );
+    const fence = path.join(REPO, 'packages', 'templates', 'sdlc', 'fences', 'every-agent.deny.yaml');
+    const shared = [...fs.readFileSync(fence, 'utf8').matchAll(/^- (.+)$/gm)].map((m) => m[1] ?? '');
     assert.ok(shared.length > 0);
     assert.deepEqual(
       shared.filter((rule) => !denied.has(rule)),

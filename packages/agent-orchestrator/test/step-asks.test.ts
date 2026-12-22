@@ -447,11 +447,23 @@ const SCRIPTED = {
   'pick.ts': 'export {};\n',
 };
 
+const NESTED = {
+  'triage.md':
+    '---\nkind: condition\nplace: git\nroutes: { web: inner, backend: build }\nroute: { from: plan.surface, table: { web: web, backend: backend } }\n---\nroute it\n',
+  'build.md': STEP,
+  'inner.md': '---\nkind: condition\nplace: git\nroutes: { x: x, y: y }\nroute: { script: pick.ts }\n---\nroute it again\n',
+  'x.md': STEP,
+  'y.md': STEP,
+  'pick.ts': 'export {};\n',
+};
+
 describe('a wait names the steps an approval holds first, exactly where the approval puts a hold', () => {
   test.each<{ what: string; over: Readonly<Record<string, string | null>>; surface: string; before: string[] }>([
     { what: 'the step after a card node beside it', over: {}, surface: 'web', before: ['build'] },
     { what: 'the one step of the route the closeout takes', over: TRIAGED, surface: 'web', before: ['web'] },
     { what: 'each first step where the route is not known', over: SCRIPTED, surface: 'web', before: ['backend', 'web'] },
+    { what: 'no step of a condition the closeout routes past', over: NESTED, surface: 'backend', before: ['build'] },
+    { what: 'each first step of a condition the closeout routes to', over: NESTED, surface: 'web', before: ['x', 'y'] },
     {
       what: 'nothing where only the accepted changes follow',
       over: { 'build.md': null, 'WORKFLOW.md': '---\ndescription: A test workflow.\nhandsBack: [plan]\n---\n' },

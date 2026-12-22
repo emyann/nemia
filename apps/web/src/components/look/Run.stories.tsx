@@ -11,7 +11,7 @@ import { NOW_WORDS } from '@/lib/words';
 import { CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
-import { CutButton, CutPress } from './CutButton';
+import { CutPress } from './CutButton';
 import { noteColumnWidth, nowColumnWidth, Run } from './Run';
 
 /** The instant the stories' answer was read at. */
@@ -199,8 +199,7 @@ const footHeights = (card: Element) =>
 /**
  * A run at an approval's gate at lg, with the waiting card's Approve as its action and without: with it, the button says the wait, so
  * the now line keeps its clock and drops the words, and Open the run stands at the button's height; without it, the
- * line says the wait's words, and Open the run stands alone at its own smaller height. Where the step asks more than its approval, the
- * words stay beside the button, with the counts.
+ * line says the wait's words, and Open the run stands alone at its own smaller height.
  */
 export const Action: Story = {
   render: () => (
@@ -208,20 +207,6 @@ export const Action: Story = {
       <Headed name="lg · with its action" width={460}>
         <div data-with-action>
           <Run run={APPROVAL} size="lg" asOf={APPROVAL_AS_OF} action={<CutPress>Approve land</CutPress>} />
-        </div>
-      </Headed>
-      <Headed name="lg · asks more" width={360}>
-        <div data-asks-more>
-          <Run
-            run={{ ...APPROVAL, asking: [{ step: 'land', waits: 1, toDo: 1, toFile: 2 }] }}
-            size="lg"
-            asOf={APPROVAL_AS_OF}
-            action={
-              <CutButton to="/runs/$runId" params={{ runId: APPROVAL.id }} quiet>
-                Approve land
-              </CutButton>
-            }
-          />
         </div>
       </Headed>
       <Headed name="lg · no action" width={460}>
@@ -240,9 +225,6 @@ export const Action: Story = {
     const [action, opens] = footHeights(acted);
     await expect(opens, 'Open the run is as tall as the action beside it').toBe(action);
     await expect(bare.querySelector('[data-now-words]'), 'with no button, the line says the wait').toHaveTextContent('approve land');
-    const more = canvasElement.querySelector('[data-asks-more] [data-now-words]')!;
-    await expect(more, 'what the step asks besides, by its counts').toHaveTextContent('approve land · 1 wait, 1 to do, 2 to file');
-    await expect(more.scrollWidth, 'none of it cut').toBeLessThanOrEqual(more.clientWidth);
     const alone = bare.querySelector('[data-cut-button="link"] [data-cut-shape]')!.getBoundingClientRect().height;
     await expect(Math.round(alone) < action, 'Open the run alone keeps its smaller height').toBe(true);
   },

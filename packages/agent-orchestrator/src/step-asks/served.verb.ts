@@ -53,13 +53,16 @@ function doServed(run: Run, step: string, ask: DoAsk & { field: string }) {
 }
 
 /**
- * Whether the closeout of `gate` already routes past `node`: its condition is a table over a field of that closeout, and the route it
- * picks does not start the node.
+ * Whether the closeout of `gate` already routes past `node`: the condition that starts it is itself routed past, or is a table over a
+ * field of that closeout whose picked route does not start the node.
  */
 const routedPast = (node: StepSpec, gate: StepSpec, steps: readonly StepSpec[], said: Closeout | undefined) => {
   const condition = conditionOf(node, steps);
-  const by = condition?.route;
-  if (condition === undefined || by?.kind !== 'table' || producerOf(steps, thingOf(by.from))?.name !== gate.name) return false;
+  if (condition === undefined) return false;
+  const above: boolean = routedPast(condition, gate, steps, said);
+  if (above) return true;
+  const by = condition.route;
+  if (by?.kind !== 'table' || producerOf(steps, thingOf(by.from))?.name !== gate.name) return false;
   const answer = tableRoute(by, routeWords(condition), said?.output?.[by.from.split('.').slice(1).join('.')]);
   return answer.kind === 'route' && !routesTo(condition, node.name).includes(answer.route);
 };

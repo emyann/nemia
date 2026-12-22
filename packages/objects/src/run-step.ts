@@ -506,7 +506,8 @@ export const StepArtifact = Schema.Union([
 /**
  * The budgets a gated step proposes for the steps after it, or the caps its approval set (`GateBudgets`, tries.verb.ts): per step, the
  * amount and its words, why the step proposed it (null where it did not say, or the person gave it), the step's own `budget:` (null
- * where it has none) and whether the amount is above it; then the run's line in a person's words, what it has spent and the most it may
+ * where it has none), whether the amount is above it, what recent runs measured of the step and what it has cost this one; then what the
+ * run has spent, what the steps not here may still spend, and the run's line in a person's words, what it has spent and the most it may
  * cost under these caps; and, where that most passes the cost line the run froze from its factory, the line and its sentence.
  */
 const GateBudgets = Schema.Struct({
@@ -523,11 +524,30 @@ const GateBudgets = Schema.Struct({
         description: "The step's own budget: in its workflow, in dollars; null where it has none.",
       }),
       above: Schema.Boolean.annotate({ description: "Whether the amount is above the step's own budget." }),
+      measured: Schema.NullOr(
+        Schema.Struct({
+          runs: Schema.Finite.annotate({ description: 'How many of those runs measured a cost of the step.' }),
+          median: Schema.Finite.annotate({ description: 'The median of what the step cost one of them, every try summed, in dollars.' }),
+          p90: Schema.Finite.annotate({ description: 'The 90th percentile of the same, in dollars.' }),
+        }),
+      ).annotate({
+        description:
+          'What the step cost recent finished runs of the workflow; null where none measured it, in a list, and once the gate is approved.',
+      }),
+      spent: Schema.Finite.annotate({ description: "What the step's tries have cost this run so far, in dollars." }),
     }),
   ).annotate({ description: 'The budget of each step after the gate.' }),
   said: Schema.String.annotate({
     description: "The run's line in a person's words: what it has spent and the most it may cost under these caps.",
   }),
+  spent: Schema.Struct({
+    usd: Schema.Finite.annotate({ description: 'What the run has cost so far, in dollars.' }),
+    said: Schema.String.annotate({ description: 'That amount, in words, which say where a session was not measured.' }),
+  }).annotate({ description: 'What the run has spent so far.' }),
+  rest: Schema.Struct({
+    usd: Schema.Finite.annotate({ description: 'The most those steps may still spend under their caps in force, in dollars.' }),
+    uncapped: List(Schema.String).annotate({ description: 'Those of them with no cap, by name, whose spend nothing bounds.' }),
+  }).annotate({ description: 'What the later steps with no budget here may still spend.' }),
   line: Schema.optionalKey(
     Schema.Struct({
       usd: Schema.Finite.annotate({ description: 'The cost line the run froze from its factory, in dollars.' }),

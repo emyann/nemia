@@ -45,8 +45,10 @@ const Fields = Schema.Record(Schema.String, Schema.Unknown);
 
 /**
  * A closeout's view, resolved (`CloseoutView`, the orchestrator's view.ts): what a surface draws of the closeout, as a flat map of
- * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props filled and the keys of the nodes it holds. A field of
- * the output is the node `field:<name>`.
+ * nodes under a root, each a part of the catalog (`VIEW_PARTS`) with its props and the keys of the nodes it holds. A field of
+ * the output is the node `field:<name>`, which names the field and repeats none of its value: a prop the field fills is bound to it,
+ * `{ "$state": "/output/<field>" }`, and read from the closeout's `output` by whoever draws it. The props once held the values
+ * themselves, a break of `nemia/v1` made at once.
  */
 export const CloseoutView = Schema.Struct({
   source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
@@ -55,7 +57,10 @@ export const CloseoutView = Schema.Struct({
     Schema.String,
     Schema.Struct({
       type: Schema.Literals(VIEW_PARTS).annotate({ description: 'The part that draws the node.' }),
-      props: Fields.annotate({ description: 'What the part is handed, as its part takes it.' }),
+      props: Fields.annotate({
+        description:
+          'What the part takes, each prop a plain value or `{ "$state": "/output/<field>" }`: a JSON Pointer to its value in the `output` of the same closeout, which the view never repeats.',
+      }),
       children: Strings.annotate({ description: 'The keys of the nodes it holds, in order.' }),
     }),
   ).annotate({ description: 'The nodes, by key; a field of the output is the node `field:<name>`.' }),

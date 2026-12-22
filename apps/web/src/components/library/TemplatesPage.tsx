@@ -95,7 +95,7 @@ export function TemplatesPage() {
         />
       ))}
       <Body size="medium" component="p" className="text-on-surface-variant">
-        A factory is made from one template or from none: <TextLink to="/welcome/factory">Create a factory</TextLink>.
+        A factory is made from one template or from none: <TextLink to="/new-factory">Create a factory</TextLink>.
       </Body>
     </article>
   );

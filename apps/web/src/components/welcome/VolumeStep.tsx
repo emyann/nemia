@@ -1,5 +1,5 @@
 import { CutButton, PageName, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { Body, Button, Label } from '@/components/ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { useVolumeStep, type Added, type Mode, type VolumeBody } from '@/lib/useVolumeStep';
@@ -10,16 +10,21 @@ import { FolderPick, InitOffer } from './FolderPick';
 import { NewRepository } from './NewRepository';
 import { VolumeWays } from './VolumeWays';
 
+/** Where the step is opened from: the welcome, a factory's Settings, or the New factory page, whose second step it is. */
+type OpenedFrom = 'welcome' | 'settings' | 'new';
+
 /**
  * The welcome's volume step, "Add a folder", at `/welcome/volume`, and the same body opened again from a factory's Settings at
- * `/factories/<factory>/volume` (`again`): three ways to give the factory its work (a folder of this machine, a repository by its
- * address, a new one) and a skip on every screen; a folder that is no repository offered `git init`; the volume added writable, then its
- * trust asked in the words the factory's Settings say it, "Not now" leaving the factory waiting. What it shows is `volumeStepOf`, over
- * the factory as the api reads it now and what this page wrote (`useVolumeStep`). At the welcome its factory is the store's (a choice
- * where it holds several); opened again, where the factory holds a trusted writable volume already, each way offers read-only first.
+ * `/factories/<factory>/volume` (`from="settings"`) or, once a factory is made, as the second step of making it, at
+ * `/factories/<factory>/first-folder` (`from="new"`), where Skip and Done both lead to the factory: three ways to give the factory its
+ * work (a folder of this machine, a repository by its address, a new one) and a skip on every screen; a folder that is no repository
+ * offered `git init`; the volume added writable, then its trust asked in the words the factory's Settings say it, "Not now" leaving the
+ * factory waiting. What it shows is `volumeStepOf`, over the factory as the api reads it now and what this page wrote (`useVolumeStep`).
+ * At the welcome its factory is the store's (a choice where it holds several); opened again, where the factory holds a trusted writable
+ * volume already, each way offers read-only first.
  */
-export function VolumeStep({ factory: given, again = false }: { factory?: string; again?: boolean }) {
-  const step = useVolumeStep(given, again);
+export function VolumeStep({ factory: given, from = 'welcome' }: { factory?: string; from?: OpenedFrom }) {
+  const step = useVolumeStep(given, from === 'settings');
   const choosing = given === undefined && step.names.length > 1 && step.body.added === undefined;
   return (
     <article
@@ -27,7 +32,17 @@ export function VolumeStep({ factory: given, again = false }: { factory?: string
       className="flex flex-col gap-8"
     >
       <header className="flex flex-col gap-1">
+        {from === 'new' && (
+          <Label component="p" size="large" colorRole="on-surface-variant" data-volume-second className="m-0 uppercase">
+            Step 2 of 2
+          </Label>
+        )}
         <PageName>Add a folder</PageName>
+        {from === 'new' && (
+          <Body component="p" size="medium" colorRole="on-surface-variant" className="m-0 break-words">
+            {`${given} is made. Runs need a folder.`}
+          </Body>
+        )}
       </header>
       {step.noFactory ? (
         <p data-volume-no-factory className="m-0 text-body-medium text-on-surface-variant">
@@ -43,7 +58,7 @@ export function VolumeStep({ factory: given, again = false }: { factory?: string
           <StepBody screen={step.screen} factory={step.factory} {...step.body} />
         </>
       )}
-      <StepFoot screen={step.screen} again={again} given={given} noFactory={step.noFactory} next={step.next} />
+      <StepFoot screen={step.screen} from={from} given={given} noFactory={step.noFactory} next={step.next} />
     </article>
   );
 }
@@ -59,21 +74,25 @@ function FactoryChoice({ names, name, onPick }: { names: readonly string[]; name
   );
 }
 
-/** The step's foot: the skip (back to Settings when opened from there), a factory to make first, and Next once the work is in place. */
+/**
+ * The step's foot: the skip (back to Settings when opened from there, to the factory when it was just made), a factory to make first,
+ * and Next once the work is in place; for a factory just made, Done once a folder is added, its trust given or left for later.
+ */
 function StepFoot({
   screen,
-  again,
+  from,
   given,
   noFactory,
   next,
 }: {
   screen: VolumeScreen;
-  again: boolean;
+  from: OpenedFrom;
   given: string | undefined;
   noFactory: boolean;
   next: ReturnType<typeof useVolumeStep>['next'];
 }) {
-  const toSettings = again && given !== undefined;
+  if (from === 'new' && given !== undefined) return <NewFoot factory={given} added={screen === 'done' || screen === 'waiting'} />;
+  const toSettings = from === 'settings' && given !== undefined;
   const skip = toSettings ? 'Back' : 'Skip';
   return (
     <footer className="flex flex-wrap items-center justify-between gap-3">
@@ -87,9 +106,25 @@ function StepFoot({
         </TextLink>
       )}
       {noFactory && <CutButton to="/welcome/factory">Make a factory</CutButton>}
-      {screen === 'done' && !again && (
+      {screen === 'done' && !toSettings && (
         <CutButton data-welcome-next to={next?.link ?? '/'}>
           {next === undefined ? 'Done' : `Next: ${MILESTONE_NAMES[next.name].toLowerCase()}`}
+        </CutButton>
+      )}
+    </footer>
+  );
+}
+
+/** The foot for the factory `factory` just made: Skip, and Done once a folder is `added`, both to the factory's Runs. */
+function NewFoot({ factory, added }: { factory: string; added: boolean }) {
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-3">
+      <TextLink to="/factories/$factory/runs" params={{ factory }} data-welcome-skip>
+        Skip
+      </TextLink>
+      {added && (
+        <CutButton to="/factories/$factory/runs" params={{ factory }} data-welcome-next>
+          Done
         </CutButton>
       )}
     </footer>

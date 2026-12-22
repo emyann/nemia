@@ -86,7 +86,13 @@ export function TemplatePage({ name }: { name: string }) {
         name={name}
         version={template.spec.version}
         line={template.spec.description}
-        action={(status.problems ?? []).length === 0 && <CutButton to="/welcome/factory">Create a factory</CutButton>}
+        action={
+          (status.problems ?? []).length === 0 && (
+            <CutButton to="/new-factory" search={{ template: name }}>
+              Create a factory
+            </CutButton>
+          )
+        }
       />
       <PackageProblems problems={status.problems} />
       <div className="grid items-start gap-9 @5xl/page:grid-cols-[minmax(0,1fr)_22rem]">

@@ -71,6 +71,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/stats', 'stats'],
       ['/nemia', 'nemia'],
       ['/chat', 'chat'],
+      ['/new-factory', 'newFactory'],
     ];
     for (const [path, place] of rows) assert.deepEqual(seatOf(path), { level: 'store', place }, path);
   });
@@ -93,6 +94,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/factories/kit/skills', 'skills'],
       ['/factories/kit/skills/s', 'skills'],
       ['/factories/kit/mcp', 'mcp'],
+      ['/factories/kit/first-folder', 'runs'],
     ];
     for (const [path, place] of rows) assert.deepEqual(seatOf(path), { level: 'factory', factory: 'kit', place }, path);
     assert.deepEqual(seatOf('/factories/a%20b/runs'), { level: 'factory', factory: 'a b', place: 'runs' });
@@ -102,6 +104,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       '/nowhere',
       '/welcomex',
       '/chatx',
+      '/new-factoryx',
       '/agentsx',
       '/workflowsx',
       '/libraryx',
@@ -167,6 +170,9 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/tokens', 'Settings'],
     ['/nemia', 'Nemia'],
     ['/chat', 'Nemia'],
+    ['/new-factory', 'New factory'],
+    ['/factories/kit/first-folder', 'New factory'],
+    ['/factories/kit/volume', 'Settings'],
     ['/nowhere', undefined],
   ];
   for (const [path, name] of rows) assert.equal(pageNameOf(path), name, path);

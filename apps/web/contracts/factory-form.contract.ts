@@ -48,7 +48,7 @@ const templateChoiceOfSpec = spec<(facts: TemplateChoiceFacts) => TemplateChoice
       description: 'Before a pick, where the address names no template, the first one offered is chosen',
       condition: ({ input: [f], output }) =>
         !(f.picked === undefined && f.asked === undefined && f.readable.length > 0) ||
-        (output.kind === 'template' && output.name === f.readable[0]),
+        (output.kind === 'template' && output.name === f.readable.at(0)),
     },
     noneWhereNoneIsOffered: {
       description: 'Before a pick, where the address names no template and none is offered, the factory is made from none',

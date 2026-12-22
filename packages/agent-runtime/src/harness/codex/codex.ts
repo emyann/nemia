@@ -273,6 +273,7 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
 export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {}): HarnessSpec => ({
   name: 'codex',
   can: CODEX_DECLARATION.can,
+  own: () => [process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex')],
   command: (r, io) => ({
     cmd: io?.program ?? 'codex',
     args: codexExecArgs(r, io),

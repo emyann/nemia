@@ -10,7 +10,7 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { costsOf, RECENT_RUNS } from '../costs/index.ts';
 import type { Run } from '../record/record.ts';
 import { keysOf, type Facts } from './stats.ts';
-import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDoc, type TryRowHeld } from './try-rows.ts';
+import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDocHeld, type TryRowHeld } from './try-rows.ts';
 
 const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -40,7 +40,7 @@ const factsRead = Effect.fnUntraced(function* (runs: readonly RunRowRead[]) {
     ids,
   ]);
   const checks = yield* keyspace.rows.all<CheckRowHeld>(`SELECT ${CHECK_COLUMNS} FROM checks WHERE ${of} ORDER BY run, rowid`, [ids]);
-  const triesBy = grouped(tries.map((t) => ({ ...t, doc: t.doc === null ? null : (docIn(t.doc) as TryDoc) }) satisfies TryRowHeld));
+  const triesBy = grouped(tries.map((t) => ({ ...t, doc: t.doc === null ? null : (docIn(t.doc) as TryDocHeld) }) satisfies TryRowHeld));
   const checksBy = grouped(checks);
   const facts: Facts = { tries: [], runs: [], frozen: [] };
   const unreadable: string[] = [];

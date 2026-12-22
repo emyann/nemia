@@ -41,7 +41,7 @@ import { sightedOf } from './sighted.ts';
 import { workerBoundsOf, type DetachedOptions } from './detached-options.ts';
 import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
-import type { Backend } from '../backend.ts';
+import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
@@ -56,6 +56,11 @@ import { wakeSocketOf } from './wake.ts';
 /** Everything this engine needs to know about a harness. Add one by writing one of these. */
 export type HarnessSpec = {
   name: string;
+  /**
+   * The folders this harness writes of its own (its configuration and credentials), which a backend that walls its sessions gives back to
+   * write, read at each spawn. Absent: none.
+   */
+  own?: (r: SpawnRequest) => string[];
   /**
    * The command that runs a brief to completion. Exit 0 is success; anything else is failure. `env`, when given, is laid over
    * the worker's own environment for this process alone: the engine's, less its telemetry (`withoutTelemetry`). `ranIn`, when
@@ -608,6 +613,19 @@ const forgetRunOf = (spec: HarnessSpec, root: string) =>
       return forgetFiles(spec.name, keeps.files(session.name), () => keeps.records([session]).get(session.name) ?? [], dry);
     })) satisfies NonNullable<RunnerOps['forget']>;
 
+/** The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the rest as it was. */
+const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefined, command: C, io: HarnessIO) =>
+  wrap ? { ...command, ...wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io) }) } : command;
+
+/** The files the runner named for a harness's command, which a wall gives back: what it reads, and what it writes. */
+const walledFilesOf = (io: HarnessIO) =>
+  [
+    ...[io.closeoutSchemaFile, io.mcpConfigFile, io.requestFile, io.drainFile].flatMap((p) => (p === undefined ? [] : [{ path: p }])),
+    ...[io.closeoutFile, io.bridgeFile, io.holdFile, io.heardFile].flatMap((p) =>
+      p === undefined ? [] : [{ path: p, write: true as const }],
+    ),
+  ] satisfies WrapFile[];
+
 /** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */
 const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
   log,
@@ -989,7 +1007,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
       Effect.try({
         try: () => {
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
-          const { argv, ...limit } = startable(r, backend);
+          const { argv, wrap, ...limit } = startable(r, backend, spec.own?.(r));
           fs.mkdirSync(dir, { recursive: true });
           const streams = { stdout: streamFileOf(dir, r.name, 'stdout'), stderr: streamFileOf(dir, r.name, 'stderr') };
           outputs.delete(r.name);
@@ -1005,7 +1023,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
             launched: launchedFile(r.name),
             streams,
           });
-          const { cmd, args, env, ranIn } = spec.command(r, io);
+          const { cmd, args, env, ranIn } = walledOf(wrap, spec.command(r, io), io);
           const input = spawnInput(spec, r, inboxFile(r.name));
           const plan = {
             name: r.name,

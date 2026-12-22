@@ -21,7 +21,7 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
-import { claudeFolderPrepared } from './folder.ts';
+import { claudeFolderPrepared, claudeOwn } from './folder.ts';
 import { claudeTranscriptCarried } from './transcript.ts';
 import { alive } from '../../process/alive.ts';
 import {
@@ -53,7 +53,7 @@ import { cgroupMemoryOf, cgroupNow, endScopeIn, memoryKept, scopeToEnd } from '.
 import { WORKER_BEAT_MS } from '../detached/worker-bounds.ts';
 import { scopedOrBare } from './scope-fallback.ts';
 import { hostBackend } from '../host.ts';
-import type { Backend } from '../backend.ts';
+import type { Backend, Wrap } from '../backend.ts';
 
 /** What a verb refuses, thrown where it is read: nothing the harness can do will take it, and asking again will not change that. */
 export class Refusal extends Error {}
@@ -677,28 +677,43 @@ export const killGroup = (pid: number | undefined) => {
  * falls back to a bare start where it cannot be made (`scopedOrBare`), and the run file says why (`unscoped`); a limited one does not,
  * and its session fails as a session whose Claude Code would not start.
  */
-const spawnerOf = (root: string, live: Live, scope: { memoryLimit?: number; argv: string[] } | undefined) => (o: SpawnOptions) => {
-  if (scope !== undefined && scope.memoryLimit === undefined) {
-    let pid: number | undefined;
-    o.signal.addEventListener('abort', () => killGroup(pid), { once: true });
-    return scopedOrBare(
-      scope.argv,
-      o,
-      (child) => {
-        pid = child.pid;
-        if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
-      },
-      (why) => {
-        delete live.scoped;
-        rewrite(root, live, 'noted', { unscoped: `its scope could not be made (${why}), so it runs with no scope` });
-      },
-    );
-  }
-  const [command, ...args] = [...(scope?.argv ?? []), o.command, ...o.args];
-  const child = spawn(command ?? o.command, args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
-  o.signal.addEventListener('abort', () => killGroup(child.pid), { once: true });
-  if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
-  return child;
+const spawnerOf =
+  (root: string, live: Live, scope: { memoryLimit?: number; argv: string[] } | undefined, wrap?: Wrap) => (given: SpawnOptions) => {
+    const walled = wrap?.({ cmd: given.command, args: given.args });
+    const o: SpawnOptions = walled ? { ...given, command: walled.cmd, args: walled.args } : given;
+    if (scope !== undefined && scope.memoryLimit === undefined) {
+      let pid: number | undefined;
+      o.signal.addEventListener('abort', () => killGroup(pid), { once: true });
+      return scopedOrBare(
+        scope.argv,
+        o,
+        (child) => {
+          pid = child.pid;
+          if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
+        },
+        (why) => {
+          delete live.scoped;
+          rewrite(root, live, 'noted', { unscoped: `its scope could not be made (${why}), so it runs with no scope` });
+        },
+      );
+    }
+    const [command, ...args] = [...(scope?.argv ?? []), o.command, ...o.args];
+    const child = spawn(command ?? o.command, args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+    o.signal.addEventListener('abort', () => killGroup(child.pid), { once: true });
+    if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
+    return child;
+  };
+
+/**
+ * Where the session `r` runs on `backend`: its scope, where the backend makes one (an argv), and the wall's wrap of Claude Code's
+ * command, where it walls. A `Refusal` where the backend refuses the request.
+ * @param backend Where the session runs.
+ * @param r The spawn asked for.
+ */
+const placedOn = (backend: Backend, r: SpawnRequest) => {
+  const placed = backend.place(r, claudeOwn(r.config?.harnessFolder));
+  if (placed !== undefined && 'refused' in placed) throw new Refusal(placed.refused);
+  return { scope: placed !== undefined && placed.argv.length > 0 ? placed : undefined, wrap: placed?.wrap };
 };
 
 /**
@@ -767,8 +782,7 @@ export const startSession = (
     ...(options.pushed ? { pushed: options.pushed } : {}),
   };
   const given = attachedOptions(r);
-  const scope = (options.backend ?? hostBackend()).place(r);
-  if (scope !== undefined && 'refused' in scope) throw new Refusal(scope.refused);
+  const { scope, wrap } = placedOn(options.backend ?? hostBackend(), r);
   if (scope) live.scoped = true;
   if (scope?.memoryLimit !== undefined) live.limited = true;
   let opening: string | Block[] = first;
@@ -791,7 +805,7 @@ export const startSession = (
       canUseTool: decidedHere(root, live, mayAsk),
       hooks: hooksOf(root, live, options.held, mayAsk, options.holdPollMs ?? HELD_POLL_MS),
       ...(options.executable ? { pathToClaudeCodeExecutable: options.executable } : {}),
-      spawnClaudeCodeProcess: spawnerOf(root, live, scope),
+      spawnClaudeCodeProcess: spawnerOf(root, live, scope, wrap),
     },
   });
   live.q = q as Live['q'];

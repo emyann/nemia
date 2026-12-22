@@ -1,0 +1,134 @@
+/**
+ * The wall on real processes (`wallBackend`, `src/harness/wall-backend.ts`): a walled session's shell and a child it starts are
+ * refused a write into a read-only mount, read it, write the session's folder, and find a denied folder unreadable; on Linux a walled
+ * process can neither list nor signal a process outside its wall; and a child shaped as a harness's, a node process writing its config
+ * folder under the home, reading a `PATH` entry that links into the system and writing its worktree, runs inside the wall. Skipped, with
+ * the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
+ */
+import { describe, test, vi, type TestContext } from 'vitest';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
+import type { SpawnRequest } from '../src/harness/seam.ts';
+import { wallBackend, wallRefusal } from '../src/harness/wall-backend.ts';
+
+const cannot = wallRefusal();
+if (cannot !== undefined && !process.env.CI) console.warn(`wall.boundary.test.ts is skipped: ${cannot}`);
+
+/** A folder of the real home, removed with the test: the wall keeps the home from a session, so a planted secret lies in it. */
+const inHome = (t: TestContext, prefix: string) => {
+  const dir = fs.mkdtempSync(path.join(os.homedir(), prefix));
+  t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+/** The places a test plants: a store, a writable worktree, a read-only mount beside it and one inside it. */
+const planted = (t: TestContext) => {
+  const base = fs.realpathSync(scratch('ae-wall-'));
+  const dirs = { root: inHome(t, '.ae-wall-store-'), work: path.join(base, 'work'), ro: path.join(base, 'ro') };
+  for (const d of [dirs.work, dirs.ro]) fs.mkdirSync(d);
+  fs.mkdirSync(path.join(dirs.work, 'sub'));
+  fs.writeFileSync(path.join(dirs.ro, 'planted.txt'), 'planted');
+  fs.writeFileSync(path.join(dirs.work, 'sub', 'inner.txt'), 'inner');
+  return { ...dirs, inner: path.join(dirs.work, 'sub') };
+};
+
+/** The command `sh -c <script>` of a session in `dirs.work` with the two mounts read-only, run behind the wall; its exit and output. */
+const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly string[] = [], cmd = 'sh', args = ['-c', script]) => {
+  const backend = wallBackend({ root: dirs.root });
+  const request: SpawnRequest = {
+    name: 'wall',
+    brief: '',
+    cwd: dirs.work,
+    config: {
+      mounts: [
+        { path: dirs.ro, readOnly: true },
+        { path: dirs.inner, readOnly: true },
+      ],
+    },
+  };
+  const placed = backend.place(request, own);
+  assert.ok(placed !== undefined && 'wrap' in placed && placed.wrap !== undefined, 'the wall backend places a request with a wrap');
+  const wrapped = placed.wrap({ cmd, args });
+  const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
+  return { status: ran.status, out: ran.stdout, said: ran.stderr };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on real processes', () => {
+  test('it reads a read-only mount and writes its own folder', (t) => {
+    const dirs = planted(t);
+    const ran = walled(dirs, `cat ${dirs.ro}/planted.txt && echo ok > ${dirs.work}/made.txt`);
+    assert.equal(ran.status, 0, ran.said);
+    assert.equal(ran.out, 'planted');
+    assert.equal(fs.readFileSync(path.join(dirs.work, 'made.txt'), 'utf8'), 'ok\n');
+  });
+
+  test('its shell and a child it starts are refused a write into a read-only mount', (t) => {
+    const dirs = planted(t);
+    const shell = walled(dirs, `echo x > ${dirs.ro}/shell.txt`);
+    const child = walled(dirs, `sh -c 'echo x > ${dirs.ro}/child.txt'`);
+    const rewrite = walled(dirs, `echo x > ${dirs.ro}/planted.txt`);
+    assert.notEqual(shell.status, 0);
+    assert.notEqual(child.status, 0);
+    assert.notEqual(rewrite.status, 0);
+    assert.deepEqual(fs.readdirSync(dirs.ro), ['planted.txt']);
+    assert.equal(fs.readFileSync(path.join(dirs.ro, 'planted.txt'), 'utf8'), 'planted');
+  });
+
+  test('a read-only mount inside its writable folder stays read-only, and the folder around it is written', (t) => {
+    const dirs = planted(t);
+    const refused = walled(dirs, `sh -c 'echo x > ${dirs.inner}/new.txt'`);
+    const written = walled(dirs, `sh -c 'echo x > ${dirs.work}/new.txt'`);
+    assert.notEqual(refused.status, 0);
+    assert.equal(written.status, 0, written.said);
+    assert.equal(fs.existsSync(path.join(dirs.inner, 'new.txt')), false);
+    assert.equal(fs.existsSync(path.join(dirs.work, 'new.txt')), true);
+  });
+
+  test('a folder of the home is unreadable, and the session refused a folder that holds the home', (t) => {
+    const dirs = planted(t);
+    const secret = inHome(t, '.ae-wall-secret-');
+    fs.writeFileSync(path.join(secret, 'token'), 'secret');
+    const ran = walled(dirs, `cat ${secret}/token`);
+    assert.notEqual(ran.status, 0);
+    assert.equal(ran.out, '');
+    const placed = wallBackend({ root: dirs.root }).place({ name: 'wall', brief: '', cwd: os.homedir() });
+    assert.ok(placed !== undefined && 'refused' in placed);
+  });
+
+  test.skipIf(process.platform !== 'linux')('it can neither list nor signal a process outside its wall', (t) => {
+    const dirs = planted(t);
+    const outside = spawn('sleep', ['60'], { stdio: 'ignore' });
+    t.onTestFinished(() => void outside.kill('SIGKILL'));
+    const pid = outside.pid;
+    assert.ok(pid !== undefined, 'sleep started');
+    const listed = walled(dirs, "ls /proc | grep -E '^[0-9]+$'");
+    const own = String(process.pid);
+    assert.equal(listed.out.split('\n').includes(String(pid)), false);
+    assert.equal(listed.out.split('\n').includes(own), false);
+    const signalled = walled(dirs, `kill -0 ${pid}`);
+    assert.notEqual(signalled.status, 0);
+    assert.doesNotThrow(() => process.kill(pid, 0));
+  });
+
+  test('a child shaped as a harness runs: it writes its config folder and its worktree and reads a PATH entry linked into the system', (t) => {
+    const dirs = planted(t);
+    const config = inHome(t, '.ae-wall-config-');
+    const link = path.join(dirs.root, 'linked-bin');
+    fs.symlinkSync(path.dirname(fs.realpathSync('/bin/sh')), link);
+    vi.stubEnv('PATH', `${link}${path.delimiter}${process.env.PATH ?? ''}`);
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    const script = [
+      `fs.writeFileSync(${JSON.stringify(path.join(config, 'settings.json'))}, '{}')`,
+      `fs.writeFileSync(${JSON.stringify(path.join(dirs.work, 'out.txt'))}, 'done')`,
+      `if (!fs.readdirSync(${JSON.stringify(link)}).includes('sh')) throw new Error('the linked PATH entry is empty')`,
+    ].join(';');
+    const ran = walled(dirs, '', [config], process.execPath, ['-e', `const fs = require('node:fs'); ${script}`]);
+    assert.equal(ran.status, 0, ran.said);
+    assert.equal(fs.readFileSync(path.join(config, 'settings.json'), 'utf8'), '{}');
+    assert.equal(fs.readFileSync(path.join(dirs.work, 'out.txt'), 'utf8'), 'done');
+  });
+});

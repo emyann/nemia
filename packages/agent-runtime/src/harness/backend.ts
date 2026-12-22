@@ -36,16 +36,42 @@ export type BackendDeclaration = {
   readonly name: string;
   readonly holds: Holds;
   readonly walls: boolean;
+  readonly processes: Processes;
+  readonly need: Need;
   readonly refusals: (word: AskedWord) => string;
 };
 
-/** @public What a backend places a request as: its argv and a memory limit's bytes, or its refusal's words, or no scope. */
-export type Placed = { argv: string[]; memoryLimit?: number } | { refused: string } | undefined;
+/**
+ * @public Which processes a walled session can see and signal: `own`, only its own (a pid namespace of its own, bubblewrap), or `shared`,
+ * the host's too (Seatbelt has no pid namespace, and the host backend has no wall).
+ */
+export type Processes = 'own' | 'shared';
+
+/**
+ * @public What the machine must have for a backend to give what it declares: `met`, or the `words` that say what to install or change,
+ * the exact commands, the one that needs root included.
+ */
+export type Need = { readonly met: true } | { readonly met: false; readonly words: string };
+
+/** One file a session's harness reads or writes at a path the runner named, which the wall must give back: `write` where it writes it. */
+export type WrapFile = { readonly path: string; readonly write?: true };
+
+/**
+ * @public What a backend puts in front of the harness's own command (not the worker's): the harness's command and arguments and the
+ * files the runner named for it, answered as the command and arguments to spawn instead. Throws the words of a refusal.
+ */
+export type Wrap = (p: { cmd: string; args: string[]; files?: readonly WrapFile[] }) => { cmd: string; args: string[] };
+
+/**
+ * @public What a backend places a request as: the argv of its scope (empty for none) and a memory limit's bytes, the wrap of the harness's
+ * command where it walls, or its refusal's words, or no scope.
+ */
+export type Placed = { argv: string[]; memoryLimit?: number; wrap?: Wrap } | { refused: string } | undefined;
 
 /** A backend: what it declares, and its answer to one request, asked at each local session's start. */
 export type Backend = {
   readonly declared: BackendDeclaration;
-  readonly place: (r: SpawnRequest) => Placed;
+  readonly place: (r: SpawnRequest, own?: readonly string[]) => Placed;
 };
 
 /**

@@ -276,7 +276,7 @@ export const everyPage = <P extends Paged, E>(ask: (page: PageAsked) => Effect.E
  * @param env The environment read for the context in use, the store and the token.
  */
 export const discovered = async (verb: string, env: NodeJS.ProcessEnv = process.env) =>
-  (await asked(verb, (client) => client.discovery.resources(), env)).resources;
+  (await asked(verb, (client) => client.discovery.resources({ query: {} }), env)).resources;
 
 /** The kinds' own resources of `resources`, by their plurals: what a refusal names. */
 const servedNames = (resources: readonly APIResource[]) =>

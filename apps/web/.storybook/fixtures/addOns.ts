@@ -5,7 +5,7 @@
  * own `AddOn`, so a key the api renames fails the typecheck here; and a factory made from `mill` that has the first
  * (`packagesSeeded`, each read under its query's key).
  */
-import type { AddOn } from 'objects';
+import type { AddOn, Template } from 'objects';
 import { addOnQuery, addOnsQuery } from '../../src/lib/api/addOns';
 import { factoriesQuery } from '../../src/lib/api/factories';
 import { templateAgentsQuery, templateQuery, templateWorkflowsQuery, templatesQuery } from '../../src/lib/api/templates';
@@ -56,8 +56,17 @@ export const FORGE_FACTORY = (() => {
 /** A factory made by hand: it has no template. */
 export const BENCH_FACTORY = { ...millFactory({ name: 'bench' }), template: null } as ReturnType<typeof millFactory>;
 
+/** The empty template a factory made from none stands on: it reads with no problem and brings nothing. */
+const BLANK: Template = {
+  ...MILL,
+  metadata: { ...MILL.metadata, name: 'blank' },
+  spec: { ...MILL.spec, version: '1.0.0', description: 'An empty factory.', parameters: {} },
+  status: { ...MILL.status, workflows: [], agents: [], skills: [], programs: [], mcpServers: [] },
+};
+
 /**
- * Every read of the Library's packages, under its query's key: the add-ons `addOns`, `mill`, its workflows and agents, the factories.
+ * Every read of the Library's packages, under its query's key: the add-ons `addOns`, `mill`, its workflows and agents, `blank` read by
+ * its name alone, the factories.
  * @param addOns The add-ons the Library lists.
  * @param factories The factories the board lists.
  */
@@ -70,6 +79,9 @@ export const packagesSeeded = (
     [templateQuery('mill').queryKey, MILL],
     [templateWorkflowsQuery('mill').queryKey, WORKFLOWS],
     [templateAgentsQuery('mill').queryKey, AGENTS],
+    [templateQuery('blank').queryKey, BLANK],
+    [templateWorkflowsQuery('blank').queryKey, []],
+    [templateAgentsQuery('blank').queryKey, []],
     [addOnsQuery.queryKey, addOns],
     ...addOns.map((addOn) => [addOnQuery(addOn.metadata.name).queryKey, addOn] as [readonly unknown[], unknown]),
     [factoriesQuery.queryKey, factories],

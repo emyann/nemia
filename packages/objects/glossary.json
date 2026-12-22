@@ -36,8 +36,18 @@
     },
     {
       "term": "General verb",
-      "meaning": "a verb of the command table that acts on any kind by its plural, `get`, `apply`, `delete`, `label` or `copy`, said on its table entry (`general`): its tool on the MCP port is one with a fixed input, and the endpoint it calls is found for the kind a call names, at call time, among the routes discovery reads off the `Api` (`kindRouteOf`, `packages/objects/src/kind-route.ts`, proved by `packages/objects/contracts/kind-route.contract.ts`).",
+      "meaning": "a verb of the command table that acts on any kind, `get`, `apply`, `delete`, `label` or `copy`, said on its table entry (`general`): its tool on the MCP port is one with a fixed input, and the endpoint it calls is found for the kind a call names, at call time, among the routes discovery reads off the `Api` (`kindRouteOf`, `packages/objects/src/kind-route.ts`, proved by `packages/objects/contracts/kind-route.contract.ts`); `apply` names no plural, and finds its own by the kind of the object it is given.",
       "type": "GeneralVerb"
+    },
+    {
+      "term": "Apply rule",
+      "meaning": "what apply does with an object of a kind, written once for the command line and the MCP port (`APPLY_RULES`, `packages/objects/src/apply.ts`): how its spec is read, whether apply makes one, writes one or both, whether the write carries labels, and the command that makes one where apply cannot.",
+      "type": "ApplyRule"
+    },
+    {
+      "term": "Apply plan",
+      "meaning": "what apply does with one object beside the one served: nothing, a refusal by its reason, or one write, the endpoint and what it is sent, which each seat sends its own way (`applyPlanOf`, `packages/objects/src/apply.ts`; what is done is proved by `packages/objects/contracts/apply.contract.ts`).",
+      "type": "ApplyPlan"
     },
     {
       "term": "Link task",

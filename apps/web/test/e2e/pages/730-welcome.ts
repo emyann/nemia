@@ -2,11 +2,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page, Route } from 'playwright';
-import { photograph, READINESS_ROUTE, runPath, themeOf } from '../board.ts';
+import { asked, factoryFolder, photograph, READINESS_ROUTE, runPath, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { HARNESS_SKIP_KEY } from '../../../src/lib/harnessSkip.ts';
 import { GATED, LANDED } from '../seed.ts';
-import { bearer } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
 import { apiEnv, dropStoredMarker, OUT, store } from '../world.ts';
 
@@ -84,18 +83,9 @@ const MILESTONES_ROUTE = (url: URL) =>
 /** The factory the page makes from sdlc, and takes back. */
 const MADE = 'first-factory';
 
-/** `method` of the api at `route`, from Node, presenting the seat's token: its status and its JSON, none where it answered none. */
-async function asked(page: Page, method: 'GET' | 'DELETE', route: string) {
-  const res = await fetch(
-    new URL(route, page.url()),
-    method === 'GET' ? { headers: bearer() } : { method, headers: { ...bearer(), 'content-type': 'application/json' }, body: '{}' },
-  );
-  return { status: res.status, body: (await res.json().catch(() => undefined)) as unknown };
-}
-
 /**
- * The factory step, from the ready welcome's Next: three tiles in order, Talk to Nemia first; From a template offers sdlc; a name typed and
- * Make pressed applies it through the real api, and the step shows the factory made, with Next. The factory is read from the api: made
+ * The factory step, from the ready welcome's Next: two tiles in order, Talk to Nemia first; Use a form offers sdlc; a name typed and
+ * Create pressed applies it through the real api, and the step shows the factory made, with Next. The factory is read from the api: made
  * from sdlc, with no volume. Its skip leaves for `/`.
  */
 async function makesFromTemplate(page: Page) {
@@ -105,20 +95,20 @@ async function makesFromTemplate(page: Page) {
   const step = page.locator('article[data-factory-step]');
   await expectVisible(step, 'Next leads to the factory step, at /welcome/factory');
   const ways = await step.locator('[data-factory-way]').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-factory-way')));
-  if (JSON.stringify(ways) !== JSON.stringify(['nemia', 'template', 'scratch']))
-    throw new Refused(`the step offers Talk to Nemia, From a template and From scratch, in that order — it offers ${JSON.stringify(ways)}`);
+  if (JSON.stringify(ways) !== JSON.stringify(['nemia', 'form']))
+    throw new Refused(`the step offers Talk to Nemia and Use a form, in that order — it offers ${JSON.stringify(ways)}`);
   await expectVisible(step.locator('[data-factory-way="nemia"]').getByText('Recommended'), 'Talk to Nemia is marked Recommended');
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-factory-choose-${await themeOf(page)}.png`));
-  await step.locator('[data-factory-way="template"]').click();
-  await expectVisible(step.locator('[data-template-offer="sdlc"]'), 'From a template offers sdlc, as the api lists it');
-  await step.getByRole('textbox', { name: /Name/ }).fill(MADE);
+  await step.locator('[data-factory-way="form"]').click();
+  await expectVisible(step.locator('[data-template-offer="sdlc"]'), 'the form offers sdlc, as the api lists it');
+  await step.getByRole('textbox', { name: /^Name/ }).fill(MADE);
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-factory-template-${await themeOf(page)}.png`));
   const applied = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/factories');
   await step.locator('[data-factory-make]').click();
   const answer = await applied;
-  if (answer.status() !== 200) throw new Refused(`Make files sdlc as ${MADE} — the api answered ${answer.status()}`);
+  if (answer.status() !== 200) throw new Refused(`Create files sdlc as ${MADE} — the api answered ${answer.status()}`);
   await expectVisible(page.locator('article[data-factory-step="made"]'), 'the filing answered, the step shows the factory made');
   await expectVisible(page.locator('article[data-factory-step="made"] [data-welcome-next]'), 'made, Next names what comes next');
   const read = await asked(page, 'GET', `/api/factories/${MADE}`);
@@ -242,12 +232,6 @@ const FIRST_WORKFLOW = 'quick';
 
 /** The workflows sdlc's render gives a factory made from it, which the board's first card picks quick among. */
 const SDLC_WORKFLOWS = ['build', 'intake', 'janitor', 'quick'];
-
-/** The folder the store keeps beside the factory `name`'s file: its rendered tree, which its removal leaves. */
-const factoryFolder = (name: string) => {
-  if (store === undefined) throw new Refused("the worker's store is not known, so the made factory's folder cannot be named");
-  return path.join(store, 'factories', name);
-};
 
 /**
  * The factory `name`'s tree given `workflows`, as the daemon's render of its template writes its wiring (`tree/factory.json`): the

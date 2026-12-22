@@ -34,7 +34,7 @@
     },
     {
       "term": "Client verb",
-      "meaning": "a verb this client alone has, generic over every kind the api serves (`CLIENT_VERBS` in `apps/cli/src/verbs.ts`: `get`, `apply`, `explain`, `propose`, `proposals`, `decide`, `channel`, the feed pushed into a Claude Code session): no process answers it, so it asks the api whatever else is typed, says its own help. Each kind is called through one table, `KIND_CALLS` (`apps/cli/src/objects/kinds.ts`), and a word names a resource by discovery (`resourceNamed`, `apps/cli/src/objects/resource.ts`).",
+      "meaning": "a verb this client alone has, generic over every kind the api serves (`CLIENT_VERBS` in `apps/cli/src/verbs.ts`: `get`, `apply`, `explain`, `propose`, `proposals`, `decide`, `channel`, the feed pushed into a Claude Code session): no process answers it, so it asks the api whatever else is typed, says its own help. Each kind is read, deleted, labelled and copied through one table, `KIND_CALLS` (`apps/cli/src/objects/kinds.ts`), written by `objects`' apply rule, and a word names a resource by discovery (`resourceNamed`, `apps/cli/src/objects/resource.ts`).",
       "type": "ClientVerb"
     },
     {
@@ -113,11 +113,11 @@
     },
     {
       "term": "apply",
-      "meaning": "`nemia apply -f <file|->` (`apps/cli/src/objects/apply.ts`): each object a YAML or JSON file holds read where it is served, then made, written or left alone as `applyOf` says by what its kind takes, printing `<plural>/<name> created|configured|unchanged`; the one write the client moves. A missing Card is refused naming `nemia inbox add`, and a kind that takes no write naming `nemia explain`."
+      "meaning": "`nemia apply -f <file|->` (`apps/cli/src/objects/apply.ts`): each object a YAML or JSON file holds read where it is served, then made, written or left alone by its kind's apply rule (`applyPlanOf`, `packages/objects/src/apply.ts`), which the MCP port's `apply` follows too, and sent through the typed client (`apps/cli/src/objects/writes.ts`), printing `<plural>/<name> created|configured|unchanged`; the one write the client moves. A missing Card is refused naming `nemia inbox add`, a kind that takes no write naming `nemia explain`, and an object printed without its files' content naming `nemia get`."
     },
     {
       "term": "explain",
-      "meaning": "`nemia explain <resource>[.<field>]...` (`apps/cli/src/objects/explain.ts`): a resource's kind, version, scope and verbs from discovery, and its fields, each with its type and description, from the package's own OpenAPI document (`OpenApi.fromApi(Api)`), picked by `explained`."
+      "meaning": "`nemia explain <resource>[.<field>]...` (`apps/cli/src/objects/explain.ts`): a resource's kind, version, scope and verbs from discovery, and its fields, each with its type and description, from the `Api`'s own OpenAPI document (`fieldRowsOf`, `packages/objects/src/explain.ts`), picked by `explained`."
     },
     {
       "term": "propose",

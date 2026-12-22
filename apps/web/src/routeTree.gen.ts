@@ -18,6 +18,7 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as NemiaRouteImport } from './routes/nemia'
+import { Route as NewFactoryRouteImport } from './routes/new-factory'
 import { Route as RolesRouteImport } from './routes/roles'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
@@ -41,6 +42,7 @@ import { Route as WelcomeVolumeRouteImport } from './routes/welcome_.volume'
 import { Route as AgentsFromAgentRouteImport } from './routes/agents_.$from.$agent'
 import { Route as AgentsSkillsNewRouteImport } from './routes/agents_.skills.new'
 import { Route as FactoriesFactoryAgentsRouteImport } from './routes/factories.$factory_.agents'
+import { Route as FactoriesFactoryFirstFolderRouteImport } from './routes/factories.$factory_.first-folder'
 import { Route as FactoriesFactoryInboxRouteImport } from './routes/factories.$factory_.inbox'
 import { Route as FactoriesFactoryMcpRouteImport } from './routes/factories.$factory_.mcp'
 import { Route as FactoriesFactoryPermissionsRouteImport } from './routes/factories.$factory_.permissions'
@@ -111,6 +113,11 @@ const LibraryRoute = LibraryRouteImport.update({
 const NemiaRoute = NemiaRouteImport.update({
   id: '/nemia',
   path: '/nemia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewFactoryRoute = NewFactoryRouteImport.update({
+  id: '/new-factory',
+  path: '/new-factory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RolesRoute = RolesRouteImport.update({
@@ -228,6 +235,12 @@ const FactoriesFactoryAgentsRoute = FactoriesFactoryAgentsRouteImport.update({
   path: '/factories/$factory/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FactoriesFactoryFirstFolderRoute =
+  FactoriesFactoryFirstFolderRouteImport.update({
+    id: '/factories/$factory_/first-folder',
+    path: '/factories/$factory/first-folder',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FactoriesFactoryInboxRoute = FactoriesFactoryInboxRouteImport.update({
   id: '/factories/$factory_/inbox',
   path: '/factories/$factory/inbox',
@@ -385,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
+  '/new-factory': typeof NewFactoryRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -408,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/agents/$from/$agent': typeof AgentsFromAgentRoute
   '/agents/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory/agents': typeof FactoriesFactoryAgentsRoute
+  '/factories/$factory/first-folder': typeof FactoriesFactoryFirstFolderRoute
   '/factories/$factory/inbox': typeof FactoriesFactoryInboxRoute
   '/factories/$factory/mcp': typeof FactoriesFactoryMcpRoute
   '/factories/$factory/permissions': typeof FactoriesFactoryPermissionsRoute
@@ -445,6 +460,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
+  '/new-factory': typeof NewFactoryRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -468,6 +484,7 @@ export interface FileRoutesByTo {
   '/agents/$from/$agent': typeof AgentsFromAgentRoute
   '/agents/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory/agents': typeof FactoriesFactoryAgentsRoute
+  '/factories/$factory/first-folder': typeof FactoriesFactoryFirstFolderRoute
   '/factories/$factory/inbox': typeof FactoriesFactoryInboxRoute
   '/factories/$factory/mcp': typeof FactoriesFactoryMcpRoute
   '/factories/$factory/permissions': typeof FactoriesFactoryPermissionsRoute
@@ -506,6 +523,7 @@ export interface FileRoutesById {
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
+  '/new-factory': typeof NewFactoryRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -529,6 +547,7 @@ export interface FileRoutesById {
   '/agents_/$from/$agent': typeof AgentsFromAgentRoute
   '/agents_/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory_/agents': typeof FactoriesFactoryAgentsRoute
+  '/factories/$factory_/first-folder': typeof FactoriesFactoryFirstFolderRoute
   '/factories/$factory_/inbox': typeof FactoriesFactoryInboxRoute
   '/factories/$factory_/mcp': typeof FactoriesFactoryMcpRoute
   '/factories/$factory_/permissions': typeof FactoriesFactoryPermissionsRoute
@@ -568,6 +587,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/library'
     | '/nemia'
+    | '/new-factory'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -591,6 +611,7 @@ export interface FileRouteTypes {
     | '/agents/$from/$agent'
     | '/agents/skills/new'
     | '/factories/$factory/agents'
+    | '/factories/$factory/first-folder'
     | '/factories/$factory/inbox'
     | '/factories/$factory/mcp'
     | '/factories/$factory/permissions'
@@ -628,6 +649,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/library'
     | '/nemia'
+    | '/new-factory'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -651,6 +673,7 @@ export interface FileRouteTypes {
     | '/agents/$from/$agent'
     | '/agents/skills/new'
     | '/factories/$factory/agents'
+    | '/factories/$factory/first-folder'
     | '/factories/$factory/inbox'
     | '/factories/$factory/mcp'
     | '/factories/$factory/permissions'
@@ -688,6 +711,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/library'
     | '/nemia'
+    | '/new-factory'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -711,6 +735,7 @@ export interface FileRouteTypes {
     | '/agents_/$from/$agent'
     | '/agents_/skills/new'
     | '/factories/$factory_/agents'
+    | '/factories/$factory_/first-folder'
     | '/factories/$factory_/inbox'
     | '/factories/$factory_/mcp'
     | '/factories/$factory_/permissions'
@@ -749,6 +774,7 @@ export interface RootRouteChildren {
   InboxRoute: typeof InboxRoute
   LibraryRoute: typeof LibraryRoute
   NemiaRoute: typeof NemiaRoute
+  NewFactoryRoute: typeof NewFactoryRoute
   RolesRoute: typeof RolesRoute
   SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
@@ -772,6 +798,7 @@ export interface RootRouteChildren {
   AgentsFromAgentRoute: typeof AgentsFromAgentRoute
   AgentsSkillsNewRoute: typeof AgentsSkillsNewRoute
   FactoriesFactoryAgentsRoute: typeof FactoriesFactoryAgentsRoute
+  FactoriesFactoryFirstFolderRoute: typeof FactoriesFactoryFirstFolderRoute
   FactoriesFactoryInboxRoute: typeof FactoriesFactoryInboxRoute
   FactoriesFactoryMcpRoute: typeof FactoriesFactoryMcpRoute
   FactoriesFactoryPermissionsRoute: typeof FactoriesFactoryPermissionsRoute
@@ -863,6 +890,13 @@ declare module '@tanstack/react-router' {
       path: '/nemia'
       fullPath: '/nemia'
       preLoaderRoute: typeof NemiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-factory': {
+      id: '/new-factory'
+      path: '/new-factory'
+      fullPath: '/new-factory'
+      preLoaderRoute: typeof NewFactoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/roles': {
@@ -1024,6 +1058,13 @@ declare module '@tanstack/react-router' {
       path: '/factories/$factory/agents'
       fullPath: '/factories/$factory/agents'
       preLoaderRoute: typeof FactoriesFactoryAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/factories/$factory_/first-folder': {
+      id: '/factories/$factory_/first-folder'
+      path: '/factories/$factory/first-folder'
+      fullPath: '/factories/$factory/first-folder'
+      preLoaderRoute: typeof FactoriesFactoryFirstFolderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/factories/$factory_/inbox': {
@@ -1221,6 +1262,7 @@ const rootRouteChildren: RootRouteChildren = {
   InboxRoute: InboxRoute,
   LibraryRoute: LibraryRoute,
   NemiaRoute: NemiaRoute,
+  NewFactoryRoute: NewFactoryRoute,
   RolesRoute: RolesRoute,
   SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
@@ -1244,6 +1286,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentsFromAgentRoute: AgentsFromAgentRoute,
   AgentsSkillsNewRoute: AgentsSkillsNewRoute,
   FactoriesFactoryAgentsRoute: FactoriesFactoryAgentsRoute,
+  FactoriesFactoryFirstFolderRoute: FactoriesFactoryFirstFolderRoute,
   FactoriesFactoryInboxRoute: FactoriesFactoryInboxRoute,
   FactoriesFactoryMcpRoute: FactoriesFactoryMcpRoute,
   FactoriesFactoryPermissionsRoute: FactoriesFactoryPermissionsRoute,

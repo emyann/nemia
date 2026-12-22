@@ -16,5 +16,5 @@ export const Route = createFileRoute('/factories/$factory_/volume')({
 /** The step, for the factory the path names. */
 function VolumePage() {
   const { factory } = Route.useParams();
-  return <VolumeStep factory={factory} again />;
+  return <VolumeStep factory={factory} from="settings" />;
 }

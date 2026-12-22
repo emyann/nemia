@@ -5,8 +5,9 @@
 import { producerOf, stepField, thingOf, type StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type Run, type StepStatus } from '../record/record.ts';
 import { heard, modeWord, retryable } from '../retry/index.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
-import { approvalOf } from '../wait-point/wait-point.ts';
+import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
 import { routeLine, runWords } from '../route/routed/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -212,7 +213,7 @@ export function approveFormOf(steps: readonly StepSpec[], run: Pick<Run, 'gates'
 
 /**
  * What of a step refuses `nemia approve <run> <step> --off` (`takeBackJudged`, which words it), or null: a step the run does not have,
- * then one not approved, then one approved whose session or check has a task — what it approved has run. Pure.
+ * then one not approved, then one approved of which anything is filed — what it approved has run. Pure.
  * @public
  */
 export const takeBackStop: TakeBackStopOf = ({ known, approved, filed }) =>
@@ -222,9 +223,23 @@ export const takeBackStop: TakeBackStopOf = ({ known, approved, filed }) =>
 type TakenBack = { approval: Approval } | { refused: string; stop: 'unknown' | 'unapproved' | 'handed-on' };
 
 /**
+ * Whether anything the approval of `name` let go on was filed: a step after the gate has a task, a check or a card sent, or, on a run
+ * whose gate stood before the step's own session (`approvedFirst`), the step itself has. With nothing after the gate the approval lets the
+ * run itself end, and what waits on it go on, so the step's own task counts there too.
+ */
+const approvalFiled = (steps: readonly StepSpec[], run: Run, name: string) => {
+  const later = [...downstreamOf(steps, name)].filter((s) => s !== name);
+  const own = !later.length || run.approvedFirst?.includes(name) ? [name] : [];
+  return [...later, ...own].some((s) => {
+    const record = run.steps[s];
+    return Boolean(record?.taskId || record?.check || record?.sent);
+  });
+};
+
+/**
  * Whether `nemia approve <run> <name> --off` may take back the approval of step `name`: the approval it takes back, where the step stands
  * approved (`approvalOf`) and nothing of it has
- * been filed, neither its session nor its check (held, or not yet ticked); else why not, in words that
+ * been filed (`approvalFiled`: held, or not yet ticked); else why not, in words that
  * name the fix (`refused`). The stop is `takeBackStop`'s; the words of a step that has handed on are a second approval's
  * (`handedOnWords`). Pure.
  * @param steps The workflow's steps.
@@ -238,7 +253,7 @@ export function takeBackJudged(steps: readonly StepSpec[], run: Run, name: strin
   const stop = takeBackStop({
     known: step !== undefined && record !== undefined,
     approved: given !== undefined,
-    filed: Boolean(record?.taskId || record?.check),
+    filed: approvalFiled(steps, run, name),
   });
   if (stop === 'unknown') {
     const unknown: TakenBack = {
@@ -259,9 +274,11 @@ export function takeBackJudged(steps: readonly StepSpec[], run: Run, name: strin
     return taken;
   }
   const approved = `try ${given.try} of ${name} was approved at ${given.at}${given.message !== undefined ? ', with words' : ''}`;
+  const gate = holdOf(run)?.gate;
+  const gateHeld = gate?.step === name && gate.try === given.try;
   const handedOn: TakenBack = {
     stop: 'handed-on',
-    refused: handedOnWords(steps, name, run, approved, 'and its approval cannot be taken back'),
+    refused: `${handedOnWords(steps, name, run, approved, 'and its approval cannot be taken back')}${gateHeld ? ` The hold it put stands all the same: nemia hold ${run.id} --off lets what waits on ${name} go on now.` : ''}`,
   };
   return handedOn;
 }

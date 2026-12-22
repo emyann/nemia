@@ -7,8 +7,12 @@ import { Effect } from 'effect';
 import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
-import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
+import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
+import type { Closeout } from '../closeout/index.ts';
+import { waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
+import { approvalHolds, stepAsksOf } from '../step-asks/step-asks.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -17,7 +21,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
 import { answersRefused } from '../changes/index.ts';
-import { gateChanges, widensOf } from '../gate-changes/gate-changes.ts';
+import { appliesChanges, gateChanges, widensOf } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 
@@ -38,9 +42,17 @@ const approvalRefused = (id: string, refused: { readonly cause: CauseCode; reado
 
 /**
  * What `nemia approve` did: the run, the approval as written, and its file; the caps it set for the steps after the gate, in the order the
- * file holds them (`approvedCaps`), and the steps among them whose cap is above their own `budget:` (`aboveTheWorkflow`).
+ * file holds them (`approvedCaps`), and the steps among them whose cap is above their own `budget:` (`aboveTheWorkflow`); and the hold it
+ * put on the run for the waits the step asks, null where it put none.
  */
-export type Approved = { run: Run; approval: Approval; file: string; caps: StepBudget[]; above: string[] };
+export type Approved = {
+  run: Run;
+  approval: Approval;
+  file: string;
+  caps: StepBudget[];
+  above: string[];
+  hold: Pick<ApprovalHoldPut, 'until' | 'cards'> | null;
+};
 
 /**
  * Why an approval could not be written at `file`, read again once the look finds nothing to refuse: the file there that is not an approval,
@@ -124,6 +136,46 @@ const answersJudged = Effect.fnUntraced(function* (
 });
 
 /**
+ * The hold the approval of a step puts on its run: until every wait the step asks that is open now is met (`approvalHolds`), where
+ * anything comes after the gate but what carries out the changes it accepts; null for none. Its why is the waits' own.
+ */
+const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], approval: Approval, said: Closeout | undefined) {
+  const { step: name, try: n, actor } = approval;
+  const waits = stepAsksOf(
+    steps.find((s) => s.name === name),
+    said,
+  ).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
+  if (!waits.length) return null;
+  const stood = yield* waitsStood(waits);
+  const record = run.steps[name];
+  const unfit = record?.asksRead?.taskId === record?.taskId ? [] : Object.values(yield* waitsRefused(run, stood));
+  if (unfit.length)
+    return yield* Effect.fail(
+      approvalRefused(run.id, {
+        cause: 'NotWaiting',
+        field: `steps[${name}]`,
+        message: `${name}'s closeout is not accepted, so nothing was approved: ${unfit.join(' ')} The next tick sends it back to its session.`,
+      }),
+    );
+  const later = downstreamOf(steps, name);
+  const follows = steps.some((s) => s.name !== name && later.has(s.name) && !appliesChanges(s));
+  const holds = approvalHolds(
+    stood.map(({ ask, met }) => ({ on: ask.on, met })),
+    follows,
+  );
+  if (holds === null) return null;
+  const why = stood.flatMap(({ ask, met }) => (met ? [] : [ask.why])).join('; ');
+  const put: ApprovalHoldPut = {
+    until: holds.runs,
+    cards: holds.cards,
+    gate: { step: name, try: n },
+    why: why.length > WHY_CAP ? `${why.slice(0, WHY_CAP - 1)}…` : why,
+    ...(actor ? { actor } : {}),
+  };
+  return put;
+});
+
+/**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
  * The next tick reads it with the run (`runRecord`) and files what waits on the step, handing each step after the gate the words under
@@ -144,6 +196,9 @@ const answersJudged = Effect.fnUntraced(function* (
  * machinery first, `proposalsJudged`), and a change that widens access must be answered, and accepted only by a person, else it is
  * refused before anything is written (`answersRefused`): `Invalid` for an unlisted, doubled or unanswered one, `Forbidden` for one
  * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
+ *
+ * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
+ * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
  *
  * Who approves (`actor`, the caller where it is known) is kept on the approval; an approval given in-process keeps none.
  *
@@ -213,7 +268,8 @@ export const approveRun = Effect.fn('approve')(function* (
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
-  const written = yield* (yield* WaitPoint).approve(wait, granted);
+  const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));
+  const written = yield* (yield* WaitPoint).approve(wait, granted, hold ?? undefined);
   const file = written.where;
   if (!written.written) {
     const { stray } = written;
@@ -221,10 +277,19 @@ export const approveRun = Effect.fn('approve')(function* (
     const asksAfter = yield* asksNow();
     const again = yield* tried(() => refusal(now, asksAfter));
     if (again) return yield* Effect.fail(approvalRefused(id, again));
+    if (written.unheld) return yield* Effect.fail(unheldRefused(id, stepName));
     return yield* Effect.fail(approvalRefused(id, approvedAlready(id, stepName, approval.try, file, stray)));
   }
-  return { run, approval, file, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)) } satisfies Approved;
+  return { run, approval, file, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)), hold } satisfies Approved;
 });
+
+/** The refusal of an approval whose hold the run no longer took once the approval came to be written. */
+const unheldRefused = (id: string, stepName: string) =>
+  approvalRefused(id, {
+    cause: 'Raced',
+    field: `steps[${stepName}]`,
+    message: `${id} takes no hold now, and ${stepName}'s approval puts one for the waits it asks, so nothing was approved. See where it stands, then approve again: nemia get runs ${id}.`,
+  });
 
 const TAKE_BACK_CAUSES = { unknown: 'FieldValueNotFound', unapproved: 'NotApproved', 'handed-on': 'HandedOn' } as const;
 
@@ -246,10 +311,11 @@ type TakenBackApproval = { run: Run; approval: Approval; file: string; takenBack
 /**
  * Take back the approval of a step that stands approved while nothing it approved has been filed — `nemia approve <run> <step> --off` — by
  * setting its record aside under the run's asks' `done/` as the pass sets a spent approval aside, with when and by whom (`actor`) written
- * on it (`asks.takeBack`): never deleted. The step then waits at its gate again.
+ * on it (`asks.takeBack`): never deleted. The hold that approval put is lifted in the same transaction (`approvalHoldLifts`); one a
+ * person put stays. The step then waits at its gate again.
  *
  * Refused before anything is moved, exit 2, with what to do instead: a run not there (`NotFound`); and what `takeBackJudged` refuses
- * (`Conflict`) — a step the run does not have, one not approved, and one anything of which is filed, its session or its check. An approval
+ * (`Conflict`) — a step the run does not have, one not approved, and one anything of which is filed. An approval
  * set aside between the look and the move (a pass found it spent) is refused as the look then refuses it.
  */
 export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepName: string, actor?: Actor) {

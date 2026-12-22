@@ -17,6 +17,7 @@ import { type Run } from '../record/record.ts';
 import type { SaidTo } from '../say/say.ts';
 import { acceptanceOf, type BranchStanding, type Round, type SpendOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
+import { askLine, type GateAsking } from '../step-asks/step-asks.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { AssessRead } from '../tick/assess.ts';
 import { hasStarted, type Wait } from '../wait/wait.ts';
@@ -63,6 +64,12 @@ import { RunId } from '../record/record.model.ts';
  * (`actor`, off the ask), where the ask names a caller.
  */
 export type Answered = { try: number; message: string; needs?: string; actor?: Actor };
+
+/** What each gate says, each thing its step asks of the person (`askLine`) after it: its state, its words, why and its command. */
+const withAsks = (lines: Readonly<Record<string, string>>, asking: ReadonlyMap<string, GateAsking>) =>
+  Object.fromEntries(
+    Object.entries(lines).map(([name, line]) => [name, [line, ...(asking.get(name)?.asks ?? []).map(askLine)].join(' · ')]),
+  );
 
 /** What `nemia decide` answers of one run (`decideRun`). */
 export type Decided = {
@@ -362,7 +369,10 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     runCostSaid: runCostWords(run, spendOf),
     answers,
     answering: answerLines(steps, run, d, phaseOf, reader, asked, spendOf, needsRefusedOf(steps, run, judged.read)),
-    gates: saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)?.actor),
+    gates: withAsks(
+      saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)?.actor),
+      judged.asking,
+    ),
     budgets: gatesBudgets(run, steps, reader, spendOf),
     changes: gatesChanges(run, steps, reader, judgedItems),
     accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),

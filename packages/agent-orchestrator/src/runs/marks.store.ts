@@ -12,6 +12,7 @@ import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt } from '../record/files.store.ts';
+import { approvalHoldLifts } from '../step-asks/step-asks.ts';
 import { assigneeIn, cancelledIn, holdIn, labelsIn, prunedIn } from '../record/record.store.ts';
 import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
@@ -146,6 +147,51 @@ const markerHeld = (held: Held, id: string, marker: RunMarker) =>
         ),
   );
 
+/**
+ * A hold put on the run in `tx`, as the machine allows: the hold as written, or null where the run takes none — held already, cancelled or
+ * pruned.
+ * @param tx The transaction the hold is one write of.
+ * @param id The run's id.
+ * @param put What the hold waits on, the approval that puts it where one does, why, and who puts it.
+ */
+export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>) =>
+  Effect.gen(function* () {
+    if (runMarkMove(yield* marksIn(tx, id), 'hold').kind !== 'edge') return null as Hold | null;
+    const { until, cards, gate, why, by, actor } = put;
+    const hold: Hold = {
+      at: new Date().toISOString(),
+      until: [...until],
+      ...(cards?.length ? { cards: [...cards] } : {}),
+      ...(gate ? { gate } : {}),
+      ...(why ? { why } : {}),
+      ...(by ? { by } : {}),
+      ...(actor ? { actor } : {}),
+    };
+    yield* marked(tx, id, 'hold', 'hold', JSON.stringify(hold, null, 2));
+    return hold;
+  });
+
+/** The run's hold taken off in `tx`, with who took it off where known (`unheld`), which the feed's lift of it carries. */
+const holdOffIn = (tx: KeyTxn, id: string, at: string, actor: Actor | undefined) =>
+  marked(tx, id, 'hold', 'hold', null, actor ? { unheld: JSON.stringify({ since: at, actor }, null, 2) } : {});
+
+/**
+ * The hold `approval` put on the run lifted in `tx`, as the approval is taken back (`approvalHoldLifts`): a hold a person put, or another
+ * approval did, stays.
+ * @param tx The transaction the approval is taken back in.
+ * @param id The run's id.
+ * @param approval The approval taken back, by its step and try.
+ * @param actor Who took it back, where known.
+ */
+export const approvalHoldOffIn = (tx: KeyTxn, id: string, approval: { step: string; try: number }, actor: Actor | undefined) =>
+  Effect.gen(function* () {
+    const there = yield* markerIn(tx, id, 'hold');
+    const hold = there === undefined ? undefined : holdIn(there);
+    if (hold === undefined || !approvalHoldLifts(approval, hold.gate ?? null)) return;
+    if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return;
+    yield* holdOffIn(tx, id, hold.at, actor);
+  });
+
 /** The run's hold, put and lifted as the machine allows. */
 const holdMethods = ({ inside, held }: Marking) =>
   ({
@@ -155,26 +201,11 @@ const holdMethods = ({ inside, held }: Marking) =>
           if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return false;
           const there = yield* markerIn(tx, id, 'hold');
           if (there === undefined || holdIn(there).at !== at) return false;
-          yield* marked(tx, id, 'hold', 'hold', null, actor ? { unheld: JSON.stringify({ since: at, actor }, null, 2) } : {});
+          yield* holdOffIn(tx, id, at, actor);
           return true;
         }),
       ),
-    put: (id, until, said) =>
-      inside((tx) =>
-        Effect.gen(function* () {
-          if (runMarkMove(yield* marksIn(tx, id), 'hold').kind !== 'edge') return null as Hold | null;
-          const { why, by, actor } = said;
-          const hold: Hold = {
-            at: new Date().toISOString(),
-            until: [...until],
-            ...(why ? { why } : {}),
-            ...(by ? { by } : {}),
-            ...(actor ? { actor } : {}),
-          };
-          yield* marked(tx, id, 'hold', 'hold', JSON.stringify(hold, null, 2));
-          return hold;
-        }),
-      ),
+    put: (id, until, said) => inside((tx) => holdPutIn(tx, id, { ...said, until })),
     stands: (id) => holds(held, id, 'hold'),
   }) satisfies Shape['holds'];
 
@@ -341,20 +372,27 @@ const smallMethods = ({ inside, held }: Marking) =>
     },
   }) satisfies Pick<Shape, 'said' | 'labels' | 'refresh'>;
 
+/** Whether the hold standing is `past`, the one an approval put: the same moment, step and try. A hold no approval put is never it. */
+const sameHold = (standing: Hold, past: Pick<Hold, 'at' | 'gate'> | undefined) =>
+  past?.gate !== undefined && standing.at === past.at && standing.gate?.step === past.gate.step && standing.gate.try === past.gate.try;
+
 /** The run's cancellation and pruning, and whether it was called off. */
 const calledMethods = (home: string, { inside, held }: Marking) =>
   ({
-    calledOff: (id) =>
+    calledOff: (id, past) =>
       Effect.gen(function* () {
         const ks = yield* held;
         const rows =
           ks === undefined || !ownKey(id)
             ? []
-            : yield* ks.rows.all<{ readonly one: number }>(
-                "SELECT 1 AS one FROM runs WHERE namespace = '' AND name = ? AND (cancelled IS NOT NULL OR pruned IS NOT NULL OR hold IS NOT NULL)",
+            : yield* ks.rows.all<{ readonly off: number; readonly hold: string | null }>(
+                "SELECT (cancelled IS NOT NULL OR pruned IS NOT NULL) AS off, hold FROM runs WHERE namespace = '' AND name = ? AND (cancelled IS NOT NULL OR pruned IS NOT NULL OR hold IS NOT NULL)",
                 [id],
               );
-        return rows.length > 0 || (yield* fromThrow(() => pauseStands(home)));
+        return (
+          rows.some((row) => row.off === 1 || (row.hold !== null && !sameHold(holdIn(row.hold), past))) ||
+          (yield* fromThrow(() => pauseStands(home)))
+        );
       }),
     cancel: (id, actor?: Actor) =>
       inside((tx) =>

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Refused } from '../src/refused.ts';
-import { cancelLines, holdLines, refreshLines, routeLines, waitLines } from '../src/commands/runs/act.ts';
+import { cancelLines, conditionLines, holdLines, refreshLines, routeLines, waitLines } from '../src/commands/runs/act.ts';
 import { approveLines, budgetsOf, changesNamed, retryLines, sayLines } from '../src/commands/runs/answer.ts';
 import { numberedAnswers } from '../src/commands/runs/answers.ts';
 import { nowLines, pauseLines, timeoutLines } from '../src/commands/runs/pause.ts';
@@ -186,6 +186,24 @@ test('nemia approve prints the try approved and what the next tick files, each c
     '   f',
   ]);
   assert.match(approveLines({ ...approved, loop: true, next: 'nothing' }, 'r-1', false)[0] ?? '', /accepted: try 1 of ship as it stands/);
+});
+
+test('nemia approve names what the hold it put waits for and the command that lifts it, and none where it put none', () => {
+  const approved = { step: 'plan', try: 1, at: 't', message: null, file: 'f', loop: false, caps: [], next: 'waiting' as const };
+  const lines = approveLines({ ...approved, hold: { runs: ['r-2'], cards: ['fix-k2q9'] } }, 'r-1', false).join('\n');
+  for (const named of ['r-2', 'fix-k2q9', 'nemia hold r-1 --off']) assert.ok(lines.includes(named), named);
+  assert.ok(!approveLines(approved, 'r-1', false).join('\n').includes('nemia hold'));
+});
+
+test('nemia condition prints a thing to do with the command that turns it back: opened again once done, done once open', () => {
+  const written = (status: 'True' | 'Unknown') => ({
+    condition: { name: 'secret', try: 1, status, reason: null, message: '', at: 't', by: null },
+  });
+  const turns = (status: 'True' | 'Unknown') =>
+    conditionLines(written(status) as unknown as Parameters<typeof conditionLines>[0], 'r-1', 'plan', true)[0]?.match(
+      /--status (\w+)/,
+    )?.[1];
+  assert.deepEqual([turns('True'), turns('Unknown')], ['Unknown', 'True']);
 });
 
 test('nemia approve --off prints the approval taken back, that the step waits at its gate again with the command to approve it, and where it was set aside', () => {

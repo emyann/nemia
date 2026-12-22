@@ -15,8 +15,9 @@ import { Effect, Schema } from 'effect';
 import { app } from '../app.ts';
 import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } from 'agent-orchestrator';
 import { forgottenOf } from '../objects/forgotten.ts';
+import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { runWith } from '../../test/builtin-place.ts';
-import type { Status } from 'objects';
+import type { RunConditionWritten, Status } from 'objects';
 import {
   askNames,
   askText,
@@ -452,6 +453,23 @@ describe('PUT …/steps/:step/conditions/:condition writes a condition a check o
     const { condition } = (await res.json()) as { condition: { name: string; try: number; status: string; message: string } };
     assert.deepEqual([condition.name, condition.try, condition.status, condition.message], ['ci-green', 1, 'True', 'green']);
     assert.equal(asked('r-cond-ok').length, 1);
+  });
+  test('a thing to do the step asks is ticked by who calls, answered as `by`', async () => {
+    const plan = parseWorkflow('plan', '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nPlan it.\n', () =>
+      JSON.stringify({ type: 'object', properties: { asks: { 'x-shape': 'asks' } }, required: ['asks'], additionalProperties: false }),
+    );
+    runRecord(
+      'r-cond-do',
+      [{ ...plan, after: [] }],
+      { plan: { taskId: 'r-cond-do-plan', branch: 'wf/r-cond-do/plan' } },
+      { gates: ['plan'] },
+    );
+    signedOff('r-cond-do-plan', { ...DONE, asks: [{ kind: 'do', name: 'secret', what: 'Set the secret', why: 'the build reads it' }] });
+    const res = await put('/api/namespaces/default/runs/r-cond-do/steps/plan/conditions/secret', { status: 'True', try: 1, message: '' });
+    assert.equal(res.status, 200, await res.clone().text());
+    const { condition } = (await res.json()) as RunConditionWritten;
+    const { token: _token, ...caller } = SEATED;
+    assert.deepEqual([condition.name, condition.status, condition.by], ['secret', 'True', caller]);
   });
   test('a reason is kept and served with the condition, null where none was written, and a write without one clears it', async () => {
     waitingRun('r-cond-reason');

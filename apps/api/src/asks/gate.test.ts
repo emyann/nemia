@@ -15,7 +15,7 @@
  * stories write beside the runs, and what they write stays.
  */
 import { root, SEATED } from '../../test/harness.ts';
-import { actorWords, type Decidable, type Status } from 'objects';
+import { actorWords, type Decidable, type RunApproved, type Status } from 'objects';
 import { closeoutOf, listedOf, objectOf, stepOf } from '../../test/run-reads.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -31,6 +31,7 @@ import {
   askText,
   askWhere,
   keepSteps,
+  plantCard,
   plantMarker,
   plantRun,
   retryAsk,
@@ -213,6 +214,35 @@ const askingRun = (id: string) => {
     }),
   );
   signedOff(`${id}-design`, { ...PLAN, open: [cut, where] });
+};
+
+/** A run of `design → implement`, started `--gate design`, whose design signed off with `asks`: it waits at its gate. */
+const waitingRun = (id: string, asks: object[]) => {
+  const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
+    JSON.stringify({ type: 'object', properties: { asks: { 'x-shape': 'asks' } }, required: ['asks'], additionalProperties: false }),
+  );
+  plantRun(
+    root,
+    id,
+    JSON.stringify({
+      id,
+      repo: '/code/app',
+      workspace: '/code/app',
+      baseRef: 'abc123',
+      branch: 'main',
+      isolate: true,
+      brief: 'Ask around the gate',
+      workflowDir: path.join(root, 'no-such-workflow'),
+      createdAt: at(0),
+      gates: ['design'],
+      stepsFiles: keepSteps(root, [
+        { ...design, after: [] },
+        { name: 'implement', after: ['design'], body: 'Implement it.' },
+      ]),
+      steps: { design: { taskId: `${id}-design`, branch: `wf/${id}/design` }, implement: { taskId: null } },
+    }),
+  );
+  signedOff(`${id}-design`, { ...PLAN, asks });
 };
 
 /** The Status a request answered when its answers were refused (`Invalid`, a 422), and that it wrote nothing beside the run. */
@@ -575,4 +605,17 @@ describe('a person sends a step back from its gate: refused without words, asked
       assert.deepEqual(asked(asks), ['retry-design-2']);
     },
   );
+});
+
+test('an approval with open waits answers the hold it put, its runs and its cards, and the run object the same', async () => {
+  gatedRun('r-awaited');
+  plantCard(root, 'awaited-c1', '---\nworkflow: dev\n---\nDo it.\n');
+  const wait = (name: string, kind: string, on: string) => ({ kind: 'wait', name, on: { kind, name: on }, why: 'it comes first' });
+  waitingRun('r-waiting', [wait('run', 'Run', 'r-awaited'), wait('card', 'Card', 'awaited-c1')]);
+  const res = await approveOver('design', {}, BOARD, 'r-waiting');
+  assert.equal(res.status, 202, await res.clone().text());
+  const { hold, next } = (await res.json()) as RunApproved;
+  assert.deepEqual([hold?.runs, hold?.cards, next], [['r-awaited'], ['awaited-c1'], 'waiting']);
+  const { holding } = (await object('r-waiting')).status;
+  assert.deepEqual([holding?.runs.map((r) => r.run), holding?.cards], [['r-awaited'], ['awaited-c1']]);
 });

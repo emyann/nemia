@@ -57,6 +57,7 @@ const PROPS = {
   Changes: z.object({ items: z.array(LISTED).nullable() }),
   Questions: z.object({ field: z.string() }),
   Budgets: NONE,
+  Asks: z.object({ field: z.string() }),
   Json: z.object({ value: z.unknown() }),
 } satisfies { [K in ViewPart]: z.ZodType<ViewPartProps[K]> };
 
@@ -77,6 +78,7 @@ const SAID: Record<ViewPart, string> = {
   Changes: 'The changes a step lists, as its gate judged them.',
   Questions: 'The questions a step asks, each with its options.',
   Budgets: 'The budgets a step proposes for the steps after it.',
+  Asks: 'What a step asks a person for around its gate.',
   Json: 'A value as the JSON it came as.',
 };
 

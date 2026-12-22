@@ -415,6 +415,8 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     });
     assert.deepEqual(nowOf(held)?.words, [PERSON.held.rail, NOW_WORDS.until, { run: 'r-9' }, NOW_WORDS.succeeds]);
     assert.equal(nowOf(held)?.tone, 'waits', 'a held run is drawn as not started, never grey');
+    const onCard = summary([['design', 'waiting']], { holding: { ...hold, runs: [], cards: ['fix-k2q9'] } });
+    assert.deepEqual(nowOf(onCard)?.words, [PERSON.held.rail, NOW_WORDS.until, 'card fix-k2q9', NOW_WORDS.succeeds]);
     const landed = summary([['design', 'waiting']], {
       holding: { ...hold, runs: [{ run: 'r-9', missing: false, cancelledAt: null, failed: false, released: true }] },
     });

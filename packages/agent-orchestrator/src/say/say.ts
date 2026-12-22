@@ -5,7 +5,7 @@
  */
 import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
-import { holdWord } from '../wait/wait.ts';
+import { heldOn, holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';
 import type { SayRefusal } from '../../contracts/say-refusal.contract.ts';
@@ -88,7 +88,7 @@ export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
       };
     const held = holdOf(run);
     if (held) {
-      const message = `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
+      const message = `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(heldOn(held))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
       return { kind: 'Conflict', cause: 'SessionEnded', message };
     }
     const message = `${settled} Words for the step go into its next try's brief, where it may be tried again (nemia decide ${run.id} says): nemia retry ${run.id} ${name} --message "<words>".`;

@@ -12,9 +12,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { CardAct, ProposalAct } from 'objects';
+import type { StepCost } from '../costs/index.ts';
+import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
+import { costsRead } from '../stats/rows.store.ts';
 import { NOT_JUDGED, type Judged } from '../gate-changes/gate-changes.ts';
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
-import { asked, EngineService, type TaskView } from '../runtime-client.ts';
+import { over, asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -36,7 +39,8 @@ import { resultBranches } from '../branches/branches.store.ts';
 import { runLabels } from '../telemetry/telemetry.ts';
 import { metadataLabels } from '../labels/labels.ts';
 import { runStartedAt } from '../timeline/index.ts';
-import { consumption } from '../views/views.verb.ts';
+import { stepAsksServed } from '../step-asks/served.verb.ts';
+import { closeoutReader, consumption } from '../views/views.verb.ts';
 import type { Drift } from '../revisions/revisions.ts';
 import { driftNow } from '../revisions/pin.verb.ts';
 import { driftOf, gateOf, type StepTry } from '../resource/tries.verb.ts';
@@ -219,12 +223,16 @@ const runRead = ({ clock, steps, names }: RunReading) =>
     ),
   );
 
-/** What `runObject` read once for the run (`RunReading`), handed to each step's status, with what only the steps read. */
+/**
+ * What `runObject` read once for the run (`RunReading`), handed to each step's status, with what only the steps read: `costs`, what recent
+ * runs of the workflow cost a step, is read only while a gate proposes budgets no one approved, and never for a list's item.
+ */
 type StepAt = RunReading & {
   readonly used: ReturnType<typeof consumption>;
   readonly said: LastSaid;
   readonly listed: boolean;
   readonly judgedItems: Judged;
+  readonly costs: readonly StepCost[];
 };
 
 /**
@@ -275,6 +283,15 @@ const sentOf = (
   return { sent: 'run' in sent ? { run: sent.run, at: sent.at } : { card: sent.card, at: sent.at } };
 };
 
+/** What the step asks of the person as it is served: read whole for one run, and as the pass read it, at a gate alone, for a list. */
+const stepAsksIn = Effect.fnUntraced(function* (name: string, step: StepSpec | undefined, { e, run, views, judged, listed }: StepAt) {
+  const stepAsks =
+    listed || !step
+      ? (judged.asking.get(name)?.asks ?? [])
+      : yield* stepAsksServed(run, step, closeoutReader(views, run)(name), undefined, true).pipe(over(e));
+  return stepAsks.length ? { stepAsks } : {};
+});
+
 /**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.
  * One more observation for a blocked session's last line (`lastLineOf`).
@@ -317,6 +334,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       raiseReads(run, views, steps).closeoutOf,
       judged.spendOf,
       at.judgedItems,
+      at.costs,
     ),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),
@@ -326,6 +344,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     used: taskId ? usedOf(used[name], judgedContext) : null,
     ...costOf(run, name, at),
     ...asksOf(judged, name),
+    ...(yield* stepAsksIn(name, judgedStep, at)),
   };
   return status;
 });
@@ -352,6 +371,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     read: runRead(at),
     waitingOnYou: judged.waitingOnYou,
     waitingOnYouWords: judged.waitingOnYouWords,
+    ...(judged.asking.size ? { asking: [...judged.asking].map(([step, { waits, toDo, toFile }]) => ({ step, waits, toDo, toFile })) } : {}),
     gates: gatesOf(steps, run).map((step) => ({ step })),
     warning: null,
     kinds: [...kinds],
@@ -420,7 +440,9 @@ export const runObjectCore = Effect.fnUntraced(function* (
     listed || !inRequest
       ? NOT_JUDGED
       : yield* Effect.promise(() => inRequest(proposalsJudged(run, at.steps, raiseReads(run, at.views, at.steps).closeoutOf)));
-  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed, judgedItems };
+  const measures = !listed && budgetsAwait(run, at.steps, raiseReads(run, at.views, at.steps).closeoutOf);
+  const costs = !measures ? [] : (yield* costsRead(run)).steps;
+  const stepAt: StepAt = { ...at, used: consumption(at.views, run), said, listed, judgedItems, costs };
   const steps = yield* Effect.forEach(at.names, (name) => stepStatusOf(name, stepAt), { concurrency: 'unbounded' });
   const metadata = runMetadataOf(run);
   const spec = specOf(run, at);

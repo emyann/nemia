@@ -259,6 +259,7 @@ export const APPROVE: Served<
     next?: Next;
     loop: boolean;
     caps: Array<{ step: string; usd: number; above: boolean; workflow: number | null }>;
+    hold?: { runs: string[]; cards: string[] } | null;
     takenBack?: { at: string; actor?: Actor };
     stray?: true;
   },
@@ -288,7 +289,7 @@ export const APPROVE: Served<
         : typed.length
           ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
           : words;
-    const { approval, file, caps, above } = yield* approveRun(runId, gated, message, given, actor, changes);
+    const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, actor, changes);
     const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
     const ceilings = yield* stepsOf(after);
     const next: Next = !after.steps[gated]?.taskId
@@ -311,6 +312,7 @@ export const APPROVE: Served<
       next,
       loop: false,
       caps: capped,
+      hold: hold === null ? null : { runs: [...hold.until], cards: [...(hold.cards ?? [])] },
       ...(approval.declined?.length ? { declined: approval.declined } : {}),
       ...(approval.accepted?.length ? { accepted: approval.accepted } : {}),
     };

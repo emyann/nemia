@@ -15,7 +15,8 @@ import { CardDoor, cardDoorOver, type CardDoorShape } from '../cards/cards.store
 import { runDoorMemory } from '../runs/memory.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { inboxNow, passCards, releasedThrough, startQueued, waitingOf } from './inbox.verb.ts';
+import { releasedThrough } from './card-look.verb.ts';
+import { inboxNow, passCards, startQueued, waitingOf } from './inbox.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
 import type { ParentRun } from '../wait/wait.ts';

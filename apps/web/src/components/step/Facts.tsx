@@ -34,17 +34,7 @@ const STATE = {
 } as const;
 
 /** `facts` of run `runId`, a label and its words a row, each coloured by its state: under a gate, and in the run's Decide section. */
-export function FactList({
-  runId,
-  facts,
-  label,
-  className,
-}: {
-  runId: string;
-  facts: readonly GateFact[];
-  label: string;
-  className?: string;
-}) {
+function FactList({ runId, facts, label, className }: { runId: string; facts: readonly GateFact[]; label: string; className?: string }) {
   return (
     <Body size="small" component="div" className="contents">
       <dl aria-label={label} className={cn('grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1', className)}>

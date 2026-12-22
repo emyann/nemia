@@ -17,9 +17,12 @@ import { folderPlace } from '../record/places.store.ts';
 import { tipBranches, tipsSeen } from '../branches/index.ts';
 import { inFlight, runAdmitted, slotNeed, slotWord, takesNoSlot, type RunSlot } from '../cap/cap.ts';
 import { holdsOpen } from '../gate/gate.ts';
-import { isRepositoryRun, type Run, type TaskPhase } from '../record/record.ts';
+import { isRepositoryRun, type Hold, type Run, type TaskPhase } from '../record/record.ts';
+import { waitsRead } from '../inbox/waited.verb.ts';
+import { gatesAsking } from '../step-asks/served.verb.ts';
+import { readAsks } from '../step-asks/asks-read.verb.ts';
 import { stepStatus } from '../status/status.ts';
-import { hasStarted, runReady, waitsOf, type ParentRun, type Wait } from '../wait/wait.ts';
+import { cardKey, hasStarted, heldFor, holdLifts, runReady, waitsOf, type ParentRun, type Wait } from '../wait/wait.ts';
 import { behindNow, followPass, passRevisions, pinPass, pinsWritten, type PinnedPass } from '../revisions/pin.verb.ts';
 import { handOffDue } from '../workspace/workspace.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
@@ -33,7 +36,7 @@ import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../stan
 import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
 import { stepChecks } from '../step/step.ts';
-import { everyTryOf, keptParent, parentsRead, passParents, type Parents } from '../views/views.verb.ts';
+import { everyTryOf, passParents, type Parents } from '../views/views.verb.ts';
 import { waitsForWord } from '../views/views-words.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -119,10 +122,9 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  * person's checkout. A
  *   hand-off is marked once for the try, unless git refused the commit, which the next pass tries again; a mark made is always written,
  *   or the next pass would commit a person's edits as the step's.
- * - lifts a person's hold on the pass that reads every run it names succeeded or released (`keptParent`), and goes on on that pass. A
- * lift sticks, as a
- *   start after `--after` does; only the hold this pass read is lifted, so one put again since stays; and one that names
- *   no run is never lifted here (`holdAdvice`).
+ * - lifts a person's hold on the pass that reads every run and card it names succeeded or released (`holdLifts`), and goes on on that
+ *   pass. A lift sticks, as a start after `--after` does; only the hold this pass read is lifted, so one put again since stays; and one
+ *   that names no run is never lifted here (`holdAdvice`).
  * - closes each step's task held open that waits for a word nobody is to give (`holdsOpen`): an ungated step that signed off, a gate a
  *   person approved, a run called off. What waits on it is filed on this same pass, since the run reads it settled once it signed
  *   (`phaseOfView`); a close the engine refuses is a note, and asked again by the next pass.
@@ -144,6 +146,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  *   and the pass goes on with them as a new run value, so none is read after another is made.
  * - reads the files each step that just signed off named in its closeout, once a task, and keeps that it read them and those the run
  *   does not have (`readFiles`), so the step reads `unsigned` before any check of it is filed.
+ * - judges by the store the waits each step that just signed off asks, once a task, and keeps that it did and why each refused one is
+ *   (`readAsks`), so the step reads `unsigned` before any check of it is filed.
  * - marks each task whose settle it hands the metrics as counted (`settlesCounted`, `settledOnce`), on the pass that first reads it
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
@@ -196,8 +200,9 @@ export const advancePass = Effect.fn('advancePass')(
     const place = yield* PlaceService;
     const handed = yield* withinEffect('act', handOffAll(run, reads, place));
     const lacking = readFiles(home, run, reads);
-    const heads = headsOf(run, handed.marked ? undefined : pass?.standing, place);
     const parents = pass?.parents ?? passParents();
+    const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
+    const heads = headsOf(run, handed.marked ? undefined : pass?.standing, place);
     const lift = yield* liftHold(e, run, parents);
     const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);
     const { ran, settled, marked, timed } = yield* marksOf(e, run, reads, assessed.status);
@@ -205,18 +210,20 @@ export const advancePass = Effect.fn('advancePass')(
     const closer = closerOf(e, reads.views);
     const closeNotes = yield* closeHeldOpen(ran, reads, closer);
     const admission = yield* admit(e, ran, slot, reads, assessed, parents);
+    const wordOf = (name: string) => assessed.stepWords.get(name)?.status;
+    const asking = yield* gatesAsking(ran, { steps, closeoutOf: reads.signedOff, wordOf }, parents).pipe(over(e));
     const feed = wordFeed(
       ran,
       reads,
       assessed,
-      admission,
+      { ...admission, asking },
       yield* Clock.currentTimeMillis,
       lift.lifted,
       yield* behindNow(ran, assessed.status === 'succeeded', revisions),
     );
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
-    const notes: string[] = [...askNotes, ...handed.collected, ...lacking.notes, ...lift.notes, ...closeNotes];
+    const notes: string[] = [...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...lift.notes, ...closeNotes];
     notes.unshift(...took.notes);
     notes.push(...followed.notes);
     const f: Filing = {
@@ -225,6 +232,7 @@ export const advancePass = Effect.fn('advancePass')(
       reads,
       closer,
       mayFile: mayFileOf(ran),
+      maySend: maySendOf(ran),
       notes,
       heads,
       home,
@@ -237,7 +245,7 @@ export const advancePass = Effect.fn('advancePass')(
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      Boolean(tips || heldFirst || handed.marked || lacking.read || marked.length || timed) ||
+      Boolean(tips || heldFirst || handed.marked || [lacking, asksJudged].some((judged) => judged.read) || marked.length || timed) ||
       Boolean(settled.marks.settlesCounted);
     yield* pinsWritten(ran, pinned, wrote, {
       asks,
@@ -251,6 +259,7 @@ export const advancePass = Effect.fn('advancePass')(
     return answerOf(ran, reads, assessed, admission, done, {
       acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
       tipped,
+      openWait: [...asking.values()].some((gate) => gate.waits > 0),
     });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
@@ -349,16 +358,26 @@ const marksOf = Effect.fnUntraced(function* (e: Engine, run: Run, r: RunRead, st
  * or held, or the store paused, while the pass was at work. Once it has said no it says no for the rest of the pass, whatever the store
  * reads after.
  * @param run The run the pass files for.
+ * @param past The hold an approval put that the pass read, looked past: any other hold still stops it. None where absent.
  */
-export const mayFileOf = (run: Run) => {
+export const mayFileOf = (run: Run, past?: Pick<Hold, 'at' | 'gate'>) => {
   let calledOff = false;
   return Effect.gen(function* () {
     if (calledOff) return false;
     const door = (yield* RunDoor).runs;
     const id = RunId.read(run.id);
-    calledOff = !(yield* door.exists(id)) || (yield* door.calledOff(id));
+    calledOff = !(yield* door.exists(id)) || (yield* door.calledOff(id, past));
     return !calledOff;
   }) satisfies Effect.Effect<boolean, Refusal>;
+};
+
+/**
+ * Whether a pass may carry out the changes an approval accepted: as `mayFileOf`, but past exactly the hold that approval put, as the pass
+ * read it (`sentUnderHold`), so a hold a person puts while the pass is at work stops it all the same.
+ */
+const maySendOf = (run: Run) => {
+  const held = holdOf(run);
+  return held?.gate ? mayFileOf(run, held) : mayFileOf(run);
 };
 
 /**
@@ -445,11 +464,13 @@ const handedOffBy = Effect.fnUntraced(function* (place: Place, workspace: string
 const liftHold = Effect.fnUntraced(function* (e: Engine, run: Run, parents: Parents) {
   const nothing: { notes: string[]; lifted?: string } = { notes: [] };
   const held = holdOf(run);
-  if (!held || run.cancelledAt || !held.until.length) return nothing;
-  let landed = true;
-  for (const id of held.until) if (!(landed = (yield* keptParent(id, parents).pipe(over(e))).standing.kind === 'released')) break;
-  if (!landed || !(yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at }))) return nothing;
-  const { until, at } = held;
+  if (!held || run.cancelledAt || !heldFor(held).length) return nothing;
+  const parentOf = yield* waitsRead(run, parents).pipe(over(e));
+  const releasedBy = (key: string) => parentOf(key).standing.kind === 'released';
+  const names = { runs: held.until.map(releasedBy), cards: (held.cards ?? []).map((card) => releasedBy(cardKey(card))) };
+  if (!holdLifts(names) || !(yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at }))) return nothing;
+  const { at } = held;
+  const until = [...held.until, ...(held.cards ?? []).map((card) => `card ${card}`)];
   dropHold(run);
   return {
     notes: [
@@ -514,7 +535,7 @@ const admit = Effect.fnUntraced(function* (
   assessed: Assessment,
   parents: Parents,
 ) {
-  const parent = yield* parentsRead(run, parents).pipe(over(e));
+  const parent = yield* waitsRead(run, parents).pipe(over(e));
   const starting = !hasStarted(run);
   const need = slotNeed(run, r.phaseOf, assessed, (id) => parent(id).standing.kind === 'released', r.steps);
   const admitted = runAdmitted(run, slot, r.steps);
@@ -592,7 +613,7 @@ function answerOf(
   assessed: Assessment,
   admission: Admission,
   done: Done,
-  pass: { acted: boolean; tipped: string[] },
+  pass: { acted: boolean; tipped: string[]; openWait: boolean },
 ) {
   const { steps, views, phaseOf } = r;
   const { held, waiting } = admission;
@@ -607,6 +628,7 @@ function answerOf(
     waiting,
     inFlight,
     held: Boolean(held),
+    openWait: pass.openWait,
     settled: [...views.values()].every((v) => Boolean(v.state.settled)),
     acted: pass.acted,
     handOffDue: handOffOwed(steps, run, phaseOf),

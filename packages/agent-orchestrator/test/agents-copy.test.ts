@@ -21,6 +21,7 @@ import { REAL_HOME } from './ambient.ts';
 import { userAgentFolders } from '../src/runtime-client.ts';
 import { anAgent } from './agent-walks.ts';
 import { aSkill } from './skill-walks.ts';
+import { setKey } from './step-key.ts';
 import { teamCopy } from './team.ts';
 import { staged, story } from './story.ts';
 import { configGiven } from './config-given.ts';
@@ -120,6 +121,15 @@ const written = (home: string) => {
   return { agents: snapshot(agents), skills: snapshot(skills), records: snapshot(records) };
 };
 const NOTHING = { agents: {}, skills: {}, records: {} };
+
+/** A closeout view of the reviewer's: its findings under a title. */
+const VIEW = `${JSON.stringify({
+  root: 'root',
+  elements: {
+    root: { type: 'Stack', props: {}, children: ['said'] },
+    said: { type: 'Group', props: { title: 'Said' }, children: ['field:findings'] },
+  },
+})}\n`;
 
 /** The reviewer's parts, as a copy of it lists them. */
 const PARTS = (agent: string) => [`agents/${agent}.md`, 'ask-for-another-round', 'review-a-change', 'review.schema.json'];
@@ -401,6 +411,24 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     const before = written(home);
     await assert.rejects(copy({ file: reviewer(teamCopy()) }, home), refusedCaused('Conflict', 'reviewer', 'review.schema.json'));
     assert.deepEqual(written(home), before);
+  });
+  test('a closeout view the library holds otherwise, naming --keep; one it does not hold is copied with its agent, and reused after', async () => {
+    const team = teamCopy();
+    const file = reviewer(team);
+    setKey(team, path.join('agents', 'reviewer.md'), 'view', 'review.view.json');
+    fs.writeFileSync(path.join(team, 'agents', 'review.view.json'), VIEW);
+    const home = scratch('wf-agents-copy-home-');
+    const { agents } = libraryOf(home);
+    const { copied } = await copy({ file }, home);
+    assert.ok(copied.includes('review.view.json'), copied.join(', '));
+    assert.equal(fs.readFileSync(path.join(agents, 'review.view.json'), 'utf8'), VIEW);
+    assert.deepEqual((await copy({ file }, home)).copied, []);
+    fs.writeFileSync(path.join(agents, 'review.view.json'), VIEW.replace('Said', 'Mine'));
+    const before = written(home);
+    await assert.rejects(copy({ file }, home), refusedCaused('Conflict', 'reviewer', 'review.view.json'));
+    assert.deepEqual(written(home), before);
+    await copy({ file, keep: ['review.view.json'] }, home);
+    assert.match(fs.readFileSync(path.join(agents, 'review.view.json'), 'utf8'), /Mine/);
   });
   test('a Claude Code key the run refuses, naming the key and the copy to make without it', async () => {
     const home = scratch('wf-agents-copy-home-');

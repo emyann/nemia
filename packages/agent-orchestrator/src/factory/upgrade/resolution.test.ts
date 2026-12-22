@@ -104,6 +104,13 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
       'workflows/other/check.ts:1-1',
     ]);
   });
+  test("an agent's view is no Agent's to resolve: its conflict is the person's choice, and taking the agent leaves it as the render has it", () => {
+    const at = 'workflows/agents/dev.view.json';
+    const view = tree({ [at]: '{"theirs":1}\n' });
+    const conflicts = [{ at }] as unknown as Parameters<typeof conflictOwners>[0];
+    assert.equal(conflictOwners(conflicts, 'acme', view).size, 0);
+    assert.deepEqual(texts(takenFromTree(view, tree({ [at]: '{"mine":1}\n' }), ['Agent/dev'], 'acme')), { [at]: '{"theirs":1}\n' });
+  });
   test('an owner is keyed <Kind>/<name>, and a bare key, as a store before other kinds wrote it, is a Workflow', () => {
     assert.deepEqual(ownerOfKey(ownerKey({ kind: 'Hire', name: 'flow.review' })), { kind: 'Hire', name: 'flow.review' });
     assert.deepEqual(ownerOfKey('flow'), { kind: 'Workflow', name: 'flow' });

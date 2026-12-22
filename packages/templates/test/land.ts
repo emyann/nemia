@@ -115,6 +115,8 @@ export type Flags = {
   localCheck?: string;
   parallel?: boolean;
   unreadable?: boolean;
+  /** The git command that is to fail (exit 128), the ancestry read's, with every other as git does. */
+  ancestryFails?: 'cat-file' | 'merge-base';
   /** How many tries of the land step a merge of the base already moved behind: the run was sent back that many times. */
   merges?: number;
   /** The words `nemia refresh` refuses with, where the stub is to refuse. */
@@ -171,6 +173,16 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
   const stub = gh ?? ghIn(bin, asked);
   if (gh) gh.answers(asked);
   fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
+  const gitPath = path.join(bin, 'git');
+  fs.rmSync(gitPath, { force: true });
+  if (flags.ancestryFails) {
+    const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+    fs.writeFileSync(
+      gitPath,
+      `#!/bin/sh\ncase "$*" in *${flags.ancestryFails === 'cat-file' ? 'cat-file' : 'merge-base*--is-ancestor'}*) echo 'fatal: stub ancestry failure' >&2; exit 128;; esac\nexec ${real} "$@"\n`,
+      { mode: 0o755 },
+    );
+  }
   const log = path.join(bin, 'conditions.jsonl');
   const askedLog = path.join(bin, 'asked.jsonl');
   const file = path.join(bin, 'runs.json');

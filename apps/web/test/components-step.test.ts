@@ -960,6 +960,31 @@ test("the part says how its try ended and who said it, then gives each declared 
   );
 });
 
+test('what a step asks around its gate is drawn as the api serves it by the default reader, never as its written value', async () => {
+  const written = [{ kind: 'do', name: 'secret', what: 'Set the secret', why: 'The build reads it.' }];
+  const closeout = {
+    ...closeoutSaying('Asked.', { output: { asks: written }, schema: { asks: { type: 'array' } } }),
+    shapes: { asks: 'asks' as const },
+  };
+  const run = runWith(null);
+  const served = { metAt: null, metBy: null, on: null, holds: false, command: null };
+  const stepAsks = [
+    {
+      name: 'secret',
+      field: 'asks',
+      kind: 'do' as const,
+      words: 'Set the secret',
+      why: 'The build reads it.',
+      state: 'met' as const,
+      ...served,
+    },
+  ];
+  const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
+  const reader = await routedWith(createElement(ReaderBody, { step, gave: gaveBy(withStep(run, step)) }));
+  assert.match(reader, /data-ask="secret" data-state="met"/);
+  assert.doesNotMatch(reader, /<pre/);
+});
+
 test("a plan's approach is prose, its files a table, its steps a list; the files it named are thumbnails, each opening the viewer by the address", async () => {
   const shot = '/wf/runs/r-1/artifacts/implement/runs-light.png';
   const artifacts = [

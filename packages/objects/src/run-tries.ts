@@ -168,13 +168,19 @@ export const fieldsNamed = (fields: string) =>
     .filter((name) => name !== '');
 
 /**
- * A closeout as it came (`raw`), its `body` cut to the characters `[from, to)` a read answers of the closeout's own, so the page bounds
- * both: a `raw` that is no object, or whose `body` is no string, as it is.
+ * A closeout as it came (`raw`), narrowed as the closeout's own keys are, so what a read leaves out of one it leaves out of both: its
+ * `body` cut to the characters `[from, to)`, where it is a string, and its `artifacts` left out where they are not asked. A `raw` that is
+ * no object as it is.
  */
-const rawPaged = (raw: unknown, from: number, to: number) =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw) && typeof (raw as { body?: unknown }).body === 'string'
-    ? { ...raw, body: (raw as { body: string }).body.slice(from, to) }
-    : raw;
+const rawNarrowed = (raw: unknown, from: number, to: number, artifacts: boolean) => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const { artifacts: files, ...rest } = raw as { readonly artifacts?: unknown; readonly body?: unknown };
+  return {
+    ...rest,
+    ...(artifacts && files !== undefined ? { artifacts: files } : {}),
+    ...(typeof rest.body === 'string' ? { body: rest.body.slice(from, to) } : {}),
+  };
+};
 
 /** The page of a closeout's `body` a read asks for: the character it starts at, and how many it holds at most. */
 export type BodyPage = { readonly from: number; readonly limit: number };
@@ -184,8 +190,8 @@ export type BodyPage = { readonly from: number; readonly limit: number };
  * questions, replies, what it left out and was refused — whole; its `body` cut to the page `body` asks (`BODY_PAGE` by default, never
  * past its most), `bodyNext` the character to read on from where more is left; of its `output` (and the `schema` it was read by) the
  * fields `fields` names — every one where it names `*`, and where it is not given those whose JSON is at most `SHORT_FIELD` characters —
- * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, its `body` cut to the same
- * page (`rawPaged`), else left out, as null; and the files it handed on (`artifacts`) where they are asked, else none, counted in
+ * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, narrowed the
+ * same way (`rawNarrowed`), else left out, as null; and the files it handed on (`artifacts`) where they are asked, else none, counted in
  * `artifactsLeftOut`. Pure.
  *
  * @param closeout The closeout read whole.
@@ -216,7 +222,7 @@ export const closeoutNarrowed = (
     output: kept(closeout.output),
     schema: kept(closeout.schema),
     ...(closeout.shapes === undefined ? {} : { shapes: kept(closeout.shapes) }),
-    raw: fields?.includes('*') === true ? rawPaged(closeout.raw, from, to) : null,
+    raw: fields?.includes('*') === true ? rawNarrowed(closeout.raw, from, to, artifacts) : null,
     ...(fields?.includes('*') === true && view !== undefined ? { view } : {}),
     outputLeftOut: Object.keys(closeout.output).filter((name) => !keeps(name)),
   };

@@ -34,7 +34,7 @@ import { queueFactoryRefusal } from './queue-factory.ts';
 import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { CLOSED_LABEL_KEYS, inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
+import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
 import { CardDoor, cardNameAt, type CardEntry } from '../cards/cards.store.ts';
 import { CardName } from './inbox.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -101,18 +101,24 @@ export const filedNames = () =>
  */
 const filedAlready = (failure: Refusal) => failure._tag === 'AlreadyExists' || failure._tag === 'Conflict';
 
+/** What a card gives in place of a label of each closed key: the api's key for it, a factory being the card's namespace, and its flag. */
+const CLOSED_LABEL_FIX = {
+  workflow: "it is the card's own key. Give it as `workflow` (--workflow <name>)",
+  factory: "a card's factory is its namespace. Give it as `namespace` (--factory <name>)",
+} as const;
+
 /**
  * The label edits `labels` spell for a card to be filed, refused `Invalid`, before anything is, where one does not parse or sets a key the
- * card takes as its own (`CLOSED_LABEL_KEYS`: `workflow`, `factory`), that refusal naming the key to give instead and its flag. A run or a
+ * card takes as its own (`CLOSED_LABEL_FIX`), that refusal naming the key to give instead and its flag. A run or a
  * step has no such key beside its labels, so the shared rule of a label (`labelRefusal`) says only that none may be set.
  */
 const labelEditsOf = Effect.fnUntraced(function* (labels: readonly string[]) {
-  const closed = CLOSED_LABEL_KEYS.find((key) => labels.some((label) => label.startsWith(`${key}=`)));
+  const closed = Object.entries(CLOSED_LABEL_FIX).find(([key]) => labels.some((label) => label.startsWith(`${key}=`)));
   const edits = parseLabelEdits(labels);
   if (closed === undefined && !('refused' in edits)) return edits.edits;
   const why =
     closed !== undefined
-      ? `${closed} is no label of a card: it is the card's own key. Give it as \`${closed}\` (--${closed} <name>), and leave the label out`
+      ? `${closed[0]} is no label of a card: ${closed[1]}, and leave the label out`
       : 'refused' in edits
         ? edits.refused
         : '';

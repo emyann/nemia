@@ -26,7 +26,7 @@ const app = eachTest(() => appOver(standIn(), stand()));
 /** The step, whose output declares one field. */
 const IMPLEMENT = parseWorkflow(
   'implement',
-  '---\nkind: step\nplace: git\nharness: claude\noutput: built.schema.json\n---\nImplement it.\n',
+  '---\nkind: step\nplace: git\nharness: claude\nchecks:\n  - name: unit\n    run: npm test\n  - name: lint\n    run: npm run lint\noutput: built.schema.json\n---\nImplement it.\n',
   () => JSON.stringify({ type: 'object', properties: { outline: { type: 'string' } }, required: ['outline'], additionalProperties: false }),
 );
 
@@ -46,7 +46,7 @@ plantRun(
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
     stepsFiles: keepSteps(root, [{ ...IMPLEMENT, after: [] }]),
-    steps: { implement: { taskId: 't-sub' } },
+    steps: { implement: { taskId: 't-sub', check: { taskId: 't-sub-unit', tasks: { unit: 't-sub-unit', lint: 't-sub-lint' } } } },
   }),
 );
 /** An output field too long for a read that names no field. */
@@ -58,6 +58,10 @@ beforeEachTest(() => {
     exitCode: 0,
     closeout: { outcome: 'done', summary: 'Built it.', needs: null, artifacts: ['NOTES.md'], outline: LONG },
   });
+  for (const id of ['t-sub-unit', 't-sub-lint']) {
+    Effect.runSync(engine().file({ id, brief: 'npm test', cwd: '/code/app', harness: 'command' }));
+    standIn().settle(id, 'succeeded', { exitCode: 0 });
+  }
 });
 
 const get = async (url: string) => {
@@ -109,14 +113,24 @@ describe("a run's step answers its tries, one try with its closeout and what it 
       assert.deepEqual([asked?.artifacts?.length, asked?.artifactsLeftOut], [1, undefined], query);
     }
   });
-  test('`keys` answers one check of one try alone, and a long output field whole though `fields` is sent empty', async () => {
-    const { status, body } = await get(`${at}?try=1&keys=tries.current`);
+  test('`keys` answers the checks of one try alone, each under its name, and a long output field whole though `fields` is sent empty', async () => {
+    const { status, body } = await get(`${at}?try=1&keys=tries.checks.verdict.result`);
     assert.equal(status, 200, JSON.stringify(body));
     assert.deepEqual(body, {
       kind: 'PartialAnswer',
       apiVersion: 'nemia/v1',
-      keys: ['tries.current'],
-      answer: { tries: [{ try: 1, current: true }] },
+      keys: ['tries.checks.verdict.result'],
+      answer: {
+        tries: [
+          {
+            try: 1,
+            checks: [
+              { name: 'unit', verdict: { result: 'passed' } },
+              { name: 'lint', verdict: { result: 'passed' } },
+            ],
+          },
+        ],
+      },
     });
     const output = await get(`${at}?fields=&keys=tries.closeout.output`);
     assert.equal(triesIn(output.body)[0]?.closeout?.output?.outline, LONG);

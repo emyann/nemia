@@ -631,10 +631,12 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   for (const key of [/bodyFrom=3/, /bodyLimit=7/, /tail=5/, /dryRun=All/, /keys=metadata\.name/]) assert.match(asked.join('\n'), key);
 });
 
-test('REFUSED: `nemia get --keys` on a list and on a kind that is no run, and `nemia wait` for no duration, exit 2', async () => {
+test('REFUSED: `nemia get --keys` on a list, on a kind that is no run and beside an -o that prints no keys, and `nemia wait` for no duration, exit 2', async () => {
   for (const argv of [
     ['get', 'runs', '--keys', 'status.phase'],
     ['get', 'cards', 'any', '--keys', 'spec'],
+    ['get', 'runs', RUN, '--keys', 'status.phase', '-o', 'name'],
+    ['get', 'runs', RUN, '--keys', 'status.phase', '-o', 'wide'],
     ['wait', '--dry-run', '--for', 'soon'],
   ])
     assert.equal((await nemia(argv)).code, 2, argv.join(' '));

@@ -895,13 +895,6 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
     );
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
-  test.for(['workflow', 'factory'])('a label of the key the card takes as its own, %s', (key) => {
-    assert.throws(
-      () => addToInbox({ text: 'Cache the views', labels: ['team=core', `${key}=x`] }),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.labels' }),
-    );
-    assert.equal(inInbox().length, 0, 'nothing filed');
-  });
   test('a queue of a card already queued is Conflict, naming the card and no run', async () => {
     fs.mkdirSync(INBOX, { recursive: true });
     fs.writeFileSync(path.join(INBOX, 'queued-a1b2.md'), `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);

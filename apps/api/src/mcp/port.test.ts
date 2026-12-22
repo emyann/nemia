@@ -87,16 +87,19 @@ const planted = (id: string) => {
 
 /**
  * A run of `design → implement`, started `--gate design`, whose design signed off asking two questions under its `open` field, one of which
- * takes several: it waits at its gate.
+ * takes several: it waits at its gate. With `checked`, its check ran beside it and passed.
  */
-const askingAtGate = (id: string) => {
-  const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
-    JSON.stringify({
-      type: 'object',
-      properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
-      required: ['open'],
-      additionalProperties: false,
-    }),
+const askingAtGate = (id: string, { checked = false } = {}) => {
+  const design = parseWorkflow(
+    'design',
+    `---\nkind: step\nplace: git\noutput: spec.schema.json\n${checked ? 'check: npm test\n' : ''}---\nDesign it.\n`,
+    () =>
+      JSON.stringify({
+        type: 'object',
+        properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+        required: ['open'],
+        additionalProperties: false,
+      }),
   );
   plantRun(
     root,
@@ -116,7 +119,14 @@ const askingAtGate = (id: string) => {
         { ...design, after: [] },
         { name: 'implement', after: ['design'], body: 'Implement it.' },
       ]),
-      steps: { design: { taskId: `${id}-design`, branch: `wf/${id}/design` }, implement: { taskId: null } },
+      steps: {
+        design: {
+          taskId: `${id}-design`,
+          branch: `wf/${id}/design`,
+          ...(checked ? { check: { taskId: `${id}-design-check` } } : {}),
+        },
+        implement: { taskId: null },
+      },
     }),
   );
   Effect.runSync(engineFor(standIn()).file({ id: `${id}-design`, brief: 'Design it.', cwd: '/code/app', harness: 'codex' }));
@@ -151,6 +161,9 @@ const askingAtGate = (id: string) => {
       ],
     },
   });
+  if (!checked) return;
+  Effect.runSync(engineFor(standIn()).file({ id: `${id}-design-check`, brief: 'npm test', cwd: '/code/app', harness: 'command' }));
+  standIn().settle(`${id}-design-check`, 'succeeded', { exitCode: 0 });
 };
 
 /** A fetch of `on`, as a client off this machine's loopback sends it. */
@@ -275,7 +288,7 @@ for (const era of ERAS)
 
 test('step carries no list of the files a try handed on, only how many, and with `keys` what they name alone', async () => {
   const id = 'r-port-narrow';
-  askingAtGate(id);
+  askingAtGate(id, { checked: true });
   const client = await connected(app);
   const stepped = async (more: Record<string, string>) => {
     const result = await client.callTool({ name: 'step', arguments: { runId: id, step: 'design', ...more } });
@@ -284,8 +297,8 @@ test('step carries no list of the files a try handed on, only how many, and with
   };
   const whole = (await stepped({})) as { tries: { closeout: { artifacts: unknown[]; artifactsLeftOut: number } }[] };
   assert.deepEqual([whole.tries[0]?.closeout.artifacts, whole.tries[0]?.closeout.artifactsLeftOut], [[], 1]);
-  const narrow = await stepped({ keys: 'tries.closeout.summary' });
-  assert.deepEqual(narrow.answer, { tries: [{ try: 1, closeout: { summary: 'The design.' } }] });
+  const narrow = await stepped({ keys: 'tries.check.verdict' });
+  assert.deepEqual(narrow.answer, { tries: [{ try: 1, check: { verdict: { result: 'passed', exit: 0 } } }] });
   await client.close();
 });
 
@@ -320,14 +333,17 @@ test('inbox_add files a card with the workflow it is given', async () => {
   await client.close();
 });
 
-test.for(['workflow', 'factory'])('REFUSED: inbox_add given %s as a label names the key of its own to give it by', async (key) => {
+test.for([
+  ['workflow', 'workflow'],
+  ['factory', 'namespace'],
+] as const)('REFUSED: inbox_add given %s as a label names the key to give it by, %s', async ([key, given]) => {
   const client = await connected(app);
   const result = await client.callTool({
     name: 'inbox_add',
     arguments: { namespace: 'default', body: 'port: Label a card', label: [`${key}=x`] },
   });
   assert.equal(result.isError, true);
-  assert.ok(textOf(result).includes(`\`${key}\``), textOf(result));
+  assert.ok(textOf(result).includes(`\`${given}\``), textOf(result));
   await client.close();
 });
 

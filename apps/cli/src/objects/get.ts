@@ -174,10 +174,12 @@ const printed = (answer: unknown, output: 'json' | 'yaml') =>
 /** The `Accept` a one-object read sends: its metadata alone where only the name is printed, nothing otherwise. */
 const readAccept = (output: Output) => (output === 'name' ? AS_METADATA : undefined);
 
-/** Refuses `--keys` where what is read is no one run, whose read alone takes it. */
+/** Refuses `--keys` where what is read is no one run, whose read alone takes it, and beside an `-o` that prints none of them. */
 const refuseKeys = (resource: APIResource, typed: GetAsked) => {
   if (typed.keys !== undefined && (resource.kind !== 'Run' || typed.name === undefined))
     throw new Refused('nemia get: --keys narrows one run by its name: `nemia get runs <run> --keys status.phase`');
+  if (typed.keys !== undefined && (typed.output === 'name' || typed.wide))
+    throw new Refused('nemia get: --keys prints as -o json or -o yaml: give one of them, or leave -o out for yaml');
 };
 
 /** The keys `keys` of the run `name` alone, as the api answers them. */

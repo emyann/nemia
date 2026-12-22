@@ -15,7 +15,7 @@ import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import type { Run } from '../record/record.ts';
 import { selectsLabels, type Selectors } from '../watch/selector.ts';
 
-export { CLOSED_LABEL_KEYS, labelRefusal, labelsRefusal, labelValuesOf, parseLabelEdits } from '../label-spelling/label-spelling.ts';
+export { labelRefusal, labelsRefusal, labelValuesOf, parseLabelEdits } from '../label-spelling/label-spelling.ts';
 import type { Labels, LabelChange, LeftOut } from '../../contracts/labels.contract.ts';
 
 export type { Inherited, Labels, LabelChange, LeftOut, ParentLabels } from '../../contracts/labels.contract.ts';

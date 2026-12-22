@@ -143,7 +143,8 @@ export function derivedSkillsIn(listing: readonly FactoryListing[], home: string
 /**
  * The agents and the steps of the factory `name` that name skills, each with the skills it names, bare: an agent that fills a step of it
  * (its `skills:` line), and a step (its own `skills:` line, as `<workflow>/<step>`). A name another plugin holds (`plugin:skill`) is left
- * out, and a `<skill>@<volume>` is the skill.
+ * out, and a `<skill>@<volume>` is the skill. `builtin` says every step it stands for is of a built-in workflow, whose own
+ * skills they find.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
  */
@@ -152,13 +153,19 @@ export const skillNamers = (home: string, name: string) =>
     fromThrow(() => {
       const bare = (skills: readonly string[]) =>
         skills.filter((skill) => !skill.includes(':')).map((skill) => skill.split('@')[0] ?? skill);
-      const agents = [...filledFiles(listing, home, name)].sort().map((file) => ({
+      const filled = overPlaces(listing, name, (repo, factory) => stepsFilled(repo, home, factory)).map(({ from, file }) => ({
+        from,
+        file: path.resolve(file),
+      }));
+      const agents = [...new Set(filled.map(({ file }) => file))].sort().map((file) => ({
         by: 'agent' as const,
+        builtin: filled.every((one) => one.file !== file || one.from === 'builtin'),
         name: path.basename(file, '.md'),
         skills: bare(givenSkills(file)),
       }));
-      const steps = overPlaces(listing, name, (repo, factory) => stepsNaming(repo, home, factory)).map(({ step, skills }) => ({
+      const steps = overPlaces(listing, name, (repo, factory) => stepsNaming(repo, home, factory)).map(({ from, step, skills }) => ({
         by: 'step' as const,
+        builtin: from === 'builtin',
         name: step,
         skills: bare(skills),
       }));

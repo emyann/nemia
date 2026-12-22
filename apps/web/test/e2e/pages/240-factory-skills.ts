@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { photograph, photographBothWidths, themeOf } from '../board.ts';
-import { expectCount, expectVisible, idle } from '../checks.ts';
+import { expectCount, expectNone, expectVisible, idle } from '../checks.ts';
 import { AGENTS, FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -29,6 +29,19 @@ export default {
       await expectVisible(page.locator('[data-factory-skill] [data-skill-stored]').first(), 'each row says where its skill is stored');
       await expectVisible(page.locator('[data-factory-skill] [data-skill-gets-control]').first(), 'and who gets it');
       await expectVisible(page.locator('[data-factory-skill] [data-skill-named]').first(), 'and who names it');
+
+      const namers = page.locator('[data-factory-skill] [data-skill-namer]');
+      await expectVisible(namers.first(), 'an agent or a step that names a skill is said by name');
+      const broken = await namers.evaluateAll((all) =>
+        all
+          .filter((one) => {
+            const text = document.createRange();
+            text.selectNodeContents(one);
+            return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+          })
+          .map((one) => one.textContent),
+      );
+      await expectNone(async () => broken.join(' ') || null, 'no agent or step is split across two lines');
 
       const own = page.locator('[data-factory-skill] a[href^="/factories/"]').first();
       await own.click();

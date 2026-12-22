@@ -35,3 +35,26 @@ export const Choosing: Story = {
     await expect(page.getByRole('button', { name: /Factory/ })).toHaveTextContent('hiring');
   },
 };
+
+/** The label hidden, as under a column's heading, and the field as wide as its word: the button still says the label. */
+export const LabelHidden: Story = {
+  args: {
+    label: 'Who gets tidy',
+    isLabelHidden: true,
+    className: 'w-fit max-w-full',
+    choices: [
+      { id: 'every-run', label: 'Every run' },
+      { id: 'named', label: 'Only where named' },
+    ],
+    value: 'named',
+  },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 360 }}>
+      <CutSelect {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: /Who gets tidy/ });
+    await expect(button.getBoundingClientRect().width).toBeLessThan(240);
+  },
+};

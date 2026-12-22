@@ -555,7 +555,7 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
 (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into. Nothing running is stopped for it. A queued step or
-upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or the store paused) and said in `nemia get runs`'s note:
+upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
 (nemia resume)`.
 `nemia service install --size auto` writes a request that fits the machine, for the sessions and for a check; `nemia doctor` says when the
@@ -3400,7 +3400,8 @@ wf resume                                               # the next pass files wh
 
 `wf hold` pauses one run; `wf pause` pauses the store, as Kubernetes cordons a node. While it stands no pass
 starts new work: no step, try, round or check is filed (the check of a step that has ended among them), no
-queued task is admitted on the runtime, and no queued inbox card is started. Each working session stops when its
+queued task is admitted on the runtime, and no queued inbox card is started. The server's own jobs are apart from that work: an upgrade
+asked through the api and a need's fix are admitted under the pause, which stands through them. Each working session stops when its
 current tool call ends, cut once the pause's timeout passes, and goes on as the same try on `wf resume`; a check
 runs on. A pause put with no timeout
 (the one `nemia service restart` puts for itself) parks no session: each runs on to its end. A filing in flight when the pause is put stops before its next part, as it does for a cancel or a hold.
@@ -3429,9 +3430,10 @@ characters, 64), as a hold's are.
 The pause is a person's file, `$WF_ROOT/cordon`, `{ at, by, why? }`, one for the store, read on every pass and
 composed onto every run read; no record is written with it. The file keeps the name it had when the verbs were
 `wf cordon` and `wf uncordon`, so a pause put before they were renamed still stands and `wf resume` lifts it.
-The runtime is told only that it may admit nothing: the store's engine is `unschedulable` while the file is
+The runtime is told only which pools it may admit nothing into: the store's engine is `unschedulable` for every pool but the
+server's own jobs' (`MACHINE_HARNESS`) while the file is
 there (`storeAdmission` in `src/runtime-client.ts`), asked by the runtime's own pass before it admits, so no
-queued task starts under the pause whichever process ticks the store, the api's or `wf up`. A task admitted on
+other queued task starts under the pause whichever process ticks the store, the api's or `wf up`. A task admitted on
 the pass just before the pause was put still starts on the next, as a Pod bound to a node before it is
 cordoned runs there; interrupting what is at work is out of scope, and `wf cancel` or `wf hold` is how a run
 is stopped. A file that is there pauses the store whatever it holds. `wf pause` refuses a store already

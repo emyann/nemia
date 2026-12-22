@@ -3,15 +3,16 @@
  * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`) and files folder
  * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
  * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs, asking the memory its `memory:` and
- * `memoryRequest:` name (`resourcesOf`). What it said is read off its
- * attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client (`runtime-client.ts`).
+ * `memoryRequest:` name (`resourcesOf`), and mounted what a check is mounted (`checkMountsOf`) with its first parent's files folder to
+ * read. What it said is read off its attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client
+ * (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { asked, type Engine } from '../runtime-client.ts';
-import { attemptVerdict, CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf, lastLines } from '../check/index.ts';
+import { attemptVerdict, CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf, checkMountsOf, lastLines } from '../check/index.ts';
 import type { CommandPrinted } from '../../contracts/command-said.contract.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
@@ -24,6 +25,8 @@ import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { besideHeard } from '../workspace/beside.store.ts';
+import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
 
 /** How much of the end of a stream is asked of the engine to find its last line. */
@@ -71,12 +74,19 @@ export type CommandFiling = {
   run: Run;
   reads: { steps: StepSpec[]; signedOff: (step: string) => Closeout | undefined };
   mayFile: Effect.Effect<boolean, Refusal>;
+  notes: string[];
+};
+
+/** The workspace a command node runs in: its first parent's, else the run's. */
+const workspaceOf = (run: Run, step: StepSpec) => {
+  const parent = step.after[0];
+  return (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
 };
 
 /**
- * File each ready command node the engine does not hold, until the pass may file no more: answers with the nodes on the record; the caller
- * files the rest as sessions.
- * @param f The pass's filing: the engine, the run, the steps and their closeouts.
+ * File each ready command node the engine does not hold, until the pass may file no more, but one whose workspace's place did
+ * not say what it needs besides itself (`besideHeard`), left for the next pass: answers with the nodes on the record.
+ * @param f The pass's filing: the engine, the run, the steps and their closeouts, and its notes.
  * @param ready The nodes ready on this pass, in order.
  */
 export const fileCommands = Effect.fn('fileCommands')(function* (f: CommandFiling, ready: readonly string[]) {
@@ -85,7 +95,9 @@ export const fileCommands = Effect.fn('fileCommands')(function* (f: CommandFilin
     const step = f.reads.steps.find((s) => s.name === name);
     if (!isCommandNode(step)) continue;
     if (!(yield* f.mayFile)) break;
-    yield* fileCommand(f, step, stepTaskId(f.run, step.name, tryOf(f.run, step.name)));
+    const beside = yield* besideHeard(f, { name: step.name }, workspaceOf(f.run, step));
+    if (!beside) continue;
+    yield* fileCommand(f, step, stepTaskId(f.run, step.name, tryOf(f.run, step.name)), beside);
     filed.push(name);
   }
   return filed;
@@ -97,8 +109,14 @@ export const fileCommands = Effect.fn('fileCommands')(function* (f: CommandFilin
  * @param f The pass's filing.
  * @param step The command node.
  * @param taskId The task its try is filed as.
+ * @param beside What the run's place says its workspace needs besides itself (`besideHeard`).
  */
-export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling, step: StepSpec & { run: string }, taskId: string) {
+export const fileCommand = Effect.fn('fileCommand')(function* (
+  f: Pick<CommandFiling, 'e' | 'run' | 'reads'>,
+  step: StepSpec & { run: string },
+  taskId: string,
+  beside: readonly Beside[],
+) {
   const home = yield* StoreRoot;
   const { e, run } = f;
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
@@ -108,7 +126,8 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
     fs.rmSync(answer, { force: true });
     fs.mkdirSync(path.dirname(checkCloseout(home, taskId)), { recursive: true });
     const parent = step.after[0];
-    const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
+    const workspace = workspaceOf(run, step);
+    const parentFiles = parent === undefined ? undefined : path.resolve(artifactsDir(home, run, parent));
     const closeout = parent === undefined ? undefined : f.reads.signedOff(parent);
     const env = {
       ...checkEnvOf(run, step, {
@@ -118,7 +137,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
         ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
         ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
       }),
-      ...(parent === undefined ? {} : { WF_PARENT_ARTIFACTS: path.resolve(artifactsDir(home, run, parent)) }),
+      ...(parentFiles === undefined ? {} : { WF_PARENT_ARTIFACTS: parentFiles }),
       WF_ANSWER: answer,
     };
     yield* sessionTokenFor(run, step, taskId, tryOf(run, step.name));
@@ -137,6 +156,10 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
           secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
           niceness: CHECK_NICENESS,
           terminationMessagePath: answer,
+          mounts: checkMountsOf(run, step, env, {
+            beside,
+            reads: parentFiles !== undefined && fs.existsSync(parentFiles) ? [parentFiles] : [],
+          }),
         },
         ...resourcesOf(step),
       }),

@@ -24,6 +24,28 @@ export type CheckMountsGiven = {
   readonly granted: readonly CheckMount[];
 };
 
+/** Every path of a list of mounts, once: what `checkMounts` leans on to mount no path twice and lose none. */
+const mountsOnceSpec = spec<(mounts: readonly CheckMount[]) => CheckMount[]>({
+  open: ['output'],
+  ensures: {
+    everyPathKept: {
+      description: 'Each path of the list is still mounted',
+      condition: ({ input: [mounts], output }) => mounts.every((m) => output.some((o) => o.path === m.path)),
+    },
+    noneMadeUp: {
+      description: 'Nothing is mounted that the list did not give at that mode',
+      condition: ({ input: [mounts], output }) => output.every((o) => mounts.some((m) => m.path === o.path && m.readOnly === o.readOnly)),
+    },
+    onceEach: {
+      description: 'No path is mounted twice',
+      condition: ({ output }) => output.every((m, i) => output.every((o, j) => i === j || o.path !== m.path)),
+    },
+  },
+});
+
+/** The type of the list with each path once, which `checkMounts` leans on (`mountsOnce`). */
+export type MountsOnce = Implementation<typeof mountsOnceSpec>;
+
 /** Whether `p` is one of the check's own: its artifacts folder, or a file or folder it only reads. */
 const own = (g: CheckMountsGiven, p: string) => p === g.files || g.reads.includes(p);
 
@@ -51,7 +73,8 @@ const checkMountsSpec = spec<(given: CheckMountsGiven) => CheckMount[]>({
       condition: ({ input: [g], output }) => g.granted.every((m) => m.path === g.workspace || output.some((o) => o.path === m.path)),
     },
     noWiderThanItsStep: {
-      description: "A folder that is not the check's own is mounted only as its step was given it: never one it was not, nor at another mode",
+      description:
+        "A folder that is not the check's own is mounted only as its step was given it: never one it was not, nor at another mode",
       condition: ({ input: [g], output }) =>
         output.every((o) => own(g, o.path) || g.granted.some((m) => m.path === o.path && m.readOnly === o.readOnly)),
     },

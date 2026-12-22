@@ -4,7 +4,6 @@
  * still name one (`removedOutputLines`). What a file names is read as words of its text: a field's name written whole, never as part of
  * a longer one.
  */
-import { Option, Schema } from 'effect';
 import { splitFrontmatter } from '../step/step.ts';
 import { isMap } from './layout.ts';
 
@@ -17,25 +16,23 @@ type RemovedOutput = { workflow: string; step: string; field: string };
 /** An entry's form: a workflow's folder, a step of it and a field of the step's closeout. */
 const FORM = /^([\w-]+)\/([\w-]+)\.([\w-]+)$/;
 
-/**
- * What `entry` names, or undefined where it is not written `<workflow>/<step>.<field>`.
- * @param entry An entry of `spec.upgrade.removedOutputs`.
- */
-export function removedOutputOf(entry: string) {
+/** What `entry` names, or undefined where it is not written `<workflow>/<step>.<field>`. */
+function removedOutputOf(entry: string) {
   const [, workflow, step, field] = FORM.exec(entry) ?? [];
   return workflow === undefined || step === undefined || field === undefined
     ? undefined
     : ({ workflow, step, field } satisfies RemovedOutput);
 }
 
-/** A JSON Schema's text, read for the fields it declares. */
-const schemaIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ properties: Schema.Record(Schema.String, Schema.Unknown) })),
-);
-
 /** The fields the JSON Schema `text` declares; none where it does not parse, which the load of its workflow refuses. */
-const fieldsOf = (text: string) =>
-  Option.match(schemaIn(text), { onNone: () => [] as string[], onSome: ({ properties }) => Object.keys(properties) });
+function fieldsOf(text: string) {
+  try {
+    const schema: unknown = JSON.parse(text);
+    return isMap(schema) && isMap(schema.properties) ? Object.keys(schema.properties) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Whether the step `removed` names still declares the field, in the schema its `output:` line names; false where there is no such step. */
 function declares({ workflow, step, field }: RemovedOutput, textAt: TextAt) {

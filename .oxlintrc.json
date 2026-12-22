@@ -598,7 +598,8 @@
         "packages/agent-orchestrator/src/run-list/run-list.ts",
         "packages/agent-orchestrator/src/factory/move/move.ts",
         "packages/agent-orchestrator/src/factory/upgrade/merge.ts",
-        "packages/agent-orchestrator/src/factory/upgrade/resolution.ts"
+        "packages/agent-orchestrator/src/factory/upgrade/resolution.ts",
+        "packages/agent-orchestrator/src/template/removed-outputs.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"

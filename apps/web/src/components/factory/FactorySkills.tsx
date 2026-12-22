@@ -2,19 +2,20 @@
  * A factory's Skills page: one list with a row for each skill the factory uses, once each — its name, where it is stored (and in which
  * volume), who gets it, and which agents and steps name it. Who gets it is a choice of three (every run, the runs in one repository, only
  * where named) written to the factory's skill list; a run started from then on keeps what the list said, and a run in flight keeps what
- * it began with. A skill whose folder is gone reads Missing, with the fix. A skill the factory's home turns off in its own settings is
- * shown with its choice held: the home changes by a proposal, not from here.
+ * it began with. A skill no run would find reads Missing, with the fix in the board's words. A skill the factory's home turns off in its
+ * own settings is shown with its choice held: the home changes by a proposal, not from here.
  *
  * A skill is added from the library by the Add box (`AddSkill`), which asks who gets it, and an added row is removed by its Remove; a skill
  * of the factory's folders appears by itself, has no Remove, and is set to Only where named instead.
  *
- * It stacks each row when the room is narrow and lays the rows out as a table when it is wide, by the room of its own container.
+ * It stacks each row when the room is narrow and lays the rows out as a table when it is wide, by the room of its own container. A name
+ * is always read whole, on a second line where it must; what names a skill breaks between two names, never inside one.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
-import { useState } from 'react';
-import { Body, Button, Label, Select, SelectItem, Skeleton, Tag } from '@/components/ui/ds';
-import { CutFrame, CutPress, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
+import { Fragment, useState } from 'react';
+import { Body, Button, Label, Skeleton, Tag } from '@/components/ui/ds';
+import { CutFrame, CutPress, CutSelect, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { AddSkill } from './AddSkill';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { BuiltinTag } from '@/components/library/BuiltinTag';
@@ -63,15 +64,20 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
   }
 };
 
+/** What to do about a missing skill, by why no run finds it: held but not added here, or held nowhere, named or only on the list. */
+const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy'>) => {
+  if (skill.storedIn !== null) return 'Not added here. Press Add a skill, or take it off the agent or step.';
+  return skill.namedBy.length > 0 ? 'Add it in the Library, or take it off the agent or step.' : 'Add it in the Library, or remove it.';
+};
+
 /** Whether a repository stores the skill, so the runs that get it are that repository's and none is to be chosen. */
 const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.storedIn === 'repository' || skill.storedIn === 'dependency';
 
 /** A column's heading, shown where the rows are laid out as a table. */
-const HEAD = 'hidden uppercase @3xl:block';
+const HEAD = 'hidden uppercase @4xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
-const COLUMNS =
-  'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)_5.5rem]';
+const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_12rem_minmax(0,1.3fr)_5.5rem]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
@@ -86,11 +92,11 @@ function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       {skill.origin === null ? (
-        <Body size="large" component="span" className="truncate font-medium">
+        <Body size="large" component="span" className="font-medium break-words">
           {skill.name}
         </Body>
       ) : (
-        <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full truncate font-medium">
+        <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full font-medium break-words">
           <Body size="large" component="span">
             {skill.name}
           </Body>
@@ -101,13 +107,13 @@ function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string 
           {skill.description}
         </Body>
       )}
-      {skill.missing !== null && (
+      {skill.missing && (
         <span className="flex min-w-0 flex-col items-start gap-1" data-skill-missing>
           <Tag variant="tonal" color="error">
             Missing
           </Tag>
-          <Body size="small" component="span" className={`[overflow-wrap:anywhere] ${ink.failure}`}>
-            {skill.missing}
+          <Body size="small" component="span" className={ink.failure}>
+            {fixWords(skill)}
           </Body>
         </span>
       )}
@@ -119,7 +125,7 @@ function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string 
 function StoredCell({ skill }: { skill: FactorySkillRow }) {
   return (
     <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
-      <Label size="small" component="span" className="uppercase @3xl:hidden">
+      <Label size="small" component="span" className="uppercase @4xl:hidden">
         Stored in
       </Label>
       <Body size="medium" component="span">
@@ -142,20 +148,26 @@ function StoredCell({ skill }: { skill: FactorySkillRow }) {
   );
 }
 
-/** The agents and steps that name a skill, or that none does. */
+/**
+ * The agents and steps that name a skill, or that none does. A line breaks between two of them, never inside one: a name longer than the
+ * whole column is cut, its whole in its title.
+ */
 function NamedCell({ skill }: { skill: FactorySkillRow }) {
   return (
     <div data-skill-named className="flex min-w-0 flex-col gap-0.5">
-      <Label size="small" component="span" className="uppercase @3xl:hidden">
+      <Label size="small" component="span" className="uppercase @4xl:hidden">
         Named by
       </Label>
-      <Body
-        size="medium"
-        component="span"
-        className="[overflow-wrap:anywhere]"
-        colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}
-      >
-        {skill.namedBy.length === 0 ? 'None' : skill.namedBy.join(', ')}
+      <Body size="medium" component="span" colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}>
+        {skill.namedBy.length === 0
+          ? 'None'
+          : skill.namedBy.map((name, at) => (
+              <Fragment key={name}>
+                <span data-skill-namer title={name} className="inline-block max-w-full truncate align-bottom">
+                  {at < skill.namedBy.length - 1 ? `${name},` : name}
+                </span>{' '}
+              </Fragment>
+            ))}
       </Body>
       {(() => {
         const remove = removeOf(skill);
@@ -189,39 +201,35 @@ function GetsCell({
   const held = pending || skill.homeOff;
   return (
     <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
-      <Label size="small" component="span" className="uppercase @3xl:hidden">
+      <Label size="small" component="span" className="uppercase @4xl:hidden">
         Who gets it
       </Label>
-      <Select
-        aria-label={`Who gets ${bare}`}
+      <CutSelect
+        label={`Who gets ${bare}`}
+        isLabelHidden
+        choices={GETS.map((one) => ({ id: one, label: getsWords(one) }))}
         value={skill.gets}
         isDisabled={held}
-        data-skill-select={skill.name}
-        className="w-full max-w-72"
+        className="w-fit max-w-full"
         onChange={(key) => {
-          const picked = GETS.find((one) => one === String(key));
+          const picked = GETS.find((one) => one === key);
           if (picked === undefined) return;
           const asks = picked === 'one-repository' && !storedByRepository(skill);
           onChange(skill.name, picked, asks ? (skill.repository ?? repositories[0]) : undefined);
         }}
-      >
-        {GETS.map((one) => (
-          <SelectItem key={one} id={one} label={getsWords(one)} />
-        ))}
-      </Select>
+      />
       {needsRepository && (
-        <Select
-          aria-label={`Repository that gets ${bare}`}
-          value={skill.repository}
-          isDisabled={held}
-          data-skill-repository={skill.name}
-          className="w-full max-w-72"
-          onChange={(key) => onChange(skill.name, 'one-repository', String(key))}
-        >
-          {repositories.map((one) => (
-            <SelectItem key={one} id={one} label={one} />
-          ))}
-        </Select>
+        <div data-skill-repository={skill.name} className="min-w-0">
+          <CutSelect
+            label={`Repository that gets ${bare}`}
+            isLabelHidden
+            choices={repositories.map((one) => ({ id: one, label: one }))}
+            value={skill.repository ?? ''}
+            isDisabled={held}
+            className="w-fit max-w-full"
+            onChange={(key) => onChange(skill.name, 'one-repository', key)}
+          />
+        </div>
       )}
       {skill.homeOff && (
         <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
@@ -254,14 +262,14 @@ function SkillRow({
     <li
       data-factory-skill={skill.name}
       data-skill-gets={skill.gets}
-      data-skill-state={skill.missing === null ? 'listed' : 'missing'}
+      data-skill-state={skill.missing ? 'missing' : 'listed'}
       className={`${COLUMNS} border-t border-outline-variant px-4 py-3 first:border-t-0`}
     >
       <NameCell skill={skill} factory={factory} />
       <StoredCell skill={skill} />
       <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
       <NamedCell skill={skill} />
-      <div className="flex min-w-0 items-start @3xl:justify-end">
+      <div className="flex min-w-0 items-start @4xl:justify-end">
         {removeOf(skill).kind === 'remove' && (
           <Button
             variant="outlined"

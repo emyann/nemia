@@ -17,7 +17,7 @@ import { CutFrame, CutPress, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
-import { skillAddOfferOf } from '@/lib/skills';
+import { listedNamesOf, skillAddOfferOf } from '@/lib/skills';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import {
   factorySkillTableQuery,
@@ -211,7 +211,7 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
   const [source, setSource] = useState<InstallSource | null>(null);
   const looked = useQuery({ ...skillInstallPlanQuery(source), enabled: isOpen && source !== null });
   const add = useAdd(factory, onClose);
-  const listed = (table.data ?? []).map((row) => row.name);
+  const listed = listedNamesOf(table.data ?? []);
   const close = () => {
     add.reset();
     onClose();

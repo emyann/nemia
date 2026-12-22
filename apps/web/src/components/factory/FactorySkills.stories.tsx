@@ -29,14 +29,14 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
     chosen: false,
     homeOff: false,
     namedBy: [],
-    missing: null,
+    missing: false,
     installed: null,
     ...extra,
   }) satisfies FactorySkillRow;
 
 /**
  * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
- * off, one whose folder is gone, and one named by agents and steps.
+ * off, one whose folder is gone, one of the library named and not added, one a built-in workflow ships, and one several steps name.
  */
 const SKILLS = [
   skill('review-a-change'),
@@ -71,9 +71,31 @@ const SKILLS = [
     gets: 'named',
     chosen: true,
     namedBy: ['reviewer'],
-    missing: 'lost-skill is no longer found: put the skill back, or forget its row.',
+    missing: true,
+  }),
+  skill('unadded-skill', { origin: 'user', storedIn: 'library', gets: 'named', namedBy: ['reviewer'], missing: true }),
+  skill('judge-the-instructions', { origin: 'builtin', storedIn: 'builtin', gets: 'named', namedBy: ['themis'] }),
+  skill('running-tests-before-a-push', {
+    storedIn: 'factory',
+    gets: 'named',
+    namedBy: ['build/implement', 'quick/implement', 'instructions-review/apply-changes'],
   }),
 ] satisfies FactorySkillRow[];
+
+/**
+ * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, and the choice
+ * of who gets it is no wider than its word asks.
+ */
+async function expectReadable(canvasElement: HTMLElement) {
+  const names = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.firstElementChild?.firstElementChild);
+  for (const name of names) await expect(name?.scrollWidth).toBeLessThanOrEqual(name?.clientWidth ?? 0);
+  for (const namer of canvasElement.querySelectorAll('[data-skill-namer]')) {
+    const line = Number.parseFloat(getComputedStyle(namer).lineHeight);
+    await expect(namer.getBoundingClientRect().height).toBeLessThan(line * 1.5);
+  }
+  for (const button of canvasElement.querySelectorAll('[data-skill-gets-control] button'))
+    await expect(button.getBoundingClientRect().width).toBeLessThanOrEqual(192);
+}
 
 /**
  * A factory's skills in one list, one story a state: every kind of row with its choice of who gets it, a skill the home turns off with
@@ -95,6 +117,8 @@ export const Mixed: Story = {
     await expect(canvasElement.querySelector('[data-factory-skill="old-habit"] [data-skill-note]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="lost-skill"] [data-skill-missing]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="judge-the-instructions"] [data-skill-missing]')).toBeNull();
+    for (const missing of canvasElement.querySelectorAll('[data-skill-missing]')) await expect(missing).not.toHaveTextContent('nemia');
     await expect(canvasElement.querySelector('[data-factory-skill="shell-tips"] [data-skill-repository]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="repo-tips"] [data-skill-repository]')).toBeNull();
     const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
@@ -124,10 +148,11 @@ export const Narrow: Story = {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     await expect(canvasElement.querySelector('[data-factory-skill="grilling"] [data-skill-remove]')).toBeVisible();
+    await expectReadable(canvasElement);
   },
 };
 
-/** The same list in a wide window: the rows are a table under its headings. */
+/** The same list in a wide window: the rows are a table under its headings, a long name whole and no step split. */
 export const Wide: Story = {
   decorators: [
     (Story) => (
@@ -138,6 +163,7 @@ export const Wide: Story = {
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
+    await expectReadable(canvasElement);
   },
 };
 

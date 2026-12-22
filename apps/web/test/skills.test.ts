@@ -12,6 +12,7 @@ import {
   drawnSkill,
   EMPTY_SKILL_FORM,
   givenRows,
+  listedNamesOf,
   oneLineOf,
   preloadWords,
   reachWords,
@@ -195,4 +196,14 @@ test('a description is made one line with no closing period, which lineOf is pro
   assert.equal(oneLineOf('Use when a decision is open...'), 'Use when a decision is open');
   assert.equal(oneLineOf(' \n. '), null, 'nothing left is none');
   assert.equal(oneLineOf(null), null);
+});
+
+test('a missing row is offered by the Add box, and a found one is held as listed', () => {
+  assert.deepEqual(
+    listedNamesOf([
+      { name: 'tidy', missing: false },
+      { name: 'gone', missing: true },
+    ]),
+    ['tidy'],
+  );
 });

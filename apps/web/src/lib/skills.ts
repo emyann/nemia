@@ -93,6 +93,13 @@ export const catalogSkillOfferOf: CatalogSkillOfferOf = (item, listed, library) 
 };
 
 /**
+ * The names the Add box holds as in the factory's list already: every row's but a missing one's, which adding mends.
+ * @param rows The rows of the factory's list, each with its name and whether it is missing.
+ */
+export const listedNamesOf = (rows: ReadonlyArray<{ readonly name: string; readonly missing: boolean }>) =>
+  rows.filter((row) => !row.missing).map((row) => row.name);
+
+/**
  * Whether a row of the factory's list has Remove, or why it is kept: a skill of the factory's folders is never removed, a named one
  * stays in the list, and a skill the list holds no row of was not added.
  * @param row The row: where its skill is stored, whether the list holds a row of it, and whether an agent or a step names it.

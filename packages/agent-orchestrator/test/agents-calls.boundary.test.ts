@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
@@ -26,7 +27,7 @@ import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { gatedJob } from './gated-job.ts';
 
-const ROOT = scratch('wf-agents-calls-');
+const ROOT = allowBare(scratch('wf-agents-calls-'));
 process.env.CLAUDE_CONFIG_DIR = scratch('wf-agents-calls-config-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const runWith = runOver(runEngine, gitPlaceLayer, ENV);

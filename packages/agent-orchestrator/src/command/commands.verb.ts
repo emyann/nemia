@@ -32,6 +32,7 @@ import { TEMPLATES } from '../template/template.verb.ts';
 import { INBOXES } from '../inbox/commands.verb.ts';
 import { START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
+import { BARE } from '../wall/wall.verb.ts';
 import { STATUS } from '../nemia/status.verb.ts';
 import { ACCESS } from '../role/access.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
@@ -88,6 +89,7 @@ export const COMMANDS: readonly (Command | Served)[] = [
   WAIT,
   PRUNE,
   ...PAUSE_ENTRIES,
+  tableEntry(BARE),
   STATUS,
   ACCESS,
   MEMORY,

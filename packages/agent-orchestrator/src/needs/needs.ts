@@ -1,5 +1,5 @@
 /**
- * A machine's needs, judged: what one check's run says of its need (`needStateOf`), the needs that hold a run before its first session
+ * A machine's needs, judged: what one check's run says of its need (`needStateOf`), the needs that hold a run
  * (`needsHolding`), whether a need's fix may be started (`fixRefusal`), and the needs of a run's workflow and of its place as one list
  * (`needsOfRun`). Pure: the sweep runs the checks (`needs.verb.ts`), the pass hands `assess` their reading, and the fixes are filed on the
  * runtime (`fix.verb.ts`). Typed by `contracts/needs.contract.ts`, which proves the first three.
@@ -19,14 +19,14 @@ export const needStateOf: NeedStateOf = (ran) => {
 };
 
 /**
- * The names of the needs that hold a run now: every need read `missing` of a run that has filed nothing (`filedAny` false), in the order
- * read (a name twice where two needs share it), and none of a run that has filed a task, so a need that lapses mid-run never stops work
- * in flight.
+ * The names of the needs that hold a run now, in the order read (a name twice where two needs share it): every need read `missing` of a
+ * run that has filed nothing (`filedAny` false), and of a run that has filed a task only those of every session (`everySession`, the
+ * machine's wall), so a sign-in that lapses mid-run never stops work in flight.
  * @param filedAny Whether the run has filed a task.
  * @param needs The needs of the run, each as read, in the order read.
  */
 export const needsHolding: NeedsHolding = (filedAny, needs) =>
-  filedAny ? [] : needs.filter((need) => need.state === 'missing').map((need) => need.name);
+  needs.filter((need) => need.state === 'missing' && (!filedAny || need.everySession === true)).map((need) => need.name);
 
 /**
  * Whether a fix declared at `origin` may be started: a place's and a harness's always, a workflow's (and a repository need's) only where

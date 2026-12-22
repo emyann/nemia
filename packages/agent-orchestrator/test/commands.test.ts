@@ -67,6 +67,7 @@ test('the commands whose work waits on the next pass tick, and the start itself 
     [
       'agents run',
       'approve',
+      'bare',
       'cancel',
       'condition',
       'daemon',
@@ -148,6 +149,7 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['pause-timeout', 'typed'],
       ['resume', 'typed'],
       ['paused', 'api'],
+      ['bare', 'typed'],
       ['status', 'cli'],
       ['access', 'cli'],
       ['memory', 'cli'],

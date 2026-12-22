@@ -115,8 +115,8 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
 import { answerOptionsRefusalOf } from './answer-options.ts';
 import { TaskId } from '../core/model.ts';
-import { hostBackend } from '../harness/host.ts';
-import { wallBackend, wallRefusal } from '../harness/wall-backend.ts';
+import { wallLast, wallNow, type WallRead } from '../harness/wall-backend.ts';
+import { chosenBackend } from '../harness/chosen-backend.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
@@ -616,6 +616,12 @@ export type EngineShape = {
    * take. It reads no feed and no journal and writes nothing. An engine that has made no pass names none.
    */
   readonly look: () => Effect.Effect<LookReport, RunnerError>;
+  /**
+   * Whether this machine walls its sessions, as the engine's next start reads it (`WallRead`): it does, or what it lacks and the commands
+   * that mend it. The machine is asked by a child process, waited for at the first read alone; a missing answer is asked again behind
+   * a read once it is 10 s old, so a wall installed while the engine runs is found with no restart.
+   */
+  readonly wall: () => Effect.Effect<WallRead>;
   /** What this engine's reads, spawns and observes have cost so far (`EngineIo`): running totals, read by nothing in the engine. */
   readonly io: () => Effect.Effect<EngineIo>;
   /**
@@ -690,6 +696,7 @@ const ioHere = (observedNow: () => Record<string, ObserveCount>) => {
 
 /** `Engine.io` over this engine's observes, and `Engine.tallied`. */
 const ioVerbsOf = (observedNow: () => Record<string, ObserveCount>) => ({
+  wall: () => wallNow,
   io: () => Effect.sync(() => ioHere(observedNow)),
   tallied: talliedVerb,
 });
@@ -969,17 +976,16 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
     }),
   );
 
+/** The machine's wall read once before a pass starts anything, waited for where nobody has: a start is chosen by it (`chosenBackend`). */
+const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid(wallNow) : Effect.void));
+
 /**
- * The backend the engine chose, built once, and the sessions Claude Code holds attached on it: the engine's other runners are handed
- * the same backend (`runnersOf`).
- * @param options The engine's options: where its store is, the Claude Code it runs and the slice its scopes are made in.
+ * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other
+ * runners are handed the same backend (`runnersOf`).
+ * @param options The engine's options: where its store is, the Claude Code it runs, the slice its scopes are made in and its `wall`.
  */
 const heldOf = (options: EngineOptions) => {
-  const unwalled = wallRefusal();
-  const backend =
-    process.env.AE_WALL !== 'off' && unwalled === undefined
-      ? wallBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall })
-      : hostBackend({ cgroupParent: options.cgroupParent, unwalled });
+  const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
   return { backend, attached };
 };
@@ -1025,7 +1031,7 @@ const make = (options: EngineOptions) =>
       if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
       const t0 = performance.now();
       const before = observedNow();
-      const report = yield* go(tick()).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
+      const report = yield* go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
       const during = observedSince(before, observedNow());
       return { ...report, ms: performance.now() - t0, observed: during };
     });

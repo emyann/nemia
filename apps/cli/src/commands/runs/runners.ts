@@ -9,6 +9,7 @@ import { cancel, condition, hold, refresh, release, resend, route, wait } from '
 import { assign } from './assign.ts';
 import { approve, retry, say } from './answer.ts';
 import { prune } from './forget.ts';
+import { bare } from './bare.ts';
 import { pause, pauseTimeout, resume } from './pause.ts';
 import { start } from './start.ts';
 
@@ -31,4 +32,5 @@ export const RUN_RUNNERS: Readonly<Record<RunCommand, Runner>> = {
   pause,
   'pause-timeout': pauseTimeout,
   resume,
+  bare,
 };

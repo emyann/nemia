@@ -209,15 +209,24 @@ describe("the check's harness and its bounds", () => {
     const engine = await import('agent-runtime');
     assert.deepEqual(
       Object.keys(HARNESSES),
-      ['claude', 'codex', 'check', 'command', 'program'],
-      "harnesses replaces the engine's default map, so it names all five, claude first: the first key is the fallback",
+      ['claude', 'codex', 'check', 'command', 'program', 'machine'],
+      "harnesses replaces the engine's default map, so it names all six, claude first: the first key is the fallback",
     );
-    assert.equal(HARNESSES.command, commandHarness, "the runtime's command harness under its own name, for a fix and a script condition");
+    assert.equal(
+      HARNESSES.command,
+      commandHarness,
+      "the runtime's command harness under its own name, for a command node and a script condition",
+    );
     assert.equal(HARNESSES.claude, 'claude', "the engine's own Claude Code harness");
     assert.equal(HARNESSES.codex, engine.codex);
     assert.equal(HARNESSES.check.name, 'check');
     assert.equal(HARNESSES.program.name, 'program', 'the command harness under a name of its own, for a program');
     assert.equal(HARNESSES.program.command, commandHarness.command);
+    assert.deepEqual(
+      Object.entries(HARNESSES).flatMap(([name, h]) => (typeof h === 'object' && 'privileged' in h && h.privileged ? [name] : [])),
+      ['program', 'machine'],
+      "the factory's programs and the machine's own jobs alone run outside the wall",
+    );
   });
 });
 

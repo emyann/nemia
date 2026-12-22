@@ -85,6 +85,7 @@ const runFields = {
       peakBytes: Schema.optionalKey(Schema.Finite),
       oomKills: Schema.Finite,
       oom: Schema.optionalKey(Schema.Finite),
+      inUsePeakBytes: Schema.optionalKey(Schema.Finite),
     }),
   ),
   /**

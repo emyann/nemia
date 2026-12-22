@@ -202,10 +202,11 @@ const toolsWord = (tools: readonly string[] | null) => (tools === null ? null : 
  * @param memory What the try was filed with in memory and peaked at.
  */
 const memoryWords = (memory: NonNullable<StepFiledView['memory']>) => {
-  const { request, limit, askedBytes, peakBytes } = memory;
+  const { request, limit, askedBytes, peakBytes, inUsePeakBytes } = memory;
   const above = peakBytes !== null && askedBytes !== null && peakBytes > askedBytes;
   const peak = peakBytes === null ? 'peak not measured' : `peaked ${memoryBytesWord(peakBytes)}`;
-  const parts = [request === null ? null : `asks ${request}`, limit === null ? null : `limit ${limit}`, peak].filter(
+  const inUse = inUsePeakBytes === null ? null : `${memoryBytesWord(inUsePeakBytes)} in use at most`;
+  const parts = [request === null ? null : `asks ${request}`, limit === null ? null : `limit ${limit}`, peak, inUse].filter(
     (part): part is string => part !== null,
   );
   return { said: parts.join(' · '), above };

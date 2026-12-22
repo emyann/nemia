@@ -612,7 +612,7 @@ export const DIAMOND = {
    * What `landed`'s implement session recorded of its memory as it ended: the kernel killed one process at its 4Gi limit. Its step
    * names no `memory:`, so its note names `WF_MEMORY_LIMIT`.
    */
-  memory: { limitBytes: 4294967296, peakBytes: 4294967296, oomKills: 1 },
+  memory: { limitBytes: 4294967296, peakBytes: 4294967296, oomKills: 1, inUsePeakBytes: 3221225472 },
 } as const;
 
 /**

@@ -56,16 +56,27 @@ const render = ({ memory }: Args) => (
 
 /** A light step's session, asking 1Gi under the daemon's 6Gi limit, peaked well within what it asks. */
 export const PeakedWithinItsAsk: StoryObj<Args> = {
-  args: { memory: { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI } },
+  args: { memory: { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI, inUsePeakBytes: null } },
   render,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('asks 1Gi · limit 6Gi · peaked 812Mi')).toBeTruthy();
   },
 };
 
+/** A session whose peak counted file cache the kernel gives back, and whose memory in use stayed well under it: both said, the ask kept. */
+export const HeldLessInUse: StoryObj<Args> = {
+  args: { memory: { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 2.3 * GI, peakLimitBytes: 6 * GI, inUsePeakBytes: 700 * MI } },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/peaked 2\.3Gi · 700Mi in use at most/)).toBeTruthy();
+  },
+};
+
 /** A session that asked 2Gi and peaked past it, at 5.8Gi: said apart, in the failure ink. */
 export const PeakedAboveItsAsk: StoryObj<Args> = {
-  args: { memory: { request: '2Gi', limit: '8Gi', askedBytes: 2 * GI, peakBytes: 5.8 * GI, peakLimitBytes: 8 * GI } },
+  args: {
+    memory: { request: '2Gi', limit: '8Gi', askedBytes: 2 * GI, peakBytes: 5.8 * GI, peakLimitBytes: 8 * GI, inUsePeakBytes: 4.9 * GI },
+  },
   render,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(', above what it asks')).toBeTruthy();
@@ -74,7 +85,7 @@ export const PeakedAboveItsAsk: StoryObj<Args> = {
 
 /** A session run under a limit alone, whose peak the kernel did not keep. */
 export const PeakNotMeasured: StoryObj<Args> = {
-  args: { memory: { request: null, limit: '4Gi', askedBytes: 4 * GI, peakBytes: null, peakLimitBytes: null } },
+  args: { memory: { request: null, limit: '4Gi', askedBytes: 4 * GI, peakBytes: null, peakLimitBytes: null, inUsePeakBytes: null } },
   render,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('limit 4Gi · peak not measured')).toBeTruthy();

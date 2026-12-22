@@ -16,15 +16,15 @@ describe('`memoryFiledOf`: what a try asked of the memory, its limit, and the pe
         attempts: [
           {
             resources: { limits: { memory: '6Gi' }, requests: { memory: '1Gi' } },
-            memory: { limitBytes: 6 * GI, peakBytes: 812 * MI, oomKills: 0 },
+            memory: { limitBytes: 6 * GI, peakBytes: 812 * MI, oomKills: 0, inUsePeakBytes: 500 * MI },
           },
           {
             resources: { limits: { memory: '6Gi' }, requests: { memory: '1Gi' } },
-            memory: { limitBytes: 6 * GI, peakBytes: 700 * MI, oomKills: 0 },
+            memory: { limitBytes: 6 * GI, peakBytes: 700 * MI, oomKills: 0, inUsePeakBytes: 650 * MI },
           },
         ],
       }),
-      { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI },
+      { request: '1Gi', limit: '6Gi', askedBytes: GI, peakBytes: 812 * MI, peakLimitBytes: 6 * GI, inUsePeakBytes: 650 * MI },
     ));
   test('a limit alone is what admission counts, and a peak not measured is null', () =>
     assert.deepEqual(
@@ -35,6 +35,7 @@ describe('`memoryFiledOf`: what a try asked of the memory, its limit, and the pe
         askedBytes: 2 * GI,
         peakBytes: null,
         peakLimitBytes: null,
+        inUsePeakBytes: null,
       },
     ));
   test('an attempt an older runtime started ran under the resources its task was filed with', () =>
@@ -44,6 +45,7 @@ describe('`memoryFiledOf`: what a try asked of the memory, its limit, and the pe
       askedBytes: 512 * MI,
       peakBytes: null,
       peakLimitBytes: null,
+      inUsePeakBytes: null,
     }));
   test('no resources and no record, or no attempt yet: nothing to say', () => {
     assert.equal(memoryFiledOf({ attempts: [{}] }), null);

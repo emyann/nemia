@@ -49,7 +49,8 @@ import type { AskQuestion } from '../../core/index.ts';
 import { own } from '../../core/own.ts';
 import { cutWords } from '../../core/restart.ts';
 import { claudeHeardFile, keepHeard } from './heard.ts';
-import { cgroupMemoryOf, cgroupNow, endScopeIn, scopeToEnd } from '../cgroup.ts';
+import { cgroupMemoryOf, cgroupNow, endScopeIn, memoryKept, scopeToEnd } from '../cgroup.ts';
+import { WORKER_BEAT_MS } from '../detached/worker-bounds.ts';
 import { scopedOrBare } from './scope-fallback.ts';
 import { scopeFor, type ScopeAt } from '../scope.ts';
 
@@ -128,7 +129,10 @@ export type Live = {
   pushed?: (m: SDKMessage) => void;
   /** What the `init` lines this process captured say to a reader of its capture (`initLineKept`): none before the first. */
   initRead?: InitRead;
-  /** Run under a memory limit, in a scope of its own: each rewrite reads what Claude Code's cgroup says of its memory. */
+  /**
+   * Run under a memory limit, in a scope of its own: each rewrite reads what Claude Code's cgroup says of its memory and keeps the most
+   * it was read to hold in use (`memoryKept`), and a beat of the holder's rewrites it where no message has.
+   */
   limited?: true;
   /**
    * Run in a scope of its own, limited or not: the first message it sends records the scope's folder (`cgroup`) on its run file, and
@@ -341,16 +345,36 @@ export const DENIED_HERE =
   'No person is here to approve this call, so it is denied. Do what you can with the tools you are allowed, and say in your answer what you were denied.';
 
 /**
+ * Starts the beat that rewrites a limited session's run file, and with it reads its memory (`rewrite`), where no message has: what
+ * keeps the most it held in use from missing a long, quiet tool call. Answers what stops it.
+ * @param root The engine's store root, where the session's run file is.
+ * @param live The session at work in this process.
+ * @param everyMs How often it beats, the worker's beat (`WORKER_BEAT_MS`) where undefined.
+ */
+const memoryBeat = (root: string, live: Live, everyMs: number | undefined) => {
+  const beat = setInterval(() => {
+    if (live.limited) rewrite(root, live, 'noted');
+  }, everyMs ?? WORKER_BEAT_MS);
+  beat.unref?.();
+  return () => clearInterval(beat);
+};
+
+/**
  * The session's run file rewritten with `patch`, its earliest call in flight as `calling`, how many wait at their hook as `heldBack`,
  * and since when one is held there, after which call, as `hold`; nothing once the session is let go, its file its holder's last word
- * (`parked`).
+ * (`parked`). A limited session's memory is read here and folded into the one kept (`memoryKept`), so the most it held in use never falls.
+ * @param root The engine's store root, where the session's run file is.
+ * @param live The session at work in this process.
+ * @param event The event the rewrite is, which the run file's state moves by.
+ * @param patch What the rewrite sets besides, none where not given.
  */
-const rewrite = (root: string, live: Live, event: AttachedEvent, patch: Partial<Omit<AttachedRun, 'state' | 'name'>> = {}) => {
+export const rewrite = (root: string, live: Live, event: AttachedEvent, patch: Partial<Omit<AttachedRun, 'state' | 'name'>> = {}) => {
   if (live.letGo) return;
   const first = firstCall(live.calls);
   const { calling: _, heldBack: __, hold: ___, state: ____, ...rest } = live.run;
   const hold = live.waiting && live.holding ? { since: live.holding, ...(live.after ? { after: live.after } : {}) } : undefined;
-  const memory = live.limited && live.run.childPid !== undefined ? cgroupMemoryOf(live.run.childPid) : undefined;
+  const was = live.run.memory === undefined ? undefined : { ...live.run.memory, oom: live.run.memory.oom ?? 0 };
+  const memory = live.limited && live.run.childPid !== undefined ? memoryKept(was, cgroupMemoryOf(live.run.childPid)) : undefined;
   const written = writeRun(
     root,
     {
@@ -722,6 +746,7 @@ export const startSession = (
     pushed?: (m: SDKMessage) => void;
     scope?: ScopeAt;
     shows?: boolean;
+    memoryBeatMs?: number | undefined;
   },
 ) => {
   const abort = new AbortController();
@@ -783,6 +808,7 @@ export const startSession = (
     if (abort.signal.aborted) end = 'canceled';
     rewrite(root, live, end, noCodeMode[0] === undefined ? {} : { codeModeRefusal: noCodeMode[0] });
   })();
+  void live.done.finally(memoryBeat(root, live, options.memoryBeatMs));
   return live;
 };
 

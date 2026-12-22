@@ -51,10 +51,10 @@ export type SkillPlanned = {
 
 /**
  * A skill installed from a source into the store's library: the source read (`sourceRead`), its commit fetched, the skill's folder found
- * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a
- * source that is none, a `skill` other than the one its page names, or a fetch the place refused; as `AlreadyExists`, naming `nemia skills update`, for a name the library holds, and `Conflict` for a
- * `commit` the ref no longer names. With `dryRun` every check runs and nothing is written: it answers what the lock would pin
- * (`SkillPlanned`).
+ * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a source that is
+ * none, a `skill` other than the one its page names, or a fetch the place refused; as `AlreadyExists`, naming `nemia skills update`, for
+ * a name the library holds, and `Conflict` for a `commit` the ref no longer names. With `dryRun` every check runs and nothing is written:
+ * it answers what the lock would pin (`SkillPlanned`).
  */
 export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallInput> = {
   ...SKILLS_ADD_WORDS,

@@ -12,9 +12,9 @@
  * the two proved helpers is unknown).
  *
  * `definitionWriteRefusal`: the api writes the person's library alone, at the store's level alone (`/api/skills`, `/api/agents`,
- * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way, and a checkout's in
- * its repository; a replace of a factory's own Workflow or Agent in its namespace is saved as an approved proposal (`saveProgram`). Its laws are
- * `contracts/definition-write.contract.ts`'s.
+ * `/api/workflows`), and never removes what a factory uses; a factory's own definitions change the factory's way, and a checkout's in its
+ * repository; a replace of a factory's own Workflow or Agent in its namespace is saved as an approved proposal (`saveProgram`). Its laws
+ * are `contracts/definition-write.contract.ts`'s.
  */
 import type { DefinitionOrigin, DefinitionServedOf, DefinitionFound, HeldOriginsOf } from '../../contracts/definition-served.contract.ts';
 import type { DefinitionKind, DefinitionWriteRefusal } from '../../contracts/definition-write.contract.ts';
@@ -95,7 +95,8 @@ const inUse = (users: readonly string[], kind: DefinitionKind) =>
  * @param does What the write does: create, replace, remove or act.
  * @param there The origin that holds the name served now, or `none` where nothing does.
  * @param users The factories that use the definition: each that has added it or fills a step with it.
- * @param kind The kind of the definition written: a replace of a factory's own Workflow or Agent in its namespace goes on, saved as a proposal.
+ * @param kind The kind of the definition written: a replace of a factory's own Workflow or Agent in its namespace goes on, saved as a
+ * proposal.
  */
 export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, users, kind) => {
   if (at === 'factory') {

@@ -839,7 +839,7 @@ export const library = {
   removeSkill: (name: string, resourceVersion: string) =>
     call(
       (c) => c.skills.deleteLibrary({ params: { name }, query: { resourceVersion } }).pipe(Effect.flatMap(whole(Skill))),
-      write(Skill, 'The folder may be removed: read the skills again before removing it again.'),
+      write(Skill, 'It may be removed: read the skills again first.'),
     ),
   agents: (origin?: 'builtin') =>
     everyPage((asked) =>

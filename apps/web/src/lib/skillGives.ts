@@ -77,7 +77,7 @@ const pressOf = (savesApproved: boolean | undefined) => (editPress('factory', sa
 async function giveStep(factory: string, workflow: string, step: string, skill: string, given: boolean) {
   const now = await readWorkflow('factory', workflow, { factory });
   const text = now.sources?.find(({ path }) => path === `${step}.md`)?.text;
-  if (text === undefined) throw new Error(`${workflow} has no file for ${step} any more: reload the page.`);
+  if (text === undefined) throw new Error(`${workflow} has no ${step} file: reload the page.`);
   const next = withSkillsLine(text, skill, given);
   if (next === text) return { kind: 'same' } satisfies SkillGiven;
   const press = pressOf(now.savesApproved);

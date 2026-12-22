@@ -68,7 +68,7 @@ const CATALOGS = [
 
 /** The Library's Add, one story a state: a skills.sh link and what it names, a refusal, a catalog's skill, and nothing to add. */
 const meta: Meta<typeof AddLibrarySkillForm> = {
-  title: 'Library/AddLibrarySkill',
+  title: 'Store/AddLibrarySkill',
   component: AddLibrarySkillForm,
   args: {
     catalogs: CATALOGS,

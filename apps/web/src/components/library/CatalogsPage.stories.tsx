@@ -153,7 +153,7 @@ export const OneSkillRefused: Story = {
     const link = 'https://www.skills.sh/acme/team-skills/tidy';
     await userEvent.type(form.getByRole('textbox', { name: 'Source' }), link);
     await userEvent.click(form.getByRole('button', { name: 'Add' }));
-    const way = await form.findByRole('link', { name: 'Add this skill to the Library' });
+    const way = await form.findByRole('link', { name: 'Add to Library' });
     const to = new URL(way.getAttribute('href') ?? '', document.baseURI);
     await expect(to.pathname).toBe('/library');
     await expect(Object.fromEntries(to.searchParams)).toEqual({ add: 'skill', link });

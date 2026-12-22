@@ -1,9 +1,9 @@
 /**
  * What an install and an update decide, pure, in tables: the source a person types read as a repository with its ref and path
- * (`skillSourceOf`, and `sourceRead` for a page of skills.sh), the folder of a fetched repository that is the skill (`skillFolderIn`), what an update does (`skillUpdateOf`), and the
- * files that differ between two folders (`filesChanged`). The contract (`contracts/skill-install.contract.ts`) proves the
- * laws of the first and
- * the last of these for every input; the tables hold the values. The install on git for real is `test/skill-install.boundary.test.ts`.
+ * (`skillSourceOf`, and `sourceRead` for a page of skills.sh), the folder of a fetched repository that is the skill (`skillFolderIn`),
+ * what an update does (`skillUpdateOf`), and the files that differ between two folders (`filesChanged`). The contract
+ * (`contracts/skill-install.contract.ts`) proves the laws of the first and the last of these for every input; the tables hold the values.
+ * The install on git for real is `test/skill-install.boundary.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

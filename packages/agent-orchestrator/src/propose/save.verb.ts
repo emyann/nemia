@@ -1,11 +1,11 @@
 /**
- * A factory's Workflow or Agent saved as one call (`saveProgram`): the change is filed as a proposal and approved by its caller together, so a
- * save refused by any judgement leaves no open proposal behind, and one that goes on leaves an applied proposal that records it, with who
- * approved it. Every judgement runs before the first write: the proposal's own (`proposalMade`: the caller may propose there, the spec,
- * the check of each step by the Workflow door's dry-run write, the version read still the one served),
- * an Agent's by its own door's dry-run write (`agentWouldBe`), and the caller's approval of that
- * exact proposal (`approvalJudged`). Only then is the proposal made, approved and applied, the Proposal door writing each phase. And
- * whether a caller's save would be approved by the caller (`saveApprovedFor`), judged by the same approval, so a read and a save agree.
+ * A factory's Workflow or Agent saved as one call (`saveProgram`): the change is filed as a proposal and approved by its caller together,
+ * so a save refused by any judgement leaves no open proposal behind, and one that goes on leaves an applied proposal that records it,
+ * with who approved it. Every judgement runs before the first write: the proposal's own (`proposalMade`: the caller may propose there,
+ * the spec, the check of each step by the Workflow door's dry-run write, the version read still the one served), an Agent's by its own
+ * door's dry-run write (`agentWouldBe`), and the caller's approval of that exact proposal (`approvalJudged`). Only then is the proposal
+ * made, approved and applied, the Proposal door writing each phase. And whether a caller's save would be approved by the caller
+ * (`saveApprovedFor`), judged by the same approval, so a read and a save agree.
  */
 import { Effect } from 'effect';
 import { API_VERSION, PROPOSAL_OFFERS, RESOURCE_PLURALS } from 'objects';

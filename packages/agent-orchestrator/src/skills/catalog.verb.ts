@@ -279,8 +279,8 @@ const served = (record: CatalogRecord) =>
   });
 
 /**
- * The repository `source` names as a catalog, or `Invalid`: where it is no source, or, as `FieldValueNotSupported`, where it names one skill
- * (a folder of a repository, or a skill's page), which the library takes and a catalog does not.
+ * The repository `source` names as a catalog, or `Invalid`: where it is no source, or, as `FieldValueNotSupported`, where it names one
+ * skill (a folder of a repository, or a skill's page), which the library takes and a catalog does not.
  */
 const repositoryOf = (source: string) => {
   const read = sourceRead(source);

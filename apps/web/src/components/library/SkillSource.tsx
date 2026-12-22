@@ -236,7 +236,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
 }
 
 /** Where the skill comes from: a URL (or a repository's name or path), or a catalog. */
-export type From = 'url' | 'catalog';
+type From = 'url' | 'catalog';
 
 /** The sources, as the switch names them. */
 const SOURCES: readonly { from: From; label: string }[] = [

@@ -132,7 +132,7 @@ export function AddSkillForm({
       <Body size="medium" component="p" className="m-0 text-on-surface-variant" data-add-skill-new>
         Not here?{' '}
         <TextLink to="/library" search={{ add: 'skill' }}>
-          Add it to the Library
+          Add to Library
         </TextLink>
         .
       </Body>

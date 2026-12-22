@@ -74,7 +74,12 @@ const agentSaved = async (name: string, skills: string) => {
   return {
     title: 'Save drafter',
     objects: [
-      { kind: 'Agent', verb: 'update', metadata: { name: 'drafter', resourceVersion: now.version }, spec: { ...(now.spec as object), skills } },
+      {
+        kind: 'Agent',
+        verb: 'update',
+        metadata: { name: 'drafter', resourceVersion: now.version },
+        spec: { ...(now.spec as object), skills },
+      },
     ],
   };
 };

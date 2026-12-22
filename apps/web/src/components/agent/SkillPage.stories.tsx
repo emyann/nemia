@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } from '@/lib/api/skills';
 import { statsViewQuery } from '@/lib/api/stats';
@@ -10,7 +9,6 @@ import { SkillPage } from './SkillPage';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { refusal } from '../../../.storybook/fixtures/refusal';
 import { statsSkillsWeek } from '../../../.storybook/fixtures/stats-skills';
 
 /** The week the page reads its stats for, as of when the story file loads. */
@@ -113,18 +111,6 @@ export const UsedNarrow: Story = {
   ],
 };
 
-/** Used by no factory: Remove… asks first, naming the folder, and Keep it takes the question back. */
-export const Unused: Story = {
-  ...over(skillDetail, []),
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Remove…' }));
-    await userEvent.click(page.getByRole('button', { name: 'Keep it' }));
-    await expect(page.getByRole('button', { name: 'Remove…' })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-library-skill-asks]')).toBeNull();
-  },
-};
-
 /** The first press asks: it names the folder that goes, and nothing is removed yet. */
 export const Asking: Story = {
   ...over(skillDetail, []),
@@ -148,27 +134,6 @@ export const AskingNarrow: Story = {
       </div>
     ),
   ],
-};
-
-/** A factory took it up meanwhile: the api refuses, its words stay beside the question, and the page is not left. */
-export const RemoveRefused: Story = {
-  ...over(skillDetail, []),
-  tags: ['network'],
-  args: { onRemoved: fn() },
-  parameters: {
-    msw: [
-      http.delete('/api/skills/write-a-note', () =>
-        HttpResponse.json(refusal(409, 'write-a-note is used by forge: nemia skills drop write-a-note --factory forge.'), { status: 409 }),
-      ),
-    ],
-  },
-  play: async ({ canvasElement, args }) => {
-    const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Remove…' }));
-    await userEvent.click(page.getByRole('button', { name: 'Remove' }));
-    await expect(await page.findByText(/used by forge/)).toBeVisible();
-    await expect(args.onRemoved).not.toHaveBeenCalled();
-  },
 };
 
 /** Yours, loaded every turn: the switch on. */

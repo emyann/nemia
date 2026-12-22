@@ -40,7 +40,7 @@ export const Asks: Story = {
       await expect(radio).not.toBeChecked();
     await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeDisabled();
     await expect(page.queryByRole('textbox')).toBeNull();
-    await expect(page.getByRole('link', { name: 'Add it to the Library' })).toHaveAttribute('href', '/library?add=skill');
+    await expect(page.getByRole('link', { name: 'Add to Library' })).toHaveAttribute('href', '/library?add=skill');
   },
 };
 
@@ -101,7 +101,7 @@ export const Nothing: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-add-skill-none]')).not.toBeNull();
     await expect(canvasElement.querySelectorAll('[data-add-skill-choice]').length).toBe(0);
-    await expect(within(canvasElement).getByRole('link', { name: 'Add it to the Library' })).toHaveAttribute('href', '/library?add=skill');
+    await expect(within(canvasElement).getByRole('link', { name: 'Add to Library' })).toHaveAttribute('href', '/library?add=skill');
   },
 };
 

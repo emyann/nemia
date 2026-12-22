@@ -1,8 +1,8 @@
 /**
  * A skill installed from its source, pinned, and its update, judged by what is pure (`contracts/skill-install.contract.ts` proves
- * `skillSourceOf`, `skillsShSourceOf` and `skillUpdateOf`): what the source a person types names (`sourceRead`), which folder of a fetched repository is the skill
- * (`skillFolderIn`), what an update does (`skillUpdateOf`), and which files differ between two folders (`filesChanged`). The fetch, the
- * digests and the writes are `install.store.ts`'s and `install.verb.ts`'s.
+ * `skillSourceOf`, `skillsShSourceOf` and `skillUpdateOf`): what the source a person types names (`sourceRead`), which folder of a
+ * fetched repository is the skill (`skillFolderIn`), what an update does (`skillUpdateOf`), and which files differ between two folders
+ * (`filesChanged`). The fetch, the digests and the writes are `install.store.ts`'s and `install.verb.ts`'s.
  */
 import type { SkillSourceOf, SkillsShSourceOf, SkillUpdateOf } from '../../../contracts/skill-install.contract.ts';
 

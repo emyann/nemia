@@ -4,8 +4,8 @@ import { ACME, sent, volumeStore } from '../../../.storybook/fixtures/folders';
 import { VolumeStep } from './VolumeStep';
 import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 
-/** What a story of the step draws: the factory the path names (none at the welcome), and whether it was opened from Settings. */
-type Args = { factory?: string; again: boolean };
+/** What a story of the step draws: the factory the path names (none at the welcome), and where it was opened from. */
+type Args = { factory?: string; from: 'welcome' | 'settings' | 'new' };
 
 /**
  * The welcome's volume step, "Add a folder", its reads and writes answered by MSW from typed fixtures
@@ -15,7 +15,7 @@ const meta: Meta<Args> = {
   tags: ['network'],
   title: 'Pages/Welcome volume',
   decorators: [readingColumn],
-  args: { again: false },
+  args: { from: 'welcome' },
   parameters: { msw: volumeStore() },
   render: (args) => <VolumeStep {...args} />,
 };
@@ -228,7 +228,7 @@ export const HeldAtTheWelcome: Story = {
 
 /** Opened again from Settings, the factory holding its work: a way's panel offers read-only first. */
 export const AgainFromSettings: Story = {
-  args: { factory: ACME, again: true },
+  args: { factory: ACME, from: 'settings' },
   parameters: { msw: volumeStore({ held: true }) },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement, 'choose');
@@ -237,6 +237,52 @@ export const AgainFromSettings: Story = {
     await expect(within(page).getByRole('link', { name: 'Back' })).toBeEnabled();
   },
 };
+
+/** The factory just made: the second step of making it, said over the heading, and Skip leading to the factory. */
+export const SecondStep: Story = {
+  args: { factory: ACME, from: 'new' },
+  parameters: { msw: volumeStore() },
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement, 'choose');
+    await expect(within(page).getByText('Step 2 of 2')).toBeVisible();
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
+    await expect(within(page).queryByRole('link', { name: 'Back' })).toBeNull();
+    await expect(within(page).queryByRole('link', { name: 'Done' })).toBeNull();
+  },
+};
+
+/** The factory just made and its folder added and trusted: Done leads to the factory, beside Skip. */
+export const SecondStepDone: Story = {
+  args: { factory: ACME, from: 'new' },
+  parameters: { msw: volumeStore() },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement, 'choose');
+    await useFolder(page, '/home/you/code/acme', userEvent);
+    await loaded(canvasElement, 'trust');
+    await userEvent.click(within(page).getByRole('button', { name: 'Trust' }));
+    await loaded(canvasElement, 'done');
+    await expect(within(page).getByRole('link', { name: 'Done' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
+    await expect(within(page).getByRole('link', { name: 'Skip' })).toBeEnabled();
+  },
+};
+
+/** The factory just made, its folder's trust left for later: Trust is the one filled action, and Done, outlined, leads to the factory. */
+export const SecondStepWaiting: Story = {
+  args: { factory: ACME, from: 'new' },
+  parameters: { msw: volumeStore() },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement, 'choose');
+    await useFolder(page, '/home/you/code/acme', userEvent);
+    await loaded(canvasElement, 'trust');
+    await userEvent.click(within(page).getByRole('button', { name: 'Not now' }));
+    await loaded(canvasElement, 'waiting');
+    await expect(within(page).getByRole('button', { name: 'Trust' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Done' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
+  },
+};
+
+/** The second step at a phone's width: it stacks as the welcome's does. */
+export const SecondStepNarrow: Story = { ...SecondStep, decorators: [narrowColumn] };
 
 /** The same page at a phone's width: it stacks, nothing clips or scrolls sideways. */
 export const Narrow: Story = { ...Choose, decorators: [narrowColumn] };

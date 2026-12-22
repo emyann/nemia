@@ -429,8 +429,8 @@ here.
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
   is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
-  pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory, the open
-  factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
+  pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
+  New factory page, `/new-factory`, the open factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by

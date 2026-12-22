@@ -638,6 +638,8 @@ parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the
 - **Lines are 36 px tall, 32 px for a place of the open factory, and 48 px in the drawer.** The kit's list item is 56 px, which
   holds six factories on a window; the sidebar holds a dozen. It is a departure from the design system, taken for the density of
   a list a person scans, and the drawer keeps a finger's 48 px.
+- **The + that creates a factory** ends the Factories caption's row, 32 px docked and 48 px in the drawer, outside the list, so it
+  never scrolls away; folded, it is a mark over the factories' own. It is lit on its page, as a line is.
 - **Ink on neutral.** A line rests on the surface, and the open one is turned over as the kit's selected parts are. The only colour is
   a count in the kit's primary, the yellow of what asks something of the person, and the at-work sign.
 - **Text is 13 px or more**, the floor of *Sizes*; the role line under her name is drawn, never a link.

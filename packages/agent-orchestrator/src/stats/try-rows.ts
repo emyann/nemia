@@ -9,7 +9,7 @@ import type { FiledDue, RunFactsDue, SettleDue } from '../../contracts/try-rows.
 import type { CheckEnding } from '../check/index.ts';
 import { checkTasksOf, type CheckRow, type Run, type RunFactsRow, type TryRow } from '../record/record.ts';
 import type { RunFrozen } from './marks.ts';
-import type { CheckFact, RunFact, RunKeys, TryFact } from './stats.ts';
+import type { CheckFact, RunFact, RunKeys, TryFact, TryMemoryFact } from './stats.ts';
 
 /**
  * The tries and checks the run's record names that the tables hold no row of, or hold under another task, as the contract proves.
@@ -163,8 +163,16 @@ export const runFactsRowOf = (keys: RunKeys, frozen: RunFrozen, run: RunFact | n
   } satisfies RunFactsRow;
 };
 
+/**
+ * A try's `doc` as the table holds it: a row written before v1.92.0 holds its `memory` with no `inUsePeakBytes`, the figure not yet
+ * recorded then, which reads back as not measured (`memoryHeld`).
+ */
+export type TryDocHeld = Omit<TryDoc, 'memory'> & {
+  memory?: Omit<TryMemoryFact, 'inUsePeakBytes'> & { inUsePeakBytes?: number | null };
+};
+
 /** A try's row as the table holds it, with its run. */
-export type TryRowHeld = Omit<TryRow, 'ended' | 'doc'> & { readonly run: string; readonly ended: number; readonly doc: TryDoc | null };
+export type TryRowHeld = Omit<TryRow, 'ended' | 'doc'> & { readonly run: string; readonly ended: number; readonly doc: TryDocHeld | null };
 
 /** A check's row as the table holds it, with its run. */
 export type CheckRowHeld = CheckRow & { readonly run: string };
@@ -177,6 +185,13 @@ export type RunFactsHeld = Omit<RunFactsRow, 'unreadable' | 'doc'> & {
 };
 
 /**
+ * A try's memory as its row holds it, the in-use figure a row written before it was recorded lacks read as not measured.
+ * @param memory The memory the row's `doc` holds, none where the try ran no session of its own.
+ */
+const memoryHeld = (memory: TryDocHeld['memory']) =>
+  memory === undefined ? {} : { memory: { ...memory, inUsePeakBytes: memory.inUsePeakBytes ?? null } satisfies TryMemoryFact };
+
+/**
  * A run's facts as its rows hold them, the run's keys put back on each: the inverse of `tryRowOf`, `checkRowsOf` and `runFactsRowOf`.
  * @param run The run's row.
  * @param tries Its rows of the tries that ended.
@@ -187,7 +202,7 @@ export const factsOfRows = (run: RunFactsHeld, tries: readonly TryRowHeld[], che
   const doc = run.doc;
   const frozen = { ...doc.frozen, ...keys, day: run.day, at: run.createdAt } satisfies RunFrozen;
   const facts = tries.map((t) => {
-    const own = t.doc ?? NO_DOC;
+    const { memory, ...own } = t.doc ?? NO_DOC;
     return {
       ...keys,
       day: t.day ?? '',
@@ -206,6 +221,7 @@ export const factsOfRows = (run: RunFactsHeld, tries: readonly TryRowHeld[], che
       check: t.verdict as CheckEnding | null,
       gateWaitMs: t.gateWaitMs,
       ...own,
+      ...memoryHeld(memory),
       checks: checks
         .filter((c) => c.step === t.step && c.try === t.try)
         .map((c) => ({ name: c.name, ms: c.ms, verdict: c.verdict as CheckEnding | null }) satisfies CheckFact),

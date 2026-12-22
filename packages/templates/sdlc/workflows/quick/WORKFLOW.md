@@ -6,7 +6,7 @@ takes:
     optional: true
 needs:
   - name: gh
-    message: "gh, the GitHub CLI, on the PATH, which pushes the run's branch, labels its pull request, watches its checks (the factory's ci-watch program) and lands it: needed only with github-landing attached"
+    message: "gh, the GitHub CLI, on the PATH, with which the factory's programs push the run's branch, open and label its pull request, watch its checks and land it: needed only with github-landing attached"
     check: if [ -f "$WF_CARRIED_FILES/pull-request.ts" ]; then command -v gh >/dev/null; fi
     fixes:
       - message: install the latest gh release for this machine into Nemia's tools folder, its sum checked against the release's checksums, with no sudo
@@ -26,7 +26,7 @@ needs:
       - message: "set git's name and email from the GitHub account gh is signed in to: its name (its login where it has none) and its noreply address, <id>+<login>@users.noreply.github.com; where gh is not signed in, take the next fix, which asks for a name and an email"
         command: node "$WF_CARRIED_FILES/needs.ts" identity
   - name: github-server
-    message: "the factory's github MCP server, added to the factory and signed in, through which Grace opens her pull request and Agora reads it and its checks: needed only with github-landing attached. Add it on the factory's MCP page, where Nemia's builtin github is offered, or by nemia apply -f server.yaml -n <factory>, then sign it in there"
+    message: "the factory's github MCP server, added to the factory and signed in, through which Grace reads why its CI is red and Agora reads the pull request and its checks: needed only with github-landing attached. Add it on the factory's MCP page, where Nemia's builtin github is offered, or by nemia apply -f server.yaml -n <factory>, then sign it in there"
     check: if [ -f "$WF_CARRIED_FILES/pull-request.ts" ]; then nemia get mcpservers/github -n "$WF_FACTORY" -o name >/dev/null; fi
   - name: browser
     message: the Chromium build the steps' browser tools launch, which they look at the web app with

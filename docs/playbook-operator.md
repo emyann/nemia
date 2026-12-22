@@ -167,7 +167,7 @@ A landing that fails its check costs a round and the person's time. Before showi
 
 1. **Open the pull request and read `ci` green.** The landing merges the run's own pull request on GitHub and refuses anything else:
    not a draft, based on main, its head the commit the review read, `mergeable`, and the `ci` context `SUCCESS` at that commit. Its
-   address is on the implement closeout as an artifact value. A red, pending or missing `ci`, or an unmergeable pull request, means a
+   address is in the message of the implement step's `pushed` condition. A red, pending or missing `ci`, or an unmergeable pull request, means a
    round first — an approval over one only spends a session and comes back `blocked`.
 2. **Read the trial merges:** `nemia decide <run>` at an ending's gate says whether each branch merges onto main as it is now
    (`merges`), which runs in flight on main its branches conflict with and in which files (`others`, `collides`), and, after a landing

@@ -1,9 +1,12 @@
 The implement step's check ran the repository's round check (`${{ settings.roundCheck }}`) on this round's tree, and waited on the
 condition `${{ settings.ciCheck }}`, which the factory's `ci-watch` program writes from GitHub's context of that name: it judged the
-repository's suite on the commit implement pushed, and the check `push` proved that commit is the one it judged. Your brief hands you
+repository's suite on the commit pushed for implement, and the check `push`, which waits on the condition `pushed`, proved the pull request's head is that commit. Your brief hands you
 the checks' words, that verdict among them; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
-**Read the pull request and its checks**, read-only, by the address implement handed you as its `pullRequest` (under `## From implement`): `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`, `<n>` being the number that address ends on, with the repository's `owner` and `repo`. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
+**Read the pull request and its checks**, read-only. Find it by the run's branch, the one your workspace is on (`git branch --show-current`): `mcp__github__list_pull_requests` with
+the repository's `owner` and `repo` (`git remote get-url origin`), `head` as `<owner>:<branch>` and `state` `open`. Then read it by its
+number, `mcp__github__pull_request_read` with `get` (its state, mergeability, head, title and body), `get_status` and `get_check_runs`.
+Its title and body are the `title` and `description` implement signed off with. A red, cancelled or absent `${{ settings.ciCheck }}` is a finding, as is a pull request whose head is not
 the commit you are reviewing. You open, edit, comment on, merge and close none.
 
 Run the repository's checks yourself where a finding needs a run to stand on, a test file at a time; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on the commit implement pushed,

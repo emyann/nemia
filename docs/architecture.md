@@ -519,7 +519,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
-Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
+Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and the Programs of sdlc's landing add-ons (`packages/templates/add-ons/github-landing/programs/ci-watch` and `programs/land`, and `local-landing`'s `programs/land`), which the program controller runs and which write the conditions `pushed`, `ci`, `base-ci`, `turn` and `landed`.
 
 The sweeps `up` forks, none of them a controller:
 

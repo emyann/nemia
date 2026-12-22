@@ -1,10 +1,11 @@
 /**
- * A factory of sdlc 17 upgraded onto sdlc 18, where each landing became an add-on: one that held `github=true` gets github-landing and one
- * that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over and `github` said removed;
- * then each lands a run by the program it was given, as it did before, the rendered `run:` line of its `land` program run for one pass:
- * on a fake remote with a stub `gh` for GitHub, and in a scratch repository with no remote for the checkout. What each landing does
- * beyond that is `land.boundary.test.ts`, and the declaration read at an upgrade is the orchestrator's (`declared.test.ts`).
- * sdlc 17 is read from git's history, the newest commit whose `released.json` records it: a clone without history refuses here, saying so.
+ * A factory of sdlc 17 upgraded onto sdlc as it ships, past 18, where each landing became an add-on: one that held `github=true` gets
+ * github-landing and one that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over and
+ * `github` said removed; then each lands a run by the program it was given, as it did before, the rendered `run:` line of its `land`
+ * program run for one pass: on a fake remote with a stub `gh` for GitHub, and in a scratch repository with no remote for the checkout.
+ * What each landing does beyond that is `land.boundary.test.ts`, and the declaration read at an upgrade is the orchestrator's
+ * (`declared.test.ts`). sdlc 17 is read from git's history, the newest commit whose `released.json` records it: a clone without history
+ * refuses here, saying so.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -48,19 +49,19 @@ function sdlc17() {
 
 const OLD = sdlc17();
 const NEW = copyOf(SDLC);
-const NOW = /^\s*version:\s*(18\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(path.join(NEW, 'nemia.yaml'), 'utf8'))?.[1] ?? '18.0.0';
-const TO_18 = ['--to', NOW, '--template', NEW];
+const NOW = /^\s*version:\s*(\d+\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(path.join(NEW, 'nemia.yaml'), 'utf8'))?.[1] ?? '';
+const TO_NOW = ['--to', NOW, '--template', NEW];
 
 const TREES = await rendered([
   {
     name: 'on',
     template: copyOf(OLD),
     sets: ['github=true', 'ciCheck=gate', 'landingRefresh=node x.ts cut', 'landingDerives=a.json', 'landingInstall=npm ci'],
-    upgrades: [TO_18],
+    upgrades: [TO_NOW],
   },
   { name: 'dry', template: copyOf(OLD), sets: ['github=true'] },
-  { name: 'off', template: copyOf(OLD), sets: ['github=false', 'localCheck=true'], upgrades: [TO_18] },
-  { name: 'unset', template: copyOf(OLD), sets: ['localCheck=true'], upgrades: [TO_18] },
+  { name: 'off', template: copyOf(OLD), sets: ['github=false', 'localCheck=true'], upgrades: [TO_NOW] },
+  { name: 'unset', template: copyOf(OLD), sets: ['localCheck=true'], upgrades: [TO_NOW] },
 ]);
 
 /** What the factory `name` holds after its upgrade: its add-ons, its settings, and its rendered land program. */
@@ -153,7 +154,7 @@ test('each upgraded checkout factory lands a run in a scratch repository with no
 
 test('the plan of the upgrade says github removed, and neither drops it silently nor keeps it', async () => {
   const at = TREES.dry ?? assert.fail('dry');
-  const plan = (await handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_18, '--dry-run'])) as {
+  const plan = (await handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--dry-run'])) as {
     next: { removed?: readonly string[]; dropped: readonly string[] };
   };
   assert.deepEqual(plan.next.removed, ['github']);

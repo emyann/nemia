@@ -1,7 +1,7 @@
 /**
- * The world the pull-request script acts in (`carried/pull-request.ts`), for the tests that drive it and for the three that run
- * a shipped check whole: a bare repository as `origin`, so a push is a real push and its refusal a real rejection, and a stub `gh` first
- * on the PATH that records each call and answers from a fixture a test writes, as `observe-render.boundary.test.ts` stubs `docker`.
+ * The world the scripts that push and read GitHub act in, for the tests that drive them and for those that run a shipped check whole: a
+ * bare repository as `origin`, so a push is a real push and its refusal a real rejection, and a stub `gh` first on the PATH that records
+ * each call and answers from a fixture a test writes, as `observe-render.boundary.test.ts` stubs `docker`.
  *
  * A rule of the fixture is matched by the words of the call (`when`, a substring of the arguments joined by spaces), the first rule that
  * matches winning; `outs` answers a poll, one entry per matching call and the last repeating, so a `pending` that turns green is a

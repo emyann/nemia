@@ -2,10 +2,10 @@ apiVersion: nemia.dev/v1alpha1
 kind: AddOn
 metadata:
   name: github-landing
-  description: Lands each change of build and quick on GitHub. The implement step pushes its branch and opens a pull request through the github MCP server, CI judges it, and a landing program merges it, with no session.
+  description: Lands each change of build and quick on GitHub. A program pushes the implement step's branch and opens its pull request with gh's sign-in on the host, CI judges it, and a landing program merges it, with no session.
 spec:
-  version: 1.0.0
-  needs: { template: { name: sdlc, version: ">=18 <19" } }
+  version: 2.0.0
+  needs: { template: { name: sdlc, version: ">=19 <20" } }
   settings:
     ciCheck:
       type: string
@@ -39,7 +39,7 @@ spec:
       group: Landing
     pullRequestLabels:
       type: string
-      description: "The labels the implement step gives the run's pull request as it opens it, and its check again each round, from the run's own labels: rules apart by spaces, each <key>=<value>:<label>, so kind=bug:bug kind=chore:maintenance labels a run whose kind is bug with bug and one whose kind is chore with maintenance. The labels the rules give the run are added and any other a rule could give is removed; a label no rule gives is left alone, and each label a rule gives must exist in the repository. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) labels nothing."
+      description: "The labels the ci-watch program gives the run's pull request as it opens it, and again each round, from the run's own labels: rules apart by spaces, each <key>=<value>:<label>, so kind=bug:bug kind=chore:maintenance labels a run whose kind is bug with bug and one whose kind is chore with maintenance. The labels the rules give the run are added and any other a rule could give is removed; a label no rule gives is left alone, and each label a rule gives must exist in the repository. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) labels nothing."
       default: ""
       group: Labels
     roundCheck:
@@ -55,7 +55,7 @@ spec:
       instructions: { path: build-implement.md }
       checks:
         - name: push
-          run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
+          condition: pushed
           after: [local]
         - name: round
           run: '{ ${{ settings.roundCheck }}; }'
@@ -71,7 +71,7 @@ spec:
       instructions: { path: quick-implement.md }
       checks:
         - name: push
-          run: 'node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"'
+          condition: pushed
           after: [local]
         - name: ci
           condition: ci

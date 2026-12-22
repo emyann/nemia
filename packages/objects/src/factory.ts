@@ -808,7 +808,7 @@ export const FactoryUpgradePlan = Schema.Struct({
   breaks: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
-        'Why a workflow would not load once the merge is written, a line each: the upgrade is then held with MergeBreaks, the tree left as it is; absent where every workflow loads or a conflict waits first.',
+        'What the merge would break once written, a line each: a workflow that would not load, or a file that still names a closeout field the version removed. The upgrade is then held with MergeBreaks, the tree left as it is; absent where nothing breaks or a conflict waits first.',
     }),
   ),
 });

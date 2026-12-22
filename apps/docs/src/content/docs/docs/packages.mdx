@@ -45,7 +45,8 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
   it afterwards: `nemia factory upgrade <factory> --detach <name>`.
 
 - **A template version can attach add-ons on an upgrade.** Under `spec.upgrade` it lists `addOns`, each picked by the values a setting had
-  in the factory before the upgrade, and `removedSettings`, the settings the version removes:
+  in the factory before the upgrade, `removedSettings`, the settings the version removes, and `removedOutputs`, the sign-off fields its
+  steps no longer give:
 
   ```yaml
   spec:
@@ -54,11 +55,16 @@ scripts its checks run (its carried folder, as `packages/templates/sdlc/carried/
         - { name: proof, whenSetting: { remote: true } }
         - { name: rival, whenSetting: { remote: false } }
       removedSettings: [remote]
+      removedOutputs: [build/implement.address]
   ```
 
   Only an upgrade into the version's major from a lower one reads it, and `nemia factory upgrade --dry-run` names each add-on it
   attaches and each setting removed. The add-ons it attaches go before the factory's others, as a factory's starting add-ons do, since they take over what the template itself held. Settings the add-on declares keep their values. `--detach <name>` goes without one, and
   `nemia template lint` refuses a name Nemia ships none of or a condition on a setting the version does not know.
+
+  A removed output is written `<workflow>/<step>.<field>`. While a Markdown or JSON file of that workflow in the factory still names the
+  field, and its step no longer declares it, the preview lists the file under `breaks:` and the upgrade waits until you correct it.
+  `nemia template lint` refuses an entry whose step still declares the field.
 
 - `nemia template lint <folder>` checks a template's folder: every problem at once, each at its file and line.
 
@@ -75,7 +81,7 @@ metadata:
   description: A second reviewer reads each change of build and quick for what it opens to an attacker, before the review, which weighs what it found.
 spec:
   version: 2.0.0
-  needs: { template: { name: sdlc, version: '>=18 <19' } }
+  needs: { template: { name: sdlc, version: '>=19 <20' } }
   hires: { build/security-review: security-reviewer, quick/security-review: security-reviewer }
   insert:
     - { workflow: [build, quick], node: security-review, before: review }

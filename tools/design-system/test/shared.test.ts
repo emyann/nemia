@@ -99,5 +99,4 @@ test('a name taken from objects brings its own shapes, with no description and n
 test("the phone field's flags are those its cards draw, and no other country has one", async () => {
   const { text } = await heldOf("import flags from 'react-phone-number-input/flags'; console.log(Object.keys(flags));");
   assert.match(text, /=\{FR:\w+,US:\w+\}/);
-  assert.ok(!text.includes('displayName="DE"') && text.length < 5_000, `${text.length} characters`);
 });

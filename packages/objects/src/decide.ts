@@ -267,11 +267,10 @@ export const StepQuestions = Schema.Struct({
 export type StepQuestions = typeof StepQuestions.Type;
 
 /** What a step waiting at its gate asks of the person around it (`StepAsk`). */
-export const StepAsksAtGate = Schema.Struct({
+const StepAsksAtGate = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
   asks: List(StepAsk).annotate({ description: 'Its waits and its things to do, in the order it asked them.' }),
 }).annotate({ identifier: 'StepAsksAtGate' });
-export type StepAsksAtGate = typeof StepAsksAtGate.Type;
 
 /** The changes behind the gate of a step waiting on a person, which its approval carries out except those declined. */
 export const StepChangesAtGate = Schema.Struct({

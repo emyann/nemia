@@ -30,6 +30,7 @@ import {
   runWith,
   startFromInbox,
   startRun,
+  retryRun,
   tickRun,
   unhold,
 } from '../src/runner.ts';
@@ -46,6 +47,7 @@ import { howOf } from '../src/summary/how.verb.ts';
 import { resendCard } from '../src/inbox/resend.verb.ts';
 import { resentCardName } from '../src/inbox/resend.ts';
 import { WaitPoint } from '../src/wait-point/wait-point.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { gateWait, holdOf } from '../src/wait-point/wait-point.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -176,6 +178,13 @@ const ticks = (id: string, name: string, over: Partial<Parameters<typeof CONDITI
       ...over,
     }),
   );
+
+/** A pass over the whole store by a daemon just started, which holds nothing of the passes before it. */
+const restarted = async () => {
+  const b = stage.board();
+  Object.assign(b.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
+  await stage.runWith(b.e, tickRun({ workingSet: freshWorkingSet() }));
+};
 
 /** The reasons a verb's refusal carries. */
 const refusedBy = async (act: Promise<unknown>) => {
@@ -512,11 +521,6 @@ test('a step with no gate serves what it asks, and holds nothing', async () => {
 describe('what a gate asks besides a yes is said by every door with the command that meets it', () => {
   let id!: string;
   let commands!: string[];
-  const tick = async () => {
-    const b = stage.board();
-    Object.assign(b.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
-    await stage.runWith(b.e, tickRun());
-  };
   const gateLines = () =>
     readFeed(ROOT, 0)
       .lines.filter(isRunLine)
@@ -526,7 +530,7 @@ describe('what a gate asks besides a yes is said by every door with the command 
     const other = await started();
     id = await planned([onRun('other', other), toDo('secret')], [card('a'), card('b')]);
     commands = [`nemia release ${other}`, `nemia condition ${id} plan secret --status True`];
-    await tick();
+    await restarted();
     return t.end;
   });
   test('the step, as one run is read', async () => {
@@ -549,7 +553,7 @@ describe('what a gate asks besides a yes is said by every door with the command 
       commands.filter((command) => !JSON.stringify(line).includes(command)),
       [],
     );
-    await tick();
+    await restarted();
     assert.equal(gateLines().length, 1);
   });
   test('the runs list, by the counts that are not zero', () => {
@@ -568,4 +572,34 @@ test.each([
   const id = await planned(asks);
   assert.equal(step(id, 'plan')?.tries?.length, 1);
   assert.notEqual(step(id, 'plan')?.taskId, `${id}-plan`);
+});
+
+test('a daemon restarted between every two acts ends in the same place, the accepted card filed once', async () => {
+  const other = await started();
+  const id = await planned([onRun('other', other)], [card('a')]);
+  await restarted();
+  await approved(id);
+  await restarted();
+  await restarted();
+  assert.equal(cardNames(ROOT).filter((name) => name.startsWith(id)).length, 1);
+  assert.equal(step(id, 'build')?.taskId ?? null, null);
+  await succeeds(other);
+  await restarted();
+  await restarted();
+  assert.equal(held(id), undefined);
+  assert.ok(step(id, 'build')?.taskId);
+  assert.equal(cardNames(ROOT).filter((name) => name.startsWith(id)).length, 1);
+});
+
+test('a new try of the step starts with its things to do open', async () => {
+  const id = await planned([toDo('secret')]);
+  await ticks(id, 'secret');
+  await stage.runWith(e(), retryRun(id, 'plan', { mode: 'fresh', message: 'once more' }));
+  await pass(id);
+  signs(step(id, 'plan')?.taskId ?? '', [toDo('secret')]);
+  await pass(id);
+  assert.deepEqual(
+    (await served(id)).map((a) => a.state),
+    ['open'],
+  );
 });

@@ -163,7 +163,7 @@ function oneAsk(value: unknown, at: string) {
  * unique is `asksRefused`'s. Read afresh from `value`.
  * @param value The field's value as the closeout gave it, of any shape.
  */
-export function asksOf(value: unknown) {
+function asksOf(value: unknown) {
   const items = itemsOf(value);
   if (!items) return { error: 'the asks are not a list' };
   const asks: StepAskSaid[] = [];

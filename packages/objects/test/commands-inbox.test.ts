@@ -35,7 +35,7 @@ test("the group is the six words of the inbox's writes and the card's files' rea
       ['inbox resend', ['cards.resend']],
       ['inbox attach', ['cards.attach']],
       ['inbox detach', ['cards.detach']],
-      ['inbox files', ['cards.getAll']],
+      ['inbox files', ['cards.getAll', 'files.content']],
     ],
   );
   assert.deepEqual(

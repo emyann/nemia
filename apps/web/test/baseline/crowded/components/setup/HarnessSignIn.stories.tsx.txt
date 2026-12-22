@@ -1,0 +1,11 @@
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#Offered
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#OfferedNarrow
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#Waiting
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#WaitingNarrow
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#CredentialRefused
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#CredentialRefusedNarrow
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#SignedIn
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#SignedInNarrow
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#Expired
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#ExpiredNarrow
+apps/web/src/components/setup/HarnessSignIn.stories.tsx#PressPasteSend

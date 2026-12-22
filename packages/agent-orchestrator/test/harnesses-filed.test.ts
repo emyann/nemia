@@ -35,8 +35,8 @@ describe("every harness the orchestrator files on is a key of the daemon's engin
   beforeAll(() => {
     assert.deepEqual(
       [...new Set(literals.map((f) => f.harness))].sort(),
-      ['check', 'command'],
-      'the scan finds the check, the fix and the script condition, so a row is never missing for want of a match',
+      ['check', 'command', 'machine'],
+      'the scan finds the check, the fix, the upgrade and the script condition, so a row is never missing for want of a match',
     );
   });
   const literals = literalFilings();

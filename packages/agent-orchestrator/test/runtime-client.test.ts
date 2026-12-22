@@ -74,6 +74,6 @@ test('REFUSED: a program run through runWith says no Info line, and still says i
 });
 
 test("the engine runs each step harness, then the run's check, the command harness and the programs'; the daemon asks for the quota of a harness that declares one, and no other", () => {
-  assert.deepEqual(Object.keys(HARNESSES), [...STEP_HARNESSES, 'check', 'command', 'program']);
+  assert.deepEqual(Object.keys(HARNESSES), [...STEP_HARNESSES, 'check', 'command', 'program', 'machine']);
   assert.deepEqual(quotaHarnesses(), ['claude'], 'codex, the check and the command harness report no quota');
 });

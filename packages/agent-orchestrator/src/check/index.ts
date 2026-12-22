@@ -1,6 +1,6 @@
 /**
  * The check feature: what a step's `check:` runs and means (`check.ts`), and what its failure policy says of a refusal
- * (`check-policy.ts`).
+ * (`check-policy.ts`). What it is mounted is a part of its own (`check-mounts/`), which reads the factory: this face loads none of it.
  */
 export {
   attemptVerdict,

@@ -20,10 +20,13 @@ const FACTS = path.join(WEB, 'CLAUDE.md');
 
 /**
  * Each part among `names`, the files of the look's folder, that has no stories beside it, by its name: the board's rule
- * (`storyless`, `stories.ts`) on the look's folder, with no baseline.
+ * (`storyless`, `stories.ts`) on the look's folder, with no baseline and none excused for only composing, since the look always owes.
  */
 const lookStoryless = (names: readonly string[]) =>
-  storyless(names.map((name) => `${LOOK_FROM_ROOT}/${name}`)).map((file) => path.posix.basename(file, '.tsx')) satisfies string[];
+  storyless(
+    names.map((name) => `${LOOK_FROM_ROOT}/${name}`),
+    [],
+  ).map((file) => path.posix.basename(file, '.tsx')) satisfies string[];
 
 /**
  * Each import in `source`, the text of `file` of `src`, that reaches a file of the look's folder other than its door, by the module

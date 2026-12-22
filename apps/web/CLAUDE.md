@@ -69,6 +69,33 @@ root.
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 
+## The ladder
+
+Where a part lives, and whether it owes a story. Three rungs, each drawing with those below it (`rungOf`, `.storybook/ladder.ts`, proved
+by `contracts/story-ladder.contract.ts`):
+
+- **The kit**, `src/components/ui/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
+- **The look**, `src/components/look`: Nemia's own parts, drawn from their props alone, which ask the api and the router nothing and name no
+  workflow, step or agent. A feature's part that is so drawn and that three or more files import belongs here.
+- **A feature**, every other folder of `src/components`: what may read the api. A shared part that reads it stays in its feature.
+
+shadcn's `components/ui/*` and `components/ai-elements` are vendored, and no rung to build on.
+
+- **Storybook's sidebar shows the building blocks alone**, the look's stories and the kit's own Storybook. Every other story is taken off it
+  by its folder (`shelved`, which `.storybook/main.ts` wraps Storybook's indexers with, gives it `!dev` as its last tag), so no story file
+  says whether it is shown. It still runs, with its play, axe and its approved picture, and opens by its address
+  (`iframe.html?id=<story id>`). `test/e2e/shelf.test.ts` holds it on the static build.
+- **A part of the look always owes a story. A feature owes one unless it only composes parts and holds no state** (`owesAStory`), read from
+  its source (`composesOnly`, `test/composes.ts`): it calls no hook but `useId`, `useMemo`, `useCallback`, `useNavigate` and `useRouter`, and
+  never chooses what to draw (an `if`, or JSX on a side of `? :`, `&&`, `||` or `??` or in a `switch`); a chosen word or class is no such
+  choice. A story beside a feature that owes none is refused (`composed`).
+- **A story is a state, a size or a variant, never a data example**: the same drawing over other data is a row of a test. A file of more
+  than ten stories is refused (`crowded`, every story of it an entry); a data example in a smaller file is review's to see.
+- **No story is named by our team's workflows, steps or agents** (`teamNamed`, the names read from `packages/templates/sdlc`), with no
+  baseline: name it by the state it shows, and draw it on a made-up workflow, as `GraphMark`'s are.
+
+`test/stories.test.ts` holds the last three, `composed` and `crowded` each against its baseline, which only shrinks.
+
 ## The look's parts
 
 The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file. `CutFrame` for a card
@@ -137,8 +164,8 @@ here.
   e2e`, build Storybook static once, then run them, two files at a time (`LOOK_TESTS`, `e2e/look.ts`), and a whole run then every
   story (`npm run stories`, `Plan.stories`, `e2e/pages.ts`), `--look` none; `--pages` and `--shard` run none. A web test that needs
   no browser sits in `test/`.
-- The stories are the one place the parts are shown, and where a step builds and judges a visual change: write or extend the story
-  first, then the part. They draw under one decorator (`.storybook/preview.tsx`: the look's ground, a router of the story's own in
+- The stories are where a step builds and judges a visual change: write or extend the story first, then the part; which part owes one,
+  and which of them Storybook's sidebar shows, is *The ladder*. They draw under one decorator (`.storybook/preview.tsx`: the look's ground, a router of the story's own in
   memory, `data-at` where it stands, a query client of its own that retries nothing, MSW's loader, axe as `error`, and a story the
   holder caught throwing failed after it draws). Storybook's addons are the docs, the accessibility panel, the Vitest addon, the theme switch and MSW;
   the ds kit's own published Storybook is composed beside ours (`refs`), loaded from its site in a person's browser, and no check runs
@@ -180,7 +207,8 @@ here.
   The stories' stage (`.storybook/stage.tsx`: the ground, the router, the query client) is the producer's `NemiaRoot` too.
 - `test/stories.test.ts` holds the stories (`test/stories.ts`, the rules): a title opens with `Look/`, `Frame/`, `Store/`,
   `Factory/`, `Run/` or `Pages/`, by where the part sits, with no exception; and, each against the baseline, whose
-  lists only shrink, a component or page body of `src/components` with no story beside it (never `ui/` or `ai-elements/`), a story
+  lists only shrink, a component or page body of `src/components` that owes a story and has none beside it (`storyless`), a story beside a
+  feature that owes none (`composed`), each story of a file of more than ten (`crowded`; *The ladder*), a story
   given no args, each name a file takes from shadcn's `components/ui/*` or React Aria outside the kit and the look
   (`<file>#<module>:<name>`), each control a file draws by hand (a raw `<button>`, `<input>`, `<select>` or `<textarea>`, or an
   import of `lib/classes.ts`'s control strings, `handDrawn`; an input whose literal `type` is `checkbox` or `radio` is keyed by it, the kit
@@ -209,14 +237,14 @@ here.
   `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), the same for each candidate the tree holds (`candidates`
   in `--list` and `approved.json`), and `approved.json`; it draws no story.
   Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-` and `match-*.png`, and
-  `approved.json`). A changed part no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
+  `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts
   and the pictures as JSON; `--changed <path>…` names the paths instead of git. `--targets <dir>` sets each
   `target-<story id>[-light|-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>-<theme>.png`
   (`e2e/stories/targets.ts`): a light target only of a canary, the others refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `.storybook/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`), each story opened
+  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node
@@ -283,8 +311,8 @@ here.
 - `npm run e2e -- --pages` runs none of `test/e2e/*.test.ts`: a change to a part of the look, its stories, `test/e2e/stories/`, or the
   runner's `visit.ts`, `checks.ts` or `contrast.ts` runs `npm run e2e -- --look` (with `--pages` when pages are due too).
 - A story of a part lays out with inline styles, never a class of its own, and a node test imports a part by its own file: the look's door
-  loads the kit's folder, which Node refuses. A component of the board that needs a state proven in a browser has its stories beside it
-  too (`apps/web/src/components/<noun>/<Name>.stories.tsx`, `run/WaitingCard`'s): both hosts read every folder under `components/` but `ui/` and `ai-elements/`.
+  loads the kit's folder, which Node refuses. A feature with a state to prove in a browser has its stories beside it, out of the sidebar
+  (*The ladder*; `apps/web/src/components/<noun>/<Name>.stories.tsx`, `run/WaitingCard`'s): both hosts read every folder under `components/` but `ui/` and `ai-elements/`.
 
 ## Where a thing is written
 
@@ -297,6 +325,9 @@ here.
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
   it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.
+- The machine's wall in a word (Walled, Missing, Bare) and what the person's switch does have one writer, `wallShown` (`lib/wall.ts`,
+  proved by `contracts/wall-shown.contract.ts`), and one table of how a word is drawn, `WALL_WORDS`: Setup's row reads both
+  (`components/setup/WallRow.tsx`), and the standing mark in the machine bar (`components/frame/WallMark.tsx`) is drawn at Bare alone.
 - A failed read has one writer: a page draws it with `ReadTrouble` (`components/frame/ReadTrouble.tsx`), and a string or a frame of its
   own takes `troubleLine` or `troubleOf` (`lib/api/read.ts`, its words `troubleWords`, proved by `contracts/read-trouble.contract.ts`),
   by the kind of failure: the api's words where it refused, the answer's message where it answered what the board does not read, and

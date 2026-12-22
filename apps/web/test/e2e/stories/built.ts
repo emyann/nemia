@@ -101,6 +101,22 @@ export const builtIds = (dir: string) => {
 };
 
 /**
+ * The files of the stories the static build in `dir` holds, once each: those Storybook's sidebar shows, whose tags hold `dev`, and those
+ * it holds in its index alone.
+ * @param dir The folder of a static build.
+ */
+export const builtShown = (dir: string) => {
+  const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as {
+    entries: Record<string, { type: string; importPath: string; tags?: string[] }>;
+  };
+  const stories = Object.values(index.entries).filter((entry) => entry.type === 'story');
+  const files = (shown: boolean) => [
+    ...new Set(stories.filter((entry) => (entry.tags ?? []).includes('dev') === shown).map((entry) => entry.importPath)),
+  ];
+  return { shown: files(true), hidden: files(false) } satisfies { shown: string[]; hidden: string[] };
+};
+
+/**
  * What a story is drawn in by `openStory`: pixels of a picture to one of the page, whether nothing may move, and the theme Storybook's
  * toolbar is set to, where it is not the page's own.
  */

@@ -9,8 +9,8 @@ import type { Backend } from './backend.ts';
 import { hostBackend } from './host.ts';
 import { UNREAD, wallBackend, wallLast, type WallAt, type WallRead } from './wall-backend.ts';
 
-/** Leave to run bare, the layer above's: whether a session of a harness may, asked at each start, and what a refused one is told to do. */
-export type BareLeave = { readonly allowed: (harness: string | undefined) => boolean; readonly words: string };
+/** Leave to run bare, the layer above's: whether a session may, asked at each start, and what a refused one is told to do. */
+export type BareLeave = { readonly allowed: () => boolean; readonly words: string };
 
 /** Where the two backends are built, the leave to run bare, and how the machine's wall is read (`wallLast` where a test gives none). */
 export type ChosenAt = WallAt & { readonly bare?: BareLeave | undefined; readonly read?: () => WallRead | undefined };
@@ -39,7 +39,7 @@ export const chosenBackend = (at: ChosenAt) => {
     place: (r, own) => {
       const found = read();
       if (found === undefined) return { refused: UNREAD };
-      const on = startsOn(found.kind, bare?.allowed(r.harness) ?? true);
+      const on = startsOn(found.kind, bare?.allowed() ?? true);
       if (on === 'wall') return wall.place(r, own);
       if (on === 'host') return host.place(r);
       return { refused: [found.kind === 'missing' ? found.words : '', bare?.words ?? ''].filter(Boolean).join(' ') };

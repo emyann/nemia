@@ -1159,7 +1159,7 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) restarted by the runtime when it ends; it writes the conditions its `writes:` names. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`)."
     },
     {
       "term": "Proposal",
@@ -1454,7 +1454,7 @@
     },
     {
       "term": "Fix",
-      "meaning": "a need's fix started on this server, filed on the runtime as a `command` task so its output is kept and followed (`startFix`, `followFix`); a workflow's fix only where its factory's places are trusted (`fixRefusal`, `nemia factory trust <factory>`), a builtin place's for any person; its answers reach it as `NEMIA_ANSWER_<NAME>`.",
+      "meaning": "a need's fix started on this server, filed on the runtime as a `machine` task (a command run on the host, outside the wall) so its output is kept and followed (`startFix`, `followFix`); a workflow's fix only where its factory's places are trusted (`fixRefusal`, `nemia factory trust <factory>`), a builtin place's for any person; its answers reach it as `NEMIA_ANSWER_<NAME>`.",
       "type": "FixFollowed"
     },
     {

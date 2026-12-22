@@ -1,0 +1,13 @@
+apps/web/src/components/factory/FactorySettings.stories.tsx#WithTemplate
+apps/web/src/components/factory/FactorySettings.stories.tsx#WithTemplateNarrow
+apps/web/src/components/factory/FactorySettings.stories.tsx#WithoutTemplate
+apps/web/src/components/factory/FactorySettings.stories.tsx#DefaultFactory
+apps/web/src/components/factory/FactorySettings.stories.tsx#Waiting
+apps/web/src/components/factory/FactorySettings.stories.tsx#WaitingNarrow
+apps/web/src/components/factory/FactorySettings.stories.tsx#Automation
+apps/web/src/components/factory/FactorySettings.stories.tsx#AutomationNarrow
+apps/web/src/components/factory/FactorySettings.stories.tsx#Rules
+apps/web/src/components/factory/FactorySettings.stories.tsx#RulesNarrow
+apps/web/src/components/factory/FactorySettings.stories.tsx#RuleEditing
+apps/web/src/components/factory/FactorySettings.stories.tsx#NemiaReads
+apps/web/src/components/factory/FactorySettings.stories.tsx#Unknown

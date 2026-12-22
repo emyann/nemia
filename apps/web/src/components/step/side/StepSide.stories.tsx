@@ -23,7 +23,7 @@ function Panel({ run, step, width = 420 }: { run: RunDetail; step: string; width
 }
 
 /** The design step done: the head line without a default, its caps set, two tries with the answer under the first. */
-export const DesignDone: StoryObj = {
+export const Done: StoryObj = {
   render: () => <Panel run={twoSteps(intake, design)} step="design" />,
   play: async ({ canvasElement }) => {
     const side = canvasElement.querySelector('[data-step-side="design"]');
@@ -48,7 +48,7 @@ export const DesignDone: StoryObj = {
 };
 
 /** The same panel at 360 px: it stacks, nothing clips and nothing scrolls sideways. */
-export const DesignDoneNarrow: StoryObj = {
+export const DoneNarrow: StoryObj = {
   render: () => <Panel run={twoSteps(intake, design)} step="design" width={360} />,
   play: async ({ canvasElement }) => {
     const side = canvasElement.querySelector<HTMLElement>('[data-step-side]');
@@ -57,7 +57,7 @@ export const DesignDoneNarrow: StoryObj = {
 };
 
 /** A step taking a declared hand-off and a thing the loop hands: the second drawn dashed, and the shared try shows no cost. */
-export const ImplementLooped: StoryObj = {
+export const Looped: StoryObj = {
   render: () => (
     <Panel
       run={twoSteps({ ...design, name: 'design', spec: specOf('planner', [], 'spec', null, null) }, implement, true)}
@@ -75,7 +75,7 @@ export const ImplementLooped: StoryObj = {
 };
 
 /** A review step done: it takes the change, and signs off. */
-export const ReviewDone: StoryObj = {
+export const SignsOff: StoryObj = {
   render: () => (
     <Panel
       run={twoSteps(implement, {
@@ -133,7 +133,7 @@ export const WaitsOnYou: StoryObj = {
 };
 
 /** A first step that takes the brief alone, dotted, with three tries. */
-export const IntakeBrief: StoryObj = {
+export const BriefAlone: StoryObj = {
   render: () => {
     const tries = [
       tryOf(1, CODES.done, true, { ...PLAN, outcome: 'blocked', summary: 'Is it a fix?' }, false),

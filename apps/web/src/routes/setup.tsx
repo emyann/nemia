@@ -7,19 +7,26 @@ import { HarnessChecks } from '@/components/setup/HarnessChecks';
 import { HarnessChoice, HarnessSkipped } from '@/components/setup/HarnessChoice';
 import { PairingApprovals, PairingsReading } from '@/components/setup/PairingApprovals';
 import { ReadinessList, ReadinessReading } from '@/components/setup/ReadinessList';
+import { WallRow } from '@/components/setup/WallRow';
 import { approvePairing, pairingsQuery } from '@/lib/api/pairing';
 import { quotaQuery } from '@/lib/api/quota';
 import { readinessQuery } from '@/lib/api/readiness';
+import { wallQuery } from '@/lib/api/wall';
 import { quotaTitle } from '@/lib/quota';
 import { harnessAsked } from '@/lib/setup';
 import { useHarnessActivation } from '@/lib/useHarnessActivation';
 import { useNow } from '@/lib/useNow';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
-/** Settings' Setup, at /setup: what the server needs to run its factories. Its loader reads the readiness read. */
+/** Settings' Setup, at /setup: what the server needs to run its factories. Its loader reads the readiness, and the
+ * wall beside it, asked once: where the wall does not read, the readiness still draws the page. */
 export const Route = createFileRoute('/setup')({
   staticData: { frame: 'reading' },
-  loader: ({ context }) => context.queryClient.ensureQueryData(readinessQuery),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(readinessQuery),
+      context.queryClient.ensureQueryData({ ...wallQuery, retry: false }).catch(() => undefined),
+    ]),
   component: SetupPage,
   pendingComponent: SetupReading,
   errorComponent: ({ error }) => <ReadTrouble what="what this server has in place" error={error} then="Read it at the server's shell." />,
@@ -30,12 +37,14 @@ export const Route = createFileRoute('/setup')({
  * not skipped it in this browser (`harnessAsked`), the question of which to activate (`HarnessChoice`), with a failed install's run under
  * its option; the harness the read reports being activated, whoever started it, shown instead, so its install's run, its sign-in and its
  * two checks show there, after a reload too; each harness activated, its two checks (`HarnessChecks`);
- * the readiness read, each piece with its fixes, a press starting one the server runs; and the pairings that wait on the person's
- * approval. The activation is the one the welcome drives too (`useHarnessActivation`).
+ * the readiness read, each piece with its fixes, a press starting one the server runs, the machine's wall with its
+ * switch (`WallRow`); and the pairings that wait on the person's approval. The activation is the one the welcome drives too
+ * (`useHarnessActivation`).
  */
 function Readiness() {
   const { data } = useSuspenseQuery(readinessQuery);
   const quota = useQuery(quotaQuery);
+  const wall = useQuery(wallQuery).data;
   const a = useHarnessActivation(data.pieces);
   const now = useNow(60_000);
   const quotaWords = quota.data === undefined ? undefined : quotaTitle(quota.data, new Date(now));
@@ -88,7 +97,7 @@ function Readiness() {
           ))}
         </div>
       )}
-      <ReadinessList readiness={data} {...a.starts} />
+      <ReadinessList readiness={data} {...(wall === undefined ? {} : { wall: <WallRow wall={wall} /> })} {...a.starts} />
     </section>
   );
 }

@@ -5,11 +5,9 @@
  * defaults are not read here; a word of one repository goes in its factory's own overlay.
  *
  * What is let through, and only it (`ALLOWED`): a link to Anthropic's own documentation, whose path is that site's; the run's branch
- * prefix `wf/`, which Nemia's machinery names; the store's folder of workflows in a fence
- * (`${{ settings.storeRoot }}/workflows/**`); and the comment lines
- * of `ci-log.ts`, in the carried folder beside `pull-request.ts`, that say what its generic parser reads of node:test's, tsc's,
- * oxlint's and tsverify's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server,
- * which the step that needs one names.
+ * prefix `wf/`, which Nemia's machinery names; and the comment lines of `ci-log.ts`, in the carried folder beside `pull-request.ts`,
+ * that say what its generic parser reads of node:test's, tsc's, oxlint's and tsverify's output. An agent names only its own skills, the
+ * place's and the interview (`ROLE_SKILLS`), and no MCP server, which the step that needs one names.
  *
  * Each word is first refused in planted text (`PLANTED`), each allowance is held to its place, and each file is read for a name it must
  * hold, so a file moved or emptied cannot make the guard pass by reading nothing.
@@ -81,11 +79,6 @@ const ALLOWED: Array<{ what: string; files: RegExp; pattern: RegExp }> = [
     pattern: /https:\/\/(?:(?:code|docs|platform)\.claude\.com|docs\.anthropic\.com)\/\S*/g,
   },
   { what: "the run's branch prefix", files: /./, pattern: /(?<![\w$])wf\\?\//g },
-  {
-    what: "the store's folder of workflows",
-    files: /^agents\/[\w-]+\/agent\.yaml$/,
-    pattern: /\$\{\{\s*settings\.storeRoot\s*\}\}\/workflows\//g,
-  },
   {
     what: "the parser's comment lines",
     files: /^carried\/ci-log\.ts$/,
@@ -204,7 +197,6 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
     ['workflows/w/s.md', `Read ${link}, then docs/architecture.md. Read https://example.test/docs/architecture.md.`],
     ['workflows/w/WORKFLOW.md', 'path: workflows/w/s.schema.json'],
     ['workflows/w/s.yaml', 'check: node workflows/w/x.ts'],
-    ['agents/x/instructions.md', 'never write ${{ settings.storeRoot }}/workflows/x'],
     ['carried/landing.ts', ' * a TypeScript error, as tsc prints it, and oxlint'],
     ['workflows/w/ci-log.ts', ' * a TypeScript error, as tsc prints it'],
     ['carried/ci-log.ts', 'const lint = "oxlint";'],
@@ -214,7 +206,6 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
     'workflows/w/s.md: docs/',
     'workflows/w/WORKFLOW.md: workflows/',
     'workflows/w/s.yaml: workflows/',
-    'agents/x/instructions.md: workflows/',
     'carried/landing.ts: oxlint',
     'carried/landing.ts: tsc',
     'workflows/w/ci-log.ts: tsc',
@@ -226,7 +217,7 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
 test('each allowance lets through what stands in its place, and the matcher takes a word whole', () => {
   const files = new Map([
     ['workflows/w/s.md', `Read https://code.claude.com/docs/en/overview. A branch of wf/<run>/<leaf>, \`wf\\/x\`; $WF_RUN.`],
-    ['agents/x/agent.yaml', '- Edit(${{ settings.storeRoot }}/workflows/**)\n- mcp__playwright__browser_click\n'],
+    ['agents/x/agent.yaml', '- mcp__playwright__browser_click\n'],
     ['carried/ci-log.ts', ' * oxlint draws its rule; tsc prints `error TS`; node --test prints `not ok`\n'],
     ['nemia.yaml', '      default: npm run --if-present lint\n'],
     ['RULES.md', 'a wfx of the workflows, $800, the implementer, From designs, B78'],

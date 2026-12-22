@@ -2765,8 +2765,8 @@ output: implement.schema.json   # screenshots, pages
 
 **Looking is a skill, not a step.** `.claude/skills/look/SKILL.md`, in this repository, says how any step
 looks at the web app. It reads the e2e's PNGs. It serves the app on ports of its own and photographs every
-page with the browser's `browser_*` tools (`.mcp.json`), and never with `browser_run_code_unsafe`, which a
-step that could reach it denies in its agent's `disallowedTools:`, and no allow reaches in `dontAsk`. And it judges
+page with the browser's `browser_*` tools (`.mcp.json`), and never with `browser_run_code_unsafe`, which
+no allow reaches in `dontAsk` and an agent in another mode may deny in its `disallowedTools:`. And it judges
 the layout, both themes, and what a person notices first. It writes nothing into the workspace.
 
 A `review` with `tools: Read, Grep, Glob, Bash` in `permissionMode: dontAsk` cannot edit, by machinery rather than by

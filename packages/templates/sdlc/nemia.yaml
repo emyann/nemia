@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Four workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, and quick builds a change its card settles with no spec. Nemia's own stats-review workflow is on every factory's list beside them. Five agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer, and an usher, who only routes cards, on a small model. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the landing add-on the factory has (github-landing or local-landing) and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 19.0.0
+  version: 20.0.0
   rules:
     path: RULES.md
   settings:
@@ -43,11 +43,6 @@ spec:
       description: The areas a card's title and its area= label name, in the words RULES.md writes them in.
       default: the top-level folders of the repository
       group: Labels
-    storeRoot:
-      type: string
-      description: "The Nemia store whose factories, workflows and inbox every agent's fence refuses to edit, written as Claude Code reads a path in a permission rule: ~/ for one under your home, and two slashes for any other absolute path (//srv/nemia), since one slash reads from the settings' folder and the deny would match nothing."
-      default: ~/.agent-workflows
-      group: Machine
   labelValues: "${{ settings.labelValues }}"
   requiredLabels: "${{ settings.requiredLabels }}"
   radius:
@@ -61,7 +56,7 @@ spec:
     addOns:
       - { name: github-landing, whenSetting: { github: true } }
       - { name: local-landing, whenSetting: { github: false } }
-    removedSettings: [github]
+    removedSettings: [github, storeRoot]
     removedOutputs: [build/implement.pullRequest, quick/implement.pullRequest]
   firstWorkflow: quick
   triggers:

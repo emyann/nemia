@@ -266,6 +266,21 @@ export const SecondStepDone: Story = {
   },
 };
 
+/** The factory just made, its folder's trust left for later: Trust is the one filled action, and Done, outlined, leads to the factory. */
+export const SecondStepWaiting: Story = {
+  args: { factory: ACME, from: 'new' },
+  parameters: { msw: volumeStore() },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement, 'choose');
+    await useFolder(page, '/home/you/code/acme', userEvent);
+    await loaded(canvasElement, 'trust');
+    await userEvent.click(within(page).getByRole('button', { name: 'Not now' }));
+    await loaded(canvasElement, 'waiting');
+    await expect(within(page).getByRole('button', { name: 'Trust' })).toBeEnabled();
+    await expect(within(page).getByRole('link', { name: 'Done' })).toHaveAttribute('href', `/factories/${ACME}/runs`);
+  },
+};
+
 /** The second step at a phone's width: it stacks as the welcome's does. */
 export const SecondStepNarrow: Story = { ...SecondStep, decorators: [narrowColumn] };
 

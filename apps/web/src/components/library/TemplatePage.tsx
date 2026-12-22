@@ -4,7 +4,7 @@ import { Body } from '@/components/ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { templateAgentsQuery, templateQuery, templateWorkflowsQuery } from '@/lib/api/templates';
-import { addOnsFor, madeFrom } from '@/lib/packages';
+import { addOnsFor, madeFrom, offeredTemplates } from '@/lib/packages';
 import { gatesOf } from '@/lib/stepTags';
 import { PackageHead, PackageProblems, PackageRow, PackageSection } from './PackageParts';
 
@@ -67,9 +67,9 @@ function Listed({ items, none }: { items: readonly string[]; none: string }) {
 }
 
 /**
- * A template's page in the Library: what it is, the way to make a factory from it, its workflows with their shapes and its agents;
- * beside them, the factories made from it, the add-ons for it, and what else it holds. Each problem that stops it being applied is said
- * under its head.
+ * A template's page in the Library: what it is, the way to make a factory from it where the form offers it, its workflows with their
+ * shapes and its agents; beside them, the factories made from it, the add-ons for it, and what else it holds. Each problem that stops it
+ * being applied is said under its head.
  * @param props.name The template's name.
  */
 export function TemplatePage({ name }: { name: string }) {
@@ -79,6 +79,7 @@ export function TemplatePage({ name }: { name: string }) {
   const addOns = addOnsFor(name, addOnsRead ?? []);
   const factories = madeFrom(name, factoriesRead ?? []);
   const { status } = template;
+  const creates = offeredTemplates([template]).length > 0 && (status.problems ?? []).length === 0;
   return (
     <article className="flex flex-col gap-8" data-template-page={name}>
       <PackageHead
@@ -87,7 +88,7 @@ export function TemplatePage({ name }: { name: string }) {
         version={template.spec.version}
         line={template.spec.description}
         action={
-          (status.problems ?? []).length === 0 && (
+          creates && (
             <CutButton to="/new-factory" search={{ template: name }}>
               Create a factory
             </CutButton>

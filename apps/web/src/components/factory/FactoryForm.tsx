@@ -94,10 +94,9 @@ function useFactoryForm(
   const create = useMutation({
     mutationFn: (sent: Sent) =>
       sent.from === undefined ? createFactory(sent.name) : applyTemplate(sent.name, sent.from.template, sent.from.sets),
-    onSuccess: async (_answer, sent) => {
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['factories'] });
       void queryClient.invalidateQueries({ queryKey: ['readiness'] });
-      onMade(sent.name, sent.from === undefined ? 'scratch' : 'template');
     },
     onError: (error, sent) => {
       if (placeOf(error, sent) === 'name') onNameRefused();
@@ -135,7 +134,10 @@ function useFactoryForm(
     send: () => {
       if (!ready) return;
       const from = chosen && { template: chosen.metadata.name, sets: setsOf(reads, values) };
-      create.mutate({ name: name.trim(), from });
+      create.mutate(
+        { name: name.trim(), from },
+        { onSuccess: (_answer, sent) => onMade(sent.name, sent.from === undefined ? 'scratch' : 'template') },
+      );
     },
   };
 }
@@ -190,7 +192,7 @@ function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
  * first one offered. A parameter left at its default is not sent, and another template picked starts its fields again. A refusal is said
  * in the api's words beside what caused it (`refusalPlaceOf`): under the name, which takes the focus, under the template, or beside
  * Create; it goes once what caused it is edited. Once the api answered, the factories are read again and `onMade` is told the factory's
- * name and how it was made.
+ * name and how it was made, unless the person has left the form by then: they stay where they went.
  */
 export function FactoryForm({
   templates,

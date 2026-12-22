@@ -42,3 +42,12 @@ export const Mill: Story = {
     );
   },
 };
+
+/** `blank`, the empty template a factory made from none stands on: the form offers it as No template, so its page leads to no form. */
+export const Blank: Story = {
+  args: { name: 'blank' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-template-page="blank"]')).toBeVisible();
+    await expect(within(canvasElement).queryByRole('link', { name: 'Create a factory' })).toBeNull();
+  },
+};

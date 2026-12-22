@@ -5,10 +5,13 @@ import { MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { useVolumeStep, type Added, type Mode, type VolumeBody } from '@/lib/useVolumeStep';
 import { modeOffered, type VolumeScreen } from '@/lib/volumeStep';
 import { FactoryTrust } from '../factory/FactoryTrust';
+import { routeLink } from '../nav/routeLink';
 import { AddressPick } from './AddressPick';
 import { FolderPick, InitOffer } from './FolderPick';
 import { NewRepository } from './NewRepository';
 import { VolumeWays } from './VolumeWays';
+
+const RouterLinkButton = routeLink(Button);
 
 /** Where the step is opened from: the welcome, a factory's Settings, or the New factory page, whose second step it is. */
 type OpenedFrom = 'welcome' | 'settings' | 'new';
@@ -91,7 +94,7 @@ function StepFoot({
   noFactory: boolean;
   next: ReturnType<typeof useVolumeStep>['next'];
 }) {
-  if (from === 'new' && given !== undefined) return <NewFoot factory={given} added={screen === 'done' || screen === 'waiting'} />;
+  if (from === 'new' && given !== undefined) return <NewFoot factory={given} screen={screen} />;
   const toSettings = from === 'settings' && given !== undefined;
   const skip = toSettings ? 'Back' : 'Skip';
   return (
@@ -115,14 +118,22 @@ function StepFoot({
   );
 }
 
-/** The foot for the factory `factory` just made: Skip, and Done once a folder is `added`, both to the factory's Runs. */
-function NewFoot({ factory, added }: { factory: string; added: boolean }) {
+/**
+ * The foot for the factory `factory` just made: Skip, and Done once a folder is added, both to the factory's Runs. Done is outlined while
+ * the folder waits on its trust, since Trust is that screen's one filled action.
+ */
+function NewFoot({ factory, screen }: { factory: string; screen: VolumeScreen }) {
   return (
     <footer className="flex flex-wrap items-center justify-between gap-3">
       <TextLink to="/factories/$factory/runs" params={{ factory }} data-welcome-skip>
         Skip
       </TextLink>
-      {added && (
+      {screen === 'waiting' && (
+        <RouterLinkButton to="/factories/$factory/runs" params={{ factory }} variant="outlined" data-welcome-next>
+          Done
+        </RouterLinkButton>
+      )}
+      {screen === 'done' && (
         <CutButton to="/factories/$factory/runs" params={{ factory }} data-welcome-next>
           Done
         </CutButton>

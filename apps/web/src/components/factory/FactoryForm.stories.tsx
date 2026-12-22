@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Template } from 'objects';
@@ -15,6 +17,7 @@ import {
   templatesServed,
   writesRefused,
 } from '../../../.storybook/fixtures/templates';
+import { Button } from '@/components/ui/ds';
 import type { FactoryMade } from '@/lib/factoryStep';
 import { FactoryForm } from './FactoryForm';
 
@@ -96,6 +99,34 @@ export const Made: Story = {
     await sendIt(canvasElement, userEvent);
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app', 'template'), { timeout: 5000 });
     await expect(sent).toEqual([{ route: 'POST /api/factories', body: { name: 'my-app', template: { name: 'sdlc' } } }]);
+  },
+};
+
+/** The form on a page a press leaves, and whether a create is still out once it is gone. */
+function Leaving({ width, ...args }: Args) {
+  const [left, setLeft] = useState(false);
+  const out = useIsMutating();
+  return (
+    <div className="flex flex-col items-start gap-4" style={{ width }} data-creates-out={out}>
+      {left ? 'Another page' : <FactoryForm {...args} />}
+      <Button variant="outlined" onPress={() => setLeft(true)}>
+        Leave
+      </Button>
+    </div>
+  );
+}
+
+/** Left while its create is out: the factory is made, and the person who left is not told, so nothing takes them from where they went. */
+export const LeftBeforeMade: Story = {
+  render: (args) => <Leaving {...args} />,
+  play: async ({ args, canvasElement, userEvent }) => {
+    const page = canvasElement.querySelector('[data-creates-out]');
+    await sendIt(canvasElement, userEvent);
+    await waitFor(() => expect(page).toHaveAttribute('data-creates-out', '1'));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(page).toHaveAttribute('data-creates-out', '0'), { timeout: 5000 });
+    await expect(sent).toHaveLength(1);
+    await expect(args.onMade).not.toHaveBeenCalled();
   },
 };
 

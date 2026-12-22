@@ -17,6 +17,9 @@
  *   file, the engine's `wall.reads`);
  * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`.
  *
+ * Not every law is proved: the solver runs out of work on the prefix test of paths for nine of the eleven (`unknown`), and rows of
+ * `src/harness/wall.test.ts` hold them.
+ *
  * A grant may lie inside a denied folder (the session's worktree inside the store): what is refused is a grant that holds one. The
  * session's folder, a mount or a write that holds one is refused, the session not started (fail closed); a read that holds one is
  * dropped, since reads are gathered from the machine (a `PATH` entry of `$HOME` itself) and the session was not handed it.
@@ -65,8 +68,7 @@ const handed = (g: WallGiven) => [g.cwd, ...g.mounts.map((m) => m.path), ...g.wr
 const refusedHere = (g: WallGiven) => handed(g).some((p) => holdsDenied(g, p));
 
 /** Whether `grants` gives `path` at `mode`. */
-const granted = (grants: readonly Grant[], path: string, mode: GrantMode) =>
-  grants.some((x) => x.path === path && x.mode === mode);
+const granted = (grants: readonly Grant[], path: string, mode: GrantMode) => grants.some((x) => x.path === path && x.mode === mode);
 
 /** Whether a mount names `p`. */
 const mounted = (g: WallGiven, p: string) => g.mounts.some((m) => m.path === p);
@@ -121,15 +123,12 @@ const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
       description: 'Each read that holds no denied folder is given back, to read at least',
       condition: ({ input: [g], output }) =>
         output.kind === 'walled'
-          ? g.reads.every(
-              (p) => holdsDenied(g, p) || granted(output.grants, p, 'read') || granted(output.grants, p, 'write'),
-            )
+          ? g.reads.every((p) => holdsDenied(g, p) || granted(output.grants, p, 'read') || granted(output.grants, p, 'write'))
           : true,
     },
     noGrantHoldsADeniedFolder: {
       description: 'No grant gives back the home or a store whole, nor a folder that holds one',
-      condition: ({ input: [g], output }) =>
-        output.kind === 'walled' ? output.grants.every((x) => !holdsDenied(g, x.path)) : true,
+      condition: ({ input: [g], output }) => (output.kind === 'walled' ? output.grants.every((x) => !holdsDenied(g, x.path)) : true),
     },
     nothingNotGiven: {
       description: 'A wall gives back no path it was not given',

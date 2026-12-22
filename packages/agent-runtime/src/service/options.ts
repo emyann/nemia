@@ -3,6 +3,7 @@
  * reports it gives — and what the engine refuses of its options before it builds anything.
  */
 import { Layer, Predicate } from 'effect';
+import path from 'node:path';
 import { own, type Event } from '../core/index.ts';
 import type { HarnessArgs, RunnerOps } from '../harness/index.ts';
 import { Admission, type IoCounts, type ObserveCount, type RefusedMove, type StoreOps, type TaskView } from '../core/engine/index.ts';
@@ -118,6 +119,12 @@ export type EngineOptions = {
    * operator caps to bound every limited session together. A unit name ending `.slice`. Absent: the user manager's root slice.
    */
   cgroupParent?: string;
+  /**
+   * What the wall backend grants or keeps from a walled session, besides the home and the runtime's store it always keeps (`wallBackend`):
+   * `reads`, folders and files every session may read (the layer above's own, such as the file a client finds its daemon by), and
+   * `denied`, folders no session may read. Each an absolute path, as `path.resolve` gives it. Absent: none.
+   */
+  wall?: { reads?: string[]; denied?: string[] };
   /** The sessions at work at once in each pool: a whole number from 1. Absent: no ceiling, and nothing is admitted but by `admit`. */
   maxConcurrent?: number;
   /**
@@ -549,6 +556,28 @@ const memoryOptionRefusalOf = (name: string, given: unknown, what: string) => {
 };
 
 /**
+ * Why `wall` cannot be held, or `undefined`: not an object of `reads` and `denied` alone, each a list of absolute paths.
+ * @param wall The engine's `wall` option, of any shape.
+ */
+const wallRefusalOf = (wall: unknown) => {
+  if (wall === undefined) return undefined;
+  const given: Record<string, unknown> = typeof wall === 'object' && wall !== null && !Array.isArray(wall) ? { ...wall } : {};
+  const sane = (v: unknown) =>
+    v === undefined || (Array.isArray(v) && v.every((p) => typeof p === 'string' && path.isAbsolute(p) && path.resolve(p) === p));
+  if (
+    typeof wall !== 'object' ||
+    wall === null ||
+    Array.isArray(wall) ||
+    Object.keys(given).some((k) => k !== 'reads' && k !== 'denied') ||
+    !sane(given.reads) ||
+    !sane(given.denied)
+  ) {
+    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'] }\`, each a list of absolute paths, or leave it out.`;
+  }
+  return undefined;
+};
+
+/**
  * Why `defaultLimits`, `defaultRequests`, `reserved`, `machine` or `cgroupParent` cannot be held, or `undefined`: a `defaultLimits`,
  * a `defaultRequests` or a `reserved` that is not `{ memory }` of a quantity (`memoryOptionRefusalOf`); a default request above the
  * default limit, which would file every task promised more than it may use; a `machine` that is not a function; a `cgroupParent`
@@ -574,6 +603,8 @@ const limitsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
     return `\`defaultRequests.memory: ${options.defaultRequests?.memory}\` is above \`defaultLimits.memory: ${options.defaultLimits?.memory}\`: every task filed with neither would be promised more than it may use. Lower the default request to the limit or under it, or raise the limit.`;
   if (options.machine !== undefined && typeof options.machine !== 'function')
     return '`machine` is a function, `() => { totalBytes, availableBytes } | undefined`, asked once per pass: give one, or leave it out for `/proc/meminfo`.';
+  const wall = wallRefusalOf(options.wall);
+  if (wall !== undefined) return wall;
   const parent: unknown = options.cgroupParent;
   if (parent !== undefined && (typeof parent !== 'string' || !SLICE.test(parent) || parent === '-.slice')) {
     return `\`cgroupParent: ${JSON.stringify(parent) ?? typeof parent}\` is not a systemd slice. Give a unit name ending \`.slice\`, like \`sessions.slice\`, or leave it out for the user manager's own.`;

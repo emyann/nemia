@@ -37,7 +37,7 @@ export const hostBackend = (at: ScopeAt = {}) => {
     word === 'memoryLimit'
       ? (scopeWords() ?? 'A memory limit cannot be held here.')
       : word === 'networkNone'
-        ? "`network: 'none'` asks for a session with no network, and the host backend runs sessions bare, with nothing below the harness to cut it off. Leave `network` off the task, which is open, or run the engine on a backend that walls its sessions (none ships yet: docs/backends.md)."
+        ? "`network: 'none'` asks for a session with no network, and the host backend runs sessions bare, with nothing below the harness to cut it off. Leave `network` off the task, which is open, or run the engine where the wall backend can wall its sessions (bubblewrap or Seatbelt, which still leave the network open: docs/backends.md)."
         : `The host backend cannot give \`${word}\`. Leave it off the task.`;
   return {
     declared: {
@@ -48,6 +48,8 @@ export const hostBackend = (at: ScopeAt = {}) => {
       get walls() {
         return wallsOf(holds());
       },
+      processes: 'shared',
+      need: { met: true },
       refusals,
     },
     place: (r) => {

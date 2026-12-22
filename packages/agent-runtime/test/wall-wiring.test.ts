@@ -1,0 +1,61 @@
+/**
+ * The wiring the wall's proof does not see: a detached run's harness command is the backend's `wrap` of it, written into the run file's
+ * plan so the worker, which stays outside the wall, spawns the wrapped command; the harness's own folders reach `place`; and a
+ * backend that wraps with no scope leaves the run unscoped.
+ */
+import { test, type TestContext } from 'vitest';
+import assert from 'node:assert/strict';
+import { Effect } from 'effect';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
+import { commandHarness } from '../src/harness/command/command.ts';
+import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
+import type { Backend, Placed } from '../src/harness/backend.ts';
+import { hostBackend } from '../src/harness/host.ts';
+import { until } from '../src/waits/index.ts';
+import { holder, kept, run } from './attached-held.ts';
+
+/** A backend that records the folders it was given and wraps every command in a shell that writes `marker` first. */
+const marking = (marker: string, seen: (string[] | undefined)[]) =>
+  ({
+    declared: hostBackend().declared,
+    place: (_r, own) => {
+      seen.push(own === undefined ? undefined : [...own]);
+      return {
+        argv: [],
+        wrap: ({ cmd, args }) => ({ cmd: 'sh', args: ['-c', `echo walled > '${marker}'; exec "$@"`, 'sh', cmd, ...args] }),
+      } satisfies Placed;
+    },
+  }) satisfies Backend;
+
+test('a detached run starts the wrapped command, with its harness folders, and no scope', async (t: TestContext) => {
+  const root = scratch('ae-wall-wiring-');
+  const cwd = scratch('ae-wall-wiring-cwd-');
+  const marker = path.join(cwd, 'walled');
+  const seen: (string[] | undefined)[] = [];
+  const spec: HarnessSpec = { ...commandHarness, own: () => ['/an/own/folder'] };
+  const ops = detachedOps(spec, root, { backend: marking(marker, seen) });
+  await Effect.runPromise(ops.spawn({ name: 'ae/wall/1', brief: '', cwd, harness: 'command', config: { command: ['true'] } }));
+  await until(t, () => fs.existsSync(marker), 'the wrapped command to run', { everyMs: 50 });
+  assert.deepEqual(seen, [['/an/own/folder']]);
+  const run = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'command', 'ae_wall_1.json'), 'utf8')) as { cmd: string; scoped?: true };
+  assert.equal(run.cmd, 'sh');
+  assert.equal(run.scoped, undefined);
+});
+
+test("a held session starts Claude Code's command wrapped, with Claude Code's own folders", async (t: TestContext) => {
+  const { root, dir, request } = kept({});
+  const marker = path.join(dir, 'walled');
+  const seen: (string[] | undefined)[] = [];
+  const h = await holder(root, undefined, undefined, { backend: marking(marker, seen) });
+  t.onTestFinished(async () => {
+    fs.writeFileSync(path.join(dir, 'end'), '');
+    await h.close();
+  });
+  await Effect.runPromise(h.attached.ops.spawn(request));
+  await until(t, () => run(root)?.state === 'idle', 'the wrapped session idle after its first turn', { everyMs: 50 });
+  assert.equal(fs.existsSync(marker), true);
+  assert.equal(seen.length, 1);
+  assert.ok((seen[0] ?? []).length > 0, 'Claude Code was handed its own folders to write');
+});

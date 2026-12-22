@@ -36,6 +36,17 @@ export const claudeFolderEnv = (folder: string | undefined) =>
     ? ({} satisfies Record<string, string>)
     : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() } satisfies Record<string, string>);
 
+/**
+ * What a session of a task writes of its own, which a wall gives back to it: its config folder, where the engine's credentials are kept,
+ * and the `.claude.json` that sits beside `~/.claude` where no `CLAUDE_CONFIG_DIR` moves it.
+ * @param folder The task's harness folder, or undefined for the engine's own.
+ */
+export const claudeOwn = (folder: string | undefined) => [
+  claudeFolderOf(folder),
+  claudeCredentialsHome(),
+  ...(folder === undefined && !process.env.CLAUDE_CONFIG_DIR ? [claudeConfigFile()] : []),
+];
+
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const readCache = Schema.decodeUnknownOption(Cache);
 

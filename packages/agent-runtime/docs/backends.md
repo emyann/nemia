@@ -8,10 +8,10 @@ A harness the engine is configured with may be marked to run on the host whateve
 
 ## The choice, at each start
 
-The engine hands its sessions one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the session starts
-inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
-what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed(harness)`, asked at each start with
-the task's harness, and `words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
+The engine hands its sessions one backend, `chosenBackend`, which asks at every start (`startsOn`): where the machine can wall, the
+session starts inside the wall, always; where it cannot, it starts on the host only if the layer above lets it run bare, and is refused otherwise, with
+what the wall needs and the layer's own words. Leave to run bare is `EngineOptions.wall.bare`: `allowed()`, asked at each start, and
+`words`, what a refusal says to do beside installing the wall. An engine given none lets every session run bare, as
 `ae` does. The orchestrator gives one, which reads a person's word (`storeWall`).
 
 **What the machine can do is read by one probe** (`wallNow`), which starts the wall's program in a child of its own, never in the

@@ -132,8 +132,8 @@ export type EngineOptions = {
    * `reads`, folders and files every session may read (the layer above's own, such as the file a client finds its daemon by), and
    * `denied`, folders no session may read. Each an absolute path, as `path.resolve` gives it. Absent: none.
    *
-   * `bare`, whether a session may run with no wall on a machine that cannot make one: `allowed`, asked at each start with the task's
-   * harness, and `words`, what a session refused for it is told to do after what the machine lacks. A machine that can wall always walls,
+   * `bare`, whether a session may run with no wall on a machine that cannot make one: `allowed`, asked at each start,
+   * and `words`, what a session refused for it is told to do after what the machine lacks. A machine that can wall always walls,
    * allowed or not. Absent: every session may run bare.
    */
   wall?: { reads?: string[]; denied?: string[]; bare?: BareLeave };
@@ -597,7 +597,7 @@ const wallRefusalOf = (wall: unknown) => {
     !sane(given.reads) ||
     !sane(given.denied)
   ) {
-    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'], bare: { allowed: (harness) => boolean, words: '…' } }\`, each optional and each path absolute, or leave it out.`;
+    return `\`wall: ${JSON.stringify(wall) ?? typeof wall}\` is not what the wall takes. Give \`{ reads: ['/abs/path'], denied: ['/abs/path'], bare: { allowed: () => boolean, words: '…' } }\`, each optional and each path absolute, or leave it out.`;
   }
   return undefined;
 };

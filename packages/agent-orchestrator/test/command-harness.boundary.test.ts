@@ -12,6 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import type { Need } from 'objects';
 import { testPlace } from '../place/memory/index.ts';
 import { declared } from '../place/memory/place.ts';
@@ -80,6 +81,8 @@ test(
   "LIVE: a script condition is filed on the daemon's engine, runs on its command harness, and its answer is taken as its route",
   WAITED,
   async (t) => {
+    allowBare(ROOT);
+    t.onTestFinished(() => fs.rmSync(path.join(ROOT, 'bare.json')));
     const e = engine(ENV);
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');

@@ -52,7 +52,7 @@ test('sdlc lists github-landing for a factory cloned from github.com and local-l
       { name: 'github-landing', whenSetting: { github: true } },
       { name: 'local-landing', whenSetting: { github: false } },
     ],
-    removedSettings: ['github'],
+    removedSettings: ['github', 'storeRoot'],
     removedOutputs: ['build/implement.pullRequest', 'quick/implement.pullRequest'],
   });
 });

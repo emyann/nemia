@@ -144,12 +144,15 @@ const workflowsAt = (rev: string) =>
  */
 function descends(head: string, tip: string) {
   const known = run('git', ['cat-file', '-e', `${head}^{commit}`]);
-  if (known.status === null) throw new Refusal(`cannot tell whether ${head.slice(0, 12)} is known here, since \`git cat-file\` did not run: ${known.err}`);
+  if (known.status === null)
+    throw new Refusal(`cannot tell whether ${head.slice(0, 12)} is known here, since \`git cat-file\` did not run: ${known.err}`);
   if (known.status !== 0) return false;
   const ran = run('git', ['merge-base', '--is-ancestor', head, tip]);
   if (ran.status === 0) return true;
   if (ran.status === 1) return false;
-  throw new Refusal(`cannot tell whether ${head.slice(0, 12)} is an ancestor of ${tip.slice(0, 12)}, since \`git merge-base --is-ancestor\` failed: ${ran.err}`);
+  throw new Refusal(
+    `cannot tell whether ${head.slice(0, 12)} is an ancestor of ${tip.slice(0, 12)}, since \`git merge-base --is-ancestor\` failed: ${ran.err}`,
+  );
 }
 
 /**

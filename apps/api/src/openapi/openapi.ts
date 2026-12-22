@@ -21,6 +21,9 @@ export const EQUIVALENTS_HEADING = '### CLI and MCP';
 /** The one line of that section for an endpoint no command links. */
 export const NO_EQUIVALENT = 'No `nemia` command and no MCP tool calls this endpoint.';
 
+/** What stands in a tool's place for a link the MCP port has no tool of. */
+export const NO_TOOL = 'none';
+
 /** Who answers for a command when an agent calls it, in words. */
 const AGENT: Readonly<Record<string, string>> = {
   read: 'an agent reads it',
@@ -31,22 +34,23 @@ const AGENT: Readonly<Record<string, string>> = {
 };
 
 /**
- * What each endpoint a command links is said as under its own words, by its id: for every link of the table (`COMMAND_WORDS`, through
- * `toolsOf`), in the table's order, the command's line and usage, its tool on the MCP port, who answers for it when an agent calls it,
- * and the command's help as it is printed, in a block that keeps its `<words>`.
+ * What each endpoint a command links is said as under its own words, by its id: for every link of the table (`COMMAND_WORDS`), in the
+ * table's order, the command's line and usage, its tool on the MCP port (`toolsOf`) or that it has none, who answers for it when an
+ * agent calls it, and the command's help as it is printed, in a block that keeps its `<words>`.
  */
 const equivalentsByEndpoint = () => {
   const said = new Map<string, string[]>();
   for (const words of COMMAND_WORDS)
-    for (const tool of toolsOf(words)) {
+    for (const link of words.served ?? []) {
+      const tool = link.tool === false ? undefined : toolsOf(words).find((one) => one.endpoint === link.endpoint)?.tool;
       const answers =
         typeof words.class === 'string' ? (AGENT[words.class] ?? words.class) : 'an agent reads it, and the person is asked to set';
       const block = [
         `**Command** \`${`nemia ${words.name} ${words.usage}`.trim()}\``,
-        `**MCP tool** \`${tool.tool}\` · **When an agent calls it** ${answers}`,
+        `**MCP tool** ${tool === undefined ? NO_TOOL : `\`${tool}\``} · **When an agent calls it** ${answers}`,
         ['```text', ...words.help, '```'].join('\n'),
       ].join('\n\n');
-      said.set(tool.endpoint, [...(said.get(tool.endpoint) ?? []), block]);
+      said.set(link.endpoint, [...(said.get(link.endpoint) ?? []), block]);
     }
   return said;
 };

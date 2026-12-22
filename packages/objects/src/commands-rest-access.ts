@@ -45,6 +45,7 @@ export const ACCESS_WORDS = {
     why: "the api serves its endpoint with a handler of its own, which takes a token the person holds alone; a mode written decides what no role grants, never a tool's",
   },
   served: [{ endpoint: 'factories.setAccess', tool: false }],
+  port: { off: 'a mode written decides what no role grants, so the person alone sets it' },
 } as const satisfies CommandWords;
 
 /** The access words, in the order the help lists them. */

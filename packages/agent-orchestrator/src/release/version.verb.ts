@@ -125,6 +125,7 @@ const VERSION: Command<Versions> = {
   },
   writes: false,
   class: 'read',
+  port: { off: "it reads this machine's install; the server's release is the `server` tool's" },
   only: { side: 'cli', why: 'it says which code the command runs from; the api answers its own at GET /api/server?include=version' },
   handler: (_args) => Effect.flatMap(StoreRoot, (home) => versions(home)),
   print: (data, args) => {

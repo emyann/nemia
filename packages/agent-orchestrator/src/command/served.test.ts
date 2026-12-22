@@ -18,7 +18,6 @@ const LEFT_OUT = [
   'service restart',
   'service addresses',
   'doctor carry',
-  'readiness',
   'claude-token set',
   'claude-token status',
   'claude-token rm',

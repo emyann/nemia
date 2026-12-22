@@ -3,6 +3,7 @@
  * template's program (`WRITTEN_CONDITION_STATUSES`). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
+import { NAMESPACE_FOUND, RUN_NAMED } from './commands-flags.ts';
 import { isConditionReason } from './run-step.ts';
 import { CHECK_UNBLOCKS, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
@@ -31,6 +32,7 @@ function conditionRefusal({ status, try: tried, unblock, reason }: Args) {
 /** `nemia condition`: a condition of a step written for its try, True, False or Unknown, with the writer's words. */
 export const CONDITION_WORDS = {
   name: 'condition',
+  port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.condition' }],
   usage:
     '<runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]',
@@ -51,7 +53,7 @@ export const CONDITION_WORDS = {
   ],
   spec: {
     positionals: [
-      { key: 'runId', takes: 'required', kind: 'name' },
+      { key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED },
       { key: 'step', takes: 'required', kind: 'name' },
       { key: 'condition', takes: 'required', kind: 'name' },
     ],

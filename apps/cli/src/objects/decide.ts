@@ -11,21 +11,11 @@
  * the decision shows in full, so it asks for them whole (`?diffs=*`): the api answers none whole unless asked.
  */
 import readline from 'node:readline';
-import type { DecideCommand, Decidable, DecisionQuestion, RunDecision } from 'objects';
+import { DECIDE_WORDS, type DecideCommand, type Decidable, type DecisionQuestion, type RunDecision } from 'objects';
 import { Refused } from '../refused.ts';
 import { asked } from '../objects.ts';
-
-/** `nemia decide`'s help. */
-const DECIDE_HELP = `nemia decide <runId>
-
-What the run produced, and the choice it leaves you, as the api reads it (GET /api/runs/<runId>/decision):
-what it waits on, or the branches it touched, the lesson, the check-affecting diffs in full, what each
-step consumed, the skills its sessions loaded and the skills the brief names that none did, where each branch stands against the base, the collisions with other runs, the
-questions each step waiting on you asks, numbered as --answer <n>=<letter> names them, and the
-commands left to you, numbered. At a terminal it asks which to run: a nemia command runs as you would
-type it, its placeholders asked first; a git command is printed and never run.
-
-A step's closeout is \`nemia step <runId> <step>\`; its steps and waits, \`nemia get runs <runId>\`.`;
+import { textArg } from '../commands/requests.ts';
+import { typedOf } from './typed.ts';
 
 /** Where `decide` reads a person's answer, whether it asks at all, and how it runs a command it offers. */
 export type DecideIo = {
@@ -227,28 +217,6 @@ const terminal = (run: DecideIo['run']) => ({
 });
 
 /**
- * `--sensitive <globs>` (or `--sensitive=<globs>`) taken out of `args`, once, its comma-separated globs sent as the read's `?sensitive=`;
- * refused given twice or with no glob, before any run is read.
- */
-function sensitiveOf(args: readonly string[]) {
-  const rest: string[] = [];
-  let sensitive: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? '';
-    const given = arg === '--sensitive' ? args[++i] : arg.startsWith('--sensitive=') ? arg.slice('--sensitive='.length) : null;
-    if (given === null) {
-      rest.push(arg);
-      continue;
-    }
-    if (sensitive !== undefined) throw new Refused('nemia decide takes --sensitive once: give every glob in it, comma-separated');
-    if (given === undefined || given.startsWith('-') || given.split(',').every((glob) => glob.trim() === ''))
-      throw new Refused('nemia decide --sensitive takes its globs, comma-separated: nemia decide <runId> --sensitive "src/**,*.json"');
-    sensitive = given;
-  }
-  return sensitive === undefined ? { rest } : { rest, sensitive };
-}
-
-/**
  * `nemia decide <args>`: the screen of a run's decision, asked of the store `env` names, then, at a terminal, the command a person picks
  * run. Answers its exit code.
  * @param args The words typed after `decide`: the run's id, and `--sensitive <globs>`.
@@ -262,14 +230,10 @@ export async function decide(
   io: DecideIo = terminal(run),
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  if (args.includes('--help')) {
-    io.output.write(`${DECIDE_HELP}\n`);
-    return 0;
-  }
-  const { rest, sensitive } = sensitiveOf(args);
-  const [runId, ...more] = rest;
-  if (runId === undefined || runId === '' || runId.startsWith('-') || more.length)
-    throw new Refused(`nemia decide takes the run alone, and --sensitive <globs>: nemia decide <runId> (nemia decide --help)`);
+  const typed = typedOf(DECIDE_WORDS, args, (text) => io.output.write(text));
+  if (typed === undefined) return 0;
+  const runId = String(typed.runId);
+  const sensitive = textArg(typed, 'sensitive');
   const decision = await asked(
     'decide',
     (client) => client.runs.decision({ params: { runId }, query: { diffs: '*', ...(sensitive === undefined ? {} : { sensitive }) } }),

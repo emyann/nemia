@@ -5,24 +5,13 @@
  * each, and once every one has had its say the verb exits 2 naming those left, or 1 where one failed otherwise.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, NotFound } from 'objects';
+import { DEFAULT_NAMESPACE, DELETE_WORDS, NotFound } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { forgottenLine } from '../commands/runs/forgotten.ts';
+import { switchArg } from '../commands/requests.ts';
 import { namespaceOf, oneNamed } from './one.ts';
-
-const DELETE_HELP = `nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--delete-branches [--force-unmerged]]
-
-Remove objects of a resource the api serves, by their names: a card dropped without starting it, a subscription taken away, a factory's
-volume, schedule, trigger, hire or MCP server taken back, a library agent, skill or workflow removed, a factory removed with its
-instruction and rules, a run forgotten whole. \`nemia explain <resource>\` says what a resource takes.
-
-  -n, --namespace <namespace>  the namespace (a factory) the object is in; where none is typed, the one it is read in by its name
-  --delete-branches            runs only: delete the run's branches merged into its base too
-  --force-unmerged             runs only, beside --delete-branches: delete the unmerged ones too, with their work
-`;
-
-const SWITCHES = ['--delete-branches', '--force-unmerged'];
+import { typedOf } from './typed.ts';
 
 /** What the api answers of a delete, said: a run forgotten has its own line, the rest the resource and name. */
 const lineOf = (resource: string, name: string, answer: unknown) => {
@@ -46,16 +35,11 @@ function switchesRefusal(kind: string, flags: { deleteBranches: boolean; forceUn
  * @param args The words typed after `delete`: the resource and the objects' names, `-n`, and a run's branch switches.
  */
 export async function remove(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(DELETE_HELP);
-    return 0;
-  }
-  const one = await oneNamed('delete', args, SWITCHES);
-  const flags = {
-    deleteBranches: one.rest.includes('--delete-branches'),
-    forceUnmerged: one.rest.includes('--force-unmerged'),
-  };
-  const names = [one.name, ...one.rest.filter((word) => !SWITCHES.includes(word))];
+  const typed = typedOf(DELETE_WORDS, args);
+  if (typed === undefined) return 0;
+  const one = await oneNamed('delete', typed);
+  const flags = { deleteBranches: switchArg(typed, 'deleteBranches'), forceUnmerged: switchArg(typed, 'forceUnmerged') };
+  const names = [one.name, ...one.rest];
   const { resource } = one;
   const wrong = switchesRefusal(resource.kind, flags);
   if (wrong !== undefined) throw new Refused(wrong);

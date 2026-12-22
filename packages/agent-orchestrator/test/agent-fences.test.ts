@@ -1322,6 +1322,10 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
   );
   assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'ask');
   assert.equal(verdictOf(rules, 'nemia server upgrade'), 'ask');
+  for (const setup of ['nemia config use-context vps', 'nemia pair https://nemia.test', 'nemia factory home f'])
+    assert.equal(verdictOf(rules, setup), 'deny', setup);
+  assert.equal(verdictOf(rules, 'nemia edit factories/f'), 'ask');
+  for (const followed of ['nemia watch', 'nemia channel -n f']) assert.equal(verdictOf(rules, followed), 'allow', followed);
   assert.equal(verdictOf(rules, 'nemia apply -f server.yaml -n f s --type http'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library add skills s --factory f'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library rm skills s --factory f'), 'ask');

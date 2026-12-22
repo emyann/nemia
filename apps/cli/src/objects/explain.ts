@@ -6,10 +6,11 @@
  * (`contracts/explain.contract.ts`). A path the kind has no field at is refused, exit 2, naming the fields there are.
  */
 import { OpenApi } from 'effect/http-api';
-import { API_VERSION, Api, type Kind } from 'objects';
+import { API_VERSION, Api, EXPLAIN_WORDS, type Kind } from 'objects';
 import type { ExplainedOf, FieldRow } from '../../contracts/explain.contract.ts';
 import { discovered, resourceFor } from '../objects.ts';
 import { Refused } from '../refused.ts';
+import { typedOf } from './typed.ts';
 
 /**
  * The field at `path` and the fields directly under it, or a refusal where the kind has none there (`contracts/explain.contract.ts`).
@@ -22,12 +23,6 @@ export const explained: ExplainedOf = (rows, path) => {
   if (path !== '' && field === undefined) return { refused: 'no-field' };
   return { field: path === '' ? null : (field ?? null), fields: rows.filter((r) => r.parent === path) };
 };
-
-const EXPLAIN_HELP = `nemia explain <resource>[.<field>]...
-
-Say what a resource the api serves is: its kind, version, scope and verbs, and its fields, each with its type and what it means; or
-one field and the fields under it (nemia explain card.spec.from). The resources are those discovery lists (GET /api).
-`;
 
 /** A part of the OpenAPI document, as this walk reads it. */
 type Node = { readonly [key: string]: unknown };
@@ -128,14 +123,9 @@ const fieldLines = (row: FieldRow) => [
  * @param args The words typed after `explain`: the resource and its fields' path, or `--help`.
  */
 export async function explain(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(EXPLAIN_HELP);
-    return 0 satisfies number;
-  }
-  const [typed, ...more] = args;
-  if (typed === undefined || typed.startsWith('-') || more.length)
-    throw new Refused('nemia explain: name one resource, and a field of it where you ask one: `nemia explain <resource>[.<field>]...`');
-  const [word = '', ...fields] = typed.split('.');
+  const typed = typedOf(EXPLAIN_WORDS, args);
+  if (typed === undefined) return 0;
+  const [word = '', ...fields] = String(typed.resource).split('.');
   const resource = resourceFor('explain', await discovered('explain'), word);
   const rows = fieldRowsOf(resource.kind);
   const path = fields.join('.');

@@ -3,7 +3,7 @@
  * out of her reach (`nemiaFence`), and the prompts the person widened (`widened`). Pure: her task is filed with it (`nemiaSpec`), beside
  * the store's denies and her admission.
  */
-import { agentClassOf, CLIENT_CLASSES, PROPOSED_INSTEAD, type CommandClass } from './class.ts';
+import { agentClassOf, PROPOSED_INSTEAD, type CommandClass } from './class.ts';
 
 /** An entry of the table as her fence reads it: its name and its class. */
 type Entry = { readonly name: string; readonly class: CommandClass };
@@ -31,19 +31,17 @@ const any = (name: string) => `Bash(nemia ${name}:*)`;
  * - a command that reads bare runs unasked, and asks with each word or flag that sets: a word right after its name, a flag anywhere;
  * - a command out of her reach is denied, and so is each flag that writes a factory's definition by hand (`PROPOSED_INSTEAD`, a deny
  *   on the flag anywhere on the line), which she proposes;
- * - the client's own verbs (`CLIENT_CLASSES`), `nemia propose` and `nemia proposals approve|decline`, run unasked, and the library's
- *   writes, `nemia library add|rm`, ask;
  * - and any assignment before `nemia` is denied (`ASSIGNED`).
  *
  * An allow on a name covers the commands that extend it (`agents`, `agents write`), and their ask or deny stands over it: a harness asks
  * before it allows, and refuses before it asks.
- * @param table The command table, each entry with its name and its class.
+ * @param table The whole command table, the verbs the client alone runs among them, each entry with its name and its class.
  */
 export function nemiaFence(table: readonly Entry[]) {
   const unasked = (name: string) => [bare(name), any(name)];
   const fence: Fence = { allow: [], ask: [], deny: [] };
   const seen = new Set<string>();
-  for (const entry of [...table, ...CLIENT_CLASSES]) {
+  for (const entry of table) {
     const name = entry.name;
     if (seen.has(name)) continue;
     seen.add(name);

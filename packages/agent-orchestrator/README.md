@@ -638,7 +638,7 @@ An agent is written once, in `agents/` beside the workflow folders — `<repo>/w
 ---
 description: Reviews a change read-only, as a second engineer would
 harness: claude
-model: claude-opus-5-5
+model: claude-opus-5-6
 output: review.schema.json   # beside the agent, in agents/
 overridable: output, fence    # what a step may override of it
 claude:

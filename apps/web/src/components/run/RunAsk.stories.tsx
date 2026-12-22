@@ -29,6 +29,6 @@ export const AtItsGate: Story = {
   args: { run: WAITS_ON_YOU, width: 640 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
-    await expect(canvasElement.querySelector('[data-run-ask-form]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-run-ask-form] [data-gate-place="page"]')).not.toBeNull();
   },
 };

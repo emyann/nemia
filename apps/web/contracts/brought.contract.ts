@@ -3,7 +3,7 @@
  * run her message links to (`/runs/<run>?step=<step>`), drawn under her words as the run's page answers it, read as the step is now.
  *
  * The facts are the board's own reads of the run, each the one the run's page already makes: whether the run has the step, whether it
- * waits at its gate on the person (`gateOfStep`, the inspector's `GateBrief`), why the run's page offers it an answer (`offersOf`'s
+ * waits at its gate on the person (`gateOfStep`, the board's one `Gate`), why the run's page offers it an answer (`offersOf`'s
  * case, a row of the Decide section or the banner's Continue), and whether a try of it is asked already (`askedOf`). The part is the
  * one the run's page draws for that state, so the chat never offers an answer the run's page does not, and a step answered elsewhere
  * reads as answered.
@@ -24,7 +24,7 @@ export type BroughtFacts = {
 };
 
 /**
- * The part drawn: `missing`, the run has no such step; `gate`, the inspector's gate (`GateBrief`); `answer`, the Decide section's row for
+ * The part drawn: `missing`, the run has no such step; `gate`, the board's one gate (`Gate`); `answer`, the Decide section's row for
  * the step's offer; `continue`, the banner's Continue for a session the harness blocked; `asked`, the note of a try asked already
  * (`AskedRow`); `settled`, the step's state and note, nothing to answer.
  */

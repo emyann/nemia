@@ -1,5 +1,5 @@
 /**
- * What the board works out from a run's decision, without React: when to ask for it, the Factory card's line, a group's
+ * What the board works out from a run's decision, without React: when to ask for it, a group's
  * bar, and what a line of a diff is. Pure. The words themselves are the api's, which are the CLI `decide`'s.
  */
 import type { Decidable, Group, RunDecision, Touched } from './api/decision.ts';
@@ -50,38 +50,6 @@ export const decisionStamp = (
       return [s.name, s.taskId, inFlight ? 'in flight' : s.message];
     }),
   ]);
-
-/**
- * The Factory card's line for a run waiting on you: `touched 2 packages · +979 −12`. Every group the branches it reads touched, counted
- * once; the lines of every file, each file counted once; and how many branches' changes are not known, never counted as none.
- *
- * Once per file, not once per branch: each branch is diffed against the run's base, and a follower in a worktree of its own starts from its
- * parent's branch, so a fan-out's result branches each carry the parent's changes, which a sum would count once per branch. A file on
- * several branches counts the change with the most lines among them — the parent's plus a follower's own on top of it. Two siblings that
- * each changed one file apart count the larger alone: the card is a line for triage, and the CLI's `decide`, which prints each branch on
- * its own, is where the whole of it is. A binary file adds no lines.
- * @param touched What each branch the decision reads touched, or the error that its radius could not be read.
- */
-export function touchedSummary(touched: readonly Touched[]) {
-  const read = touched.flatMap((t) => ('error' in t.radius ? [] : [t.radius]));
-  const unread = touched.length - read.length;
-  if (!touched.length) return 'touched nothing — no branch to read';
-  if (!read.length) return `touched not known — what ${unread === 1 ? 'its branch' : `its ${unread} branches`} changed was not said`;
-  const groups = new Set(read.flatMap((r) => r.groups.map((g) => g.name))).size;
-  const files = new Map<string, { added: number; removed: number }>();
-  for (const c of read.flatMap((r) => r.changes)) {
-    const lines = { added: c.added ?? 0, removed: c.removed ?? 0 };
-    const seen = files.get(c.path);
-    if (!seen || lines.added + lines.removed > seen.added + seen.removed) files.set(c.path, lines);
-  }
-  let added = 0;
-  let removed = 0;
-  for (const lines of files.values()) {
-    added += lines.added;
-    removed += lines.removed;
-  }
-  return `touched ${groups} package${groups === 1 ? '' : 's'} · +${added} −${removed}${unread ? ` · ${unread} not known` : ''}`;
-}
 
 /**
  * A group's +/− bar, as a percentage of the track each part fills: the group with the most lines changed on the branch

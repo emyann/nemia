@@ -1,66 +1,106 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { Gate } from './Gate';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { CARDS_ASKS, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
+import { settled } from '../../../.storybook/play';
+import { CARDS, gateHandlers, REFUSED, WIDENING } from '../../../.storybook/fixtures/gate';
 
-/** A step at its gate, with a send-back to itself: the gate the run page opens on, boxed with its own sentence. */
-const meta: Meta<typeof Gate> = {
+/** What a gate asks, a story a state, each wide and in a 360 px column. What moves: a fold opens, and a count in the press rolls. */
+const meta: Meta<GateArgs> = {
   title: 'Run/Gate',
-  component: Gate,
-  args: { runId: 'r-1', step: 'plan', approveLine: 'approve r-1 plan' },
-  render: (args) => (
-    <div style={{ width: 420 }}>
-      <Gate {...args} />
-    </div>
-  ),
+  tags: ['network'],
+  parameters: { msw: gateHandlers() },
+  args: { place: 'sheet', width: 720 },
+  render: (args) => <Placed {...args} />,
 };
 export default meta;
 
-type Story = StoryObj<typeof Gate>;
+type Story = StoryObj<GateArgs>;
 
-/** The gate of `plan`: its sentence, the box for words, Approve, and the send-back form. */
-export const AtItsGate: Story = {
+/** Two cards to file: each ticked, the press saying it files them, in the order a person decides. */
+export const Cards: Story = {
+  args: CARDS_ASKS,
   play: async ({ canvasElement }) => {
-    const gate = within(canvasElement).getByRole('region', { name: 'The gate of plan' });
-    await expect(within(gate).getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await saysPress(canvasElement, 'Approve and file 2 cards');
+    const order = [...canvasElement.querySelectorAll('[data-gate-section]')].map((s) => s.getAttribute('data-gate-section'));
+    await expect(order).toEqual(['to-do', 'decide', 'hands-on', 'budgets', 'word']);
+    await expect(canvasElement.querySelectorAll('[data-cut-frame]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-layer="policy"]'), 'no policy').toBeNull();
+    await expect(canvasElement.textContent, 'no command line').not.toMatch(/approve r-1 design/);
   },
 };
 
-/** A gate no send-back reaches: Approve alone. */
-export const ApprovalAlone: Story = {
-  args: { back: [] },
+export const CardsNarrow: Story = narrow(CARDS_ASKS);
+
+/** Two questions, their picks made: the press answers and approves. */
+export const Questions: Story = {
+  args: QUESTIONS_ASKS,
   play: async ({ canvasElement }) => {
-    const gate = within(canvasElement).getByRole('region', { name: 'The gate of plan' });
-    await expect(within(gate).getByRole('button', { name: 'Approve' })).toBeEnabled();
-    await expect(within(gate).queryByRole('button', { name: /Send back/ })).toBeNull();
+    await saysPress(canvasElement, 'Answer and approve');
+    await expect(canvasElement.querySelectorAll('[data-option][data-selected="true"]')).toHaveLength(3);
   },
 };
 
-/** A gate whose list holds a definition item that widens access: Approve waits until Yes or No answers it. */
-export const WideningWaits: Story = {
-  args: {
-    changes: [
-      {
-        node: 'apply-changes',
-        kind: 'Proposal',
-        action: 'create',
-        name: 'let-the-agent-diff',
-        title: 'Let the implementer run git diff',
-        declined: false,
-        accepted: false,
-        widenedBy: ['allow Bash(git diff *)'],
-        message: null,
-        objects: [{ kind: 'Agent', name: 'implementer', verb: 'update', access: null, fields: null }],
-      },
-    ],
-  },
+export const QuestionsNarrow: Story = narrow(QUESTIONS_ASKS);
+
+/** Neither cards nor questions: it asks nothing, and the press approves. The session's facts open, and so does the whole closeout. */
+export const NothingAsked: Story = {
   play: async ({ canvasElement }) => {
-    const gate = within(within(canvasElement).getByRole('region', { name: 'The gate of plan' }));
-    await expect(gate.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    await userEvent.click(gate.getByRole('checkbox', { name: 'Yes' }));
-    await expect(gate.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    await userEvent.click(gate.getByRole('checkbox', { name: 'Yes' }));
-    await expect(gate.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    await userEvent.click(gate.getByRole('checkbox', { name: 'No' }));
-    await expect(gate.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    const gate = gateIn(canvasElement);
+    await saysPress(canvasElement, 'Approve');
+    await expect(canvasElement.querySelector('[data-gate-section="to-do"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-gate-section="budgets"]')).toBeNull();
+    await userEvent.click(gate.getByRole('button', { name: 'Session' }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-gate-session] [data-fact]')).toHaveLength(5));
+    await userEvent.click(gate.getByRole('button', { name: 'Session' }));
+    await userEvent.click(gate.getByRole('button', { name: 'Read the spec' }));
+    const reader = await waitFor(() => within(document.body).getByRole('dialog'));
+    await expect(reader.textContent).toMatch(/A run a person pinned keeps everything/);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    await settled(canvasElement);
   },
 };
+
+export const NothingAskedNarrow: Story = narrow({});
+
+const WIDENING_ASKS = { changes: [CARDS[0], WIDENING] };
+
+/** A change that widens access starts unanswered and holds the press; Yes and No exclude each other. */
+export const Widening: Story = {
+  args: WIDENING_ASKS,
+  play: async ({ canvasElement }) => {
+    const gate = gateIn(canvasElement);
+    const [yes, no] = ['Yes', 'No'].map((word) => gate.getByRole('checkbox', { name: `${word}: ${WIDENING.title}` }));
+    await expect(yes).not.toBeChecked();
+    await expect(no).not.toBeChecked();
+    await expect(pressIn(canvasElement)).toBeDisabled();
+    await expect(canvasElement.querySelector('[data-gate-waits]')).toHaveTextContent(WIDENING.title);
+    await userEvent.click(yes);
+    await expect(pressIn(canvasElement)).toBeEnabled();
+    await userEvent.click(no);
+    await expect(yes).not.toBeChecked();
+    await expect(pressIn(canvasElement)).toBeEnabled();
+    await userEvent.click(no);
+    await expect(pressIn(canvasElement)).toBeDisabled();
+    await waitFor(() => expect(canvasElement.querySelector('[data-rolling-count="still"]')).not.toBeNull());
+    await settled(canvasElement);
+  },
+};
+
+export const WideningNarrow: Story = narrow(WIDENING_ASKS);
+
+/** The api refuses the approval: its words, beside the press, and what was written still in the box. */
+export const Refused: Story = {
+  args: CARDS_ASKS,
+  parameters: { msw: gateHandlers(true) },
+  play: async ({ canvasElement }) => {
+    const words = gateIn(canvasElement).getByRole('textbox', { name: 'A word for the steps after design' });
+    await userEvent.type(words, 'Go.');
+    await userEvent.click(pressIn(canvasElement));
+    await waitFor(() => expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent(REFUSED));
+    await expect(words).toHaveValue('Go.');
+    await settled(canvasElement);
+  },
+};
+
+export const RefusedNarrow: Story = { ...Refused, args: { ...CARDS_ASKS, width: 360 } };

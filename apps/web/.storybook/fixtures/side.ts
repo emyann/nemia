@@ -67,10 +67,12 @@ export function twoSteps(maker: StepView, taker: StepView, loop = false) {
 export const caps = (from: 'proposed' | 'approved') => ({
   from,
   steps: [
-    { step: 'implement', usd: 14, said: '$14', why: 'A contract and four parts with their stories.', workflow: 10, above: true },
-    { step: 'review', usd: 6, said: '$6', why: null, workflow: null, above: false },
+    { step: 'implement', usd: 14, said: '$14', why: 'A contract and four parts with their stories.', workflow: 10, above: true, measured: null, spent: 0 },
+    { step: 'review', usd: 6, said: '$6', why: null, workflow: null, above: false, measured: null, spent: 0 },
   ],
   said: 'Most it may cost: $20',
+  spent: { usd: 0, said: '$0.00' },
+  rest: { usd: 0, uncapped: [] },
 });
 
 export const intake = {

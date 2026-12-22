@@ -753,21 +753,6 @@ export const upgradeComposed = (name: string) => Effect.map(composedOf(name), (c
 export const upgradeHeld = (name: string) => Effect.map(composedOf(name), (c) => c && { choices: c.choices, conflicts: c.conflicts });
 
 /**
- * Each templated factory's `ConflictsPending` condition as `reconcileFactory` last wrote it, read through the Factory door for the tick's
- * pass, which hands it to the feed (`emitFeed`, `conflictLines`): whether it is `True`, and its message. A factory whose file does not
- * read, that has no status yet, or whose status says no such condition is left out: nothing read, nothing said.
- */
-export const conflictsNow = () =>
-  Effect.gen(function* () {
-    const listed = yield* (yield* FactoryDoor).factories.listed();
-    return listed.flatMap((l) => {
-      if ('error' in l) return [];
-      const c = l.status?.conditions.find((condition) => condition.type === 'ConflictsPending');
-      return c === undefined ? [] : [{ factory: l.name, pending: c.status === 'True', message: c.message }];
-    });
-  });
-
-/**
  * The phase now of each proposal of the factory `factory` that `proposals` names, read through the Proposal door: `gone` where the store
  * holds none of that name, or the name is no proposal's.
  */

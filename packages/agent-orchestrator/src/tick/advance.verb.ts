@@ -2,7 +2,7 @@
  * One pass over one run (`advanceRun`, `advancePass`): read the world, adopt, stop a cancelled run's tasks, hand off, lift
  * a hold, close the tasks held open, admit, and word the feed; then file through `file.verb.ts`, which holds the filings and the continue
  * that answers a task held open; then keep the tips and write the run's record, which this file alone writes. It reads and adopts through
- * `readAndAdopt` (adopt/run-adopt.verb.ts), as `nemia cancel`, `nemia delete runs` and `nemia prune` do. Beside it, the steps
+ * `readAndAdopt` (run-adopt.verb.ts), as `nemia cancel`, `nemia delete runs` and `nemia prune` do. Beside it, the steps
  * owed a hand-off
  * (`handOffOwed`), which `prune` reads. A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
@@ -42,7 +42,7 @@ import type { PassRead } from '../cap/cap.verb.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
 import { fileChecks, fileReady, fileRounds, fileTries, type Closer, type Filing, type Heads } from './file.verb.ts';
 import { withStandings, type RunRead } from './told.verb.ts';
-import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
+import { readAndAdopt } from './run-adopt.verb.ts';
 import { closeHeld, stopAsked } from './held.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { dropHold, holdOf, holdWait } from '../wait-point/wait-point.ts';

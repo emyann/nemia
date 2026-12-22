@@ -1443,7 +1443,7 @@
     },
     {
       "term": "NoSession",
-      "meaning": "no session of a step or of the chat is filed to hear anything: a step between tries, or the chat before its first task.",
+      "meaning": "no session of a step or of the chat is there to hear anything: a step between tries or filed and not begun, or the chat before its first task.",
       "type": "CauseCode"
     },
     {

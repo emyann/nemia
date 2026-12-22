@@ -305,8 +305,8 @@ type Endpoints = ReadonlyMap<string, DescribedEndpoint>;
 
 /**
  * How `link`'s tool answers as a task, thrown where the port could not answer it: a followed task whose read is no GET of the `Api`, one
- * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` its query does
- * not take.
+ * that streams, or one whose path takes other than one key; a task asked again of a tool that is no GET, or whose `from` or
+ * `check` its query does not take.
  */
 const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string[], endpoints: Endpoints) => {
   const task = link.task;
@@ -316,6 +316,10 @@ const taskOf = (link: LinkedTool, method: ToolMethod, queryKeys: readonly string
       throw new Error(`${link.tool}'s link asks its task again, which the port does on a GET alone: drop the task from the link`);
     if (!queryKeys.includes(task.from))
       throw new Error(`${link.tool}'s task reads on from ${task.from}, which its endpoint's query does not take: name a key it takes`);
+    if (!queryKeys.includes(task.check.key))
+      throw new Error(
+        `${link.tool}'s task is checked first by ${task.check.key}, which its endpoint's query does not take: name a key it takes`,
+      );
     return task satisfies ToolTask as ToolTask;
   }
   const read = endpoints.get(task.read);

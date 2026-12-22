@@ -2076,8 +2076,8 @@ its own, and everything below reads the words back off the engine's view of the 
   who said each is read back off the journalled words (`saidBy`): the step's detail carries `from` and the words without
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
-  a step not filed yet, and one whose task has settled — words for it go into its next try's brief, with
-  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, an attempt not started, a harness with no
+  a step whose session has not begun or is between tries, and one whose task has settled — words for it go into its next try's brief, with
+  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
   way in (`codex`), a task in `bypassPermissions`, a session its harness does not list running. Words
   its harness did not take reject with no exit code: nothing was journalled, so say them again.
 - **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`.

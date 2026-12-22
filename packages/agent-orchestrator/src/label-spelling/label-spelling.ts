@@ -81,7 +81,7 @@ export function labelKeySpellingRefusal(key: string) {
 }
 
 /** The keys Nemia sets on every run's map itself, which a person's label may not take. */
-const CLOSED_LABEL_KEYS: readonly string[] = ['factory', 'workflow'];
+export const CLOSED_LABEL_KEYS: readonly string[] = ['factory', 'workflow'];
 
 /** The keys a feed line or a selector reads of itself, which a person's label may not take: the line's own, the signed ones, its prose. */
 const RESERVED_LABEL_KEYS: readonly string[] = [

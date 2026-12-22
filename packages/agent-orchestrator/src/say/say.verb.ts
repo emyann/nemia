@@ -49,10 +49,10 @@ export type SaidWho = { readonly caller: Caller };
  * they are there: the record is the tick's, and a person's file beside it is read on the next filing, which for that step is no first try.
  *
  * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a `NotFound`; a cancelled
- * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, and one whose task has settled — each a
- * `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`, `NoSession`, `SessionEnded`); and
+ * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, one filed whose session has not begun, and
+ * one whose task has settled — each a `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`, `NoSession`, `SessionEnded`); and
  * empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the engine's refusals, each a refusal of
- * its own kind in the engine's words — empty words, an attempt not started, a harness with no way in, a session its harness does not
+ * its own kind in the engine's words — empty words, a harness with no way in, a session its harness does not
  * list running — and a failure to deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails with a
  * refusal, the verb's, the engine's (`toldBy`) or one a read threw; dies of anything else, a failure to deliver included (`asked`).
  */

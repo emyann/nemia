@@ -9,6 +9,7 @@ import {
   CHECK_UNBLOCKS,
   isConditionReason,
   DEFAULT_NAMESPACE,
+  DRY_RUN_ALL,
   type RunConditionWritten,
   type Event,
   type FeedWait,
@@ -300,13 +301,19 @@ export const waitLines = ({ ended, lines, cursor }: FeedWait) => [
 ];
 
 /**
- * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]`: the feed's next lines `-l` takes, and the cursor after.
+ * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]`: the feed's next lines `-l` takes, and the cursor
+ * after; under `--dry-run` the wait is checked alone, and the cursor it would start from printed at once.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function wait(args: Args) {
   const from = textArg(args, 'from');
   const bound = textArg(args, 'for');
-  const query = { ...selectorQuery(args), ...(from !== undefined ? { from } : {}), ...(bound !== undefined ? { for: bound } : {}) };
+  const query = {
+    ...selectorQuery(args),
+    ...(from !== undefined ? { from } : {}),
+    ...(bound !== undefined ? { for: bound } : {}),
+    ...(args.dryRun === DRY_RUN_ALL ? { dryRun: DRY_RUN_ALL } : {}),
+  } as const;
   said(waitLines(await asked(WAIT_WORDS.name, (c) => c.server.wait({ query }), process.env, WAIT_BOUND_MS)));
   return 0;
 }

@@ -34,7 +34,7 @@ import { queueFactoryRefusal } from './queue-factory.ts';
 import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
+import { CLOSED_LABEL_KEYS, inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
 import { CardDoor, cardNameAt, type CardEntry } from '../cards/cards.store.ts';
 import { CardName } from './inbox.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -102,6 +102,22 @@ export const filedNames = () =>
 const filedAlready = (failure: Refusal) => failure._tag === 'AlreadyExists' || failure._tag === 'Conflict';
 
 /**
+ * Refuses, `Invalid` and before anything is filed, a label edit that sets a key the card takes as its own (`CLOSED_LABEL_KEYS`:
+ * `workflow`, `factory`), naming the key to give instead and its flag. A label of a run or of a step has no such key beside it, so the
+ * shared rule of a label (`labelRefusal`) says only that none may be set.
+ */
+const refuseClosedLabels = (labels: readonly string[]) => {
+  const closed = CLOSED_LABEL_KEYS.find((key) => labels.some((label) => label.startsWith(`${key}=`)));
+  if (closed === undefined) return Effect.void;
+  return Effect.fail(
+    new Invalid({
+      details: { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] },
+      message: `${closed} is no label of a card: it is the card's own key. Give it as \`${closed}\` (--${closed} <name>), and leave the label out. Nothing was filed.`,
+    }),
+  );
+};
+
+/**
  * `nemia inbox add`: an idea filed as a card (`ideaCard`), under the slug `runId` makes of its body's first line, suffix and all, so two
  * ideas alike are two cards, and a name already taken is drawn again, never written over. `text` is a note, or a file's text; `from` is
  * what a refusal calls it. `workflow` and `factory` are written as the card's keys, over the text's own: `workflow` a workflow's name, and
@@ -118,7 +134,7 @@ const filedAlready = (failure: Refusal) => failure._tag === 'AlreadyExists' || f
  * releases. Refused, `Invalid`, as the card's reader refuses it: a card named twice, the card itself, a name that is no card's.
  *
  * `labels` are label edits (`--label`, `key=value` / `key-`), refused `Invalid` before anything is written where one does not parse
- * (`parseLabelEdits`). The card is filed with the labels its `from:` runs agree on, its text's own `labels:` over them, and the edits over
+ * (`parseLabelEdits`), or sets a key the card takes as its own (`refuseClosedLabels`). The card is filed with the labels its `from:` runs agree on, its text's own `labels:` over them, and the edits over
  * those (`inheritedLabels`); a key two of those runs disagree on is left out, and answered on `labelsLeftOut`. A label of that map whose
  * key the card's factory names with a value it does not take is refused `Invalid`, nothing filed (`labelValuesJudged`): a new card has no
  * value that stands, so its whole map is judged.
@@ -136,6 +152,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   /** The files it carries, each a File uploaded to its namespace first, with its name and the size of the File kept (`filesKept`). */
   files?: readonly CardFileGiven[];
 }) {
+  yield* refuseClosedLabels(opts.labels ?? []);
   const edits = parseLabelEdits(opts.labels ?? []);
   if ('refused' in edits)
     return yield* Effect.fail(

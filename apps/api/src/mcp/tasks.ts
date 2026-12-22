@@ -10,7 +10,8 @@
  *   phase (`followedStateOf`, `contracts/followed-state.contract.ts`), so the task outlives the daemon's restart. The one read the call
  *   makes before it answers is the read a `tasks/get` makes, so the task is created before the answer is sent. A cancel is acknowledged
  *   and stops nothing: no endpoint stops it, and the extension's cancellation is cooperative.
- * - `again`: the port asks the endpoint again from the cursor its answer gave until an answer says it is done, a leg errs, or
+ * - `again`: the port asks the endpoint once by the link's `check`, which judges the call and answers at once, so what the endpoint
+ *   refuses is refused at the call and no task is held; then it asks the endpoint again from the cursor its answer gave until an answer says it is done, a leg errs, or
  *   `HELD_MOST_MS` passes (`heldTasks`), the task held in the api's memory under a random id, bound to its creator's token, kept
  *   `HELD_KEEP_MS` after its time and lost at a restart, which the extension allows; at most `HELD_MOST` are at work at once. A cancel
  *   interrupts its legs.

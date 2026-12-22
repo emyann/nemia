@@ -475,7 +475,10 @@ async function writeCalled(
 /**
  * A call of `tool` with `args` answered as a task: a followed tool is called as before (`called`), its error answered as it is, then the
  * thing its answer names read once (`followedTask`) — the read `tasks/get` makes — and answered as its task, or as before where that read
- * finds none; a tool asked again is begun in `held`, and answered as its task.
+ * finds none; a tool asked again is asked once by its link's `check` first, its error the call's own answer and no task held, then
+ * begun in `held` from the cursor the check answered, so a line written since is not missed, and answered as its task. Undefined where
+ * the call is to be answered plainly: one that gives the check's key itself, which held would be asked again for ever, and one for which
+ * no room is left once it is checked, judged with nothing awaited before it begins, so two calls at once never pass the most.
  * @param tool The tool called, whose link says its task.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call.
@@ -493,8 +496,16 @@ async function taskCalled(
 ) {
   const task = tool.task;
   if (task === null) return called(tool, args, from, app, signal);
-  if (task.kind === 'again')
-    return createdOf(held.start(task, args, from, (sent, sender, legSignal) => called(tool, sent, sender, app, legSignal)));
+  if (task.kind === 'again') {
+    const { key, value } = task.check;
+    if (args[key] !== undefined && args[key] !== null) return undefined;
+    const checked = await called(tool, { ...args, [key]: value }, from, app, signal);
+    if (checked.isError === true) return checked;
+    if (taskAnswerOf({ era: 'modern', declared: true, kind: 'again', held: held.live(), most: held.most }) === 'plain') return undefined;
+    const cursor = Predicate.isObject(checked.structuredContent) ? checked.structuredContent[task.cursor] : undefined;
+    const sent = typeof cursor === 'string' ? { ...args, [task.from]: cursor } : args;
+    return createdOf(held.start(task, sent, from, (leg, sender, legSignal) => called(tool, leg, sender, app, legSignal)));
+  }
   const result = await called(tool, args, from, app, signal);
   const id = Predicate.isObject(result.structuredContent) ? result.structuredContent[task.idKey] : undefined;
   if (result.isError === true || typeof id !== 'string') return result;
@@ -644,8 +655,10 @@ function portServer(
       held: modern?.held.live() ?? 0,
       most: modern?.held.most ?? 0,
     });
-    if (answer === 'task' && modern !== undefined)
-      return taskCalled(tool, params.arguments ?? {}, from, appOf(), modern.held, ctx.mcpReq.signal);
+    if (answer === 'task' && modern !== undefined) {
+      const asTask = await taskCalled(tool, params.arguments ?? {}, from, appOf(), modern.held, ctx.mcpReq.signal);
+      if (asTask !== undefined) return asTask;
+    }
     const call = Effect.promise(() => called(tool, params.arguments ?? {}, from, appOf(), ctx.mcpReq.signal));
     const token = ctx.mcpReq._meta?.progressToken;
     if (token === undefined) return Effect.runPromise(call);

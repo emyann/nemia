@@ -151,7 +151,7 @@ export { nameFor } from 'agent-runtime';
 /** Why this host cannot hold a task's memory limit, a scope of systemd's user manager in a slice where given, or `undefined`. */
 export { scopeRefusal } from 'agent-runtime';
 /** Whether this machine walls its sessions, as an engine's `wall()` answers it, for a program with no engine (`nemia doctor carry`). */
-export { wallNow, type WallRead } from 'agent-runtime';
+export { wallNow } from 'agent-runtime';
 /**
  * This user's processes with the variables asked for, and their end by pid and start: what the free sweep reads a finished run's left
  * by.

@@ -19,6 +19,7 @@ export type ChosenAt = WallAt & { readonly bare?: BareLeave | undefined; readonl
  * Where one session starts: in the wall wherever the machine makes one, else bare where it may, else nowhere.
  * @param wall The machine's wall, as read now.
  * @param mayRunBare Whether the layer above lets this session run bare.
+ * @public Read by tsverify, which proves it.
  */
 export const startsOn: StartsOnOf = (wall, mayRunBare) => (wall === 'walls' ? 'wall' : mayRunBare ? 'host' : 'refused');
 

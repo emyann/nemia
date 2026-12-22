@@ -76,7 +76,7 @@ export const wallHeld = (wall: Wall) => ({
 /**
  * Who allowed bare and since when, as the doctor and the daemon's log say it. Its input is the person's word that stands.
  */
-export const bareWords = ({ at, by, why }: BareAllowed) =>
+const bareWords = ({ at, by, why }: BareAllowed) =>
   `${by || 'someone its file no longer names'} allowed it${at ? ` ${at}` : ''}${why ? `: ${why}` : ''}`;
 
 /**

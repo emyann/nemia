@@ -240,10 +240,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * Each is 100 more since a closeout's view is checked where a step is read: `view/index.ts`, `view/view.ts`, `view/refusals.ts`,
  * `@json-render/core` and the `zod` it checks a part's props by. None touches a disk, and `view/view.ts` takes no value of `objects`
  * (its parts are the keys of its own props), so no effect module is added.
+ *
+ * Each is one more for `step-asks/step-asks.ts`, the shape of what a step asks around its gate, which `question/question.ts` expands and
+ * checks: pure, importing nothing but types, `shape/` and `step/step.ts`, which both load already, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 350, effect: 15 },
-  'agent-orchestrator/workflow': { all: 283, effect: 15 },
+  'agent-orchestrator/run': { all: 351, effect: 15 },
+  'agent-orchestrator/workflow': { all: 284, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

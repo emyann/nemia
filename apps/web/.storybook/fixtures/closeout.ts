@@ -66,6 +66,7 @@ export function closeoutRun({
   schema = SPEC_SCHEMA,
   shapes = { handsOver: 'words' },
   questions = [],
+  view,
 }: {
   output?: Record<string, unknown>;
   values?: StepCloseout['values'];
@@ -74,8 +75,19 @@ export function closeoutRun({
   schema?: Record<string, unknown>;
   shapes?: Record<string, string>;
   questions?: StepCloseout['questions'];
+  view?: unknown;
 } = {}) {
-  const closeout = { ...PLAN, output, schema, values, replies, artifacts: [], shapes, questions } as unknown as StepCloseout;
+  const closeout = {
+    ...PLAN,
+    output,
+    schema,
+    values,
+    replies,
+    artifacts: [],
+    shapes,
+    questions,
+    ...(view === undefined ? {} : { view }),
+  } as unknown as StepCloseout;
   const base = stepOf(CODES.done, [tryOf(1, CODES.done, true, closeout)]);
   const design = {
     ...base,

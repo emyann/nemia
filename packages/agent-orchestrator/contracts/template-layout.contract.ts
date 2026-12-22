@@ -23,7 +23,7 @@ const HOLDERS = ['workflows/', 'agents/', 'skills/', 'programs/', 'carried/', 'h
 const noParentPart = (file: string) => file !== '..' && !file.startsWith('../') && !file.endsWith('/..') && !file.includes('/../');
 
 /**
- * The laws say what the layout holds as a whole; which files a known holder's folder takes (a workflow's notes, an agent's three files,
+ * The laws say what the layout holds as a whole; which files a known holder's folder takes (a workflow's notes, an agent's four files,
  * anything of a skill, the one document of a folder of access) is the code's, `open`, and `src/template/check.test.ts` holds each
  * folder's rows.
  */

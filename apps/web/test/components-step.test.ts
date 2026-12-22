@@ -612,6 +612,7 @@ const unset: WorkflowStepSpec = {
   checkFailurePolicy: null,
   gate: null,
   output: null,
+  view: null,
   tally: [],
   loop: null,
   rounds: null,

@@ -426,6 +426,7 @@ function lookups({ agents, skills }: ExportFound) {
         agent,
         output: beside(agent.keys.output),
         view: beside(agent.keys.view),
+        gateView: beside(agent.keys.gateView),
       };
     },
     skill: (name) => {

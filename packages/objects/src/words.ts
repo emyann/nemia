@@ -281,8 +281,9 @@ export const STEP_ASK_STATES = ['open', 'met'] as const;
 export const STEP_ASK_TARGETS = ['Run', 'Card'] as const;
 
 /**
- * What one node of a closeout's view is drawn by (`CloseoutView`, run-tries.ts): a stack of nodes, or the part a field's widget picks
- * (`defaultViewOf`, view.ts). Each surface draws a part with its own component.
+ * What one node of a closeout's view or its gate's is drawn by (`CloseoutView`, `GateView`, run-tries.ts): a stack of nodes, the part a
+ * field's widget picks (`defaultViewOf`, view.ts), or a part an author alone writes: how many items a list holds (`Count`), its first few
+ * (`First`). Each surface draws a part with its own component.
  */
 export const VIEW_PARTS = [
   'Stack',
@@ -292,6 +293,8 @@ export const VIEW_PARTS = [
   'Figure',
   'YesNo',
   'List',
+  'Count',
+  'First',
   'Table',
   'Rows',
   'Link',
@@ -1026,8 +1029,8 @@ export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
  * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
- * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
- * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ * so nothing more is filed; the step has no session, between tries or filed and not begun (`NoSession`), so say it once it runs; an
+ * interrupt was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
  */
 export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
 

@@ -231,10 +231,11 @@ export function loadAgents(dir: string) {
 }
 
 /**
- * What an agent's files hold, as one word, or `null` for an agent that is not there: a digest of `<name>.md`, of the file it names beside
- * it — the schema its `output:` names — and of each skill its `skills:` gives, every file of the skill's
- * folder, each by name with what it holds, so a file that cannot be read counts as what it says. A write of the agent carries it, and is
- * refused when the agent's files hold another (`writeAgent`), rather than written over what changed since it was read. The api's
+ * What an agent's files hold, as one word, or `null` for an agent that is not there: a digest of `<name>.md`, of each file it names beside
+ * it — the schema its `output:` names, the views its `view:` and `gateView:` name — and of each skill its `skills:` gives,
+ * every file of the skill's folder, each by name with what it holds, so a file that cannot be read counts as what it says. A
+ * write of the agent carries it, and is refused when the agent's files hold another (`writeAgent`), rather than written over what
+ * changed since it was read. The api's
  * `versionOf` digests a folder's agents through this, so an edit of a skill moves the folder's version too — and so does its card, which is
  * read off those skills' SKILL.md files (`cardSkills`).
  *
@@ -248,7 +249,7 @@ export function agentVersion(dir: string, name: string, skills?: SkillsFound) {
   const at = path.join(dir, `${name}.md`);
   if (!fs.lstatSync(at, { throwIfNoEntry: false })) return null;
   const text = readForVersion(at);
-  const beside = typeof text === 'string' ? [frontmatterKey(text, 'output') ?? [], frontmatterKey(text, 'view') ?? []].flat() : [];
+  const beside = typeof text === 'string' ? ['output', 'view', 'gateView'].flatMap((key) => frontmatterKey(text, key) ?? []) : [];
   const given = typeof text === 'string' ? skillNamesIn(text) : [];
   const found = skills ?? skillsFor(path.join(path.dirname(path.resolve(dir)), '_'));
   const files = [

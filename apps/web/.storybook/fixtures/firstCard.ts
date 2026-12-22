@@ -118,6 +118,7 @@ const listedStep = (name: string, after: string[], waitsFor: string[]) => ({
   mcp: [],
   output: null,
   view: null,
+  gateView: null,
 });
 
 /** The workflow `name` as `acme` lists it on its repository: an `implement` step, then `land`, its wait node. */

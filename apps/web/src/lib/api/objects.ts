@@ -90,9 +90,7 @@ import {
   type McpServerWrite,
   Run,
   RunApproved,
-  RunConditionWritten,
   type RunApprove,
-  type RunConditionWrite,
   RunAsked,
   RunHeld,
   type RunHold,
@@ -140,6 +138,7 @@ import {
   uploadBoundMs,
   StatusCause,
   STATUS_REASONS,
+  wholeOf,
 } from 'objects';
 import { askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
 
@@ -406,7 +405,8 @@ export const runs = {
       ),
     ),
   /** The run object (`GET /api/runs/:name`); `signal` aborts the read. */
-  show: (name: string, signal?: AbortSignal) => call((c) => c.runs.show({ params: { name } }), read(Run), signal),
+  show: (name: string, signal?: AbortSignal) =>
+    call((c) => c.runs.show({ params: { name }, query: {} }).pipe(Effect.map(wholeOf)), read(Run), signal),
   /** A run started in `namespace`, `?repo=` finding the factory: the api places it on the repository its wiring gives. Its name. */
   create: (namespace: string, start: RunStart, may: string, repo?: string) =>
     call(
@@ -434,13 +434,22 @@ export const runs = {
   /** A step approved at its gate, or a loop out of rounds taken as it stands. */
   approve: (namespace: string, name: string, step: string, how: RunApprove, may: string) =>
     call((c) => c.runs.approve({ params: { namespace, name, step }, payload: how }), write(RunApproved, may)),
-  /** A condition of a step written: a thing to do it asks around its gate said done, or open again. */
-  condition: (namespace: string, name: string, step: string, condition: string, how: RunConditionWrite, may: string) =>
-    call((c) => c.runs.condition({ params: { namespace, name, step, condition }, payload: how }), write(RunConditionWritten, may)),
   /** Words said to a step's running session. */
   say: (namespace: string, name: string, step: string, text: string, may: string) =>
     call((c) => c.runs.say({ params: { namespace, name, step }, payload: { text } }), write(RunSaid, may)),
 };
+
+/**
+ * What a run's step reads, whole, with the parts and the narrowing `query` names: it asks no key alone (`wholeOf`).
+ * @param runId The run's id.
+ * @param step The step's name.
+ * @param query The parts to read (`include`), the try, and how its closeout is cut.
+ */
+export const stepRead = (
+  runId: string,
+  step: string,
+  query: Readonly<Partial<Record<'include' | 'try' | 'fields' | 'bodyFrom' | 'bodyLimit', string>>>,
+) => call((c) => c.steps.step({ params: { runId, step }, query }).pipe(Effect.map(wholeOf)), read(StepRead));
 
 /**
  * A try with its closeout's body whole: each page after the one it was answered with read from the `bodyNext` the page before gave, in
@@ -450,14 +459,12 @@ async function bodyWhole(runId: string, step: string, at: StepTry) {
   let closeout = at.closeout;
   while (closeout?.bodyNext !== undefined) {
     const { bodyNext: from, ...had } = closeout;
-    const next = await call(
-      (c) =>
-        c.steps.step({
-          params: { runId, step },
-          query: { include: 'tries', try: String(at.try), bodyFrom: String(from), bodyLimit: String(BODY_PAGE.most) },
-        }),
-      read(StepRead),
-    );
+    const next = await stepRead(runId, step, {
+      include: 'tries',
+      try: String(at.try),
+      bodyFrom: String(from),
+      bodyLimit: String(BODY_PAGE.most),
+    });
     const page = next.tries?.[0]?.closeout ?? null;
     if (page === null) break;
     closeout = {
@@ -472,16 +479,15 @@ async function bodyWhole(runId: string, step: string, at: StepTry) {
 /** A run's step's reads (`/api/runs/:runId/steps/:step/…`). */
 export const steps = {
   /**
-   * Every try of a step, earliest first, each closeout whole: every output field (`fields=*`), and its body read on from each page's
-   * `bodyNext` (`bodyWhole`).
+   * Every try of a step, earliest first, each closeout whole: every output field (`fields=*`), its files (`artifacts`), and its body read
+   * on from each page's `bodyNext` (`bodyWhole`).
    */
   tries: async (runId: string, step: string) => {
-    const listed = await call((c) => c.steps.step({ params: { runId, step }, query: { include: 'tries', fields: '*' } }), read(StepRead));
+    const listed = await stepRead(runId, step, { include: 'tries,artifacts', fields: '*' });
     return { tries: await Promise.all(partOf(listed.tries, 'tries').map((t) => bodyWhole(runId, step, t))) };
   },
   /** What a step was told. */
-  told: (runId: string, step: string) =>
-    call((c) => c.steps.step({ params: { runId, step }, query: { include: 'told' } }), read(StepRead)).then((r) => partOf(r.told, 'told')),
+  told: (runId: string, step: string) => stepRead(runId, step, { include: 'told' }).then((r) => partOf(r.told, 'told')),
   /** A page of what the check of a step's try printed on one stream, as `query` cuts it: from a line, the last lines, a match. */
   checkOutput: (runId: string, step: string, tryNo: number, query: CheckOutputQuery) =>
     call((c) => c.steps.checkOutput({ params: { runId, step, try: String(tryNo) }, query }), read(CheckOutput)),

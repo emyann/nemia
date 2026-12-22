@@ -50,8 +50,8 @@ nemia template unpack <archive> <dir>
 
 A factory template is a folder: nemia.yaml, its manifest, with the factory's hires; NEMIA.md, its instruction;
 RULES.md, the rules its agents are told; workflows/<workflow>/WORKFLOW.md and each step's <step>.md, its keys in the frontmatter;
-agents/<agent>/agent.yaml, instructions.md, output.schema.json and view.json; skills/<skill>/SKILL.md and what is beside
-it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
+agents/<agent>/agent.yaml, instructions.md, output.schema.json, view.json and gate-view.json; skills/<skill>/SKILL.md
+and what is beside it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
 
   nemia template lint   reads the folder and refuses every problem at once, each at its file and line,
                  sorted by file: a file outside the layout, a document that does not parse, a wrong apiVersion,

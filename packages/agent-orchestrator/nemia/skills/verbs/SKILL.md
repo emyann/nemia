@@ -72,8 +72,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                case, numbered
                                each tool's words: tools.md#check-output
                                on the port: check-output
-  nemia logs <runId> <step>
-                               that step's session output
+  nemia logs <runId> <step> [--tail <n>]
+                               that step's session output, its last <n> lines with --tail
                                each tool's words: tools.md#logs
                                on the port: logs
   nemia stats [--view <view>] [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
@@ -117,14 +117,15 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                reads bare; prompts the person given --file, --clear
                                each tool's words: tools.md#agents_custom, tools.md#agents_custom_put
                                on the port: agents_custom, agents_custom_put
-  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]
+  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]
                                wait for the feed's next line -l takes, and print it with the
                                cursor after it: from --from (a cursor a wait or nemia watch printed),
                                else from the feed's end now. It ends on the first lines -l takes, or
                                after --for (4m by default, at most 270s) with none, and prints the
                                cursor either way: wait again from it and no line is lost.
                                -l: as nemia watch -l takes it, given again for another; none takes
-                               every line.
+                               every line. --dry-run: check these and wait for nothing: a bad one is
+                               refused, else the cursor the wait would start from is printed at once.
                                each tool's words: tools.md#wait
                                on the port: wait
   nemia status
@@ -215,7 +216,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                what the run produced, and the choice it leaves you (nemia decide --help)
                                each tool's words: tools.md#decide
                                on the port: decide
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
                                the objects of a resource the api serves, or one by its name; runs prints
                                the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
                                each tool's words: tools.md#get
@@ -232,13 +233,17 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                round, the run in total, each step's tries); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
                                what a step's try signed off with: its latest, or --try <n>; --include <parts>,
-                               comma-separated: tries (the default), told (what the step was told, its brief
+                               comma-separated: tries (the default), artifacts (the tries, with the files
+                               each handed on, counted alone otherwise), told (what the step was told, its brief
                                by layer and its task by part) and path (the path its task walked through the
                                runtime's lifecycle); the other parts as YAML, --json: all as JSON;
                                with either, --fields <names>, comma-separated: the closeout fields to answer,
-                               * for all, where a long one is left out otherwise
+                               * for all, where a long one is left out otherwise; --body-from <n> and
+                               --body-limit <n>: the characters of its body to answer;
+                               --keys <names>, comma-separated: those keys of the answer alone, as
+                               tries.check or tries.closeout.summary, as YAML, or JSON with --json
                                each tool's words: tools.md#step
                                on the port: step
   nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]

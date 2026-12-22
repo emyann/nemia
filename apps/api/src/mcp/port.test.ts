@@ -24,7 +24,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
-import { approvalAsk, askText, keepSteps, markerText, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { approvalAsk, askText, keepSteps, markerText, plantRun, runRecord, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { userToken } from '../../test/harness.ts';
@@ -87,16 +87,19 @@ const planted = (id: string) => {
 
 /**
  * A run of `design → implement`, started `--gate design`, whose design signed off asking two questions under its `open` field, one of which
- * takes several: it waits at its gate.
+ * takes several: it waits at its gate. With `checked`, its check ran beside it and passed.
  */
-const askingAtGate = (id: string) => {
-  const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
-    JSON.stringify({
-      type: 'object',
-      properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
-      required: ['open'],
-      additionalProperties: false,
-    }),
+const askingAtGate = (id: string, { checked = false } = {}) => {
+  const design = parseWorkflow(
+    'design',
+    `---\nkind: step\nplace: git\noutput: spec.schema.json\n${checked ? 'check: npm test\n' : ''}---\nDesign it.\n`,
+    () =>
+      JSON.stringify({
+        type: 'object',
+        properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+        required: ['open'],
+        additionalProperties: false,
+      }),
   );
   plantRun(
     root,
@@ -116,7 +119,14 @@ const askingAtGate = (id: string) => {
         { ...design, after: [] },
         { name: 'implement', after: ['design'], body: 'Implement it.' },
       ]),
-      steps: { design: { taskId: `${id}-design`, branch: `wf/${id}/design` }, implement: { taskId: null } },
+      steps: {
+        design: {
+          taskId: `${id}-design`,
+          branch: `wf/${id}/design`,
+          ...(checked ? { check: { taskId: `${id}-design-check` } } : {}),
+        },
+        implement: { taskId: null },
+      },
     }),
   );
   Effect.runSync(engineFor(standIn()).file({ id: `${id}-design`, brief: 'Design it.', cwd: '/code/app', harness: 'codex' }));
@@ -126,7 +136,7 @@ const askingAtGate = (id: string) => {
       outcome: 'done',
       summary: 'The design.',
       needs: null,
-      artifacts: [],
+      artifacts: ['SPEC.md'],
       open: [
         {
           title: 'How is the card cut?',
@@ -151,6 +161,9 @@ const askingAtGate = (id: string) => {
       ],
     },
   });
+  if (!checked) return;
+  Effect.runSync(engineFor(standIn()).file({ id: `${id}-design-check`, brief: 'npm test', cwd: '/code/app', harness: 'command' }));
+  standIn().settle(`${id}-design-check`, 'succeeded', { exitCode: 0 });
 };
 
 /** A fetch of `on`, as a client off this machine's loopback sends it. */
@@ -272,6 +285,67 @@ for (const era of ERAS)
     assert.ok(markerText(root, id, 'hold') !== undefined, 'the hold is written');
     await client.close();
   });
+
+test('step carries no list of the files a try handed on, only how many, and with `keys` what they name alone', async () => {
+  const id = 'r-port-narrow';
+  askingAtGate(id, { checked: true });
+  const client = await connected(app);
+  const stepped = async (more: Record<string, string>) => {
+    const result = await client.callTool({ name: 'step', arguments: { runId: id, step: 'design', ...more } });
+    assert.notEqual(result.isError, true, textOf(result));
+    return result.structuredContent as Record<string, unknown>;
+  };
+  const whole = (await stepped({})) as { tries: { closeout: { artifacts: unknown[]; artifactsLeftOut: number } }[] };
+  assert.deepEqual([whole.tries[0]?.closeout.artifacts, whole.tries[0]?.closeout.artifactsLeftOut], [[], 1]);
+  const narrow = await stepped({ keys: 'tries.check.verdict' });
+  assert.deepEqual(narrow.answer, { tries: [{ try: 1, check: { verdict: { result: 'passed', exit: 0 } } }] });
+  await client.close();
+});
+
+test('say to a step nothing of which is filed keeps the words beside the run, for its first try', async () => {
+  const id = 'r-port-said-ahead';
+  planted(id);
+  const client = await connected(app);
+  const text = 'Keep it small.';
+  const result = await client.callTool({ name: 'say', arguments: { namespace: 'default', name: id, step: 'implement', text } });
+  assert.notEqual(result.isError, true, textOf(result));
+  const answer = result.structuredContent as { try: number; kept?: unknown };
+  assert.equal(answer.try, 1);
+  assert.ok(answer.kept, 'kept, not said to a session');
+  assert.deepEqual(
+    runRecord(root, id).saidBefore?.implement?.map((said) => said.text),
+    [text],
+    'the store holds the words',
+  );
+  await client.close();
+});
+
+test('inbox_add files a card with the workflow it is given', async () => {
+  const client = await connected(app);
+  const result = await client.callTool({
+    name: 'inbox_add',
+    arguments: { namespace: 'default', body: '# port: Take a workflow\n\nBy its own key.\n', workflow: 'build' },
+  });
+  assert.notEqual(result.isError, true, textOf(result));
+  const { metadata, spec } = result.structuredContent as { metadata: { name: string }; spec: { workflow?: string } };
+  assert.ok(metadata.name);
+  assert.equal(spec.workflow, 'build');
+  await client.close();
+});
+
+test.for([
+  ['workflow', 'workflow'],
+  ['factory', 'namespace'],
+] as const)('REFUSED: inbox_add given %s as a label names the key to give it by, %s', async ([key, given]) => {
+  const client = await connected(app);
+  const result = await client.callTool({
+    name: 'inbox_add',
+    arguments: { namespace: 'default', body: 'port: Label a card', label: [`${key}=x`] },
+  });
+  assert.equal(result.isError, true);
+  assert.ok(textOf(result).includes(`\`${given}\``), textOf(result));
+  await client.close();
+});
 
 for (const era of ERAS)
   test(`${era}: a tool's write is recorded once, as the person whose token the port was given; the port's own POST is not`, async () => {

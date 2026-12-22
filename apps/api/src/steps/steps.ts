@@ -43,12 +43,14 @@ import {
   STEP_FILE_FROM,
   STEP_PARTS,
   type StepCloseout,
+  StepRead,
   type StepStreamEvent,
   type StepTranscript,
   TRANSCRIPT_PAGE,
   type PageBounds,
 } from 'objects';
 import { partsOf } from '../objects/included.ts';
+import { keysIn, partialOf } from '../objects/keys.ts';
 import { pathToTurn, tryOfStep } from './path.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
 import type { Served, Services } from '../layer.ts';
@@ -73,17 +75,39 @@ const countOf = (key: string, given: string | undefined, least: 0 | 1, bounds: P
 /** What a read of a closeout asks of it: its output's fields by name, and the page of its body. */
 type CloseoutQuery = { readonly fields?: string; readonly bodyFrom?: string; readonly bodyLimit?: string };
 
+/** The keys of a step's read that say which try or check a row is of, or where a body reads on, answered beside those asked under them. */
+const STEP_ROWS = ['tries.try', 'tries.checks.name', 'tries.closeout.bodyNext'];
+
+/** The key of a step's read that holds the files a closeout handed on. */
+const ARTIFACTS_KEY = 'tries.closeout.artifacts';
+
+/**
+ * What a read of a step answers: the parts `include` names, the tries where it names none; or, given `keys`, the parts those keys are of,
+ * `include` aside, `artifacts` among them where a key is at or under theirs.
+ */
+const partsAsked = (include: string | undefined, keys: readonly string[] | undefined) =>
+  keys === undefined
+    ? partsOf(include, STEP_PARTS, ['tries'])
+    : STEP_PARTS.filter((part) =>
+        keys.some((key) => (part === 'artifacts' ? `${key}.`.startsWith(`${ARTIFACTS_KEY}.`) : firstOf(key) === part)),
+      );
+
+/** The first part of a dotted key: the key of the answer's root it is of. */
+const firstOf = (key: string) => key.slice(0, key.includes('.') ? key.indexOf('.') : key.length);
+
 /**
  * How each closeout a read of a step answers is narrowed (`objects`' `closeoutNarrowed`, as every read of one is): the fields `fields`
- * names (the short ones where it names none), and the page of its body from `bodyFrom` (0) of `bodyLimit` characters (`BODY_PAGE`).
+ * names (the short ones where it is not given), and the page of its body from `bodyFrom` (0) of `bodyLimit` characters (`BODY_PAGE`).
+ * With `whole`, of a read narrowed by its keys, every field where `fields` names none. The files each handed on where `artifacts` says so.
  * `Invalid` for a `bodyFrom` that is no whole number from 0 or a `bodyLimit` that is none from 1, read before anything is.
  */
-const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery) => {
+const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery, artifacts: boolean, whole: boolean) => {
   const from = countOf('bodyFrom', bodyFrom, 0, { byDefault: 0, most: Number.MAX_SAFE_INTEGER });
   const limit = countOf('bodyLimit', bodyLimit, 1, BODY_PAGE);
-  const named = fields === undefined ? undefined : fieldsNamed(fields);
+  const given = fields === undefined ? undefined : fieldsNamed(fields);
+  const named = whole && !given?.length ? ['*'] : given;
   return <C extends StepCloseout | null>(closeout: C) =>
-    (closeout === null ? null : closeoutNarrowed(closeout, named, { from, limit })) as C;
+    (closeout === null ? null : closeoutNarrowed(closeout, named, { from, limit }, artifacts)) as C;
 };
 
 /** The step `step` of the run `id` and its current task (null for one not filed yet), or `NotFound` for a run or a step it lacks. */
@@ -588,7 +612,8 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *
  * - `tries`, `try`, `closeout`, `told` — the run object's sub-resources: the entries of the same names, off the app's informer; each
  *   closeout of a try answered narrowly (`objects`' `closeoutNarrowed`): the fields `?fields=` names, the short ones where it names none,
- *   and the page of its body `?bodyFrom=` and `?bodyLimit=` ask (`closeoutsNarrowed`).
+ *   the page of its body `?bodyFrom=` and `?bodyLimit=` ask, and its files where `?include=artifacts` asks them (`closeoutsNarrowed`).
+ *   `?keys=` answers those keys of the read alone, as a `PartialAnswer`, from the parts they are of (`partsAsked`).
  * - `log` — the end of the step's session output as text, its last `?tail=` lines (`LOG_TAIL`), read by `nemia logs`' entry (`LOGS`),
  *   which reads it whole; empty for a step not filed yet; `ReadFailed` (502) when the engine could not read it. The board reads the
  *   conversation from the transcript.
@@ -628,10 +653,11 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
   handlers
     .handle('step', ({ params: { runId, step }, query }) => {
       return answered(async (s) => {
-        const parts = partsOf(query.include, STEP_PARTS, ['tries']);
-        const narrowed = closeoutsNarrowed(query);
-        return {
-          ...(parts.includes('tries')
+        const keys = keysIn(query.keys, StepRead);
+        const parts = partsAsked(query.include, keys);
+        const narrowed = closeoutsNarrowed(query, parts.includes('artifacts'), keys !== undefined);
+        const read = {
+          ...(parts.includes('tries') || parts.includes('artifacts')
             ? {
                 tries: (query.try === undefined
                   ? (await s.inRequest(stepTries(runId, step))).tries
@@ -642,6 +668,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
           ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
           ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
         };
+        return keys === undefined ? read : partialOf(read, keys, STEP_ROWS);
       });
     })
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))

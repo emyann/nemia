@@ -1375,6 +1375,24 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+#### What its gate shows: `gateView:`
+
+`gateView: <file>.json`, beside `view:` (on a step as `<step>.gate-view.json`, on its agent as `<agent>.gate-view.json`; in a template
+`agents/<name>/gate-view.json`), names a second view of the same format: what "It hands on" shows a person at the step's gate, in place of the
+closeout's lead and counts. It is read, merged, carried, checked and frozen (`output.gateView`) as `view:` is, and each merges on its own, so a
+step may replace its agent's gate view and keep its closeout view. It is served as the closeout's `gateView`, absent where the step wrote none.
+Three things differ:
+
+- A gate view is short. A field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not
+  drawn, nor a group left with nothing, and where nothing is left none is served and the plain form shows.
+- It may not read a field the gate has a section for: questions (`Decide`), changes and asks (`For you to do`), budgets (`Budgets`). A field of
+  parts, a link or a commit has none, so it may.
+- A closeout's view must show each field whole, so it may not draw `field:<name>` by `Count` or `First`, which show some of it. It may use them
+  under a key of their own, and the field is then added whole. A gate view may use them anywhere.
+
+`Count` and `First` read a list: bound to a field whose schema says it is something else, they are refused. A gate view on a step with no gate is
+accepted, and drawn once a start gates it.
+
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 
 A workflow's page, `WORKFLOW.md`, says what a run of it takes and what it hands back, in its frontmatter:
@@ -2076,8 +2094,8 @@ its own, and everything below reads the words back off the engine's view of the 
   who said each is read back off the journalled words (`saidBy`): the step's detail carries `from` and the words without
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
-  a step not filed yet, and one whose task has settled — words for it go into its next try's brief, with
-  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, an attempt not started, a harness with no
+  a step whose session has not begun or is between tries, and one whose task has settled — words for it go into its next try's brief, with
+  `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
   way in (`codex`), a task in `bypassPermissions`, a session its harness does not list running. Words
   its harness did not take reject with no exit code: nothing was journalled, so say them again.
 - **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`.
@@ -2513,8 +2531,8 @@ spec:
     build/review: { consumes: [risks], instructions: { path: review.md } }
 ```
 
-- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` and `steps/<node>.view.json` where its file names them as `output:` and `view:`, into each
-  workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
+- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` and `steps/<node>.view.json` and
+  `steps/<node>.gate-view.json` where its file names them as `output:`, `view:` and `gateView:`, into each workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
   waited on. The step's own file says no `after:`. Two add-ons at one place run in the order the factory lists them.
 - **`extend`** adds to a step of the template: closeout fields (`output: { path }`), a section at the end of its instructions, named checks,
   skills, things it consumes and denied tools (`deny`). It changes and removes nothing, and a name the step has already is refused.

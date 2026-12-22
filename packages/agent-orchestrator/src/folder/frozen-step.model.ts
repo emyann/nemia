@@ -84,6 +84,12 @@ const StepAgentSchema = Schema.StructWithRest(
 /** A field for every key a step has (`NODE_KEYS`), with its name and body: a key added there and not here fails the typecheck. */
 export type FrozenStepFields = { readonly [K in NodeKey | 'name' | 'body']: Schema.Top };
 
+/** A view as it is frozen with its step: the file it was read from, and its json-render spec. */
+const FrozenView = Schema.Struct({
+  file: Schema.String,
+  spec: Schema.Struct({ root: Schema.String, elements: Schema.Record(Schema.String, Schema.Unknown) }),
+});
+
 const frozenStepFields = {
   kind: Schema.optionalKey(Schema.Literals(NODE_KINDS)),
   name: Schema.String,
@@ -157,17 +163,14 @@ const frozenStepFields = {
           Schema.Record(Schema.String, Schema.Struct({ by: Schema.Literals(['agent', 'step']), name: Schema.String, file: Schema.String })),
         ),
         shapes: Schema.optionalKey(Schema.Record(Schema.String, Schema.Literals([...FIELD_SHAPES, ...RETIRED_SHAPES]))),
-        view: Schema.optionalKey(
-          Schema.Struct({
-            file: Schema.String,
-            spec: Schema.Struct({ root: Schema.String, elements: Schema.Record(Schema.String, Schema.Unknown) }),
-          }),
-        ),
+        view: Schema.optionalKey(FrozenView),
+        gateView: Schema.optionalKey(FrozenView),
       }),
       Rest,
     ),
   ),
   view: Schema.optionalKey(Schema.String),
+  gateView: Schema.optionalKey(Schema.String),
   tally: Schema.optionalKey(Strings),
   loop: Schema.optionalKey(Schema.String),
   rounds: Schema.optionalKey(Schema.Finite),

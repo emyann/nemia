@@ -160,8 +160,23 @@ test('a cursor of the feed of before the table, or past its end, answers expired
   }
 });
 
+test('a dry run waits for nothing: it answers at once with no lines, and the cursor the wait would start from', () => {
+  const end = feedEnd(ROOT);
+  for (const args of [{}, { from: feedCursorText(end) }]) {
+    const answer = Effect.runSync(
+      Effect.provideService(
+        WAIT.handler({ ...args, dryRun: 'All' }) as unknown as Effect.Effect<WaitAnswer, unknown, StoreRoot>,
+        StoreRoot,
+        ROOT,
+      ),
+    );
+    assert.deepEqual(answer, { ended: 'bound', lines: [], cursor: end }, JSON.stringify(args));
+  }
+});
+
 test('REFUSED: WAIT refuses a bad selector, a --for out of its form, none to wait and longer than a call lives, before reading', () => {
-  for (const args of [{ selector: ['run=='] }, { for: 'soon' }, { for: '0s' }, { for: '5m' }, { from: 'start' }]) {
+  const bad = [{ selector: ['run=='] }, { for: 'soon' }, { for: '0s' }, { for: '5m' }, { from: 'start' }];
+  for (const args of [...bad, ...bad.map((given) => ({ ...given, dryRun: 'All' as const }))]) {
     const exit = Effect.runSyncExit(
       Effect.provideService(WAIT.handler(args) as unknown as Effect.Effect<unknown, unknown, StoreRoot>, StoreRoot, ROOT),
     );

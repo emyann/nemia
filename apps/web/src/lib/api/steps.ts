@@ -8,7 +8,6 @@ import type { Schema } from 'effect';
 import {
   StepFile,
   StepPath as StepPathAnswer,
-  StepRead,
   StepStreamEvent,
   StepTranscript as StepTranscriptAnswer,
   TRANSCRIPT_PAGE,
@@ -16,7 +15,7 @@ import {
   type LifecycleTransition as LifecycleTransitionAnswer,
   type LifecycleVerb,
 } from 'objects';
-import { call, partOf, read } from './objects.ts';
+import { call, partOf, read, stepRead } from './objects.ts';
 import { BUILT_APART, UnreadAnswer } from './read.ts';
 
 export type { StepTranscript, TranscriptEvent } from 'objects';
@@ -152,11 +151,9 @@ export const stepPathQuery = (
   queryOptions({
     queryKey: ['runs', runId, 'path', step, tryNumber ?? 'current', ...(tryNumber === null ? [stamp] : [])],
     queryFn: () =>
-      call(
-        (c) =>
-          c.steps.step({ params: { runId, step }, query: { include: 'path', ...(tryNumber === null ? {} : { try: String(tryNumber) }) } }),
-        read(StepRead),
-      ).then((r) => partOf(r.path, 'path')),
+      stepRead(runId, step, { include: 'path', ...(tryNumber === null ? {} : { try: String(tryNumber) }) }).then((r) =>
+        partOf(r.path, 'path'),
+      ),
     placeholderData: keepPreviousData,
     staleTime: tryNumber === null ? 0 : Infinity,
     refetchInterval: (query) => poll(query.state.data),

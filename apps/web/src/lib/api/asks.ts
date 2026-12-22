@@ -5,9 +5,9 @@
  */
 
 import { Schema } from 'effect';
-import type { RetryMode, RunApprove, RunStepStatus } from 'objects';
+import { RunConditionWritten, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
 import { decoded } from './read.ts';
-import { runs } from './objects.ts';
+import { call, runs, write } from './objects.ts';
 
 /**
  * Words a person said to a step's running session, when, to which attempt of its task, and the last event of the session's transcript
@@ -133,13 +133,13 @@ export const approveStep = (
  * @param how The try the step is on, and whether the thing is done.
  */
 export const tickAsk = (namespace: string, runId: string, step: string, ask: string, how: { try: number; done: boolean }) =>
-  runs.condition(
-    namespace,
-    runId,
-    step,
-    ask,
-    { status: how.done ? 'True' : 'Unknown', try: how.try, message: '' },
-    'It may be written. Read the step first.',
+  call(
+    (c) =>
+      c.runs.condition({
+        params: { namespace, name: runId, step, condition: ask },
+        payload: { status: how.done ? 'True' : 'Unknown', try: how.try, message: '' },
+      }),
+    write(RunConditionWritten, 'It may be written. Read the step first.'),
   );
 
 /**

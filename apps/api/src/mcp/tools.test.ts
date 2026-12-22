@@ -320,11 +320,17 @@ test('upgrade follows the upgrade it starts through GET /api/upgrades/:id, and w
     '/api/upgrades/:id',
     'id',
   ]);
-  assert.deepEqual(tool('wait').task, { kind: 'again', cursor: 'cursor', from: 'from', until: { key: 'ended', value: 'matched' } });
+  assert.deepEqual(tool('wait').task, {
+    kind: 'again',
+    cursor: 'cursor',
+    from: 'from',
+    until: { key: 'ended', value: 'matched' },
+    check: { key: 'dryRun', value: 'All' },
+  });
   assert.equal(tool('record').task, null, 'a link that says no task has none');
 });
 
-test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from", () => {
+test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from, or whose check its query lacks", () => {
   const entry = { name: 'probe', usage: '', help: ['a probe'], class: 'read' as const };
   const follow = { kind: 'follow', idKey: 'id', phaseKey: 'phase', sinceKey: 'startedAt', succeeded: ['succeeded'], failed: [] } as const;
   for (const read of ['upgrades.start', 'upgrades.output', 'server.server'] as const)
@@ -333,7 +339,14 @@ test("REFUSED: a link's task the port could not answer: a follow of a POST, a st
       Error,
       read,
     );
-  const again = { kind: 'again', cursor: 'cursor', until: { key: 'ended', value: 'matched' } } as const;
+  const again = {
+    kind: 'again',
+    cursor: 'cursor',
+    until: { key: 'ended', value: 'matched' },
+    check: { key: 'dryRun', value: 'All' },
+  } as const;
+  const unchecked = { ...again, from: 'from', check: { key: 'preview', value: 'All' } } as const;
+  assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: unchecked }] }], Api), Error);
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: { ...again, from: 'since' } }] }], Api), Error);
   assert.throws(
     () => portTools([], [{ ...entry, served: [{ endpoint: 'upgrades.start', task: { ...again, from: 'from' } }] }], Api),

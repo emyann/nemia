@@ -76,7 +76,7 @@ import {
 import type { Agent, Agents, SkillsFound } from '../agents/agents.ts';
 import { headedLayers } from './layers.ts';
 import { tallyOf } from '../tally/tally.ts';
-import { mergedOutput, viewFileOf, withView } from '../keys/index.ts';
+import { mergedOutput, viewsNamed, withViews } from '../keys/index.ts';
 import { addedSkillsRefusal, agentDeniesOf, deniesWith, fenceRefusal, offerRefusal, ownDenies, refuseUnwritable } from './fence.ts';
 
 /** A factory's `rules` as a step on `harness` is told them, trimmed: none for blank rules, and none on a remote agent. */
@@ -229,7 +229,7 @@ function readStep(
   const output = joinedOutput(name, agent, meta, read);
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
-  if (meta.view === undefined) delete resolved.view;
+  for (const key of ['view', 'gateView'] as const) if (meta[key] === undefined) delete resolved[key];
   const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output, gather), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
@@ -271,7 +271,7 @@ const givenBy = (name: string, keys: readonly NodeKey[], step: StepSpec) =>
   ) satisfies Partial<Record<NodeKey, string>>;
 
 /**
- * The output of a step with an agent: its agent's schema and view, read beside the agent, and its own, read beside the step, merged.
+ * The output of a step with an agent: its agent's schema and views, read beside the agent, and its own, read beside the step, merged.
  * @param name The step's name, which a refusal starts with.
  * @param agent The step's agent.
  * @param meta The step's own keys.
@@ -284,8 +284,8 @@ const joinedOutput = (
   read: ((file: string) => string | undefined) | undefined,
 ) =>
   mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read), {
-    agent: viewFileOf(name, agent.keys.view, agent.read),
-    step: viewFileOf(name, meta.view, read),
+    agent: viewsNamed(name, agent.keys, agent.read),
+    step: viewsNamed(name, meta, read),
   });
 
 /**
@@ -624,7 +624,7 @@ export function stepFrom(
   const waits = g(() => waitsOf(name, meta));
   const harness = g(() => harnessOf(name, meta.harness));
   if (harness !== undefined && isRemoteHarness(harness)) g(() => remoteRefusal(name, meta, harness));
-  const output = merged ?? g(() => withView(name, outputOf(name, meta.output, read), viewFileOf(name, meta.view, read)));
+  const output = merged ?? g(() => withViews(name, outputOf(name, meta.output, read), viewsNamed(name, meta, read)));
   if (meta.model?.trim() === 'inherit') {
     g(() =>
       refuse({
@@ -674,6 +674,7 @@ export function stepFrom(
     produces: g(() => producesOf(name, meta.produces)),
     output,
     ...(meta.view !== undefined && { view: meta.view }),
+    ...(meta.gateView !== undefined && { gateView: meta.gateView }),
     tally: g(() => tallyOf(name, meta.tally, output)),
     loop: g(() => loopOf(name, meta.loop, output)),
     rounds: g(() => roundsOf(name, meta.loop, meta.rounds)),

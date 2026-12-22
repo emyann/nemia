@@ -1771,15 +1771,17 @@ describe('REFUSED: `nemia say` — exit 2, by kind and cause; nothing said and n
       return true as const satisfies true;
     };
   const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
-  test('by the engine, in its words: a task filed with no attempt started', () =>
-    assert.rejects(saying('implement'), refusedFor('Conflict', 'WrongState')));
+  test('by the package, before the engine is asked: a task filed with no attempt started', async () => {
+    await assert.rejects(saying('implement'), detailed('Conflict', 'NoSession', 'steps[implement]', 'Run'));
+    assert.deepEqual(asked, [], 'the engine was not asked');
+  });
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');
       await assert.rejects(saying('implement', words.join(' ')), refusedFor('Invalid', 'BadArgument'));
     });
-  test("each of those was the engine's to answer: it was asked once for each", () => {
-    assert.deepEqual(asked, [taskId, taskId, taskId, taskId]);
+  test("empty words were the engine's to answer: it was asked once for each", () => {
+    assert.deepEqual(asked, [taskId, taskId, taskId]);
     asked.length = 0;
   });
   test('by the package, before the engine is asked: a step the run does not have', () =>

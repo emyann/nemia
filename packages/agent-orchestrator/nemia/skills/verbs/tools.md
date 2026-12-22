@@ -718,8 +718,8 @@ Its arguments:
 ## logs
 
 ```text
-  nemia logs <runId> <step>
-    that step's session output
+  nemia logs <runId> <step> [--tail <n>]
+    that step's session output, its last <n> lines with --tail
 ```
 
 Reads the end of a run's step's session output, its last lines as tail asks. Answers StepLog, with whether there were more.
@@ -730,7 +730,7 @@ Its arguments:
 
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
-- tail: How many of its last lines to answer.
+- tail (--tail at a shell): How many of its last lines to answer.
 
 ## stats
 
@@ -1078,17 +1078,18 @@ Its arguments:
 ## wait
 
 ```text
-  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]
+  nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>] [--dry-run]
     wait for the feed's next line -l takes, and print it with the
     cursor after it: from --from (a cursor a wait or nemia watch printed),
     else from the feed's end now. It ends on the first lines -l takes, or
     after --for (4m by default, at most 270s) with none, and prints the
     cursor either way: wait again from it and no line is lost.
     -l: as nemia watch -l takes it, given again for another; none takes
-    every line.
+    every line. --dry-run: check these and wait for nothing: a bad one is
+    refused, else the cursor the wait would start from is printed at once.
 ```
 
-Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.
+Waits on the feed for lines the label queries take, from a cursor, up to a bound. Answers FeedWait: why it ended, the lines as Events, and the cursor the next wait starts from; with ?dryRun=All it checks the wait and answers at once. It is the fallback for a client that can only call tools, and it polls: the MCP port's instructions name the two ways that need no polling, a channel and a subscriptions/listen stream of the feed's resources.
 
 Calls `GET /api/feed/wait`.
 
@@ -1097,6 +1098,7 @@ Its arguments:
 - labelSelector (-l at a shell): A label query, given once or again, each as `nemia watch -l` takes it.
 - from (--from at a shell): The cursor to read from; the feed's end when none.
 - for (--for at a shell): The bound, as `nemia wait --for` takes it (30s, 4m).
+- dryRun (--dry-run at a shell): All checks the wait without waiting: every refusal of a wait is answered, else at once bound, no lines, and the cursor the wait would start from.
 
 ## prune
 
@@ -1595,7 +1597,7 @@ Its arguments:
 ## get
 
 ```text
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [--keys <names>]
     the objects of a resource the api serves, or one by its name; runs prints
     the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
 ```
@@ -1614,6 +1616,7 @@ Its arguments:
 - continue (--continue at a shell): The token of the next page, as the last page named it.
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
 - fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
+- keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
 - search (--search at a shell): Cards only: the words a card's title or name must hold.
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
@@ -1811,16 +1814,20 @@ Its arguments:
 ## step
 
 ```text
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
     what a step's try signed off with: its latest, or --try <n>; --include <parts>,
-    comma-separated: tries (the default), told (what the step was told, its brief
+    comma-separated: tries (the default), artifacts (the tries, with the files
+    each handed on, counted alone otherwise), told (what the step was told, its brief
     by layer and its task by part) and path (the path its task walked through the
     runtime's lifecycle); the other parts as YAML, --json: all as JSON;
     with either, --fields <names>, comma-separated: the closeout fields to answer,
-    * for all, where a long one is left out otherwise
+    * for all, where a long one is left out otherwise; --body-from <n> and
+    --body-limit <n>: the characters of its body to answer;
+    --keys <names>, comma-separated: those keys of the answer alone, as
+    tries.check or tries.closeout.summary, as YAML, or JSON with --json
 ```
 
-Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.
+Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
 
 Calls `GET /api/runs/:runId/steps/:step`.
 
@@ -1829,10 +1836,11 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
-- include (--include at a shell): The parts the read answers, comma-separated: tries, told, path; tries where none is named.
+- include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.
+- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
 - fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
+- bodyFrom (--body-from at a shell): The character the closeout body starts at; 0 where not given.
+- bodyLimit (--body-limit at a shell): How many characters of the closeout body to answer.
 
 - On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
 

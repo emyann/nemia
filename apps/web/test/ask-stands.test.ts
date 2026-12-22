@@ -41,6 +41,8 @@ const wait = (over: Partial<AskView> = {}, on: Partial<NonNullable<AskView['on']
 
 const NEVER = { never: true, needsYou: true, message: 'it failed, so it is not met without you' };
 
+const GONE = { ...NEVER, status: null, message: 'the store no longer has it, so it is never met' };
+
 describe('waitWords', () => {
   test.each<{ what: string; ask: AskView; place: AskPlace; lead: string; facts: string[]; end: string }>([
     {
@@ -65,7 +67,42 @@ describe('waitWords', () => {
       place: 'gate',
       lead: 'Build waits for',
       facts: ['not started'],
-      end: 'Nothing to do: approving now holds it until then.',
+      end: 'It needs its card started. Approving now holds it until then.',
+    },
+    {
+      what: 'a card no run was started from, after the approval',
+      ask: wait({ holds: true }, { kind: 'Card', run: null, status: null, step: null, costUsd: null }),
+      place: 'after',
+      lead: 'Build waits for',
+      facts: ['not started'],
+      end: 'It needs its card started. Held until then.',
+    },
+    {
+      what: 'a card whose run failed, named by its id as it is written',
+      ask: wait(
+        { command: 'nemia retry quick-3e8b' },
+        { ...NEVER, kind: 'Card', run: 'quick-3e8b', message: 'quick-3e8b failed, so it is not met without you' },
+      ),
+      place: 'gate',
+      lead: 'Build waits for',
+      facts: [],
+      end: 'quick-3e8b failed, so it is not met without you. Approving now holds it until you act.',
+    },
+    {
+      what: 'work the store no longer has, which only lifting the hold lets go',
+      ask: wait({}, GONE),
+      place: 'gate',
+      lead: 'Build waits for',
+      facts: [],
+      end: 'The store no longer has it, so it is never met. Approving now holds it until you lift the hold.',
+    },
+    {
+      what: 'the same, after the approval',
+      ask: wait({ holds: true }, GONE),
+      place: 'after',
+      lead: 'Build waits for',
+      facts: [],
+      end: 'The store no longer has it, so it is never met. Held until you lift the hold.',
     },
     {
       what: 'nothing after the gate to hold',
@@ -85,7 +122,7 @@ describe('waitWords', () => {
     },
     {
       what: 'work that never succeeds by itself',
-      ask: wait({}, NEVER),
+      ask: wait({ command: 'nemia retry r-2' }, NEVER),
       place: 'gate',
       lead: 'Build waits for',
       facts: [],
@@ -118,7 +155,18 @@ describe('waitWords', () => {
       end: 'It failed, so it is not met without you.',
     },
   ])('$what', ({ ask, place, lead, facts, end }) => {
-    assert.deepEqual(waitWords(ask, place), { lead, facts, why: 'It comes first.', end });
+    const { command, ...said } = waitWords(ask, place);
+    assert.deepEqual(said, { lead, facts, why: 'It comes first.', end });
+    assert.ok(command === null || command === ask.command, 'no command of the board’s own');
+  });
+  test('the command is said where only the person moves the wait, and not beside work that ends by itself', () => {
+    const command = 'nemia x';
+    const on = { kind: 'Card', run: null, status: null } as const;
+    const asks = [wait({ command }), wait({ command }, on), wait({ command }, NEVER), wait({ command }, { needsYou: true })];
+    assert.deepEqual(
+      asks.map((ask) => waitWords(ask, 'gate').command),
+      [null, command, command, null],
+    );
   });
 });
 

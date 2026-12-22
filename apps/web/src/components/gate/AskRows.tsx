@@ -83,7 +83,7 @@ function Met({ ask }: { ask: AskView }) {
 
 /**
  * A wait, as one line that wraps: which steps wait, for what, where that is now, why, and what there is to do about it, with the command
- * that lets it go where it can never be met without the person.
+ * that moves it where only the person does.
  * @param props.ask The wait.
  * @param props.place Where the line is drawn.
  */
@@ -102,9 +102,9 @@ export function WaitRow({ ask, place }: { ask: AskView; place: AskPlace }) {
           {stands === 'met' && <Met ask={ask} />}. {words.why}{' '}
           {words.end !== '' && <span className={yours ? ink.yours : undefined}>{words.end}</span>}
         </p>
-        {stands === 'never' && ask.command !== null && (
+        {words.command !== null && (
           <Body size="small" component="p" data-ask-command className="pt-1 font-mono text-on-surface">
-            {ask.command}
+            {words.command}
           </Body>
         )}
       </div>

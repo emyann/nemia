@@ -193,6 +193,18 @@ export const ASKS = {
       needsYou: true,
     }),
   }),
+  notStarted: askOf('docs', 'the work of card say-what-is-kept succeeds', 'It links the page that card writes.', {
+    kind: 'wait',
+    before: ['implement'],
+    command: 'nemia start say-what-is-kept',
+    on: waitedOn('say-what-is-kept', {
+      kind: 'Card',
+      run: null,
+      title: 'docs: Say what a finished run keeps',
+      status: null,
+      message: 'no run was started from it yet',
+    }),
+  }),
   met: askOf('fences', 'quick-9a1d succeeds', 'Review is read-only once it lands.', {
     kind: 'wait',
     before: ['implement'],

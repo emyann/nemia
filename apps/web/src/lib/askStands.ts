@@ -64,18 +64,30 @@ const holdSaid = (ask: AskView, place: AskPlace, until: string) => {
   return ask.before.length > 0 ? `Approving now holds ${them} until ${until}.` : 'Approving holds nothing.';
 };
 
+/** Whether an open wait is on a card no run was started from yet, which nobody may start but the person. */
+const notStarted = (ask: AskView, stands: AskStands) => stands === 'waits' && ask.on?.run === null;
+
+/** What became of the work, as the api says it: a sentence, but for a run's id it opens on, which is kept as it is written. */
+const becameOf = ({ message, run }: NonNullable<AskView['on']>) =>
+  run !== null && message.startsWith(run) ? `${message}.` : sentence(message);
+
 /** The last sentences of a wait's line, by how it stands: whether there is anything to do, and what the approval holds. */
 const endOf = (ask: AskView, stands: AskStands, place: AskPlace) => {
   if (stands === 'met') return place === 'gate' ? 'It holds nothing.' : '';
-  if (stands === 'never') return [sentence(ask.on?.message ?? ''), holdSaid(ask, place, 'you act')].filter(Boolean).join(' ');
+  if (stands === 'never') {
+    const until = ask.command === null ? 'you lift the hold' : 'you act';
+    return [ask.on === null ? '' : becameOf(ask.on), holdSaid(ask, place, until)].filter(Boolean).join(' ');
+  }
   const held = holdSaid(ask, place, 'then');
+  if (notStarted(ask, stands)) return ['It needs its card started.', held].filter(Boolean).join(' ');
   if (stands === 'yours') return ['That work waits on you.', held].filter(Boolean).join(' ');
   return place === 'gate' ? `Nothing to do: ${held.charAt(0).toLowerCase()}${held.slice(1)}` : held;
 };
 
 /**
  * The words of a wait's line around the title of what it waits for: `lead`, which steps wait; `facts`, where that work is now, none once
- * it is met or can no longer be; `why`, the step's own reason; and `end`, what the person has to do about it, empty for nothing to say.
+ * it is met or can no longer be; `why`, the step's own reason; `end`, what the person has to do about it, empty for nothing to say; and
+ * `command`, the api's command that does it, null but where the wait moves by the person alone.
  * @param ask The wait, as the api serves it.
  * @param place Where the line is drawn, which its last sentence turns on.
  */
@@ -86,6 +98,7 @@ export const waitWords = (ask: AskView, place: AskPlace) => {
     facts: ask.on !== null && (stands === 'waits' || stands === 'yours') ? factsOf(ask.on) : [],
     why: sentence(ask.why),
     end: endOf(ask, stands, place),
+    command: stands === 'never' || notStarted(ask, stands) ? ask.command : null,
   };
 };
 

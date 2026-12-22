@@ -30,6 +30,15 @@ export const WaitOpen: Story = {
 /** A wait on work that asks the person itself. */
 export const WaitYours: Story = { args: { ask: 'yours' } };
 
+/** A wait on a card no run was started from: a link to the card, and the command that starts it. */
+export const WaitNotStarted: Story = {
+  args: { ask: 'notStarted' },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('link')).toHaveAttribute('href', '/inbox/say-what-is-kept');
+    await expect(canvasElement.querySelector('[data-ask-command]')).toHaveTextContent(String(ASKS.notStarted.command));
+  },
+};
+
 /** A wait already met, with when. */
 export const WaitMet: Story = { args: { ask: 'met' } };
 

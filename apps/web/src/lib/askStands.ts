@@ -3,6 +3,7 @@
  * apps/web/contracts/ask-stands.contract.ts), and the words of a wait's line (`waitWords`), the same at the gate, on the step's page
  * after its approval and in a closeout's view, which differ in the last sentence alone. Every fact is the api's; nothing is worked out.
  */
+import type { RunStatusWord } from 'objects';
 import type { AskStands, AskStandsOf } from '../../contracts/ask-stands.contract.ts';
 import { dollars } from './money.ts';
 import type { ViewAsks } from './viewParts.ts';
@@ -38,10 +39,20 @@ const leadOf = (before: readonly string[], met: boolean) => {
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 };
 
+/** Where the run a wait is on stands, in the word its line says. */
+const STANDS_NOW: Readonly<Record<RunStatusWord, string>> = {
+  running: 'working',
+  waiting: 'waiting',
+  'awaiting approval': 'awaiting approval',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+};
+
 /** Where an open wait's work is now, a word a fact: its step, its state, what it has spent; `not started` with no run. */
 const factsOf = (on: NonNullable<AskView['on']>) => {
   if (on.run === null) return ['not started'];
-  const status = on.status === 'running' ? 'working' : on.status;
+  const status = on.status === null ? null : STANDS_NOW[on.status];
   return [on.step, status, on.costUsd === null ? null : `${dollars(on.costUsd)} so far`].filter((fact) => fact !== null);
 };
 

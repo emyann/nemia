@@ -139,7 +139,7 @@ export const tickAsk = (namespace: string, runId: string, step: string, ask: str
     step,
     ask,
     { status: how.done ? 'True' : 'Unknown', try: how.try, message: '' },
-    "It may be written: look at the step on the run's page before pressing again.",
+    'It may be written. Read the step first.',
   );
 
 /**

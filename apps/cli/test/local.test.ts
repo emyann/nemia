@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { ambient } from './ambient.ts';
 import { captured } from '../src/local.ts';
 import { servedStore } from './served.ts';
@@ -163,6 +164,7 @@ test('--local is refused, exit 2, before the in-process parser reads the words, 
 
 test('`doctor carry --local`, which an older `nemia upgrade` types, exits as `doctor carry` does on the same store, its output the same', async () => {
   const { root, env } = aStore('carry');
+  allowBare(root);
   const stubs = path.join(SCRATCH, 'carry', 'stubs');
   fs.mkdirSync(stubs, { recursive: true });
   fs.writeFileSync(path.join(stubs, 'npm'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });

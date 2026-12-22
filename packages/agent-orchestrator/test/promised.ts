@@ -21,14 +21,17 @@ import type { Engine } from '../src/runtime-client.ts';
 
 type Verb = (...args: unknown[]) => unknown;
 
+/** What a fake answers unless it says otherwise: a hold of nothing, and a machine that walls. */
+const BY_DEFAULT: Record<string, Verb> = { hold: () => undefined, wall: () => ({ kind: 'walls' }) };
+
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && typeof (value as { then?: unknown }).then === 'function';
 
 /**
  * `fake` as an `Engine`: each function it has becomes a verb that calls it when run, succeeding with what it returns or resolves, failing
  * with what it throws or rejects with, as it was thrown. What the fake does not have stays missing, so a call to it dies as a call to
- * nothing; a value that is no function is kept as it is. Its `hold` holds nothing, unless `fake` gives one, and it names no session's
- * end (`ended`, `look`) unless `fake` does.
+ * nothing; a value that is no function is kept as it is. Its `hold` holds nothing and its machine walls, unless `fake` says otherwise, and
+ * it names no session's end (`ended`, `look`) unless `fake` does.
  * A daemon takes it as it starts.
  *
  * @param fake The methods a test gives the engine, each sync or async, each answering what the Promise engine answered.
@@ -38,12 +41,12 @@ export const promised = (fake: object) =>
   Object.assign(
     { ended: () => Stream.empty, look: () => Effect.succeed({ ended: [] }) },
     Object.fromEntries(
-      Object.entries({ hold: () => undefined, ...fake }).map(([name, value]) => [
+      Object.entries({ ...BY_DEFAULT, ...fake }).map(([name, value]) => [
         name,
         typeof value === 'function'
           ? (...args: unknown[]) =>
               Effect.suspend(() =>
-                Effect.try({ try: () => (value as Verb).apply(fake, args), catch: (err) => err }).pipe(
+                Effect.try({ try: () => value.apply(fake, args), catch: (err) => err }).pipe(
                   Effect.flatMap((answer) =>
                     isThenable(answer) ? Effect.tryPromise({ try: () => answer, catch: (err) => err }) : Effect.succeed(answer),
                   ),

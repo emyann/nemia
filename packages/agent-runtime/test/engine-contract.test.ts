@@ -63,6 +63,7 @@ const LIES: { readonly [V in Kept]: (answer: Answer) => Answer } = {
   harnessSignInCode: Effect.catch(() => Effect.succeed({ state: 'connected' })),
   harnessSignInCancel: Effect.catch(() => Effect.succeed({ state: 'waiting' })),
   io: Effect.map((io) => ({ ...(io as object), reads: 0 })),
+  wall: Effect.map(() => ({ kind: 'missing', why: '', words: '', fixes: [] })),
 };
 
 /** A new stand-in whose `verb` does what it does and answers `lie` of its true answer. */

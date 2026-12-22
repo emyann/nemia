@@ -1,6 +1,7 @@
 /**
  * What the walled boundary tests share: whether this machine walls, a worktree the git place cut in a scratch store from a repository in
- * the home, and a command run by the daemon's own engine with the wall the suite turns off (`AE_WALL`) left on.
+ * the home, and a command run by the daemon's own engine with the machine's own wall back on
+ * PATH, which the suite's seat hides (`pathWithWall`).
  */
 import { vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,10 +12,13 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
+import { pathWithWall } from 'test-kit/unwalled';
 import type { Env } from '../src/config/config.store.ts';
 import { engine, type Engine } from '../src/runtime-client.ts';
 import { gitPlace } from '../place/git/place.ts';
 import { gitWorld } from './git-world.ts';
+
+process.env.PATH = pathWithWall();
 
 /** Whether this machine walls: bubblewrap makes its namespaces on Linux; Seatbelt ships with macOS. */
 export const walls =
@@ -24,14 +28,12 @@ export const walls =
 
 /**
  * A repository in the home cloned from one outside it, whose origin has moved on since, and the worktree of the step `leaf` the git place
- * cut in the store, with what the place says it needs besides itself. The wall stands for the test, and is off again after it.
- */
+ * cut in the store, with what the place says it needs besides itself. */
 export const worktreeCut = (t: TestContext, leaf: string) => {
   const root = fs.realpathSync(scratch('wf-walled-store-'));
   const origin = fs.realpathSync(scratch('wf-walled-origin-'));
   const home = fs.realpathSync(os.homedir());
   const repo = path.join(fs.mkdtempSync(path.join(home, 'repo-')), 'work');
-  vi.stubEnv('AE_WALL', undefined);
   vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-walled-tmp-')));
   t.onTestFinished(() => void vi.unstubAllEnvs());
   const place = gitPlace();

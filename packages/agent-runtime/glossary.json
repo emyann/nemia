@@ -160,8 +160,14 @@
       }
     },
     {
+      "term": "Bare",
+      "meaning": "said of a session that runs on the host with no wall: only where the machine cannot wall and the layer above lets that session (`EngineOptions.wall.bare`, asked at each start). An engine given no such leave lets every one.",
+      "type": "BareLeave",
+      "path": "packages/agent-runtime/src/harness/chosen-backend.ts"
+    },
+    {
       "term": "Backend",
-      "meaning": "where a session runs, chosen by the runtime alone and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`). One engine may use both: the wall for its sessions, the host for its privileged harnesses.",
+      "meaning": "where a session runs, chosen by the runtime alone at each start and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`). One engine may use both: the chosen one for its sessions, the host for its privileged harnesses.",
       "type": "BackendDeclaration",
       "retired": [
         { "spelling": "ExecutionPlace", "card": "runtime: Where a session runs becomes a seam with a contract" }

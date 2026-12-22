@@ -116,7 +116,7 @@ jobs:
       - name: Let the runtime's wall run
         # packages/agent-runtime/test/wall.boundary.test.ts, and walled-git and check-wall in packages/agent-orchestrator/test, wall real
         # processes with bubblewrap, which ubuntu-latest does not carry and whose user namespace Ubuntu 24.04's AppArmor restricts (the
-        # wall's own words say both, wallRefusal). Neither is skipped on CI, so each leg that runs one makes the machine one that can wall.
+        # wall's own words say both, wallNow). Neither is skipped on CI, so each leg that runs one makes the machine one that can wall.
         if: steps.due.outputs.due == 'true' && (matrix.workspace == 'agent-runtime' || matrix.workspace == 'agent-orchestrator')
         timeout-minutes: 5
         run: |

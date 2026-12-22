@@ -17,6 +17,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { CHECK_NICENESS, checkArgv } from '../src/check/check.ts';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { engine } from '../src/runner.ts';
 import { sessionTelemetryOf } from '../src/telemetry/telemetry.ts';
@@ -37,7 +38,7 @@ const COLLECTOR = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 const found = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 process.env.OTEL_EXPORTER_OTLP_ENDPOINT = COLLECTOR;
-const ENV: Env = { ...process.env, WF_ROOT: scratch('wf-check-export-'), WF_MAX_CONCURRENT: undefined };
+const ENV: Env = { ...process.env, WF_ROOT: allowBare(scratch('wf-check-export-')), WF_MAX_CONCURRENT: undefined };
 afterAll(async () => {
   if (found === undefined) delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   else process.env.OTEL_EXPORTER_OTLP_ENDPOINT = found;

@@ -34,6 +34,17 @@ describe('a held session under a memory limit, on a host that makes no scope', W
     assert.equal(err.refused, true, 'refused, so the attempt ends unstartable');
     assert.equal(fs.existsSync(filesOf(root, NAME).run), false, 'no run file was written');
   });
+  s.test('REFUSED: a session asking `network: none` is refused by the host backend, and no run file is written', async () => {
+    const { root, request } = kept({});
+    const h = await holder(root);
+    outer.onTestFinished(h.close);
+    const exit = await Effect.runPromiseExit(h.attached.ops.spawn({ ...request, network: 'none' }));
+    assert.equal(exit._tag, 'Failure', 'the spawn fails');
+    const err = exit._tag === 'Failure' ? exit.cause.reasons.map((r) => ('error' in r ? r.error : undefined)).find(Boolean) : undefined;
+    assert.ok(err instanceof RunnerError, `a runner's error: ${String(err)}`);
+    assert.equal(err.refused, true);
+    assert.equal(fs.existsSync(filesOf(root, NAME).run), false, 'no run file was written');
+  });
   s.test('its neighbour with no limit starts on the same holder', async (st) => {
     const { root, dir, request } = kept({});
     const h = await holder(root, undefined, undefined, NO_SCOPE);

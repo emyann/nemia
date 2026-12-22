@@ -78,7 +78,7 @@ import {
   Refusal,
   type Live,
 } from './attached-session.ts';
-import type { ScopeAt } from '../scope.ts';
+import type { Backend } from '../backend.ts';
 import { endScopeIn, scopeLeft } from '../cgroup.ts';
 import { sessionDrainFile, sessionDrainOf } from '../../core/engine/drain.ts';
 import { cutWords } from '../../core/restart.ts';
@@ -412,7 +412,7 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
     .catch(record);
 };
 
-/** The bounds a test shortens and the harness's bin, on top of where the scopes are made (`attachedSessions`'s `options`). */
+/** The bounds a test shortens and the harness's bin, on top of the backend (`attachedSessions`'s `options`). */
 type HolderBounds = {
   letGoMs?: number;
   callsShare?: number;
@@ -425,7 +425,7 @@ type HolderBounds = {
 /**
  * The attached sessions under `root`: `executable` the Claude Code they run (a test's stand-in), else the one `claudeExecutableOf` finds
  * at each session's start, `options.harnessBin` first, so a Claude Code activated after the holder started is run by the next session;
- * a session under a memory limit runs in a scope made in `options.cgroupParent` by `options.scopeProgram` (`ScopeAt`).
+ * a session under a memory limit runs in a scope made by `options.backend` (the host's, in the user manager's own slice, where absent).
  *
  * A session's interrupt file is read on every look, never as a transition: another process's ask survives a restart of the holder,
  * and an ask that landed after its turn ended is dropped there, never kept for the next turn. `options` are its let-go's bound,
@@ -434,10 +434,10 @@ type HolderBounds = {
  * often a limited session's memory is read where no message has (`memoryBeatMs`, the worker's beat where none is given).
  * @param root The engine's store root, under which each session's files are kept.
  * @param executable The Claude Code every session runs, a test's stand-in; absent, each session's start finds its own.
- * @param options The let-go's bound and share, the polls, the harness's bin and the scope's parent and program, each its default
+ * @param options The let-go's bound and share, the polls, the harness's bin and the backend, each its default
  *   where absent.
  */
-export const attachedSessions = (root: string, executable?: string, options: HolderBounds & ScopeAt = {}) => {
+export const attachedSessions = (root: string, executable?: string, options: HolderBounds & { backend?: Backend } = {}) => {
   const live = new Map<string, Live>();
   const { letGoMs = LET_GO_MS, callsShare = LET_GO_CALLS_SHARE, holdPollMs = HELD_POLL_MS, gonePollMs = GONE_POLL_MS } = options;
   let holding = false;
@@ -446,7 +446,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
   const sessionsDrain = () => sessionDrainOf(sessionDrainFile(root));
   const held: Held = (l) => (draining || drainsThis(root) || sessionsDrain() !== null) && l.calls.size === 0;
   const pushes = pushesOf({ root, holds: (name) => live.has(name) });
-  const given = { held, holdPollMs, scope: options, memoryBeatMs: options.memoryBeatMs };
+  const given = { held, holdPollMs, backend: options.backend, memoryBeatMs: options.memoryBeatMs };
   const start = (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows = false, takenUp = false) => {
     const found = claudeExecutableOf(executable, options.harnessBin);
     const how = { ...given, ...(found ? { executable: found } : {}), ...(resume ? { resume } : {}), shows, takenUp };

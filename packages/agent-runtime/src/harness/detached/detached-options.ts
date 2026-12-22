@@ -1,4 +1,5 @@
 /** What a detached runner is given beside its spec and root (`detachedOps`): how its workers run. */
+import type { Backend } from '../backend.ts';
 import { STALE_MS } from './run-file.ts';
 import { WORKER_BEAT_MS, WORKER_STOP_GRACE_MS } from './worker-bounds.ts';
 
@@ -10,13 +11,8 @@ import { WORKER_BEAT_MS, WORKER_STOP_GRACE_MS } from './worker-bounds.ts';
 export type DetachedOptions = {
   stopGraceMs?: number;
   beatMs?: number;
-  /** The slice a limited run's scope is made in (`EngineOptions.cgroupParent`). Absent: the user manager's root slice. */
-  cgroupParent?: string;
-  /**
-   * The program a limited run's scope is made by, and its probe asked of (`scopeArgv`, `scopeRefusal`): a test stands one in that
-   * refuses (`false`). Absent: `systemd-run`.
-   */
-  scopeProgram?: string;
+  /** Where its workers run (`hostBackend`): the engine's choice, no task's. Absent: the host's, in the user manager's own slice. */
+  backend?: Backend;
 };
 
 /**

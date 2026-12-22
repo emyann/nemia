@@ -160,9 +160,27 @@
       }
     },
     {
-      "term": "Execution place",
-      "meaning": "where a task's session runs: the host, the only place there is, so a task names none.",
-      "type": "ExecutionPlace"
+      "term": "Backend",
+      "meaning": "where a session runs, chosen by the runtime alone and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. The host's, a bare spawn under a cgroup scope, is the only one built (`packages/agent-runtime/docs/backends.md`).",
+      "type": "BackendDeclaration",
+      "retired": [
+        { "spelling": "ExecutionPlace", "card": "runtime: Where a session runs becomes a seam with a contract" }
+      ]
+    },
+    {
+      "term": "Hold",
+      "meaning": "how a backend holds one word a session asks: `walled` (the system enforces it), `unwalled` (given, with nothing below the harness to hold it) or `refused` (the session is not started).",
+      "type": "Hold"
+    },
+    {
+      "term": "Network word",
+      "meaning": "what a task asks of the network: `open` (absent is open) or `none`, which a backend that cannot wall refuses at the start.",
+      "type": "NetworkWord"
+    },
+    {
+      "term": "Walls",
+      "meaning": "whether a backend walls its sessions, the machine need \"this machine walls its sessions\": true when it leaves no word unwalled (`wallsOf`). The host's does not.",
+      "type": "WallsOf"
     },
     {
       "term": "Expired",
@@ -416,7 +434,7 @@
     },
     {
       "term": "Session scope",
-      "meaning": "the transient scope of systemd's user manager a local session's process tree runs in, wherever the host makes one, under its memory limit where it has one: every process its commands start sits in it, wherever started from, and is ended with it — SIGTERM, then `cgroup.kill` past the stop grace — the release refused while anything is left. Its folder is recorded on the session's run file (`cgroup`), and only a scope `scopeToEnd` allows is ended, never the cgroup the runtime runs in. An unlimited session whose scope is refused runs bare and says why (`unscoped`) (`packages/agent-runtime/src/harness/cgroup.ts`, `packages/agent-runtime/src/harness/scope.ts`)."
+      "meaning": "the transient scope of systemd's user manager a local session's process tree runs in, wherever the host makes one, under its memory limit where it has one: every process its commands start sits in it, wherever started from, and is ended with it — SIGTERM, then `cgroup.kill` past the stop grace — the release refused while anything is left. Its folder is recorded on the session's run file (`cgroup`), and only a scope `scopeToEnd` allows is ended, never the cgroup the runtime runs in. An unlimited session whose scope is refused runs bare and says why (`unscoped`) (`packages/agent-runtime/src/harness/cgroup.ts`, `packages/agent-runtime/src/harness/host.ts`)."
     },
     {
       "term": "Settled mark",

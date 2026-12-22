@@ -40,7 +40,8 @@ import { carriedOf, lessCarried } from './carried.ts';
 import { sightedOf } from './sighted.ts';
 import { workerBoundsOf, type DetachedOptions } from './detached-options.ts';
 import { startable, startWorker } from './start-worker.ts';
-import type { ScopeAt } from '../scope.ts';
+import { hostBackend } from '../host.ts';
+import type { Backend } from '../backend.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
@@ -799,7 +800,12 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
  *   where unset.
  */
 export const detachedOps = (spec: HarnessSpec, root: string, options: DetachedOptions = {}) =>
-  runnerOf(spec, root, { ...workerBoundsOf(options), wake: wakeSocketOf(root) }, options) satisfies RunnerOps as RunnerOps;
+  runnerOf(
+    spec,
+    root,
+    { ...workerBoundsOf(options), wake: wakeSocketOf(root) },
+    options.backend ?? hostBackend(),
+  ) satisfies RunnerOps as RunnerOps;
 
 /** SIGTERM to the worker of the run under `name`, its run file read again: one that says `working`, with a pid above 0. */
 const signalWorker = (spec: HarnessSpec, root: string, name: string) => {
@@ -919,7 +925,7 @@ const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: 
 type Looked = { sighting?: Sighting; warning?: string };
 
 /** `detachedOps`, its workers' bounds read. */
-const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof workerBoundsOf> & { wake: string }, at: ScopeAt) => {
+const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof workerBoundsOf> & { wake: string }, backend: Backend) => {
   const dir = path.join(root, 'runs', spec.name);
   const runFile = (name: string) => runFileOf(spec, root, name);
   const logFile = (name: string) => path.join(dir, `${safe(name)}.log`);
@@ -983,7 +989,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
       Effect.try({
         try: () => {
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
-          const { argv, ...limit } = startable(r, at);
+          const { argv, ...limit } = startable(r, backend);
           fs.mkdirSync(dir, { recursive: true });
           const streams = { stdout: streamFileOf(dir, r.name, 'stdout'), stderr: streamFileOf(dir, r.name, 'stderr') };
           outputs.delete(r.name);

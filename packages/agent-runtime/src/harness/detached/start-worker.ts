@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withoutTelemetry } from '../telemetry.ts';
 import { countSpawn } from '../../core/engine/tally.ts';
-import { scopeFor, type ScopeAt } from '../scope.ts';
+import type { Backend } from '../backend.ts';
 import type { SpawnRequest } from '../seam.ts';
 
 /** The worker a detached run is spawned with, `bin/ae-worker.ts`, found from this file's own folder. */
@@ -25,15 +25,16 @@ const isDirectory = (p: string) => {
 
 /**
  * Why `r` cannot be started here, thrown so the spawn is refused before a run file is written: a `cwd` that is no directory, and a
- * memory limit that cannot be held (`scopeFor`), its attempt ending `unstartable`. Else what its plan carries of its scope: its limit
+ * memory limit or a word its backend cannot give (`Backend.place`), its attempt ending `unstartable`. Else what its plan carries of its
+ * scope: its limit
  * (`memoryLimit`, bytes), absent with none, and `scoped` whenever the worker is put behind a scope's argv (`argv`), limited or not, which
  * tells the worker to record the scope's folder; both absent, with the argv, where the host makes no scope and the run has no limit.
  * @param r The spawn asked for: its `cwd`, and its memory limit, where it has one.
- * @param at The slice a scope is made in and the program that makes it, each the default where unset.
+ * @param backend Where the session runs: asked for its scope, or its refusal.
  */
-export const startable = (r: SpawnRequest, at: ScopeAt) => {
+export const startable = (r: SpawnRequest, backend: Backend) => {
   if (!isDirectory(r.cwd)) throw new Error(`cwd ${r.cwd} is not a directory`);
-  const scope = scopeFor(r, at);
+  const scope = backend.place(r);
   if (scope !== undefined && 'refused' in scope) throw new Error(scope.refused);
   return (scope === undefined ? {} : { ...scope, scoped: true }) satisfies { memoryLimit?: number; argv?: string[]; scoped?: true } as {
     memoryLimit?: number;

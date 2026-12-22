@@ -52,7 +52,8 @@ import { claudeHeardFile, keepHeard } from './heard.ts';
 import { cgroupMemoryOf, cgroupNow, endScopeIn, memoryKept, scopeToEnd } from '../cgroup.ts';
 import { WORKER_BEAT_MS } from '../detached/worker-bounds.ts';
 import { scopedOrBare } from './scope-fallback.ts';
-import { scopeFor, type ScopeAt } from '../scope.ts';
+import { hostBackend } from '../host.ts';
+import type { Backend } from '../backend.ts';
 
 /** What a verb refuses, thrown where it is read: nothing the harness can do will take it, and asking again will not change that. */
 export class Refusal extends Error {}
@@ -744,7 +745,7 @@ export const startSession = (
     executable?: string;
     resume?: string;
     pushed?: (m: SDKMessage) => void;
-    scope?: ScopeAt;
+    backend?: Backend;
     shows?: boolean;
     memoryBeatMs?: number | undefined;
   },
@@ -766,7 +767,7 @@ export const startSession = (
     ...(options.pushed ? { pushed: options.pushed } : {}),
   };
   const given = attachedOptions(r);
-  const scope = scopeFor(r, options.scope ?? {});
+  const scope = (options.backend ?? hostBackend()).place(r);
   if (scope !== undefined && 'refused' in scope) throw new Refusal(scope.refused);
   if (scope) live.scoped = true;
   if (scope?.memoryLimit !== undefined) live.limited = true;

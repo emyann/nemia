@@ -1100,7 +1100,7 @@ each slice, the same properties around `sh` reading its own `memory.max`). An un
 before it was built is in `docs/harness.md`, *A memory limit, held by a scope*.
 
 **A session's scope is its Pod.** Every local session runs in a scope of its own where the host makes one, a limited one as above and
-an unlimited one with no property (`scopeFor`, `src/harness/scope.ts`), so whatever its commands start — a detached server, a test
+an unlimited one with no property (`hostBackend`, `src/harness/host.ts`), so whatever its commands start — a detached server, a test
 runner's workers, a shell its harness opened — sits in its cgroup wherever it was started from. The scope's folder is recorded on the
 run file: the detached worker reads its own in its first write, inside the scope (`cgroup`, `bin/ae-worker.ts`), and a held session's
 holder reads Claude Code's on the first message it sends. Once the session has ended, its stop and its release end the scope whole as
@@ -2360,7 +2360,8 @@ of pure code sits beside it.
 | `src/harness/claude/index.ts` | the face of `harness/claude/`, as the face takes it |
 | `src/harness/claude/rules.ts` | Claude Code's permission matching (`toolOf`, `bashCovers`, `denyingRule`, deny before ask before allow) and the tool sets measured on it, as `CLAUDE_RULES`, `CLAUDE_DECLARATION.rules` |
 | `src/harness/cgroup.ts` | a session's scope held by the host: the scope of systemd's user manager its process tree runs in, under a memory limit where it has one (`scopeArgv`), the probe that says why a host cannot make one (`scopeRefusal`), the cgroup a process sits in (`cgroupNow`), what a cgroup's files say of its memory (`cgroupMemoryOf`), which recorded scope may be ended (`scopeToEnd`), what it still holds (`scopeLeftIn`, `scopeLeft`) and its end (`endScopeIn`) |
-| `src/harness/scope.ts` | the scope a spawn asks for (`scopeFor`): every session's where the host makes one, its limit's bytes where it has one, and the argv before its command, or the words that say what to set |
+| `src/harness/host.ts` | the host backend (`hostBackend`): the scope a spawn asks for, every session's where the host makes one, its limit's bytes where it has one, and the argv before its command, or the words that say what to set |
+| `src/harness/backend.ts` | where a session runs, the seam (`Backend`, `placementOf`, `wallsOf`): what a start asks of it, and what it enforces or refuses (`docs/backends.md`) |
 | `src/harness/claude/scope-fallback.ts` | a held session's Claude Code started behind an unlimited scope's argv, or bare where the scope is refused after the probe passed (`scopedOrBare`) |
 | `src/harness/command/command.ts` | a process as a harness: the program a task's `config.command` names, its `env` and `niceness`, its streams kept whole, and what it refuses |
 | `src/harness/codex/codex.ts` | Codex through `codex exec`: the trust it is extended, and its spec |

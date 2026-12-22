@@ -16,7 +16,7 @@ import { CARD_FILE_REF, RUN_INPUT_REF, type ToolWords } from 'objects';
 export const MAX_INLINE_BYTES = 1_048_576;
 
 /** The tool that answers a one-use link to send a file to (the command table's `upload link`). */
-export const UPLOAD_LINK_TOOL = 'upload_link';
+const UPLOAD_LINK_TOOL = 'upload_link';
 
 /** How a file a call cannot carry is handed over instead, as a refusal and a description say it. */
 const BY_LINK = `call ${UPLOAD_LINK_TOOL}, send the file to the link it answers, and name it by its File's id, as file`;

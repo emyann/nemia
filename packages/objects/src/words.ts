@@ -274,6 +274,7 @@ export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'link',
  */
 export const VIEW_PARTS = [
   'Stack',
+  'Group',
   'Prose',
   'Tag',
   'Figure',
@@ -328,6 +329,12 @@ export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];
+
+/** Who wrote a closeout's view: Nemia's default one, or the step's author. */
+export const VIEW_SOURCES = ['default', 'authored'] as const;
+
+/** One of `VIEW_SOURCES`. */
+export type ViewSource = (typeof VIEW_SOURCES)[number];
 
 /** One of `VIEW_PARTS`. */
 export type ViewPart = (typeof VIEW_PARTS)[number];
@@ -417,6 +424,7 @@ export const RUN_CAUSES = [
   'Released',
   'Paused',
   'NotPaused',
+  'BareNotAllowed',
   'NotATry',
   'InFlight',
   'NotPrunable',
@@ -1160,6 +1168,10 @@ export type LessonState = (typeof LESSON_STATES)[number];
 /** What still finishes under a pause: a step's session or its check. */
 export const FINISHING_KINDS = ['session', 'check'] as const;
 export type FinishingKind = (typeof FINISHING_KINDS)[number];
+
+/** Whether the machine walls its sessions, or cannot (`missing`). */
+export const WALL_STATES = ['walls', 'missing'] as const;
+export type WallState = (typeof WALL_STATES)[number];
 
 /** What a pause at once cuts: a step's session or its check. */
 export const INTERRUPT_KINDS = ['session', 'check'] as const;

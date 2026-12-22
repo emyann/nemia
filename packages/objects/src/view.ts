@@ -17,11 +17,13 @@ type CutPart = { name: string; title: string; after: readonly string[] };
 type ListedChange = { name: string; action: string; title: string; labels: readonly string[] };
 
 /**
- * The props each part takes. A stack holds nodes and takes none; `Changes` takes the step's own list where it reads as one, null
- * where it does not; `Questions` names the field they were asked under; `Budgets` takes none: the gate holds them.
+ * The props each part takes. A stack holds nodes and takes none, a group holds them under a title; `Changes` takes the step's own list
+ * where it reads as one, null where it does not; `Questions` names the field they were asked under; `Budgets` takes none: the gate
+ * holds them.
  */
 export type ViewPartProps = {
   Stack: Record<string, never>;
+  Group: { title: string };
   Prose: { text: string };
   Tag: { word: string };
   Figure: { value: string };
@@ -116,17 +118,28 @@ export const fieldPartOf = (widget: FieldWidget, field: ViewField, asked: readon
   PICKS[widget](field, asked) ?? ({ type: 'Json', props: { value: field.value }, children: [] } satisfies ViewElement);
 
 /**
+ * The node Nemia draws `field` by: the part its widget picks, null where the field holds nothing.
+ * @param field The field: its name, its schema, its shape, what it holds.
+ * @param asked The fields the closeout's questions were read from.
+ */
+export function fieldNodeOf(field: ViewField, asked: readonly string[]) {
+  if (field.value === null || field.value === undefined) return null;
+  const shape = field.shape ?? (asked.includes(field.name) ? 'questions' : null);
+  return fieldPartOf(widgetOf(fieldReadOf(field.schema, shape)), field, asked);
+}
+
+/**
  * The view of a closeout whose step wrote none: a stack of its fields that hold something, each the node `field:<name>` of the part
  * its widget picks, in the order given.
  * @param fields The declared fields the closeout gave, in the schema's order.
  * @param asked The fields the closeout's questions were read from.
  */
 export function defaultViewOf(fields: readonly ViewField[], asked: readonly string[]) {
-  const held = fields.filter((field) => field.value !== null && field.value !== undefined);
+  const held = fields.filter((field) => fieldNodeOf(field, asked) !== null);
   const elements: Record<string, ViewElement> = { root: { type: 'Stack', props: {}, children: held.map((field) => fieldKey(field.name)) } };
   for (const field of held) {
-    const shape = field.shape ?? (asked.includes(field.name) ? 'questions' : null);
-    elements[fieldKey(field.name)] = fieldPartOf(widgetOf(fieldReadOf(field.schema, shape)), field, asked);
+    const node = fieldNodeOf(field, asked);
+    if (node) elements[fieldKey(field.name)] = node;
   }
   return { root: 'root', elements };
 }

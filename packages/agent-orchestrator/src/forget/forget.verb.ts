@@ -37,7 +37,7 @@ import { resolved, sayLeft } from './prune/prune.verb.ts';
 import { untrustRunHome } from '../trust/home.verb.ts';
 import { taskPhasesRead } from '../views/views.verb.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
-import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
+import { readAndAdopt } from '../tick/run-adopt.verb.ts';
 import { readersOf } from '../tick/told.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';

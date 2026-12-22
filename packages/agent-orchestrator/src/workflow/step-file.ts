@@ -76,7 +76,7 @@ import {
 import type { Agent, Agents, SkillsFound } from '../agents/agents.ts';
 import { headedLayers } from './layers.ts';
 import { tallyOf } from '../tally/tally.ts';
-import { mergedOutput } from '../keys/index.ts';
+import { mergedOutput, viewFileOf, withView } from '../keys/index.ts';
 import { addedSkillsRefusal, agentDeniesOf, deniesWith, fenceRefusal, offerRefusal, ownDenies, refuseUnwritable } from './fence.ts';
 
 /** A factory's `rules` as a step on `harness` is told them, trimmed: none for blank rules, and none on a remote agent. */
@@ -226,9 +226,10 @@ function readStep(
         message: `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
       },
     ]);
-  const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
+  const output = joinedOutput(name, agent, meta, read);
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
+  if (meta.view === undefined) delete resolved.view;
   const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output, gather), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
@@ -268,6 +269,24 @@ const givenBy = (name: string, keys: readonly NodeKey[], step: StepSpec) =>
       return value === undefined ? [] : [[key, value]];
     }),
   ) satisfies Partial<Record<NodeKey, string>>;
+
+/**
+ * The output of a step with an agent: its agent's schema and view, read beside the agent, and its own, read beside the step, merged.
+ * @param name The step's name, which a refusal starts with.
+ * @param agent The step's agent.
+ * @param meta The step's own keys.
+ * @param read How a file beside the step is read.
+ */
+const joinedOutput = (
+  name: string,
+  agent: Agent,
+  meta: Partial<Record<NodeKey, string>>,
+  read: ((file: string) => string | undefined) | undefined,
+) =>
+  mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read), {
+    agent: viewFileOf(name, agent.keys.view, agent.read),
+    step: viewFileOf(name, meta.view, read),
+  });
 
 /**
  * A command node (`run:`) read from its own lines alone: it runs no session, so none of its agent's keys is laid over it — no harness,
@@ -605,7 +624,7 @@ export function stepFrom(
   const waits = g(() => waitsOf(name, meta));
   const harness = g(() => harnessOf(name, meta.harness));
   if (harness !== undefined && isRemoteHarness(harness)) g(() => remoteRefusal(name, meta, harness));
-  const output = merged ?? g(() => outputOf(name, meta.output, read));
+  const output = merged ?? g(() => withView(name, outputOf(name, meta.output, read), viewFileOf(name, meta.view, read)));
   if (meta.model?.trim() === 'inherit') {
     g(() =>
       refuse({
@@ -654,6 +673,7 @@ export function stepFrom(
     consumes: g(() => consumesOf(name, meta.consumes)),
     produces: g(() => producesOf(name, meta.produces)),
     output,
+    ...(meta.view !== undefined && { view: meta.view }),
     tally: g(() => tallyOf(name, meta.tally, output)),
     loop: g(() => loopOf(name, meta.loop, output)),
     rounds: g(() => roundsOf(name, meta.loop, meta.rounds)),
@@ -700,7 +720,10 @@ function passedOver(base: HarnessPassed | undefined, over: HarnessPassed | undef
  * schema, which is read from beside the step when the file is parsed, never from here — and one whose `agent` is only the agent's name, a
  * step drafted with its own keys and note alone, which the parser resolves.
  */
-export type StepDraft = Omit<StepSpec, 'output' | 'agent'> & { output?: Pick<StepOutput, 'file'>; agent?: string | StepAgent | null };
+export type StepDraft = Omit<StepSpec, 'output' | 'agent'> & {
+  output?: Pick<StepOutput, 'file'>;
+  agent?: string | StepAgent | null;
+};
 
 /**
  * The keys whose empty list says what no line says: nothing to wait on, to read, to deny, to add. Not `tools:`, where none reads as every

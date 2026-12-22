@@ -403,6 +403,13 @@ const notedSaid = (run: Run, name: string, saidTo: (step: string) => number) =>
     .filter(Boolean)
     .join(' · ');
 
+/** Whether the step `name` of a run already begun is due and waits on a need of every session. */
+const neededBy = (assessed: Assessment, name: string) => assessed.dueOnNeeds?.steps.includes(name) === true;
+
+/** What a step filed before says of its next try or round where a need of every session holds it; nothing where none does. */
+const neededNote = (assessed: Assessment, run: Run, step: StepSpec) =>
+  neededBy(assessed, step.name) && !notFiled(run, step) ? waitingOnNeedsWord(assessed.waitingOnNeeds ?? []) : '';
+
 /**
  * What `nemia get runs` shows for each step of a run. Pure, like `decision`, and tested the same way.
  *
@@ -494,7 +501,7 @@ function listedSteps(
               ? acceptedNote(step, run, accepted)
               : tryNote(step, run.steps[step.name], steps, Boolean(answerOf(run, step.name, answers)));
     const gate = atGates.has(step.name) && !retry ? gateNote(run, step.name, sendBackTo(step, run)) : '';
-    const note = [tried, gate, row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
+    const note = [tried, gate, neededNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
     const roundDue = round && !retry ? { roundDue: true as const } : {};
     return { ...row, ...(note ? { note } : {}), ...roundDue, ...taskRow(run.steps[step.name]?.taskId, ranOnOf, deniedOf), ...cost };
   });
@@ -506,7 +513,7 @@ function listedSteps(
     const { status: stoodAs, own } = stoodOf(step);
     const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
     if (notFiled(run, step) && !atGate(stands)) {
-      return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds), branch };
+      return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds, neededBy(assessed, name)), branch };
     }
 
     const status = refiled.has(name) ? own : stands;
@@ -581,10 +588,18 @@ const notFiled = (run: Pick<Run, 'steps'>, step: StepSpec) => !waitFiled(step, r
 
 /**
  * A step not filed: waiting on the steps before it (`Pending`), on the runs it `waits` on (`waitWord`; `Waiting` on `run`), on the needs
- * of its run that are missing (`waitingOnNeedsWord`, `waiting on <need>: <fix>`, beside its phase: `Pending`), on a run slot the limit
+ * of its run that are missing (`waitingOnNeedsWord`, `waiting on <need>: <fix>`, beside its phase: `Pending`; in a run already begun,
+ * where the step is due but for them, `dueOnNeeds`), on a run slot the limit
  * `held` it for (`slotWord`; `Waiting` on `limit`), or on nothing yet (`Pending`).
  */
-function unfiled(step: StepSpec, waits: readonly Wait[], held: RunSlot | undefined, needs: readonly NeedWaited[] | undefined) {
+function unfiled(
+  step: StepSpec,
+  waits: readonly Wait[],
+  held: RunSlot | undefined,
+  needs: readonly NeedWaited[] | undefined,
+  dueOnNeeds: boolean,
+) {
+  if (needs?.length && dueOnNeeds) return { message: waitingOnNeedsWord(needs), ...coded({ reason: 'Pending' }) };
   if (step.after.length) return { message: 'pending', ...coded({ reason: 'Pending' }) };
   if (waits.length) return { message: waitWord(waits), ...coded({ reason: 'Waiting', on: 'run' }) };
   if (needs?.length) return { message: waitingOnNeedsWord(needs), ...coded({ reason: 'Pending' }) };

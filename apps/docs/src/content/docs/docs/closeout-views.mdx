@@ -1,0 +1,52 @@
+---
+title: Closeout views
+description: How to write how a step's closeout reads on the board.
+---
+
+A step's closeout shows each field its `output` declares, in the order of its schema. To arrange them yourself, write a view: a JSON file named by a `view:` line beside the `output:` line, on the agent or on the step.
+
+```yaml
+output: themis.schema.json
+view: themis.view.json
+```
+
+A step's own `view:` replaces its agent's whole, and a step may write one where its agent lets it write `output:`. In a template, an agent's view is `agents/<name>/view.json`, and a step's is a file of its workflow's folder.
+
+## Write one
+
+A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part (the catalog, below), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.
+
+```json
+{
+  "root": "root",
+  "elements": {
+    "root": { "type": "Stack", "props": {}, "children": ["field:report", "findings"] },
+    "field:report": { "type": "Prose", "props": { "text": { "$state": "/output/report" } }, "children": [] },
+    "findings": { "type": "Group", "props": { "title": "Findings" }, "children": ["field:findings"] }
+  }
+}
+```
+
+## What Nemia adds, and what it refuses
+
+A field that holds something and that the view does not show is added at the end of the root, in the schema's order, so a view cannot hide a field. A field that holds nothing is not drawn.
+
+The workflow is refused, where it is checked, with the node and the fix, when a view:
+
+- has no root, or a root that is not a `Stack` or a `Group`;
+- has an element without its `type`, its `props` or its list of `children`, or with any other key (`visible` and `repeat` could hide a field);
+- names a part the catalog does not, leaves out a prop the part needs, or gives one it does not take;
+- computes a prop: a prop is a plain value, or the whole of it is `{ "$state": "/output/<field>" }`;
+- writes out `Parts`, `Changes`, `Questions` or `Budgets`: place that field by name, and Nemia draws it;
+- puts children under a part that holds none, or names a child that is no node and no declared field;
+- holds a node inside itself;
+- acts or watches (a view is read-only);
+- draws or binds a field the step does not declare.
+
+A run keeps the view it started with. A closeout with no view reads as it always has.
+
+## The catalog
+
+```generated
+packages/agent-orchestrator/docs/view-catalog.md
+```

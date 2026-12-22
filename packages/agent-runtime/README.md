@@ -66,8 +66,8 @@ from an old journal.
 A task reaches folders beyond its `cwd` through `config.mounts`, as a Pod's container is given its `volumeMounts`: each an absolute
 path and whether the session may only read it — `[{ "path": "/srv/notes", "readOnly": true }]` (`Mount`, `src/harness/mounts.ts`).
 A local process sees the disk as it is, so a mount's source and its place are one path. `readOnly` is required: a mount left
-unmarked is refused, never silently writable. `file()` refuses a value that is not a list, an entry that is not
-`path` and `readOnly` alone, a path that is not absolute and resolved or holds a NUL, and a path given twice (`mountsRefusalOf`).
+unmarked is refused, never silently writable. `file()` refuses a value that is not a list, an entry with a key a mount
+has not, a path that is not absolute and resolved or holds a NUL, and a path given twice (`mountsRefusalOf`).
 
 Each harness renders them its own way, and one that cannot hold a mount's mode refuses the task before it is journalled, naming
 the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/harness-refusal.ts`):
@@ -86,6 +86,11 @@ the harnesses that do (`HarnessSpec.mounts`, `mountsMisplaced` in `src/service/h
   one, which only `--add-dir` would give and `exec resume` rejects.
 - **The command harness and a remote agent** hold none: a command reads the disk it runs on as it is, and a remote agent has none
   of this machine's disk. A `RunnerOps` brought as its own is handed them.
+
+A mount marked `backendOnly: true` is given to the backend that runs the session (`docs/backends.md`) and the harness is told nothing
+of it (`harnessMounts`): Claude Code gets no added directory and no rule, and neither Codex nor the command harness refuses it, in either
+mode and whatever its path. It is for what the programs a session starts need and its own tools do not. On a backend that walls nothing
+it changes nothing. Refused beside `ruled`, with a value other than true, and on a remote agent, which no backend of ours runs.
 
 ### Admission
 
@@ -2361,7 +2366,8 @@ of pure code sits beside it.
 | `src/harness/claude/rules.ts` | Claude Code's permission matching (`toolOf`, `bashCovers`, `denyingRule`, deny before ask before allow) and the tool sets measured on it, as `CLAUDE_RULES`, `CLAUDE_DECLARATION.rules` |
 | `src/harness/cgroup.ts` | a session's scope held by the host: the scope of systemd's user manager its process tree runs in, under a memory limit where it has one (`scopeArgv`), the probe that says why a host cannot make one (`scopeRefusal`), the cgroup a process sits in (`cgroupNow`), what a cgroup's files say of its memory (`cgroupMemoryOf`), which recorded scope may be ended (`scopeToEnd`), what it still holds (`scopeLeftIn`, `scopeLeft`) and its end (`endScopeIn`) |
 | `src/harness/host.ts` | the host backend (`hostBackend`): the scope a spawn asks for, every session's where the host makes one, its limit's bytes where it has one, and the argv before its command, or the words that say what to set |
-| `src/harness/wall-backend.ts` | the wall backend (`wallBackend`): the harness process inside bubblewrap (Linux, WSL2) or Seatbelt (macOS), what it renders (`bwrapArgvOf`, `seatbeltProfileOf`) and the probe that says what to install (`wallRefusal`), chosen by the engine where the machine can wall; `src/harness/wall.ts` is its decision (`wallOf`), and `src/harness/wall-holds.ts` the path test both share |
+| `src/harness/wall-backend.ts` | the wall backend (`wallBackend`): the harness process inside bubblewrap (Linux, WSL2) or Seatbelt (macOS), what it renders (`bwrapArgvOf`, `seatbeltProfileOf`) and the probe that says what to install (`wallNow`, in a child of its own); `src/harness/wall.ts` is its decision (`wallOf`), and `src/harness/wall-holds.ts` the path test both share |
+| `src/harness/chosen-backend.ts` | the backend every start asks (`chosenBackend`): the wall where the machine can wall, else the host where the layer above lets the session run bare (`EngineOptions.wall.bare`), else a refusal with the commands (`startsOn`, proved) |
 | `src/harness/backend.ts` | where a session runs, the seam (`Backend`, `placementOf`, `wallsOf`): what a start asks of it, and what it enforces or refuses (`docs/backends.md`) |
 | `src/harness/claude/scope-fallback.ts` | a held session's Claude Code started behind an unlimited scope's argv, or bare where the scope is refused after the probe passed (`scopedOrBare`) |
 | `src/harness/command/command.ts` | a process as a harness: the program a task's `config.command` names, its `env` and `niceness`, its streams kept whole, and what it refuses |

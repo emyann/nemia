@@ -307,3 +307,61 @@ describe('what a step was told: its task cut back into the sections the run comp
     assert.equal(texts.join('\n'), task);
   });
 });
+
+describe("closeoutIn: a step's closeout view", () => {
+  const OUTPUT = {
+    file: 'x.schema.json',
+    schema: {
+      type: 'object' as const,
+      properties: { report: { type: 'string' }, extra: { type: 'string' } },
+      required: ['report', 'extra'],
+      additionalProperties: false as const,
+    },
+  };
+  const VIEW = {
+    file: 'x.view.json',
+    spec: {
+      root: 'root',
+      elements: {
+        root: { type: 'Stack', props: {}, children: ['group'] },
+        group: { type: 'Group', props: { title: 'Report' }, children: ['field:report'] },
+      },
+    },
+  };
+  const said = { apiVersion: 'nemia/v1', outcome: 'done', summary: 's', report: 'all of it', extra: 'one more', artifacts: [] };
+  const viewOf = (step: StepSpec) =>
+    closeoutIn(
+      STORE,
+      RUN,
+      'implement',
+      step,
+      't1',
+      new Map([['t1', { state: { attempts: [{ closeout: said }] } }]]) as unknown as Views,
+      [step],
+      new Map(),
+    )?.view;
+
+  test("a step that wrote a view is served it, filled: its fields placed by name drawn, the one it did not place closing the root, with source 'authored'", () => {
+    const view = viewOf({ ...STEP, output: { ...OUTPUT, view: VIEW } });
+    assert.equal(view?.source, 'authored');
+    assert.deepEqual(view?.elements.root?.children, ['group', 'field:extra']);
+    assert.equal(view?.elements.group?.type, 'Group');
+    assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
+  });
+  test('a group whose title is bound to a field that holds nothing is left out, and the field it held closes the root', () => {
+    const root = { type: 'Stack', props: {}, children: ['group'] };
+    const group = { type: 'Group', props: { title: { $state: '/output/unset' } }, children: ['field:report'] };
+    const view = viewOf({
+      ...STEP,
+      output: { ...OUTPUT, view: { file: 'x.view.json', spec: { root: 'root', elements: { root, group } } } },
+    });
+    assert.equal(view?.source, 'authored');
+    assert.deepEqual(view?.elements.root?.children, ['field:extra', 'field:report']);
+    assert.deepEqual(view?.elements['field:report']?.props, { text: 'all of it' });
+  });
+  test("a step that wrote none, as every run frozen before views is, is served the default view, source 'default'", () => {
+    const view = viewOf({ ...STEP, output: OUTPUT });
+    assert.equal(view?.source, 'default');
+    assert.deepEqual(view?.elements.root?.children, ['field:report', 'field:extra']);
+  });
+});

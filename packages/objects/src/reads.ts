@@ -190,6 +190,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'server.models': ONE,
   'server.stats': { shape: 'part', narrow: ['view', 'from', 'to'] },
   'server.paused': ONE,
+  'server.wall': ONE,
   'server.wait': ONE,
   'server.feed': { shape: 'stream', why: 'sent one line at a time, never built as one answer' },
   'nemia.status': ONE,

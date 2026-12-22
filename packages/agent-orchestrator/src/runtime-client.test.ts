@@ -5,7 +5,10 @@
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { settingsOf } from './config/config.store.ts';
 import { storeAdmission, storeLimits, storeWall } from './runtime-client.ts';
 import { ASKED_PRIORITY, MOMENTUM } from './status/status.ts';
@@ -38,6 +41,16 @@ describe("`storeWall`: what a walled session may read of the store's own and wha
   });
   test('without XDG_CONFIG_HOME the client config is under ~/.config', () => {
     assert.match(storeWall('/srv/store', {}).denied[1] ?? '', /\.config[\\/]nemia$/);
+  });
+  test("an agent's harness runs bare only on a person's word, read at each ask; a command's and a program's always may", () => {
+    const home = scratch('wf-store-wall-');
+    const { allowed } = storeWall(home, {}).bare;
+    const asked = () => [allowed('claude'), allowed(undefined), allowed('command'), allowed('program')];
+    assert.deepEqual(asked(), [false, false, true, true]);
+    allowBare(home);
+    assert.deepEqual(asked(), [true, true, true, true]);
+    fs.rmSync(path.join(home, 'bare.json'));
+    assert.deepEqual(asked(), [false, false, true, true]);
   });
 });
 

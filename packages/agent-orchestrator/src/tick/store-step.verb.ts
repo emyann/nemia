@@ -37,7 +37,7 @@ import { emitFeed } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { auditSwept } from '../audit/audit.verb.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
-import { conflictsNow } from '../factory/applied/applied.verb.ts';
+import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -56,6 +56,21 @@ import { freeable } from '../forget/prune/prune.ts';
 import { judged, judgingOf, kept, observed } from './reconcile.verb.ts';
 import { leavesWorkingSet, openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';
+
+/**
+ * Each templated factory's `ConflictsPending` condition as `reconcileFactory` last wrote it, read through the Factory door for the tick's
+ * pass, which hands it to the feed (`emitFeed`, `conflictLines`): whether it is `True`, and its message. A factory whose file does not
+ * read, that has no status yet, or whose status says no such condition is left out: nothing read, nothing said.
+ */
+export const conflictsNow = () =>
+  Effect.gen(function* () {
+    const listed = yield* (yield* FactoryDoor).factories.listed();
+    return listed.flatMap((l) => {
+      if ('error' in l) return [];
+      const c = l.status?.conditions.find((condition) => condition.type === 'ConflictsPending');
+      return c === undefined ? [] : [{ factory: l.name, pending: c.status === 'True', message: c.message }];
+    });
+  });
 
 /** What a store step is handed from outside: where a queued card with no repository of its own starts, and what the feed says beside it. */
 export type StoreStepOptions = {

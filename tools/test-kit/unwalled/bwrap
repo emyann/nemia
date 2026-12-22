@@ -1,0 +1,4 @@
+#!/bin/sh
+# A machine that cannot wall, for every test (tools/test-kit/unwalled.ts): the wall's program is here, and makes none.
+echo 'a test machine makes no wall' >&2
+exit 1

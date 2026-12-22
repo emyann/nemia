@@ -266,7 +266,7 @@ of its kind, never from an older file that looks alike:
   the pass read (`readPause`, handed to `emitFeed` as `pause`), and the note is what tells one occurrence from another.
 - **A standing word of no run is kept in the fold under a key of its own** (`conflictsKey` in `feed.ts`), never `Run/` or
   `Step/`, so no `removed` forgets it: a factory's conflicts, read off `conflictsNow`
-  (`src/factory/applied/applied.verb.ts`) and decided by `conflictsDue` (`contracts/conflicts-said.contract.ts`), handed to
+  (`src/tick/store-step.verb.ts`) and decided by `conflictsDue` (`contracts/conflicts-said.contract.ts`), handed to
   `emitFeed` by the pass.
 
 ## The tick

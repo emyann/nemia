@@ -38,6 +38,8 @@ import { names } from '../../test/assessed.ts';
 import { nemiaDir, writeUntrusted } from '../nemia/nemia.store.ts';
 import { engineOf, EngineService, trustFolder } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
+import { putBare, removeBare } from '../wall/bare.store.ts';
+import { ALLOW_LINE, WALL_NEED } from '../wall/wall.ts';
 import { trustPlaces } from '../trust/trust.verb.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import { runWith } from '../runtime-client.ts';
@@ -527,6 +529,33 @@ test('every piece declares what it costs while missing: linger and the bind keep
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   plantRun(home, 'r-1', '{}');
   assert.equal((await readAt(facts({ PATH: '/usr/bin' }))).ran, true, "a run's record says a run was started");
+});
+
+test('a machine that cannot wall holds every run: its piece gives each command, and the one that allows bare; met once a person did, who said', async () => {
+  const home = scratch('wf-readiness-wall-');
+  const over = runOver(runWith, () => PlaceService.layer(installs().place), { ...process.env, WF_ROOT: home });
+  const wall = async () => {
+    const got = await over(engineOf(installEngine().layer), readinessOf(facts({ PATH: '/usr/bin:/bin' })));
+    return { piece: got.pieces.find((p) => p.name === WALL_NEED), ready: got.ready };
+  };
+  assert.equal((await wall()).piece?.state, 'met');
+
+  const fix = { message: 'install the wall', command: 'install-the-wall' };
+  installEngine().plantWall({ kind: 'missing', why: 'no wall here', words: 'no wall here', fixes: [fix] });
+  const missing = await wall();
+  assert.deepEqual([missing.piece?.state, missing.piece?.cost, missing.ready], ['missing', 'run', false]);
+  assert.deepEqual(
+    missing.piece?.fixes?.map((f) => f.command),
+    [fix.command, ALLOW_LINE],
+  );
+
+  putBare(home, { at: '2026-12-01T00:00:00.000Z', by: 'ann' });
+  const allowed = (await wall()).piece;
+  assert.equal(allowed?.state, 'met');
+  assert.ok(allowed?.message.includes('ann'));
+
+  removeBare(home);
+  assert.equal((await wall()).piece?.state, 'missing');
 });
 
 test('cgroup v2 and the user manager cost a run only where the daemon files its sessions under a memory limit', async () => {

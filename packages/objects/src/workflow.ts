@@ -63,6 +63,7 @@ export const NODE_KEYS = [
   'gate',
   'produces',
   'output',
+  'view',
   'tally',
   'loop',
   'rounds',
@@ -148,6 +149,7 @@ export const NODE_KEY_FORM = {
   gate: 'flag',
   produces: 'text',
   output: 'schema',
+  view: 'text',
   tally: 'list',
   loop: 'step',
   rounds: 'count',
@@ -202,6 +204,7 @@ export const NODE_KIND_KEYS = {
     'gate',
     'produces',
     'output',
+    'view',
     'tally',
     'loop',
     'rounds',
@@ -235,6 +238,7 @@ export const NODE_KIND_KEYS = {
     'budget',
     'produces',
     'output',
+    'view',
     'tally',
   ],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
@@ -247,6 +251,7 @@ export const NODE_KIND_KEYS = {
     'run',
     'produces',
     'output',
+    'view',
     'retries',
     'checkFailurePolicy',
     'deadlineSeconds',
@@ -435,6 +440,11 @@ const stepKeyFields = {
   ),
   output: Schema.optionalKey(
     Text.annotate({ description: 'A JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff.' }),
+  ),
+  view: Schema.optionalKey(
+    Text.annotate({
+      description: 'A json-render file beside the step: how its closeout reads, placing the fields its output declares by name.',
+    }),
   ),
   tally: Schema.optionalKey(
     Strings.annotate({ description: "What stats count of the step's closeouts, per day: fields its output declares." }),

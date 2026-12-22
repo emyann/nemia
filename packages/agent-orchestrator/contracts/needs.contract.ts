@@ -5,9 +5,11 @@
  * - `needStateOf`: what one check's run says of its need. Exit 0 is met, any other exit missing; a check that did not answer in its
  *   time, or whose shell did not start, is `unknown`: an unknown answer is not a missing one, as Codex's sign-in check reads its own
  *   (`signedOutRefusal`, agent-runtime's harness/codex/codex.ts).
- * - `needsHolding`: the needs that hold a run before its first session. A run that has filed no task yet waits on every need of its
- *   workflow that is missing, and on none other; a run that has filed one is never held by a need, so a sign-in lapsing mid-run does not
- *   stop work in flight. Level-triggered: the pass hands the reading of this sweep, and a need met on the next starts the run.
+ * - `needsHolding`: the needs that hold a run. A run that has filed no task yet waits on every need that is missing, and on none other. A
+ *   run that has filed one is held only by a missing need of every session (`everySession`: the machine's wall, without which each next
+ *   session would run bare), so a sign-in lapsing mid-run does not stop work in flight. A session at work is never stopped by a need: the
+ *   hold is on what the pass would file next. Level-triggered: the pass hands the reading it has now, and a need met on the next moves
+ *   the run.
  * - `fixRefusal`: whether a caller may start a need's fix. A place's fix (the builtin places) and a harness's (declared by a runtime
  *   adapter) always; a workflow's, or a repository need's, only where the factory it came with, or whose repository it runs in, has its
  *   places trusted (`nemia factory trust <factory>`), the trust command named otherwise.
@@ -43,22 +45,35 @@ const needStateOfSpec = spec<(ran: NeedRan) => NeedState>({
 /** `needStateOf`'s type, which src/needs/needs.ts takes. */
 export type NeedStateOf = Implementation<typeof needStateOfSpec>;
 
-/** A need of a run's workflow as this sweep read it. */
-export type NeedRead = { readonly name: string; readonly state: NeedState };
+/**
+ * A need of a run as this pass read it. `everySession`: the need is of each session the run starts, not of its first alone, so it holds a
+ * run already begun too.
+ */
+export type NeedRead = { readonly name: string; readonly state: NeedState; readonly everySession?: true };
+
+/** Whether `need` may hold a run that has filed a task (`filedAny`) or none: a need of the first session holds only the latter. */
+const mayHold = (filedAny: boolean, need: NeedRead) => !filedAny || need.everySession === true;
 
 const needsHoldingSpec = spec<(filedAny: boolean, needs: readonly NeedRead[]) => readonly string[]>({
   ensures: {
-    aStartedRunIsNeverHeld: {
-      description: 'A run that has filed a task is held by no need',
-      condition: ({ input: [filedAny], output }) => !filedAny || output.length === 0,
+    aStartedRunIsHeldByNoNeedOfItsStart: {
+      description: 'A run that has filed a task is held by no need but one of every session: a sign-in that lapses stops no work in flight',
+      condition: ({ input: [filedAny, needs], output }) =>
+        !filedAny || output.every((name) => needs.some((n) => n.name === name && n.everySession === true)),
+    },
+    aMissingNeedOfEverySessionHoldsAnyRun: {
+      description: 'A missing need of every session holds a run whatever it has filed: its next session would start without it',
+      condition: ({ input: [, needs], output }) =>
+        needs.every((n) => n.state !== 'missing' || n.everySession !== true || output.includes(n.name)),
     },
     aMissingNeedHoldsAFreshRun: {
-      description: 'A run that has filed nothing waits on every need of its workflow that is missing',
+      description: 'A run that has filed nothing waits on every need of its own that is missing',
       condition: ({ input: [filedAny, needs], output }) => filedAny || needs.every((n) => n.state !== 'missing' || output.includes(n.name)),
     },
     onlyAMissingNeedHolds: {
-      description: 'A need met or unknown holds nothing: each name held is a need read missing',
-      condition: ({ input: [, needs], output }) => output.every((name) => needs.some((n) => n.name === name && n.state === 'missing')),
+      description: 'A need met or unknown holds nothing: each name held is a need read missing, which may hold the run',
+      condition: ({ input: [filedAny, needs], output }) =>
+        output.every((name) => needs.some((n) => n.name === name && n.state === 'missing' && mayHold(filedAny, n))),
     },
   },
 });

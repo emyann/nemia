@@ -248,7 +248,7 @@ export function agentVersion(dir: string, name: string, skills?: SkillsFound) {
   const at = path.join(dir, `${name}.md`);
   if (!fs.lstatSync(at, { throwIfNoEntry: false })) return null;
   const text = readForVersion(at);
-  const beside = typeof text === 'string' ? [frontmatterKey(text, 'output') ?? []].flat() : [];
+  const beside = typeof text === 'string' ? [frontmatterKey(text, 'output') ?? [], frontmatterKey(text, 'view') ?? []].flat() : [];
   const given = typeof text === 'string' ? skillNamesIn(text) : [];
   const found = skills ?? skillsFor(path.join(path.dirname(path.resolve(dir)), '_'));
   const files = [

@@ -1,7 +1,7 @@
 # Architecture
 
 Three packages and three apps, in layers. Each layer owns one thing and is reached through a
-short list of entries, its public contract. Four rules keep it that way, and each is a test that fails the suite when
+short list of entries, its public contract. The rules below keep it that way, and each is a test that fails the suite when
 broken. This page says what the tests hold; the tests are the rules.
 
 ## The layers
@@ -49,7 +49,9 @@ importing it.
 The runtime owns how a session runs; the layers above own what it means. The Kubernetes test settles a new field on the runtime's
 task: if the Pod spec (`core/v1`) has one — a container's command, args, env, volumes, restart policy, resources, priority — it is the
 runtime's. Where a session runs is the runtime's too, a backend it chooses alone (`packages/agent-runtime/src/harness/backend.ts`,
-`packages/agent-runtime/docs/backends.md`): no task, step or workflow names one.
+`packages/agent-runtime/docs/backends.md`): no task, step or workflow names one. It walls
+wherever the machine can; whether a session may start where it cannot is asked of the layer above at each start
+(`EngineOptions.wall.bare`), which answers with a person's word on the store (`nemia bare`, `packages/agent-orchestrator/src/wall/`).
 
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
@@ -386,7 +388,8 @@ is `the person, on board-<day>`; from their terminal, `the person, on local`; fr
 **Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
 old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, and
 the writes of the machine, `MACHINE_RESOURCES`, in `objects`' `request-attributes.ts`); the api refuses such a call at every access mode
-unless a role grants it (`adminAlone`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
+unless a role grants it (`adminAlone`). One write no agent makes whatever its roles: letting sessions run with no wall, and taking that
+back (`PUT` and `DELETE /api/wall/bare`, `bareChange`, refused `PersonOnly`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
 `escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
 it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
@@ -968,6 +971,15 @@ type no row registers is refused; (b) comparing a registered lifecycle with a wo
 the type's own is refused, today's counts held per type and file in `machines.baseline.ts`, which only shrinks; (c) a machine's writers are
 called from its store alone, and the store names its move function. A type is known by its words, so a field built from a schema with no
 alias is held to the same row.
+
+**6. The run engine never imports packaging.** Packaging is the code that brings a package (a template, an add-on, a skill catalog or
+plugin, an agent source) into a factory and keeps it up to date: `src/template`, `adopt`, `archive`, `sources`, `factory/applied`,
+`factory/upgrade` and the `skills/catalog`, `install` and `plugin` files. The engine is every other file of `src` and `bin`: a new folder
+is held by the rule the day it is written. What is no engine and may import packaging is listed with why:
+`src/command`, `apply`, `controller`, `definition-index`, `factory` (the whole folder but its two packaging parts), `library`, `propose`,
+`model` and the package's entry, `src/runner.ts`. The rule counts value imports; a type
+import is erased. Packaging may import the engine. `packages/agent-orchestrator/test/packaging.test.ts` holds it over
+`test/groups.ts`, with no baseline, and its refusal names the import and both fixes.
 
 ## Folders, in every package
 

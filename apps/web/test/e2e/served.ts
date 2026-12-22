@@ -29,6 +29,7 @@ import {
 } from './seed.ts';
 import type { BrowserContext } from 'playwright';
 import { TOKEN_COOKIE } from 'objects';
+import { allowBare } from 'test-kit/unwalled';
 import { QUOTA_ASKS_MS } from './board.ts';
 import {
   API,
@@ -461,6 +462,7 @@ export async function serveStore(root: string, seat: Served, dist?: string) {
     const { text } = (line ?? {}) as { text?: unknown };
     if (typeof text === 'string') fs.appendFileSync(draftTranscript, arrivalLine(text, new Date().toISOString()));
   });
+  allowBare(root);
   setApiEnv(apiEnvOf(root, bin));
   standingPass();
   statusPass();

@@ -246,10 +246,10 @@ function namedWords(step: string, files: HandedFiles | undefined) {
  * What a step's brief says of the folders its run mounts, under what was asked for: each by its absolute path, those its `writable:` names
  * to write (`stepMounts`), the others to read and never write; then the factory's volumes as the step is filed them (`volumeLines`);
  * then the folders it is filed with beyond them (`folders`, as `filedFolders`
- * in filed.ts files them), to read and never write: its own files directory (`own`), the artifacts folders of the steps before it
- * (`handed`), each with how to list it, the store's folders its `reads:` names (`store`), and the run's copies of its workflow folder
- * (`workflow`) and its carried files (`carried`), each by its path and its variable (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); a blank line
- * before them. Nothing for a run
+ * in filed.ts files them): its own files directory (`own`), which its rules may let it write; to read and never write, the artifacts
+ * folders of the steps before it (`handed`), each with how to list it, the store's folders its `reads:` names (`store`), and the run's
+ * copies of its workflow folder (`workflow`) and its carried files (`carried`), each by its path and its variable (`WF_WORKFLOW_FILES`,
+ * `WF_CARRIED_FILES`); a blank line before them. Nothing for a run
  * that mounts none and a step given no other folder, and for a step on a remote agent, which is filed none. First, for a session that
  * starts in its factory's home, where it stands and where its workspace is (`homeLines`).
  * @param step The step: its harness, its `writable:` and its fence.
@@ -311,7 +311,7 @@ const folderLines = (
     ...volumes,
     ...(own.length
       ? [
-          `Your own files directory, which you may read, and must not write: ${pathsOf(own)}. It is mounted read-only, so Read, Grep and Glob reach what your tools save there, a snapshot or a screenshot.`,
+          `Your own files directory: ${pathsOf(own)}. Read, Grep and Glob reach what your tools save there, a snapshot or a screenshot, and you may write there where this step's rules allow it.`,
         ]
       : []),
     ...(handed[0] ? [handedLine(handed[0], handed, folders.named, folders.closeouts)] : []),

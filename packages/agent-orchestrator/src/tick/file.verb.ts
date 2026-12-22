@@ -60,6 +60,8 @@ import {
   type Cut,
   type Reinstalled,
 } from '../workspace/worktree.store.ts';
+import { besideOf } from '../workspace/beside.store.ts';
+import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
 import { noteFiledCheck, withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
@@ -158,6 +160,17 @@ const homeUntrusted = (f: Filing, step: StepSpec) => {
 };
 
 /**
+ * What `step`'s workspace needs besides itself (`besideOf`), asked of the run's place before a session of it is filed: undefined where the
+ * place did not say, noted, and the step is left unfiled on this pass.
+ */
+const besideHeard = Effect.fnUntraced(function* (f: Filing, step: StepSpec, workspace: string) {
+  const heard = yield* besideOf(f.run, step, workspace, yield* PlaceService);
+  if ('beside' in heard) return heard.beside;
+  f.notes.push(heard.unheard);
+  return undefined;
+});
+
+/**
  * A run's worktree brought to its lockfile before step `name` files a try, a round or a check in it (`keepWorktreeInstalled`), within
  * the pass's `act`, its notes the step's: what it did, or undefined where nothing was due — and for a run that cuts no worktree.
  */
@@ -171,6 +184,9 @@ const depsBefore = Effect.fnUntraced(function* (f: Filing, name: string, workspa
   if (again) f.notes.push(...reinstalledNotes(run.repo, again).map((note) => `${name}: ${note}`));
   return again;
 });
+
+/** What a step's place says to it, and what the step's workspace needs besides itself, as its session is filed. */
+type PlacedStep = PlaceTold & { readonly beside: readonly Beside[] };
 
 /** The steps a pass tried again, and those of them whose try is a recheck, whose checks are filed with the others. */
 type Tried = { tried: string[]; rechecked: string[] };
@@ -280,6 +296,8 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
   const held = heldAnswered(f, r, step, record);
   const answers = held !== undefined;
   if (!answers && homeUntrusted(f, step)) return;
+  const beside = answers ? [] : yield* besideHeard(f, step, record.workspace ?? run.workspace);
+  if (!beside) return;
   const closeRefused = answers ? undefined : yield* closeFirst(f, r.step, record.taskId);
   if (closeRefused) {
     notes.push(closeRefused);
@@ -287,7 +305,7 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
   }
   const taskId = held ?? stepTaskId(run, r.step, r.try);
   const briefed = answers ? undefined : (yield* asked('view', f.e.view(taskId))).state.brief;
-  const refused = answers || !briefed ? yield* sendTry(f, r, step, taskId, answers, landing) : undefined;
+  const refused = answers || !briefed ? yield* sendTry(f, r, step, taskId, answers, { ...landing, beside }) : undefined;
   if (refused) {
     notes.push(`${r.step}: ${refused}`);
     return;
@@ -339,7 +357,7 @@ const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: strin
  * harness is filed on a tree brought to its lockfile (`depsBefore`), and told where that failed; a held session keeps the tree it has, and
  * finds one again where a sweep cleared it while the run rested.
  */
-const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlaceTold) {
+const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlacedStep) {
   const home = yield* StoreRoot;
   const { e, run, reads } = f;
   if (isCommandNode(step)) return yield* fileCommand(f, step, taskId).pipe(Effect.as(undefined));
@@ -353,7 +371,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const closeouts = yield* askingReads(f, r, resumeFrom);
   const checked = remote ? [] : yield* checksHandedRead(run, reads.steps, step).pipe(over(asRead(f)));
   const status = triedFrom(step, run, reads.phaseOf, reads.signedOff, reads.asked, reads.steps, reads.spendOf);
-  const told: Told = { ...(yield* toldOf(run, step)), ...landing };
+  const told = { ...(yield* toldOf(run, step)), ...landing };
   const deps = remote ? undefined : (yield* depsBefore(f, r.step, record.workspace ?? run.workspace, answers))?.deps;
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
   const composed = remote
@@ -452,7 +470,7 @@ const trySpec = (
     brief: string;
     resumeFrom: string | undefined;
     budgetUsd: number | undefined;
-    told: Told;
+    told: Told & PlacedStep;
     pictured: PicturesFiled | undefined;
     token: { readonly sessionToken?: true };
   },
@@ -467,7 +485,7 @@ const trySpec = (
     config: filedConfig(step, f.reads.steps, f.run, {
       model: tryModel(step, record, r),
       budgetUsd: t.budgetUsd,
-      ...filedAt(f.run, f.home, record.workspace ?? f.run.workspace, t.told.servers),
+      ...filedAt(f.run, f.home, record.workspace ?? f.run.workspace, t.told.servers, t.told.beside),
       ...t.token,
       own: t.told.own,
       ...picturesConfig(t.pictured),
@@ -505,6 +523,8 @@ const fileRound = Effect.fnUntraced(function* (f: Filing, r: Round, looped: stri
   const record = recordNamed(run, r.target);
   const taskId = stepTaskId(run, r.target, tryOf(run, r.target) + 1);
   if (homeUntrusted(f, target)) return;
+  const beside = yield* besideHeard(f, target, record.workspace ?? run.workspace);
+  if (!beside) return;
   const refused = yield* closeFirst(f, r.target, record.taskId);
   if (refused) {
     notes.push(refused);
@@ -514,6 +534,7 @@ const fileRound = Effect.fnUntraced(function* (f: Filing, r: Round, looped: stri
   notes.push(roundFiledNote(r, looping));
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
     const said = {
+      beside,
       say: landing.say,
       contract: landing.contract,
       targets: landing.targets,
@@ -541,7 +562,7 @@ function roundSpec(
   target: StepSpec,
   taskId: string,
   told: StepTold,
-  said: PlaceTold & { costs?: WorkflowCosts; deps?: Provisioned },
+  said: PlacedStep & { costs?: WorkflowCosts; deps?: Provisioned },
   token: { readonly sessionToken?: true },
 ) {
   const { run, reads } = f;
@@ -583,7 +604,7 @@ function roundSpec(
     ...localFields(target, () => ({
       config: filedConfig(target, reads.steps, run, {
         model: sessionModel(target, record),
-        ...filedAt(run, f.home, record.workspace ?? run.workspace, told.servers),
+        ...filedAt(run, f.home, record.workspace ?? run.workspace, told.servers, said.beside),
         ...token,
         budgetUsd: budgetUsdFor(
           r.budget !== undefined && r.raise?.includes(r.target) ? r.budget : budgetOf(target, run),
@@ -775,6 +796,18 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
 });
 
 /**
+ * The workspace cut for a ready step (`workspaceFor`), and what it needs besides itself (`besideHeard`): undefined, and noted, where the
+ * place gave either no answer.
+ */
+const cutFor = Effect.fnUntraced(function* (home: string, f: Filing, step: StepSpec) {
+  const made = yield* withinEffect('act', workspaceFor(home, f.run, f.reads.steps, step, yield* PlaceService));
+  f.notes.push(...cutNotes(step.name, made));
+  if (!('cut' in made)) return undefined;
+  const beside = yield* besideHeard(f, step, made.cut.workspace);
+  return beside && { place: made.cut, beside };
+});
+
+/**
  * File the ready steps (`due.ready`), in order, until the pass may file no more, each in the workspace cut for it: answers with the
  * steps filed. A run that waited on runs, on the pass that files its roots, moves its base to its branch as the pass read it
  * (`Filing.heads`), and keeps it where the pass did not; and a run that waited on runs or was handed runs as context reads what they
@@ -798,15 +831,15 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     const step = stepNamed(f, name);
     if (unsignedStep(servers, step, f.notes) || homeUntrusted(f, step)) continue;
     const landing = placeTold(run, f.reads.steps, step, placed);
-    const made = yield* withinEffect('act', workspaceFor(home, run, f.reads.steps, step, placed));
-    f.notes.push(...cutNotes(name, made));
-    if (!('cut' in made)) continue;
-    const place = made.cut;
+    const made = yield* cutFor(home, f, step);
+    if (!made) continue;
+    const { place, beside } = made;
     if (!(yield* f.mayFile)) break;
     const files = artifactsDir(home, run, name);
     fs.mkdirSync(files, { recursive: true });
     const checked = isRemoteHarness(step.harness) ? [] : yield* checksHandedRead(run, f.reads.steps, step).pipe(over(asRead(f)));
     const said = {
+      beside,
       parents,
       checked,
       closeoutOf: yield* closeoutsAfterMerge(e, run, step, f.reads.signedOff),
@@ -885,7 +918,7 @@ function readySpec(
   place: Cut,
   files: string,
   told: StepTold,
-  said: PlaceTold & {
+  said: PlacedStep & {
     parents: ParentCloseout[] | undefined;
     checked: readonly CheckHanded[];
     closeoutOf: (step: string) => Closeout | undefined;
@@ -934,7 +967,7 @@ function readySpec(
     ...localFields(step, () => ({
       config: filedConfig(step, reads.steps, run, {
         model: step.model,
-        ...filedAt(run, f.home, place.workspace, told.servers),
+        ...filedAt(run, f.home, place.workspace, told.servers, said.beside),
         ...token,
         budgetUsd: budgetUsdFor(budgetOf(step, run), stepSpend(run, step.name, reads.spendOf)),
         own: told.own,

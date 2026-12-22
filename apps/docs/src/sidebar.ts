@@ -20,6 +20,7 @@ export const SIDEBAR = [
       { label: 'Templates and add-ons', link: '/docs/packages/' },
       { label: "Nemia's catalog", link: '/docs/catalog/' },
       { label: 'Workflows', link: '/docs/workflows/' },
+      { label: 'Closeout views', link: '/docs/closeout-views/' },
       { label: 'Agents', link: '/docs/agents/' },
       { label: 'How a run lives', link: '/docs/how-a-run-lives/' },
       { label: 'Proposals', link: '/docs/proposals/' },

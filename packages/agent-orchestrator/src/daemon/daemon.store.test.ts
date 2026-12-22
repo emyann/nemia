@@ -53,6 +53,7 @@ import { readStoreFloor, storeFile, writeStoreFloor } from '../release/archive.s
 import { STORE_READABLE_FROM } from '../release/floor.ts';
 import type { Env } from '../config/config.store.ts';
 import { told } from '../../test/typed.ts';
+import { putBare, removeBare } from '../wall/bare.store.ts';
 import { daemonLine } from './daemon.ts';
 import type { RunsListed } from '../list/list.ts';
 import { appendFeed, emptyFeed, feedEnd, readFeed } from '../../test/feed-sync.ts';
@@ -883,6 +884,31 @@ test('`nemia up` says a move the runtime refused once while it lasts, and again 
     said.every((l) => /^\d\d:\d\d:\d\d  t-/.test(l)),
     'stamped as the daemon stamps every line',
   );
+});
+
+test('`nemia up` warns once that its sessions run with no wall and who allowed it, again when that changes, and says once that it ended', async (t) => {
+  clear();
+  t.onTestFinished(() => void removeBare(ROOT));
+  const allowedBy = (by: string) => putBare(ROOT, { at: '2026-12-01T00:00:00.000Z', by });
+  const at: Record<number, () => void> = { 1: () => allowedBy('ann'), 3: () => allowedBy('bob'), 5: () => removeBare(ROOT) };
+  const e = engineOf((n) => {
+    if (n > 7) throw STOP;
+    at[n]?.();
+  });
+  Object.defineProperty(e, 'wall', {
+    value: () => Effect.succeed({ kind: 'missing', why: 'no wall here', words: 'no wall here', fixes: [] }),
+  });
+  const warned = vi.spyOn(console, 'error');
+  const { printed, threw } = await typed(t, ['up', '1'], e);
+  assert.equal(threw, STOP);
+  const ofWall = (lines: string[]) => lines.filter((l) => l.includes('with no wall'));
+  const said = ofWall(warned.mock.calls.map((args) => args.map(String).join(' ')));
+  assert.deepEqual(
+    said.map((l) => ['ann', 'bob'].find((by) => l.includes(`${by} allowed`))),
+    ['ann', 'bob'],
+    said.join('\n'),
+  );
+  assert.equal(ofWall(printed).length, 1, 'the end, once');
 });
 
 test('`nemia tick` says every move its one pass refused', async (t) => {

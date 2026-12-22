@@ -55,6 +55,7 @@ import { SkillDoor } from '../skills/skill-door.store.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAgain } from '../agents/agents.ts';
 import { FOLDER_CONTRACT } from '../record/places.store.ts';
+import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
@@ -330,6 +331,7 @@ const handedRunsAt = (home: string, ids: readonly string[], through: readonly { 
  * @param home The store's root folder.
  * @param workspace The step's workspace, absolute.
  * @param servers The MCP servers the step is told (`StepTold.servers`).
+ * @param beside What the run's place says the step's workspace needs besides itself (`besideOf`).
  *
  * The filing's `harnessFolderFor` is the harness folder of the run's named factory for a harness (`harnessFolderFor`), none for the
  * default factory.
@@ -353,10 +355,12 @@ export const filedAt = (
   home: string,
   workspace: string,
   servers: StepTold['servers'],
+  beside: readonly Beside[],
 ) => ({
   ...filedFoldersAt(home, run),
   servers,
   workspace,
+  beside,
   harnessFolderFor: (harness: string) => harnessFolderFor(home, run.factory, harness),
   ...startFoundAt(home, run, workspace),
 });
@@ -587,8 +591,9 @@ export type RunReadHow = {
 /**
  * The one read of a run (`RunRead`) every reader of it judges it by — the tick's pass, every verb, `nemia get runs`, the api's listing
  * and the run object: its frozen steps, the engine's views of its tasks and the readers made of them (`readersOf`), and a person's asks,
- * through the Run door; and, of a run that has filed nothing, its needs — those of the harnesses its frozen steps run on among them — as
- * this process's memory of them reads them (`runNeeds`, `NeedsMemory`), none where it keeps none. Where the result branches stand is a
+ * through the Run door; and its needs — of a run that has filed nothing, its workflow's, its place's and those of the harnesses its frozen
+ * steps run on; of any run, the machine's wall — as this process's memory of them reads them (`runNeeds`, `NeedsMemory`), none where it
+ * keeps none. Where the result branches stand is a
  * caller's to add, read where it reads it (`standings`): left as none here. With it, the notes the
  * asks' read said (`askNotes`).
  */
@@ -599,7 +604,7 @@ export const readRun = Effect.fnUntraced(function* (e: Engine, run: Run, how: Ru
   const door = yield* RunDoor;
   const { asks, rounds: roundAsks, notes: askNotes } = yield* door.asks.read(RunId.read(run.id));
   const answers = yield* door.asks.answers(RunId.read(run.id));
-  const needs = yield* runNeeds(yield* NeedsMemory, run, steps);
+  const needs = yield* runNeeds(yield* NeedsMemory, run, steps, e);
   const read: RunRead = {
     run,
     steps,

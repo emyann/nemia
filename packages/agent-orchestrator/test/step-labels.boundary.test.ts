@@ -19,11 +19,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { until, WAITED } from 'agent-runtime/testing';
 import { engine as clientEngine } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 
-const ROOT = scratch('wf-step-labels-');
+const ROOT = allowBare(scratch('wf-step-labels-'));
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 /** The file's store and the settings it means, given to every engine the client builds here. */
 const STORE: Env = { WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };

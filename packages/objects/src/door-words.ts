@@ -186,6 +186,8 @@ export { DECIDE_LABELS, type DecideLabel, LESSON_STATES, type LessonState, AGENT
 export {
   FINISHING_KINDS,
   type FinishingKind,
+  WALL_STATES,
+  type WallState,
   INTERRUPT_KINDS,
   type InterruptKind,
   METRIC_TYPES,
@@ -299,7 +301,9 @@ export {
   UPGRADE_STREAM_EVENTS,
   type UpgradeStreamEventName,
   VIEW_PARTS,
+  VIEW_SOURCES,
   type ViewPart,
+  type ViewSource,
 } from './words.ts';
 export { OOM_KILLED_BY } from './words.ts';
 export type { OomKilledBy } from './words.ts';

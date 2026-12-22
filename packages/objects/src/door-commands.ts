@@ -47,6 +47,7 @@ export { MACHINE_VERBS, type MachineVerb, STREAM_COMMANDS, type StreamCommand } 
 export {
   APPROVE_WORDS,
   ASSIGN_WORDS,
+  BARE_WORDS,
   BY_CAP,
   CANCEL_WORDS,
   CONDITION_WORDS,

@@ -27,13 +27,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nameFor, fold } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 import { testPlace } from '../place/memory/index.ts';
 import { runGiven, runOver } from './placed.ts';
 import { gatedJob } from './gated-job.ts';
 import { engine, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 
-const ROOT = scratch('wf-restart-');
+const ROOT = allowBare(scratch('wf-restart-'));
 /** The test's store and settings; the second case raises the ceiling on it, for the engine and the pass alike. */
 const ENV: Record<string, string | undefined> = {
   ...process.env,

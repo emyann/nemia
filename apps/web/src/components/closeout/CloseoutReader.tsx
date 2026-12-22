@@ -12,9 +12,12 @@ import { whenWords } from '@/lib/runWords';
 import type { StepView } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { Body, Label, Select, SelectItem, SideSheet, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { focusRing } from '@/components/ui/ds/utils';
+import { cn } from '@/lib/utils';
 import { CutTag } from '@/components/look';
 import type { View } from '@/lib/viewParts';
 import { FieldWidgetView } from '../field/widgets/FieldWidgetView';
+import { ViewNode } from './ViewNode';
 import { Replies } from '../step/Outcome';
 import { Values } from '../run/Artifacts';
 
@@ -85,6 +88,13 @@ export function CloseoutReader({ step, gave, isOpen, onClose }: { step: StepView
  */
 export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
   const closeout = step.closeout;
+  if (closeout?.view?.source === 'authored') return <AuthoredBody step={step} gave={gave} replies={closeout.replies ?? []} />;
+  return <TabbedBody step={step} gave={gave} />;
+}
+
+/** A closeout drawn as its outline of parts and the one part picked, as the default view has it. */
+function TabbedBody({ step, gave }: { step: StepView; gave: Gave }) {
+  const closeout = step.closeout;
   const replies = closeout?.replies ?? [];
   const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
   const parts = partsOf(outline);
@@ -121,6 +131,60 @@ export function ReaderBody({ step, gave }: { step: StepView; gave: Gave }) {
             <Part part={shown} step={step} gave={gave} replies={replies} />
           </TabPanel>
         </Tabs>
+      )}
+      <Notes empty={outline.empty} missing={outline.missing} />
+    </div>
+  );
+}
+
+/**
+ * A closeout whose step's author wrote its view, drawn whole: the view's nodes in the author's order, each field headed by its title,
+ * then the replies and the values, then the note of what is left undrawn. It fills the sheet's width: a wide part takes it and scrolls
+ * inside its own box, and any other keeps a reading column (`ViewNode`). It takes the
+ * focus, so the keyboard scrolls the sheet, which has no tabs here.
+ */
+function AuthoredBody({ step, gave, replies }: { step: StepView; gave: Gave; replies: ReadonlyArray<Record<string, unknown>> }) {
+  const closeout = step.closeout;
+  const view = closeout?.view as View | undefined;
+  const outline = outlineOf(gave.fields.map(digestFieldOf), replies.length, gave.values.length);
+  if (view === undefined) return null;
+  const made = {
+    step: step.name,
+    awaiting: step.gate?.awaiting ?? false,
+    questions: (field: string) => closeout?.questions.find((q) => q.field === field)?.questions ?? null,
+    budgets: step.gate?.budgets ?? null,
+    changes: step.gate?.changes ?? null,
+    value: null,
+    headed: false,
+    values: Object.fromEntries(gave.fields.map((field) => [field.name, field.value])),
+    titled: true,
+  };
+  return (
+    <div
+      role="group"
+      aria-label="Closeout"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the sheet that scrolls it is reached by the keyboard
+      tabIndex={0}
+      data-closeout-reader={step.name}
+      data-closeout-view="authored"
+      className={cn('flex w-full min-w-0 max-w-6xl flex-col gap-6', focusRing())}
+    >
+      <ViewNode view={view} at={view.root} made={made} />
+      {replies.length > 0 && (
+        <div className="space-y-2">
+          <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+            Replies
+          </Label>
+          <Replies replies={replies} />
+        </div>
+      )}
+      {gave.values.length > 0 && (
+        <div className="space-y-2">
+          <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+            Values
+          </Label>
+          <Values values={gave.values} />
+        </div>
       )}
       <Notes empty={outline.empty} missing={outline.missing} />
     </div>

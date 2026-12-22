@@ -29,13 +29,17 @@ function PressWords({ press }: { press: GatePress }) {
 }
 
 /**
- * The send-back, opened in place: what to change, starting from the words already written, and how the step tries again.
+ * The send-back, opened in place: what to change, starting from the words already written, and how the step tries again. The gate's word
+ * holds both, so closing it loses neither.
  * @param props.waits The questions still to answer, since a send-back carries the answers all or none.
  * @param props.bare Whether it sends with no words, its answers saying enough.
  */
 function SendBack({
   step,
-  start,
+  objection,
+  onObjection,
+  mode,
+  onMode,
   waits,
   bare,
   busy,
@@ -43,15 +47,16 @@ function SendBack({
   onSend,
 }: {
   step: string;
-  start: string;
+  objection: string;
+  onObjection: (objection: string) => void;
+  mode: RetryMode;
+  onMode: (mode: RetryMode) => void;
   waits: readonly string[];
   bare: boolean;
   busy: boolean;
   sending: Sending;
-  onSend: (objection: string, mode: RetryMode) => void;
+  onSend: () => void;
 }) {
-  const [objection, setObjection] = useState(start);
-  const [mode, setMode] = useState<RetryMode>('continue');
   const name = useId();
   return (
     <form
@@ -59,16 +64,27 @@ function SendBack({
       className="space-y-3 pt-4"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(objection, mode);
+        onSend();
       }}
     >
-      <TextField label="What to change" multiline value={objection} onChange={setObjection} supportingText="Its next try is told it." />
+      <div className="space-y-2">
+        <Body size="small" component="div" aria-hidden colorRole="on-surface-variant">
+          What to change
+        </Body>
+        <TextField
+          aria-label="What to change"
+          multiline
+          value={objection}
+          onChange={onObjection}
+          supportingText="Its next try is told it."
+        />
+      </div>
       <RadioGroup
         aria-label={`How to send ${step} back`}
         name={name}
         orientation="horizontal"
         value={mode}
-        onChange={(next) => setMode(next as RetryMode)}
+        onChange={(next) => onMode(next as RetryMode)}
         className="gap-x-3 gap-y-1"
       >
         {GATE_MODES.map((m) => (
@@ -124,6 +140,8 @@ export function GateWord({
 }) {
   const [words, setWords] = useState('');
   const [opened, setOpened] = useState(false);
+  const [objection, setObjection] = useState<string | null>(null);
+  const [mode, setMode] = useState<RetryMode>('continue');
   const busy = approving.isPending || back.sending.isPending;
   return (
     <GateSection name="word" title="Your word" note="Optional; every later step is told it">
@@ -166,12 +184,15 @@ export function GateWord({
           {opened && (
             <SendBack
               step={step}
-              start={words}
+              objection={objection ?? words}
+              onObjection={setObjection}
+              mode={mode}
+              onMode={setMode}
               waits={back.waits}
               bare={back.bare}
               busy={busy}
               sending={back.sending}
-              onSend={back.onSend}
+              onSend={() => back.onSend(objection ?? words, mode)}
             />
           )}
         </DisclosurePanel>

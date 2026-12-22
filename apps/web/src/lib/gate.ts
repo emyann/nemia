@@ -2,7 +2,7 @@
  * What a gate asks of a person, in words, wherever the board shows one: the Factory's card, the gate's node and the step inspector. Pure.
  *
  * The facts are the api's, off the package: which step waits at its gate (`toDecide`, a step's `approve`), where a send-back goes
- * (`sendBackTo`, carried as `back`), the base branch (`onto`, `branch`), each step's tries, closeout and check, and the run's decision. The
+ * (`sendBackTo`, carried as `back`), the base branch (`onto`), each step's tries, closeout and check, and the run's decision. The
  * sentences joining them are the board's, so a person reads what approving does without knowing the package: the CLI's `ls` prints the
  * command.
  */
@@ -13,8 +13,6 @@ import { askedSaid, needsOf } from './asks.ts';
 
 /** A try a person asked for, which the next tick files, as its step's status holds it. */
 type StepAsked = NonNullable<StepView['asked']>;
-
-type DetailStep = StepView;
 
 /**
  * A gate a person answers from the board: the step waiting at it, which has signed off; and the steps a send-back goes to (`back`), the
@@ -42,16 +40,13 @@ export function gateOfSummary(
 
 /**
  * The same gate off a run's detail, for one step: the inspector's and the node's. Null unless the step waits at its gate on you, on a run
- * nobody called off. `back` is the step itself.
- * @param run The run's detail: its calling off, its gates on you, its base branch and its graph.
- * @param step The step asked about: its name, whether it holds at a gate, its spec and its task, if any.
+ * nobody called off.
+ * @param run The run's detail: its calling off and its gates on you.
+ * @param step The step asked about: its name, and whether it holds at a gate.
  */
-export function gateOfStep(
-  run: Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'branch' | 'graph'>,
-  step: Pick<DetailStep, 'name' | 'approve' | 'spec' | 'taskId'>,
-) {
+export function gateOfStep(run: Pick<RunDetail, 'cancelledAt' | 'waitingOnYou'>, step: Pick<StepView, 'name' | 'approve'>) {
   if (run.cancelledAt !== null || !step.approve || !run.waitingOnYou.includes(step.name)) return null;
-  return { step: step.name, back: [step.name], onto: run.branch };
+  return { step: step.name };
 }
 
 /**

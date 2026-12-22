@@ -25,7 +25,7 @@ import { useNow } from '../../lib/useNow';
 import { useUnchecked } from '../../lib/useUnchecked';
 import { Answered, useAsk } from './Ask';
 import { QuestionSeries } from './Questions';
-import { answersFrom, recommendedDraft, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
+import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { when } from '../step/Facts';
 import { useApprove } from '../../lib/useApprove';
 import type { Frozen } from '../../lib/frozen';
@@ -90,15 +90,16 @@ const approveWaits = (left: readonly string[], unread: readonly string[], open: 
 ];
 
 /** What the questions' section says beside its heading. */
-const decideNote = (questions: number) => {
-  if (questions === 0) return 'Nothing open: it asks you nothing';
-  return `${questions} question${questions === 1 ? '' : 's'} · its picks are marked`;
+const decideNote = (questions: readonly Frozen<Question>[]) => {
+  if (questions.length === 0) return 'Nothing open: it asks you nothing';
+  const count = `${questions.length} question${questions.length === 1 ? '' : 's'}`;
+  return questions.some((q) => recommendedOf(q).length > 0) ? `${count} · its picks are marked` : count;
 };
 
 /** The questions the step asks, or that it asks none. */
 function Decide({ questions, draft, onDraft }: { questions: readonly Frozen<Question>[]; draft: Draft; onDraft: (next: Draft) => void }) {
   return (
-    <GateSection name="decide" title="Decide" note={decideNote(questions.length)}>
+    <GateSection name="decide" title="Decide" note={decideNote(questions)}>
       {questions.length > 0 && (
         <div data-gate-questions className="space-y-6">
           <QuestionSeries plain questions={questions} draft={draft} onDraft={onDraft} />

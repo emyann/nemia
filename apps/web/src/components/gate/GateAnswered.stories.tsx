@@ -85,12 +85,24 @@ const openBack = async (root: HTMLElement) => {
   await expect(box).toHaveValue('Say what a pinned run keeps.');
 };
 
-/** Send back opened in place: the words carried over, how it tries again, and the press that sends it. */
+/**
+ * Send back opened in place: the words carried over, how it tries again, and the press that sends it.
+ * Closed and opened again, it keeps both.
+ */
 export const SendingBack: Story = {
   args: QUESTIONS_ASKS,
   play: async ({ canvasElement }) => {
     await openBack(canvasElement);
-    await expect(gateIn(canvasElement).getByRole('button', { name: 'Send it back' })).toBeEnabled();
+    const gate = gateIn(canvasElement);
+    const box = () => gate.queryByRole('textbox', { name: 'What to change' });
+    await userEvent.type(box()!, ' And for how long.');
+    await userEvent.click(gate.getByRole('radio', { name: 'a new session' }));
+    await userEvent.click(gate.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(box()).toBeNull());
+    await userEvent.click(gate.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(box()).toHaveValue('Say what a pinned run keeps. And for how long.'));
+    await expect(gate.getByRole('radio', { name: 'a new session' })).toBeChecked();
+    await expect(gate.getByRole('button', { name: 'Send it back' })).toBeEnabled();
     await settled(canvasElement);
   },
 };

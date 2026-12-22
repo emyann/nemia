@@ -99,11 +99,24 @@ export const ProposedNarrow: Story = {
   },
 };
 
-/** Proposed, the most the caps let the run cost past the line its factory set: the api's sentence, drawn as what a person weighs. */
+/**
+ * Proposed, the most the caps let the run cost past the line its factory set: the api's sentence, drawn as what a person weighs. It follows
+ * the caps typed, and goes once they keep the run within the line.
+ */
 export const PastTheLine: Story = {
   args: { past: true },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-past-line]')?.textContent).toMatch(/passes the line of \$50/);
+    const field = within(canvasElement).getByRole('textbox', { name: 'The budget of review, in dollars' });
+    const past = () => canvasElement.querySelector('[data-past-line]');
+    await userEvent.clear(field);
+    await userEvent.type(field, '10');
+    await expect(past()).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, '1450');
+    await expect(past()).toHaveTextContent('1,461.10');
+    atRest();
+    await expect(field.scrollWidth, 'a cap of four figures is whole in its field').toBeLessThanOrEqual(field.clientWidth);
   },
 };
 

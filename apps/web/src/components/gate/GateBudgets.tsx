@@ -56,6 +56,17 @@ export const budgetsGiven = (budgets: Frozen<GateBudgets> | null | undefined, am
 export const stillToSpend = (budgets: Frozen<GateBudgets>, amounts: Amounts) =>
   budgets.steps.reduce((sum, row) => sum + Math.max((amountOf(amounts[row.step] ?? '') ?? row.usd) - row.spent, 0), budgets.rest.usd);
 
+/**
+ * What the gate says where the run may cost more than the line its factory set, under the caps as they stand in the fields: the api's
+ * sentence while they are the proposal's, the same of the caps typed once one differs, and nothing once they keep it within the line.
+ */
+const pastLine = (budgets: Frozen<GateBudgets>, amounts: Amounts) => {
+  const { line } = budgets;
+  if (!line || budgetsGiven(budgets, amounts).given.length === 0) return line?.said ?? null;
+  const most = budgets.spent.usd + stillToSpend(budgets, amounts);
+  return most > line.usd ? `at most ${dollars(most)} passes the factory's line of ${budgetWord(line.usd)}` : null;
+};
+
 /** The steps no cap bounds, said after the most: `, but for land, which has no cap`. */
 const uncappedWords = (names: readonly string[]) =>
   names.length > 0 ? `, but for ${names.join(', ')}, which ${names.length > 1 ? 'have' : 'has'} no cap` : '';
@@ -100,7 +111,7 @@ function CapRow({ row, typed, onTyped }: { row: BudgetRowRead; typed: string | u
           aria-label={`The budget of ${row.step}, in dollars`}
           value={typed === undefined ? row.usd : typed.trim() === '' ? null : Number(typed)}
           onAmount={(amount) => onTyped(row.step, amount === null ? '' : String(amount))}
-          className="w-21"
+          className="w-28"
           inputClassName="h-8 min-h-8 px-2 py-1 font-mono text-on-surface"
         />
       </td>
@@ -124,7 +135,7 @@ const HeadWord = ({ children }: { children: string }) => (
 /**
  * The budgets a gated step proposes, at its gate: a table of each later step, its cap in a field, and the median and p90 of what recent
  * runs cost it, which a narrow gate leaves to the fold; then one line of the most the run can still spend under the caps as typed and
- * what it has spent, the api's sentence where the proposal passes the factory's cost line, and a fold of why each cap was proposed.
+ * what it has spent, a sentence where that passes the factory's cost line, and a fold of why each cap was proposed.
  * @param props.budgets The gate's budgets, its step's proposal.
  * @param props.amounts What the person typed for each later step.
  * @param props.onAmounts Hears what they typed.
@@ -138,6 +149,7 @@ export function GateBudgetTable({
   amounts: Amounts;
   onAmounts: (next: Amounts) => void;
 }) {
+  const past = pastLine(budgets, amounts);
   return (
     <GateSection name="budgets" title="Budgets" note="It proposes; change one before you approve">
       <Body size="medium" component="div" data-gate-budgets="proposed">
@@ -173,9 +185,9 @@ export function GateBudgetTable({
       <Body size="small" data-still-to-spend colorRole="on-surface-variant" className="break-words">
         {`At most ${dollars(stillToSpend(budgets, amounts))} more under these caps${uncappedWords(budgets.rest.uncapped)}; ${budgets.spent.said} spent.`}
       </Body>
-      {budgets.line && (
+      {past !== null && (
         <Body size="small" data-past-line className="break-words text-yours">
-          {budgets.line.said}
+          {past}
         </Body>
       )}
       <Disclosure data-fold="reasons">

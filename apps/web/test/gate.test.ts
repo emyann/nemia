@@ -123,11 +123,11 @@ describe("gateOfSummary, readLink: the card's gate, what it approves and sends b
 });
 
 describe("gateOfStep, collisionFacts, decideLine: a step's gate, the runs its result collides with, and a result nobody decided", () => {
-  test("a step's gate is read off the step, and a send-back asks the step itself", () => {
+  test("a step's gate is read off the step", () => {
     const plan = step('plan', { approve: 'approve plan', spec: {} as Step['spec'] });
     const run = detail([plan], { waitingOnYou: ['plan'] });
     const gate = gateOfStep(run, plan)!;
-    assert.deepEqual(gate, { step: 'plan', back: ['plan'], onto: 'main' });
+    assert.deepEqual(gate, { step: 'plan' });
     assert.equal(gateOfStep({ ...run, waitingOnYou: [] }, plan), null, 'not waiting on you');
     assert.equal(gateOfStep({ ...run, cancelledAt: '2026-09-19T07:00:00.000Z' }, plan), null, 'called off');
     assert.equal(gateOfStep(run, { ...plan, approve: null }), null, 'no words: no gate offered');

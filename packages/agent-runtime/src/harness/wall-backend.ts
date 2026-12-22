@@ -115,8 +115,9 @@ const withTree = (p: string) => (path.basename(p) === 'bin' ? [p, path.dirname(p
 /** The folders a session reads to run its programs: each `PATH` entry and the program's own, as the disk has them. */
 const programsOf = (env: NodeJS.ProcessEnv) => {
   const entries = (env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
-  const found = [...entries, path.dirname(process.execPath)].filter(exists).map(realOf);
-  return found.flatMap(withTree);
+  const found = [...entries, path.dirname(process.execPath)].filter(exists);
+  const named = process.platform === 'darwin' ? found : [];
+  return [...named, ...found.map(realOf)].flatMap(withTree);
 };
 
 /** Each absolute `PATH` entry that is a link, as [the folder it names, the entry], where no grant holds the entry. */

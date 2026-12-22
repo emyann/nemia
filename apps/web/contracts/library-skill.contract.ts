@@ -78,8 +78,7 @@ const librarySkillRemoveSpec = spec<(skill: LibrarySkillUse) => LibrarySkillRemo
   ensures: {
     removeExactlyForYoursThatNoFactoryUses: {
       description: 'Remove is offered exactly for a skill of your library that no factory uses',
-      condition: ({ input: [skill], output }) =>
-        (output.kind === 'remove') === (skill.origin === 'user' && skill.factories.length === 0),
+      condition: ({ input: [skill], output }) => (output.kind === 'remove') === (skill.origin === 'user' && skill.factories.length === 0),
     },
     builtinKept: {
       description: "Nemia's own skill is kept, and said built in, whoever uses it",

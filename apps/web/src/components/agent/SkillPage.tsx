@@ -83,31 +83,14 @@ export function SkillPage({
       <DefinitionTrail kind="skill" name={name} place={place} />
 
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-mono text-body-large font-semibold">{skill.name}</h1>
-          <span className="text-body-small text-on-surface-variant">a skill</span>
-          <SkillSourceBadge from={skill.from} />
-        </div>
-        {skill.entry && (
-          <p className="text-body-medium text-on-surface">
-            {skill.entry.name !== skill.name && <span className="font-medium">{skill.entry.name}. </span>}
-            {skill.entry.description}
-          </p>
-        )}
+        <Named skill={skill} />
         <GivenBy detail={detail} place={place} />
-        {place.factory === undefined && (skill.from === 'user' || skill.from === 'builtin') && (
-          <LibraryUse origin={skill.from} name={skill.name} onRemoved={onRemoved} />
-        )}
+        <UseUnder detail={detail} place={place} onRemoved={onRemoved} />
         <Elsewhere detail={detail} />
       </header>
 
       <StatsUnder skill={name} place={place} range={range} />
-      {skill.error !== null && (
-        <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-          <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no agent can use it:</p>
-          <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{skill.error}</p>
-        </div>
-      )}
+      {skill.error !== null && <Unreadable error={skill.error} />}
 
       <p className={SKILL_FILE}>{skill.dir}/SKILL.md</p>
       <SkillForm
@@ -157,6 +140,42 @@ export function SkillPage({
       />
     </article>
   );
+}
+
+/** The skill's name, whose it is, and what its file says it is for. */
+function Named({ skill }: { skill: SkillDetail['skill'] }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="font-mono text-body-large font-semibold">{skill.name}</h1>
+        <span className="text-body-small text-on-surface-variant">a skill</span>
+        <SkillSourceBadge from={skill.from} />
+      </div>
+      {skill.entry && (
+        <p className="text-body-medium text-on-surface">
+          {skill.entry.name !== skill.name && <span className="font-medium">{skill.entry.name}. </span>}
+          {skill.entry.description}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Why the skill's file does not read. */
+function Unreadable({ error }: { error: string }) {
+  return (
+    <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
+      <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no agent can use it:</p>
+      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
+    </div>
+  );
+}
+
+/** The factories that use it and its Remove, outside a factory's page and for a skill of the store's library alone. */
+function UseUnder({ detail, place, onRemoved }: { detail: SkillDetail; place: PagePlace; onRemoved: () => Promise<void> | void }) {
+  const { from, name } = detail.skill;
+  if (place.factory !== undefined || (from !== 'user' && from !== 'builtin')) return null;
+  return <LibraryUse origin={from} name={name} onRemoved={onRemoved} />;
 }
 
 /** The skill's stats for the range, in a box no wider than 40rem: drawn in a factory's page that was given a range, nowhere else. */

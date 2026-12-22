@@ -31,6 +31,9 @@ const pageOf = (holder: SkillHolderRow) =>
     ? definitionLink('agent', holder.origin, holder.name, {})
     : workflowLink({}, holder.origin, holder.workflow, holder.name);
 
+/** What names one agent or step in the sheet: an agent's name, a step's behind its workflow's. */
+const keyOf = (holder: SkillHolderRow) => (holder.workflow === null ? holder.name : `${holder.workflow}/${holder.name}`);
+
 /** The link to the proposal a press filed, which takes the focus of the press it stands for. */
 function Proposed({ factory, proposal }: { factory: string; proposal: string }) {
   const at = useRef<HTMLSpanElement>(null);
@@ -44,11 +47,45 @@ function Proposed({ factory, proposal }: { factory: string; proposal: string }) 
   );
 }
 
+/** What can be done of the skill for one agent or step: its press, the link to its page or to the proposal filed, or nothing. */
+function HolderOffer({
+  holder,
+  skill,
+  factory,
+  press,
+}: {
+  holder: SkillHolderRow;
+  skill: string;
+  factory: string;
+  press: { data: SkillGiven | undefined; isPending: boolean; mutate: (given: boolean) => void };
+}) {
+  const named = holder.skills.includes(skill);
+  const offer = skillGiveOf({ origin: holder.origin, named });
+  if (press.data?.kind === 'proposed') return <Proposed factory={factory} proposal={press.data.proposal} />;
+  if (offer === 'none') return null;
+  if (offer === 'page')
+    return (
+      <TextLink {...pageOf(holder)} aria-label={`Open ${holder.name}`}>
+        Open
+      </TextLink>
+    );
+  return (
+    <Button
+      variant={named ? 'outlined' : 'tonal'}
+      size="xsmall"
+      aria-label={named ? `Take back ${skill} from ${keyOf(holder)}` : `Give ${skill} to ${keyOf(holder)}`}
+      isPending={press.isPending}
+      onPress={() => press.mutate(!named)}
+    >
+      {named ? 'Take back' : 'Give'}
+    </Button>
+  );
+}
+
 /** One agent or step: its name, where it is from unless it is the factory's, whether it has the skill, and its press. */
 function HolderRow({ holder, skill, factory, give }: { holder: SkillHolderRow; skill: string; factory: string; give: Give }) {
   const queryClient = useQueryClient();
   const named = holder.skills.includes(skill);
-  const offer = skillGiveOf({ origin: holder.origin, named });
   const press = useMutation({
     scope: { id: `give-${factory}` },
     mutationFn: (given: boolean) => give(holder, given),
@@ -56,10 +93,9 @@ function HolderRow({ holder, skill, factory, give }: { holder: SkillHolderRow; s
       await (done.kind === 'proposed' ? queryClient.invalidateQueries({ queryKey: proposalsKey(factory) }) : invalidateSkills(queryClient));
     },
   });
-  const key = holder.workflow === null ? holder.name : `${holder.workflow}/${holder.name}`;
   return (
     <li
-      data-give-holder={key}
+      data-give-holder={keyOf(holder)}
       data-given={named}
       className="flex min-w-0 flex-col gap-1 border-t border-outline-variant py-2 first:border-t-0"
     >
@@ -79,23 +115,7 @@ function HolderRow({ holder, skill, factory, give }: { holder: SkillHolderRow; s
             </Tag>
           )}
         </div>
-        {press.data?.kind === 'proposed' ? (
-          <Proposed factory={factory} proposal={press.data.proposal} />
-        ) : offer === 'page' ? (
-          <TextLink {...pageOf(holder)} aria-label={`Open ${holder.name}`}>
-            Open
-          </TextLink>
-        ) : offer === 'none' ? null : (
-          <Button
-            variant={named ? 'outlined' : 'tonal'}
-            size="xsmall"
-            aria-label={named ? `Take back ${skill} from ${key}` : `Give ${skill} to ${key}`}
-            isPending={press.isPending}
-            onPress={() => press.mutate(!named)}
-          >
-            {named ? 'Take back' : 'Give'}
-          </Button>
-        )}
+        <HolderOffer holder={holder} skill={skill} factory={factory} press={press} />
       </div>
       {press.error !== null && (
         <Body size="small" component="p" role="alert" data-give-refused className={`m-0 [overflow-wrap:anywhere] ${ink.failure}`}>

@@ -1173,6 +1173,10 @@ export const workflows = {
 /** What an agent's write may have done, and what to look at before writing it again. */
 const AGENT_WRITTEN = 'The agent may be written: read it again on its page before writing it again.';
 
+/** A write of an agent, `asked` of the client: the agent whole, as it is written. */
+const agentWritten = <A>(asked: (c: Client) => Effect.Effect<A, unknown>, refuse?: Refuse) =>
+  call((c) => asked(c).pipe(Effect.flatMap(whole(Agent))), write(Agent, AGENT_WRITTEN, undefined, refuse));
+
 /** A namespace's agents, as its workflows: yours made, written and removed in `default`; tried; and read as an A2A card. */
 export const agents = {
   list: (namespace: string, at?: DefinitionRead) =>
@@ -1185,15 +1189,9 @@ export const agents = {
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
   replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
-    call(
-      (c) => c.agents.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Agent))),
-      write(Agent, AGENT_WRITTEN, undefined, refuse),
-    ),
+    agentWritten((c) => c.agents.replaceLibrary({ params: { name }, query: {}, payload: body }), refuse),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
-    call(
-      (c) => c.agents.deleteLibrary({ params: { name }, query: { resourceVersion } }).pipe(Effect.flatMap(whole(Agent))),
-      write(Agent, AGENT_WRITTEN, undefined, refuse),
-    ),
+    agentWritten((c) => c.agents.deleteLibrary({ params: { name }, query: { resourceVersion } }), refuse),
   /** A try of the agent `name` on `brief`: the run it started. */
   try: (name: string, brief: string, refuse?: Refuse) =>
     call(
@@ -1202,16 +1200,17 @@ export const agents = {
     ),
   /** The factory `namespace`'s own agent `name` saved as a proposal approved in one call. */
   save: (namespace: string, name: string, body: AgentWrite, refuse?: Refuse) =>
-    call(
-      (c) => c.agents.replace({ params: { namespace, name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Agent))),
-      write(Agent, AGENT_WRITTEN, undefined, refuse),
-    ),
+    agentWritten((c) => c.agents.replace({ params: { namespace, name }, query: {}, payload: body }), refuse),
   card: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.card({ params: { namespace, name }, query: originOf(at) }), read(AgentCard, repoOf(at))),
 };
 
 /** What a skill's write may have done, and what to look at before writing it again. */
 const SKILL_WRITTEN = 'The skill may be written: read the skills again before writing it again.';
+
+/** A write of a skill, `asked` of the client: the skill whole, as it is written. */
+const skillWritten = <A>(asked: (c: Client) => Effect.Effect<A, unknown>, refuse?: Refuse) =>
+  call((c) => asked(c).pipe(Effect.flatMap(whole(Skill))), write(Skill, SKILL_WRITTEN, undefined, refuse));
 
 /** A namespace's skills: yours made and written in `default`, a builtin one copied to yours, and a folder's files by path. */
 export const skills = {
@@ -1225,16 +1224,9 @@ export const skills = {
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.get({ params: { namespace, name }, query: originOf(at) }), read(Skill, repoOf(at))),
   replace: (name: string, body: SkillWrite, refuse?: Refuse) =>
-    call(
-      (c) => c.skills.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Skill))),
-      write(Skill, SKILL_WRITTEN, undefined, refuse),
-    ),
+    skillWritten((c) => c.skills.replaceLibrary({ params: { name }, query: {}, payload: body }), refuse),
   /** The builtin skill `name` copied into your library: the copy, as yours. */
-  copy: (name: string, refuse?: Refuse) =>
-    call(
-      (c) => c.skills.copyLibrary({ params: { name } }).pipe(Effect.flatMap(whole(Skill))),
-      write(Skill, SKILL_WRITTEN, undefined, refuse),
-    ),
+  copy: (name: string, refuse?: Refuse) => skillWritten((c) => c.skills.copyLibrary({ params: { name } }), refuse),
   files: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.files({ params: { namespace, name }, query: originOf(at) }), read(SkillFiles, repoOf(at))),
   /** What installing `payload` would pin, a dry run that writes nothing. */
@@ -1245,8 +1237,5 @@ export const skills = {
     ),
   /** The skill installed from its source into your library, at `payload.commit` where given: the Skill of your library. */
   install: (payload: SkillInstall, refuse?: Refuse) =>
-    call(
-      (c) => c.skills.install({ payload: { ...payload, dryRun: false } }).pipe(Effect.flatMap(whole(Skill))),
-      write(Skill, SKILL_WRITTEN, undefined, refuse),
-    ),
+    skillWritten((c) => c.skills.install({ payload: { ...payload, dryRun: false } }), refuse),
 };

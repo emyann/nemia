@@ -8,6 +8,7 @@
  * its command, however it ends, lifted by the daemon's next pass where it was killed. A daemon started by hand is not the service's to
  * start again: it is named, with the take-over that hands it to the service. The command the CLI serves alone, beside the service's others.
  */
+import { HOLDS_DAEMON } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { Effect } from 'effect';
 import type { Args } from '../command/command.ts';
@@ -129,6 +130,7 @@ const RESTART: Command<Restarted> = {
   spec: { positionals: [], flags: [NAME_FLAG, timeoutFlag(SHAPE)], unknown: (arg) => `${BY} does not take ${arg}: ${SHAPE}.` },
   writes: true,
   class: 'ask',
+  port: HOLDS_DAEMON,
   only: { side: 'cli', why: "it restarts the person's login service, on the machine the command runs on" },
   handler: (args) =>
     Effect.flatMap(StoreRoot, (home) => Effect.flatMap(timedHost(args, home, 'service restart'), (host) => restartService(args, host))),

@@ -18,3 +18,9 @@ export const STREAM_COMMANDS = ['watch'] as const;
 
 /** One of `STREAM_COMMANDS`. */
 export type StreamCommand = (typeof STREAM_COMMANDS)[number];
+
+/** Why a verb that runs or measures the daemon is off the MCP port. */
+export const HOLDS_DAEMON = { off: 'it runs or measures the daemon itself, which a call of the port already goes through' } as const;
+
+/** Why a verb over folders of a disk is off the MCP port. */
+export const READS_DISK = { off: 'it reads and writes folders of the machine it is typed on' } as const;

@@ -100,8 +100,7 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'server.models': "no kind: the board's agent form picks a model from it, and no verb reads it yet",
   'server.metrics':
     "no kind, the runtime's raw instruments by name and attributes: a person's questions of the daemon are answered by `nemia daemon --include passes`, `nemia series` and `nemia stats`",
-  'readiness.fixOf':
-    'a fix read by the id its start answered: `nemia doctor fix` follows its own, and the result shows in `nemia readiness`',
+  'readiness.fixOf': 'a fix read by the id its start answered: `nemia doctor fix` follows its own, and the result shows in `nemia doctor`',
   'upgrades.upgradeOf':
     'no kind, an upgrade read by the id its start answered: `nemia server upgrade` follows its own, and the result shows in `nemia server --include upgrades`',
   'readiness.turnOf': 'a check turn read by the id `readiness.turn` answered, and no verb starts one',
@@ -131,10 +130,8 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'factoryTemplate.programs': APPLIED_TEMPLATE,
   'factoryTemplate.program': APPLIED_TEMPLATE,
   'factoryTemplate.files': APPLIED_TEMPLATE,
-  'factories.export': 'read by `nemia factory move`, a write that carries a factory to another store',
   'files.content':
     "a kept file's bytes, which no tool answers: `nemia inbox files <card> --get <name>` writes a card's out, the board shows its pictures, and a card's own read lists each file",
-  'factories.home': "rendered by `nemia factory home` on the client's machine, to start the person's own session",
 };
 
 /** The plural of each kind the api serves: the resources a general verb reaches. */

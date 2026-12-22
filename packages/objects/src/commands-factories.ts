@@ -3,7 +3,7 @@
  * again — and lists the group in help order, its other verbs
  * cut by concept into the files beside it (`commands-factories-<concept>.ts`). Pure.
  */
-import { type CommandWords, type Spec } from './command.ts';
+import { type CommandWords, type Spec, type WordPort } from './command.ts';
 import { answerSpec, DRY_RUN, leftOut, NO_TRUST } from './commands-flags.ts';
 import { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 import { FACTORY_MANUAL } from './commands-factories-manual.ts';
@@ -84,6 +84,9 @@ export const FACTORY_ADD_WORDS = {
   },
 } as const satisfies CommandWords;
 
+/** `<factory>` on the port, whose tools of a factory name it as every object is named. */
+const FACTORY_NAMED = { keys: ['name'] } as const satisfies WordPort;
+
 /** `nemia factory trust`: the trust of one factory's places asked again, where the store runs. */
 export const FACTORY_TRUST_WORDS = {
   name: 'factory trust',
@@ -91,7 +94,7 @@ export const FACTORY_TRUST_WORDS = {
   usage: '<name>',
   help: ["trust a factory's places for the harnesses its steps run on, so each", "place's own settings apply to them"],
   spec: {
-    positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'factory', takes: 'required', kind: 'name', port: FACTORY_NAMED }],
     flags: [],
     unknown: (arg) =>
       `nemia factory trust trusts one factory's places, and ${arg} is a second: nemia factory trust <name>, once per factory.`,
@@ -110,7 +113,7 @@ export const FACTORY_COMMANDS_WORDS = {
   served: [{ endpoint: 'factories.commands' }],
   usage: COMMANDS_USAGE,
   help: ["the commands a factory's steps run, its checks among them, as YAML;", '--json: as JSON'],
-  spec: answerSpec('factory commands', COMMANDS_USAGE, ['factory']),
+  spec: answerSpec('factory commands', COMMANDS_USAGE, ['factory'], [], { factory: FACTORY_NAMED }),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;
@@ -128,7 +131,7 @@ export const FACTORY_PERMISSIONS_WORDS = {
     'and which sessions read it, and what each step of its workflows can reach, as YAML;',
     '--json: as JSON',
   ],
-  spec: answerSpec('factory permissions', PERMISSIONS_USAGE, ['factory']),
+  spec: answerSpec('factory permissions', PERMISSIONS_USAGE, ['factory'], [], { factory: FACTORY_NAMED }),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;

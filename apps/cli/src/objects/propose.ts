@@ -12,37 +12,23 @@ import {
   APPLY_AT,
   type APIResource,
   type ApplyAt,
+  type Args,
   CHANGE_VERBS,
   type ChangeVerb,
   DEFAULT_NAMESPACE,
   PROPOSABLE_KINDS,
+  PROPOSE_WORDS,
   type Proposal,
   type ProposalCreate,
   type ProposedObject,
 } from 'objects';
 import { asked, discovered, MINIMAL } from '../objects.ts';
+import { textArg } from '../commands/requests.ts';
+import { typedOf } from './typed.ts';
 import { proposalLines } from './proposal-lines.ts';
 import { Refused } from '../refused.ts';
 import { objectsOf, type Read, readOf, servedOf, textOf } from './apply.ts';
 import { isObject } from 'effect/Predicate';
-
-const PROPOSE_HELP = `nemia propose -f <file|-> --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
-nemia propose --objects '<json>' --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
-nemia propose --undo <proposal> [-n <factory>] [--title <line>] [--body <text>]
-
-Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
-whose roles let it) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
-now where the file says none, and made where none is served. With --undo, propose the objects back as they stood before the proposal
-named applied, and the removal of each it made. Prints the proposal's name, its phase, whether it widens access, and the line that approves it.
-
-  -f, --filename <file|->      the file to read, - for stdin
-  -n, --namespace <factory>    the factory proposed in; else the one the file names; default where neither does
-      --at <when>              approval (the default): applied once approved; run-end: once the proposing run has succeeded
-      --title <line>           what the proposal changes, in one line of 120 characters at most (needed, but with --undo)
-      --body <text>            why, in your words, as Markdown, shown beside the change
-      --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
-      --undo <proposal>        propose undoing a proposal that applied
-`;
 
 /** What `args` ask of propose. */
 type Asked = {
@@ -58,40 +44,15 @@ type Asked = {
 /** Whether `word` is one of `words`. */
 const oneOf = <W extends string>(words: readonly W[], word: unknown): word is W => (words as readonly unknown[]).includes(word);
 
-/** The option words of `args` and their values, each option taking one; refused, naming the help, at a word no option of `verb`. */
-function options(args: readonly string[], verb: string, takes: Readonly<Record<string, string>>) {
-  const said = new Map<string, string>();
-  for (let at = 0; at < args.length; at++) {
-    const arg = args[at] ?? '';
-    const key = takes[arg];
-    if (key === undefined) throw new Refused(`nemia ${verb}: ${arg} is no option of ${verb}; see \`nemia ${verb} --help\``);
-    const value = args[at + 1];
-    if (value === undefined) throw new Refused(`nemia ${verb}: ${arg} takes a value after it; see \`nemia ${verb} --help\``);
-    said.set(key, value);
-    at++;
-  }
-  return said;
-}
-
-/** What `args` ask of propose: a file or an undo, the factory, when it applies, its title and its body. */
-function parsed(args: readonly string[]) {
-  const said = options(args, 'propose', {
-    '-f': 'file',
-    '--filename': 'file',
-    '-n': 'namespace',
-    '--namespace': 'namespace',
-    '--at': 'at',
-    '--title': 'title',
-    '--body': 'body',
-    '--undo': 'undo',
-    '--objects': 'inline',
-  });
-  const at = said.get('at');
+/** What the arguments parsed by `PROPOSE_WORDS` ask of propose: a file or an undo, the factory, when it applies, its title and its body. */
+function askedOf(args: Args) {
+  const at = textArg(args, 'applyAt');
   if (at !== undefined && !oneOf(APPLY_AT, at))
     throw new Refused(`nemia propose: --at takes ${APPLY_AT.join(' or ')}; see \`nemia propose --help\``);
   const asked: Asked = {};
+  const texts = { file: 'file', inline: 'objects', undo: 'undo', namespace: 'namespace', title: 'title', body: 'body' } as const;
   for (const key of ['file', 'inline', 'undo', 'namespace', 'title', 'body'] as const) {
-    const value = said.get(key);
+    const value = textArg(args, texts[key]);
     if (value !== undefined) asked[key] = value;
   }
   if (at !== undefined) asked.at = at;
@@ -175,11 +136,9 @@ async function fromText(text: string, file: string, namespace: string | undefine
  * @param args The words typed after `propose`, as `--help` lists them.
  */
 export async function propose(args: readonly string[]) {
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(PROPOSE_HELP);
-    return 0;
-  }
-  const said = parsed(args);
+  const typed = typedOf(PROPOSE_WORDS, args);
+  if (typed === undefined) return 0;
+  const said = askedOf(typed);
   if (said.undo !== undefined) {
     const namespace = said.namespace ?? DEFAULT_NAMESPACE;
     const params = { namespace, name: said.undo };

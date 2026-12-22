@@ -42,6 +42,7 @@ export const TOKEN_ADD_WORDS = {
         kind: 'text',
         key: 'expires',
         takes: `--expires takes when the token stops working: 30d, 90d, <n>d, YYYY-MM-DD or never: ${ADD_SHAPE}.`,
+        port: { keys: ['expiresAt'] },
       },
     ],
     unknown: (arg) => `nemia token add takes the token's name and --user, not ${arg}: ${ADD_SHAPE}.`,

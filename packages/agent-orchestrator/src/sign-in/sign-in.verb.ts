@@ -99,6 +99,7 @@ const CLAUDE_TOKEN_SET: Command<ClaudeTokenSet> = {
   writes: true,
   class: 'none',
   only: CLI_ONLY,
+  port: { off: CLI_ONLY.why },
   handler: () =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.flatMap(awaited(tokenGiven), (token) => tried(() => ({ file: writeClaudeToken(home, token) }))),
@@ -126,6 +127,7 @@ export const CLAUDE_TOKEN_STATUS: Command<ClaudeTokenStatus> = {
   writes: false,
   class: 'read',
   only: CLI_ONLY,
+  port: { off: CLI_ONLY.why },
   handler: () => Effect.flatMap(StoreRoot, (home) => tried(() => claudeTokenStatus(home))),
   print: (status) =>
     status.state === 'set'
@@ -154,6 +156,7 @@ export const CLAUDE_TOKEN_RM: Command<ClaudeTokenRemoved> = {
   writes: true,
   class: 'none',
   only: CLI_ONLY,
+  port: { off: CLI_ONLY.why },
   handler: () =>
     Effect.flatMap(StoreRoot, (home) => tried(() => ({ removed: removeClaudeToken(home), file: claudeTokenStatus(home).file }))),
   print: ({ removed, file }) => [

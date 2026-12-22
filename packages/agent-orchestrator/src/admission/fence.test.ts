@@ -4,7 +4,11 @@ import { ASSIGNED, nemiaFence, widened } from './fence.ts';
 import { PROPOSED_INSTEAD } from './class.ts';
 import { FactoryWordsWrite } from 'objects';
 import type { CommandClass } from './class.ts';
-import { TABLE as COMMANDS } from '../command/commands.verb.ts';
+import { CLI_VERBS } from '../command/command.ts';
+import { TABLE as HANDLED } from '../command/commands.verb.ts';
+
+/** The whole command table, the verbs the client alone runs among them, as her fence is given it. */
+const COMMANDS = [...HANDLED, ...CLI_VERBS];
 
 /** A fixture table, one command of each class. */
 const TABLE: { name: string; class: CommandClass }[] = [
@@ -30,28 +34,24 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia agents custom:*)',
       'Bash(nemia upgrade)',
       'Bash(nemia upgrade:*)',
-      'Bash(nemia propose)',
-      'Bash(nemia propose:*)',
-      'Bash(nemia proposals approve)',
-      'Bash(nemia proposals approve:*)',
-      'Bash(nemia proposals decline)',
-      'Bash(nemia proposals decline:*)',
     ],
-    ask: [
-      'Bash(nemia cancel:*)',
-      'Bash(nemia agents custom *--clear*)',
-      'Bash(nemia server upgrade:*)',
-      'Bash(nemia library add:*)',
-      'Bash(nemia library rm:*)',
-      'Bash(nemia skills use:*)',
-      'Bash(nemia skills drop:*)',
-    ],
+    ask: ['Bash(nemia cancel:*)', 'Bash(nemia agents custom *--clear*)'],
     deny: [
       'Bash(nemia tick:*)',
       ...PROPOSED_INSTEAD.flatMap((row) => row.flags.map((flag) => `Bash(nemia ${row.name} *${flag}*)`)),
       ASSIGNED,
     ],
   });
+});
+
+test("the client's own verbs are fenced by their class in the table, no list of their own", () => {
+  const fence = nemiaFence(COMMANDS);
+  for (const name of ['propose', 'proposals approve', 'proposals decline', 'watch', 'channel'])
+    assert.ok(fence.allow.includes(`Bash(nemia ${name}:*)`), `${name} runs unasked`);
+  for (const name of ['server upgrade', 'library add', 'library rm', 'skills use', 'skills drop', 'edit'])
+    assert.ok(fence.ask.includes(`Bash(nemia ${name}:*)`), `${name} is asked of the person`);
+  for (const name of ['config', 'pair', 'factory home'])
+    assert.ok(fence.deny.includes(`Bash(nemia ${name}:*)`), `${name} is out of her reach`);
 });
 
 test('a write that reads under --dry-run is allowed whole, bare and with any words, and no rule asks or denies it: admission asks each call that is no dry run', () => {
@@ -77,14 +77,7 @@ test('REFUSED to widen what is not a prompt allowed by its own rule: an answer, 
   const allows = ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)', 'Bash(nemia tick:*)', 'Bash(nemia:*)'];
   assert.deepEqual(widened(fence, allows), {
     ...fence,
-    ask: [
-      'Bash(nemia agents custom *--clear*)',
-      'Bash(nemia server upgrade:*)',
-      'Bash(nemia library add:*)',
-      'Bash(nemia library rm:*)',
-      'Bash(nemia skills use:*)',
-      'Bash(nemia skills drop:*)',
-    ],
+    ask: ['Bash(nemia agents custom *--clear*)'],
   });
   assert.deepEqual(widened(fence, ['Bash(nemia:*)', 'Bash(nemia agents custom:*)']), fence);
 });

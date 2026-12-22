@@ -107,7 +107,8 @@ const agentSays = (messageId: string, name: string, contextId: string, text: str
  * A spawn, as the user Message that asks for it. The name is the Task's id; the session it continues, `resumeFrom`, its
  * `contextId`, empty for a spawn that starts cold; `config` travels whole, unopened. Every other key of the request is on the
  * metadata, `restartPolicy` among them: a harness reads off it whether the session stays open between turns, and one that reached
- * this seam without it would run a long-lived session as a job (`attachedLongLived`).
+ * this seam without it would run a long-lived session as a job (`attachedLongLived`); `network` too, which a backend that reads none
+ * would start the session open.
  * @param r The spawn request.
  * @param messageId The id the message is sent under.
  */
@@ -127,6 +128,7 @@ export const messageOf = (r: SpawnRequest, messageId: string) =>
       resource: r.resource,
       traceparent: r.traceparent,
       resources: r.resources,
+      network: r.network,
     }),
     extensions: [RUNTIME_EXTENSION],
     referenceTaskIds: [],
@@ -187,6 +189,10 @@ export const messageRefusal = (m: Message) => {
     return `the brief is one text part, and this message has ${m.parts.length === 1 ? 'one part that is not text' : `${m.parts.length} parts`}.`;
   }
   if (typeof m.metadata?.cwd !== 'string' || !m.metadata.cwd) return "the message's metadata has no `cwd`: say where the session works.";
+  const network: unknown = m.metadata?.network;
+  if (network !== undefined && network !== 'open' && network !== 'none') {
+    return "the message's `network` is neither 'open' nor 'none': give one of the two, or leave it out for open.";
+  }
   return undefined;
 };
 
@@ -250,6 +256,7 @@ export const spawnOf = (m: Message) => {
     resource: md.resource,
     traceparent: md.traceparent,
     ...(md.resources ? { resources: md.resources } : {}),
+    ...(md.network ? { network: md.network } : {}),
   };
   return spawn;
 };

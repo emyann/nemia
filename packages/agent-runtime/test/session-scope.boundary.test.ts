@@ -18,6 +18,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { Engine as EngineService } from '../src/index.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
+import { hostBackend } from '../src/harness/host.ts';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { cgroupNow, scopeRefusal } from '../src/harness/cgroup.ts';
 import { RunnerError } from '../src/harness/seam.ts';
@@ -228,7 +229,7 @@ describe('an unlimited session whose scope cannot be made runs bare, as with no 
   test('a detached job', async (sub) => {
     const root = scratch('ae-scope-');
     const cwd = scratch('ae-scope-cwd-');
-    const ops = detachedOps(commandHarness, root, { ...QUICK, scopeProgram: failingScope() });
+    const ops = detachedOps(commandHarness, root, { ...QUICK, backend: hostBackend({ scopeProgram: failingScope() }) });
     await Effect.runPromise(ops.spawn({ name: 'ae/t1/1', brief: 'x', cwd, config: { command: ['sh', '-c', 'exit 0'] } }));
     let last: string | undefined;
     await until(
@@ -297,7 +298,7 @@ test(
     const root = scratch('ae-scope-');
     const cwd = scratch('ae-scope-cwd-');
     const hold = path.join(scratch('ae-scope-hold-'), 'hold');
-    const ops = detachedOps(commandHarness, root, { ...QUICK, scopeProgram: heldScope(hold) });
+    const ops = detachedOps(commandHarness, root, { ...QUICK, backend: hostBackend({ scopeProgram: heldScope(hold) }) });
     const name = 'ae/again/1';
     const output = (stream: 'stdout' | 'stderr') => Effect.runPromise(ops.output!(name, stream));
     const working = () => runFileOf(root, 'again')?.pid;

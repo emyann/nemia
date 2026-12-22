@@ -15,8 +15,8 @@ The Task door (`Journal`, `src/core/engine/journal.ts`) holds the model's ids an
 written it refuses, by `appendRefusal` (`src/core/engine/append-refusal.ts`), a filing under an id `taskIdRefusal` refuses, a second
 filing of a task, an entry to a task never filed, and a start that is not `attempts.length + 1`. What it reads it still decodes through
 the journal's own schema (`event-schema.ts`); nothing is reshaped by the model. Two seams are left. A store
-kept in SQLite takes the branded schemas as its `Model.Class` fields. The place a session runs, `ExecutionPlace`, is the host and
-nothing else, so a task holds no field for it (decision Q17); it gains one only when a second place exists.
+kept in SQLite takes the branded schemas as its `Model.Class` fields. Where a session runs is the runtime's backend, not a field of
+the task (`backends.md`).
 
 <!-- diagram:runtime-model:begin — generated, from the repository's root: node -e "import('./packages/agent-runtime/src/core/model.ts').then((m) => console.log(m.runtimeModelDiagram()))" -->
 ```mermaid
@@ -34,6 +34,7 @@ erDiagram
     list said
     enum holdOpen "optional"
     Always restartPolicy "optional"
+    enum network "optional"
     object labels "optional"
     string traceparent "optional"
     object resources "optional"
@@ -125,9 +126,6 @@ erDiagram
     string path
     boolean readOnly
     enum ruled "optional"
-  }
-  ExecutionPlace {
-    host place
   }
   Session ||--o{ Task : resumeFrom
   Task ||--o| HarnessArgs : config

@@ -4,6 +4,7 @@
  */
 import { REFUSAL_REASONS, type RefusalReason } from '../../core/refusal-reasons.ts';
 import { Effect, Predicate, Schema } from 'effect';
+import type { NetworkWord } from '../../../contracts/backend.contract.ts';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { awaitsAdmission, fold, lifecycleOf, type Input, type State, type TaskResources } from '../domain.ts';
@@ -47,6 +48,8 @@ export type Filing = {
   traceparent?: string;
   /** What its process tree may use of the host, a container's `resources` (`resourcesRefusalOf`). See the `filed` event. */
   resources?: TaskResources;
+  /** The network the session may reach, `'open'` (absent) or `'none'`; a backend that cannot wall refuses it. See the `filed` event. */
+  network?: NetworkWord;
 };
 
 /** A task `file` would not journal, and why, in the sentence `refusalOf` gives. Nothing was written. */
@@ -151,7 +154,8 @@ const resourcesRefusalOf = (resources: unknown) => {
  * 4. a `deadlineSeconds` that is not seconds above 0, an empty `resumeFrom`, a `holdOpen` that is not `true`, a `queued`
  *    that is not a boolean, a `priority` that is not a whole number in int32, and `labels` it cannot carry (`labelsRefusalOf`);
  * 5. what a long-lived task cannot honour (`restartRefusalOf`);
- * 6. `resources` it cannot hold (`resourcesRefusalOf`).
+ * 6. `resources` it cannot hold (`resourcesRefusalOf`);
+ * 7. a `network` that is not `'open'` or `'none'`.
  *
  * Checked by `file` itself, so no caller journals what the loop cannot use. A journalled task is a promise the loop
  * keeps trying to honour, so a value it cannot use is cheapest refused before it is written: `deadlineSeconds: NaN`
@@ -183,9 +187,18 @@ export const refusalOf = (spec: Filing) => {
     labelsRefusalOf(spec.labels) ??
     partsRefusalOf(spec) ??
     restartRefusalOf(spec) ??
-    resourcesRefusalOf(spec.resources)
+    hostRefusalOf(spec)
   );
 };
+
+/** Why what a task asks of its host cannot be held, or `undefined`: its `resources` (`resourcesRefusalOf`), its `network`. */
+const hostRefusalOf = ({ resources, network }: Filing) => resourcesRefusalOf(resources) ?? networkRefusalOf(network);
+
+/** Why a task's `network` cannot be held, or `undefined`: anything but `'open'` or `'none'`. */
+const networkRefusalOf = (network: unknown) =>
+  network === undefined || network === 'open' || network === 'none'
+    ? undefined
+    : `\`network: ${shownValue(network)}\` is not a network word. Give 'open' or 'none', or leave it out for open.`;
 
 /** Why a task's `briefParts` cannot be its brief's, or `undefined`: anything but a list of texts, or texts that do not join into it. */
 const partsRefusalOf = ({ brief, briefParts }: Filing) => {
@@ -255,6 +268,7 @@ export const file = Effect.fn('file')(function* (spec: Filing) {
         ...(spec.restartPolicy === 'Always' ? { restartPolicy: 'Always' as const } : {}),
         ...(spec.labels !== undefined && Object.keys(spec.labels).length ? { labels: spec.labels } : {}),
         ...(spec.traceparent !== undefined ? { traceparent: spec.traceparent } : {}),
+        ...(spec.network !== undefined ? { network: spec.network } : {}),
         ...(spec.resources?.limits?.memory !== undefined || spec.resources?.requests?.memory !== undefined
           ? { resources: spec.resources }
           : {}),

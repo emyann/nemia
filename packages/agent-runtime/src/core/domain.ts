@@ -122,6 +122,7 @@ function fileInto(s: State, e: Extract<Event, { kind: 'filed' }>) {
   if (e.labels !== undefined) s.labels = e.labels;
   if (e.traceparent !== undefined) s.traceparent = e.traceparent;
   if (e.resources !== undefined) s.resources = e.resources;
+  if (e.network !== undefined) s.network = e.network;
 }
 
 /** A `waits` entry into `s`: the wait it says, or none where it says none (a pass that judged nothing took it off). */

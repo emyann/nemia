@@ -190,6 +190,10 @@ describe('harnessRefusalOf: each ask on each kind of harness, refused by the sam
       assert.equal(said.includes("none of this engine's harnesses"), row.none, `its fix names a harness or none: ${said}`);
     });
   }
+  test('`network: none` on a remote agent is refused, and goes on a harness a backend walls', () => {
+    assert.ok(refusedOn('remote', { network: 'none' }, ALL)?.includes('remote agent'));
+    assert.equal(refusedOn('codex', { network: 'none' }, ALL), undefined);
+  });
   test('a harness the engine has not', () => {
     const said = refusedOn('nope', {}, ALL);
     assert.ok(said !== undefined && saidBy(said, 'unknown'), String(said));

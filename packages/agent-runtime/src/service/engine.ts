@@ -115,6 +115,7 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
 import { answerOptionsRefusalOf } from './answer-options.ts';
 import { TaskId } from '../core/model.ts';
+import { hostBackend } from '../harness/host.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
@@ -967,11 +968,22 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
     }),
   );
 
+/**
+ * The backend the engine chose, built once, and the sessions Claude Code holds attached on it: the engine's other runners are handed
+ * the same backend (`runnersOf`).
+ * @param options The engine's options: where its store is, the Claude Code it runs and the slice its scopes are made in.
+ */
+const heldOf = (options: EngineOptions) => {
+  const backend = hostBackend({ cgroupParent: options.cgroupParent });
+  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
+  return { backend, attached };
+};
+
 const make = (options: EngineOptions) =>
   Effect.gen(function* () {
     const refused = optionsRefusalOf(options);
     if (refused) return yield* Effect.fail(new EngineRefused({ reason: 'BadArgument', message: refused }));
-    const { root, claudeExecutable, harnessBin, cgroupParent } = options;
+    const { root } = options;
     const harnesses = options.harnesses ?? DEFAULT_HARNESSES;
     const fallback = fallbackOf(harnesses, options.defaultHarness);
 
@@ -981,8 +993,8 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const attached = attachedSessions(root, claudeExecutable, { cgroupParent, ...(harnessBin ? { harnessBin } : {}) });
-    const made = runnersOf(harnesses, { ...options, root, attached });
+    const { backend, attached } = heldOf(options);
+    const made = runnersOf(harnesses, { ...options, root, attached, backend });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);
     const declared = Object.values(byName);

@@ -17,6 +17,7 @@ import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { hostBackend } from '../src/harness/host.ts';
 import { detachedOps, STALE_MS } from '../src/harness/detached/detached.ts';
 import { Engine } from '../src/index.ts';
 import { RunnerError } from '../src/harness/seam.ts';
@@ -138,7 +139,7 @@ const heldScope = (dir: string) => {
 const spawnHeld = async (t: TestContext, name: string, script: string) => {
   const dir = scratch('ae-left-');
   const scope = heldScope(dir);
-  const ops = detachedOps(sh(script), dir, { ...QUICK, scopeProgram: scope.program });
+  const ops = detachedOps(sh(script), dir, { ...QUICK, backend: hostBackend({ scopeProgram: scope.program }) });
   await Effect.runPromise(ops.spawn({ name, brief: 'x', cwd: dir, resources: { limits: { memory: '256Mi' } } }));
   const launched = JSON.parse(fs.readFileSync(fileOf(dir, name, '.launched'), 'utf8')) as { pid: number };
   t.onTestFinished(() => {

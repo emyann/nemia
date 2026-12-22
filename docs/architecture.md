@@ -48,7 +48,8 @@ importing it.
 
 The runtime owns how a session runs; the layers above own what it means. The Kubernetes test settles a new field on the runtime's
 task: if the Pod spec (`core/v1`) has one — a container's command, args, env, volumes, restart policy, resources, priority — it is the
-runtime's.
+runtime's. Where a session runs is the runtime's too, a backend it chooses alone (`packages/agent-runtime/src/harness/backend.ts`,
+`packages/agent-runtime/docs/backends.md`): no task, step or workflow names one.
 
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.

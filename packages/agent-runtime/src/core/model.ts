@@ -61,13 +61,6 @@ export const Session = Schema.Struct({ nativeId: SessionId.OnRead }).annotate({ 
 export type Session = typeof Session.Type;
 
 /**
- * Where a task's session runs: the machine its engine runs on, the only place there is (decision Q17). Implicit, so a task holds no
- * field for it; one is added when a second place exists.
- */
-export const ExecutionPlace = Schema.Literal('host');
-export type ExecutionPlace = typeof ExecutionPlace.Type;
-
-/**
  * One folder a session may reach beyond its `cwd`, as a Pod's container is given a volume mount: its absolute path, and whether the
  * session may only read it. The harness's `Mount` (`harness/mounts.ts`) in the model; `model.test.ts` holds the two to one shape.
  * Exported only for the tests that import it.
@@ -180,6 +173,7 @@ export const Task = Schema.Struct({
   said: Schema.Array(Said),
   holdOpen: Schema.optional(Schema.Literal(true)),
   restartPolicy: Schema.optional(Schema.Literal('Always')),
+  network: Schema.optional(Schema.Literals(['open', 'none'])),
   labels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   traceparent: Schema.optional(Schema.String),
   resources: Schema.optional(ResourcesSchema),
@@ -205,12 +199,9 @@ export const JournalEntry = Schema.Struct({
 }).annotate({ identifier: 'JournalEntry' });
 export type JournalEntry = typeof JournalEntry.Type;
 
-/** The place a session runs, as the diagram draws it: a node of its one value, since no task holds a field for it. */
-const PlaceNode = Schema.Struct({ place: ExecutionPlace }).annotate({ identifier: 'ExecutionPlace' });
-
 /** The runtime's model, as the printer reads it. */
 const runtimeModel = {
-  entities: [Task, Attempt, Session, JournalEntry, HarnessArgs, Mount, PlaceNode],
+  entities: [Task, Attempt, Session, JournalEntry, HarnessArgs, Mount],
   ids: { TaskId: 'Task', SessionId: 'Session' },
 } satisfies ErModel;
 

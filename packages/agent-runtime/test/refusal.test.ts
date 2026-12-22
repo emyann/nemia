@@ -145,6 +145,7 @@ const REFUSALS: Array<Record<string, unknown>> = [
   { config: { budgetUsd: Infinity } },
   { config: { budgetUsd: '5' } },
   ...[0, -1, Number.NaN, Infinity, '5'].map((budgetUsd) => ({ harness: 'claude', config: { budgetUsd } })),
+  ...['closed', 1, null].map((network) => ({ network })),
   { priority: 1.5 },
   { priority: 2 ** 31 },
   { priority: Number.NaN },

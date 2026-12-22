@@ -53,6 +53,7 @@ import { programIn } from '../harness-bin.ts';
 import { RunnerError } from '../error.ts';
 import { BridgeFactsSchema, bridgeOf } from './session-bridge.ts';
 import type { Attached } from './attached.ts';
+import type { Backend } from '../backend.ts';
 import { claudeSignedOutRefusal } from './sign-in.ts';
 
 /** What Claude Code's runner is built from (`claudeCodeOps`). */
@@ -78,8 +79,8 @@ export type ClaudeOptions = {
   holdPollMs?: number;
   /** How long `claude auth status` is given before a job's spawn, in milliseconds: a test's shortening. Absent: `CLAUDE_SIGN_IN_MS`. */
   signInMs?: number;
-  /** The slice a job under a memory limit has its scope made in (`EngineOptions.cgroupParent`). Absent: the user manager's own. */
-  cgroupParent?: string;
+  /** Where a job runs (`hostBackend`), chosen by the engine. Absent: the host's. */
+  backend?: Backend;
 };
 
 /** What a job's process is handed to be held by the sessions' drain: the store whose drain it reads, and the bounds a test shortens. */
@@ -374,7 +375,7 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.signInMs,
     options.harnessBin,
   );
-  const scoped = options.cgroupParent ? { cgroupParent: options.cgroupParent } : {};
+  const scoped = options.backend ? { backend: options.backend } : {};
   const plain = withHoldFiles(withBridgeFiles(detachedOps(spec, root, scoped), root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);

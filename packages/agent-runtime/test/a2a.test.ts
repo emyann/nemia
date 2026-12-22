@@ -156,6 +156,7 @@ describe('the A2A map: every mapping of a session, a spawn, words and an attempt
         resource: request.resource,
         traceparent: request.traceparent,
         resources: { limits: { memory: '4Gi' } },
+        network: 'none',
       },
       extensions: [RUNTIME_EXTENSION],
       referenceTaskIds: [],
@@ -185,6 +186,12 @@ describe('the A2A map: every mapping of a session, a spawn, words and an attempt
       "the message's metadata has no `cwd`: say where the session works.",
       'not a spawn: no cwd, and no mark to be read as one',
     );
+  });
+  test('a spawn whose `network` is no word of ours is refused, never read as open', () => {
+    for (const network of ['None', 'closed', 1]) {
+      const m = { ...messageOf({ name: 'ae/t-1/1', brief: 'b', cwd: '/r' }, 'm-3'), metadata: { cwd: '/r', network } };
+      assert.ok(messageRefusal(m)?.includes('network'), String(network));
+    }
   });
   test('a spawn with its optional keys unset comes back with every key, as the engine asks for one', () => {
     const m = messageOf({ name: 'ae/t-1/1', brief: 'b', cwd: '/r' }, 'm-2');
@@ -332,6 +339,7 @@ const request: SpawnRequest = {
   resumeFrom: 'native-1',
   restartPolicy: 'Always',
   resources: { limits: { memory: '4Gi' } },
+  network: 'none',
   closeoutSchema: { type: 'object', required: ['outcome'] },
   resource: { team: 'a', task: 't-1' },
   traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',

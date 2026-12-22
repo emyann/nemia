@@ -12,6 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { Engine as EngineService } from '../src/index.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
+import { hostBackend } from '../src/harness/host.ts';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { scratch } from 'test-kit/scratch';
 import { builtEngine } from './engine.ts';
@@ -70,7 +71,7 @@ describe(
     let command!: import('../src/index.ts').RunnerOps;
     let engine!: import('../src/index.ts').EngineShape;
     let defaulted!: import('../src/index.ts').EngineShape;
-    let ids!: { limited: string; plain: string };
+    let ids!: { limited: string; plain: string; walled: string };
     let fromDefault!: string;
     let olderRoot!: string;
     let older!: import('../src/index.ts').EngineShape;
@@ -78,27 +79,38 @@ describe(
       const t = teardowns();
       root = scratch('ae-memory-limit-');
       cwd = scratch('ae-memory-limit-cwd-');
-      command = detachedOps(commandHarness, root, { scopeProgram: 'false' });
+      command = detachedOps(commandHarness, root, { backend: hostBackend({ scopeProgram: 'false' }) });
       engine = builtEngine(EngineService.layer({ root, harnesses: { command } }));
       defaulted = builtEngine(
         EngineService.layer({ root: scratch('ae-memory-default-'), harnesses: { command }, defaultLimits: { memory: '64Mi' } }),
       );
-      ids = { limited: await file(engine, { limits: { memory: '64Mi' } }), plain: await file(engine) };
+      ids = {
+        limited: await file(engine, { limits: { memory: '64Mi' } }),
+        plain: await file(engine),
+        walled: await file(engine, undefined, 'none'),
+      };
       fromDefault = await file(defaulted);
       olderRoot = scratch('ae-memory-older-');
       older = builtEngine(
         EngineService.layer({
           root: olderRoot,
           journal: asyncStore(olderJournal('t-older', cwd)),
-          harnesses: { command: detachedOps(commandHarness, olderRoot, { scopeProgram: 'false' }) },
+          harnesses: { command: detachedOps(commandHarness, olderRoot, { backend: hostBackend({ scopeProgram: 'false' }) }) },
         }),
       );
       return t.end;
     });
     const s = story(test);
-    const file = (on: typeof engine, resources?: { limits: { memory: string } }) =>
+    const file = (on: typeof engine, resources?: { limits: { memory: string } }, network?: 'none') =>
       Effect.runPromise(
-        on.file({ brief: 'run it', cwd, harness: 'command', config: { command: ['true'] }, ...(resources ? { resources } : {}) }),
+        on.file({
+          brief: 'run it',
+          cwd,
+          harness: 'command',
+          config: { command: ['true'] },
+          ...(resources ? { resources } : {}),
+          ...(network ? { network } : {}),
+        }),
       );
     const state = async (on: typeof engine, id: string) => (await Effect.runPromise(on.view(id))).state;
     s.test('every task settles', async (sub) => {
@@ -112,6 +124,7 @@ describe(
             (await state(older, 't-older')).settled !== null &&
             (await state(engine, ids.limited)).settled !== null &&
             (await state(engine, ids.plain)).settled !== null &&
+            (await state(engine, ids.walled)).settled !== null &&
             (await state(defaulted, fromDefault)).settled !== null
           );
         },
@@ -148,6 +161,18 @@ describe(
           'its spawn asked for a limit, which only a scope holds, and was refused',
         );
         assert.ok(upgraded.attempts[0]?.error, 'the refusal is on the attempt');
+      },
+    );
+    s.test(
+      'a task asking `network: none` ends unstartable on the host backend, which cannot wall, and no run file is written',
+      async () => {
+        const walled = await state(engine, ids.walled);
+        assert.equal(walled.network, 'none', 'the filing is read back off the journal');
+        assert.deepEqual([walled.settled, walled.attempts[0]?.reason], ['failed', 'unstartable']);
+        assert.deepEqual(
+          fs.readdirSync(path.join(root, 'runs', commandHarness.name)).filter((f) => f.includes(ids.walled)),
+          [],
+        );
       },
     );
     s.test('a task with no limit spawns plainly and succeeds, carrying no memory', async () => {

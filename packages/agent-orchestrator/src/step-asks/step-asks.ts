@@ -16,6 +16,7 @@ import type {
   AsksRefusal,
   AsksRefused,
   AskWriteRefused,
+  HeldFirst,
   SentUnderHold,
   WaitAskRefused,
 } from '../../contracts/step-asks.contract.ts';
@@ -98,14 +99,6 @@ export type GateAsking = { asks: StepAsk[]; waits: number; toDo: number; toFile:
  */
 export const askLine = (ask: Pick<StepAsk, 'kind' | 'words' | 'why' | 'state' | 'command'>) =>
   `${ask.kind}: ${ask.words} — ${ask.why} (${ask.state}${ask.command === null ? '' : `: ${ask.command}`})`;
-
-/**
- * What a gate's waiting line says besides the approval, only the counts that are not zero: `1 wait, 1 to do, 2 to file`; empty for none.
- */
-export const askingWords = ({ waits, toDo, toFile }: Omit<GateAsking, 'asks'>) =>
-  [waits ? `${waits} wait${waits === 1 ? '' : 's'}` : '', toDo ? `${toDo} to do` : '', toFile ? `${toFile} to file` : '']
-    .filter(Boolean)
-    .join(', ');
 
 /** The keys an ask of each kind has, sorted. */
 const ASK_KEYS = { wait: ['kind', 'name', 'on', 'why'], do: ['kind', 'name', 'what', 'why'] };
@@ -284,6 +277,17 @@ export const approvalHolds: ApprovalHolds = (waits, follows) => {
     runs: open.filter((w) => w.on.kind === 'Run').map((w) => w.on.name),
     cards: open.filter((w) => w.on.kind === 'Card').map((w) => w.on.name),
   };
+};
+
+/**
+ * The nodes an open wait holds first once its gate is approved, by name: the first work behind the gate, or, where none is known to come,
+ * the first condition; none where only what carries out the accepted changes comes after.
+ * @param behind Each node after the gate, and what comes before it there.
+ */
+export const heldFirst: HeldFirst = (behind) => {
+  const work = behind.filter((b) => b.role === 'works' && !b.passed && !b.afterWork);
+  const first = work.length > 0 ? work : behind.filter((b) => b.role === 'routes' && !b.afterRoute);
+  return first.map((b) => b.name);
 };
 
 /**

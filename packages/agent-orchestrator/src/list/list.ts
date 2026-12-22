@@ -2,7 +2,7 @@
  * What `nemia get runs` shows of a run and each of its steps (`listing`), and the words it and the board say of a wait: a harness's
  * (`waitingWords`, `harnessWaitLine`), a denial's (`deniedWords`), a person's (`onYouWords`). Pure.
  */
-import { askingWords, askLine, type GateAsking } from '../step-asks/step-asks.ts';
+import { askLine, type GateAsking } from '../step-asks/step-asks.ts';
 import { gated, hasStarted, heldOn, waitWord, type Wait } from '../wait/wait.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { slotWord, type RunSlot } from '../cap/cap.ts';
@@ -43,7 +43,7 @@ import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { neverApproved } from '../forget/prune/prune.ts';
 import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
-import type { QueuedFor } from 'objects';
+import { askingWords, type QueuedFor } from 'objects';
 import { waitFiled } from '../wait-node/index.ts';
 import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';

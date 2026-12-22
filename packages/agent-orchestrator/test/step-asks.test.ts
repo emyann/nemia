@@ -24,6 +24,7 @@ import {
   advanceRun,
   approveRun,
   cancelRun,
+  forgetRun,
   hold,
   inboxDir,
   release,
@@ -162,7 +163,7 @@ const served = (id: string) =>
       const plan = steps.find((s) => s.name === 'plan');
       assert.ok(plan);
       const { views } = yield* taskPhasesRead(run);
-      return yield* stepAsksServed(run, plan, closeoutReader(views, run, steps)('plan'), undefined, true);
+      return yield* stepAsksServed(run, plan, steps, closeoutReader(views, run, steps)('plan'), undefined, true);
     }),
   );
 
@@ -408,7 +409,87 @@ describe('a wait met or never to be met is taken at sign-off', () => {
     const id = await planned([onRun('other', other)]);
     await approved(id);
     const [ask] = await served(id);
-    assert.deepEqual([ask?.state, ask?.holds, ask?.on?.needsYou], ['open', true, true]);
+    assert.deepEqual([ask?.state, ask?.holds, ask?.on?.needsYou, ask?.on?.never], ['open', true, true, true]);
+    assert.match(ask?.command ?? '', new RegExp(`^nemia retry ${other}`));
+  });
+});
+
+/** `plan`'s repository with `files` over its workflow's (null takes one away), and a `surface` its plan says beside its asks. */
+const repoWith = (over: Readonly<Record<string, string | null>>) => {
+  const repo = aRepo(true);
+  const dir = path.join(repo, 'workflows', 'work');
+  const { properties, required, ...rest } = JSON.parse(SCHEMA) as { properties: object; required: string[] };
+  const schema = {
+    ...rest,
+    properties: { ...properties, surface: { type: 'string', enum: ['web', 'backend'] } },
+    required: [...required, 'surface'],
+  };
+  for (const [file, text] of Object.entries({ 'plan.schema.json': JSON.stringify(schema), ...over })) {
+    if (text === null) fs.rmSync(path.join(dir, file));
+    else fs.writeFileSync(path.join(dir, file), text);
+  }
+  return repo;
+};
+
+const STEP = '---\nkind: step\nplace: git\n---\nbuild it\n';
+const TRIAGED = {
+  'build.md': null,
+  'triage.md':
+    '---\nkind: condition\nplace: git\nroutes: { web: web, backend: backend }\nroute: { from: plan.surface, table: { web: web, backend: backend } }\n---\nroute it\n',
+  'web.md': STEP,
+  'backend.md': STEP,
+};
+const SCRIPTED = {
+  ...TRIAGED,
+  'triage.md':
+    '---\nkind: condition\nplace: git\nafter: plan\nroutes: { web: web, backend: backend }\nroute: { script: pick.ts }\n---\nroute it\n',
+  'pick.ts': 'export {};\n',
+};
+
+describe('a wait names the steps an approval holds first, exactly where the approval puts a hold', () => {
+  test.each<{ what: string; over: Readonly<Record<string, string | null>>; surface: string; before: string[] }>([
+    { what: 'the step after a card node beside it', over: {}, surface: 'web', before: ['build'] },
+    { what: 'the one step of the route the closeout takes', over: TRIAGED, surface: 'web', before: ['web'] },
+    { what: 'each first step where the route is not known', over: SCRIPTED, surface: 'web', before: ['backend', 'web'] },
+    {
+      what: 'nothing where only the accepted changes follow',
+      over: { 'build.md': null, 'WORKFLOW.md': '---\ndescription: A test workflow.\nhandsBack: [plan]\n---\n' },
+      surface: 'web',
+      before: [],
+    },
+  ])('$what', async ({ over, surface, before }) => {
+    const other = await started();
+    const id = await started(true, repoWith(over));
+    await pass(id);
+    stage.board().settle(`${id}-plan`, 'succeeded', {
+      outcome: 'done',
+      summary: 'did it',
+      artifacts: [],
+      needs: null,
+      asks: [onRun('other', other), toDo('secret')],
+      changes: [],
+      surface,
+    });
+    await pass(id);
+    const [wait, thing] = await served(id);
+    assert.deepEqual([[...(wait?.before ?? [])].sort(), thing?.before], [before, []]);
+    assert.equal((await approved(id)).hold !== null, before.length > 0);
+  });
+});
+
+describe('a wait says whether its work can succeed without a person', () => {
+  test('a run at its own gate asks one, and may still succeed', async () => {
+    const other = await planned([]);
+    const [ask] = await served(await planned([onRun('other', other)]));
+    assert.deepEqual([ask?.on?.never, ask?.on?.needsYou], [false, true]);
+  });
+  test('a run the store no longer has never does, and no command meets it', async () => {
+    const other = await started();
+    const id = await planned([onRun('other', other)]);
+    await stage.runWith(e(), cancelRun(other));
+    await stage.runWith(e(), forgetRun(other));
+    const [ask] = await served(id);
+    assert.deepEqual([ask?.on?.never, ask?.command], [true, null]);
   });
 });
 
@@ -539,10 +620,10 @@ test('a step with no gate serves what it asks, and holds nothing', async () => {
   assert.ok(step(id, 'build')?.taskId);
   assert.equal(held(id), undefined);
   assert.deepEqual(
-    (await served(id)).map((a) => [a.kind, a.state, a.holds]),
+    (await served(id)).map((a) => [a.kind, a.state, a.holds, a.before]),
     [
-      ['wait', 'open', false],
-      ['do', 'open', false],
+      ['wait', 'open', false, []],
+      ['do', 'open', false, []],
     ],
   );
 });

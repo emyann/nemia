@@ -16,7 +16,7 @@ export {
 } from './run.ts';
 export { CONDITION_REASON_FORM, ConditionReason, isConditionReason } from './run-step.ts';
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
-export { StepAsk } from './run-step.ts';
+export { askingWords, StepAsk, StepAsking } from './run-step.ts';
 export {
   CloseoutView,
   StepCloseout,

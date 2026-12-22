@@ -26,6 +26,7 @@ import {
   StepGate,
   StepUsed,
   StepAsk,
+  StepAsking,
 } from './run-step.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
@@ -760,14 +761,7 @@ export const RunStatus = Schema.Struct({
   waitingOnYou: Strings.annotate({ description: 'The steps a person has to act on, by name; empty where none waits on one.' }),
   waitingOnYouWords: Strings.annotate({ description: 'What each of those steps waits on a person for, in words, one line a step.' }),
   asking: Schema.optionalKey(
-    List(
-      Schema.Struct({
-        step: Schema.String.annotate({ description: 'The step at its gate.' }),
-        waits: Schema.Finite.annotate({ description: 'How many waits it asks are still open.' }),
-        toDo: Schema.Finite.annotate({ description: 'How many things to do it asks are still open.' }),
-        toFile: Schema.Finite.annotate({ description: 'How many changes its approval carries out, those not declined.' }),
-      }),
-    ).annotate({
+    List(StepAsking).annotate({
       description:
         'What each step at its gate asks besides a yes, as counts; no row for a step that asks nothing more, and absent where none asks more.',
     }),

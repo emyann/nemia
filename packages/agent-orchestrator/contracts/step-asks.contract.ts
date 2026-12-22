@@ -1,7 +1,7 @@
 /**
  * What a step asks around its gate (agent-orchestrator, src/step-asks/step-asks.ts): its closeout's field of the shape `asks`, a list
  * of two kinds. A `wait` names a run or a card, and is met when that work succeeds. A `do` is something only a person can do outside
- * Nemia, and is met when a person says so (`nemia condition <run> <step> <ask> --status True`). Six decisions, each pure:
+ * Nemia, and is met when a person says so (`nemia condition <run> <step> <ask> --status True`). Seven decisions, each pure:
  *
  * - `asksRefused`: why the list itself is refused at sign-off, from the closeout and the step alone.
  * - `waitAskRefused`: why one wait is refused at sign-off, from what the store says of what it names.
@@ -9,6 +9,7 @@
  * - `askStateOf`: whether an ask is open or met.
  * - `approvalHolds`: what an approval holds the run until, written with the approval in one transaction.
  * - `sentUnderHold` and `approvalHoldLifts`: what a hold an approval put lets go on at once, and whether taking an approval back lifts it.
+ * - `heldFirst`: which nodes after the gate an open wait holds first, for a person to read at the gate.
  *
  * An ask never refuses an approval: none of these is read by `approvalRefusal`.
  */
@@ -285,11 +286,11 @@ const heldFirstSpec = spec<(behind: readonly NodeBehind[]) => readonly string[]>
     },
     elseTheConditionIsNamed: {
       description: 'Where no work is known to come, the first condition behind the gate is named, since the approval holds it too',
-      condition: ({ input: [behind], output }) =>
-        behind.some(firstWork) || behind.every((b) => !firstRoute(b) || output.includes(b.name)),
+      condition: ({ input: [behind], output }) => behind.some(firstWork) || behind.every((b) => !firstRoute(b) || output.includes(b.name)),
     },
     nothingElseIsNamed: {
-      description: 'Every name is of the first work or the first condition, so a gate with nothing but accepted changes behind it names none',
+      description:
+        'Every name is of the first work or the first condition, so a gate with nothing but accepted changes behind it names none',
       condition: ({ input: [behind], output }) =>
         output.every((name) => behind.some((b) => b.name === name && (firstWork(b) || firstRoute(b)))),
     },

@@ -23,7 +23,7 @@ type Placed = Pick<StepSpec, 'name' | 'harness'>;
  * @param workspace The step's workspace, absolute.
  * @param place The run's place, asked off the event loop.
  */
-export const besideOf = Effect.fn('besideOf')(function* (run: Run, step: Placed, workspace: string, place: Place) {
+const besideOf = Effect.fn('besideOf')(function* (run: Run, step: Placed, workspace: string, place: Place) {
   const none: readonly Beside[] = [];
   if (!isRepositoryRun(run) || isRemoteHarness(step.harness) || !fs.existsSync(workspace)) return { beside: none };
   const outcome = yield* place.ask('beside', { workspace });

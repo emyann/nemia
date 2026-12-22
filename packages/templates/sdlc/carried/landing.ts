@@ -137,6 +137,22 @@ const workflowsAt = (rev: string) =>
   git(`the files of ${rev.slice(0, 12)}`, 'ls-tree', '-r', '--name-only', rev, '--', '.github/workflows').split('\n');
 
 /**
+ * Whether `tip` descends from `head`: false where this checkout lacks `head` (nothing here descends from it) or `head` is no ancestor
+ * (git answers 1); refuses, naming the command, where git fails to answer, so a failed read is never taken for a no.
+ * @param head The commit the pull request shows.
+ * @param tip The tip of the run's branch here.
+ */
+function descends(head: string, tip: string) {
+  const known = run('git', ['cat-file', '-e', `${head}^{commit}`]);
+  if (known.status === null) throw new Refusal(`cannot tell whether ${head.slice(0, 12)} is known here, since \`git cat-file\` did not run: ${known.err}`);
+  if (known.status !== 0) return false;
+  const ran = run('git', ['merge-base', '--is-ancestor', head, tip]);
+  if (ran.status === 0) return true;
+  if (ran.status === 1) return false;
+  throw new Refusal(`cannot tell whether ${head.slice(0, 12)} is an ancestor of ${tip.slice(0, 12)}, since \`git merge-base --is-ancestor\` failed: ${ran.err}`);
+}
+
+/**
  * Whether `pr` would be the run's own but for its head: not a draft, on the base, its head an ancestor of the tip of its result branch
  * here and the tip past it, as after a commit made on the branch since its last push.
  * @param pr The pull request.
@@ -147,7 +163,7 @@ export function pastHeadOf(pr: Pr, onto: string, named: readonly Branch[]) {
   if (pr.isDraft || pr.baseRefName !== onto) return false;
   const mine = named.find((it) => it.branch === pr.headRefName);
   if (!mine || mine.tip === pr.headRefOid) return false;
-  return run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status === 0;
+  return descends(pr.headRefOid, mine.tip);
 }
 
 /**
@@ -159,7 +175,7 @@ export function pastHeadOf(pr: Pr, onto: string, named: readonly Branch[]) {
 export function pushedPast(pr: Pr, named: readonly Branch[]) {
   const mine = named.find((it) => it.branch === pr.headRefName);
   if (!mine || mine.tip === pr.headRefOid) return false;
-  if (run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status !== 0) return false;
+  if (!descends(pr.headRefOid, mine.tip)) return false;
   const remote = run('git', ['ls-remote', 'origin', `refs/heads/${mine.branch}`]);
   return remote.status === 0 && remote.out.trim().split(/\s+/)[0] === mine.tip;
 }

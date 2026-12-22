@@ -89,7 +89,20 @@ export const isRepositoryRun = (run: Run): run is RepositoryRun => placeOf(run) 
  * person's words for why (`why`, absent when none were given) and who put it (`by`, absent on a file older code wrote), each one line; and
  * the caller who put it (`actor`, objects' `Actor`): absent on a hold put in-process, and on a file older code wrote.
  */
-export type Hold = { at: string; until: readonly string[]; why?: string; by?: string; actor?: Actor };
+export type Hold = {
+  at: string;
+  until: readonly string[];
+  /** The cards it waits on besides: only a hold an approval put names any (`nemia approve`, for a wait on a card). */
+  cards?: readonly string[];
+  /** The approval that put it, by its step and try: absent on a hold a person put themselves (`nemia hold`). */
+  gate?: { step: string; try: number };
+  why?: string;
+  by?: string;
+  actor?: Actor;
+};
+
+/** The hold an approval puts with it, written in the approval's own transaction (`asks.write`): a `Hold` but its moment. */
+export type ApprovalHoldPut = Omit<Hold, 'at' | 'by'> & Required<Pick<Hold, 'gate'>>;
 
 /**
  * Who lifted a person's hold by hand (`nemia hold <run> --off`, the api's `DELETE …/hold`), as its file says it: the moment of the hold
@@ -363,6 +376,8 @@ export type ConditionWritten = {
   readonly at: string;
   readonly transitionedAt: string;
   readonly by: string | null;
+  /** The person who wrote it on a thing a step asks them to do (`nemia condition`); absent on every other condition. */
+  readonly actor?: Actor;
   /** What the writer said unblocks a False (`--unblock`, `CHECK_UNBLOCKS`); absent where it said none. */
   readonly unblock?: CheckUnblock;
   /** The writer's own CamelCase code beside its message (`--reason`, `ConditionReason`); absent where the writer gave none. */
@@ -411,6 +426,11 @@ export type StepRecord = {
    */
   filesRead?: FilesRead;
   /**
+   * The waits of the current task's closeout that the store refused (`readAsks`), by the ask's name, each with why and what to do: read
+   * once a task, as `filesRead` is, and kept and dropped with it. A step with one reads `unsigned`.
+   */
+  asksRead?: { taskId: string; refused: Readonly<Record<string, string>> };
+  /**
    * The agent and skill revisions the step's current try was filed on (`stepPins`): what a step that has landed says it ran on, which the
    * board reads beside the run's own pins once a refresh has moved those past it. Written at each filing, so a try filed again says the
    * revisions that try took. Absent on a step nothing has filed, and on a record written before revisions.
@@ -458,6 +478,13 @@ export const lackedOf = (record: StepRecord | undefined) =>
   record?.filesRead && record.filesRead.taskId === record.taskId
     ? Object.entries(record.filesRead.lacked).map(([path, why]) => ({ path, why }))
     : [];
+
+/**
+ * Why the store refused each wait the closeout of the task a step is on asked for (`StepRecord.asksRead`): none of another task's.
+ * @param record The step's record; undefined where the step has none.
+ */
+export const refusedAsksOf = (record: StepRecord | undefined) =>
+  record?.asksRead && record.asksRead.taskId === record.taskId ? Object.values(record.asksRead.refused) : [];
 
 /**
  * Whether a check that did not pass REFUSED the work, rather than not finishing.
@@ -607,15 +634,16 @@ export type AskKey = { of: AskOf; step: string; n: number };
 export type PersonRequest =
   | { kind: 'retry'; of: 'try'; ask: RetryAsk }
   | { kind: 'retry'; of: 'round'; ask: RoundAsk }
-  | { kind: 'approve'; of: 'gate'; ask: Approval }
+  | { kind: 'approve'; of: 'gate'; ask: Approval; hold?: ApprovalHoldPut }
   | { kind: 'approve'; of: 'loop'; ask: Acceptance }
   | { kind: 'refresh'; of: 'base'; ask: RoundAsk & { merge: MergeOf } };
 
 /**
  * What writing a person's ask did, and `where` a person finds its file: written; or not, since a file already stood at its name — `stray`
- * says why that file is not an ask of its kind, read as the tick reads it, and is null when it reads as one or is gone since.
+ * says why that file is not an ask of its kind, read as the tick reads it, and is null when it reads as one or is gone since — or not,
+ * since the hold it was to put could not be (`unheld`): the run is held already, or was called off.
  */
-export type AskWritten = { written: true; where: string } | { written: false; where: string; stray: string | null };
+export type AskWritten = { written: true; where: string } | { written: false; where: string; stray: string | null; unheld?: true };
 
 /**
  * A try's row in `tries`: its place in the run (`step`, `try`), whether it ended, and the figures its session and checks gave, each null
@@ -779,8 +807,11 @@ export type RunStore = {
     readonly exists: (id: string) => boolean;
     /** Whether a new run may not take the id: a record, a person's file, an ask or a directory of the store already has it. */
     readonly taken: (id: string) => boolean;
-    /** Whether a person called the run off: cancelled it, pruned it, or holds it — or paused the whole store. */
-    readonly calledOff: (id: string) => boolean;
+    /**
+     * Whether a person called the run off: cancelled it, pruned it, or holds it — or paused the whole store. `past`, a hold an approval
+     * put, is looked past, and no other: a hold put again since, by its `at` or its gate, still says so.
+     */
+    readonly calledOff: (id: string, past?: Pick<Hold, 'at' | 'gate'>) => boolean;
     /**
      * Write down that a person cancelled the run (`nemia cancel`), and who did (`actor`, where the caller is known), and answer with the
      * time that stands: the first cancellation is kept, its actor with it.
@@ -815,7 +846,8 @@ export type RunStore = {
     readonly answers: (id: string) => RetryAsk[];
     /**
      * Write a person's ask, whole and exclusively, keyed by its kind, its step and its number: never over a file at its name, which is
-     * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`).
+     * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
+     * transaction: both are written, or, where the run takes no hold, neither.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */
@@ -826,7 +858,7 @@ export type RunStore = {
      * Set aside the record at the ask `key`, taken back by a person: moved into the run's `done/` as a spent ask is, at the first name
      * there no record holds, with `takenBack` written beside what it said — or, of a stray, beside its text kept whole under `stray` —
      * never deleted, never over a record in `done/`. Answers where it was set aside and whether it was a stray, or null where nothing was
-     * at the key, spent since it was read.
+     * at the key, spent since it was read. An approval's own hold (`Hold.gate`) is lifted in the same transaction, and no other.
      */
     readonly takeBack: (id: string, key: AskKey, takenBack: TakenBack) => { where: string; stray: boolean } | null;
     /**

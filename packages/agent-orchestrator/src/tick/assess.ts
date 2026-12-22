@@ -4,7 +4,7 @@
  */
 import { retriesDue, type CheckKillOf, type Retry, type RetryAsk, type TipOf } from '../retry/index.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
-import { roundSpans, standing, type BranchStanding, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
+import { hasGate, roundSpans, standing, type BranchStanding, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
 import { toDecide, type ToDecide } from '../ending/ending.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
@@ -19,6 +19,9 @@ import { answeredRoute, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { hasStarted } from '../wait/wait.ts';
 import { needsWaited, type NeedHeld, type NeedWaited } from '../needs/index.ts';
+import { gateChanges } from '../gate-changes/gate-changes.ts';
+import { sentUnderHold } from '../step-asks/step-asks.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
 import { stepChecksDue } from '../check/index.ts';
 
 export type Assessment = {
@@ -133,7 +136,8 @@ export type AssessRead = {
  * - A cancelled run files nothing more, however its predecessors ended: no step, no check, no try, no round.
  * - A pruned run honours no person's ask, since its worktrees are gone (`mayFile`): an ask written by hand is no try due. A held run
  *   honours none until the hold lifts, files nothing and asks nothing of a person; it is `running`, since a hold is no decision about the
- *   work, with `holdUntil`, and keeps `unreachable`, since what can never run is a fact about the steps.
+ *   work, with `holdUntil`; under a hold an approval put, the nodes that carry out the changes it accepted are sent all the same
+ *   (`sentUnderHold`), unless a need or the pause holds them. It keeps `unreachable`, since what can never run is a fact about the steps.
  * - A run that has filed nothing waits on each need of its workflow and place read missing (`needsWaited`), after a person's hold: it
  *   files nothing, asks nothing, is `running` with `waitingOnNeeds`, and takes no slot. A run that has filed a task is held by a need of
  *   every session alone, the machine's wall: as the pause leaves one, its status kept, nothing due and what was due in `dueOnNeeds`.
@@ -190,8 +194,12 @@ export function assess(read: AssessRead) {
       : 'running';
 
   const held = holdOf(run);
-  if (held) return { ...nothing, unreachable, status: 'running', holdUntil: [...held.until] } satisfies Assessment;
   const waitingOnNeeds = needsWaited(hasStarted(run), read.needs ?? []);
+  if (held) {
+    const kept = send.filter((name) => sentUnderHold(dueNodeOf(read, held.gate, name), held.gate?.step ?? null));
+    const under: Assessment = { ...nothing, send: kept, unreachable, status: 'running', holdUntil: [...held.until] };
+    return underNeeds(waitingOnNeeds, underPause(run, under)) satisfies Assessment;
+  }
   if (waitingOnNeeds.length && !hasStarted(run)) return { ...nothing, unreachable, status: 'running', waitingOnNeeds } satisfies Assessment;
   const decide = toDecide(steps, run, overall, (name) => status.get(name) ?? 'pending', standings);
   const assessed: Assessment = {
@@ -208,6 +216,17 @@ export function assess(read: AssessRead) {
   };
   return underNeeds(waitingOnNeeds, underPause(run, assessed)) satisfies Assessment;
 }
+
+/**
+ * A node due while its run is held, as `sentUnderHold` reads it: whether it carries out changes the gate's approval accepted, and the gates
+ * before it. One with nothing accepted to carry out waits with the rest, so an approval that filed nothing can still be taken back.
+ */
+const dueNodeOf = ({ steps, run, signedOff }: AssessRead, gate: { step: string } | undefined, name: string) => ({
+  applies: steps.some(
+    (s) => s.name === gate?.step && (gateChanges(run, s, steps, signedOff) ?? []).some((c) => c.node === name && !c.declined),
+  ),
+  behind: steps.filter((s) => hasGate(s, run) && downstreamOf(steps, s.name).has(name)).map((s) => s.name),
+});
 
 /** What a node's route and its parents' words make of it (`nodeFate`): the route its condition answered, off the run's closeouts. */
 function fateOf(
@@ -307,9 +326,15 @@ function stoppedOnWord(each: ReadonlyArray<{ status: StepStatus; own: StepStatus
  * @param step The step the try is of, or undefined where the run's steps do not hold it.
  * @param said The last try's closeout, or undefined where it gave none.
  * @param steps The steps the run is judged by.
+ * @param asks Why the store refused each wait it asked (`refusedAsksOf`), none where absent.
  */
-export const refusedTold = (step: StepSpec | undefined, said: Closeout | undefined, steps: readonly StepSpec[]) => {
-  const refused = said ? closeoutRefusals(step, said, steps) : [];
+export const refusedTold = (
+  step: StepSpec | undefined,
+  said: Closeout | undefined,
+  steps: readonly StepSpec[],
+  asks: readonly string[] = [],
+) => {
+  const refused = said ? [...closeoutRefusals(step, said, steps), ...asks] : [];
   return refused.length ? { refused } : {};
 };
 

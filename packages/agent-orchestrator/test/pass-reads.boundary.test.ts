@@ -51,7 +51,7 @@ import { StoreRoot } from '../src/config/root.store.ts';
 import { reportedEngine } from '../src/views/views.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
 import { freshAtRest, passParents, type AtRest } from '../src/views/views.verb.ts';
-import { releasedThrough } from '../src/inbox/inbox.verb.ts';
+import { releasedThrough } from '../src/inbox/card-look.verb.ts';
 import { freshWorkingSet, openRuns, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
 import { readStanding, standingFile } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';

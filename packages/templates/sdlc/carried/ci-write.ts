@@ -1,13 +1,29 @@
 /**
  * What `ci-watch.ts` writes for one condition of one step's try, decided from what it read: whether the step has reached the condition
- * (`conditionDue`), what is done for the condition `ci`, CI at the head of the run's pull request (`headWrite`), and for `base-ci`, CI at
- * the merge commit on the base branch (`mergeWrite`). Pure, reading no process and calling nothing; the laws are proved by
+ * (`conditionDue`), what is done for the condition `pushed`, the run's branch on the remote and its pull request (`pushedWrite`), for
+ * `ci`, CI at the head of that pull request (`headWrite`), and for `base-ci`, CI at the merge commit on the base branch (`mergeWrite`). Pure, reading no process and calling nothing; the laws are proved by
  * `contracts/ci-write.contract.ts`, beside the template. It imports only that contract's types, by a whole `import type`, which the run's
  * type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
  */
-import type { Act, Ci, ConditionDue, HeadRead, HeadWrite, MergeRead, MergeWrite, Pull, Red } from '../../contracts/ci-write.contract.ts';
+import type {
+  Act,
+  Asked,
+  Ci,
+  ConditionDue,
+  HeadRead,
+  HeadWrite,
+  MergeRead,
+  MergeWrite,
+  Opened,
+  Pull,
+  Push,
+  PushedAct,
+  PushedRead,
+  PushedWrite,
+  Red,
+} from '../../contracts/ci-write.contract.ts';
 
-export type { Act, Ci, HeadRead, MergeRead, Pull, Red };
+export type { Act, Asked, Ci, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red };
 
 /**
  * Whether the step has reached a condition: it is checking its try, a check of it waits on the condition, and every check listed before
@@ -17,6 +33,21 @@ export type { Act, Ci, HeadRead, MergeRead, Pull, Red };
  * @param ahead Whether each check listed before the first that waits on the condition passed, in order.
  */
 export const conditionDue: ConditionDue = (checking, waits, ahead) => checking && waits && ahead.every((passed) => passed);
+
+/**
+ * What is done for the condition `pushed` of a step's try, asked again after each push, opening and update of the same pass.
+ * @param r What was read of the machine, the closeout, the push and the open pull requests.
+ */
+export const pushedWrite: PushedWrite = (r) => {
+  if (!r.due || r.decided) return 'nothing';
+  if (!r.reachable || !r.labelled || (r.opened !== 'none' && r.opened !== 'open')) return 'person';
+  if (!r.own || !r.told || r.push === 'rejected' || r.asked === 'refused') return 'retry';
+  if (r.push === 'due') return 'push';
+  if (r.push === 'failed' || r.asked === 'failed') return 'wait';
+  if (r.opened === 'none') return 'open';
+  if (!r.matches) return 'update';
+  return r.shown ? 'pass' : 'wait';
+};
 
 /**
  * What is done for the condition `ci` of a step's try: a pull request that conflicts with its base is refreshed where the factory names a

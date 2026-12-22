@@ -2,7 +2,7 @@
 
 A **backend** is where a session's process runs, and what the runtime does at its start with each thing the session asks of that place.
 The runtime alone chooses it: the engine builds one (`runnersOf`, `attachedSessions`), and a task, a step, an agent or a workflow never
-names one. The code is `src/harness/backend.ts` (the seam) and `src/harness/host.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
+names one. The code is `src/harness/backend.ts` (the seam), `src/harness/host.ts` (the host backend) and `src/harness/wall-backend.ts` (the wall backend); the decision is
 proved in `contracts/backend.contract.ts`. The engine builds the wall backend where the machine can wall (`wallRefusal` is undefined) and the host
 backend elsewhere.
 
@@ -43,7 +43,9 @@ word it gives to the harness's own rules (a read-only mount is a deny rule of th
 (`declared.walls` is false) and refuses `network: 'none'`, which it cannot hold: a task filed with it ends `unstartable` naming the fix.
 Nothing else changed for a task filed before this.
 
-It declares `processes: 'shared'`, the host's processes being every session's to see, and `need: { met: true }`.
+It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met, except where the engine fell back to it because the machine cannot wall: then it reads missing, with the words of `wallRefusal` (the exact commands, the root step included).
+
+`AE_WALL=off` in the engine's environment makes the engine build the host backend even where the machine can wall. It is the test suite's switch (`tools/test-kit/seat.ts`): a test's stand-in harness writes its files in the test's scratch, which a walled session cannot reach. A daemon is not started with it.
 
 ## The wall backend
 

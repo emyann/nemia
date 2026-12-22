@@ -17,10 +17,8 @@
  *   file, the engine's `wall.reads`);
  * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`.
  *
- * Two laws are proved here. The rest are held by rows of `src/harness/wall.test.ts`, not laws: the solver ran out of work on the
- * prefix test of paths at its default budget. They are: a folder the session is handed that holds a denied one is refused, naming both,
- * and any other is walled; each mount is given back at its mode; the session's folder and the harness's writes are written; a read that
- * holds no denied folder is read; no grant holds a denied folder; a grant comes before every grant inside it.
+ * Two laws are proved (`wallOfSpec`). The nine others are kept as `wallOfTestedSpec`, which no function takes, and held by rows of
+ * `src/harness/wall.test.ts`: the solver ran out of work on the prefix test of paths at its default budget.
  *
  * A grant may lie inside a denied folder (the session's worktree inside the store): what is refused is a grant that holds one. The
  * session's folder, a mount or a write that holds one is refused, the session not started (fail closed); a read that holds one is
@@ -57,6 +55,21 @@ export type WallPlan =
 /** Whether `p` is an absolute path as `path.resolve` gives it: `/`, or a `/` first and none last. */
 const absolute = (p: string) => p === '/' || (p.startsWith('/') && !p.endsWith('/'));
 
+/** Whether the folder `a` holds the path `b`: `b` is `a` or lies inside it. */
+const holds = (a: string, b: string) => a === b || b.startsWith(a === '/' ? '/' : `${a}/`);
+
+/** Whether `p` holds any of the denied folders. */
+const holdsDenied = (g: WallGiven, p: string) => g.denied.some((d) => holds(p, d));
+
+/** The folders the session was handed, whose holding a denied folder refuses it: its own, each mount's and each write. */
+const handed = (g: WallGiven) => [g.cwd, ...g.mounts.map((m) => m.path), ...g.writes];
+
+/** Whether any folder the session was handed holds a denied one. */
+const refusedHere = (g: WallGiven) => handed(g).some((p) => holdsDenied(g, p));
+
+/** Whether `grants` gives `path` at `mode`. */
+const granted = (grants: readonly Grant[], path: string, mode: GrantMode) => grants.some((x) => x.path === path && x.mode === mode);
+
 /** Whether a mount names `p`. */
 const mounted = (g: WallGiven, p: string) => g.mounts.some((m) => m.path === p);
 
@@ -72,6 +85,10 @@ const wellGiven = (g: WallGiven) =>
   g.denied.every(absolute) &&
   g.mounts.every((m, i) => g.mounts.findIndex((n) => n.path === m.path) === i);
 
+/**
+ * The two laws the verifier proves. `open` leaves the plan's kind and its modes unpinned here, since the laws that pin them are the ones
+ * the solver runs out of work on (`wallOfTestedSpec`).
+ */
 const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
   requires: ({ input: [g] }) => wellGiven(g),
   open: true,
@@ -87,5 +104,66 @@ const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
     },
   },
 });
+/**
+ * The nine laws of `wallOf` that tsverify leaves `unknown` (out of work on the prefix test of paths), held by rows of
+ * `src/harness/wall.test.ts` and not by the verifier. No function takes an `Implementation` of them; the tests run the real function.
+ */
+export const wallOfTestedSpec = spec<(given: WallGiven) => WallPlan>({
+  requires: ({ input: [g] }) => wellGiven(g),
+  open: true,
+  ensures: {
+    refusedWhereAHandedFolderHoldsADeniedOne: {
+      description:
+        'A session whose own folder, a mount or a write holds the home or a store is not started: the wall cannot give it that folder and keep the rest',
+      condition: ({ input: [g], output }) => (refusedHere(g) ? output.kind === 'refused' : true),
+    },
+    walledWhereNoneDoes: {
+      description: 'A session whose handed folders hold no denied one is walled',
+      condition: ({ input: [g], output }) => (refusedHere(g) ? true : output.kind === 'walled'),
+    },
+    refusalNamesTheFolderAndWhatItHolds: {
+      description: 'A refusal names a folder the session was handed and a denied folder it holds',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'refused'
+          ? handed(g).includes(output.path) && g.denied.includes(output.holds) && holds(output.path, output.holds)
+          : true,
+    },
+    eachMountAtItsMode: {
+      description: 'Each mount is given back at its mode: a read-only mount to read alone, any other to write',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled' ? g.mounts.every((m) => granted(output.grants, m.path, m.readOnly ? 'read' : 'write')) : true,
+    },
+    theSessionsFolderWritten: {
+      description: 'The session writes its own folder, unless a mount names that folder and says otherwise',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled' && !mounted(g, g.cwd) ? granted(output.grants, g.cwd, 'write') : true,
+    },
+    theHarnessWritesItsOwn: {
+      description: 'Each write is given back to write, unless a mount names it and says otherwise',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled' ? g.writes.every((w) => mounted(g, w) || granted(output.grants, w, 'write')) : true,
+    },
+    aReadHoldingNoDeniedFolderIsRead: {
+      description: 'Each read that holds no denied folder is given back, to read at least',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled'
+          ? g.reads.every((p) => holdsDenied(g, p) || granted(output.grants, p, 'read') || granted(output.grants, p, 'write'))
+          : true,
+    },
+    noGrantHoldsADeniedFolder: {
+      description: 'No grant gives back the home or a store whole, nor a folder that holds one',
+      condition: ({ input: [g], output }) => (output.kind === 'walled' ? output.grants.every((x) => !holdsDenied(g, x.path)) : true),
+    },
+    parentsFirst: {
+      description:
+        'A grant comes before every grant inside it, so the nearest grant to a path decides it: a read-only mount inside the session’s folder stays read-only',
+      condition: ({ output }) =>
+        output.kind === 'walled'
+          ? output.grants.every((x, i) => output.grants.every((y, j) => (j < i ? !(holds(x.path, y.path) && x.path !== y.path) : true)))
+          : true,
+    },
+  },
+});
+
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
 export type WallOf = Implementation<typeof wallOfSpec>;

@@ -112,7 +112,7 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
       ],
     });
   });
-  test("a mount that names the session's folder decides its mode, and a path given twice is given once", () => {
+  test("a mount that names the session's folder decides its mode", () => {
     const plan = wallOf({
       ...GIVEN,
       mounts: [{ path: '/people/me/work', readOnly: true }],

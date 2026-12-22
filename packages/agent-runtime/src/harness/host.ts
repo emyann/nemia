@@ -12,14 +12,15 @@ import { memoryBytesOf, memoryQuantityRefusal } from '../core/memory.ts';
  * Where a run's scope is made: the slice (`EngineOptions.cgroupParent`), the user manager's own when absent, and the program that
  * makes it, `systemd-run` when absent (a test stands one in that refuses, `false`).
  */
-export type ScopeAt = { cgroupParent?: string | undefined; scopeProgram?: string | undefined };
+export type ScopeAt = { cgroupParent?: string | undefined; scopeProgram?: string | undefined; unwalled?: string | undefined };
 
 /**
  * The host as a backend. A request under a memory limit is placed with its bytes and the argv before its command, or refused with the
  * words that say what to set where the limit cannot be held (a quantity unread, a host that makes no scope); one with none gets the
  * argv alone where the host makes a scope (the probe, `scopeRefusal`, passes), and no scope where it does not, so the session runs bare
  * as it did before scopes, never refused for it.
- * @param at The slice to put the scope in and the program that makes it, each the default where unset.
+ * @param at The slice to put the scope in and the program that makes it, each the default where unset, and `unwalled`, the words that say
+ * what the machine lacks to wall its sessions (`wallRefusal`), which the declaration's `need` then reads as missing.
  */
 export const hostBackend = (at: ScopeAt = {}) => {
   const scopeWords = () => scopeRefusal(at.cgroupParent, at.scopeProgram);
@@ -49,7 +50,7 @@ export const hostBackend = (at: ScopeAt = {}) => {
         return wallsOf(holds());
       },
       processes: 'shared',
-      need: { met: true },
+      need: at.unwalled === undefined ? ({ met: true } as const) : ({ met: false, words: at.unwalled } as const),
       refusals,
     },
     place: (r) => {

@@ -975,10 +975,11 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
  * @param options The engine's options: where its store is, the Claude Code it runs and the slice its scopes are made in.
  */
 const heldOf = (options: EngineOptions) => {
+  const unwalled = wallRefusal();
   const backend =
-    process.env.AE_WALL !== 'off' && wallRefusal() === undefined
+    process.env.AE_WALL !== 'off' && unwalled === undefined
       ? wallBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall })
-      : hostBackend({ cgroupParent: options.cgroupParent });
+      : hostBackend({ cgroupParent: options.cgroupParent, unwalled });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
   return { backend, attached };
 };

@@ -126,6 +126,7 @@ export const Box: Story = {
         [factorySkillTableQuery('forge').queryKey, []],
       ])}
     >
+      <div className="h-[800px]" />
       <AddSkill factory="forge" isOpen onClose={() => {}} />
     </QueryClientProvider>
   ),

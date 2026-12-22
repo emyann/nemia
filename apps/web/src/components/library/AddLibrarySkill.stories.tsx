@@ -281,6 +281,7 @@ export const Box: Story = {
         [skillInstallPlanQuery({ source: LINK, skill: '' }).queryKey, FROM_LINK],
       ])}
     >
+      <div className="h-[800px]" />
       <AddLibrarySkill isOpen link={LINK} onClose={() => {}} />
     </QueryClientProvider>
   ),

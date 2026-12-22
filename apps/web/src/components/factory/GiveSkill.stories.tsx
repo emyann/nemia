@@ -158,6 +158,7 @@ export const Sheet: Story = {
   tags: ['overlay'],
   render: ({ factory, skill, holders }) => (
     <QueryClientProvider client={seeded([[skillHoldersQuery(factory).queryKey, holders]])}>
+      <div className="h-[800px]" />
       <GiveSkill factory={factory} skill={skill} onClose={() => {}} />
     </QueryClientProvider>
   ),

@@ -49,6 +49,19 @@ const modeWords = (capability: Capability) => (capability === 'readOnlyMount' ? 
 const askedIf = (asked: boolean, capability: Capability) => (asked ? [capability] : []);
 
 /**
+ * Why a task's `network: 'none'` cannot go to the remote agent `spec.harness`: its process is the other party's, so no backend of ours
+ * walls it, and it would run with its network open.
+ */
+const networkWords = (spec: Filed) =>
+  `\`network: 'none'\` asks for a session with no network, and the \`${spec.harness}\` harness is a remote agent, whose process is the other party's: no wall of ours reaches it. Leave \`network\` off the task.`;
+
+/** `networkWords` where the task asks `network: 'none'` of the remote agent `h`, else `undefined`. */
+const networkRefusalOf = (spec: Filed, h: HarnessConfig) => (spec.network === 'none' && isRemote(h) ? networkWords(spec) : undefined);
+
+/** What refuses a task last: its `network`, else the harness's own words (`ownRefuses`). */
+const laterRefusalOf = (spec: Filed, h: HarnessConfig) => networkRefusalOf(spec, h) ?? ownRefuses(h, spec.harness)?.(spec);
+
+/**
  * Why a task's `config.mayAsk: true` cannot go to its harness: a call is held open at the hook of a session this runtime holds attached,
  * a long-lived one (`restartPolicy: 'Always'`) of a harness that declares `holdsCalls`, and no other. Every other session ends its turn
  * with the call, so a call held in one would be cut before an answer could reach it. `held`: the harness is one a holder holds.
@@ -73,6 +86,7 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 11. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
  *     a harness that keeps one open ends its spawn `unstartable` (`LONG_LIVED_UNHELD`), which is not this refusal: whether a holder is
  *     there is the world's, read at the spawn;
+ * 12. a `network: 'none'` on a remote agent, which no backend of ours walls (`networkWords`);
  * 12. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
  * 13. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
  *     `'default'` goes anywhere;
@@ -280,5 +294,5 @@ export const harnessRefusalOf = (spec: Filed, harnesses: Record<string, HarnessC
   if (spec.config?.mayAsk === true && !(can?.includes('holdsCalls') === true && spec.restartPolicy === 'Always')) {
     return mayAskWords(spec, can?.includes('hold') === true);
   }
-  return ownRefuses(h, spec.harness)?.(spec);
+  return laterRefusalOf(spec, h);
 };

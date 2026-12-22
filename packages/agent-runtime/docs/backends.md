@@ -83,7 +83,9 @@ in whole (4399 lines) and its `README.md`; line numbers are those files'.
 - **The network is the platform's, per actor, by rules.** Actors are "default-deny" (README:41), and outbound traffic is allowed by an
   `EgressPolicy`, a singleton of the actor named "default" (proto:702-756; `CreateActorEgressPolicy`, 73) whose rules allow named hosts and ports
   and deny the rest. So `networkNone` is the walled word there (no policy, or one with no rules), and `networkOpen` is the one that must
-  be spelt as rules; we have not checked that a rule can allow every host, and the backend refuses `networkOpen` until it is.
+  be spelt as rules. It can be: an HTTP rule's hostname pattern `*` "alone matches every name", on a rule that may cover all ports
+  (proto:809-817, 718-727). It allows every named host and no bare address, since IP literals are invalid there (proto:822-823), so
+  `networkOpen` there is open to names only, and the backend would hold it `unwalled` or refuse it for a session that dials an address.
 - **Suspend and resume are its verbs.** `SuspendActor` checkpoints a running actor, and `ResumeActor` resumes it from its latest
   snapshot (proto:44, 49). A long-lived session (`restartPolicy: 'Always'`) maps to an actor that suspends when idle, which our
   holder cannot see, so the first plug-in runs jobs, not held sessions.

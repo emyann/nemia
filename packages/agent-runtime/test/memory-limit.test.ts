@@ -167,6 +167,7 @@ describe(
       'a task asking `network: none` ends unstartable on the host backend, which cannot wall, and no run file is written',
       async () => {
         const walled = await state(engine, ids.walled);
+        assert.equal(walled.network, 'none', 'the filing is read back off the journal');
         assert.deepEqual([walled.settled, walled.attempts[0]?.reason], ['failed', 'unstartable']);
         assert.deepEqual(
           fs.readdirSync(path.join(root, 'runs', commandHarness.name)).filter((f) => f.includes(ids.walled)),

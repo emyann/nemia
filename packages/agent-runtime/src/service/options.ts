@@ -400,8 +400,8 @@ type RunnersGiven = {
   claudeExecutable?: string;
   /** The folder each harness's program is looked for in first, at every spawn (`EngineOptions.harnessBin`). */
   harnessBin?: string;
-  /** The slice each limited session's scope is made in (`hostBackend`, which `runnersOf` builds once). */
-  cgroupParent?: string;
+  /** Where each session runs, the one backend the engine chose (`hostBackend`). Absent: the host's, in the user manager's own slice. */
+  backend?: Backend;
 };
 
 /**
@@ -411,7 +411,7 @@ type RunnersGiven = {
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
 export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: RunnersGiven) => {
-  const backend = hostBackend({ cgroupParent: given.cgroupParent });
+  const backend = given.backend ?? hostBackend();
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
       const ops = runnerOf(name, h, given, backend);

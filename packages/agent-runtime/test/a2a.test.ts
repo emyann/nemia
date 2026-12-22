@@ -187,6 +187,12 @@ describe('the A2A map: every mapping of a session, a spawn, words and an attempt
       'not a spawn: no cwd, and no mark to be read as one',
     );
   });
+  test('a spawn whose `network` is no word of ours is refused, never read as open', () => {
+    for (const network of ['None', 'closed', 1]) {
+      const m = { ...messageOf({ name: 'ae/t-1/1', brief: 'b', cwd: '/r' }, 'm-3'), metadata: { cwd: '/r', network } };
+      assert.ok(messageRefusal(m)?.includes('network'), String(network));
+    }
+  });
   test('a spawn with its optional keys unset comes back with every key, as the engine asks for one', () => {
     const m = messageOf({ name: 'ae/t-1/1', brief: 'b', cwd: '/r' }, 'm-2');
     assert.deepEqual(m.metadata, { cwd: '/r' }, 'no undefined in metadata');

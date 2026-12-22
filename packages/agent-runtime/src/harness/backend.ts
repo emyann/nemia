@@ -54,7 +54,7 @@ export type Backend = {
  */
 export const askedOf = (r: SpawnRequest) => {
   const mounts = r.config?.mounts ?? [];
-  const network: NetworkWord = r.network ?? 'open';
+  const network: NetworkWord = (r.network ?? 'open') === 'open' ? 'open' : 'none';
   return {
     memoryLimit: r.resources?.limits?.memory !== undefined,
     readOnlyMount: mounts.some((m) => m.readOnly),

@@ -189,6 +189,10 @@ export const messageRefusal = (m: Message) => {
     return `the brief is one text part, and this message has ${m.parts.length === 1 ? 'one part that is not text' : `${m.parts.length} parts`}.`;
   }
   if (typeof m.metadata?.cwd !== 'string' || !m.metadata.cwd) return "the message's metadata has no `cwd`: say where the session works.";
+  const network: unknown = m.metadata?.network;
+  if (network !== undefined && network !== 'open' && network !== 'none') {
+    return "the message's `network` is neither 'open' nor 'none': give one of the two, or leave it out for open.";
+  }
   return undefined;
 };
 

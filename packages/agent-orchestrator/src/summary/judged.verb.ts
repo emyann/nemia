@@ -240,13 +240,15 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
   if (!held || run.cancelledAt) return null;
   return {
     at: held.at,
-    runs: holds.filter((w) => held.until.includes(w.run)).map((w) => ({
-      run: w.run,
-      missing: Boolean(w.missing),
-      cancelledAt: w.cancelledAt ?? null,
-      failed: Boolean(w.failed),
-      released: Boolean(w.released),
-    })),
+    runs: holds
+      .filter((w) => held.until.includes(w.run))
+      .map((w) => ({
+        run: w.run,
+        missing: Boolean(w.missing),
+        cancelledAt: w.cancelledAt ?? null,
+        failed: Boolean(w.failed),
+        released: Boolean(w.released),
+      })),
     ...(held.cards?.length ? { cards: [...held.cards] } : {}),
     ...(held.gate ? { gate: { step: held.gate.step, try: held.gate.try } } : {}),
     word: holdWord(holds, held),

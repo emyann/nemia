@@ -18,13 +18,16 @@ const RUN = {
   ...aRun({}),
   mounts: [
     { path: '/code/site', readOnly: true },
-    { path: '/code/docs', readOnly: true },
+    { path: '/code/docs', readOnly: true, claudeMd: true as const },
   ],
-  volumes: [{ path: '/shared/cache', readOnly: false }],
+  volumes: [{ path: '/shared/cache', readOnly: false, claudeMd: true as const, skills: false as const }],
 };
 const stepOf = (lines = '') => parseWorkflow('build', `---\nkind: step\nplace: git\n${lines}---\nBuild.\n`);
 
-/** Each path mounted for a check of `step`, by its mode; every one of them for the system that runs the check alone. */
+/**
+ * Each path mounted for a check of `step`, by its mode; every one of them for the system that runs the check alone, and with no switch of
+ * its volume's, which the runtime refuses.
+ */
 const mounted = (step: ReturnType<typeof stepOf>) => {
   const env = checkEnvOf(RUN, step, {
     workspace: '/w',
@@ -34,7 +37,7 @@ const mounted = (step: ReturnType<typeof stepOf>) => {
     carriedFiles: '/s/carried',
   });
   const mounts = checkMountsOf(RUN, step, env, { beside: BESIDE, reads: ['/s/parent'] });
-  assert.ok(mounts.every((m) => m.backendOnly));
+  for (const m of mounts) assert.deepEqual(m, { path: m.path, readOnly: m.readOnly, backendOnly: true });
   const at = (readOnly: boolean) => mounts.filter((m) => m.readOnly === readOnly).map((m) => m.path);
   return { reads: at(true), writes: at(false) };
 };

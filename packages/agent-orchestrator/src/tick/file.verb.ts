@@ -250,7 +250,8 @@ export const tryFiled = (
 /**
  * File a recheck due: the step's check run again, as the same task's next try. A wait node's try has no task, so its checks are laid
  * anew for the try it is now on, as the loader lays them (`waitCheck`). A person's recheck of one check (`--check`) files that check
- * itself.
+ * itself, so its place is asked first: where it does not say what the workspace needs, nothing is written and the ask stands for the next
+ * pass, since a check on the record is filed by no later pass while another of the step's stands refused (`checksDue`).
  * @param f The pass's filing.
  * @param r The try to file.
  * @param out The steps tried and rechecked on this pass.
@@ -260,14 +261,15 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   const { run } = f;
   const step = stepNamed(f, r.step);
   const record = recordNamed(run, r.step);
+  const only = r.check === undefined ? undefined : stepChecks(step).find((c) => c.name === r.check);
+  const beside = yield* besideChecks(f, r.step, only ? [only] : []);
+  if (!beside) return;
   out.tried.push(r.step);
   f.notes.push(said);
   const next = keptChecks(f, step, nextTry(record, r), record.check, r.check);
   run.steps[r.step] = isWaitNode(step) && !next.check ? { ...next, check: waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
   out.rechecked.push(r.step);
-  const only = r.check === undefined ? undefined : stepChecks(step).find((c) => c.name === r.check);
-  const beside = only && (yield* besideChecks(f, r.step, [only]));
-  if (only && beside) yield* fileOneCheck(f, r.step, only, beside);
+  if (only) yield* fileOneCheck(f, r.step, only, beside);
 });
 
 /**

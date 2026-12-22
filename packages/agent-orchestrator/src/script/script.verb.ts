@@ -76,7 +76,8 @@ export function answerTables(f: Pick<ScriptFiling, 'run' | 'reads'>) {
 
 /**
  * Copy each script condition's route onto its record once for the try it is on (`StepRecord.route`, `by: 'script'`), then file each ready
- * script condition the engine does not hold, until the pass may file no more. Answers with the conditions filed; the caller files the rest.
+ * script condition the engine does not hold, until the pass may file no more. Answers with the conditions filed: one left out, its place
+ * unheard or no script of it frozen, is filed by nobody on this pass, and the next asks again.
  */
 export const fileScripts = Effect.fn('fileScripts')(function* (f: ScriptFiling, ready: readonly string[]) {
   const { run, reads } = f;

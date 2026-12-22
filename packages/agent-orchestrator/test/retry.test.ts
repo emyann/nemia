@@ -42,6 +42,7 @@ import type { RepositoryRun, Run, StepRecord } from '../src/run.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
+import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
@@ -61,6 +62,7 @@ import {
   runWith,
 } from '../src/runner.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
+import { PlaceService } from '../src/place/place.store.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { frozenDir } from '../src/record/places.store.ts';
 import { checkOutputFile } from '../src/check/check.store.ts';
@@ -1076,8 +1078,17 @@ describe("`nemia retry --recheck --check <name>` runs that refused check alone, 
     );
     assert.deepEqual(retryAsks(run.id), []);
   });
-  s.test("--check b: the next pass files b's task alone, a's kept on the record", async () => {
+  s.test('--check b, on a pass whose place does not say what the workspace needs: nothing filed, and the ask stands', async () => {
     await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck', check: 'b' }));
+    const unheard = placeOver(stage.place().place, { beside: () => unreadBy('beside', 'fatal: broke') });
+    const before = runRecord(ROOT, run.id).steps.implement;
+    const { tried } = await stage.runWith(b.e, advanceRun(runRecord(ROOT, run.id)).pipe(Effect.provide(PlaceService.layer(unheard))));
+    assert.deepEqual(tried, []);
+    assert.equal(b.tasks.has(checkTask('b', '-try2')), false);
+    assert.deepEqual(runRecord(ROOT, run.id).steps.implement, before);
+    assert.equal(retryAsks(run.id).length, 1);
+  });
+  s.test("the next pass files b's task alone, a's kept on the record", async () => {
     await tick(run.id);
     const tasks = runRecord(ROOT, run.id).steps.implement?.check?.tasks ?? {};
     assert.deepEqual([tasks.a, tasks.b], [checkTask('a'), checkTask('b', '-try2')]);

@@ -23,7 +23,3 @@ not made is an open question, never an answer you chose for them. If someone els
 `changes` is empty unless the interview proposed follow-up work that is not this intent's: each is an item with `kind` Card and `action` create, filed in the inbox once the person approves (they may decline any),
 whichever way the intent goes next. The intent itself is never a card. A follow-up about a file handed with the card (a screenshot, a
 log) names it in its `files`, so the follow-up's run is handed it too.
-
-Anthropic's Agent SDK is documented at https://code.claude.com/docs/en/agent-sdk/overview, and the installed
-`@anthropic-ai/claude-agent-sdk` carries its own `sdk.d.ts`, the version actually in use: when a fact you need is the SDK's, read
-both and cite them, never an interface from memory.

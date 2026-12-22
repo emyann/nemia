@@ -476,7 +476,7 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
 async function workflowGot(s: Served, namespace: string, name: string, asked: Origin | undefined) {
   const one = await workflowAt(s, namespace, name, asked);
   if (one.status.origin !== 'factory') return one;
-  const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, name, { home: s.home }));
+  const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, 'Workflow', name, { home: s.home }));
   return { ...one, status: { ...one.status, savesApproved } } satisfies Workflow as Workflow;
 }
 

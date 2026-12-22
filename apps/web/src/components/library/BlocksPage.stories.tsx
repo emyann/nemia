@@ -1,7 +1,8 @@
 import { Suspense, type ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { http, HttpResponse } from 'msw';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { page as browser } from 'vitest/browser';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { factoryNamesQuery } from '@/lib/api/factories';
@@ -66,7 +67,7 @@ const meta: Meta<typeof BlocksPage> = {
   tags: ['network'],
   component: BlocksPage,
   parameters: { msw: { handlers: [upgradeHandler(addPlan())] } },
-  args: { query: '', onQuery: fn(), view: {}, onView: fn() },
+  args: { query: '', onQuery: fn(), view: {}, onView: fn(), addSkill: false, onAddSkill: fn() },
   beforeEach: () => {
     localStorage.removeItem('nemia.blocks.layout');
   },
@@ -228,5 +229,34 @@ export const Shadowed: Story = {
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText('Your copy is used')).toBeVisible());
+  },
+};
+
+/** Add a skill opens the box that adds one to the library, by its caller: the address keeps it. */
+export const AddASkill: Story = {
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Add a skill' }));
+    await expect(args.onAddSkill).toHaveBeenCalledWith(true);
+  },
+};
+
+/** The box open, from an address that names a source: the source is typed and waits for the look. */
+export const AddingASkill: Story = {
+  tags: ['overlay'],
+  args: { addSkill: true, link: 'https://www.skills.sh/acme/team-skills/tidy' },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/skills', () =>
+          HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'SkillList', metadata: { resourceVersion: '1' }, items: [] }),
+        ),
+      ],
+    },
+  },
+  play: async ({ args }) => {
+    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill to your library' }));
+    await expect(await box.findByRole('textbox', { name: /Source/ })).toHaveValue('https://www.skills.sh/acme/team-skills/tidy');
+    await userEvent.click(box.getByRole('button', { name: 'Cancel' }));
+    await expect(args.onAddSkill).toHaveBeenCalledWith(false);
   },
 };

@@ -45,6 +45,8 @@ import { purseOf } from '../src/core/clock.ts';
 import { instantNow } from '../src/core/engine/now.ts';
 import type { Live } from '../src/harness/claude/attached-session.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { handedFileOf } from '../src/harness/mcp-handed.ts';
+import { holdToken, tokenFileOf } from '../src/harness/mcp-token.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import { Engine } from '../src/index.ts';
 import { scratch } from 'test-kit/scratch';
@@ -639,6 +641,26 @@ describe('the next holder takes up a session left behind: what it tells the sess
     assert.ok(!argv.includes('--fork-session'), 'a resume continues the session, never forks it');
     assert.deepEqual(saidIn(dir), [CARRY_ON]);
     assert.deepEqual(seen.closeout, { payload: { done: 1 } });
+  });
+  test('a session whose run file names a token file of before is resumed on the one its server’s token is read from now', async (rt) => {
+    const github = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
+    const { root, dir, request } = place({ output: { done: 1 } }, { mcp: { github } });
+    const grant = { accessToken: 'at', refreshToken: 'rt', expiresInSeconds: 28_800, refreshExpiresInSeconds: null };
+    holdToken(root, 'github', github, grant, { tokenEndpoint: 'http://127.0.0.1:9/token', clientId: 'cid' });
+    const record = tokenFileOf(root, 'github', github);
+    plantRun(root, {
+      name: NAME,
+      state: 'parked',
+      owner: process.pid,
+      startedAt: new Date().toISOString(),
+      sessionId: 'the-signed-in-session',
+      request: { ...request, brief: undefined, mcpTokenFiles: { github: record } },
+    });
+    const h = await holder(root);
+    rt.onTestFinished(h.close);
+    await until(rt, async () => (await sighted(h))?.state === 'completed', 'the resumed session completed', { everyMs: 50 });
+    const [asked] = lines(dir, 'initialize.jsonl') as { mcpServers: { github: { headersHelper?: string } } }[];
+    assert.ok(asked?.mcpServers.github.headersHelper?.endsWith(` '${handedFileOf(record)}'`));
   });
   test('a parked session a stop was asked of is canceled as it is taken up, and every later look reads it canceled', async (rt) => {
     const { root, request } = place({ output: { done: 1 } });

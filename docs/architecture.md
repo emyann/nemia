@@ -121,9 +121,10 @@ again above, and a look that failed says the state is unread, which is not an ab
 or holds an SDK session. Its road is chosen from what the server's provider advertises (`routeOf`, `agent-runtime/src/harness/mcp-device.ts`, RFCs 9728
 and 8414). **By a code** (the device grant, RFC 8628, where `oauth.clientId` is named and the provider offers it): the runtime asks the
 provider for a code, answers it with the page to type it at, polls in memory by the server's name, holds the token and its refresh in a
-file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, when
-the session's Claude Code reads it: the session is given the file's path and a `headersHelper` (`bin/ae-mcp-headers.ts`,
-`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`) that Claude Code runs at each
+file of its own under the engine's root (`harness/mcp-token.ts`, mode 0600), and refreshes it with no person present, under a lock, before
+a session starts and on the engine's tick while sessions use it (`service/mcp-refresh.ts`). A session never refreshes: it is given the path of a file
+that holds the access token alone, whose folder is all the wall grants of it, and a `headersHelper` that reads it (`bin/ae-mcp-headers.ts`,
+`SpawnRequest.mcpTokenFiles`, a runner wrapper like telemetry, never the task's journalled `config`), which Claude Code runs at each
 connection and after a refused call, so a session that outlives its token reads the new one. **By the browser** (every other server): it holds a session asked `mcpAuthenticate` in memory by its
 callback port until the server reads `connected` — or until the person pastes the address their browser was sent back to, which
 `mcpSignInCallback` checks against the redirect the sign-in asked for (`callbackRefusal`, `agent-runtime/src/harness/mcp-callback.ts`)

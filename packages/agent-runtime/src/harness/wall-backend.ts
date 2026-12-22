@@ -147,10 +147,13 @@ const installRoot = () => {
   return dir;
 };
 
-/** What a session reads and writes at the machine's own places, besides what the task and the engine gave. */
+/**
+ * What a session reads and writes at the machine's own places, besides what the task and the engine gave. A server's token is granted by
+ * its folder, so the file the host renames over it as it refreshes is seen by the session.
+ */
 const machineOf = (r: SpawnRequest, own: readonly string[], at: WallAt) => {
   const darwin = process.platform === 'darwin';
-  const tokens = Object.values(r.mcpTokenFiles ?? {});
+  const tokens = Object.values(r.mcpTokenFiles ?? {}).map((file) => path.dirname(file));
   const tmp = darwin && process.env.TMPDIR ? [realOf(process.env.TMPDIR)] : [];
   return {
     writes: [...own, ...tmp].filter(exists).map(realOf),

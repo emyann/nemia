@@ -1,6 +1,7 @@
 /**
  * A closeout's view as it is served (`viewServed`): a view, a json-render spec built of the catalog's parts (objects' `VIEW_PARTS`),
- * checked against the catalog and resolved by json-render into the flat map of nodes a surface draws (objects' `CloseoutView`). The
+ * checked against the catalog and resolved by json-render into the flat map of nodes a surface draws (objects' `CloseoutView`). A prop
+ * bound to the output is resolved to be checked and served as its binding, so a view repeats no value of the output. The
  * catalog says, in zod, the props each part takes, held to the props objects declares for it (`ViewPartProps`), so a view is refused
  * here, behind the api, and no surface checks one. A view is read-only: a node that acts, one of a part the catalog does not name
  * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
@@ -235,7 +236,7 @@ export const catalogRead = () =>
 /** The most nodes a served view may hold: a view that repeats over a long list is cut there. */
 const MAX_NODES = 500;
 
-/** A node of a served view: its part, its props, and the keys of the nodes it holds. */
+/** A node of a served view: its part, its props, each written out or a `$state` binding, and the keys of the nodes it holds. */
 type Served = { type: ViewPart; props: Record<string, unknown>; children: string[] };
 
 /** Whether `type` is a part the catalog names. */
@@ -244,47 +245,80 @@ const named = (type: string): type is ViewPart => VIEW_PARTS.some((part) => part
 /** The field a node's key draws (`fieldKey`), or null where it draws none. */
 const fieldOf = (key: string) => (key.startsWith(fieldKey('')) ? key.slice(fieldKey('').length) : null);
 
+/** The node that draws `field` as its JSON, bound to it: its path is a JSON Pointer, which escapes `~` and `/` in a name. */
+const jsonOf = (field: string) =>
+  ({
+    type: 'Json',
+    props: { value: { $state: `/output/${field.replaceAll('~', '~0').replaceAll('/', '~1')}` } },
+    children: [],
+  }) satisfies Served;
+
+/** What a node Nemia picked is resolved as: its part was chosen by the value it reads, so json-render has only its place to resolve. */
+const PLACE = { type: 'Stack', props: {}, children: [] };
+
 /** A key no node of `elements` holds yet: `key` itself, or `key` numbered where a node repeated over a list took it. */
 const free = (key: string, elements: Readonly<Record<string, Served>>) => {
   const taken = Object.keys(elements).filter((held) => held === key || held.startsWith(`${key}/`)).length;
   return taken === 0 ? key : `${key}/${taken}`;
 };
 
+/** What a view is served from: its elements as written, the nodes Nemia picked by their keys, and the closeout's output. */
+type From = {
+  written: Readonly<Record<string, unknown>>;
+  picked: ReadonlyMap<string, ViewElement>;
+  output: Readonly<Record<string, unknown>>;
+};
+
 /**
- * `node` and the nodes under it, written flat into `elements`, each under the key its element has in the view; the key it was
- * written under, or null where it is left out: a node json-render refused, drawn as its field's JSON where it is a field's.
+ * `node` and the nodes under it, written flat into `elements`, each under the key its element has in the view, its props as they were
+ * written; the key it was written under, or null where it is left out: a node json-render refused, drawn as its field's JSON where it is
+ * a field's.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-function flat(node: ResolvedNode, output: Readonly<Record<string, unknown>>, elements: Record<string, Served>): string | null {
+function flat(node: ResolvedNode, from: From, elements: Record<string, Served>): string | null {
   if (node.status === 'error' || !named(node.type)) {
     const field = fieldOf(node.status === 'error' ? (node.issue.elementKey ?? '') : node.elementKey);
-    if (field === null || output[field] === undefined) return null;
-    elements[fieldKey(field)] = { type: 'Json', props: { value: output[field] }, children: [] };
+    if (field === null || from.output[field] === undefined) return null;
+    elements[fieldKey(field)] = jsonOf(field);
     return fieldKey(field);
   }
   const key = free(node.elementKey, elements);
-  elements[key] = { type: node.type, props: node.props, children: [] };
-  elements[key].children = (node.children ?? []).flatMap((child) => flat(child, output, elements) ?? []);
+  const own = from.picked.get(node.elementKey);
+  if (own !== undefined) {
+    elements[key] = { type: own.type, props: own.props, children: [] };
+    return key;
+  }
+  const { props } = from.written[node.elementKey] as { props: Record<string, unknown> };
+  elements[key] = { type: node.type, props, children: [] };
+  elements[key].children = (node.children ?? []).flatMap((child) => flat(child, from, elements) ?? []);
   return key;
 }
 
 /**
  * `view` as a closeout serves it: checked against the catalog and resolved over the closeout's `output`, which its nodes read by
- * JSON Pointer under `/output`; null where it is no view at all (no root, a cycle, too many nodes), or draws nothing.
+ * JSON Pointer under `/output`, and served with those bindings, never the values they read; null where it is no view at all (no root, a
+ * cycle, too many nodes), or draws nothing.
  * @param view The view, a json-render spec: the default one (objects' `defaultViewOf`), or one a step's author wrote.
  * @param output The closeout's output, by field.
+ * @param fields The fields whose nodes Nemia picked, each with its node, or null where it holds nothing: they are served as picked.
  */
-export function viewServed(view: { root: string; elements: Record<string, unknown> }, output: Readonly<Record<string, unknown>>) {
-  const result = evaluateStaticSpec(view as Spec, {
+export function viewServed(
+  view: { root: string; elements: Record<string, unknown> },
+  output: Readonly<Record<string, unknown>>,
+  fields: readonly { name: string; node: ViewElement | null }[] = [],
+) {
+  const picked = new Map(fields.flatMap(({ name, node }) => (node === null ? [] : [[fieldKey(name), node] as const])));
+  const elements = Object.fromEntries(Object.entries(view.elements).map(([key, element]) => [key, picked.has(key) ? PLACE : element]));
+  const result = evaluateStaticSpec({ root: view.root, elements } as Spec, {
     state: { output: { ...output } },
     catalog: CATALOG,
     clientFeatures: 'error',
     maxNodes: MAX_NODES,
   });
   if (result.status === 'fatal' || result.root === null) return null;
-  const elements: Record<string, Served> = {};
-  const root = flat(result.root, output, elements);
-  return root === null ? null : { root, elements };
+  const served: Record<string, Served> = {};
+  const root = flat(result.root, { written: view.elements, picked, output }, served);
+  return root === null ? null : { root, elements: served };
 }
 
 /**

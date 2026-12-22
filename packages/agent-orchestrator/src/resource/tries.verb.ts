@@ -41,7 +41,7 @@ import type { CommandPrintedRead } from '../command-node/command-node.verb.ts';
 import { commandAnswer } from '../script/script.store.ts';
 import { artifactOf, valueOf, workFolderOf, type StepArtifact, type StepValue } from './files.store.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
-import { authoredViewOf, defaultViewOf, fieldNodeOf, type Actor, type FieldShape, type Outcome, type ViewSource } from 'objects';
+import { authoredViewOf, defaultViewOf, fieldKey, fieldNodeOf, type Actor, type FieldShape, type Outcome, type ViewSource } from 'objects';
 
 /**
  * A person's approval of the try a gated step is on (`approvalOf`), off their file (`nemia approve`): the try, when, and the words given
@@ -96,7 +96,7 @@ export type StepReply = { finding: string; answer: string; why: string };
  *
  * `view` is what a surface draws of it (`viewServed`): the view its step's author wrote (`StepView`), filled for this closeout (objects'
  * `authoredViewOf`), or else the default view of its given fields (`defaultViewOf`), checked and resolved, with its `source`; absent where
- * it draws nothing.
+ * it draws nothing. A node names its field and repeats no value: a surface reads it from `output` (objects' `partPropsOf`).
  */
 export type StepCloseout = {
   apiVersion: string | null;
@@ -312,12 +312,13 @@ function viewOf(
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: shapes[name] ?? null, value: given[name] }));
+  const nodes = read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
   if (written !== undefined) {
-    const nodes = read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
-    const authored = viewServed(authoredViewOf(written.spec, nodes), given);
+    const picked = nodes.filter(({ name }) => !Object.hasOwn(written.spec.elements, fieldKey(name)));
+    const authored = viewServed(authoredViewOf(written.spec, nodes), given, picked);
     if (authored !== null) return { view: { ...withHeld(authored, nodes), source: 'authored' as const } };
   }
-  const view = viewServed(defaultViewOf(read, asked), given);
+  const view = viewServed(defaultViewOf(read, asked), given, nodes);
   return view === null ? {} : { view: { ...view, source: 'default' as const } };
 }
 

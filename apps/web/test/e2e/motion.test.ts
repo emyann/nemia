@@ -109,13 +109,15 @@ test("a trace's running title shimmers, and holds still where the person asked f
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
 /**
- * Presses the button called `press` in the story and reads `count` frames, the first one in the same turn as the press: the items
- * `watch` names, and the height of the box `box` names.
+ * Presses the button called `press` in the story, or what `press` selects where it opens with an attribute (`[…]`), and reads
+ * `count` frames, the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
  */
 const pressed = (page: Page, press: string, watch: string, box: string, count: number) =>
   page.evaluate(
     async ({ press, watch, box, count }) => {
-      const button = [...document.querySelectorAll('button')].find((one) => one.textContent === press);
+      const button = press.startsWith('[')
+        ? document.querySelector<HTMLElement>(press)
+        : [...document.querySelectorAll('button')].find((one) => one.textContent === press);
       if (!button) throw new Error(`no button called ${press}`);
       const frames: Frame[] = [];
       button.click();
@@ -215,6 +217,42 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   await opened('look-moving--rows', true, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once');
+  });
+});
+
+test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
+  const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
+  const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);
+  await opened('store-wallrow--missing', false, async (page) => {
+    const frames = await asked(page, 40);
+    const heights = frames.flatMap((frame) => frame.height);
+    const whole = heights.at(-1) ?? 0;
+    assert.ok(whole > 0, 'the ask is open by the last frame');
+    assert.ok(
+      heights.some((height) => height < whole),
+      `the ask folds open: ${heights}`,
+    );
+  });
+  await opened('store-wallrow--missing', true, async (page) => {
+    const heights = (await asked(page, 20)).flatMap((frame) => frame.height);
+    assert.ok(heights.length > 0 && heights.every((height) => height === heights.at(-1)), `open at once: ${heights}`);
+  });
+  await opened('store-wallrow--bare', false, async (page) => {
+    const frames = await takenBack(page);
+    const boxes = frames.map((frame) => frame.box);
+    const first = boxes[0];
+    const last = boxes.at(-1);
+    assert.ok(first !== undefined && last !== undefined, 'the row was watched');
+    assert.ok(last < first && frames.at(-1)?.count === 0, `who allowed it is gone by the last frame: ${boxes}`);
+    assert.ok(
+      boxes.some((box) => box < first && box > last),
+      `the row closes over it by degrees: ${boxes}`,
+    );
+  });
+  await opened('store-wallrow--bare', true, async (page) => {
+    const frames = await takenBack(page);
+    assert.ok(frames.at(-1)?.count === 0 && frames.every((frame) => frame.leaving === 0), 'gone at once');
+    assert.equal(new Set(frames.map((frame) => frame.box)).size, 2, 'the row is one height, then the other');
   });
 });
 

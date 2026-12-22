@@ -758,13 +758,13 @@ const sameWait = (a: AdmissionWait | undefined, b: AdmissionWait) => {
 const unwaiting = ({ waits: _, ...view }: TaskView) => view;
 
 /**
- * Admits the queued tasks the engine's ceiling and the machine's memory have room for (`toAdmit`), off the views the pass built,
- * and journals `admitted` for each: the next pass starts them. For each other queued task it judged, it journals why it waits
- * (`waits`) where that differs from the wait on record (`sameWait`), so the record says it to a reader that never saw this pass.
- * The engine unschedulable, every queued task is said to wait for that (`unschedulable`), journalled once while it holds. A queued
- * task the pass did not judge — no ceiling — whose record still holds a wait has it taken off (`waits` with none), so no reader is
- * told a reason the pass no longer gave. Returns the views with those marked admitted and the
- * rest carrying their wait as on record, as `view` reads them after the pass.
+ * Admits the queued tasks the engine's ceiling and the machine's memory have room for (`toAdmit`), off the views the pass built, and
+ * journals `admitted` for each: the next pass starts them. For each other queued task it judged, it journals why it waits (`waits`) where
+ * that differs from the wait on record (`sameWait`), so the record says it to a reader that never saw this pass. The engine unschedulable
+ * for a pool, every queued task of it is said to wait for that (`unschedulable`), journalled once while it holds. A queued task the pass
+ * did not judge — no ceiling — whose record still holds a wait has it taken off (`waits` with none), so no reader is told a reason the
+ * pass no longer gave. Returns the views with those marked admitted and the rest carrying their wait as on record, as `view` reads them
+ * after the pass.
  */
 const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskView[]) {
   const { admit, waits } = toAdmit(views, yield* Admission);

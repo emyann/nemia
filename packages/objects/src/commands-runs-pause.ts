@@ -83,6 +83,7 @@ export const PAUSE_WORDS = {
     'end recorded.',
     'Pausing: N sessions finishing a tool call, cut in M min while they',
     'do, Paused once none does; nemia get runs says each step paused.',
+    "The server's own jobs still start: an upgrade, and a need's fix.",
     'nemia start still writes a run, and approvals, retries and answers are',
     'kept, not acted on: the pass after nemia resume files what waits. nemia get runs,',
     'nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.',

@@ -53,11 +53,24 @@ test('a write that did not go through is said as tried: refused under 500, faile
   assert.deepEqual([ended(403), ended(422), ended(500)], ['refused', 'refused', 'failed']);
 });
 
-test('an approval with no take-back is the take-back of one, and a refused one is not', () => {
+test('a take-back is said as one, gone through or not, and an approval is not', () => {
   const approve = { endpoint: 'runs.approve', objectRef: { resource: 'runs', name: 'r-1', step: 'build' } };
   assert.equal(line({ ...approve, takeBack: { command: 'nemia approve r-1 build --off' } }), 'approved build in r-1');
-  assert.equal(line(approve), 'took back the approval of build in r-1');
-  assert.equal(line({ ...approve, responseStatus: { code: 409, status: 'Failure' } }), 'tried to approve build in r-1');
+  assert.equal(line({ ...approve, takesBack: true }), 'took back the approval of build in r-1');
+  const refused = { code: 409, status: 'Failure' } as const;
+  assert.equal(line({ ...approve, responseStatus: refused }), 'tried to approve build in r-1');
+  assert.equal(line({ ...approve, takesBack: true, responseStatus: refused }), 'tried to take back the approval of build in r-1');
+});
+
+test('a refresh that merges the base is told from one of the revisions, and so is its take-back, with a step or none', () => {
+  const refresh = { endpoint: 'runs.refresh' };
+  const ofStep = { ...refresh, objectRef: { resource: 'runs', name: 'r-1', step: 'build' } };
+  const takeBack = { command: 'nemia refresh r-1 --base --off' };
+  assert.equal(line(refresh), 'refreshed the run r-1');
+  assert.equal(line({ ...ofStep, takeBack }), 'asked to merge the base into build in r-1');
+  assert.equal(line({ ...refresh, takeBack }), 'asked to merge the base into the run r-1');
+  assert.equal(line({ ...ofStep, takesBack: true }), 'took back the merge of the base into build in r-1');
+  assert.equal(line({ ...refresh, takesBack: true }), 'took back the merge of the base into the run r-1');
 });
 
 test('who made it is said short, with the token or the run beside it', () => {

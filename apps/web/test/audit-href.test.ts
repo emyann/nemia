@@ -1,7 +1,7 @@
 /**
  * Where a recorded write leads on the board (`writtenHref`): a run, a run's step, a card of the default factory and of another, a
- * proposal, a factory's agent, a factory, the tokens, a factory's roles and the store-wide ones; and none for a delete, a resource with
- * no page and a write that names nothing.
+ * proposal, a factory's agent, a factory, the tokens, a factory's roles and the store-wide ones; the run or card a delete took a part
+ * of; and none for a delete of the whole, a resource with no page and a write that names nothing.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -42,6 +42,17 @@ test('a write leads to the page of what it wrote, where the board has one', () =
     params: { factory: 'kit' },
   });
   assert.deepEqual(writtenHref({ resource: 'clusterroles', name: 'r' }, 'update'), { to: '/roles' });
+});
+
+test('a delete of a part leads to what it was part of', () => {
+  assert.deepEqual(writtenHref({ resource: 'runs', subresource: 'hold', name: 'r-1' }, 'delete'), {
+    to: '/runs/$runId',
+    params: { runId: 'r-1' },
+  });
+  assert.deepEqual(writtenHref({ resource: 'cards', subresource: 'files', name: 'c', namespace: 'default' }, 'delete'), {
+    to: '/inbox/$name',
+    params: { name: 'c' },
+  });
 });
 
 test('a delete, a resource with no page and a write that names nothing lead nowhere', () => {

@@ -45,12 +45,12 @@ const LIST_OF: Readonly<Record<string, (factory: string) => WrittenLink>> = {
 
 /**
  * The page of what a write was aimed at (`PAGE_OF`), else the page that lists it (`LIST_OF`), or none where the board has neither or the
- * write deleted it. An agent has a page in the factory it was written in, and none is led to for the library's.
+ * write deleted it whole. An agent has a page in the factory it was written in, and none is led to for the library's.
  * @param ref What the write was aimed at.
- * @param verb The write's verb: a delete leaves nothing to open.
+ * @param verb The write's verb: a delete leaves nothing to open, but one of a part (`subresource`: a run's hold) leaves its whole.
  */
 export function writtenHref(ref: AuditObjectRef | undefined, verb: string) {
-  if (ref === undefined || verb === 'delete') return null;
+  if (ref === undefined || (verb === 'delete' && ref.subresource === undefined)) return null;
   const { resource, name, step, namespace } = ref;
   const factory = namespaceOf(namespace);
   if (resource === 'agents' && name !== undefined && namespace !== undefined)

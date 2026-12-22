@@ -31,6 +31,7 @@ const DONE = {
   install: 'installed',
   label: 'labelled',
   make: 'made',
+  'merge the base into': 'asked to merge the base into',
   pause: 'paused',
   propose: 'proposed',
   queue: 'queued',
@@ -53,6 +54,7 @@ const DONE = {
   'stop allowing': 'stopped allowing',
   subscribe: 'subscribed',
   'take back the approval of': 'took back the approval of',
+  'take back the merge of the base into': 'took back the merge of the base into',
   'take back the retry of': 'took back the retry of',
   tell: 'told',
   trust: 'trusted',
@@ -95,7 +97,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'runs.create': ['play', 'start', 'a run'],
   'runs.delete': ['remove', 'delete', 'the run'],
   'runs.refresh': ['retry', 'refresh', 'the run'],
-  'runs.prune': ['remove', 'clean up', 'finished runs'],
+  'runs.prune': ['remove', 'clean up', 'the run'],
   'runs.labels': ['label', 'label', 'the run'],
   'runs.hold': ['hold', 'hold', 'the run'],
   'runs.unhold': ['play', 'end', 'the hold on the run'],
@@ -241,27 +243,37 @@ export type AuditSaid = {
   readonly ended: 'refused' | 'failed' | null;
 };
 
-/** The asks a person can take back by the same endpoint, and how the write that takes one back is said. */
-const TAKEN_BACK: Readonly<Record<string, Done>> = {
-  'runs.retry': 'take back the retry of',
-  'runs.approve': 'take back the approval of',
+/** The asks a person can take back by the same endpoint, and how the write that takes one back (`takesBack`) is said. */
+const TAKEN_BACK: Readonly<Record<string, Deed>> = {
+  'runs.retry': ['undo', 'take back the retry of', 'the run'],
+  'runs.approve': ['undo', 'take back the approval of', 'the run'],
+  'runs.refresh': ['undo', 'take back the merge of the base into', 'the run'],
 };
 
 /**
- * A recorded write in words. A retry or an approval that went through and offers no take-back is itself the take-back
- * (`writeTakeBack`'s contract), and is said so.
+ * What a write did: its endpoint's, but where it takes an earlier one back, or is a refresh that merges the base, which its step or its
+ * undo tells.
+ */
+function deedOf({ endpoint, verb, objectRef: ref, takesBack, takeBack }: AuditEvent) {
+  const back = takesBack === true ? TAKEN_BACK[endpoint] : undefined;
+  if (back !== undefined) return back;
+  if (endpoint === 'runs.refresh' && (ref?.step !== undefined || takeBack !== undefined))
+    return ['retry', 'merge the base into', 'the run'] satisfies Deed;
+  return DEEDS[endpoint] ?? ([...(BY_VERB[verb] ?? BY_VERB.update), ref?.resource ?? endpoint] satisfies Deed);
+}
+
+/**
+ * A recorded write in words.
  * @param event The recorded write.
  */
 export function auditSaid(event: AuditEvent) {
   const { objectRef: ref, responseStatus } = event;
-  const [mark, does, to] = DEEDS[event.endpoint] ?? [...(BY_VERB[event.verb] ?? BY_VERB.update), ref?.resource ?? event.endpoint];
+  const [mark, does, to] = deedOf(event);
   const went = responseStatus.status === 'Success';
-  const back = went && event.takeBack === undefined ? TAKEN_BACK[event.endpoint] : undefined;
-  const done = back ?? does;
   const step = ref?.name === undefined ? undefined : ref.step;
   return {
-    mark: back === undefined ? mark : 'undo',
-    done: went ? DONE[done] : `tried to ${done}`,
+    mark,
+    done: went ? DONE[does] : `tried to ${does}`,
     to: step === undefined ? to : '',
     name: step === undefined ? (ref?.name ?? null) : `${step} in ${ref?.name}`,
     ended: went ? null : responseStatus.code >= 500 ? 'failed' : 'refused',

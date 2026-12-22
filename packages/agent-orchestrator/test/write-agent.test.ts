@@ -187,6 +187,24 @@ describe("write, rename and remove an agent at its version, as the board's Agent
       'scribe.schema.json',
     ]);
   });
+  s.test('a closeout view beside an agent is part of its version, and goes with the agent', () => {
+    fresh();
+    const view = '{"root":"root","elements":{"root":{"type":"Stack","props":{},"children":[]}}}';
+    fs.writeFileSync(path.join(AGENTS, 'scribe.view.json'), view);
+    const done = writeAgent(
+      ROOT,
+      AGENTS,
+      { ...withOutput, keys: { ...withOutput.keys, view: 'scribe.view.json' } },
+      { version: null, schema: SCHEMA },
+    );
+    fs.writeFileSync(path.join(AGENTS, 'scribe.view.json'), view + '\n');
+    assert.notEqual(agentVersion(AGENTS, 'scribe'), done.version, 'a change to the view moves the version');
+    assert.deepEqual(removeAgent(ROOT, AGENTS, 'scribe', { version: agentVersion(AGENTS, 'scribe')! }).removed.sort(), [
+      'scribe.md',
+      'scribe.schema.json',
+      'scribe.view.json',
+    ]);
+  });
   s.test("a key's line taken off, or pointed at another file, leaves the file it named: a save never deletes what a person wrote", () => {
     fresh();
     const made = writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: SCHEMA });

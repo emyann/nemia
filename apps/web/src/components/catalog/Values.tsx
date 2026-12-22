@@ -4,6 +4,8 @@
  * and the dash that says nothing was given. A closeout's view draws with them, through the catalog's door.
  */
 import { Body, Label, Tag } from '@/components/ui/ds';
+import { focusRing } from '@/components/ui/ds/utils';
+import { cn } from '@/lib/utils';
 import { isObject } from 'effect/Predicate';
 import type { ViewPartProps } from 'objects';
 import { Markdown } from '../markdown/Markdown';
@@ -48,7 +50,8 @@ export function Table({ rows }: { rows: readonly unknown[] }) {
   if (records.length === 0) return <Dash />;
   const keys = [...new Set(records.flatMap((r) => Object.keys(r)))];
   return (
-    <div className="max-w-full overflow-x-auto">
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
+    <div role="group" aria-label="Table" tabIndex={0} className={cn('max-w-full overflow-x-auto', focusRing())}>
       <Body size="small" component="div" className="contents">
         <table data-table className="w-full border-collapse text-left">
           <thead>

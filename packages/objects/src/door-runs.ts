@@ -91,4 +91,6 @@ export {
 export { RUN_PHASE_OF, runCodesLegal, STEP_PHASE_OF, stepCodesLegal, tryCodesLegal } from './codes.ts';
 export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
 export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
-export { defaultViewOf, fieldKey, fieldPartOf, type ViewElement, type ViewPartProps } from './view.ts';
+export { authoredViewOf } from './authored-view.ts';
+export type { FieldNode } from '../contracts/authored-view.contract.ts';
+export { defaultViewOf, fieldKey, fieldNodeOf, fieldPartOf, type ViewElement, type ViewPartProps } from './view.ts';

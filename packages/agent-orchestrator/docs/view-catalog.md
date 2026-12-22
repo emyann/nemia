@@ -1,0 +1,130 @@
+# A closeout view's parts
+
+<!-- Generated from the catalog by `node packages/agent-orchestrator/test/view-catalog.ts`. Do not edit by hand: change the catalog, then run the command. -->
+
+These are the parts a view may name. A prop may be written as a value, or bound to a field of the output with `{ "$state": "/output/<field>" }`.
+
+## Stack
+
+Its children in a column. It holds other nodes, as its children.
+
+It takes no props.
+
+## Group
+
+Its children in a column, under a title. It holds other nodes, as its children.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `title` | string | yes |
+
+## Prose
+
+A text, read as markdown. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `text` | string | yes |
+
+## Tag
+
+A word as a tag. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `word` | string | yes |
+
+## Figure
+
+A number, alone. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `value` | string | yes |
+
+## YesNo
+
+A yes or a no, and what it means. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `value` | boolean | yes |
+| `note` | any | yes |
+
+## List
+
+A list, a line each. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `items` | list of any | yes |
+
+## Table
+
+A table of objects. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `rows` | list of any | yes |
+
+## Rows
+
+Each key of an object and its value. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `value` | object | yes |
+
+## Link
+
+A link out. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `href` | string | yes |
+
+## CopyId
+
+An id a person copies. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `id` | string | yes |
+
+## Parts
+
+The parts a step cut its work into, in order. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `parts` | list of object | yes |
+
+## Changes
+
+The changes a step lists, as its gate judged them. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `items` | list of object or null | yes |
+
+## Questions
+
+The questions a step asks, each with its options. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `field` | string | yes |
+
+## Budgets
+
+The budgets a step proposes for the steps after it. It holds no other node.
+
+It takes no props.
+
+## Json
+
+A value as the JSON it came as. It holds no other node.
+
+| Prop | Takes | Required |
+| --- | --- | --- |
+| `value` | any | yes |

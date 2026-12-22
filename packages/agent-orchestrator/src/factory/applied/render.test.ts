@@ -12,6 +12,7 @@ import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { plantStepOutput, STEP_OUTPUT_SCHEMA, teamCopy } from '../../../test/team.ts';
+import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
 import { templated } from '../../../test/templated.ts';
 import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveSettings } from './index.ts';
@@ -317,6 +318,15 @@ describe("what a render writes into a factory's tree, read back as today's folde
     assert.equal(at('workflows/agents/reviewer.schema.json'), schema, "an agent's schema is carried as it is");
     assert.match(fs.readFileSync(path.join(rendered(dir).tree, 'workflows/agents/reviewer.md'), 'utf8'), /^Read ci\.$/m, 'its default');
   });
+  test("an agent's view.json is rendered beside it as <name>.view.json, and the agent's file names it", () => {
+    const { dir } = exported();
+    const view = '{"root":"root","elements":{"root":{"type":"Stack","props":{},"children":[]}}}\n';
+    fs.writeFileSync(path.join(dir, 'agents/reviewer/view.json'), view);
+    const { tree, out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    assert.equal(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.view.json'), 'utf8'), view);
+    assert.match(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'), /^view: reviewer\.view\.json$/m);
+  });
   test("a template's RULES.md, or its manifest's rules, is rendered as the tree's RULES.md; a template with neither renders none", () => {
     const { dir } = exported();
     assert.equal(
@@ -538,6 +548,37 @@ describe("a template's carried folder and its shared lines, as the render writes
     assert.match(
       fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'),
       /^ {4}allowedTools: Bash\(git diff:\*\), Bash\(git log:\*\), Bash\(ls:\*\), Bash\(wc:\*\)$/m,
+    );
+  });
+  test("an agent's view and a step's go through the export, the template's check and the render, and load as the repository's do", () => {
+    const repo = scratch('wf-render-repo-');
+    fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
+    const at = (file: string) => path.join(repo, 'workflows', file);
+    const view = (title: string) =>
+      JSON.stringify({
+        root: 'root',
+        elements: {
+          root: { type: 'Stack', props: {}, children: ['said'] },
+          said: { type: 'Group', props: { title }, children: ['field:findings'] },
+        },
+      });
+    fs.writeFileSync(at('agents/of-agent.view.json'), view('From the agent'));
+    fs.writeFileSync(at('dev/of-step.view.json'), view('From the step'));
+    setKey(path.join(repo, 'workflows'), 'agents/reviewer.md', 'view', 'of-agent.view.json');
+    setKey(path.join(repo, 'workflows'), 'dev/review.md', 'view', 'of-step.view.json');
+    const dir = path.join(scratch('wf-render-out-'), 'team');
+    exportTemplate({ dir, from: repo });
+    assert.deepEqual(checkedTree(openTemplate(dir), packageSkillNames()).problems, []);
+    const { tree, out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    const titleIn = (workflow: string, step: string, agents: Record<string, string>) =>
+      loadWorkflows(path.join(tree, 'workflows', workflow), {}, { factory: 'team', workflow, agents }).find((s) => s.name === step)?.output
+        ?.view?.spec.elements.said;
+    const said = (title: string) => ({ type: 'Group', props: { title }, children: ['field:findings'] });
+    assert.deepEqual(titleIn('dev', 'review', { implement: 'implementer', review: 'reviewer', ship: 'shipper' }), said('From the step'));
+    assert.deepEqual(
+      titleIn('triage', 'plan', { 'build-backend': 'implementer', 'build-web': 'implementer', notes: 'implementer', plan: 'reviewer' }),
+      said('From the agent'),
     );
   });
   test('a workflow named carried is refused by name, since carried/ beside the workflows is the carried folder', () => {

@@ -104,6 +104,12 @@ export const stepFileOf = (node: string) => `${STEPS}${node}.md`;
 export const stepSchemaOf = (node: string) => `${STEPS}${node}.schema.json`;
 
 /**
+ * The closeout view of the step `node` an add-on inserts, where it has one.
+ * @param node The step's name.
+ */
+export const stepViewOf = (node: string) => `${STEPS}${node}.view.json`;
+
+/**
  * The manifest's spec of the add-on `folder`, as its check holds it.
  * @param folder The add-on's folder as read.
  */
@@ -138,7 +144,7 @@ const TEMPLATES_OWN = ['NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 
 /** Where an add-on's file may be, said once for each refused. */
 const LAYOUT =
-  'An add-on holds nemia.yaml, steps/<step>.md for each step it inserts, the closeout of one at steps/<step>.schema.json where it has one, and whole workflows/, agents/, skills/, programs/, roles/, rolebindings/, clusterrolebindings/ and carried/ as a template lays them out';
+  'An add-on holds nemia.yaml, steps/<step>.md for each step it inserts, the closeout of one at steps/<step>.schema.json and its view at steps/<step>.view.json where it has them, and whole workflows/, agents/, skills/, programs/, roles/, rolebindings/, clusterrolebindings/ and carried/ as a template lays them out';
 
 /** What an add-on's files break: no manifest, a file that is the template's own, one outside the layout, and a block without its file. */
 function fileRefusals(folder: ReadFolder) {
@@ -146,7 +152,7 @@ function fileRefusals(folder: ReadFolder) {
   const outside = folder.files.flatMap((file) => {
     if (TEMPLATES_OWN.includes(file) || file.startsWith('home/'))
       return [{ file, at: [], message: `${file} is the template's to write, and an add-on only adds beside it: remove it.` }];
-    if (/^steps\/[^/]+(?:\.md|\.schema\.json)$/.test(file) || inLayout(file, named)) return [];
+    if (/^steps\/[^/]+(?:\.md|\.schema\.json|\.view\.json)$/.test(file) || inLayout(file, named)) return [];
     return [{ file, at: [], message: `${file} is outside an add-on's layout. ${LAYOUT}. Move it there, or remove it.` }];
   });
   return [...outside, ...folderRefusals(folder.files)] satisfies Refusal[];
@@ -167,7 +173,7 @@ function insertRefusals(folder: ReadFolder, spec: AddOnSpec) {
       refusals.push(`${insert.node} is inserted twice in one workflow: a workflow has one step of a name. Remove one insert.`);
     return refusals.map((message) => ({ file: 'nemia.yaml', at, message }));
   });
-  const inserted = new Set(inserts.flatMap((insert) => [stepFileOf(insert.node), stepSchemaOf(insert.node)]));
+  const inserted = new Set(inserts.flatMap((insert) => [stepFileOf(insert.node), stepSchemaOf(insert.node), stepViewOf(insert.node)]));
   const unplaced = folder.files
     .filter((file) => file.startsWith(STEPS) && !inserted.has(file))
     .map((file) => ({ file, at: [], message: `${file} is inserted nowhere: name it under spec.insert of nemia.yaml, or remove it.` }));

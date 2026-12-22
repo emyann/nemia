@@ -9,7 +9,7 @@ import { describedOne } from './meta.ts';
 import { BODY_PAGE, SHORT_FIELD } from './reads.ts';
 import { STEP_CODES } from './run.ts';
 import { StepArtifact, StepAttempts, StepCheck } from './run-step.ts';
-import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, VIEW_PARTS, WAIT_ON } from './words.ts';
+import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, VIEW_PARTS, VIEW_SOURCES, WAIT_ON } from './words.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -49,6 +49,7 @@ const Fields = Schema.Record(Schema.String, Schema.Unknown);
  * the output is the node `field:<name>`.
  */
 export const CloseoutView = Schema.Struct({
+  source: Schema.Literals(VIEW_SOURCES).annotate({ description: "Who wrote the view: Nemia's default, or the step's author." }),
   root: Schema.String.annotate({ description: 'The key of the node the view starts from.' }),
   elements: Schema.Record(
     Schema.String,

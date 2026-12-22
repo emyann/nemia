@@ -1222,7 +1222,7 @@
     },
     {
       "term": "Run read",
-      "meaning": "one read of a run, made once for a pass by `readRun` (`packages/agent-orchestrator/src/tick/told.verb.ts`) off the engine's views a pass read (`readersOf`), with each step's standing beside it where it is still open (`withStandings`): what `assess` judges and what a filing reads besides, the views themselves and every answer a person gave. Every phase of a pass reads the same one; a run adopted is read and adopted in one call (`readAndAdopt`, `packages/agent-orchestrator/src/adopt/run-adopt.verb.ts`). Not the run store's record read, which is `runRecord`.",
+      "meaning": "one read of a run, made once for a pass by `readRun` (`packages/agent-orchestrator/src/tick/told.verb.ts`) off the engine's views a pass read (`readersOf`), with each step's standing beside it where it is still open (`withStandings`): what `assess` judges and what a filing reads besides, the views themselves and every answer a person gave. Every phase of a pass reads the same one; a run adopted is read and adopted in one call (`readAndAdopt`, `packages/agent-orchestrator/src/tick/run-adopt.verb.ts`). Not the run store's record read, which is `runRecord`.",
       "type": "RunRead",
       "retired": [
         {

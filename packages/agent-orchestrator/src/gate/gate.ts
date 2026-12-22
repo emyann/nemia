@@ -224,11 +224,12 @@ type TakenBack = { approval: Approval } | { refused: string; stop: 'unknown' | '
 
 /**
  * Whether anything the approval of `name` let go on was filed: a step after the gate has a task, a check or a card sent, or, on a run
- * whose gate stood before the step's own session (`approvedFirst`), the step itself has.
+ * whose gate stood before the step's own session (`approvedFirst`), the step itself has. With nothing after the gate the approval lets the
+ * run itself end, and what waits on it go on, so the step's own task counts there too.
  */
 const approvalFiled = (steps: readonly StepSpec[], run: Run, name: string) => {
   const later = [...downstreamOf(steps, name)].filter((s) => s !== name);
-  const own = run.approvedFirst?.includes(name) ? [name] : [];
+  const own = !later.length || run.approvedFirst?.includes(name) ? [name] : [];
   return [...later, ...own].some((s) => {
     const record = run.steps[s];
     return Boolean(record?.taskId || record?.check || record?.sent);

@@ -26,7 +26,7 @@ import type { GateAsking } from '../step-asks/step-asks.ts';
 import type { Behind } from '../revisions/pin.verb.ts';
 
 /** What `wordFeed` reads of the pass's admission (`Admission` in advance.verb.ts): who the run waits on, the slot that holds it, the runs
-/** it is held until, and what each step at its gate asks. */
+ * it is held until, and what each step at its gate asks. */
 type Admitted = { waiting: Wait[]; held: RunSlot | undefined; parent: (id: string) => ParentRun; asking: ReadonlyMap<string, GateAsking> };
 
 /**

@@ -96,7 +96,8 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Changes: ChangesPart,
   Questions: QuestionsPart,
   Budgets: ({ value, made }) => (made.budgets === null ? <Json value={value} /> : <Budgets step={made.step} budgets={made.budgets} />),
-  Asks: ({ value, made }) => (made.asks === null ? <Json value={value} /> : <Asks asks={made.asks} />),
+  Asks: ({ props, value, made }) =>
+    made.asks === null ? <Json value={value} /> : <Asks asks={made.asks.filter((ask) => ask.field === props.field)} />,
   Json: ({ props }) => <Json value={props.value} />,
 };
 

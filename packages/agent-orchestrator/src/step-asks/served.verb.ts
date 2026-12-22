@@ -31,11 +31,12 @@ const holdsFor = (run: Run, step: string, ask: StepAskSaid) => {
 };
 
 /** What a thing to do reads as: met by who ticked it and when, for the try the step is on. */
-function doServed(run: Run, step: string, ask: DoAsk) {
+function doServed(run: Run, step: string, ask: DoAsk & { field: string }) {
   const word = run.steps[step]?.conditions?.[ask.name];
   const state = askStateOf({ kind: 'do', status: word?.status ?? null });
   return {
     name: ask.name,
+    field: ask.field,
     kind: 'do',
     words: ask.what,
     why: ask.why,
@@ -84,14 +85,14 @@ const statusAt = ({ standing }: WaitStood['parent'], at: string) => {
   if (!at) return null;
   if (standing.kind === 'waiting') return standing.on === 'unread' ? null : standing.on;
   if (standing.kind === 'yours') return standing.why === 'missing' ? null : standing.why;
-  return 'succeeded';
+  return standing.by === 'hand' ? null : 'succeeded';
 };
 
 /** Whether a person is asked for a wait to be met: its run asks one, or never succeeds without one. */
 const needsYou = ({ met, parent }: WaitStood) => !met && (parent.standing.kind === 'yours' || parent.asks === true);
 
 /** What a wait reads as, with where the work it is on stands; the step at work and the cost only where `detail` asks. */
-const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: WaitStood, detail: boolean) {
+const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: WaitStood, field: string, detail: boolean) {
   const { ask, met, parent, card } = stood;
   const { record } = parent;
   const at = ask.on.kind === 'Run' ? ask.on.name : (parent.at ?? '');
@@ -99,6 +100,7 @@ const waitServed = Effect.fnUntraced(function* (run: Run, step: string, stood: W
   const released = met && record ? releasedOf(record) : undefined;
   return {
     name: ask.name,
+    field,
     kind: 'wait',
     words: ask.on.kind === 'Run' ? `${ask.on.name} succeeds` : `the work of card ${ask.on.name} succeeds`,
     why: ask.why,
@@ -144,7 +146,7 @@ export const stepAsksServed = Effect.fnUntraced(function* (
   for (const ask of asks) {
     const stood = waits.find((w) => w.ask === ask);
     if (ask.kind === 'do') served.push(doServed(run, step.name, ask));
-    else if (stood !== undefined) served.push(yield* waitServed(run, step.name, stood, detail));
+    else if (stood !== undefined) served.push(yield* waitServed(run, step.name, stood, ask.field, detail));
   }
   return served;
 });

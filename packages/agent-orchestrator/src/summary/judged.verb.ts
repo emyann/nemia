@@ -240,7 +240,7 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
   if (!held || run.cancelledAt) return null;
   return {
     at: held.at,
-    runs: holds.map((w) => ({
+    runs: holds.filter((w) => held.until.includes(w.run)).map((w) => ({
       run: w.run,
       missing: Boolean(w.missing),
       cancelledAt: w.cancelledAt ?? null,
@@ -642,7 +642,7 @@ export const judge = Effect.fn('judge')(function* (
   const due = liftsItself(holding) ? read.assessOf(unheld) : { ready, check, retry, round };
   const tickReads = Boolean(held);
   const waitingOnYou = names.filter((name) => read.waitingOnYou.includes(name));
-  const codes = runCodes(status, holding?.runs ?? null, read.steps);
+  const codes = runCodes(status, holding && [...holding.runs, ...(holding.cards ?? [])], read.steps);
   const assignee = yield* assigneeJudged(run, views, steps, { waitingOnYou, waiting, holding }, RUN_PHASE_IN_PLAY[codes.phase]);
   return {
     words: new Map(read.steps.map((s) => [s.name, s.message])),

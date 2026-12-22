@@ -39,6 +39,7 @@ import { main } from '../src/cli/main.ts';
 import { CONDITION } from '../src/condition/condition.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
+import { ASKS_SCHEMA, asksRefusals } from '../src/step-asks/step-asks.ts';
 import { stepAsksServed } from '../src/step-asks/served.verb.ts';
 import { takeBackRun } from '../src/gate/gate.verb.ts';
 import { stepsOf } from '../src/steps/steps.verb.ts';
@@ -602,4 +603,59 @@ test('a new try of the step starts with its things to do open', async () => {
     (await served(id)).map((a) => a.state),
     ['open'],
   );
+});
+
+test('a thing to do under a name a check of the step waits on is refused, and under any other taken', () => {
+  const refusals = (condition: string) =>
+    asksRefusals(
+      {
+        name: 'plan',
+        after: [],
+        body: '',
+        output: { type: 'object', properties: { asks: ASKS_SCHEMA } },
+        checks: [{ name: 'ci', condition, after: [] }],
+      } as unknown as Parameters<typeof asksRefusals>[0],
+      { outcome: 'done', output: { asks: [toDo('secret')] } } as unknown as Parameters<typeof asksRefusals>[1],
+    ).length;
+  assert.deepEqual([refusals('secret'), refusals('ci-green')], [1, 0]);
+});
+
+test('approved before a pass judged its waits, a wait that cannot hold refuses the approval, and the step is continued', async () => {
+  const id = await started();
+  await pass(id);
+  signs(`${id}-plan`, [onRun('other', id)]);
+  assert.equal((await refusedBy(approved(id))).length, 1);
+  assert.equal(held(id), undefined);
+  await pass(id);
+  assert.equal(step(id, 'plan')?.tries?.length, 1);
+});
+
+test('the approval of a gate with nothing after it let the run end, so it is not taken back', async () => {
+  const repo = aRepo(true);
+  for (const after of ['act.md', 'build.md']) fs.rmSync(path.join(repo, 'workflows', 'work', after));
+  const id = await started(true, repo);
+  await pass(id);
+  signs(`${id}-plan`, []);
+  await pass(id);
+  await approved(id);
+  assert.deepEqual(await refusedBy(stage.runWith(e(), takeBackRun(id, 'plan'))), ['HandedOn']);
+});
+
+test('a hold on a card alone waits on a run in the feed, and a release of its failed run by a person is served as one', async () => {
+  const name = filed('freed-c1');
+  const id = await planned([onCard('other', name)]);
+  await approved(id);
+  await restarted();
+  const line = readFeed(ROOT, 0)
+    .lines.filter(isRunLine)
+    .findLast((l) => l.run === id && !('step' in l && l.step));
+  assert.equal(line?.on, 'run');
+  const work = (await stage.runPlaced(startFromInbox({ name, callerRepo: aRepo(true) }))).run.id;
+  await pass(work);
+  stage.board().settle(`${work}-plan`, 'failed');
+  await pass(work);
+  await stage.runWith(e(), release(work));
+  const [ask] = await served(id);
+  assert.deepEqual([ask?.state, ask?.on?.run, ask?.on?.status], ['met', work, null]);
+  assert.ok(ask?.metAt);
 });

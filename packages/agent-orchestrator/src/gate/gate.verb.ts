@@ -10,7 +10,7 @@ import type { StepSpec } from '../step/step.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { waitsStood } from '../step-asks/asks-read.verb.ts';
+import { waitsRefused, waitsStood } from '../step-asks/asks-read.verb.ts';
 import { approvalHolds, stepAsksOf } from '../step-asks/step-asks.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
@@ -147,6 +147,16 @@ const holdFor = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   ).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
   if (!waits.length) return null;
   const stood = yield* waitsStood(waits);
+  const record = run.steps[name];
+  const unfit = record?.asksRead?.taskId === record?.taskId ? [] : Object.values(yield* waitsRefused(run, stood));
+  if (unfit.length)
+    return yield* Effect.fail(
+      approvalRefused(run.id, {
+        cause: 'Raced',
+        field: `steps[${name}]`,
+        message: `${name}'s closeout is not accepted, so nothing was approved: ${unfit.join(' ')} The next tick sends it back to its session.`,
+      }),
+    );
   const later = downstreamOf(steps, name);
   const follows = steps.some((s) => s.name !== name && later.has(s.name) && !appliesChanges(s));
   const holds = approvalHolds(

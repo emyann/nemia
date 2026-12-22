@@ -9,7 +9,7 @@ import { fieldKey, fieldPartOf, type FieldWidget } from 'objects';
 import { Body } from '@/components/ui/ds';
 import type { Question } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
-import type { View, ViewBudgets, ViewChanges } from '@/lib/viewParts';
+import type { View, ViewAsks, ViewBudgets, ViewChanges } from '@/lib/viewParts';
 import { Dash } from '@/components/catalog';
 import { ViewNode } from '../../closeout/ViewNode';
 
@@ -28,6 +28,7 @@ export function FieldWidgetView({
   questions = null,
   budgets = null,
   changes = null,
+  asks = null,
   awaiting = false,
   named = true,
 }: {
@@ -40,11 +41,12 @@ export function FieldWidgetView({
   questions?: readonly Frozen<Question>[] | null;
   budgets?: ViewBudgets | null;
   changes?: ViewChanges | null;
+  asks?: ViewAsks | null;
   awaiting?: boolean;
   named?: boolean;
 }) {
   const drawn = given && value !== null && value !== undefined;
-  const made = { step, awaiting, questions: () => questions, budgets, changes, asks: null, output: { [name]: value }, headed: named };
+  const made = { step, awaiting, questions: () => questions, budgets, changes, asks, output: { [name]: value }, headed: named };
   const key = fieldKey(name);
   const own = { root: key, elements: { [key]: fieldPartOf(widget, { name, schema: null, shape: null, value }, questions ? [name] : []) } };
   return (

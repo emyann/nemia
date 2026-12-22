@@ -195,7 +195,7 @@ export function changesNamed(flag: 'accept' | 'decline', typed: readonly string[
 /** What the next tick files once a step is approved, in words. */
 const thenWords = ({ step, next, hold }: RunApproved) =>
   hold
-    ? 'the changes you accepted are filed at the next tick, and what follows waits'
+    ? 'what follows waits, but for any change it accepted'
     : next === 'step'
       ? `the next tick files ${step}`
       : next === 'waiting'

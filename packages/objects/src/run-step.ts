@@ -695,6 +695,7 @@ const StepAskOn = Schema.Struct({
  */
 export const StepAsk = Schema.Struct({
   name: Schema.String.annotate({ description: "The ask's name, unique among the step's asks." }),
+  field: Schema.String.annotate({ description: "The field of the step's closeout that asks it." }),
   kind: Schema.Literals(STEP_ASK_KINDS).annotate({
     description: 'What is asked: wait, on a run or a card to succeed; or do, a thing only a person can do outside Nemia.',
   }),

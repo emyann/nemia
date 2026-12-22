@@ -18,9 +18,9 @@ import { cardWaitsOf, type CardLook, type CardRelease } from './waits.ts';
 
 /**
  * A card as a wait on it stands: where its work stands (`release`), the run it stands at read as a run waited on (`parent`), the runs of
- * its own work (`runs`), and the card itself where the inbox has it.
+ * its own work (`runs`) and those of them that have not released their waiters (`open`), and the card itself where the inbox has it.
  */
-export type CardStood = { release: CardRelease; parent: ParentRun; runs: string[]; card?: InboxCard };
+export type CardStood = { release: CardRelease; parent: ParentRun; runs: string[]; open: string[]; card?: InboxCard };
 
 /** The runs of the work of one card: the run that holds its claim, then each run a workflow node of one of them started. */
 const workOf = Effect.fnUntraced(function* (card: string) {
@@ -49,6 +49,29 @@ const stoodAt = Effect.fnUntraced(function* (look: CardLook | undefined, parents
   const at = look?.runs.find((run) => !run.released)?.id;
   if (at === undefined) return { standing: { kind: 'waiting', on: 'unread' }, at: '' } satisfies ParentRun;
   return { ...(yield* keptParent(at, parents)), at } satisfies ParentRun;
+});
+
+/** Where a card the store no longer has stands. */
+const GONE = waitStanding({ known: false, status: null, released: false });
+
+/**
+ * The run that released a card's waiters, read as a run waited on: of the first card, the card itself or one its work was passed on to,
+ * whose every run released them, the run a person released, else the last.
+ */
+const releasedAt = Effect.fnUntraced(function* (looks: ReadonlyMap<string, CardLook>, name: string, parents: Parents) {
+  const cards = new Set([name]);
+  for (const card of cards) {
+    const look = looks.get(card);
+    if (!look?.runs.length || look.runs.some((run) => !run.released)) {
+      for (const next of look?.onward ?? []) cards.add(next);
+      continue;
+    }
+    const ended: (ParentRun & { at: string })[] = [];
+    for (const { id } of look.runs) ended.push({ ...(yield* keptParent(id, parents)), at: id });
+    const by = ended.find(({ standing }) => standing.kind === 'released' && standing.by === 'hand') ?? ended.at(-1);
+    if (by) return by satisfies ParentRun;
+  }
+  return { standing: { kind: 'released', by: 'succeeded' }, at: '' } satisfies ParentRun;
 });
 
 /** The look at each of `cards` and at every card one was passed on to, by name, each taken once by `lookedAt`. */
@@ -80,17 +103,18 @@ export const cardsStood = Effect.fnUntraced(function* (cards: readonly string[],
   for (const name of new Set(cards)) {
     const [wait] = cardWaitsOf([name], (card) => looks.get(card) ?? { known: false, runs: [], onward: [] });
     const release: CardRelease = wait === undefined ? { kind: 'released' } : wait.release;
-    const runs = (looks.get(name)?.runs ?? []).map((run) => run.id);
+    const own = looks.get(name)?.runs ?? [];
+    const runs = own.map((run) => run.id);
+    const open = own.flatMap((run) => (run.released ? [] : [run.id]));
     const entry = entries.find((e) => e.file === `${name}.md`);
     const read = entry === undefined ? undefined : cardOrWhy(entry.file, entry.text);
     const card = read !== undefined && 'card' in read ? { card: read.card } : {};
     if (release.kind === 'waiting') {
-      stood.set(name, { release, parent: yield* stoodAt(looks.get(release.card), parents), runs, ...card });
+      stood.set(name, { release, parent: yield* stoodAt(looks.get(release.card), parents), runs, open, ...card });
       continue;
     }
-    const standing: ParentRun['standing'] =
-      release.kind === 'released' ? { kind: 'released', by: 'succeeded' } : waitStanding({ known: false, status: null, released: false });
-    stood.set(name, { release, parent: { standing, at: runs.at(-1) ?? '' }, runs, ...card });
+    const parent = release.kind === 'released' ? yield* releasedAt(looks, name, parents) : { standing: GONE, at: runs.at(-1) ?? '' };
+    stood.set(name, { release, parent, runs, open, ...card });
   }
   return stood;
 });

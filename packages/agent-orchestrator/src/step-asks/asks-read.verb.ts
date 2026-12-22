@@ -85,9 +85,8 @@ const edgesOfRun = Effect.fnUntraced(function* (id: string) {
 /** What a card waits on: the runs of its work not yet released and the cards it was passed on to, or, not started, its `after:`. */
 const edgesOfCard = (name: string, stood: CardStood | undefined, onward: string | undefined) => {
   if (stood === undefined || stood.release.kind === 'released') return [];
-  const at = stood.parent.at;
   return [
-    ...(at ? [[at, `card ${name}'s work is ${at}`] satisfies WaitEdge as WaitEdge] : []),
+    ...stood.open.map((at) => [at, `card ${name}'s work is ${at}`] satisfies WaitEdge),
     ...(onward === undefined || onward === name
       ? []
       : [[cardKey(onward), `card ${name} went on as card ${onward}`] satisfies WaitEdge as WaitEdge]),
@@ -153,6 +152,21 @@ const waitRefusal = Effect.fnUntraced(function* (run: Run, stood: WaitStood, par
 });
 
 /**
+ * Why the store refuses each of a step's waits it refuses, by the ask's name, in words that name the fix.
+ * @param run The run the step is of.
+ * @param waits The step's waits, each with where it stands.
+ * @param parents The runs already read, by id; every run read here is kept in it.
+ */
+export const waitsRefused = Effect.fnUntraced(function* (run: Run, waits: readonly WaitStood[], parents: Parents = passParents()) {
+  const refused: Record<string, string> = {};
+  for (const stood of waits) {
+    const why = yield* waitRefusal(run, stood, parents);
+    if (why !== null) refused[stood.ask.name] = why;
+  }
+  return refused;
+});
+
+/**
  * The steps whose asks a pass judges by the store now, each task once: one whose task reads `succeeded`, that may declare asks, and whose
  * record does not say that task was judged (`StepRecord.asksRead`). Not one signed under a tick that judged none, as `filesDue` says it.
  */
@@ -189,11 +203,7 @@ export const readAsks = Effect.fnUntraced(function* (run: Run, r: Reads, parents
     const record = run.steps[step.name];
     if (!record?.taskId) continue;
     const waits = stepAsksOf(step, r.signedOff(step.name)).flatMap((ask) => (ask.kind === 'wait' ? [ask] : []));
-    const refused: Record<string, string> = {};
-    for (const stood of yield* waitsStood(waits, parents)) {
-      const why = yield* waitRefusal(run, stood, parents);
-      if (why !== null) refused[stood.ask.name] = why;
-    }
+    const refused = yield* waitsRefused(run, yield* waitsStood(waits, parents), parents);
     run.steps[step.name] = { ...record, asksRead: { taskId: record.taskId, refused } };
     const names = Object.keys(refused);
     if (names.length) notes.push(`${step.name}: its closeout asks ${names.join(', ')}, which the run refuses — not accepted`);

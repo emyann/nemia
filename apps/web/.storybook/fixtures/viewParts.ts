@@ -58,7 +58,7 @@ const SHAPED_GATE = {
 
 /** One ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
 const ask = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
-  ({ name, kind: 'do', words, why, state: 'open', metAt: null, metBy: null, on: null, holds: false, command: null, ...over }) satisfies StepAsk;
+  ({ name, field: 'asks', kind: 'do', words, why, state: 'open', metAt: null, metBy: null, on: null, holds: false, command: null, ...over }) satisfies StepAsk;
 
 /** What a wait is on, at work unless `over` says otherwise. */
 const on = (name: string, message: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>

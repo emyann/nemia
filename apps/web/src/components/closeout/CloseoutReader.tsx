@@ -250,6 +250,7 @@ function Part({
         questions={closeout?.questions.find((q) => q.field === field.name)?.questions ?? null}
         budgets={step.gate?.budgets ?? null}
         changes={step.gate?.changes ?? null}
+        asks={step.stepAsks ?? null}
         awaiting={step.gate?.awaiting ?? false}
       />
     </div>

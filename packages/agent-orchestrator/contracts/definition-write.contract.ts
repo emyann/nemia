@@ -4,14 +4,14 @@
  * factory's namespace, `default` among them —, what it does, the origin of the definition it addresses there (`none` where nothing is at
  * the name), the factories that use it (`users`, each that has added it or fills a step with it), and its kind. The api writes the
  * person's library at the library's level, never a checkout nor what Nemia builds in: a builtin is never changed in place, and a replace
- * of one is written as the person's copy that shadows it. A library definition a factory uses is never removed: the refusal names each.
- * A factory's own definitions — its tree, origin `factory` — change the factory's way, a proposal the person approves, or an agent its
- * roles let, at auto: a replace of a factory's own Workflow in its namespace goes on, saved as a proposal filed and approved by its caller
- * in one call (`saveProgram`); any other write of a factory's own is refused naming `nemia propose -f <file> -n <factory>`. A checkout's
- * definition (origin `repo`) is changed in its repository, by a commit there, never through the api; a library definition is written at
- * the library, never in a namespace. So a refusal in a namespace says which way the definition changes (`way`): the library's, the
- * factory's or the repository's. Its kind is the api's answer (its `refusedAs`); its words are nobody's law. A version's judgement stays
- * `definitionVersionRefusal`'s and `workflowVersionRefusal`'s, after this one lets a write through.
+ * of one is written as the person's copy that shadows it. A library definition a factory uses is never removed: the refusal names each. A
+ * factory's own definitions — its tree, origin `factory` — change the factory's way, a proposal the person approves, or an agent its roles
+ * let, at auto: a replace of a factory's own Workflow or Agent in its namespace goes on, saved as a proposal filed and approved by its
+ * caller in one call (`saveProgram`); any other write of a factory's own is refused naming `nemia propose -f <file> -n <factory>`. A
+ * checkout's definition (origin `repo`) is changed in its repository, by a commit there, never through the api; a library definition is
+ * written at the library, never in a namespace. So a refusal in a namespace says which way the definition changes (`way`): the library's,
+ * the factory's or the repository's. Its kind is the api's answer (its `refusedAs`); its words are nobody's law. A version's judgement
+ * stays `definitionVersionRefusal`'s and `workflowVersionRefusal`'s, after this one lets a write through.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { DefinitionOrigin, Kind, WriteWay as ObjectsWriteWay } from 'objects';
@@ -52,9 +52,9 @@ export type WriteRefused = {
 const sameNames = (a: readonly string[] | undefined, b: readonly string[]) =>
   a !== undefined && a.length === b.length && a.every((name, i) => name === b[i]);
 
-/** Whether a write in a namespace replaces a factory's own Workflow: the one write there that is saved as an approved proposal. */
+/** Whether a write in a namespace replaces a factory's own Workflow or Agent: the writes there that are saved as an approved proposal. */
 const savedInTheFactory = (at: WriteAt, does: DefinitionWrite, there: WriteThere, kind: DefinitionKind) =>
-  at === 'factory' && does === 'replace' && there === 'factory' && kind === 'Workflow';
+  at === 'factory' && does === 'replace' && there === 'factory' && (kind === 'Workflow' || kind === 'Agent');
 
 const definitionWriteRefusalSpec = spec<
   (at: WriteAt, does: DefinitionWrite, there: WriteThere, users: readonly string[], kind: DefinitionKind) => WriteRefused | null
@@ -62,8 +62,8 @@ const definitionWriteRefusalSpec = spec<
   /** The library holds the person's definitions and Nemia's builtins alone: no factory's tree, no repository. */
   requires: ({ input: [at, , there] }) => at === 'factory' || there === 'user' || there === 'builtin' || there === 'none',
   ensures: {
-    factoryWorkflowSaved: {
-      description: "A replace of a factory's own Workflow in its namespace goes on: it is saved as a proposal its caller approves",
+    factoryWorkflowOrAgentSaved: {
+      description: "A replace of a factory's own Workflow or Agent in its namespace goes on: it is saved as a proposal its caller approves",
       condition: ({ input: [at, does, there, , kind], output }) => !savedInTheFactory(at, does, there, kind) || output === null,
     },
     factoryDefinitionsTheFactorysWay: {

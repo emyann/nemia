@@ -1,18 +1,18 @@
 /**
- * The two sources of the Add box beside your library — a catalog's skill, and a URL — and the facts a look at the source shows before
- * Add: where it is from, the commit it will be pinned to, its license and the catalog's trust label. Each part is drawn from its props,
- * for its stories; `AddSkill` reads and writes.
+ * The two sources of the Library's Add — a URL and a catalog's skill — and the facts a look at the source shows before Add: where it is
+ * from, the commit it will be pinned to, its license and the catalog's trust label. Each part is drawn from its props; `AddLibrarySkill`
+ * reads and writes.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import type { SkillGets } from 'objects';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
-import type { CatalogChoice } from '../../../contracts/skill-add.contract';
+import type { CatalogChoice } from '../../../contracts/library-skill.contract';
 import { CopyId, CutSelect, CutTextField, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { TrustTag } from '@/components/library/TrustTag';
 import { Body, Button, Label, Segment, SegmentedButton } from '@/components/ui/ds';
-import type { InstallSource, LibrarySkillChoice } from '@/lib/api/skills';
+import type { InstallSource } from '@/lib/api/skills';
+import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';
+import { TrustTag } from './TrustTag';
 
 /** A catalog the box offers, with the items it holds as the box reads them. */
 export type CatalogOption = {
@@ -30,11 +30,26 @@ export type PlanState =
   | { kind: 'refused'; error: Error }
   | { kind: 'read'; plan: SkillInstallPlan };
 
+/** The catalog's skills your library has already, each linked to its page; nothing where it has none. */
+function Held({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <Body size="small" component="p" data-skill-source-held className="m-0 text-on-surface-variant [overflow-wrap:anywhere]">
+      In your library:{' '}
+      {names.map((name, at) => (
+        <Fragment key={name}>
+          {at > 0 && ', '}
+          <TextLink {...definitionLink('skill', 'user', name, {})}>{name}</TextLink>
+        </Fragment>
+      ))}
+    </Body>
+  );
+}
+
 /**
- * The catalogs, and the skills of the one chosen that the box offers: those neither the list nor your library holds. A catalog with none
- * says why, and a marketplace's plugins are installed on its page.
+ * The catalogs, and the skills of the one chosen that your library does not hold, one to choose; those it holds are
+ * linked under them. A catalog with none to add says why, and a marketplace's plugins are installed on its page.
  * @param props.catalogs The catalogs held.
- * @param props.listed The names of the rows the factory's list holds.
  * @param props.library The names of the skills your library holds.
  * @param props.catalog The chosen catalog's name, or null.
  * @param props.item The chosen skill's name, or null.
@@ -43,7 +58,6 @@ export type PlanState =
  */
 export function CatalogSource({
   catalogs,
-  listed,
   library,
   catalog,
   item,
@@ -51,7 +65,6 @@ export function CatalogSource({
   onItem,
 }: {
   catalogs: readonly CatalogOption[];
-  listed: readonly string[];
   library: readonly string[];
   catalog: string | null;
   item: string | null;
@@ -60,15 +73,16 @@ export function CatalogSource({
 }) {
   if (catalogs.length === 0)
     return (
-      <Body size="medium" colorRole="on-surface-variant" data-add-skill-no-catalogs>
+      <Body size="medium" colorRole="on-surface-variant" data-skill-source-no-catalogs>
         No catalogs. Add one in <TextLink to="/catalogs">Catalogs</TextLink>.
       </Body>
     );
   const chosen = catalogs.find((one) => one.name === catalog);
-  const offered = (chosen?.items ?? []).filter((one) => catalogSkillOfferOf(one, listed, library).kind === 'add');
+  const offered = (chosen?.items ?? []).filter((one) => catalogSkillOfferOf(one, library).kind === 'add');
+  const held = (chosen?.items ?? []).filter((one) => ['installed', 'held'].includes(catalogSkillOfferOf(one, library).kind));
   const plugins = (chosen?.items ?? []).some((one) => one.kind === 'plugin');
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-add-skill-catalog>
+    <div className="flex min-w-0 flex-col gap-3" data-skill-source-catalog>
       <CutSelect
         label="Catalog"
         choices={catalogs.map((one) => ({ id: one.name, label: one.name }))}
@@ -79,23 +93,23 @@ export function CatalogSource({
         <div className="flex min-w-0 flex-col gap-2">
           {offered.length > 0 ? (
             <>
-              <Label size="large" component="span" id="add-skill-catalog-item">
+              <Label size="large" component="span" id="skill-source-item">
                 Skill
               </Label>
-              <RadioTileGroup aria-labelledby="add-skill-catalog-item" value={item ?? ''} onChange={onItem} layout="column">
+              <RadioTileGroup aria-labelledby="skill-source-item" value={item ?? ''} onChange={onItem} layout="column">
                 {offered.map((one) => (
                   <RadioTile
                     key={one.name}
                     value={one.name}
                     title={one.name}
                     description={one.description ?? ''}
-                    data-add-skill-item={one.name}
+                    data-skill-source-item={one.name}
                   />
                 ))}
               </RadioTileGroup>
             </>
           ) : (
-            <Body size="medium" colorRole="on-surface-variant" data-add-skill-catalog-none>
+            <Body size="medium" colorRole="on-surface-variant" data-skill-source-catalog-none>
               {plugins ? 'Plugins only. Install one on ' : 'Nothing to add. See '}
               <TextLink to="/catalogs/$catalog" params={{ catalog: chosen.name }}>
                 its page
@@ -103,6 +117,7 @@ export function CatalogSource({
               .
             </Body>
           )}
+          <Held names={held.map((one) => one.name)} />
         </div>
       )}
     </div>
@@ -134,17 +149,17 @@ export function UrlSource({
   pending: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-add-skill-url>
+    <div className="flex min-w-0 flex-col gap-3" data-skill-source-url>
       <CutTextField
         label="Source"
-        description="owner/repo, a GitHub or git URL, or a local path."
+        description="A skills.sh link, owner/repo, a git URL or a local path."
         value={source}
         onChange={onSource}
-        data-add-skill-source
+        data-skill-source-text
       />
-      <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-add-skill-name />
+      <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
       <div>
-        <Button variant="outlined" data-add-skill-look isDisabled={source.trim() === '' || pending} onPress={onLook}>
+        <Button variant="outlined" data-skill-source-look isDisabled={source.trim() === '' || pending} onPress={onLook}>
           {pending ? 'Looking up…' : 'Look it up'}
         </Button>
       </div>
@@ -182,10 +197,10 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
     );
   if (state.kind === 'refused')
     return (
-      <div data-add-skill-refused>
+      <div data-skill-source-refused>
         <Refusal error={state.error} not="Not found" />
         {severalHint && (
-          <Body size="small" colorRole="on-surface-variant" className="mt-2" data-add-skill-several>
+          <Body size="small" colorRole="on-surface-variant" className="mt-2" data-skill-source-several>
             Several skills? Name one in Skill.
           </Body>
         )}
@@ -194,7 +209,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
   const { installed: found, name, description } = state.plan;
   const license = found.license.name ?? found.license.file;
   return (
-    <div data-add-skill-plan={name} className="@container flex min-w-0 flex-col gap-2 border border-outline-variant p-3">
+    <div data-skill-source-plan={name} className="@container flex min-w-0 flex-col gap-2 border border-outline-variant p-3">
       <Body size="medium" component="div">
         <strong>{name}</strong>
         {description !== null && <span className="text-on-surface-variant"> · {description}</span>}
@@ -205,7 +220,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
           <span className="text-on-surface-variant"> · {found.ref}</span>
         </Fact>
         <Fact name="Commit">
-          <span data-add-skill-commit>
+          <span data-skill-source-commit>
             <CopyId id={found.commit} of="commit" wrap />
           </span>
         </Fact>
@@ -216,47 +231,13 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
   );
 }
 
-/** The two choices the box asks, who gets the skill; the third, the runs in one repository, is the row's own control. */
-export type Asked = Extract<SkillGets, 'every-run' | 'named'>;
-
-/** What each choice says. */
-const CHOICES: readonly { gets: Asked; title: string }[] = [
-  { gets: 'every-run', title: 'Every run' },
-  { gets: 'named', title: 'Only where named' },
-];
-
-/**
- * Who gets the skill, asked each time, with neither chosen at first.
- * @param props.gets The choice made, or null.
- * @param props.onChange Called with the choice.
- */
-export function GetsAsked({ gets, onChange }: { gets: Asked | null; onChange: (gets: Asked | null) => void }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Label size="large" component="span" id="add-skill-gets">
-        Who gets it?
-      </Label>
-      <RadioTileGroup
-        aria-labelledby="add-skill-gets"
-        value={gets ?? ''}
-        onChange={(next) => onChange(CHOICES.find((one) => one.gets === next)?.gets ?? null)}
-      >
-        {CHOICES.map((one) => (
-          <RadioTile key={one.gets} value={one.gets} title={one.title} data-add-skill-gets={one.gets} />
-        ))}
-      </RadioTileGroup>
-    </div>
-  );
-}
-
-/** Where the skill comes from: your library (and Nemia's own), a catalog, or a URL. */
-export type From = 'library' | 'catalog' | 'url';
+/** Where the skill comes from: a URL (or a repository's name or path), or a catalog. */
+type From = 'url' | 'catalog';
 
 /** The sources, as the switch names them. */
 const SOURCES: readonly { from: From; label: string }[] = [
-  { from: 'library', label: 'Library' },
-  { from: 'catalog', label: 'Catalog' },
   { from: 'url', label: 'URL' },
+  { from: 'catalog', label: 'Catalog' },
 ];
 
 /**
@@ -268,15 +249,15 @@ export function SourceSwitch({ from, onChange }: { from: From; onChange: (from: 
   return (
     <SegmentedButton
       aria-label="Where the skill comes from"
-      data-add-skill-from
+      data-skill-source-from
       selectionMode="single"
       disallowEmptySelection
       selectedKeys={[from]}
-      onSelectionChange={(keys) => onChange(SOURCES.find((one) => one.from === [...keys][0])?.from ?? 'library')}
+      onSelectionChange={(keys) => onChange(SOURCES.find((one) => one.from === [...keys][0])?.from ?? 'url')}
       className="flex flex-wrap"
     >
       {SOURCES.map((one) => (
-        <Segment key={one.from} id={one.from} data-add-skill-from-choice={one.from} className="flex-none">
+        <Segment key={one.from} id={one.from} data-skill-source-from-choice={one.from} className="flex-none">
           {one.label}
         </Segment>
       ))}
@@ -284,55 +265,17 @@ export function SourceSwitch({ from, onChange }: { from: From; onChange: (from: 
   );
 }
 
-/** The skill's own line under its name: what it is for, then whose it is. */
-const sayOf = (skill: LibrarySkillChoice) =>
-  [skill.description, skill.origin === 'builtin' ? 'Built in' : 'Library'].filter((part) => part !== null).join(' · ');
-
-/**
- * The skills of your library and Nemia's own the box offers, one to choose; a line saying so where there are none.
- * @param props.skills The skills offered.
- * @param props.skill The one chosen, or null.
- * @param props.onChange Called with the skill chosen.
- */
-export function LibrarySource({
-  skills,
-  skill,
-  onChange,
-}: {
-  skills: readonly LibrarySkillChoice[];
-  skill: string | null;
-  onChange: (name: string) => void;
-}) {
-  if (skills.length === 0)
-    return (
-      <Body size="medium" colorRole="on-surface-variant" data-add-skill-none>
-        Nothing to add
-      </Body>
-    );
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Label size="large" component="span" id="add-skill-which">
-        Skill
-      </Label>
-      <RadioTileGroup aria-labelledby="add-skill-which" value={skill ?? ''} onChange={onChange} layout="column">
-        {skills.map((one) => (
-          <RadioTile key={one.name} value={one.name} title={one.name} description={sayOf(one)} data-add-skill-choice={one.name} />
-        ))}
-      </RadioTileGroup>
-    </div>
-  );
-}
-
 /**
  * What the person has chosen of a source, and the source to look up it names: a catalog's skill at once, a URL once it is looked up.
  * @param catalogs The catalogs held, whose repository a chosen skill is fetched from.
  * @param onSource Called with the source to look up, or null where none is asked.
+ * @param link The source the URL is filled with at first, not looked up until the person asks.
  */
-export function useSourceChoice(catalogs: readonly CatalogOption[], onSource: (source: InstallSource | null) => void) {
-  const [from, setFrom] = useState<From>('library');
+export function useSourceChoice(catalogs: readonly CatalogOption[], onSource: (source: InstallSource | null) => void, link: string) {
+  const [from, setFrom] = useState<From>('url');
   const [catalog, setCatalog] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(link);
   const [urlSkill, setUrlSkill] = useState('');
   const [looked, setLooked] = useState<InstallSource | null>(null);
   const url0 = catalogs.find((one) => one.name === catalog)?.url;

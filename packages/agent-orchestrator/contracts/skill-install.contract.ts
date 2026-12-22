@@ -1,12 +1,17 @@
 /**
  * A skill installed from its source, pinned (agent-orchestrator, src/skills/install/install.ts): what the source a person types names
- * (`skillSourceOf`), and what an update of an installed skill does (`skillUpdateOf`).
+ * (`skillSourceOf`, and `skillsShSourceOf` for a page of skills.sh), and what an update of an installed skill does (`skillUpdateOf`).
  *
  * A source is read as the `skills` CLI reads one: `owner/repo`, a repository on GitHub; a GitHub URL of a folder,
  * `https://github.com/<owner>/<repo>/tree/<ref>/<path>`, which names the ref and the skill's path; any other git URL, over https, http,
  * ssh, git or file, or in git's scp-like form; or an absolute path on the daemon's machine, a git repository there (the client resolves a
  * relative one before it sends it). Nemia holds no credential: a URL that carries a password is refused. The ref of a tree URL is its
  * first segment after `/tree/`, as the `skills` CLI takes it; a ref with a slash in it is given by `--ref`.
+ *
+ * The address of a page of skills.sh, `https://www.skills.sh/<owner>/<repo>/<skill>` (with or without `www.`), is read before any of these,
+ * by its segments: that repository on GitHub and the skill's name, or, for `https://www.skills.sh/<owner>/<repo>`, the repository alone.
+ * The page is never fetched. Any other address there is refused: a page under `/site/`, whose skill is a website's and in no repository,
+ * among them.
  *
  * An update is judged on digests alone, each the digest of a skill's whole folder (`installDigest`): the pin the lock holds (its commit,
  * and the folder's digest at the install), the library's folder now, and the folder at the tip of the ref the pin follows. A local edit
@@ -15,9 +20,18 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What a source names: a git repository with the ref and the skill's path where the source says them, or the refusal, naming the fix. */
+/**
+ * What a source names: a git repository with the ref, the skill's path and the skill's name where the source says them, or the refusal,
+ * naming the fix.
+ */
 export type SkillSource =
-  | { readonly kind: 'git'; readonly url: string; readonly ref: string | null; readonly path: string | null }
+  | {
+      readonly kind: 'git';
+      readonly url: string;
+      readonly ref: string | null;
+      readonly path: string | null;
+      readonly skill: string | null;
+    }
   | { readonly kind: 'refused'; readonly message: string };
 
 const GITHUB = 'https://github.com/';
@@ -148,11 +162,48 @@ const skillSourceSpec = spec<(given: string) => SkillSource>({
       description: "A skill's path never climbs out of its repository nor steps aside",
       condition: ({ output }) => output.kind !== 'git' || output.path === null || staysInside(output.path),
     },
+    namesNoSkill: {
+      description: 'None of these forms names a skill: `--skill` does, or a page of skills.sh',
+      condition: ({ output }) => output.kind !== 'git' || output.skill === null,
+    },
   },
 });
 
 /** `skillSourceOf`'s type, which `src/skills/install/install.ts` takes. */
 export type SkillSourceOf = Implementation<typeof skillSourceSpec>;
+
+/** Whether `name` is a name in a page's address: not empty, no query, fragment or space in it, and no step aside. */
+const isName = (name: string) =>
+  name.length > 0 && name !== '.' && name !== '..' && !name.includes('?') && !name.includes('#') && !name.includes(' ');
+
+/** Whether the page is one of a repository, whose first segment is its owner: under `site` are the skills of websites. */
+const isRepositorys = (segments: readonly string[]) =>
+  (segments.length === 2 || segments.length === 3) && segments.every(isName) && segments.at(0) !== 'site';
+
+const skillsShSourceSpec = spec<(segments: readonly string[]) => SkillSource>({
+  ensures: {
+    repositoryOnGitHub: {
+      description: 'A page of a repository, or of a skill of it, names that repository on GitHub, at its default branch and no folder',
+      condition: ({ input: [segments], output }) =>
+        !isRepositorys(segments) ||
+        (output.kind === 'git' &&
+          output.url === GITHUB + (segments.at(0) ?? '') + '/' + (segments.at(1) ?? '') &&
+          output.ref === null &&
+          output.path === null),
+    },
+    skillNamedByItsPage: {
+      description: "A skill's page names the skill, and a repository's page names none",
+      condition: ({ input: [segments], output }) => output.kind !== 'git' || output.skill === (segments.at(2) ?? null),
+    },
+    otherPageRefused: {
+      description: "Any other page is refused, a website's skill under /site/ among them: it names no repository",
+      condition: ({ input: [segments], output }) => isRepositorys(segments) || output.kind === 'refused',
+    },
+  },
+});
+
+/** `skillsShSourceOf`'s type, which `src/skills/install/install.ts` takes: the segments of the page's path, its host left out. */
+export type SkillsShSourceOf = Implementation<typeof skillsShSourceSpec>;
 
 /**
  * What an update is judged on: the pin (`pinned`, the commit and the folder's digest at the install), the library's folder now (`local`,

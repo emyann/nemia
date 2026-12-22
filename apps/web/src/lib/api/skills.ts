@@ -81,6 +81,8 @@ const skillsInQuery = (namespace: string) =>
  */
 export type FactorySkillRow = {
   name: string;
+  /** The name as a `skills:` line spells it: with its volume (`<skill>@<volume>`) where two volumes hold the name. */
+  written: string;
   description: string | null;
   origin: DefinitionOrigin | null;
   storedIn: SkillHeldIn | null;
@@ -111,10 +113,23 @@ const originOfStored = (storedIn: SkillHeldIn | null) =>
         } as const satisfies Record<SkillHeldIn, DefinitionOrigin>
       )[storedIn];
 
-/** A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`). */
-const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList['items'][number] | undefined) =>
-  ({
+/** The name of a SkillUse's skill as a `skills:` line spells it: the bare one, but where the api lists it for each volume that holds it. */
+const writtenOf = (use: SkillUseList['items'][number], served: ReadonlyMap<string, unknown>) => {
+  const inVolume = `${use.metadata.name}@${use.status.volume}`;
+  return !served.has(use.metadata.name) && served.has(inVolume) ? inVolume : use.metadata.name;
+};
+
+/**
+ * A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`).
+ * @param use The row of the factory's list.
+ * @param served The skills the factory is served, by name.
+ */
+export const factorySkillRowOf = (use: SkillUseList['items'][number], served: ReadonlyMap<string, SkillList['items'][number]>) => {
+  const written = writtenOf(use, served);
+  const skill = served.get(written);
+  return {
     name: use.metadata.name,
+    written,
     description: skill?.spec.description ?? skill?.status.entry?.description ?? null,
     origin: originOfStored(use.status.storedIn),
     storedIn: use.status.storedIn,
@@ -126,7 +141,8 @@ const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList[
     namedBy: [...new Set(use.status.namedBy.map((who) => who.name))],
     missing: use.status.state === 'missing' ? (use.status.message ?? 'Not found.') : null,
     installed: skill?.status.installed ?? null,
-  }) satisfies FactorySkillRow;
+  } satisfies FactorySkillRow;
+};
 
 /**
  * Every skill a factory uses, once each, with where it is stored and who gets it: the table of its Skills page.
@@ -138,7 +154,7 @@ export const factorySkillTableQuery = (factory: string) =>
     queryFn: async () => {
       const [uses, skills] = await Promise.all([skillUses.list(namespaceOf(factory)), served.list(namespaceOf(factory))]);
       const byName = new Map(skills.map((skill) => [skill.metadata.name, skill]));
-      return uses.map((use) => factorySkillRowOf(use, byName.get(use.metadata.name))) satisfies FactorySkillRow[];
+      return uses.map((use) => factorySkillRowOf(use, byName)) satisfies FactorySkillRow[];
     },
   });
 
@@ -178,7 +194,38 @@ export const librarySkillChoicesQuery = () =>
       })) satisfies LibrarySkillChoice[],
   });
 
-/** What the Add box asks of a source: the text typed, the skill's name where it holds several, and the commit shown. */
+/** A skill of the store's library as its page says who uses it: whose it is, its folder, its version, and the factories that use it. */
+export type LibrarySkill = { origin: 'user' | 'builtin'; dir: string; version: string; factories: string[] };
+
+/**
+ * One skill of the store's library with the factories that use it, read from disk now. Keyed under `['skills']`, so a write of a skill or
+ * of a factory's list reads it again.
+ * @param origin Whose it is: yours, or Nemia's own.
+ * @param name The skill's name, its folder's.
+ */
+export const librarySkillQuery = (origin: 'user' | 'builtin', name: string) =>
+  queryOptions({
+    queryKey: ['skills', 'library', origin, name],
+    queryFn: async () => {
+      const skill = await library.skill(name, origin);
+      return {
+        origin,
+        dir: skill.status.dir,
+        version: skill.metadata.resourceVersion,
+        factories: [...(skill.status.factories ?? [])],
+      } satisfies LibrarySkill;
+    },
+  });
+
+/**
+ * Removes a skill of your library, its folder with it. Rejects with a `WriteRefusal` in the package's words: one changed since it was
+ * read, or one a factory uses.
+ * @param name The skill's name, its folder's.
+ * @param version The version it was read at (`LibrarySkill.version`).
+ */
+export const removeLibrarySkill = (name: string, version: string) => library.removeSkill(name, version);
+
+/** What the Library's Add asks of a source: the text typed, the skill's name where it holds several, and the commit shown. */
 export type InstallSource = { source: string; skill?: string; commit?: string };
 
 /** The install a source typed in the box asks for: trimmed, with the skill's name only where one is given. */

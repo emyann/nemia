@@ -141,6 +141,14 @@ export const AgentStatus = Schema.Struct({
       description: "The files a removal took, on that answer alone: the agent's file and a schema no other agent names.",
     }),
   ),
+  savesApproved: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Whether the caller's own save of this agent would be approved by the caller; on a factory's own agent read alone.",
+    }),
+  ),
+  savedAs: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The proposal a save was recorded as, applied, on that answer alone.' }),
+  ),
 }).annotate({
   description:
     'What Nemia reads of the agent: where it was found, the steps that name it and those it fills, the skills it gives, where it was copied from, why it does not read, and its revision.',

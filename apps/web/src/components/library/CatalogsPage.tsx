@@ -5,6 +5,7 @@ import { CutFrame, CutPress, CutTextField, Glyph, Moving, MovingGroup, TextLink 
 import { Refusal } from '@/components/gate/Ask';
 import { Body, Label, Segment, SegmentedButton, Title } from '@/components/ui/ds';
 import { catalogCounts } from '@/lib/catalogCounts';
+import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog, CATALOGS_KEY, catalogsQuery } from '@/lib/api/catalogs';
 import { Instant } from '@/components/time/Instant';
 import { TrustTag } from './TrustTag';
@@ -25,7 +26,14 @@ const countsLine = (catalog: Catalog) => {
   return rows.length === 0 ? 'No items' : rows.map(({ kind, count }) => `${count}\xa0${KIND_WORDS[kind][count === 1 ? 0 : 1]}`).join(' · ');
 };
 
-/** The form that adds a catalog from its source, with the label to give it (unreviewed first). A refusal is said in the api's words. */
+/** Whether the api refused a catalog's source as naming one skill, which the Library adds and a catalog does not. */
+const namesOneSkill = (error: Error | null) =>
+  error instanceof WriteRefusal && error.causes.some((cause) => cause.reason === 'FieldValueNotSupported' && cause.field === 'source');
+
+/**
+ * The form that adds a catalog from its source, with the label to give it (unreviewed first). A refusal is said in the api's words; one of
+ * a source that names one skill offers to add that skill to the Library.
+ */
 function AddCatalog() {
   const queryClient = useQueryClient();
   const [source, setSource] = useState('');
@@ -70,6 +78,13 @@ function AddCatalog() {
         </CutPress>
       </div>
       {add.isError && <Refusal error={add.error} not="Not added" />}
+      {namesOneSkill(add.error) && (
+        <Body size="medium" component="p" className="m-0" data-add-catalog-skill>
+          <TextLink to="/library" search={{ add: 'skill', from: add.variables?.source }}>
+            Add to Library
+          </TextLink>
+        </Body>
+      )}
     </section>
   );
 }

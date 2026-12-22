@@ -19,6 +19,9 @@ import path from 'node:path';
 import type { StepRecord } from '../src/run.ts';
 import { isRepositoryRun } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
+import { Effect } from 'effect';
+import { PlaceService } from '../src/place/place.store.ts';
+import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import { decisionFacts, decisionOn } from './screens.ts';
 import { names, namesFor, refusedFor } from './assessed.ts';
@@ -413,6 +416,49 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     await typedOn(['approve', id, 'ship', '--message', 'the findings are filed as follow-up']);
     assert.ok(askText(ROOT, id, 'approve-ship-1') !== undefined, 'the same verb, at a gate: the approval');
     assert.equal((await tick(id)).status, 'succeeded');
+  });
+});
+
+/** The tasks filed for the run `id`. */
+const tasksOf = (id: string) => [...stage.board().tasks.keys()].filter((name) => name.startsWith(id));
+/**
+ * A pass over the run `id` whose place refuses to say what a workspace needs besides itself, then one whose place is not heard on it:
+ * neither files a session, and each notes why of `step`.
+ */
+const unfiled = async (id: string, step: string) => {
+  const before = tasksOf(id);
+  for (const outcome of [{ refused: 'no such folder' }, unreadBy('beside', 'fatal: broke')]) {
+    const place = placeOver(stage.place().place, { beside: () => outcome });
+    const pass = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)).pipe(Effect.provide(PlaceService.layer(place))));
+    assert.deepEqual([pass.filed, pass.tried, pass.looped], [[], [], []]);
+    const said = 'refused' in outcome ? outcome.refused : outcome.unread.said;
+    assert.ok(
+      pass.notes.some((n) => n.startsWith(`${step}: not filed`) && n.includes(said)),
+      pass.notes.join('\n'),
+    );
+  }
+  assert.deepEqual(tasksOf(id), before, 'no session');
+};
+
+describe('REFUSED: a session is not filed while the place has not said what its workspace needs besides itself, and is on the pass that hears it', () => {
+  const s = story(test);
+  let id = '';
+  s.test('a ready step', async () => {
+    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: looped(), isolate: false }))).id;
+    await unfiled(id, 'implement');
+    assert.deepEqual((await tick(id)).filed, ['implement']);
+  });
+  s.test('a try', async () => {
+    stage.board().settle(`${id}-implement`, 'failed');
+    await tick(id);
+    await over(retryRun(id, 'implement', { mode: 'fresh' }));
+    await unfiled(id, 'implement');
+    assert.deepEqual((await tick(id)).tried, ['implement']);
+  });
+  s.test('a round', async () => {
+    await toReview(id, true, SIGNED);
+    await unfiled(id, 'implement');
+    assert.deepEqual((await tick(id)).looped, ['review']);
   });
 });
 

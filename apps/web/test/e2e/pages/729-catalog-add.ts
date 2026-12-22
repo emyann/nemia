@@ -65,10 +65,10 @@ const dryRun = (page: Page) =>
 export default {
   /**
    * A catalog's page offers Add on each block of a repository of packages. On a scratch repository holding the workflow `writer`, Add
-   * opens the sheet, whose real dry run shows what it brings and the start it suggests; the workflow is renamed, the start ticked
-   * (each asks a new dry run) and Add files the plan's digest, which the api answers 200 with the rename and the accepted start in the
-   * body. The Blocks tab then lists the block with its catalog's tag, used by the factory. The page deletes the catalog, the repository
-   * and the factory.
+   * opens the sheet with no factory picked; once the factory is, its real dry run shows what it brings and the start it suggests; the
+   * workflow is renamed, the start ticked (each asks a new dry run) and Add files the plan's digest, which the api answers 200 with
+   * the rename and the accepted start in the body. The Blocks tab then lists the block with its catalog's tag, used by the factory. The
+   * page deletes the catalog, the repository and the factory.
    */
   name: 'catalog-add',
   route: '/',
@@ -89,11 +89,9 @@ export default {
       await idle(there);
       const row = there.locator(`[data-item="${BLOCK}"]`);
       await expectVisible(row, 'the block is listed on its catalog');
-      const first = dryRun(there);
       await row.getByRole('button', { name: `Add ${BLOCK}`, exact: true }).click();
       const sheet = there.locator('[data-catalog-add-sheet]');
       await expectVisible(sheet, 'the sheet opens');
-      await first;
       const picked = dryRun(there);
       await sheet.getByRole('button', { name: /Factory/ }).click();
       await there.getByRole('option', { name: FACTORY, exact: true }).click();

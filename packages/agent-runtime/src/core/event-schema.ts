@@ -73,7 +73,14 @@ const harnessArgs = {
   terminationMessagePath: Schema.optionalKey(Schema.String),
   mounts: Schema.optionalKey(
     Schema.mutable(
-      Schema.Array(Schema.Struct({ path: Schema.String, readOnly: Schema.Boolean, ruled: Schema.optionalKey(Schema.Literal(true)) })),
+      Schema.Array(
+        Schema.Struct({
+          path: Schema.String,
+          readOnly: Schema.Boolean,
+          ruled: Schema.optionalKey(Schema.Literal(true)),
+          backendOnly: Schema.optionalKey(Schema.Literal(true)),
+        }),
+      ),
     ),
   ),
   callAdmission: Schema.optionalKey(Schema.Struct({ command: Strings, tools: Strings })),

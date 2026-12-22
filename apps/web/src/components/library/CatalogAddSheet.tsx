@@ -6,6 +6,7 @@ import { CutSelect, CutTextField, Pending } from '@/components/look';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
 import { factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
 import { CATALOGS_KEY } from '@/lib/api/catalogs';
+import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { PlanOffer } from '../factory/template/UpgradePreview';
 
@@ -52,9 +53,18 @@ const standing = (has: boolean | undefined) => (has === undefined ? 'later' : ha
 /** The words of each standing. */
 const STANDING_WORDS = { ready: 'Ready', missing: 'Missing', later: 'Checked once added' } as const;
 
-/** A suggested start said in words: when it fires, and what it sends there. */
-const startWords = (spec: NonNullable<FactoryUpgradePlan['suggests']>[number]['spec']) =>
-  spec.when.kind === 'time' ? `at each fire of ${spec.when.cron}` : `on each card matching ${spec.when.labelSelector}`;
+/** A start the plan suggests. */
+type Suggested = NonNullable<FactoryUpgradePlan['suggests']>[number];
+
+/** A suggested start said in words: its cron read out, or the cards it starts on. */
+const startWords = (spec: Suggested['spec']) =>
+  spec.when.kind === 'time' ? cronWords(spec.when.cron, spec.when.tz) : `on each card matching ${spec.when.labelSelector}`;
+
+/**
+ * What a ticked start is held by, which a rename of the workflow does not move: what starts it, and the workflow it targets unless the
+ * item is that workflow (`own`), whose name, the start's own following it, a rename changes.
+ */
+const startKey = (start: Suggested, own: boolean) => JSON.stringify([own ? '' : start.spec.target.name, start.spec.when]);
 
 /** What the plan relies on, each with its standing. */
 function Relies({ plan }: { plan: FactoryUpgradePlan }) {
@@ -83,14 +93,29 @@ function Relies({ plan }: { plan: FactoryUpgradePlan }) {
   );
 }
 
-/** What the person chose, and the dry run of it: the factory, the name, the starts ticked and the plan the api answers for them. */
+/**
+ * What the person chose, and the dry run of it: the factory (none until one is picked), the name, the starts ticked and the plan the api
+ * answers for them. A start ticked stays ticked across a rename: the starts accepted are the ticked ones the dry run of the name given,
+ * accepting none, offers, so a rename first asks with none, then with the renamed start once that dry run names it.
+ */
 function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem, 'kind' | 'name'>) {
   const names = useQuery(factoryNamesQuery).data;
-  const [picked, setPicked] = useState('');
+  const [factory, setPicked] = useState('');
   const [draft, setDraft] = useState(item.name);
   const [given, setGiven] = useState(item.name);
-  const [accepted, setAccepted] = useState<readonly string[]>([]);
-  const factory = picked !== '' ? picked : (names?.[0] ?? '');
+  const [ticked, setTicked] = useState<readonly string[]>([]);
+  const ownWorkflow = item.kind === 'workflow';
+  const keyOf = (start: Suggested) => startKey(start, ownWorkflow);
+  const bare = catalogAddAsk(shape, catalog, item, { name: given, accepted: [] });
+  const offered = useQuery({
+    queryKey: ['upgrade-plan', factory, bare],
+    queryFn: () => previewUpgrade(factory, bare ?? {}),
+    enabled: factory !== '' && bare !== null,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  }).data;
+  const accepted = (offered?.suggests ?? []).filter((start) => ticked.includes(keyOf(start))).map((start) => start.name);
   const ask = catalogAddAsk(shape, catalog, item, { name: given, accepted });
   const preview = useQuery({
     queryKey: ['upgrade-plan', factory, ask],
@@ -101,7 +126,10 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     staleTime: 0,
     placeholderData: keepPreviousData,
   });
-  const tick = (start: string, checked: boolean) => setAccepted(checked ? [...accepted, start] : accepted.filter((one) => one !== start));
+  const tick = (start: Suggested, checked: boolean) => {
+    const key = keyOf(start);
+    setTicked(checked ? [...ticked, key] : ticked.filter((one) => one !== key));
+  };
   return {
     names,
     factory,
@@ -111,10 +139,9 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     commit: () => {
       if (draft.trim() === given) return;
       setGiven(draft.trim());
-      setAccepted([]);
     },
     edited: draft.trim() !== given,
-    accepted,
+    isTicked: (start: Suggested) => ticked.includes(keyOf(start)),
     tick,
     ask,
     preview,
@@ -124,12 +151,12 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
 /** The plan's sections, each drawn only where the plan has something to say. */
 function PlanSections({
   plan,
-  accepted,
+  isTicked,
   tick,
 }: {
   plan: FactoryUpgradePlan;
-  accepted: readonly string[];
-  tick: (start: string, checked: boolean) => void;
+  isTicked: (start: Suggested) => boolean;
+  tick: (start: Suggested, checked: boolean) => void;
 }) {
   const brings = bringsOf(plan);
   const runs = plan.installs?.runs ?? [];
@@ -140,7 +167,7 @@ function PlanSections({
           <ul className="flex flex-col gap-1">
             {plan.suggests.map((start) => (
               <li key={start.name} className="min-w-0">
-                <Checkbox isSelected={accepted.includes(start.name)} onChange={(checked) => tick(start.name, checked)}>
+                <Checkbox isSelected={isTicked(start)} onChange={(checked) => tick(start, checked)}>
                   <Body size="small" component="span" className="min-w-0 break-words">
                     <span className="font-mono">{start.name}</span>
                     <span className="text-on-surface-variant"> {startWords(start.spec)}</span>
@@ -226,7 +253,7 @@ export function CatalogAddSheet({
           choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}
           value={factory}
           onChange={flow.setPicked}
-          placeholder={flow.names === undefined ? 'Reading' : 'No factory'}
+          placeholder={flow.names === undefined ? 'Reading' : flow.names.length === 0 ? 'No factory' : undefined}
         />
         {item.kind === 'workflow' && (
           <CutTextField
@@ -252,7 +279,7 @@ export function CatalogAddSheet({
         {filed.isError && <Refusal error={filed.error} not="Not filed" />}
         {plan !== undefined && (
           <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
-            <PlanSections plan={plan} accepted={flow.accepted} tick={flow.tick} />
+            <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
           </div>
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">

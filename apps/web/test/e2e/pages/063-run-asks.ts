@@ -19,7 +19,7 @@ export default {
     await expectVisible(framed, `the top of the page, in one frame, asks you to approve ${gated}`);
     const gate = framed.locator(`section[aria-label="The gate of ${gated}"]`);
     const approve = gate.getByRole('button', { name: 'Approve', exact: true });
-    await expectVisible(approve, `the approve form is in the frame, under the line that asks`);
+    await expectVisible(approve, `the whole gate is in the frame`);
     await settled(page);
     await photograph(framed, path.join(OUT, `run-asks-part-${await themeOf(page)}.png`));
 

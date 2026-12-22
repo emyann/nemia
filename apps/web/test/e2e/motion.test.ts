@@ -405,6 +405,7 @@ test('REFUSED: the count in a press rolls once when a press changes it, and chan
   }
 });
 
+/** The tick itself is the kit's checkbox, which fades its own colours whatever a person asked for: what is held here is the board's line. */
 test('REFUSED: a thing to do says it is done by one line that comes with its tick, and at once under reduced motion', WAITED, async () => {
   const id = ids.find((one) => one === 'run-approved--every-ask');
   assert.ok(id, 'the story of an approval with everything asked is built');
@@ -421,7 +422,7 @@ test('REFUSED: a thing to do says it is done by one line that comes with its tic
       assert.deepEqual(await moves('[data-approval]'), [], 'at rest nothing of the approval moves');
       await page.locator('[data-ask="protect"] label').click();
       await page.locator('[data-ask="protect"] [data-ask-done]').waitFor({ state: 'attached' });
-      const came = await moves('[data-ask="protect"]');
+      const came = await moves('[data-ask="protect"] :has(> [data-ask-done])');
       if (still) assert.deepEqual(came, [], 'nothing moves for a person who asked for that');
       else assert.ok(came.length > 0 && came.every((ms) => ms <= 350), `the line comes in, in 350 ms at most: ${came}`);
       for (const wait of ['waits', 'met', 'never'])

@@ -236,10 +236,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are two more for `suggestion/suggestion.ts`, what a workflow's page suggests
  * starts it, and `selector-grammar/selector-grammar.ts`, which checks the selector it names: pure, touching no disk, and loading nothing
  * of the feed.
+ *
+ * Each is 99 more since a closeout's view is checked where a step is read: `view/view.ts`, `view/refusals.ts`, `@json-render/core` and the
+ * `zod` it checks a part's props by. None touches a disk, and `view/view.ts` takes no value of `objects` (its parts are the keys of its
+ * own props), so no effect module is added.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 250, effect: 15 },
-  'agent-orchestrator/workflow': { all: 183, effect: 15 },
+  'agent-orchestrator/run': { all: 349, effect: 15 },
+  'agent-orchestrator/workflow': { all: 282, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

@@ -6,7 +6,7 @@
  * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import { fieldKey, VIEW_PARTS, type ViewPart, type ViewPartProps } from 'objects';
+import type { ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
 import { viewRefusals } from './refusals.ts';
@@ -78,6 +78,18 @@ const SAID: Record<ViewPart, string> = {
   Budgets: 'The budgets a step proposes for the steps after it.',
   Json: 'A value as the JSON it came as.',
 };
+
+/**
+ * The catalog's parts, the keys of `PROPS`: `satisfies` above holds them to `ViewPart`, both ways. Not read from `objects`, whose door
+ * loads the effect barrel into the pure entries this file is reached from (`test/refusal.test.ts`).
+ */
+const VIEW_PARTS = Object.keys(PROPS) as ViewPart[];
+
+/**
+ * The key of the node that draws a field, `fieldKey` of `objects`, which this file cannot load.
+ * @param name The field's name.
+ */
+const fieldKey = (name: string) => 'field:' + name;
 
 /** The catalog: every part a view may name, display only, with no action. */
 const CATALOG = defineCatalog(VIEW_SCHEMA, {

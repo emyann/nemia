@@ -80,8 +80,8 @@ A task submitted as `queued` waits for permission to start. Permission can come 
   to make room. One pure function makes this choice: `toAdmit` (`packages/agent-runtime/src/core/admission.ts`).
 - A pool can have a limit of its own, or none (`poolCeilings`). A pool with none is limited by the machine's memory alone.
 
-An engine can be marked `unschedulable`, like a Kubernetes node. While it is, nothing queued starts, and work already running
-continues. The orchestrator submits every step's task as queued, with its run's momentum as the priority, and gives the engine its
+An engine can be marked `unschedulable`, like a Kubernetes node, for all its pools or some. While it is, nothing queued in them starts,
+and work already running continues. A paused server is marked so for every pool but the one its own upgrade and fixes run in. The orchestrator submits every step's task as queued, with its run's momentum as the priority, and gives the engine its
 limit.
 
 **Admitting a tool call is a different thing.** A task's `callAdmission` names a command that is consulted before some of its

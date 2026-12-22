@@ -80,7 +80,7 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
     assert.equal(filed.priority, ASKED_PRIORITY, 'an upgrade a person started: the turn they wait on goes first');
     assert.equal('queuedFor' in started, false, 'filed, no wait said yet');
   });
-  s.test('held for memory or by a pause, it says why it has not started', async () => {
+  s.test('held for memory it says why it has not started, and never that a pause holds it', async () => {
     engine().plantWait(id, { for: 'memory', needBytes: 2 * 2 ** 30, roomBytes: 2 ** 30, keptBytes: 2 ** 30 });
     assert.deepEqual((await run(upgradeOf(id))).queuedFor, {
       for: 'memory',
@@ -89,7 +89,7 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
       keptBytes: 2 ** 30,
     });
     engine().plantWait(id, { for: 'unschedulable' });
-    assert.deepEqual((await run(upgradeOf(id))).queuedFor, { for: 'paused' });
+    assert.equal('queuedFor' in (await run(upgradeOf(id))), false, 'a wait an older release journalled under a pause is not said');
   });
   s.test('a second start while that task is unsettled is refused Conflict, and files nothing', async () => {
     engine().settle(id, 'working');

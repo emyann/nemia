@@ -1224,6 +1224,33 @@ describe("toAdmit with room kept for a person's turn: places beyond the ceiling 
     const plain = { ...queued('held', 5), state: { ...queued('held', 5).state, inputs: [{ priority: PERSON }, {}] } };
     assert.deepEqual(toAdmit([plain, queued('work', 1, 'a', 1)], under(1)).admit, ['work'], 'its last answer gave none: its filing');
   });
+  test('unschedulable for one pool: its tasks wait for that and hold no memory, and the other pool is judged as ever, each asked once', () => {
+    const asked: string[] = [];
+    const machine = { totalBytes: 8 * GI, availableBytes: 8 * GI, reservedBytes: GI };
+    const views = [asking('held', 1, PERSON, '7Gi'), asking('held-too', 2, PERSON, '7Gi')].concat(
+      ['own', 'own-late'].map((id, k) => ({
+        ...asking(id, 3 + k, 0, '4Gi'),
+        state: { ...asking(id, 3 + k, 0, '4Gi').state, harness: 'b' },
+      })),
+    );
+    const pass = toAdmit(views, {
+      ...under(5),
+      machine: () => machine,
+      unschedulable: (pool) => {
+        asked.push(pool);
+        return pool === 'a';
+      },
+    });
+    assert.deepEqual(pass, {
+      admit: ['own'],
+      waits: [
+        { id: 'held', wait: { for: 'unschedulable' } },
+        { id: 'held-too', wait: { for: 'unschedulable' } },
+        { id: 'own-late', wait: { for: 'memory', needBytes: 4 * GI, roomBytes: 3 * GI } },
+      ],
+    });
+    assert.deepEqual(asked, ['a', 'b']);
+  });
   test('an engine unschedulable says so of every queued task, and with no ceiling it still says nothing', () => {
     const views = [queued('a-1', 1), queued('a-2', 2), working('w')];
     const paused = toAdmit(views, { ...under(5), unschedulable: () => true });

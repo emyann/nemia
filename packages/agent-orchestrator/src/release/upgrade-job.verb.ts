@@ -11,7 +11,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Context, Effect, Option, Stream } from 'effect';
 import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase, type UpgradeStart, type UpgradesRead } from 'objects';
-import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, EngineService, MACHINE_HARNESS, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { alive } from '../process/alive.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -66,12 +66,12 @@ const atWork = (e: Engine, record: UpgradeRecord) =>
 
 /**
  * Starts the upgrade `start` asks for and answers it as an `Upgrade`, `pending`: refused (`Invalid`) for a tag that names no release's
- * folder (`tagRefusal`); refused (`Conflict`) while an upgrade is at work — the store's last one, its task not settled, or a
- * `nemia upgrade` typed on the machine, building under `releases/` (`buildUnderWay`) — and for a tag older than the oldest release that
- * reads the store (`upgradeStartRefusal`), naming it; nothing is filed for any. Then filed on the runtime as a command task
- * (`upgradeCommand`) in the store's folder, `WF_ROOT` naming the store, under `UPGRADE_DEADLINE_SECONDS`, its record kept under
- * `<home>/upgrades/<id>.json`. The runtime runs it on the daemon's next pass, once a slot is free. Its id ends in 128 random bits: the
- * MCP port hands it out as the handle of a task (`LinkTask`'s `follow`), which no third party may guess.
+ * folder (`tagRefusal`); refused (`Conflict`) while an upgrade is at work — the store's last one, its task not settled, or a `nemia
+ * upgrade` typed on the machine, building under `releases/` (`buildUnderWay`) — and for a tag older than the oldest release that reads
+ * the store (`upgradeStartRefusal`), naming it; nothing is filed for any. Then filed on the runtime as a command task (`upgradeCommand`)
+ * in the store's folder, `WF_ROOT` naming the store, under `UPGRADE_DEADLINE_SECONDS`, its record kept under `<home>/upgrades/<id>.json`.
+ * The runtime runs it on the daemon's next pass, once a slot is free, the store paused or not (`MACHINE_HARNESS`). Its id ends in 128
+ * random bits: the MCP port hands it out as the handle of a task (`LinkTask`'s `follow`), which no third party may guess.
  */
 export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeStart) {
   const home = yield* StoreRoot;
@@ -113,7 +113,7 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
     'file',
     e.file({
       id,
-      harness: 'machine',
+      harness: MACHINE_HARNESS,
       priority: ASKED_PRIORITY,
       brief: `upgrade the server to ${tag}`,
       cwd: home,
@@ -132,11 +132,13 @@ const floorWords = (tag: string, floor: Version) => {
 
 /**
  * The `Upgrade` of `record` over its task's view and the end of its output, and why it has not started while it is pending and the engine
- * holds it (`queuedForOf`).
+ * holds it (`queuedForOf`): never a pause, which holds no upgrade, though a wait an older release journalled may still say one until the
+ * next pass admits it.
  */
 const upgradeRead = (record: UpgradeRecord, phase: UpgradePhase, view: TaskView | undefined, output: string) => {
   const exitCode = view?.state.settled ? view.state.attempts.at(-1)?.exitCode : undefined;
-  const queuedFor = !JOB_PHASE_MEANS[phase].began ? queuedForOf(view?.waits) : null;
+  const wait = JOB_PHASE_MEANS[phase].began ? null : queuedForOf(view?.waits);
+  const queuedFor = wait === null || wait.for === 'paused' ? null : wait;
   return {
     id: record.id,
     tag: record.tag,

@@ -3,7 +3,7 @@
  * Proved by `contracts/view-refusals.contract.ts`; `viewChecked` (view.ts) reads a view's file into the list it takes and adds what the
  * catalog says of each part's props.
  */
-import type { DeclaredField, NodeRefusals, RootRefusals, ViewRefusal, WrittenView } from '../../contracts/view-refusals.contract.ts';
+import type { DeclaredField, NodeRefusals, RootRefusals, WrittenView } from '../../contracts/view-refusals.contract.ts';
 
 /** Every part the catalog names, as objects' `VIEW_PARTS` lists them (view.ts holds the catalog, and a test holds the two equal). */
 const PARTS = [

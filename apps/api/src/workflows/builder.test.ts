@@ -372,6 +372,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           'allowedTools',
           'remote',
           'output',
+          'view',
         ],
         'the role keys, what the builder may set on the node, are written out: a key added to AGENT_KEYS is decided here, not inherited',
       );
@@ -770,7 +771,6 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         },
         mcp: [],
         output: null,
-        view: null,
       });
 
       let res = await put('with-agent', { steps: [build] });

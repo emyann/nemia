@@ -317,6 +317,15 @@ describe("what a render writes into a factory's tree, read back as today's folde
     assert.equal(at('workflows/agents/reviewer.schema.json'), schema, "an agent's schema is carried as it is");
     assert.match(fs.readFileSync(path.join(rendered(dir).tree, 'workflows/agents/reviewer.md'), 'utf8'), /^Read ci\.$/m, 'its default');
   });
+  test("an agent's view.json is rendered beside it as <name>.view.json, and the agent's file names it", () => {
+    const { dir } = exported();
+    const view = '{"root":"root","elements":{"root":{"type":"Stack","props":{},"children":[]}}}\n';
+    fs.writeFileSync(path.join(dir, 'agents/reviewer/view.json'), view);
+    const { tree, out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    assert.equal(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.view.json'), 'utf8'), view);
+    assert.match(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'), /^view: reviewer\.view\.json$/m);
+  });
   test("a template's RULES.md, or its manifest's rules, is rendered as the tree's RULES.md; a template with neither renders none", () => {
     const { dir } = exported();
     assert.equal(

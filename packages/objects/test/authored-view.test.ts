@@ -13,11 +13,12 @@ const laws = Object.entries(authoredNodesTestedSpec.ensures).map(
   ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,
 );
 
-const PROSE = { type: 'Prose' as const, props: { text: 'filled' }, children: [] };
+/** The node Nemia draws the field `name` by: each field its own, so one drawn by another's is seen. */
+const proseOf = (name: string) => ({ type: 'Prose' as const, props: { text: `filled ${name}` }, children: [] });
 
 /** Each way the three fields `a`, `b` and `c` may hold something or nothing. */
 const FIELDS: FieldNode[][] = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) =>
-  ['a', 'b', 'c'].map((name, i) => ({ name, node: bits & (1 << i) ? PROSE : null })),
+  ['a', 'b', 'c'].map((name, i) => ({ name, node: bits & (1 << i) ? proseOf(name) : null })),
 );
 
 /** The children a root may list: any of the fields' keys, in either order, and a group. */
@@ -33,15 +34,25 @@ const ROOT_CHILDREN = [
 /** The children the group may list. */
 const GROUP_CHILDREN = [[], ['field:b'], ['field:a', 'field:c']];
 
-/** Whether the group's children, the root's and a written-out `field:a` make a view the contract allows. */
+/** What the author may write out of `field:a`: nothing, a tag, or a group that holds `field:b`. */
+const WRITTEN_OUT = [
+  [],
+  [{ key: 'field:a', element: { type: 'Tag', props: { word: 'mine' }, children: [] } }],
+  [{ key: 'field:a', element: { type: 'Group', props: { title: 'A' }, children: ['field:b'] } }],
+];
+
+/**
+ * Each root's children, group's children and written-out `field:a` as one view: the group is reached by some roots and not by others, so a
+ * field only an unreached group lists is among them.
+ */
 const VIEWS: AuthoredNodes[] = ROOT_CHILDREN.flatMap((root) =>
   GROUP_CHILDREN.flatMap((group) =>
-    [false, true].map((writtenOut) => ({
+    WRITTEN_OUT.map((writtenOut) => ({
       root: 'root',
       nodes: [
         { key: 'root', element: { type: 'Stack', props: {}, children: root } },
         { key: 'group', element: { type: 'Group', props: { title: 'G' }, children: group } },
-        ...(writtenOut ? [{ key: 'field:a', element: { type: 'Tag', props: { word: 'mine' }, children: [] } }] : []),
+        ...writtenOut,
       ],
     })),
   ),
@@ -70,8 +81,8 @@ test('the door takes the view as a record and gives a record: a field not placed
       elements: { root: { type: 'Stack', props: {}, children: ['field:b', 'field:gone'] } },
     },
     [
-      { name: 'a', node: PROSE },
-      { name: 'b', node: PROSE },
+      { name: 'a', node: proseOf('a') },
+      { name: 'b', node: proseOf('b') },
       { name: 'gone', node: null },
     ],
   );

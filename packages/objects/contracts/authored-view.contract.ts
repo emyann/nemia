@@ -41,12 +41,31 @@ const hasNode = (nodes: readonly KeyedElement[], key: string) => nodes.some((nod
 /** Whether any node of `nodes` lists `key` among its children. */
 const listed = (nodes: readonly KeyedElement[], key: string) => nodes.some((node) => node.element.children.includes(key));
 
-/** Whether the view places the field: some node it wrote lists the field's key among its children. */
-const isPlaced = (view: AuthoredNodes, name: string) => listed(view.nodes, keyOf(name));
+/** The keys a view draws: those of `starts` and of every node reached from them through children, over at most `nodes.length` steps. */
+const reachedFrom = (nodes: readonly KeyedElement[], starts: readonly string[]) =>
+  nodes.reduce<readonly string[]>((keys) => [...new Set([...keys, ...keys.flatMap((key) => childrenAt(nodes, key))])], starts);
+
+/** The view's nodes less the fields that hold nothing: their own nodes, and their keys among the children. */
+const lessEmpty = (view: AuthoredNodes, fields: readonly FieldNode[]) => {
+  const empty = (key: string) => fields.some((field) => field.node === null && keyOf(field.name) === key);
+  return view.nodes
+    .filter((node) => !empty(node.key))
+    .map((node) => ({ key: node.key, element: { ...node.element, children: node.element.children.filter((child) => !empty(child)) } }));
+};
+
+/**
+ * Whether the view places the field: a node that is drawn lists its key, one reached from the root or from a field that holds something,
+ * once the fields that hold nothing are gone. A node nothing reaches places no field.
+ */
+const isPlaced = (view: AuthoredNodes, fields: readonly FieldNode[], name: string) => {
+  const nodes = lessEmpty(view, fields);
+  const starts = [view.root, ...fields.filter((field) => field.node !== null).map((field) => keyOf(field.name))];
+  return reachedFrom(nodes, starts).some((key) => childrenAt(nodes, key).includes(keyOf(name)));
+};
 
 /** The keys of the fields that hold something and that the view does not place, in the schema's order. */
 const unplaced = (view: AuthoredNodes, fields: readonly FieldNode[]) =>
-  fields.filter((field) => field.node !== null && !isPlaced(view, field.name)).map((field) => keyOf(field.name));
+  fields.filter((field) => field.node !== null && !isPlaced(view, fields, field.name)).map((field) => keyOf(field.name));
 
 /**
  * What the verifier proves of `authoredNodesOf`: the root. The other laws, below, it leaves `unknown` (out of work, 4 M to 15 M, 5 to 40 s
@@ -93,8 +112,11 @@ export const authoredNodesTestedSpec = spec<(view: AuthoredNodes, fields: readon
         fields.every((field) => field.node === null || hasNode(output.nodes, keyOf(field.name))),
     },
     heldReached: {
-      description: 'Every field that holds something is listed by some node of the filled view, so no author can hide it',
-      condition: ({ input: [, fields], output }) => fields.every((field) => field.node === null || listed(output.nodes, keyOf(field.name))),
+      description: 'Every field that holds something is reached from the root of the filled view, so no author can hide it',
+      condition: ({ input: [, fields], output }) => {
+        const reached = reachedFrom(output.nodes, [output.root]);
+        return fields.every((field) => field.node === null || reached.includes(keyOf(field.name)));
+      },
     },
     emptyNowhere: {
       description: 'A field that holds nothing is listed by no node of the filled view, even where the author placed it',
@@ -108,7 +130,7 @@ export const authoredNodesTestedSpec = spec<(view: AuthoredNodes, fields: readon
           (field) =>
             field.node === null ||
             hasNode(view.nodes, keyOf(field.name)) ||
-            output.nodes.some((node) => node.key === keyOf(field.name) && node.element.type === field.node?.type),
+            output.nodes.some((node) => node.key === keyOf(field.name) && node.element === field.node),
         ),
     },
     writtenOutWins: {
@@ -120,7 +142,10 @@ export const authoredNodesTestedSpec = spec<(view: AuthoredNodes, fields: readon
             view.nodes.every(
               (written) =>
                 written.key !== keyOf(field.name) ||
-                output.nodes.some((node) => node.key === written.key && node.element.type === written.element.type),
+                output.nodes.some(
+                  (node) =>
+                    node.key === written.key && node.element.type === written.element.type && node.element.props === written.element.props,
+                ),
             ),
         ),
     },

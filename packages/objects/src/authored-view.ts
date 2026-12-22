@@ -7,6 +7,23 @@
 import type { AuthoredNodesOf, FieldNode, KeyedElement } from '../contracts/authored-view.contract.ts';
 
 /**
+ * The keys listed by a node that is drawn: one reached from `starts` through the children of `nodes`. A node that nothing drawn lists
+ * places no field.
+ */
+const listedFrom = (nodes: readonly KeyedElement[], starts: readonly string[]) => {
+  const children = new Map(nodes.map((node) => [node.key, node.element.children]));
+  const listed = new Set<string>();
+  const left = [...starts];
+  for (let key = left.pop(); key !== undefined; key = left.pop())
+    for (const child of children.get(key) ?? [])
+      if (!listed.has(child)) {
+        listed.add(child);
+        left.push(child);
+      }
+  return listed;
+};
+
+/**
  * The filling of a view's nodes, as a list.
  * @param view The author's nodes, each with its key, under a root.
  * @param fields The step's declared fields in the schema's order, each with the node Nemia draws it by, or null where it holds nothing.
@@ -14,22 +31,21 @@ import type { AuthoredNodesOf, FieldNode, KeyedElement } from '../contracts/auth
 export const authoredNodesOf: AuthoredNodesOf = (view, fields) => {
   const empty = fields.filter((field) => field.node === null).map((field) => `field:${field.name}`);
   const held = fields.filter((field) => field.node !== null);
-  const added = held
-    .filter((field) => !view.nodes.some((node) => node.element.children.includes(`field:${field.name}`)))
-    .map((field) => `field:${field.name}`);
   const kept = view.nodes
     .filter((node) => !empty.includes(node.key))
     .map((node) => ({
       key: node.key,
-      element: {
-        ...node.element,
-        children: [...node.element.children.filter((child) => !empty.includes(child)), ...(node.key === view.root ? added : [])],
-      },
+      element: { ...node.element, children: node.element.children.filter((child) => !empty.includes(child)) },
     }));
+  const placed = listedFrom(kept, [view.root, ...held.map((field) => `field:${field.name}`)]);
+  const added = held.map((field) => `field:${field.name}`).filter((key) => !placed.has(key));
+  const filled = kept.map((node) =>
+    node.key === view.root ? { key: node.key, element: { ...node.element, children: [...node.element.children, ...added] } } : node,
+  );
   const drawn = held
     .filter((field) => !kept.some((node) => node.key === `field:${field.name}`))
     .flatMap((field) => (field.node === null ? [] : [{ key: `field:${field.name}`, element: field.node }]));
-  return { root: view.root, nodes: [...drawn, ...kept] };
+  return { root: view.root, nodes: [...drawn, ...filled] };
 };
 
 /**

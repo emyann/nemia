@@ -1,7 +1,7 @@
 /**
  * The frame's side sheet for the machine's gauges, which the machine bar opens (`MachineBar`): each of its facts whole —
  * whether a daemon ticks the store and how to start one (`DaemonLine`), whether the board follows the feed, what is at work, the quota
- * (`QuotaLine`) and the version. They are the machine's, not a page's, so the bar has no Open (`barOpens`).
+ * (`QuotaLine`), whether it walls its sessions and the version. They are the machine's, not a page's, so the bar has no Open (`barOpens`).
  */
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -9,12 +9,15 @@ import { daemonQuery } from '@/lib/api/daemon';
 import { openRunsQuery } from '@/lib/api/runs';
 import { quotaQuery } from '@/lib/api/quota';
 import { versionQuery } from '@/lib/api/version';
+import { wallQuery } from '@/lib/api/wall';
+import { WALL_WORDS, wallShown } from '@/lib/wall';
+import { WALL_NEED } from 'objects';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, FEED_WORDS, versionWords } from '@/lib/footer';
 import { DaemonLine } from './DaemonLine';
 import { BarPanel } from './BarPanel';
 import { QuotaLine } from './QuotaLine';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, TextLink } from '@/components/look';
 import { troubleOf } from '@/lib/api/read';
 
 /** One gauge: its name over what it says. */
@@ -29,13 +32,16 @@ function Gauge({ name, children }: { name: string; children: ReactNode }) {
 
 /**
  * The gauges, read as the gauges button reads them: the daemon's sentence while nothing ticks the store, else the api's line for the daemon
- * that does; `feed` in words; the runs and sessions at work; the quota as the floor said it; and the version. A read that failed says so.
+ * that does; `feed` in words; the runs and sessions at work; the quota as the floor said it; the wall in its word, with the way to its
+ * switch; and the version. A read that failed says so.
  */
 export function GaugesBar({ feed }: { feed: FeedStatus }) {
   const daemon = useQuery(daemonQuery);
   const quota = useQuery(quotaQuery);
   const runs = useQuery(openRunsQuery());
   const version = useQuery(versionQuery);
+  const wall = useQuery(wallQuery);
+  const walled = wall.data && WALL_WORDS[wallShown(wall.data.state, wall.data.bare !== null).word];
   const ticks = daemon.data?.ticking === true;
 
   return (
@@ -67,6 +73,24 @@ export function GaugesBar({ feed }: { feed: FeedStatus }) {
         </Gauge>
         <Gauge name="Quota">
           <QuotaLine quota={quota.data} error={quota.error} />
+        </Gauge>
+        <Gauge name="Wall">
+          {walled ? (
+            <p data-wall-sentence className="text-body-medium">
+              {walled.text}. {walled.hover}{' '}
+              <TextLink to="/setup" hash={WALL_NEED} className="underline">
+                See Setup
+              </TextLink>
+            </p>
+          ) : wall.error ? (
+            <p data-wall-sentence className="text-body-medium">
+              The wall could not be read: {troubleOf(wall.error).words}
+            </p>
+          ) : (
+            <Reading label="Reading the wall…">
+              <ReadingLines widths={['w-2/3']} className="text-body-medium" />
+            </Reading>
+          )}
         </Gauge>
         <Gauge name="Version">
           {version.data || version.error ? (

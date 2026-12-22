@@ -181,10 +181,12 @@ describe('a catalog read from a repository: its items listed, its trust label se
     await assert.rejects(add({ source: other }), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }));
     const same = repository('skillbox', (repo) => put(repo, 'x/SKILL.md', '---\nname: x\ndescription: X.\n---\n'));
     await assert.rejects(add({ source: same }), refusedAbout('AlreadyExists', { kind: 'Catalog', name: 'skillbox' }));
-    await assert.rejects(
-      add({ source: 'https://github.com/o/r/tree/main/folder' }),
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }),
-    );
+    for (const one of ['https://github.com/o/r/tree/main/folder', 'https://www.skills.sh/o/r/a-skill'])
+      await assert.rejects(
+        add({ source: one }),
+        refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Catalog', field: 'source' }),
+        `${one} names one skill, which the library takes`,
+      );
     const broken = repository('broken', (repo) => put(repo, '.claude-plugin/marketplace.json', '{"name":"b","plugins":[{"name":"p"}]}'));
     await assert.rejects(add({ source: broken }), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Catalog', field: 'source' }));
     await assert.rejects(

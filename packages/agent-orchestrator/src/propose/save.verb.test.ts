@@ -1,5 +1,5 @@
 /**
- * A factory's Workflow saved in one call (`saveProgram`), on a scratch store over a templated factory whose tree is rendered by
+ * A factory's Workflow or Agent saved in one call (`saveProgram`), on a scratch store over a templated factory whose tree is rendered by
  * hand: a step
  * sent as its file is written byte for byte and recorded as one applied proposal approved by its caller; every refusal — a step file
  * with problems, a stale version, a caller whose roles grant no approval, an agent saving its own agent's proposal — leaves no proposal
@@ -60,6 +60,24 @@ const saved = (version: string | undefined, file: string) => ({
     { kind: 'Workflow', verb: 'update', metadata: { name: 'dev', resourceVersion: version }, spec: { nodes: [{ name: 'plan', file }] } },
   ],
 });
+
+/** The factory `name` with an agent of its own, `drafter`; its file. */
+function agentIn(name: string) {
+  const file = path.join(path.dirname(factory(name)), '..', 'agents', 'drafter.md');
+  fs.writeFileSync(file, '---\nharness: claude\nskills: [outline]\n---\nYou draft.\n');
+  return file;
+}
+
+/** The save body of `name`'s `drafter` as it reads now, its `skills:` line `skills`. */
+const agentSaved = async (name: string, skills: string) => {
+  const now = await run(currentOf(PLACE, name, 'Agent', 'drafter'));
+  return {
+    title: 'Save drafter',
+    objects: [
+      { kind: 'Agent', verb: 'update', metadata: { name: 'drafter', resourceVersion: now.version }, spec: { ...(now.spec as object), skills } },
+    ],
+  };
+};
 
 /** The version `dev` of `name` is read at now. */
 const versionOf = async (name: string) => (await run(currentOf(PLACE, name, 'Workflow', 'dev'))).version ?? undefined;
@@ -186,8 +204,31 @@ describe('a save files a proposal and approves it in one call', () => {
 
   test('saveApprovedFor is true for the person and false for a caller with no approval and for an agent', async () => {
     factory('says');
-    assert.equal(await run(saveApprovedFor(OWNER, 'says', 'dev', PLACE)), true);
-    assert.equal(await run(saveApprovedFor(GUEST, 'says', 'dev', PLACE)), false);
-    assert.equal(await run(saveApprovedFor({ ...AGENT, factory: 'says' }, 'says', 'dev', PLACE)), false);
+    assert.equal(await run(saveApprovedFor(OWNER, 'says', 'Workflow', 'dev', PLACE)), true);
+    assert.equal(await run(saveApprovedFor(GUEST, 'says', 'Workflow', 'dev', PLACE)), false);
+    assert.equal(await run(saveApprovedFor({ ...AGENT, factory: 'says' }, 'says', 'Workflow', 'dev', PLACE)), false);
+  });
+
+  test("a factory's own agent is saved the same way: one applied proposal, its file written with the skill, and its approval judged as an agent's", async () => {
+    const file = agentIn('drafts');
+    const answered = await run(saveProgram(OWNER, 'drafts', await agentSaved('drafts', 'outline, tidy'), PLACE, false));
+    assert.match(fs.readFileSync(file, 'utf8'), /^skills:.*tidy/m);
+    assert.deepEqual(
+      (await proposalsOf('drafts')).map((p) => [p.metadata.name, p.status.phase, p.status.changes.map((c) => c.resource)]),
+      [[answered.metadata.name, 'applied', ['agents']]],
+    );
+    assert.equal(await run(saveApprovedFor(OWNER, 'drafts', 'Agent', 'drafter', PLACE)), true);
+    assert.equal(await run(saveApprovedFor(GUEST, 'drafts', 'Agent', 'drafter', PLACE)), false);
+  });
+
+  test('REFUSED: an agent its own door refuses, and a caller with no approval, file nothing and leave the file', async () => {
+    const file = agentIn('undrafted');
+    const was = fs.readFileSync(file, 'utf8');
+    const door = await refusalOf(saveProgram(OWNER, 'undrafted', await agentSaved('undrafted', '../out'), PLACE, false));
+    assert.equal(door._tag, 'Invalid');
+    const guest = await refusalOf(saveProgram(GUEST, 'undrafted', await agentSaved('undrafted', 'tidy'), PLACE, false));
+    assert.deepEqual([guest._tag, guest.reason], ['Forbidden', 'Ungranted']);
+    assert.equal(fs.readFileSync(file, 'utf8'), was);
+    assert.deepEqual(await proposalsOf('undrafted'), []);
   });
 });

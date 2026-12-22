@@ -146,11 +146,32 @@ test("a skill a built-in workflow holds, named by its agent, reads found and bui
   addFactory({ name: 'counted', volumes: [`${scratch('nemia-api-uses-builtin-')}:rw`] });
   attachWorkflow({ factory: 'counted', workflow: 'stats-review' });
   const named = () => answered<SkillUse>(app.request('/api/namespaces/counted/skilluses/read-the-stats'));
-  const found = ({ status }: SkillUse) => [status.state, status.storedIn, status.message, status.namedBy];
-  const listed = ['listed', 'builtin', undefined, [{ by: 'agent', name: 'argus' }]];
+  const found = ({ status }: SkillUse) => [status.state, status.storedIn, status.message, status.workflowOnly, status.namedBy];
+  const listed = ['listed', 'builtin', undefined, true, [{ by: 'agent', name: 'argus' }]];
   assert.deepEqual(found(await named()), listed);
   assert.equal((await send('POST', '/api/skills/read-the-stats/copy')).ok, true, 'copied into the library');
   assert.deepEqual(found(await named()), listed);
+});
+
+test("a built-in workflow's skill a factory's own agent names reads missing, a row or not, until the library holds a copy of it", async () => {
+  const repo = scratch('nemia-api-uses-elsewhere-');
+  const put = (at: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(repo, at)), { recursive: true });
+    fs.writeFileSync(path.join(repo, at), text);
+  };
+  put('workflows/agents/reviewer.md', '---\nharness: claude\nskills: groom-the-inbox\n---\nReview.\n');
+  put('workflows/check/review.md', '---\nkind: step\nplace: git\nagent: reviewer\n---\nReview it.\n');
+  addFactory({ name: 'elsewhere', volumes: [`${repo}:rw`] });
+  attachWorkflow({ factory: 'elsewhere', workflow: 'check' });
+  const row = '/api/namespaces/elsewhere/skilluses/groom-the-inbox';
+  const found = ({ status }: SkillUse) => [status.state, status.storedIn, status.workflowOnly, status.message !== undefined];
+  const missing = ['missing', 'builtin', true, true];
+  assert.deepEqual(found(await answered<SkillUse>(app.request(row))), missing);
+  assert.deepEqual(found(await answered<SkillUse>(send('PUT', row, { gets: 'named' }))), missing, 'no row takes it to the agent');
+  attachWorkflow({ factory: 'elsewhere', workflow: 'stats-review' });
+  assert.deepEqual(found(await answered<SkillUse>(app.request(row))), missing, 'its own agent naming it too changes nothing');
+  assert.equal((await send('POST', '/api/skills/groom-the-inbox/copy')).ok, true, 'copied into the library');
+  assert.deepEqual(found(await answered<SkillUse>(app.request(row))), ['listed', 'library', false, false]);
 });
 
 test('a library skill a step names with no row is used by that factory and kept, but not where the repository holds the name itself', async () => {

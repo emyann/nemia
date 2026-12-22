@@ -478,15 +478,15 @@ export const givenToRunOf: GivenToRunOf = (skill) => {
 
 /**
  * Whether a name is a row of the factory's skill list, and whether that row is missing.
- * @param skill Where the lookup finds it, whether the list has a row of it, whether an agent or a step gives it and whether a built-in
- * workflow holds it.
+ * @param skill Where the lookup finds it, whether the list has a row of it, whether an agent or a step gives it, whether
+ * those that do are all of a built-in workflow that holds it, and whether no other place holds it.
  */
 export const skillUseStateOf: SkillUseStateOf = (skill) => {
   if (skill.storedIn === null) return skill.remembered || skill.named ? 'missing' : 'absent';
   if (skill.storedIn !== 'library' && skill.storedIn !== 'builtin') return 'listed';
-  if (skill.remembered) return 'listed';
-  if (!skill.named) return 'absent';
-  return skill.byWorkflow ? 'listed' : 'missing';
+  if (skill.named && skill.byWorkflow) return 'listed';
+  if (skill.remembered) return skill.workflowOnly ? 'missing' : 'listed';
+  return skill.named ? 'missing' : 'absent';
 };
 
 /**

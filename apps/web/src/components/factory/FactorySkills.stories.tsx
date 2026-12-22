@@ -28,6 +28,7 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
     gets: 'every-run',
     repository: null,
     chosen: false,
+    workflowOnly: false,
     homeOff: false,
     namedBy: [],
     missing: false,
@@ -37,7 +38,8 @@ const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
 
 /**
  * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
- * off, one whose folder is gone, one of the library named and not added, one a built-in workflow holds, and one several steps name.
+ * off, one whose folder is gone, one of the library named and not added, three a built-in workflow alone holds (two its own
+ * agent names, one of them with a row, and one another agent names), and one several steps name.
  */
 const SKILLS = [
   skill('review-a-change'),
@@ -75,7 +77,16 @@ const SKILLS = [
     missing: true,
   }),
   skill('unadded-skill', { origin: 'user', storedIn: 'library', gets: 'named', namedBy: ['reviewer'], missing: true }),
-  skill('judge-the-instructions', { origin: 'builtin', storedIn: 'builtin', gets: 'named', namedBy: ['themis'] }),
+  skill('judge-the-instructions', { origin: 'builtin', storedIn: 'builtin', gets: 'named', namedBy: ['themis'], workflowOnly: true }),
+  skill('read-the-stats', { origin: 'builtin', storedIn: 'builtin', chosen: true, namedBy: ['argus'], workflowOnly: true }),
+  skill('groom-the-inbox', {
+    origin: 'builtin',
+    storedIn: 'builtin',
+    gets: 'named',
+    namedBy: ['reviewer'],
+    missing: true,
+    workflowOnly: true,
+  }),
   skill('running-tests-before-a-push', {
     storedIn: 'factory',
     gets: 'named',
@@ -85,7 +96,8 @@ const SKILLS = [
 
 /**
  * What the list promises at any width: every skill's name is drawn whole, what names it is never broken across two lines, where it is
- * stored stays in its column, and the choice of who gets it is no wider than its word asks.
+ * stored stays in its column, and the choice of who gets it is no wider than its word asks, with a few
+ * pixels of its column to spare: a screen that draws text at fractions of a pixel draws the word wider than this browser does.
  */
 async function expectReadable(canvasElement: HTMLElement) {
   const names = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.firstElementChild?.firstElementChild);
@@ -96,8 +108,11 @@ async function expectReadable(canvasElement: HTMLElement) {
   }
   for (const stored of canvasElement.querySelectorAll('[data-skill-stored]'))
     await expect(stored.scrollWidth).toBeLessThanOrEqual(stored.clientWidth);
-  for (const button of canvasElement.querySelectorAll('[data-skill-gets-control] button'))
-    await expect(button.getBoundingClientRect().width).toBeLessThanOrEqual(192);
+  for (const button of canvasElement.querySelectorAll('[data-skill-gets-control] button')) {
+    const { width } = button.getBoundingClientRect();
+    await expect(width).toBeLessThanOrEqual(192);
+    await expect(width + 4).toBeLessThanOrEqual(button.closest('[data-skill-gets-control]')?.getBoundingClientRect().width ?? 0);
+  }
 }
 
 /**
@@ -138,12 +153,12 @@ export const Removed: Story = {
   },
 };
 
-/** Give to… tells its caller the skill's name; a missing skill has none, nor has a built-in workflow's own. */
+/** Give to… tells its caller the skill's name; a missing skill has none, nor has a built-in workflow's own, with a row or not. */
 export const Given: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Give to… tidy' }));
     await expect(args.onGive).toHaveBeenCalledWith('tidy');
-    for (const none of ['lost-skill', 'unadded-skill', 'judge-the-instructions'])
+    for (const none of ['lost-skill', 'unadded-skill', 'judge-the-instructions', 'read-the-stats', 'groom-the-inbox'])
       await expect(canvasElement.querySelector(`[data-skill-give="${none}"]`)).toBeNull();
   },
 };

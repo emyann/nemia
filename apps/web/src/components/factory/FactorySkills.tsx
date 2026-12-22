@@ -66,11 +66,14 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
   }
 };
 
-/** What to do about a missing skill, by why no run finds it: held but not added here, or held nowhere, named or only on the list. */
-const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy'>) => {
-  if (skill.namedBy.length === 0) return 'Add it in the Library, or remove it.';
-  const namer = skill.namedBy.length === 1 ? skill.namedBy[0] : 'what names it';
-  return skill.storedIn === null ? `Add it in the Library, or take it off ${namer}.` : `Add it here, or take it off ${namer}.`;
+/**
+ * What to do about a missing skill, by why no run finds it: held nowhere, held by a built-in workflow for its own steps alone, or held but
+ * not added here; and by whether something names it or it is only on the list.
+ */
+const fixWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'namedBy' | 'workflowOnly'>) => {
+  const found = skill.workflowOnly ? 'Copy it to the Library' : skill.storedIn === null ? 'Add it in the Library' : 'Add it here';
+  if (skill.namedBy.length === 0) return `${found}, or remove it.`;
+  return `${found}, or take it off ${skill.namedBy.length === 1 ? skill.namedBy[0] : 'what names it'}.`;
 };
 
 /** Whether a repository stores the skill, so the runs that get it are that repository's and none is to be chosen. */
@@ -80,7 +83,7 @@ const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.s
 const HEAD = 'hidden uppercase @3xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
-const COLUMNS = 'grid grid-cols-1 gap-x-3 gap-y-2 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10.75rem_minmax(0,1.3fr)_5.75rem]';
+const COLUMNS = 'grid grid-cols-1 gap-x-3 gap-y-2 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_11.25rem_minmax(0,1.3fr)_5.75rem]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
@@ -91,9 +94,9 @@ const removeOf = (skill: FactorySkillRow) =>
 
 /**
  * Whether a row has *Give to…*: its skill is found by any agent or step that names it. A missing one is not, nor is a built-in workflow's
- * own, listed with no row of its own, which that workflow's steps alone find.
+ * own, which that workflow's steps alone find whatever its row says.
  */
-const givable = (skill: FactorySkillRow) => !skill.missing && (skill.storedIn !== 'builtin' || skill.chosen);
+const givable = (skill: FactorySkillRow) => !skill.missing && !skill.workflowOnly;
 
 /** The name of a skill, linked to its page where it is found, with what it is for and, where it is missing, the tag and the fix. */
 function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string }) {

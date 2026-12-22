@@ -199,13 +199,14 @@ test('a description is made one line with no closing period, which lineOf is pro
   assert.equal(oneLineOf(null), null);
 });
 
-test('a missing row is offered by the Add box, and a found one is held as listed', () => {
+test('a missing row is offered by the Add box, and a found one, or one adding does not mend, is held as listed', () => {
   assert.deepEqual(
     listedNamesOf([
-      { name: 'tidy', missing: false },
-      { name: 'gone', missing: true },
+      { name: 'tidy', missing: false, workflowOnly: false },
+      { name: 'gone', missing: true, workflowOnly: false },
+      { name: 'read-the-stats', missing: true, workflowOnly: true },
     ]),
-    ['tidy'],
+    ['tidy', 'read-the-stats'],
   );
 });
 

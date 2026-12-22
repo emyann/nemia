@@ -19,6 +19,7 @@ const row = {
     volume: null,
     gets: 'one-repository',
     chosen: true,
+    workflowOnly: false,
     homeOff: false,
     namedBy: [{ by: 'agent', name: 'implementer' }],
   },

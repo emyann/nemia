@@ -90,6 +90,8 @@ export type FactorySkillRow = {
   gets: SkillGets;
   repository: string | null;
   chosen: boolean;
+  /** Whether only the steps of Nemia's built-in workflows find it: no row, and no other agent's line, reaches it. */
+  workflowOnly: boolean;
   homeOff: boolean;
   namedBy: string[];
   missing: boolean;
@@ -137,6 +139,7 @@ export const factorySkillRowOf = (use: SkillUseList['items'][number], served: Re
     gets: use.status.gets,
     repository: use.spec.repository ?? null,
     chosen: use.status.chosen,
+    workflowOnly: use.status.workflowOnly,
     homeOff: use.status.homeOff,
     namedBy: [...new Set(use.status.namedBy.map((who) => who.name))],
     missing: use.status.state === 'missing',

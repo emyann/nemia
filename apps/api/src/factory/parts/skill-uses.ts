@@ -43,14 +43,18 @@ const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || stor
 const WITH_WORKFLOW = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
 
 /** The words a missing skill says, naming the fix. */
-const missingFix = (namespace: string, name: string, remembered: boolean) =>
-  remembered
+const missingFix = (namespace: string, name: string, { remembered, workflowOnly }: { remembered: boolean; workflowOnly: boolean }) => {
+  if (workflowOnly)
+    return `Only the steps of Nemia's built-in workflows find ${name}: copy it into your library with nemia copy skills/${name} and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take it off what names it and forget any row with nemia skills drop ${name} --factory ${namespace}.`;
+  return remembered
     ? `${name} is no longer found in ${namespace}'s folders or the library: put the skill back, or forget the row with nemia skills drop ${name} --factory ${namespace}.`
     : `An agent or a step of ${namespace} names ${name}, which is found nowhere: install it with nemia skills add <source> and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take its name off the skills line.`;
+};
 
 /**
  * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
- * agent or a step names, each by name. A name a built-in workflow holds is found there while the list holds no row of it.
+ * agent or a step names, each by name. A name a built-in workflow holds is found there while its own steps alone name it and the list
+ * holds no row of it.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
  * @param list The list the rows are read over, the factory's own as it is where none is given.
@@ -68,9 +72,10 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
     ]),
   ].sort();
   const withWorkflow = new Set(skillFoldersIn(BUILTIN_WORKFLOW_SKILLS));
+  const byWorkflow = (name: string) => withWorkflow.has(name) && namers.every(({ skills, builtin }) => builtin || !skills.includes(name));
   const heldAs = (name: string) => {
     const held = found.get(name);
-    return held !== undefined && outside(held.heldIn) && list[name] === undefined && withWorkflow.has(name) ? WITH_WORKFLOW : held;
+    return held !== undefined && outside(held.heldIn) && list[name] === undefined && byWorkflow(name) ? WITH_WORKFLOW : held;
   };
   const born = skillListStamp(s.home, namespace);
   const startOf = (held: ReturnType<typeof found.get>) =>
@@ -83,11 +88,13 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
     const held = heldAs(name);
     const row = list[name];
     const namedBy = namers.filter(({ skills }) => skills.includes(name)).map(({ by, name: who }) => ({ by, name: who }));
+    const workflowOnly = held?.heldIn === 'builtin' && withWorkflow.has(name);
     const state = skillUseStateOf({
       storedIn: held?.heldIn ?? null,
       remembered: row !== undefined,
       named: namedBy.length > 0,
-      byWorkflow: withWorkflow.has(name),
+      byWorkflow: byWorkflow(name),
+      workflowOnly,
     });
     if (state === 'absent') return [];
     return [
@@ -102,9 +109,10 @@ async function rowsOf(s: Served, namespace: string, list: SkillList = readSkillL
           volume: held?.volume ?? null,
           gets: getsOf(held, row?.gets ?? null, name),
           chosen: row !== undefined,
+          workflowOnly,
           homeOff: off.has(name),
           namedBy,
-          ...(state === 'missing' && { message: missingFix(namespace, name, row !== undefined) }),
+          ...(state === 'missing' && { message: missingFix(namespace, name, { remembered: row !== undefined, workflowOnly }) }),
         },
       } satisfies SkillUse,
     ];

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { CatalogItem, CatalogTrust } from 'objects';
-import { CutFrame, Glyph, TextLink, type GlyphName } from '@/components/look';
+import { CutFrame, CutPress, Glyph, TextLink, type GlyphName } from '@/components/look';
 import { Body, Button, Chip, ChipGroup, Tag } from '@/components/ui/ds';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { libraryQuery, type LibraryItem, type LibraryKind } from '@/lib/api/storeLibrary';
@@ -9,6 +9,7 @@ import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { store } from '@/lib/stored';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
+import { AddLibrarySkill } from './AddLibrarySkill';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { HarnessImport } from './HarnessImport';
 import { keptLayout, LayoutChoice, type Layout } from './LayoutChoice';
@@ -345,23 +346,33 @@ function useBlocks() {
  * packages, as cards in a grid or rows in a list, as this browser last chose. A block is known by its source: two workflows named
  * `writer` from two catalogs are two cards, each with its source tag. Filtered by a word (`?q=`), by kind (`?kind=`) and by source
  * (`?source=`), each kept in the address. A catalog's block offers Add, which opens the sheet that files it to a factory; a block of
- * your library or built in links to its page, and says how many factories use it. The agents a harness keeps for its user are offered
+ * your library or built in links to its page, and says how many factories use it. *Add a skill* installs one into your library from its
+ * source (`AddLibrarySkill`), its box kept in the address. The agents a harness keeps for its user are offered
  * to import.
  * @param props.query The text filter the address keeps.
  * @param props.onQuery Writes the text filter to the address.
  * @param props.view The kind and the source the address keeps.
  * @param props.onView Writes the kind and the source to the address.
+ * @param props.addSkill Whether the box that adds a skill to your library is open, as the address keeps it.
+ * @param props.link The source that box is filled with at first; none for an empty one.
+ * @param props.onAddSkill Writes to the address whether that box is open.
  */
 export function BlocksPage({
   query,
   onQuery,
   view,
   onView,
+  addSkill,
+  link,
+  onAddSkill,
 }: {
   query: string;
   onQuery: (query: string) => void;
   view: BlocksView;
   onView: (view: BlocksView) => void;
+  addSkill: boolean;
+  link?: string;
+  onAddSkill: (open: boolean) => void;
 }) {
   const { blocks, sources, library } = useBlocks();
   const [text, setText] = useFilterText(query, onQuery);
@@ -373,6 +384,9 @@ export function BlocksPage({
     <article className="flex flex-col gap-6" data-blocks-page data-layout={layout}>
       <div className="flex flex-wrap items-center gap-4">
         <ListFilter label="Filter" text={text} onText={setText} />
+        <CutPress data-library-add-skill-open onPress={() => onAddSkill(true)}>
+          Add a skill
+        </CutPress>
         <span className="grow" />
         <LayoutChoice
           layout={layout}
@@ -382,6 +396,7 @@ export function BlocksPage({
           }}
         />
       </div>
+      <AddLibrarySkill isOpen={addSkill} link={link} onClose={() => onAddSkill(false)} />
       <Filters view={view} sources={sources} onView={onView} />
       <Body size="medium" component="p" className="text-on-surface-variant" data-library-pages>
         Every workflow on one page: <TextLink to="/workflows">Workflows</TextLink>. Every agent and skill:{' '}

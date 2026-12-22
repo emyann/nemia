@@ -13,7 +13,8 @@ import { listedAt } from '../factory/door/factories.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { stepsFilled, stepsNaming, stepSkillsNamed } from '../roster/fills.store.ts';
 import { frontmatterKey } from '../former/former.ts';
-import { REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import { REPOSITORY_HOLDER, volumeSkillsOf } from '../skills/read.store.ts';
+import { libraryVolumesOf } from '../factory/volume/index.ts';
 import { librarySkillOrigin, readSkillList, writeSkillList } from '../skills/skill-list.store.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { Effect } from 'effect';
@@ -59,6 +60,21 @@ const givenSkills = (file: string) => {
     .map((s) => s.trim())
     .filter(Boolean);
 };
+
+/** Every skill the agents of a factory's tree give (`<tree>/workflows/agents/*.md`); none where it has no such folder. */
+const treeAgentSkills = (tree: string) => {
+  const agents = path.join(tree, 'workflows', AGENTS_FOLDER);
+  let files: string[];
+  try {
+    files = fs.readdirSync(agents).filter((f) => f.endsWith('.md'));
+  } catch {
+    return [];
+  }
+  return files.flatMap((file) => givenSkills(path.join(agents, file)));
+};
+
+/** Whether a factory's tree holds the skill `skill` itself (`<tree>/workflows/skills/<skill>/SKILL.md`). */
+const treeHoldsSkill = (tree: string, skill: string) => fs.existsSync(path.join(tree, 'workflows', SKILLS_FOLDER, skill, 'SKILL.md'));
 
 /** The repositories the factory `name` is read on, or one undefined for the store's workflows alone; none for a factory with no file. */
 function filledPlaces(listing: readonly FactoryListing[], name: string) {
@@ -317,10 +333,7 @@ export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
  * @param home The store's root.
  * @param ref The item, or a workflow by its name.
  */
-export const libraryUsers = (
-  home: string,
-  ref: LibraryRef | { readonly kind: 'Skill'; readonly name: string } | { readonly kind: 'Workflow'; readonly name: string },
-) =>
+export const libraryUsers = (home: string, ref: LibraryRef | { readonly kind: 'Workflow'; readonly name: string }) =>
   Effect.map(listedAt(home), (listing) => {
     const factories = listing.filter((f): f is Factory & { file: string } => !('error' in f));
     if (ref.kind === 'Workflow')
@@ -330,7 +343,6 @@ export const libraryUsers = (
         .sort();
     const target = ref;
     const used = (name: string) => {
-      if (target.kind === 'Skill') return readSkillList(home, name)[target.name] !== undefined;
       const added: LibraryRef = { kind: target.kind, name: target.name };
       return addsIn(listing, home, name).adds.some((a) => sameAdd(a, added));
     };
@@ -343,6 +355,49 @@ export const libraryUsers = (
         }
       })
       .sort();
+  });
+
+/** `read`'s names, none where it cannot be read. */
+const namesOr = (read: () => readonly string[]) => {
+  try {
+    return read();
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * The library skills the agents and steps of the factory `name` name on their own `skills:` lines, each agent of its tree among them
+ * whether or not it fills a step, but those its own folders hold (its tree, its home, its volumes), which a session is given instead.
+ */
+function skillsNamedFrom(listing: readonly FactoryListing[], home: string, name: string) {
+  const factory = listing.find((f): f is Factory & { file: string } => !('error' in f) && f.name === name);
+  const tree = factory?.tree;
+  const held = new Set(
+    volumeSkillsOf(tree === undefined ? undefined : path.join(tree, 'home'), factory === undefined ? [] : libraryVolumesOf(factory)).map(
+      (skill) => skill.name,
+    ),
+  );
+  const given = tree === undefined ? [] : treeAgentSkills(tree).filter((skill) => librarySkillOrigin(home, skill) !== undefined);
+  return [...derivedSkillsIn(listing, home, name), ...given].filter(
+    (skill) => !held.has(skill) && (tree === undefined || !treeHoldsSkill(tree, skill)),
+  );
+}
+
+/**
+ * The factories that use each skill of the library, by the skill's name: each whose list holds a row of it, and each whose agents or steps
+ * name it, since a skill named is given with no row (`skillsNamedFrom`). The names sorted; a skill nobody uses is left out.
+ * @param home The store's root.
+ */
+export const librarySkillUsers = (home: string) =>
+  Effect.map(listedAt(home), (listing) => {
+    const users = new Map<string, string[]>();
+    const factories = listing.flatMap((f) => ('error' in f ? [] : [f.name]));
+    for (const name of [...new Set([DEFAULT_NAMESPACE, ...factories])].sort()) {
+      const used = [...namesOr(() => Object.keys(readSkillList(home, name))), ...namesOr(() => skillsNamedFrom(listing, home, name))];
+      for (const skill of new Set(used)) users.set(skill, [...(users.get(skill) ?? []), name]);
+    }
+    return users;
   });
 
 /**
@@ -432,25 +487,15 @@ const withoutName = ({ name: _name, ...server }: BuiltinServer) => server;
  * @param tree The factory's tree, whose `workflows/agents/` and `workflows/skills/` are read.
  */
 export function addTemplateBuiltins(home: string, name: string, tree: string) {
-  const agents = path.join(tree, 'workflows', AGENTS_FOLDER);
-  let files: string[];
-  try {
-    files = fs.readdirSync(agents).filter((f) => f.endsWith('.md'));
-  } catch {
-    return;
-  }
-  const own = (skill: string) => fs.existsSync(path.join(tree, 'workflows', SKILLS_FOLDER, skill, 'SKILL.md'));
   const list = readSkillList(home, name);
-  const wanted = files
-    .flatMap((file) => givenSkills(path.join(agents, file)))
-    .filter(
-      (skill, i, all) =>
-        !skill.includes(':') &&
-        !own(skill) &&
-        librarySkillOrigin(home, skill) === 'builtin' &&
-        list[skill] === undefined &&
-        all.indexOf(skill) === i,
-    );
+  const wanted = treeAgentSkills(tree).filter(
+    (skill, i, all) =>
+      !skill.includes(':') &&
+      !treeHoldsSkill(tree, skill) &&
+      librarySkillOrigin(home, skill) === 'builtin' &&
+      list[skill] === undefined &&
+      all.indexOf(skill) === i,
+  );
   if (wanted.length)
     writeSkillList(home, name, { ...list, ...Object.fromEntries(wanted.map((skill) => [skill, { gets: 'named' as const }])) });
 }

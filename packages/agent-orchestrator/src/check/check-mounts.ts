@@ -16,6 +16,7 @@ import type { CheckEnv } from './check.ts';
 /**
  * A list of mounts with each path once, the first of its entries kept. Pure.
  * @param mounts The mounts, a path named twice or more among them.
+ * @public
  */
 export const mountsOnce: MountsOnce = (mounts) => mounts.filter((m, i) => mounts.findIndex((o) => o.path === m.path) === i);
 
@@ -23,12 +24,13 @@ export const mountsOnce: MountsOnce = (mounts) => mounts.filter((m, i) => mounts
  * The folders and files a check is mounted: its step's artifacts folder, written; what it only reads, read-only whatever its step was
  * given; then each other path its step was given, at the step's own mode, but the workspace, which is its working directory. Pure.
  * @param given The paths the check is told and what its step was given.
+ * @public
  */
-export const checkMounts: CheckMounts = ({ workspace, files, reads, granted }) =>
+export const checkMounts: CheckMounts = (given) =>
   mountsOnce([
-    { path: files, readOnly: false },
-    ...reads.map((path) => ({ path, readOnly: true })),
-    ...granted.filter((m) => m.path !== workspace && m.path !== files && !reads.includes(m.path)),
+    { path: given.files, readOnly: false },
+    ...given.reads.map((path) => ({ path, readOnly: true })),
+    ...given.granted.filter((m) => m.path !== given.workspace && m.path !== given.files && !given.reads.includes(m.path)),
   ]);
 
 /**

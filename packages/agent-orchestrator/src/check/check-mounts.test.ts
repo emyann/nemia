@@ -12,7 +12,7 @@ import { checkEnvOf } from './check.ts';
 
 const BESIDE: readonly Beside[] = [
   { path: '/code/app/.git', access: 'write' },
-  { path: '/home/a/.gitconfig', access: 'read' },
+  { path: '/etc/person/gitconfig', access: 'read' },
 ];
 const RUN = {
   ...aRun({}),
@@ -43,21 +43,21 @@ const TOLD = ['/s/closeout.json', '/s/wf', '/s/carried', '/s/parent'];
 
 test('a check reads what its environment names and writes its artifacts folder, and has each folder of its step at the mode the step has', () => {
   assert.deepEqual(mounted(stepOf('writable: docs\n')), {
-    reads: [...TOLD, '/code/site', '/home/a/.gitconfig'],
+    reads: [...TOLD, '/code/site', '/etc/person/gitconfig'],
     writes: ['/s/files', '/code/docs', '/shared/cache', '/code/app/.git'],
   });
 });
 
 test('the check of a step that writes nothing writes its artifacts folder alone', () => {
   assert.deepEqual(mounted(stepOf('permissionMode: plan\n')), {
-    reads: [...TOLD, '/code/site', '/code/docs', '/shared/cache', '/code/app/.git', '/home/a/.gitconfig'],
+    reads: [...TOLD, '/code/site', '/code/docs', '/shared/cache', '/code/app/.git', '/etc/person/gitconfig'],
     writes: ['/s/files'],
   });
 });
 
 test('the check of a step on a remote agent runs here, so it has what its workspace needs, and no folder of the run the step was not given', () => {
   assert.deepEqual(mounted({ ...stepOf(), harness: 'a2a:far' }), {
-    reads: [...TOLD, '/home/a/.gitconfig'],
+    reads: [...TOLD, '/etc/person/gitconfig'],
     writes: ['/s/files', '/code/app/.git'],
   });
 });

@@ -34,7 +34,7 @@ export {
   type Verdict,
   verdictWord,
 } from './check.ts';
-export { checkMounts, checkMountsOf } from './check-mounts.ts';
+export { checkMountsOf } from './check-mounts.ts';
 export { checkUnblock } from './check-unblock.ts';
 export {
   checkFailureAction,

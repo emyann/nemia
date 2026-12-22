@@ -1,8 +1,8 @@
 /**
  * The runtime's command harness on the daemon's own engine (`engine(env)`, built from `HARNESSES`), never the stand-in, which takes any
- * harness: a need's fix (`startFix`) and a script condition (`fileScripts`, through a run's pass) are each filed on it and run to their
- * end — the fix's output read back as it succeeded, the condition's answer taken as its route. An engine whose harnesses had no
- * `command` refused both at their filing, and every fix on a daemon with it.
+ * harness: a need's fix (`startFix`, on `machine`) and a script condition (`fileScripts`, through a run's pass, on `command`) are each
+ * filed and run to their end — the fix's output read back as it succeeded, the condition's answer taken as its route. An engine whose
+ * harnesses lacked either name would refuse it at its filing.
  */
 import { runRecord } from '../testing.ts';
 import { test } from 'vitest';

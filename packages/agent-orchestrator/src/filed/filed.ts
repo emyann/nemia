@@ -640,8 +640,8 @@ export const handedRunMounts: HandedRunMounts = (step, found) =>
  * harness fences it by a permission mode: it reads the scripts and notes its run took and writes none of them, folder teams included,
  * whose sessions, held to their own folder, read no folder outside it but a mounted one. None on a harness fenced by a sandbox,
  * which reads the disk already, on a harness fenced by neither — a command, which is filed its own mounts
- * (`checkMountsOf`) — nor on a remote agent, filed no local field. Nor where the harness's permission rules cannot carry a character of its path
- * (`unruledIn`), as for the step's own files directory (`ownMounts`): the session is still told the folder (`WORKFLOW_FILES`).
+ * (`checkMountsOf`) — nor on a remote agent, filed no local field. Nor where the harness's permission rules cannot carry a character
+ * of its path (`unruledIn`), as for the step's own files directory (`ownMounts`): the session is still told the folder (`WORKFLOW_FILES`).
  * @param step The step to file: its harness.
  * @param dir The run's copy of the folder to mount, absolute, or undefined where the record names none.
  */

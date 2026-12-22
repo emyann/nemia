@@ -617,6 +617,11 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
         },
         secretEnv: { WF_SESSION_TOKEN: SESSION_SECRET },
         niceness: 10,
+        mounts: [
+          { path: path.join(ROOT, 'runs', id(), 'artifacts', 'implement'), readOnly: false, backendOnly: true },
+          { path: path.join(ROOT, 'checks', `${check1()}.closeout.json`), readOnly: true, backendOnly: true },
+          { path: frozenDir(ROOT, String(runRecord(ROOT, id()).workflowFiles)), readOnly: true, backendOnly: true },
+        ],
       });
       assert.equal(readToken(ROOT, token)?.task, check1(), "the check acts as its step's agent, under a token minted for its own task");
       assert.ok(fs.statSync(path.join(ROOT, 'runs', id(), 'artifacts', 'implement')).isDirectory(), 'its files have somewhere to go');

@@ -1,7 +1,7 @@
 /**
  * Where a session starts is chosen at each start (`chosenBackend`; the choice itself is proved, `contracts/wall-start.contract.ts`): an
  * engine built where the machine cannot wall, and given a wall while it runs, walls its next session; and the leave to run bare is
- * asked at every start. The wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
+ * asked at every start. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -15,22 +15,22 @@ import { until, WAITED } from '../src/waits/index.ts';
 import { stepMono } from './clock.ts';
 import { builtEngine } from './engine.ts';
 
-/** The stand-in wall: it notes its run in `noted`, then runs the command it was put in front of, or ends well for the probe. */
+/** A stand-in bubblewrap: it notes its run in `noted`, then runs the command it was put in front of, or ends well for the probe. */
 const walling = (noted: string) =>
   [
     '#!/bin/sh',
-    'case "$(basename "$0")" in',
-    '  bwrap) while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done; [ $# -gt 0 ] || exit 0; shift ;;',
-    '  *) shift 2; [ "$1" != /usr/bin/true ] || exit 0 ;;',
-    'esac',
+    'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done',
+    '[ $# -gt 0 ] || exit 0',
+    'shift',
     `echo walled >> '${noted}'`,
     'exec "$@"',
     '',
   ].join('\n');
 
-/** The wall's program of `bin` on either system, as `script`. */
-const planted = (bin: string, script: string) => {
-  for (const name of ['bwrap', 'sandbox-exec']) fs.writeFileSync(path.join(bin, name), script, { mode: 0o755 });
+/** A `bin` that lets the probe find a wall: the stand-in bubblewrap on Linux; on macOS a `true` that succeeds inside the real Seatbelt. */
+const planted = (bin: string, noted: string) => {
+  fs.writeFileSync(path.join(bin, 'bwrap'), walling(noted), { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'true'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
 };
 
 /** A command task filed on `engine` and ticked until it settles: its state. */
@@ -91,13 +91,13 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
   });
 
   s.test('walls the next once the machine can, with no restart', async (sub) => {
-    planted(bin, walling(noted));
+    planted(bin, noted);
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
     sub.onTestFinished(() => void vi.unstubAllEnvs());
     const undo = stepMono(sub, 11_000);
     await until(sub, async () => (await Effect.runPromise(engine.wall())).kind === 'walls', 'the wall is found', { everyMs: 20 });
     undo();
     assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
-    assert.equal(fs.readFileSync(noted, 'utf8'), 'walled\n');
+    if (process.platform !== 'darwin') assert.equal(fs.readFileSync(noted, 'utf8'), 'walled\n');
   });
 });

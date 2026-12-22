@@ -1,4 +1,6 @@
 #!/bin/sh
-# A machine that cannot wall, for every test (tools/test-kit/unwalled.ts): the wall's program is here, and makes none.
+# A machine that cannot wall, for every test on macOS (tools/test-kit/unwalled.ts): the runtime's probe of Seatbelt, which runs `true
+# wall-probe`, fails here. For everyone else it is `true`.
+[ "$1" = wall-probe ] || exit 0
 echo 'a test machine makes no wall' >&2
 exit 1

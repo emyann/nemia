@@ -10,7 +10,7 @@
  * The worker is not walled: it writes the run file and the log under the runtime's store. The cgroup scope stays outside the wall, around
  * the worker, and is the memory wall on Linux.
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,10 +50,13 @@ const LINUX_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc'
 /** One thing to do so the machine can wall: what it does, and the command to type. */
 export type WallFix = { readonly message: string; readonly command: string };
 
-/** Whether the machine walls its sessions; where it cannot (`missing`), the words that say why and what to do, and each command alone. */
+/**
+ * Whether the machine walls its sessions; where it cannot (`missing`), why alone, the words that say why and what to do, and each command
+ * alone.
+ */
 export type WallRead =
   | { readonly kind: 'walls' }
-  | { readonly kind: 'missing'; readonly words: string; readonly fixes: readonly WallFix[] };
+  | { readonly kind: 'missing'; readonly why: string; readonly words: string; readonly fixes: readonly WallFix[] };
 
 /** The commands that install bubblewrap, by the package manager that has it. */
 const INSTALL: readonly WallFix[] = [
@@ -121,7 +124,7 @@ export const wallReadOf = (found: WallFound) => {
   const missing = found.platform === 'darwin' ? darwinMissing(found) : linuxMissing(found);
   if (missing === undefined) return { kind: 'walls' } satisfies WallRead as WallRead;
   const { why, fixes } = missing;
-  return { kind: 'missing', words: [why, fixWords(fixes)].filter(Boolean).join(' '), fixes } satisfies WallRead as WallRead;
+  return { kind: 'missing', why, words: [why, fixWords(fixes)].filter(Boolean).join(' '), fixes } satisfies WallRead as WallRead;
 };
 
 /** How long the probe waits for the wall's program, which answers at once or not at all. */
@@ -130,14 +133,18 @@ const PROBE_MS = 5_000;
 /** How old a missing answer may be before the machine is asked again: a wall once found stands for the process. */
 const ASK_AGAIN_MS = 10_000;
 
-/** How `command` ran: its exit and the last line it said, `missing` where there is none, `silent` where it did not end in `ms`. */
+/**
+ * How `command` ran: its exit and the last line it said, `missing` where there is none, `silent` where it did not end in `ms`. A child the
+ * machine had no descriptor for has no `stderr` and says why by its `error`, so that is listened to first.
+ */
 const ranOf = (command: string, args: readonly string[], ms: number) =>
   new Promise<WallFound['program']>((resolve) => {
     let said = '';
-    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child: ChildProcess = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    child.on('error', (err: NodeJS.ErrnoException) => done(err.code === 'ENOENT' ? 'missing' : { status: null, said: err.message }));
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      child.stderr.destroy();
+      child.stderr?.destroy();
       child.unref();
       resolve('silent');
     }, ms);
@@ -145,8 +152,7 @@ const ranOf = (command: string, args: readonly string[], ms: number) =>
       clearTimeout(timer);
       resolve(program);
     };
-    child.stderr.setEncoding('utf8').on('data', (text: string) => (said += text));
-    child.on('error', (err: NodeJS.ErrnoException) => done(err.code === 'ENOENT' ? 'missing' : { status: null, said: err.message }));
+    child.stderr?.setEncoding('utf8').on('data', (text: string) => (said += text));
     child.on('close', (status) => done({ status, said: said.trim().split('\n').at(-1) ?? '' }));
   });
 
@@ -159,22 +165,35 @@ const apparmorNow = () => {
   }
 };
 
+/** Seatbelt's program, at the one path macOS ships it: never looked up on PATH, where another of its name would read as a wall. */
+const SEATBELT = '/usr/bin/sandbox-exec';
+
+/**
+ * What the probe runs of Seatbelt: a command that does nothing. `true` is looked up on PATH, so a machine whose `true` fails reads missing
+ * (`tools/test-kit/unwalled.ts`), and none reads as a wall that Seatbelt did not make.
+ */
+const SEATBELT_PROBE = ['-p', '(version 1)(allow default)', 'true', 'wall-probe'];
+
 /**
  * What the probe finds of this machine now, its event loop never held: the wall's program is a child waited for.
  * @param ms How long the program may take before it reads `silent`.
  */
 export const wallFound = async (ms: number = PROBE_MS) => {
   const { platform } = process;
-  const program =
-    platform === 'darwin'
-      ? await ranOf('sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], ms)
-      : await ranOf('bwrap', BWRAP_PROBE, ms);
+  const program = platform === 'darwin' ? await ranOf(SEATBELT, SEATBELT_PROBE, ms) : await ranOf('bwrap', BWRAP_PROBE, ms);
   return { platform, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound;
+};
+
+/** What a machine reads as where the probe itself failed (no process left, say): missing, so nothing starts on it, and asked again. */
+const unasked = (err: unknown) => {
+  const why = `Whether this machine can wall its sessions could not be asked (${err instanceof Error ? err.message : String(err)}): it is asked again.`;
+  return { kind: 'missing', why, words: why, fixes: [] } satisfies WallRead as WallRead;
 };
 
 /**
  * A machine's wall as one process remembers it. `last` answers at once: the last reading, or undefined before the first, asking again
  * behind it where a missing one is old. `now` waits for the first reading alone, then answers as `last` does.
+ * A machine that could not be asked reads missing (`unasked`), so neither ever fails.
  * @param ask Asks the machine.
  * @param clock The clock a reading's age is told by.
  */
@@ -182,13 +201,10 @@ export const wallMemory = (ask: () => Promise<WallFound>, clock: () => Instant =
   let kept: { read: WallRead; at: Instant } | undefined;
   let asking: Promise<WallRead> | undefined;
   const again = async () => {
-    try {
-      const read = wallReadOf(await ask());
-      kept = { read, at: clock() };
-      return read;
-    } finally {
-      asking = undefined;
-    }
+    const read = await ask().then(wallReadOf, unasked);
+    kept = { read, at: clock() };
+    asking = undefined;
+    return read;
   };
   const asked = () => (asking ??= again());
   const last = () => {
@@ -413,7 +429,7 @@ export const wallBackend = (at: WallAt) => {
           (r.config?.mounts ?? []).map((m) => m.path),
         );
         if (process.platform === 'darwin') {
-          return { cmd: '/usr/bin/sandbox-exec', args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
+          return { cmd: SEATBELT, args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
         }
         const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
         return { cmd, args };

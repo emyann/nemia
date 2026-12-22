@@ -5,6 +5,7 @@
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
@@ -100,7 +101,7 @@ describe('wallReadOf: what to install or change where the machine cannot wall', 
 describe("the machine's wall as a process remembers it", () => {
   test('a program that hangs is given up on, and the event loop runs on while it is waited for', async (t) => {
     const bin = scratch('ae-wall-hangs-');
-    for (const name of ['bwrap', 'sandbox-exec']) fs.writeFileSync(path.join(bin, name), '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
+    for (const name of ['bwrap', 'true']) fs.writeFileSync(path.join(bin, name), '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
     t.onTestFinished(() => void vi.unstubAllEnvs());
     let ran = false;
@@ -108,6 +109,38 @@ describe("the machine's wall as a process remembers it", () => {
     const found = await wallFound(100);
     assert.equal(found.program, 'silent');
     assert.equal(ran, true);
+  });
+
+  test('a process with no descriptor left reads its machine missing, and lives', () => {
+    const script = `
+      import fs from 'node:fs';
+      import { wallFound, wallMemory } from ${JSON.stringify(path.join(import.meta.dirname, 'wall-backend.ts'))};
+      try { for (;;) fs.openSync('/dev/null', 'r'); } catch {}
+      const read = await wallMemory(() => wallFound()).now();
+      fs.writeSync(1, read.kind);
+    `;
+    const child = spawnSync('sh', ['-c', 'ulimit -n 64; exec "$0" --input-type=module -e "$1"', process.execPath, script], {
+      encoding: 'utf8',
+    });
+    assert.deepEqual([child.status, child.stdout], [0, 'missing'], child.stderr);
+  });
+
+  test('a machine that could not be asked reads missing, and is asked again once that is old', async () => {
+    let asked = 0;
+    let at = 0;
+    const ask = async () => {
+      asked += 1;
+      if (asked === 1) throw new Error('spawn ENOMEM');
+      return { platform: 'linux', program: { status: 0, said: '' } } satisfies WallFound;
+    };
+    const memory = wallMemory(ask, () => ({ at }));
+    assert.equal(memory.last(), undefined);
+    await vi.waitFor(() => assert.equal(memory.last()?.kind, 'missing'));
+    assert.equal(asked, 1);
+    at = 11_000;
+    memory.last();
+    await vi.waitFor(() => assert.equal(memory.last()?.kind, 'walls'));
+    assert.equal(asked, 2);
   });
 
   test('a missing answer is asked again once it is old, behind the read; a wall found is not asked again', async () => {

@@ -57,8 +57,9 @@ word it gives to the harness's own rules (a read-only mount is a deny rule of th
 Nothing else changed for a task filed before this.
 
 It declares `processes: 'shared'`, the host's processes being every session's to see. Its `need` is met: whether a session may start
-on it is the choice's to say. No variable turns the wall off. The test suite runs with stand-ins of the wall's programs that make none
-first on PATH (`tools/test-kit/unwalled.ts`), since a test's stand-in harness writes its files in the test's scratch, which a walled
+on it is the choice's to say. No variable turns the wall off, and Seatbelt's program is run by its one path, `/usr/bin/sandbox-exec`, never looked up
+on PATH. The test suite runs with stand-ins first on PATH that make the probe find no wall (`tools/test-kit/unwalled.ts`: a `bwrap` that
+fails, and the `true` the probe runs inside Seatbelt), since a test's stand-in harness writes its files in the test's scratch, which a walled
 session cannot reach.
 
 ## The wall backend

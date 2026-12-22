@@ -1,8 +1,10 @@
 /**
  * A test's machine cannot wall its sessions, on any host: a test's stand-in harness writes its files in the test's own scratch, which a
- * walled session cannot reach. The seat (`seat.ts`) puts `UNWALLED` first on PATH, a folder whose `bwrap` and `sandbox-exec` make no
- * wall, so the runtime's probe reads the wall missing as it does on a machine that lacks it. On such a machine a session starts only on
- * a person's word, so a test whose store runs sessions on the real engine writes it there, `allowBare`: the product has no other way.
+ * walled session cannot reach. The seat (`seat.ts`) puts `UNWALLED` first on PATH: its `bwrap` makes no wall, and
+ * its `true` fails for the runtime's probe of macOS's Seatbelt, whose program has one path and no stand-in. So the probe reads the wall
+ * missing, as on a machine that lacks it, and that `true` can only take a wall away. On such a machine a session starts
+ * only on a person's word, so a test whose store runs sessions on the real engine writes it there, `allowBare`: the product has no other
+ * way.
  */
 import fs from 'node:fs';
 import path from 'node:path';

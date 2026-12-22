@@ -76,6 +76,11 @@ async function opensFromTheDrawer(page: Page) {
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     const past = await widthPast(page);
     if (past > 0) throw new Refused(`the form fits a phone's width — it runs ${past} px past it`);
+    const name = await page
+      .locator('[data-frame-header] [data-page-name-text]')
+      .evaluate((text) => ({ top: text.getBoundingClientRect().top, lines: text.getClientRects().length, tall: text.clientHeight }));
+    if (name.top < 0 || name.tall > 40)
+      throw new Refused(`the head says the page's name whole, on one line — it is ${JSON.stringify(name)}`);
     await pictured(page, 'narrow');
   } finally {
     if (before !== null) await page.setViewportSize(before);

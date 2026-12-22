@@ -18,6 +18,7 @@ import type { Grant } from '../../contracts/wall.contract.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
 import { hostBackend, type ScopeAt } from './host.ts';
 import type { SpawnRequest } from './seam.ts';
+import { holds } from './wall-holds.ts';
 import { wallOf } from './wall.ts';
 
 /** Where the wall is made and what the engine's layer above grants or keeps from it. */
@@ -118,6 +119,13 @@ const programsOf = (env: NodeJS.ProcessEnv) => {
   return found.flatMap(withTree);
 };
 
+/** Each absolute `PATH` entry that is a link, as [the folder it names, the entry], where no grant holds the entry. */
+const linksOf = (grants: readonly Grant[]) =>
+  (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .filter((e) => path.isAbsolute(e) && exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)))
+    .map((e) => [realOf(e), e] as const);
+
 /** The nearest folder above this file that holds `node_modules`: what the runtime's own bins import. */
 const installRoot = () => {
   let dir = import.meta.dirname;
@@ -154,8 +162,15 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
  * @param command The harness's command and its arguments.
+ * @param links Each `PATH` entry that is a link, as the folder it names and the entry, made inside the wall where no grant holds the entry.
  */
-export const bwrapArgvOf = (grants: readonly Grant[], home: string, cwd: string, command: readonly string[]) => [
+export const bwrapArgvOf = (
+  grants: readonly Grant[],
+  home: string,
+  cwd: string,
+  command: readonly string[],
+  links: readonly (readonly [string, string])[] = [],
+) => [
   'bwrap',
   '--die-with-parent',
   '--unshare-pid',
@@ -168,6 +183,7 @@ export const bwrapArgvOf = (grants: readonly Grant[], home: string, cwd: string,
   '--tmpfs',
   home,
   ...grants.flatMap((g) => [g.mode === 'read' ? '--ro-bind' : '--bind', g.path, g.path]),
+  ...links.flatMap(([real, entry]) => ['--symlink', real, entry]),
   '--chdir',
   cwd,
   '--',
@@ -257,7 +273,7 @@ export const wallBackend = (at: WallAt) => {
         if (process.platform === 'darwin') {
           return { cmd: '/usr/bin/sandbox-exec', args: ['-p', seatbeltProfileOf(plan.grants, denied), p.cmd, ...p.args] };
         }
-        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args]);
+        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], linksOf(plan.grants));
         return { cmd, args };
       };
       return { ...(scoped ?? { argv: [] }), wrap };

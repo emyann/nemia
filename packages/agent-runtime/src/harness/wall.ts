@@ -1,11 +1,9 @@
 /**
- * What a walled session may reach of the disk: the pure decision a wall backend renders (`wall-backend.ts`). Proved:
- * `contracts/wall.contract.ts`.
+ * What a walled session may reach of the disk: the pure decision a wall backend renders (`wall-backend.ts`). Two laws are proved, the rest
+ * held by rows (`contracts/wall.contract.ts`).
  */
 import type { Grant, WallGiven, WallOf } from '../../contracts/wall.contract.ts';
-
-/** Whether the folder `a` holds the path `b`. */
-const holds = (a: string, b: string) => a === b || b.startsWith(a === '/' ? '/' : `${a}/`);
+import { holds } from './wall-holds.ts';
 
 /** The first denied folder the path `p` holds, if any. */
 const heldDenied = (g: WallGiven, p: string) => g.denied.find((d) => holds(p, d));

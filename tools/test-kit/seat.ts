@@ -8,7 +8,9 @@
  *   test's `t.mock` made when the test ended. A spy or a clock a test leaves would reach the next test of its file, which shares its
  *   process. A clock a hook faked before the test began (a `describe`'s `beforeAll`, where a test whose subtests became a `describe`
  *   keeps its setup) is the describe's, as the parent test's was its subtests': it stays, as the test left it, until the last test of
- *   the describe at the file's head ends.
+ *   the describe at the file's head ends;
+ * - the runtime's wall is turned off (`AE_WALL=off`): a test's stand-in harness writes its files in the test's own scratch, which a walled
+ *   session cannot reach, and a machine that can wall must run the suite as one that cannot. The wall's own tests build it directly.
  *
  * Each workspace's `vitest.config.ts` names it in `setupFiles`, after the workspace's own seat where it has one.
  */
@@ -17,6 +19,7 @@ import type { RunnerTestCase, RunnerTestSuite } from 'vitest';
 
 for (const name of ['VITEST', 'VITEST_MODE', 'TEST', 'MODE', 'BASE_URL', 'DEV', 'PROD', 'SSR']) delete process.env[name];
 if (process.env.NODE_ENV === 'test') delete process.env.NODE_ENV;
+process.env.AE_WALL = 'off';
 
 /** Whether the clock was fake as the test running now began: faked by a hook, for its describe. */
 let hooked = false;

@@ -976,7 +976,7 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
  */
 const heldOf = (options: EngineOptions) => {
   const backend =
-    wallRefusal() === undefined
+    process.env.AE_WALL !== 'off' && wallRefusal() === undefined
       ? wallBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall })
       : hostBackend({ cgroupParent: options.cgroupParent });
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });

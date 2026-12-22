@@ -26,10 +26,10 @@ const inHome = (t: TestContext, prefix: string) => {
 };
 
 /** The places a test plants: a store, a writable worktree, a read-only mount beside it and one inside it. */
-const planted = () => {
+const planted = (t: TestContext) => {
   const base = fs.realpathSync(scratch('ae-wall-'));
-  const dirs = { root: path.join(base, 'store'), work: path.join(base, 'work'), ro: path.join(base, 'ro') };
-  for (const d of Object.values(dirs)) fs.mkdirSync(d);
+  const dirs = { root: inHome(t, '.ae-wall-store-'), work: path.join(base, 'work'), ro: path.join(base, 'ro') };
+  for (const d of [dirs.work, dirs.ro]) fs.mkdirSync(d);
   fs.mkdirSync(path.join(dirs.work, 'sub'));
   fs.writeFileSync(path.join(dirs.ro, 'planted.txt'), 'planted');
   fs.writeFileSync(path.join(dirs.work, 'sub', 'inner.txt'), 'inner');
@@ -58,16 +58,16 @@ const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly 
 };
 
 describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on real processes', () => {
-  test('it reads a read-only mount and writes its own folder', () => {
-    const dirs = planted();
+  test('it reads a read-only mount and writes its own folder', (t) => {
+    const dirs = planted(t);
     const ran = walled(dirs, `cat ${dirs.ro}/planted.txt && echo ok > ${dirs.work}/made.txt`);
     assert.equal(ran.status, 0, ran.said);
     assert.equal(ran.out, 'planted');
     assert.equal(fs.readFileSync(path.join(dirs.work, 'made.txt'), 'utf8'), 'ok\n');
   });
 
-  test('its shell and a child it starts are refused a write into a read-only mount', () => {
-    const dirs = planted();
+  test('its shell and a child it starts are refused a write into a read-only mount', (t) => {
+    const dirs = planted(t);
     const shell = walled(dirs, `echo x > ${dirs.ro}/shell.txt`);
     const child = walled(dirs, `sh -c 'echo x > ${dirs.ro}/child.txt'`);
     const rewrite = walled(dirs, `echo x > ${dirs.ro}/planted.txt`);
@@ -78,8 +78,8 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(fs.readFileSync(path.join(dirs.ro, 'planted.txt'), 'utf8'), 'planted');
   });
 
-  test('a read-only mount inside its writable folder stays read-only, and the folder around it is written', () => {
-    const dirs = planted();
+  test('a read-only mount inside its writable folder stays read-only, and the folder around it is written', (t) => {
+    const dirs = planted(t);
     const refused = walled(dirs, `sh -c 'echo x > ${dirs.inner}/new.txt'`);
     const written = walled(dirs, `sh -c 'echo x > ${dirs.work}/new.txt'`);
     assert.notEqual(refused.status, 0);
@@ -89,7 +89,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
   });
 
   test('a folder of the home is unreadable, and the session refused a folder that holds the home', (t) => {
-    const dirs = planted();
+    const dirs = planted(t);
     const secret = inHome(t, '.ae-wall-secret-');
     fs.writeFileSync(path.join(secret, 'token'), 'secret');
     const ran = walled(dirs, `cat ${secret}/token`);
@@ -100,7 +100,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
   });
 
   test.skipIf(process.platform !== 'linux')('it can neither list nor signal a process outside its wall', (t) => {
-    const dirs = planted();
+    const dirs = planted(t);
     const outside = spawn('sleep', ['60'], { stdio: 'ignore' });
     t.onTestFinished(() => void outside.kill('SIGKILL'));
     const pid = outside.pid;
@@ -115,7 +115,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
   });
 
   test('a child shaped as a harness runs: it writes its config folder and its worktree and reads a PATH entry linked into the system', (t) => {
-    const dirs = planted();
+    const dirs = planted(t);
     const config = inHome(t, '.ae-wall-config-');
     const link = path.join(dirs.root, 'linked-bin');
     fs.symlinkSync(path.dirname(fs.realpathSync('/bin/sh')), link);

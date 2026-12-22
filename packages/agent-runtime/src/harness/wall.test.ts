@@ -29,6 +29,15 @@ describe('bwrapArgvOf: the grants laid as bubblewrap binds', () => {
     assert.equal(argv.includes('--new-session'), false);
     assert.equal(argv.includes('--unshare-net'), false);
   });
+  test('a PATH entry that is a link is made inside the wall, after the binds', () => {
+    const linked = bwrapArgvOf(GRANTS, '/home/me', '/work', ['claude'], [['/opt/tools/bin', '/home/me/.local/bin']]);
+    assert.deepEqual(linked.slice(linked.indexOf('--symlink'), linked.indexOf('--symlink') + 3), [
+      '--symlink',
+      '/opt/tools/bin',
+      '/home/me/.local/bin',
+    ]);
+    assert.ok(linked.indexOf('--ro-bind') < linked.indexOf('--symlink'));
+  });
   test('the harness command follows the separator, in the session folder', () => {
     assert.deepEqual(argv.slice(argv.indexOf('--chdir')), ['--chdir', '/work', '--', 'claude', '--print']);
   });

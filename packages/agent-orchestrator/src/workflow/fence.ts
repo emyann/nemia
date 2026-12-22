@@ -129,7 +129,7 @@ export const STEP_OVERRIDES = [...HARNESS_PROPERTIES, ...OVERRIDABLE] as const s
 
 /** What a step's key `key` overrides of its agent (`STEP_OVERRIDES`), or `undefined` for a key that is the step's own wiring. */
 const overriddenBy = (key: string) =>
-  key === 'view'
+  key === 'view' || key === 'gateView'
     ? 'output'
     : (FENCE_KEYS as readonly string[]).includes(key)
       ? 'fence'

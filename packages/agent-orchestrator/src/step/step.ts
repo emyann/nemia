@@ -325,6 +325,8 @@ export type StepSpec = {
   output?: StepOutput;
   /** The file the step's own `view:` line names, where it writes one; the view itself, its agent's or its own, is `output.view`. */
   view?: string;
+  /** The file the step's own `gateView:` line names, as `view`; the view itself is `output.gateView`. */
+  gateView?: string;
   /**
    * What `nemia stats` counts of this step's closeouts, per step and day: each a field its `output:` declares — an array counts its items,
    * an integer or a number is its value — or `field.flag`, the items of an array `field` whose boolean `flag` is true. Each is checked
@@ -504,11 +506,13 @@ export type StepOutput = {
   owners?: Record<string, OutputOwner>;
   shapes?: Record<string, FieldShape>;
   view?: StepView;
+  gateView?: StepView;
 };
 
 /**
- * A step's closeout view, as its author wrote it (`view:`): the JSON file it names, relative to the folder of whoever wrote the line
- * (the step or its agent), and the json-render spec read from it, frozen with the step. The step's own replaces its agent's whole.
+ * A view of a step's closeout, as its author wrote it: how it reads whole (`view:`), or what its gate shows of it (`gateView:`). The JSON
+ * file the line names, relative to the folder of whoever wrote it (the step or its agent), and the json-render spec read from it, frozen
+ * with the step. The step's own replaces its agent's of the same key whole.
  */
 export type StepView = {
   file: string;
@@ -577,6 +581,7 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'produces',
   'output',
   'view',
+  'gateView',
   'tally',
   'loop',
   'rounds',
@@ -640,11 +645,12 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'produces',
     'output',
     'view',
+    'gateView',
     'tally',
     'loop',
     'rounds',
   ],
-  condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'view', 'tally'],
+  condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'view', 'gateView', 'tally'],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'relabel', 'forEach'],
   command: [
@@ -656,6 +662,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'produces',
     'output',
     'view',
+    'gateView',
     'retries',
     'checkFailurePolicy',
     'deadlineSeconds',
@@ -772,6 +779,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   produces: 'the one handoff this node produces: a name typed by its `output:`, which other nodes consume by that name',
   output: 'a JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff',
   view: "a json-render spec file beside the step: how its closeout reads on the board, placing the fields its `output:` declares by name; the step's replaces its agent's whole",
+  gateView:
+    "a json-render spec file beside the step: what its gate shows of its closeout under *It hands on*, short, in place of the plain form; the step's replaces its agent's whole",
   tally:
     "what `nemia stats` counts of the step's closeouts, per day: fields its `output:` declares — an array's items, a number's value — or `field.flag`, an array's items whose boolean flag is true",
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",

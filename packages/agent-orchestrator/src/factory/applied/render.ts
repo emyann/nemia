@@ -310,13 +310,19 @@ function renderWorkflow(name: string, read: TemplateRead, out: Rendered) {
   for (const file of read.folder.files) if (file.startsWith(folder)) out.copies.push({ path: file, from: file });
 }
 
-/** The agent `name` as its file, and its output schema beside it, into `out`. */
+/** The views an agent's block carries: the key, its file in the template's agent folder, and its ending beside the agent's file. */
+const AGENT_VIEWS = [
+  { key: 'view', carried: 'view.json', ext: '.view.json' },
+  { key: 'gateView', carried: 'gate-view.json', ext: '.gate-view.json' },
+] as const;
+
+/** The agent `name` as its file, and its output schema and its views beside it, into `out`. */
 function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill, out: Rendered) {
   const where = `agents/${name}/agent.yaml`;
   const harness = typeof spec.harness === 'string' ? spec.harness : DEFAULT_HARNESS;
   const block = blockKeys(
     where,
-    blocksOf(spec, ['role', 'description', 'instructions', 'skills', 'mcp', 'overridable', 'output', 'view', 'harness']),
+    blocksOf(spec, ['role', 'description', 'instructions', 'skills', 'mcp', 'overridable', 'output', 'view', 'gateView', 'harness']),
     harness,
     read,
     out.refusals,
@@ -328,10 +334,11 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill,
     keys.output = `${name}.schema.json`;
     out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.schema.json`, text: output });
   }
-  const view = carriedOr(spec.view, `agents/${name}/view.json`, read);
-  if (view !== undefined) {
-    keys.view = `${name}.view.json`;
-    out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.view.json`, text: view });
+  for (const { key, carried, ext } of AGENT_VIEWS) {
+    const view = carriedOr(spec[key], `agents/${name}/${carried}`, read);
+    if (view === undefined) continue;
+    keys[key] = `${name}${ext}`;
+    out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}${ext}`, text: view });
   }
   const draft: AgentDraft = {
     name,

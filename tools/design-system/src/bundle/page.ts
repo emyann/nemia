@@ -4,6 +4,7 @@
  * function component as a prop, which React 18 drops; and the esbuild options every bundle of the producer shares.
  */
 import type { BuildOptions, Plugin } from 'esbuild';
+import fs from 'node:fs';
 import path from 'node:path';
 import { REPO, SRC, WEB } from '../paths.ts';
 
@@ -90,6 +91,60 @@ export const englishStrings: Plugin = {
         ? undefined
         : { path: path.join(asked.resolveDir, asked.path.replace(/[a-z]{2}-[A-Z]{2}\.mjs$/, 'en-US.mjs')) },
     );
+  },
+};
+
+/** The folder of the shared package `objects`, whose schemas describe themselves for the api's document. */
+const OBJECTS = path.join(REPO, 'packages', 'objects', 'src');
+
+/**
+ * A description as the schemas and endpoints of `objects` write one: first in `annotate`, or after an `identifier`, and one literal that
+ * substitutes nothing.
+ */
+const DESCRIBED =
+  /(\bannotate(?:Encoded)?\((?:\{\s*(?:identifier: '\w+',\s*)?description:|OpenApi\.Description,)\s*)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.|\$(?!\{))*`)(?=\s*[,})])/g;
+
+/**
+ * A source of `objects` with each description its schemas and endpoints carry emptied, every other word kept.
+ * @param text the source's text.
+ */
+export const undescribed = (text: string) => text.replace(DESCRIBED, "$1''");
+
+/**
+ * The shapes of `objects` without their descriptions, which only the api's OpenAPI document reads: they are a quarter of a megabyte of
+ * the script that no card reads.
+ */
+export const plainObjects: Plugin = {
+  name: 'plain-objects',
+  setup(build) {
+    build.onLoad({ filter: /\.ts$/ }, (asked) =>
+      asked.path.startsWith(`${OBJECTS}${path.sep}`)
+        ? { contents: undescribed(fs.readFileSync(asked.path, 'utf8')), loader: 'ts' }
+        : undefined,
+    );
+  },
+};
+
+/**
+ * The countries whose flags the script holds: those the kit's phone field is drawn on, by its stories' countries and numbers. Any other
+ * country draws the globe the kit draws where it has no flag.
+ */
+const FLAGS = ['FR', 'US'];
+
+/** The kit's phone field with the flags of `FLAGS` alone: the flags of every country are a quarter of a megabyte, for that one field. */
+export const drawnFlags: Plugin = {
+  name: 'drawn-flags',
+  setup(build) {
+    build.onResolve({ filter: /^react-phone-number-input\/flags$/ }, (asked) => ({
+      path: asked.path,
+      namespace: 'drawn-flags',
+      pluginData: asked.resolveDir,
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'drawn-flags' }, (asked) => ({
+      contents: `import { ${FLAGS.join(', ')} } from 'country-flag-icons/react/3x2';\nexport default { ${FLAGS.join(', ')} };\n`,
+      loader: 'js',
+      resolveDir: asked.pluginData,
+    }));
   },
 };
 

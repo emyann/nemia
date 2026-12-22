@@ -3498,7 +3498,7 @@ stateDiagram-v2
 ```
 <!-- diagram:run-marks:end -->
 
-A pairing a new client asked for, and a board's first-visit link, are tickets. A ticket's state is read afresh from its files
+A pairing a new client asked for, a board's first-visit link and a file's upload link are tickets. A ticket's state is read afresh from its files
 (`ticketState`), and `pairing.store.ts`, which alone writes them, asks `ticketMove` (`src/pairing/ticket.ts`, proved by
 `contracts/ticket-machine.contract.ts`) before each write:
 
@@ -3507,6 +3507,7 @@ A pairing a new client asked for, and a board's first-visit link, are tickets. A
 stateDiagram-v2
   [*] --> waiting: a pairing asked
   [*] --> claimable: a first-visit link minted
+  [*] --> claimable: an upload link asked
   waiting --> claimable: approved by its code
   waiting --> expired: its time passed unclaimed
   claimable --> claimed: claimed with its secret
@@ -3652,7 +3653,8 @@ run 'wf tick' (or 'wf up') to start it
   is uploaded first to the card's namespace (`POST /api/namespaces/<namespace>/files`) and named to the card by its id:
   `nemia inbox add "<idea>" --file <path>`, every file beside an idea file that its text names as a markdown image or link outside
   code (a link quoted in a code span or a fenced block is an example, carried by none, and named by none in `namedInText`), and
-  `nemia inbox attach <name> <path>...`; `nemia inbox add` says each file the card carries. A card is filed in its factory's
+  `nemia inbox attach <name> <path>...`; `nemia inbox add` says each file the card carries. Through the MCP port, a file past what a
+  call carries is sent to the one-use link `upload_link` answers (`src/pairing/upload-link.ts`), then named by its id. A card is filed in its factory's
   namespace, where its files were uploaded: `nemia inbox add` and the board file an idea whose own `factory:` line names a factory
   in that one, and the filing refuses an idea whose `factory:` is not the namespace it is sent to, nothing filed (the `INBOX_ADD`
   handler, `ideaFactory`). A file attached under the name of one the card holds whose File is gone replaces it

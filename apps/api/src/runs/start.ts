@@ -78,7 +78,7 @@ async function sentOf(s: Served, namespace: string, inputs: NonNullable<RunStart
   if (lost.length > 0)
     throw declaredAs(START_REFUSALS, {
       reason: 'Invalid',
-      message: `${lost.map(({ name, file }) => `the input ${name} names the file ${file}`).join(', and ')}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
+      message: `${lost.map(({ name, file }) => `the input ${name} names the file ${file}`).join(', and ')}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files or by a link the tool upload_link answers, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
       details: {
         causes: lost.map(({ i }) => ({ reason: 'FieldValueNotFound', field: `payload.inputs.${i}.file` }) satisfies StatusCause),
       },

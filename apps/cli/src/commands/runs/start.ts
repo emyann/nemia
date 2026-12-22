@@ -66,20 +66,6 @@ export function planCardOf(file: string, text: string, after: readonly string[])
 /** A file `--input` names, read here: the path typed, its own name, and its size in bytes. */
 export type InputFile = { readonly file: string; readonly name: string; readonly size: number };
 
-/** The media type a file is uploaded with, by its extension, as a browser says it; else none, which the api keeps as octet-stream. */
-const MEDIA_TYPES: Readonly<Record<string, string>> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.md': 'text/markdown',
-  '.txt': 'text/plain',
-  '.json': 'application/json',
-};
-
 /** A size as a refusal says it: its unit and its bytes. */
 const sizeSaid = (bytes: number) => `${ByteSize.format(ByteSize.bytes(bytes))} (${bytes} bytes)`;
 
@@ -110,7 +96,8 @@ export function inputsOf(files: readonly string[], who = 'nemia start', flag = '
 
 /**
  * Each of `inputs` uploaded to `namespace`'s files (`POST /api/namespaces/<namespace>/files`), one request a file, read from disk as it is
- * sent, never held whole: the inputs a start names, each by its name and the id it was answered.
+ * sent, never held whole, its media type left to the api, which reads it off the name: the inputs a start names, each by its name and the
+ * id it was answered.
  * @param namespace The namespace the start is sent to, whose files it names.
  * @param inputs The files `inputsOf` read.
  * @param command The command that uploads them, as a refusal of the api names it.
@@ -119,11 +106,10 @@ export async function uploaded(namespace: string, inputs: readonly InputFile[], 
   const sent: { name: string; file: string }[] = [];
   for (const input of inputs) {
     const form = new FormData();
-    const type = MEDIA_TYPES[path.extname(input.name).toLowerCase()] ?? '';
-    form.append('file', await fs.openAsBlob(input.file, { type }), input.name);
+    form.append('file', await fs.openAsBlob(input.file), input.name);
     const file = await asked(
       command,
-      (c) => c.files.upload({ params: { namespace }, payload: form }),
+      (c) => c.files.upload({ params: { namespace }, query: {}, payload: form }),
       process.env,
       uploadBoundMs(input.size),
     );

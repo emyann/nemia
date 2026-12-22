@@ -55,6 +55,12 @@ const Answers = Schema.Array(
 });
 
 /**
+ * The identifier of a start's input in a JSON Schema's definitions (`$defs`), by which a reader of a tool's input finds each key that hands
+ * files: the MCP port, which takes a file's bytes inline there besides an id.
+ */
+export const RUN_INPUT_REF = 'RunInput';
+
+/**
  * A file handed to a run's steps (`nemia start --input <file>`), read where the start is typed and sent by its name, never its path: the
  * `file` it was uploaded as (`POST /api/namespaces/<namespace>/files`, file.ts), uploaded before the start, each file its own request; or,
  * for a small one inside the start's body, its `text` where its bytes are UTF-8 text, else its bytes in `base64`. One of the three. Its
@@ -69,7 +75,7 @@ export const RunInput = Schema.Struct({
   file: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The id of a file uploaded to the same namespace (POST /api/namespaces/:namespace/files, file_…), whose bytes the run's steps are handed; else left out, and text or base64 given.",
+        "The id of a file uploaded to the same namespace (POST /api/namespaces/:namespace/files, or an upload link, file_…), whose bytes the run's steps are handed; else left out, and text or base64 given.",
     }),
   ),
   text: Schema.optionalKey(
@@ -78,7 +84,7 @@ export const RunInput = Schema.Struct({
   base64: Schema.optionalKey(
     Schema.String.annotate({ description: 'Its bytes in base64, where they are no text and no file is given; else left out.' }),
   ),
-}).annotate({ identifier: 'RunInput' });
+}).annotate({ identifier: RUN_INPUT_REF });
 export type RunInput = typeof RunInput.Type;
 
 /**

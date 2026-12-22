@@ -130,6 +130,9 @@ export type PortOptions = { readonly progressEveryMs?: number; readonly heldMost
 /** What the server says of itself on `initialize` and `server/discover`, beside its instructions (`PORT_INSTRUCTIONS`, instructions.ts). */
 const SERVER_INFO = { name: 'nemia', version: '1' };
 
+/** The headers by which a proxy in front of the api says the scheme and the host its client asked for. */
+const FORWARDED = ['x-forwarded-proto', 'x-forwarded-host'] as const;
+
 /** A value of a call's arguments as a path segment or a query value says it: a string as it is, anything else as its JSON. */
 const asText = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -152,10 +155,11 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
  * The request a call of `tool` with `args` makes of the api, from the request `from` that carried it: the path's names filled in and
  * encoded, the query's keys as its query (each value of a list once), every other key as its JSON body on any method but a GET (`{}`
  * where there is none, `content-type: application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
- * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`.
+ * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`, with the address a proxy in
+ * front says the caller reached (`FORWARDED`), which an upload link is made under.
  * @param tool The tool called: its endpoint's path, method and keys.
  * @param args The call's arguments, by key.
- * @param from The request to the port that carried the call, whose address and Authorization are taken.
+ * @param from The request to the port that carried the call, whose address, forwarded headers and Authorization are taken.
  * @param signal What aborts the request, where one is given.
  */
 function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, signal?: AbortSignal) {
@@ -169,6 +173,10 @@ function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, fr
   const headers = new Headers({ accept: tool.table ? `${TABLE_ACCEPT}, application/json` : 'application/json' });
   const authorization = from.headers.get('authorization');
   if (authorization !== null) headers.set('authorization', authorization);
+  for (const name of FORWARDED) {
+    const value = from.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
   if (tool.method === 'GET') return new Request(url, { method: 'GET', headers, signal });
   headers.set('content-type', 'application/json');
   headers.set('prefer', RETURN_MINIMAL);
@@ -290,7 +298,7 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
  * cursor's `last` or `limit` (`countKeyOf`) — any other read past it answered in parts (`answerPartOf`), its first part at first, each
  * part naming the `answerPart` of the next, and so is a write's dry run (`writes`); a write sent once and never refused for its answer's
  * size (`writeCalled`), and never sent with an `answerPart`. A path name not given is refused before any request, naming it; a card's
- * file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
+ * file or a start's input given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call.

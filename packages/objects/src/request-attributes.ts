@@ -55,6 +55,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'runs.record': at('get', 'runs', 'record', 'record'),
   'runs.decision': at('get', 'runs', 'decision', 'decide'),
   'files.upload': at('create', 'files', null, null),
+  'files.link': at('create', 'files', null, 'upload link'),
   'files.content': at('get', 'files', 'content', null),
   'steps.step': at('get', 'runs', 'steps', 'step'),
   'steps.checkOutput': at('get', 'runs', 'tries/check/output', 'check-output'),

@@ -119,8 +119,9 @@ export type PassWait =
   | { readonly for: 'memory'; readonly needBytes: number; readonly roomBytes: number; readonly keptBytes?: number };
 
 /**
- * Why a queued task was not admitted on a pass: what the pass judged of it (`PassWait`), or the engine admitting nothing at all while
- * it is `unschedulable`, as a node marked so takes no new Pod, said of every queued task and judged of none.
+ * Why a queued task was not admitted on a pass: what the pass judged of it (`PassWait`), or the engine admitting nothing into its pool
+ * while it is `unschedulable`, as a node marked so takes no new Pod but those that tolerate it, said of every queued task of the pool and
+ * judged of none.
  */
 export type AdmissionWait = PassWait | { readonly for: 'unschedulable' };
 

@@ -8,7 +8,6 @@ import {
   type LatestRelease,
   type PreviousRelease,
   type Readiness,
-  type QueuedFor,
   type Release,
   type Upgrade,
   type UpgradePhase,
@@ -75,7 +74,7 @@ function PhaseTag({ phase }: { phase: keyof typeof PHASE }) {
 /**
  * An upgrade as it runs: its phase — waiting to start on the server, upgrading, or restarting while the daemon that serves the board
  * restarts onto the new release (`reconnecting`) — the tag it goes to, and what it printed so far, which stays shown while the daemon
- * restarts. While it waits, `queuedFor` says why (`queuedSaid`): memory, a slot or the server paused; with none said yet, that it starts
+ * restarts. While it waits, `queuedFor` says why (`queuedSaid`): memory or a slot; with none said yet, that it starts
  * on the engine's next pass. `unread` is an end the board could not read.
  */
 export function UpgradeRun({
@@ -90,7 +89,7 @@ export function UpgradeRun({
   phase: UpgradePhase;
   output: string;
   reconnecting: boolean;
-  queuedFor?: QueuedFor;
+  queuedFor?: Upgrade['queuedFor'];
   unread?: string;
 }) {
   const shown = reconnecting ? 'restarting' : phase;

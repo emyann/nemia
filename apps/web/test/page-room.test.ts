@@ -51,6 +51,7 @@ const FOOT = 'The machine bar: it stands across the whole window, under the rail
 const KEPT: readonly Kept[] = [
   { file: 'src/components/frame/FrameHeader.tsx', token: 'max-md:px-3', why: HEAD },
   { file: 'src/components/frame/MachineBar.tsx', token: 'max-md:hidden', why: FOOT },
+  { file: 'src/components/frame/MachineBar.tsx', token: 'max-sm:hidden', why: FOOT },
   {
     file: 'src/components/step/DebugPanel.tsx',
     token: 'sm:w-screen',

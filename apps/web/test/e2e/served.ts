@@ -29,7 +29,7 @@ import {
 } from './seed.ts';
 import type { BrowserContext } from 'playwright';
 import { TOKEN_COOKIE } from 'objects';
-import { allowBare } from 'test-kit/unwalled';
+import { allowBare, UNWALLED } from 'test-kit/unwalled';
 import { QUOTA_ASKS_MS } from './board.ts';
 import {
   API,
@@ -345,9 +345,10 @@ export const apiEnvOf = (root: string, bin: string) =>
     WF_SERVED_NAMES: '',
     /**
      * This machine's PATH without a folder that holds a `claude`, the store's or one installed here: the readiness read checks a harness
-     * installed by finding its program on PATH, and a fresh seed has none.
+     * installed by finding its program on PATH, and a fresh seed has none. `UNWALLED` first, as every other test seat has it: the machine
+     * makes no wall on any host, so with the store's bare allowed the board says Bare everywhere.
      */
-    PATH: withoutProgram(process.env.PATH ?? '', 'claude'),
+    PATH: [UNWALLED, withoutProgram(process.env.PATH ?? '', 'claude')].join(path.delimiter),
     /**
      * The store's `claude` is the Claude Code the engine's sessions run, as the engine's environment names one: the quota asks the one a
      * job runs, never a `claude` on PATH, so without it the Agent SDK's own would answer the quota pages.

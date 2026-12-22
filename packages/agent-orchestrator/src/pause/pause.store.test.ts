@@ -15,7 +15,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { PAUSE_EVENTS, PAUSE_MODES, pauseMove, type PauseEvent, type PauseMode } from '../pause-machine/pause-machine.ts';
 import { cutPause, liftLapsedPause, modeAt, pauseFile, resumePause, putPause, readPause } from './pause.store.ts';
-import { storeAdmission } from '../runtime-client.ts';
+import { MACHINE_HARNESS, storeAdmission } from '../runtime-client.ts';
 
 const ROOT = scratch('wf-pause-store-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -71,11 +71,12 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     const cordon = { at: '2026-10-03T08:00:00.000Z', by: 'ann', why: 'merging by hand' };
     fs.writeFileSync(path.join(ROOT, 'cordon'), `${JSON.stringify(cordon)}\n`);
     assert.deepEqual(readPause(ROOT), cordon);
-    assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable(), true, 'the runtime admits nothing under it');
+    assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable('claude'), true, 'the runtime admits no work under it');
+    assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable(MACHINE_HARNESS), false, "but the server's own jobs");
     refusedAs(() => putPause(ROOT, { by: 'bob' }), 'Conflict');
     assert.deepEqual(resumePause(ROOT), cordon);
     assert.equal(fs.existsSync(path.join(ROOT, 'cordon')), false, 'nemia resume removes it');
-    assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable(), false);
+    assert.equal(storeAdmission(ROOT, settingsOf(ENV)).unschedulable('claude'), false);
   });
   test('a pause put with a timeout keeps it on its file; an old file of `{at, by}` has none', () => {
     const put = putPause(ROOT, { by: 'ann' }, new Date('2026-10-04T12:00:00.000Z'), 900_000);

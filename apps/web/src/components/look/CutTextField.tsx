@@ -40,7 +40,7 @@ export function CutTextField({
         <Body size="medium" component="span" className="contents">
           <Input
             placeholder={placeholder}
-            className="min-w-0 flex-1 bg-transparent py-2 pl-3.5 text-on-surface outline-none placeholder:text-on-surface-variant"
+            className="block w-full min-w-0 flex-1 bg-transparent py-2 pl-3.5 text-on-surface outline-none placeholder:text-on-surface-variant"
           />
         </Body>
       </CutField>

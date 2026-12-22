@@ -61,7 +61,7 @@ export function CutComboBox({
                 onSubmit(text.trim());
               }
             }}
-            className="min-w-0 flex-1 bg-transparent py-2 pl-3.5 text-on-surface outline-none placeholder:text-on-surface-variant"
+            className="block w-full min-w-0 bg-transparent py-2 pl-3.5 text-on-surface outline-none placeholder:text-on-surface-variant"
           />
         </Body>
       </CutField>

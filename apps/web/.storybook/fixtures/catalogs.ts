@@ -99,11 +99,15 @@ export const OTHER_PACKAGES = {
   },
 } satisfies Catalog;
 
-/** The start the workflow writer suggests: a weekly time start. */
-const WEEKLY = {
-  name: 'writer',
-  spec: { when: { kind: 'time', cron: '0 9 * * 1', brief: 'Write the weekly piece.' }, target: { kind: 'Workflow', name: 'writer' } },
-} as const;
+/**
+ * The start the workflow writer suggests, under the name the workflow is given: a weekly time start, named by its workflow.
+ * @param workflow The name the workflow takes in the factory.
+ */
+const weekly = (workflow: string) =>
+  ({
+    name: workflow,
+    spec: { when: { kind: 'time', cron: '0 9 * * 1', brief: 'Write the weekly piece.' }, target: { kind: 'Workflow', name: workflow } },
+  }) as const;
 
 /**
  * What the api's dry run answers for adding the workflow writer of nemia-packages to a factory: the block it attaches, the steps and
@@ -133,8 +137,10 @@ export const addPlan = (over: Partial<FactoryUpgradePlan> = {}) =>
 /**
  * The plan of addPlan with the start the workflow suggests.
  * @param accepted Whether the ask accepted it.
+ * @param workflow The name the workflow takes in the factory, writer unless renamed.
  */
-export const addPlanWithStart = (accepted: boolean) => addPlan({ suggests: [accepted ? { ...WEEKLY, accepted: true } : WEEKLY] });
+export const addPlanWithStart = (accepted: boolean, workflow = 'writer') =>
+  addPlan({ suggests: [accepted ? { ...weekly(workflow), accepted: true } : weekly(workflow)] });
 
 /**
  * The plan of addPlan where the factory lacks a server the workflow relies on.

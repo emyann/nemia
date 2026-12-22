@@ -9,7 +9,7 @@ import { withValuesAt } from '../frontmatter/frontmatter.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { expressionsIn } from '../setting/setting.ts';
 import { FRONTMATTER } from '../step/step.ts';
-import { addOnsOwnFiles, addOnSpec, blocksListed, stepFileOf, stepSchemaOf, type AddOnSpec, type Insert } from './add-on.ts';
+import { addOnsOwnFiles, addOnSpec, blocksListed, stepFileOf, stepSchemaOf, stepViewOf, type AddOnSpec, type Insert } from './add-on.ts';
 import { extended, schemaIn } from './extend.ts';
 import { insertedInto, insertRefusal, settled, type Node, type Where } from './insert.ts';
 import { isMap, type ReadFolder, type TemplateSetting } from './layout.ts';
@@ -218,8 +218,13 @@ function insertOne(draft: Draft, addOn: Package, insert: Insert, workflow: strin
   if (insert.after !== undefined) draft.last.set(`${workflow}/${insert.after}`, insert.node);
   draft.brought.set(key, name);
   write(draft, path, text);
-  const schema = addOn.files.find((file) => file.path === stepSchemaOf(insert.node));
-  if (schema !== undefined) draft.files.set(`workflows/${key}.schema.json`, { ...schema, path: `workflows/${key}.schema.json` });
+  for (const [from, ext] of [
+    [stepSchemaOf(insert.node), 'schema.json'],
+    [stepViewOf(insert.node), 'view.json'],
+  ]) {
+    const beside = addOn.files.find((file) => file.path === from);
+    if (beside !== undefined) draft.files.set(`workflows/${key}.${ext}`, { ...beside, path: `workflows/${key}.${ext}` });
+  }
 }
 
 /** The harness the step `key` runs on and the closeout fields its agent declares, off the agent hired into it. */

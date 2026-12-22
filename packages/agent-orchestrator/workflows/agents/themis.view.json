@@ -1,0 +1,51 @@
+{
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {},
+      "children": [
+        "field:report",
+        "findings",
+        "corrections",
+        "open"
+      ]
+    },
+    "field:report": {
+      "type": "Prose",
+      "props": {
+        "text": {
+          "$state": "/output/report"
+        }
+      },
+      "children": []
+    },
+    "findings": {
+      "type": "Group",
+      "props": {
+        "title": "What disagrees"
+      },
+      "children": [
+        "field:findings"
+      ]
+    },
+    "corrections": {
+      "type": "Group",
+      "props": {
+        "title": "What to change"
+      },
+      "children": [
+        "field:changes"
+      ]
+    },
+    "open": {
+      "type": "Group",
+      "props": {
+        "title": "To decide"
+      },
+      "children": [
+        "field:open"
+      ]
+    }
+  }
+}

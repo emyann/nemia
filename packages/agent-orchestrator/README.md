@@ -897,9 +897,13 @@ carries it. A rule goes in the repository's `.claude/settings.json` or on the st
 `.claude/settings.local.json`, where "don't ask again" writes, reaches no step's session. Every step on a harness fenced by a permission mode is filed the artifacts folder of each
 step it comes after, through `after:` and on, mounted read-only (`handedMounts`): it reads what they handed over, a picture included,
 and writes none of it in any mode, and its brief names each by its path (`mountsLine`). Its own folder, where `WF_STEP_FILES` points
-and its tools save their snapshots and screenshots, is mounted read-only for a step whose mode writes outside its directory only by
-rule, so its Read, Grep and Glob reach them (`ownMounts`); a step in a wider mode, which writes there already, is filed none, its access
-as it was. The folder of a step it does not come after is not mounted. A step's
+and its tools save their snapshots and screenshots, is mounted for a step whose mode writes outside its directory only by
+rule, so its Read, Grep and Glob reach them, and its own rules say what it writes there (`ownMounts`, `ruled`); a step in a wider mode,
+which writes there already, has it for the wall alone (`backendOnly`), its access as it was. On a machine that walls its sessions the
+folder is writable to its session in every mode. There a repository step's session is given, for the wall alone, what its workspace needs
+besides itself, as the run's place answers it when the session is filed (`beside`, `besideMounts`): a folder the place says is written
+is writable, and read-only for a step whose fence writes nothing; the rest, the person's git configuration among it, is read-only. A
+place that does not answer leaves the step unfiled, and the next pass asks again. The folder of a step it does not come after is not mounted. A step's
 `model:` and `effort:` go on
 the step or its agent, or it gets Claude Code's default rather than whatever the person running `wf up` set. And a repository whose commits
 must carry no `Co-Authored-By` trailer says `attribution` in its settings, as this one does. The skills a step is listed are its plugin's alone: none of Claude
@@ -1356,6 +1360,17 @@ wants a file for a person still writes one, and a picture goes in its files dire
 files*, below). A loop's replies travel on its target's closeout instead, to the next reviewer and to
 `wf decide`.
 
+
+### A closeout's view: `view:`
+
+`view: <file>.json`, beside `output:` (on a step, or on its agent as `<agent>.view.json`; in a template `agents/<name>/view.json`), names a json-render spec that
+says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`), and `Group`, which heads its
+children with a `title`. A field is placed by naming `field:<name>` as a child; Nemia draws it with the part its schema picks, and a shaped field
+(`Parts`, `Changes`, `Questions`, `Budgets`) only so, since the machinery derives its props. A field that holds something and is not shown is added at
+the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each
+element gives its `type`, `props` and `children` and no other key, and a prop is a plain value or a whole `{ "$state": "/output/<field>" }`. The step's `view:` replaces its agent's whole, and a step may write one exactly where `overridable:` lets it write
+`output:`. It is checked where the workflow is (`viewChecked`, view/view.ts; Nemia's own refusals are `viewRefusals`, proved) over the step's joined
+output, frozen with the step as `output.view`, and served by `resolved` with its `source`: `authored`, or `default` where the step wrote none.
 
 ### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
 
@@ -2468,7 +2483,7 @@ spec:
     build/review: { consumes: [risks], instructions: { path: review.md } }
 ```
 
-- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` where its file names that as `output:`, into each
+- **`insert`** puts the step `steps/<node>.md`, with its `steps/<node>.schema.json` and `steps/<node>.view.json` where its file names them as `output:` and `view:`, into each
   workflow named. `after: <step>` takes over that step's followers; `before: <step>` goes in front of that step alone, and waits on what it
   waited on. The step's own file says no `after:`. Two add-ons at one place run in the order the factory lists them.
 - **`extend`** adds to a step of the template: closeout fields (`output: { path }`), a section at the end of its instructions, named checks,
@@ -3894,9 +3909,9 @@ carries them, as a Pod gives a container its configuration.
 The same mounts carry what the steps before a step handed over: the artifacts folder of each step it comes after, read-only, after the
 factory's (`handedMounts`, in `filedConfig`), on a harness fenced by a permission mode. A new session's brief names each by its path
 and step, read-only, and says to list one under its own path, since the run's artifacts folder above it is not mounted (`mountsLine`,
-fed by `filedFolders`, as the filing is). They carry its own artifacts folder too, read-only, before the handed ones, for a step whose
-mode writes outside its directory only by rule (`ownMounts`), and none in a store whose path no permission rule can name, where the
-step runs as it did. A store whose path
+fed by `filedFolders`, as the filing is). They carry its own artifacts folder too, under the step's own rules, before the handed ones, for a step whose
+mode writes outside its directory only by rule (`ownMounts`); any other step, and one in a store whose path no permission rule can name,
+has it for the wall alone (`backendMounts`). A store whose path
 no permission rule can name refuses `wf start` of a workflow with such a later step, in the runtime's words, before anything is written.
 
 ### A factory's home: where a session starts, and the folder it works on
@@ -5218,4 +5233,4 @@ one pure file. A test sits beside the file it tests (`src/<feature>/x.test.ts`),
 files and those across folders. Outside the package, the apps reach it through `agent-orchestrator`,
 `agent-orchestrator/run` and `agent-orchestrator/workflow` alone (`test/contract.test.ts`), whose names
 `test/entries.test.ts` pins.
-`docs/architecture.md`, at the repository's root, states the four rules and the layers they hold.
+`docs/architecture.md`, at the repository's root, states the rules and the layers they hold.

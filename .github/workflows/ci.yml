@@ -114,10 +114,10 @@ jobs:
           git config --global user.email 'ci@nemia.invalid'
           git config --global init.defaultBranch main
       - name: Let the runtime's wall run
-        # packages/agent-runtime/test/wall.boundary.test.ts walls real processes with bubblewrap, which ubuntu-latest does not carry and
-        # whose user namespace Ubuntu 24.04's AppArmor restricts (the wall's own words say both, wallRefusal). The test is never skipped on
-        # CI, so the leg that runs it makes the machine one that can wall.
-        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'agent-runtime')
+        # packages/agent-runtime/test/wall.boundary.test.ts and packages/agent-orchestrator/test/walled-git.boundary.test.ts wall real
+        # processes with bubblewrap, which ubuntu-latest does not carry and whose user namespace Ubuntu 24.04's AppArmor restricts (the
+        # wall's own words say both, wallRefusal). Neither is skipped on CI, so each leg that runs one makes the machine one that can wall.
+        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'agent-runtime' || matrix.workspace == 'agent-orchestrator')
         timeout-minutes: 5
         run: |
           sudo apt-get update
@@ -809,8 +809,9 @@ jobs:
           TZ: UTC
 
   wall-macos:
-    # The wall's Seatbelt half (packages/agent-runtime/test/wall.boundary.test.ts) runs on the one macOS the runners have: nothing to
-    # install there, `sandbox-exec` ships with the system. Due when the runtime's workspace is touched.
+    # The wall's Seatbelt half (packages/agent-runtime/test/wall.boundary.test.ts), and a step's git behind it
+    # (packages/agent-orchestrator/test/walled-git.boundary.test.ts), run on the one macOS the runners have: nothing to install there,
+    # `sandbox-exec` ships with the system. Due when the runtime's or the orchestrator's workspace is touched.
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -838,6 +839,10 @@ jobs:
         if: steps.due.outputs.due == 'true'
         working-directory: packages/agent-runtime
         run: npx vitest run test/wall.boundary.test.ts src/harness/wall.test.ts
+      - name: A step's git under Seatbelt
+        if: steps.due.outputs.due == 'true'
+        working-directory: packages/agent-orchestrator
+        run: npx vitest run test/walled-git.boundary.test.ts
 
   # The one context branch protection requires. It needs every other job, so protection is configured once and never touched as the job
   # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure.

@@ -1,8 +1,8 @@
 /**
  * An agent copied into a person's library from its file anywhere (`copyAgent`, `AGENTS_COPY`): the agent, the result schema its `output:`
- * names and every skill it gives that is not a builtin skill, with the record of where it came from (`writeCopyRecord`). It
- * judges the copy through its store (`copy.store.ts`) and writes it through the library's doors, the Agent door's write and the Skill
- * door's copy, each checked there as any write is. A part the library already holds as it is, is reused.
+ * names, the closeout view its `view:` names and every skill it gives that is not a builtin skill, with the record of where it came from
+ * (`writeCopyRecord`). It judges the copy through its store (`copy.store.ts`) and writes it through the library's doors, the Agent door's
+ * write and the Skill door's copy, each checked there as any write is. A part the library already holds as it is, is reused.
  */
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
@@ -20,8 +20,8 @@ import {
   readSource,
   removeWritten,
   skillsOf,
+  writeBeside,
   writeCopyRecord,
-  writeCopySchema,
   type Part,
   type SkillJudged,
   type Source,
@@ -34,15 +34,15 @@ export type AgentCopied = { name: string; copied: string[]; reused: string[]; re
 
 /**
  * The agent file `file` copied into the library of the store `home`, under `as` or its own name: the agent, the result schema its
- * `output:` names and each skill it gives that is not a builtin skill, then the record of the copy (`copyRecordFile`). A part the
- * library holds as it is, is reused, and written again by none.
+ * `output:` names, the closeout view its `view:` names and each skill it gives that is not a builtin skill, then the record of the
+ * copy (`copyRecordFile`). A part the library holds as it is, is reused, and written again by none.
  *
  * Judged whole before a byte is written: a file not there (`NotFound`); one the store would not run, a key of another harness's agent
- * file it refuses among them, naming the line and its fix (`Invalid`); a skill found nowhere (`NotFound`); a link where the agent or its
- * schema would be in the library (`Invalid`); a `--keep` naming no part of the copy (`Invalid`); and every part the library holds
- * otherwise, all named in one `Conflict` with its fix — the name in the path for the agent, `--keep` for a skill or the
- * schema. A write that fails
- * removes the skills, the schema and the agent this copy wrote.
+ * file it refuses among them, naming the line and its fix (`Invalid`); a skill found nowhere (`NotFound`); a link where the agent, its
+ * schema or its view would be in the library (`Invalid`); a `--keep` naming no part of the copy (`Invalid`); and every part the library
+ * holds otherwise, all named in one `Conflict` with its fix — the name in the path for the agent, `--keep` for a skill, the
+ * schema or the view. A write that fails
+ * removes the skills, the schema, the view and the agent this copy wrote.
  */
 const copyAgent = Effect.fn('copyAgent')(function* ({
   file,
@@ -84,7 +84,7 @@ const judgedCopy = Effect.fnUntraced(function* (file: string, as: string | undef
     const unknown = keep.filter((k) => !parts.slice(1).some((p) => p.part === k));
     if (unknown.length)
       throw new Invalid({
-        message: `--keep ${unknown.join(', ')} names no skill nor schema of this copy: it keeps one of ${
+        message: `--keep ${unknown.join(', ')} names no skill, schema nor view of this copy: it keeps one of ${
           parts
             .slice(1)
             .map((p) => p.part)
@@ -111,9 +111,9 @@ const judgedCopy = Effect.fnUntraced(function* (file: string, as: string | undef
 });
 
 /**
- * The parts of a copy judged by `copyAgent` written, in order — the skills through the Skill door, the agent with its schema through the
- * Agent door, a schema alone beside an agent the library holds, the record — and every file this copy wrote removed if one fails, the
- * record's write included. A part the library holds is not written, nor removed.
+ * The parts of a copy judged by `copyAgent` written, in order — the skills through the Skill door, the view, which the agent's write
+ * reads, the agent with its schema through the Agent door, a schema alone beside an agent the library holds, the record — and every file
+ * this copy wrote removed if one fails, the record's write included. A part the library holds is not written, nor removed.
  */
 const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readonly Part[], home: string) =>
   Effect.gen(function* () {
@@ -130,6 +130,11 @@ const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readon
         made.push(one.dir);
         copied.push(skill.name);
       }
+      const view = source.view && !held(source.view.file) ? source.view : null;
+      if (view) {
+        made.push(yield* tried(() => writeBeside(home, view)));
+        copied.push(view.file);
+      }
       const schema = source.schema && !held(source.schema.file) ? source.schema : null;
       if (!held(`agents/${name}.md`)) {
         const wrote = yield* agents.write(AgentName.read(name), source.draft, undefined, {
@@ -140,7 +145,7 @@ const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readon
         made.push(...wrote.written.map((f) => path.join(wrote.dir, f)));
         copied.push(...(schema ? [schema.file] : []), `agents/${name}.md`);
       } else if (schema) {
-        made.push(yield* tried(() => writeCopySchema(home, schema)));
+        made.push(yield* tried(() => writeBeside(home, schema)));
         copied.push(schema.file);
       }
       const record = yield* tried(() => writeCopyRecord(home, name, source.file));

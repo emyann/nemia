@@ -6,7 +6,7 @@
  * browser's own click makes, is read by the look's browser tests (`test/e2e/keys.ts`).
  */
 
-import { waitFor } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
 /** What of the user a play function is handed these drive: its Tab key. */
 type User = { tab: (options?: { shift?: boolean }) => Promise<void> };
@@ -170,4 +170,24 @@ export async function rowOpens(user: Pointer, row: HTMLElement, at: string) {
   });
   await user.unhover(row);
   atRest();
+}
+
+/**
+ * Reads a field's input against its box, the look's cut field: it spans the box's whole inner width, less the control at its end where
+ * there is one; where there is none, what a pointer meets at the box's right edge, half way down, is the input, and a click there
+ * focuses it.
+ * @param user The user the play function is handed.
+ * @param input The field's input, inside its cut field.
+ */
+export async function fillsItsBox(user: { click: (element: Element) => Promise<void> }, input: HTMLElement) {
+  const box = input.closest<HTMLElement>('[data-cut-field]')!;
+  const end = box.querySelector<HTMLElement>('[data-cut-end]');
+  const edge = box.getBoundingClientRect();
+  const room = end === null ? box.clientWidth : end.getBoundingClientRect().left - edge.left;
+  await expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(room - (end === null ? 1 : 12));
+  if (end !== null) return;
+  const met = document.elementFromPoint(edge.right - 4, edge.top + edge.height / 2);
+  await expect(met).toBe(input);
+  await user.click(met!);
+  await expect(input).toHaveFocus();
 }

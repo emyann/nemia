@@ -16,6 +16,7 @@ import type { Run } from '../src/run.ts';
 import type { StepSpec } from '../src/step/step.ts';
 import { CHECK_NICENESS, checkArgv } from '../src/check/check.ts';
 import { scratch } from 'test-kit/scratch';
+import { allowBare } from 'test-kit/unwalled';
 import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { testPlace } from '../place/memory/index.ts';
@@ -24,7 +25,7 @@ import { engine, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { checksHandedRead } from '../src/views/views.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
-const ROOT = scratch('wf-check-handed-');
+const ROOT = allowBare(scratch('wf-check-handed-'));
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const stand = eachTest(testPlace);
 const runWith = runOver(runEngine, () => stand().layer, ENV);

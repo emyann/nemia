@@ -9,3 +9,4 @@ export { draftOf, type Draft, type Source } from './draft.ts';
 export { declaredSettings } from './declared.ts';
 export { startingAddOnsIn, startingHolds, type StartingAddOn, type StartingOrigin } from './starting.ts';
 export { upgradeDeclaredIn } from './upgrade-add-ons.ts';
+export { removedOutputLines } from './removed-outputs.ts';

@@ -57,15 +57,15 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
 
 /**
- * Why a workflow would not load once the upgrade is written, under a heading that says the upgrade would be held, for the person to fix
- * before filing it.
- * @param breaks Each workflow's refusal, as the api answers it; undefined where every workflow loads.
+ * What the upgrade would break once written, a workflow that would not load or a file that names a removed closeout field, under a heading
+ * that says the upgrade would be held, for the person to fix before filing it.
+ * @param breaks Each line, as the api answers it; undefined where nothing breaks.
  */
 const breaksLines = (breaks: FactoryUpgradePlan['breaks']) =>
   breaks === undefined
     ? []
     : [
-        'breaks: once merged, a workflow would not load, so the upgrade is held and the tree left as it is',
+        'breaks: the merge would break what is listed here, so the upgrade is held and the tree left as it is',
         ...breaks.map((line) => `  ${line}`),
       ];
 

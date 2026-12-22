@@ -1,9 +1,9 @@
 /**
- * `nemia step <run> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`, its words parsed against `objects`' `STEP_WORDS`, read from the api
- * through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the step signed off with — the one
- * `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With `--include` or `--json` it prints the
- * parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields` names whole; the bare command prints every
- * field whole already, and refuses it.
+ * `nemia step <run> <step> [--try <n>] [--include <parts>] [--fields <names>] [--json]`, its words parsed against `objects`'
+ * `STEP_WORDS`, read from the api through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the
+ * step signed off with — the one `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With
+ * `--include` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields` names
+ * whole; the bare command prints every field whole already, and refuses it.
  *
  * The api answers a closeout's short output fields and a page of its body unless asked for more: the bare command prints it whole, so it
  * asks every field (`fields=*`) and reads the body on from each page's `bodyNext` until none is left (`whole`), of the one try it prints:
@@ -85,7 +85,11 @@ export async function step(args: Args) {
     return answered('step', args, (c) =>
       c.steps.step({
         params: { runId, step: name },
-        query: { ...(tryNo === undefined ? {} : { try: tryNo }), ...(include === undefined ? {} : { include }), ...(fields === undefined ? {} : { fields }) },
+        query: {
+          ...(tryNo === undefined ? {} : { try: tryNo }),
+          ...(include === undefined ? {} : { include }),
+          ...(fields === undefined ? {} : { fields }),
+        },
       }),
     );
   if (fields !== undefined)

@@ -92,8 +92,7 @@ describe('record and step: a run, a step, a try and the parts read; REFUSED: a w
       fields: 'plan,open',
       json: true,
     }));
-  test('step, --fields twice', () =>
-    refused(STEP_WORDS, ['r', 's', '--fields', 'a', '--fields', 'b'], 'nemia step takes --fields once'));
+  test('step, --fields twice', () => refused(STEP_WORDS, ['r', 's', '--fields', 'a', '--fields', 'b'], 'nemia step takes --fields once'));
   test('step, --try twice', () => refused(STEP_WORDS, ['r', 's', '--try', '1', '--try', '2'], 'nemia step takes --try once'));
 });
 

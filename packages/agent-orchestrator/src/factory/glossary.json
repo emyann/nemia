@@ -160,7 +160,7 @@
     },
     {
       "term": "Condition reason",
-      "meaning": "why a factory's condition holds or not, one word: `Rendered`, `Upgraded`, `TemplateInvalid`, `VersionDrift`, `ParamsChanged`, `ContentChanged`, `MergeBreaks` (an upgrade merged with your changes would leave a workflow that does not load), `VersionUnknown` or `UpgradePending` for `Applied`; `NoUpgrade`, `Merged` or `Conflicts` for `ConflictsPending`. A status file holding another word reads as none, and the next pass writes it again; the sentence is its `message`.",
+      "meaning": "why a factory's condition holds or not, one word: `Rendered`, `Upgraded`, `TemplateInvalid`, `VersionDrift`, `ParamsChanged`, `ContentChanged`, `MergeBreaks` (an upgrade merged with your changes would leave a workflow that does not load, or a file that names a removed output), `VersionUnknown` or `UpgradePending` for `Applied`; `NoUpgrade`, `Merged` or `Conflicts` for `ConflictsPending`. A status file holding another word reads as none, and the next pass writes it again; the sentence is its `message`.",
       "type": "FactoryConditionReason",
       "see": {
         "label": "Factories",
@@ -238,6 +238,10 @@
     {
       "term": "Removed setting",
       "meaning": "a setting a template version lists under `spec.upgrade.removedSettings`, which an upgrade onto it says removed, apart from the held settings it drops because the version declares none of them."
+    },
+    {
+      "term": "Removed output",
+      "meaning": "a closeout field a template version lists under `spec.upgrade.removedOutputs`, as `<workflow>/<step>.<field>`, because its step no longer declares it. An upgrade onto the version is held (`MergeBreaks`) while a page, a step or a schema of that workflow in the factory's tree still names the field, each file said in the preview's *Would break*: `packages/agent-orchestrator/src/template/removed-outputs.ts`."
     },
     {
       "term": "Block",

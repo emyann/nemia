@@ -119,7 +119,7 @@ describe('the config folder of a walled session is made ready on the host, where
     const { root, at, request } = machine();
     const { trust, projectsOf } = engineTrusting({ '/srv/a': true, '/srv/b': true, '/srv/no': false });
     const folder = path.join(root, 'claude-folder');
-    await withClaudeHanded(at, request);
+    const kept = await withClaudeHanded(at, request);
     assert.deepEqual(projectsOf(folder), { '/srv/a': TRUSTED, '/srv/b': TRUSTED });
     const sessions = { userID: 'u', projects: { '/srv/a': { ...TRUSTED, lastCost: 1 }, '/srv/b': TRUSTED, '/srv/planted': TRUSTED } };
     fs.writeFileSync(path.join(folder, '.claude.json'), JSON.stringify(sessions));
@@ -127,6 +127,9 @@ describe('the config folder of a walled session is made ready on the host, where
     await withClaudeHanded(at, request);
     assert.deepEqual(projectsOf(folder), { '/srv/a': { ...TRUSTED, lastCost: 1 } });
     assert.match(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'), /"userID": "u"/);
+    trust({ '/srv/b': true });
+    await withClaudeHanded(at, { ...request, config: kept.config });
+    assert.deepEqual(projectsOf(folder), { '/srv/b': TRUSTED }, 'a request kept as it was handed, taken up, names the folder itself');
   });
 
   test('a link a session left in place of its file is replaced, and what it names is neither read nor written', async () => {

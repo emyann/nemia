@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { replaceFile } from '../../core/replace.ts';
 import { setsFolderVariable, type HarnessArgs } from '../args.ts';
-import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
+import { claudeConfigFile, claudeHome, claudeSeeded, ownBytesOf } from './trust.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
@@ -70,7 +70,7 @@ export const claudeFolderPrepared = (folder: string | undefined, held: readonly 
 /**
  * Removes the entries `names` from the needs-auth cache of the config folder `folder`: the servers whose token the engine holds, whose
  * entry there is wrong by construction and would keep them `needs-auth` for its fifteen minutes. Writes only where a name went, by
- * rename; a file that is not there or does not decode is left as it is. Never throws.
+ * rename; a file that is not there, is no regular file or does not decode is left as it is. Never throws.
  * @param folder The config folder whose cache is edited (`claudeFolderOf`).
  * @param names The names of the servers to forget.
  */
@@ -78,7 +78,7 @@ export const forgetHeldNeedsAuth = (folder: string, names: readonly string[]) =>
   if (names.length === 0) return;
   const file = path.join(folder, NEEDS_AUTH_CACHE);
   try {
-    const read = readCache(fs.readFileSync(file, 'utf8'));
+    const read = readCache(ownBytesOf(file)?.toString('utf8'));
     if (Option.isNone(read)) return;
     const kept = Object.fromEntries(Object.entries(read.value).filter(([name]) => !names.includes(name)));
     if (Object.keys(kept).length === Object.keys(read.value).length) return;

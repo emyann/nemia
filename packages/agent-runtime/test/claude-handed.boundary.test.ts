@@ -2,7 +2,8 @@
  * What the copies of Claude Code's own sign-ins rest on (`src/harness/claude/handed.ts`, `docs/harness.md`, *Claude Code's credentials
  * file*), none of it documented, so a bump that moves one fails here and not as a session signed out: the bundled Claude Code finds a
  * server's browser sign-in under `mcpKeyOf`, refreshes it as it connects once it lapses within the margin, and writes the new refresh token
- * in its own file; and it finds a login in a copy that holds no refresh token.
+ * in its own file; and it finds a login in a copy that holds no refresh token. Beside them, that nothing a walled session leaves in its
+ * config folder holds the host that makes it ready, asked of a child so that one held is ended and fails.
  *
  * A boundary test: the real bundled `claude` child against a provider and an MCP server on this machine, over `node:http` because a child
  * process is out of MSW's reach; no account and no outside network.
@@ -132,5 +133,28 @@ describe('the copies of Claude Code’s own sign-ins, on the real Claude Code', 
       env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(root, 'claude-folder'), CLAUDE_SECURESTORAGE_CONFIG_DIR: credentialsFolder },
     });
     assert.equal(authStatusOf(ran.stdout)?.loggedIn, true, ran.stderr);
+  });
+});
+
+describe('what a walled session left in the config folder the host makes ready', () => {
+  test('a FIFO or a folder in place of its files holds no hand-out, and the trust file is made again', () => {
+    const engine = scratch('ae-planted-engine-');
+    fs.writeFileSync(path.join(engine, '.claude.json'), JSON.stringify({ projects: { '/srv/a': { hasTrustDialogAccepted: true } } }));
+    const prepare = `const [trust, folder, dir] = process.argv.slice(1);
+      (await import(trust)).claudeTrustFollowed(dir + '/.claude.json');
+      (await import(folder)).claudeFolderPrepared(dir, ['a']);`;
+    const modules = ['trust.ts', 'folder.ts'].map((name) => new URL(`../src/harness/claude/${name}`, import.meta.url).href);
+    for (const plant of ['mkfifo', 'mkdir']) {
+      const dir = scratch('ae-planted-folder-');
+      for (const name of ['.claude.json', 'mcp-needs-auth-cache.json']) assert.equal(spawnSync(plant, [path.join(dir, name)]).status, 0);
+      const ran = spawnSync(process.execPath, ['--input-type=module', '-e', prepare, ...modules, dir], {
+        encoding: 'utf8',
+        timeout: MINUTE / 3,
+        env: { ...process.env, CLAUDE_CONFIG_DIR: engine },
+      });
+      assert.deepEqual([ran.signal, ran.status], [null, 0], `${plant}: ${ran.stderr}`);
+      const { projects } = JSON.parse(fs.readFileSync(path.join(dir, '.claude.json'), 'utf8')) as { projects: object };
+      assert.deepEqual(projects, { '/srv/a': { hasTrustDialogAccepted: true } }, plant);
+    }
   });
 });

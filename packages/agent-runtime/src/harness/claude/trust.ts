@@ -110,10 +110,25 @@ const acceptedIn = (file: string) => {
   }
 };
 
-/** The bytes of `file`, or null where there is none. */
+/**
+ * The bytes of the regular file at `file`, or undefined for anything else there. Opened without blocking, so a FIFO a session left there
+ * never holds the engine. `flags` are the open's own besides.
+ */
+const regularBytes = (file: string, flags = 0) => {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | flags);
+  try {
+    return fs.fstatSync(fd).isFile() ? fs.readFileSync(fd) : undefined;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+/** The bytes of `file`, a link followed, or null where there is none. Throws for what is no regular file. */
 const bytesOf = (file: string) => {
   try {
-    return fs.readFileSync(file);
+    const bytes = regularBytes(file);
+    if (bytes === undefined) throw new Error(`${file} is no regular file: remove it, and ask again`);
+    return bytes;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw err;
@@ -230,19 +245,17 @@ export const claudeSeeded = (file: string) => {
   }
 };
 
-/** The bytes of `file` itself, or null where there is none or it is a link, which is never followed. */
-const ownBytesOf = (file: string) => {
-  let fd: number;
+/**
+ * The bytes of the file `file` itself, in a folder sessions can write, or null where there is none or it is no regular file: a link is
+ * never followed, and a FIFO or a socket never waited on.
+ * @param file The file to read.
+ */
+export const ownBytesOf = (file: string) => {
   try {
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    return regularBytes(file, fs.constants.O_NOFOLLOW) ?? null;
   } catch (err) {
-    if (['ENOENT', 'ELOOP'].includes((err as NodeJS.ErrnoException).code ?? '')) return null;
+    if (['ENOENT', 'ELOOP', 'ENXIO'].includes((err as NodeJS.ErrnoException).code ?? '')) return null;
     throw err;
-  }
-  try {
-    return fs.readFileSync(fd);
-  } finally {
-    fs.closeSync(fd);
   }
 };
 
@@ -265,7 +278,8 @@ const claudeFollowedText = (text: string, keys: readonly string[]) => {
 /**
  * Makes the `.claude.json` at `file`, in a config folder of the runtime's own, trust the folders the engine's own file trusts now and no
  * other: what a trust given or taken back there asks of the folder walled sessions with none of their own run under. An entry of a folder
- * the engine's file does not trust is removed whole. The sessions can write the folder, so a link there is replaced and never followed.
+ * the engine's file does not trust is removed whole. The sessions can write the folder, so what is no regular file there is
+ * replaced: a link never followed, a FIFO never waited on, a folder removed first.
  * Left as it is where the engine's file does not read. Never throws.
  * @param file The `.claude.json` to write.
  */
@@ -283,6 +297,7 @@ export const claudeTrustFollowed = (file: string) => {
         const now = ownBytesOf(file);
         return was === null ? now === null : now !== null && now.equals(was);
       };
+      if (was === null && fs.lstatSync(file, { throwIfNoEntry: false })?.isDirectory()) fs.rmSync(file, { recursive: true, force: true });
       if (replaceFile(file, next, { mode: 0o600, still })) return;
     }
   } catch {

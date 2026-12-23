@@ -301,12 +301,14 @@ const serverHandings = (at: ClaudeHandedAt, cwd: string, config: HarnessArgs | u
 
 /**
  * The config folder a walled session runs under, made ready on the host: the task's own, given the trust the engine's file gives; else the
- * runtime's, whose trust is the engine's and no more; none where the task's `env` names one. The session to resume is carried into it.
+ * runtime's, whose trust is the engine's and no more, known by its path since a kept request names it at a take-up; none where the task's
+ * `env` names one. The session to resume is carried into it.
  */
 const configFolderFor = (root: string, { config, resumeFrom }: SpawnRequest) => {
   if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return undefined;
-  const folder = config?.harnessFolder ?? folderMade(root, CONFIG_FOLDER);
-  if (config?.harnessFolder === undefined) claudeTrustFollowed(claudeConfigFile(folder));
+  const ours = path.join(root, CONFIG_FOLDER);
+  const folder = config?.harnessFolder ?? ours;
+  if (folder === ours) claudeTrustFollowed(claudeConfigFile(folderMade(ours)));
   else claudeFolderPrepared(folder, []);
   if (resumeFrom) claudeTranscriptCarried(folder, resumeFrom);
   return folder;

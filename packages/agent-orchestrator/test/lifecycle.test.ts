@@ -9,7 +9,7 @@
  * in repositories no factory holds.
  */
 import { keepSteps, plantRun, runRecord, runText, stepsOfRecord, stepsRecorded, writeRun } from '../testing.ts';
-import { beforeAll, describe, test } from 'vitest';
+import { afterEach, beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -103,6 +103,14 @@ const placeAnswering = <V extends 'make' | 'handoff'>(verb: V, outcome: PlaceOut
   };
   return { layer: PlaceService.layer(placeOver(stage.place().place, { [verb]: answer })), asked: () => asked };
 };
+
+/** The date moved by hand past the longest wait between two attempts of a run's setup: no wait. */
+const pastTheWait = () => {
+  const now = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now + 5 * 60_000 + 1000);
+};
+afterEach(() => void vi.useRealTimers());
 
 describe('a chain runs to success: plan → implement → review, on one line of work', () => {
   const s = story(test);
@@ -267,12 +275,12 @@ describe('a diamond fans out and in: two roots side by side, and a step after bo
     const at = path.join(ROOT, 'worktrees', run.id, LINE_NAME);
     for (const pass of [1, 2]) {
       const ticked = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, run.id)).pipe(Effect.provide(place.layer)));
-      assert.equal(ticked.notes.length, 1);
-      namesFor(`pass ${pass}`, ticked.notes[0], 'a: not cut', elsewhere, at, 'asked again on the next pass');
+      if (pass === 1) namesFor(`pass ${pass}`, ticked.notes[0], 'a: not cut', elsewhere, at);
       assert.deepEqual(ticked.filed, [], `pass ${pass}: nothing filed`);
       assert.ok(!('workspace' in runRecord(ROOT, run.id).steps.a), `pass ${pass}: the record holds no workspace, not even undefined`);
-      assert.equal(place.asked(), pass, `pass ${pass}: the place was asked again`);
+      assert.equal(place.asked(), 1, `pass ${pass}: a second ask waits its turn (\`test/setup.test.ts\`)`);
     }
+    pastTheWait();
     assert.deepEqual((await tick(run.id)).filed, ['a'], 'a place that answers where it was asked files the step');
     assert.equal(runRecord(ROOT, run.id).steps.a.workspace, at);
   });
@@ -282,9 +290,10 @@ describe('a diamond fans out and in: two roots side by side, and a step after bo
       const run = await stage.runPlaced(startRun({ brief: 'split the work', repo: aRepo(), workflowDir: folderOf({ a: [] }) }));
       const outcomes: Array<[PlaceOutcome<'make'>, string[]]> = [
         [{ refused: 'no room' }, ['the place refused', 'no room']],
-        [unreadBy('make', 'fatal: broke'), ["the place's make was not heard", 'fatal: broke', 'asked again on the next pass']],
+        [unreadBy('make', 'fatal: broke'), ["the place's make was not heard", 'fatal: broke', 'asked again by itself']],
       ];
       for (const [outcome, said] of outcomes) {
+        pastTheWait();
         const ticked = await stage.runWith(
           stage.board().e,
           advanceRun(runRecord(ROOT, run.id)).pipe(Effect.provide(placeAnswering('make', outcome).layer)),
@@ -322,7 +331,8 @@ describe('a diamond fans out and in: two roots side by side, and a step after bo
       );
       assert.deepEqual(asked, { from: path.join(ROOT, 'runs', run.id, 'inputs'), to: 'given/inputs' });
       assert.deepEqual(ticked.filed, []);
-      namesFor('without the copy', ticked.notes.at(-1) ?? '', 'a: not cut', 'given/inputs', 'asked again on the next pass');
+      namesFor('without the copy', ticked.notes.at(-1) ?? '', 'a: not cut', 'given/inputs', 'asked again by itself');
+      pastTheWait();
       assert.deepEqual((await tick(run.id)).filed, ['a'], 'a place that makes the copy files the step');
       const at = runRecord(ROOT, run.id).steps.a.workspace!;
       assert.equal(fs.readFileSync(path.join(at, 'given', 'inputs', 'DESIGN.md'), 'utf8'), 'a draft\n');

@@ -850,9 +850,9 @@ describe('retryRefusal: each refusal carries the cause it is told by, not only i
       field: 'steps[deploy]',
     });
   });
-  test('a run cancelled or pruned is said so, naming no step', () => {
+  test('a run cancelled, or whose files are gone, is said so, naming no step', () => {
     assert.deepEqual(causeOf(onTry([], 'c1', CANCELLED), waiting), { cause: 'RunCancelled', field: undefined });
-    const pruned = { pruned: { at: '2026-01-02T00:00:00Z', worktrees: [] } };
+    const pruned = { pruned: { at: '2026-01-02T00:00:00Z', worktrees: [], artifacts: { at: '2026-01-02T00:00:00Z', bytes: 1 } } };
     assert.deepEqual(causeOf(onTry([], 'c1', pruned), waiting), { cause: 'RunPruned', field: undefined });
   });
   test('a step that is not waiting for a try is NotWaiting, naming the step', () => {

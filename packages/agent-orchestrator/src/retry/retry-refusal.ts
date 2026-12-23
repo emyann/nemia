@@ -27,7 +27,7 @@ import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-rechec
 import { remoteRetryRefusal } from '../harness/harness.ts';
 import { listedFor, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
 import { answersOr } from '../question/index.ts';
-import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
+import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
 
 /** What `retryRefusal` was asked: its arguments, and the command its refusals name. */
 type Asked = {
@@ -204,7 +204,7 @@ function askedStep(asked: Asked) {
       message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
     } satisfies RetryRefused;
   }
-  const pruned = prunedRefusal(run, 'a retry');
+  const pruned = filesGoneRefusal(run, 'a retry');
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');
   if (holding) return { cause: 'RunHeld', message: holding } satisfies RetryRefused;

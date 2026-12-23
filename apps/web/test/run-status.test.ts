@@ -63,6 +63,7 @@ const stopped = (status: RunStatus, waitingOnYou: string[]) => ({
   toDecide: null,
   moving: false,
   onDisk: { worktrees: true, files: true },
+  setup: [],
   status,
   waitingOnYou,
   steps: [],

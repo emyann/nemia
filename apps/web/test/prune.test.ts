@@ -128,6 +128,11 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
       ],
       'with no files, the third choice asks none: `--unmerged` alone',
     );
+    const kept = pruneOffer({ ...finished, onDisk: { worktrees: true, files: false } }, unmerged)!;
+    assert.doesNotMatch(kept.warning!, /no step can run again/, 'its worktrees alone: a retry brings them back');
+    assert.match(kept.warning!, /retry.*git-ignored/);
+    assert.match(kept.choices[0].says, /git-ignored/, 'the worktrees alone lose what no branch holds');
+    assert.match(pruneOffer(finished, unmerged)!.warning!, /no step can run again/, 'its files too: nothing brings them back');
     assert.equal(pruneOffer({ ...finished, onDisk: { worktrees: false, files: false } }, null), null);
     assert.equal(prunable({ ...finished, onDisk: { worktrees: false, files: false } }), false);
   });

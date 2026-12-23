@@ -506,7 +506,7 @@
     },
     {
       "term": "Pending",
-      "meaning": "not filed yet: a step waiting on the steps before it (reason `Pending`, status `pending`), or held back by a thing (reason `Waiting`, `on` a run, the limit, the checkout or the pause).",
+      "meaning": "not filed yet: a step waiting on the steps before it (reason `Pending`, status `pending`), or held back by a thing (reason `Waiting`, `on` a run, the limit, the pause or the run's setup).",
       "type": "WaitOn"
     },
     {
@@ -1095,7 +1095,7 @@
     },
     {
       "term": "Waiting on",
-      "meaning": "a wait on a thing, reason `Waiting` with what it waits on (`on`: a run, the limit or the pause), phase pending; an assessment names the steps waiting on the store's pause (`waitingOnPause`). Never called held, which is a person's hold alone.",
+      "meaning": "a wait on a thing, reason `Waiting` with what it waits on (`on`: a run, the limit, the pause or the run's setup), phase pending; an assessment names the steps waiting on the store's pause (`waitingOnPause`). Never called held, which is a person's hold alone.",
       "type": "WaitOn",
       "retired": [
         {
@@ -1254,8 +1254,23 @@
       "type": "AssessRead"
     },
     {
+      "term": "Setup",
+      "meaning": "what must be ready before a run's steps are filed: a list of duties (`setupOf`, `packages/agent-orchestrator/src/setup/setup.ts`), worked out on each pass and each read and served as the run's `status.setup`. Only a duty's last failure is written (`Run.setup`), by the pass.",
+      "type": "Run"
+    },
+    {
+      "term": "Duty",
+      "meaning": "one thing a run's setup makes ready: its name, who holds it, whether the run needs it (`required`), a state, a reason and a message. One the run needs and that fails keeps the steps that need it from being filed. Proved by `packages/agent-orchestrator/contracts/run-setup.contract.ts`.",
+      "type": "DutyName"
+    },
+    {
+      "term": "Set aside",
+      "meaning": "a run no pass files anything of: cancelled or pruned (`setAside`, `packages/agent-orchestrator/src/record/record.ts`). A pruned one is brought back by a person's ask, which takes the mark off; a cancelled one is not.",
+      "type": "SetAside"
+    },
+    {
       "term": "Honours asks",
-      "meaning": "whether a run still answers a person's asks (`honoursAsks`, `packages/agent-orchestrator/src/record/record.ts`): it has not ended for good — cancelled or pruned (`endedForGood`) — and holds no hold. Proved by `packages/agent-orchestrator/contracts/honours-asks.contract.ts`.",
+      "meaning": "whether a run still answers a person's asks (`honoursAsks`, `packages/agent-orchestrator/src/record/record.ts`): it is not set aside — cancelled or pruned (`setAside`) — and holds no hold. A verb that takes a person's ask reads `takesAsks` instead, which a run pruned with its files kept still does. Proved by `packages/agent-orchestrator/contracts/honours-asks.contract.ts`.",
       "type": "HonoursAsks"
     },
     {

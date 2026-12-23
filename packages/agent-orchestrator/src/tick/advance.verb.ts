@@ -27,7 +27,9 @@ import { behindNow, followPass, passRevisions, pinPass, pinsWritten, type Pinned
 import { handOffDue } from '../workspace/workspace.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
 import { inParts } from '../brief/index.ts';
-import { assess, type Assessment } from './assess.ts';
+import { assess, setupSteps, type Assessment } from './assess.ts';
+import { setupWake } from '../setup/index.ts';
+import { setUp } from '../setup/setup.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
 import { runsDir } from '../record/record.store.ts';
@@ -237,16 +239,19 @@ export const advancePass = Effect.fn('advancePass')(
       heads,
       home,
     };
-    const { tried, rechecked } = yield* fileTries(f, due.retry);
-    const looped = yield* fileRounds(f, due.round);
-    const checked = yield* fileChecks(f, [...assessed.check, ...rechecked]);
-    const filed = yield* fileReady(f, { ready: due.ready, send: assessed.send }, admission.starting);
+    const setupBefore = ran.setup;
+    const set = yield* setUp(f, { tries: due.retry, rounds: due.round, checks: assessed.check, ready: due.ready });
+    const { tried, rechecked } = yield* fileTries(f, set.tries);
+    const looped = yield* fileRounds(f, set.rounds);
+    const checked = yield* fileChecks(f, [...set.checks, ...rechecked]);
+    const filed = yield* fileReady(f, { ready: set.ready, send: assessed.send }, admission.starting);
     const heldFirst = yield* holdFirst(f, admission.held, assessed.ready);
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      Boolean(tips || heldFirst || handed.marked || [lacking, asksJudged].some((judged) => judged.read) || marked.length || timed) ||
-      Boolean(settled.marks.settlesCounted);
+      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, marked.length, timed].some(Boolean) ||
+      Boolean(settled.marks.settlesCounted) ||
+      ran.setup !== setupBefore;
     yield* pinsWritten(ran, pinned, wrote, {
       asks,
       rounds: roundAsks,
@@ -260,6 +265,7 @@ export const advancePass = Effect.fn('advancePass')(
       acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
       tipped,
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
+      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis),
     });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
@@ -613,7 +619,7 @@ function answerOf(
   assessed: Assessment,
   admission: Admission,
   done: Done,
-  pass: { acted: boolean; tipped: string[]; openWait: boolean },
+  pass: { acted: boolean; tipped: string[]; openWait: boolean; setupAt: number | null },
 ) {
   const { steps, views, phaseOf } = r;
   const { held, waiting } = admission;
@@ -634,7 +640,8 @@ function answerOf(
     handOffDue: handOffOwed(steps, run, phaseOf),
   };
   const blockers = restBlockers(facts);
-  const wakeAt = conditionWakeOf(run, steps);
+  const wakes = [conditionWakeOf(run, steps), pass.setupAt].filter((at) => at !== null);
+  const wakeAt = wakes.length ? Math.min(...wakes) : null;
   const advanced: Advanced = {
     run,
     filed,

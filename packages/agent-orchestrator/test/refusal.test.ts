@@ -243,9 +243,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * Each is one more for `step-asks/step-asks.ts`, the shape of what a step asks around its gate, which `question/question.ts` expands and
  * checks: pure, importing nothing but types, `shape/` and `step/step.ts`, which both load already, and touching no disk.
+ *
+ * `agent-orchestrator/run` is three more for a run's setup, which the listing reads what a step waits on from: `setup/index.ts`,
+ * `setup/setup.ts` and `workqueue/workqueue.ts`, whose `retryDelay` spaces its attempts. All pure, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 351, effect: 15 },
+  'agent-orchestrator/run': { all: 354, effect: 15 },
   'agent-orchestrator/workflow': { all: 284, effect: 15 },
 };
 

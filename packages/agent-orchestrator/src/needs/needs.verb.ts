@@ -21,7 +21,7 @@ import { carriedDirOf } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { untrustedPlaces } from '../trust/untrusted.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
-import { endedForGood, isRepositoryRun, type Run } from '../record/record.ts';
+import { setAside, isRepositoryRun, type Run } from '../record/record.ts';
 import { isScript } from '../script/script.store.ts';
 import { loadClaudeToken, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -454,7 +454,7 @@ export const runNeeds = Effect.fnUntraced(function* (
   steps: readonly StepSpec[],
   e: Pick<Engine, 'wall'>,
 ) {
-  if (memo === undefined || endedForGood(run)) return [] as NeedHeld[];
+  if (memo === undefined || setAside(run)) return [] as NeedHeld[];
   return [...(yield* startNeeds(memo, run, steps)), yield* wallNeedRead(memo, e)] satisfies NeedHeld[];
 });
 

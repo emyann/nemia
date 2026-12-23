@@ -78,6 +78,12 @@ function given(request: Request) {
     throw new Malformed(`the request's \`given\` is ${said(value)}, where { from, to } of strings, or nothing, is asked`);
 }
 
+/** Refuses an `again` of `request` that is there and is not true. */
+function again(request: Request) {
+  if (request.again !== undefined && request.again !== true)
+    throw new Malformed(`the request's \`again\` is ${said(request.again)}, where true, or nothing, is asked`);
+}
+
 /** `check` of each of `keys`, in order. */
 const each =
   (check: (request: Request, key: string) => void, ...keys: string[]) =>
@@ -95,7 +101,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   root: [each(text, 'dir')],
   open: [each(text, 'root'), each(flag, 'isolate')],
   follow: [each(text, 'repo')],
-  make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given],
+  make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given, again],
   beside: [each(text, 'workspace')],
   handoff: [each(text, 'workspace', 'step', 'why')],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'present', 'atBase')],

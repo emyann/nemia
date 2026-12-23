@@ -371,7 +371,7 @@ const MAKE: readonly Walk[] = [
     },
   },
   {
-    name: 'REFUSED: asked again once its directory was removed, it is not taken up, and its branch is there already',
+    name: 'asked once more after its directory was removed, on a branch with no commit of its own, it is cut again',
     walk: (side, area) => {
       const { root } = repoIn(side, area);
       const first = cut(side, area, root, 'one');
@@ -380,9 +380,9 @@ const MAKE: readonly Walk[] = [
       return { first: first.made, again: again.made, there: fs.existsSync(first.at) };
     },
     says: {
-      again: { refused: true },
+      again: { answer: { branch: 'wf/r/one', conflicts: [], notes: [], workspace: '<area>/ws/one' } },
       first: { answer: { branch: 'wf/r/one', conflicts: [], notes: [], workspace: '<area>/ws/one' } },
-      there: false,
+      there: true,
     },
   },
   {
@@ -410,6 +410,39 @@ const MAKE: readonly Walk[] = [
       ];
     },
     says: [{ refused: true }, { refused: true }, { refused: true }, { refused: true }],
+  },
+  {
+    name: 'asked `again` once its folder is gone, a workspace is made on its branch with the commits it holds; asked as a first cut, it is refused and the branch stays',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      const { at, name } = cut(side, area, root, 'one');
+      fs.writeFileSync(path.join(at, 'a.txt'), 'worked\n');
+      const tip = side.world.commit(at, 'work');
+      const removed = side.place.askNow('remove', { repo: root, workspaces: [at], branches: [] });
+      const request = { repo: root, at, run: 'r', leaf: 'one', from: 'main', also: [] };
+      const first = side.place.askNow('make', request);
+      const unmoved = side.world.tip(root, name) === tip;
+      const again = side.place.askNow('make', { ...request, again: true });
+      return {
+        removed: 'answer' in removed && removed.answer.removed.length,
+        first,
+        unmoved,
+        again: 'answer' in again && again.answer.branch,
+        files: filesIn(at),
+        kept: side.world.tip(root, name) === tip,
+      };
+    },
+    says: { again: 'wf/r/one', files: { 'a.txt': 'worked\n' }, first: { refused: true }, kept: true, removed: 1, unmoved: true },
+  },
+  {
+    name: 'REFUSED: asked `again` with its branch gone too, saying the source is gone, and nothing is made',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      const at = path.join(area, 'ws', 'one');
+      const again = side.place.askNow('make', { repo: root, at, run: 'r', leaf: 'one', from: 'main', also: [], again: true });
+      return { gone: 'refused' in again && again.sourceGone === true, stands: fs.existsSync(at) };
+    },
+    says: { gone: true, stands: false },
   },
   {
     name: 'asked with `given`, the folder is copied whole to `to`, kept out of what the workspace holds uncommitted, and written anew when asked again',

@@ -9,8 +9,8 @@ import { inside, isDirectory, readTree, real } from './disk.ts';
 import { ahead, baseOf, changesOf, commitAt, kindIn, merged, within, type Held, type Repository } from './world.ts';
 import type { BranchStood, Held as Left, PlaceAnswers, PlaceRequests, PlaceVerb, TrialMerge } from '../../src/place/place.ts';
 
-/** A refusal in the place's words. */
-type Refusal = { readonly refused: string };
+/** A refusal in the place's words, and whether what the answer was to be made from is gone. */
+type Refusal = { readonly refused: string; readonly sourceGone?: true };
 
 /** What a verb answers: its answer, or its refusal. */
 export type Reply<V extends PlaceVerb> = PlaceAnswers[V] | Refusal;

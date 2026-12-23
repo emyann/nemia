@@ -29,6 +29,7 @@ import {
 } from '../views/views.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
+import { broughtBack } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
@@ -171,7 +172,8 @@ export const retryRun = Effect.fn('retry')(function* (
       }),
     );
   const ask = askOf(run, stepName, how, actor);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask });
+  const mark = yield* broughtBack(run);
+  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark });
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

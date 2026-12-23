@@ -7,7 +7,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { cardNames, rewriteRun, runRecord } from '../testing.ts';
+import { cardNames, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -574,6 +574,27 @@ describe('the approval and its hold are one write', () => {
     assert.equal(held(id)?.gate, undefined);
     await stage.runWith(e(), unhold(id));
     assert.equal((await approved(id)).approval.step, 'plan', 'no approval was left behind');
+  });
+  test('on a torn-down run its prune is taken back in the same write, and not where the hold is refused', async () => {
+    const other = await started();
+    const id = await planned([onRun('other', other)]);
+    const run = runRecord(ROOT, id);
+    const write = () =>
+      stage.runWith(
+        e(),
+        Effect.gen(function* () {
+          const gate = { step: 'plan', try: 1 };
+          const at = new Date().toISOString();
+          return yield* (yield* WaitPoint).approve(gateWait(run, 'plan', 1), { at }, { until: [other], gate }, { unprune: true });
+        }),
+      );
+    await stage.runWith(e(), hold(id, []));
+    runsNow(ROOT).runs.prune(id, { at: new Date().toISOString(), worktrees: [] });
+    assert.equal((await write()).written, false);
+    assert.ok(runRecord(ROOT, id).pruned, 'the run stays pruned with no approval on it');
+    await stage.runWith(e(), unhold(id));
+    assert.equal((await write()).written, true);
+    assert.deepEqual([runRecord(ROOT, id).pruned, held(id)?.gate?.step], [undefined, 'plan']);
   });
   test('a hold a person puts in place of it, while a pass is at work, stops the accepted card', async () => {
     const id = await planned([onRun('other', await started())], [card('a')]);

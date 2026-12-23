@@ -78,7 +78,7 @@ export const Event = Schema.Struct({
   on: Schema.optionalKey(
     Schema.Literals(WAIT_ON).annotate({
       description:
-        "What a Waiting line waits on: run (other runs), limit (the limit on runs in flight), base (the base branch, while another run lands there), pause (the store's pause) or hold (a hold only a person lifts). Absent on any other line.",
+        "What a Waiting line waits on: run (other runs), limit (the limit on runs in flight), base (the base branch, while another run lands there), pause (the store's pause), hold (a hold only a person lifts) or setup (what must be ready before the step starts). Absent on any other line.",
     }),
   ),
   via: Schema.optionalKey(

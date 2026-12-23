@@ -267,6 +267,21 @@ const Unassigned = Schema.Struct({
   actor: Schema.optional(Actor),
 });
 
+/**
+ * The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, how many times in a row, and the worktree
+ * it was done on, absent where none was made yet.
+ */
+const SetupFailures = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    reason: Schema.Literals(['SourceGone', 'MakeFailed']),
+    message: Schema.String,
+    at: Schema.String,
+    count: Schema.Number,
+    workspace: Schema.optional(Schema.String),
+  }),
+);
+
 /** What `nemia prune` removed of a run, composed on read (`Pruned`, record.ts). */
 const Pruned = Schema.Struct({
   at: Schema.String,
@@ -527,6 +542,12 @@ const runFields = {
    */
   slotHeldAt: Schema.optional(Schema.String),
   /**
+   * The last failure of each duty of the run's setup that no success has cleared (`src/setup/setup.ts`), by duty, then by the step it was
+   * done for: written by the pass that failed at it, since nothing else can say it later, and what spaces the next attempt. Where a duty
+   * stands is worked out on each read and never written. Absent where nothing failed.
+   */
+  setup: Schema.optional(Schema.Struct({ worktree: Schema.optional(SetupFailures), dependencies: Schema.optional(SetupFailures) })),
+  /**
    * The approvals whose gate wait the tick has put into the metrics (`gateWaits`), by step and try: each written by the pass that read the
    * approval first, so a pass after a restart, which reads the same approval, emits none again. `[]` on a run started with it; absent on a
    * record written before it, whose gates are never timed. A gate approved on a try that answered an earlier try's session is timed only
@@ -569,8 +590,9 @@ const runFields = {
   /**
    * When `nemia prune` removed the run's worktrees, and which, with what each held on disk — kept as a column of the run's row,
    * `pruned`, as `cancelledAt` is (`composedRun` in record.store.ts), and never written into the record.
-   * A pruned run is read as it was, off its record, its branches and its files directory, and nothing more of it is filed: every verb
-   * that would work in a worktree refuses it (`prunedRefusal`), and so does every pass (`advance`). Absent on a run nobody pruned.
+   * A pruned run is read as it was, off its record, its branches and its files directory, and no pass files anything of it (`advance`)
+   * until a person asks something of it: the verb that takes the ask takes the mark back (`broughtBack`), and the pass after it makes the
+   * worktree again. One whose files went too takes no ask (`filesGoneRefusal`). Absent on a run nobody pruned.
    */
   pruned: Schema.optional(Pruned),
   /**

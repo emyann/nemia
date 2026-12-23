@@ -38,6 +38,7 @@ const OVER: ListedRun = {
   place: 'git',
   moving: false,
   onDisk: { worktrees: false, files: true },
+  setup: [],
 };
 
 /** Every run the stories draw. */

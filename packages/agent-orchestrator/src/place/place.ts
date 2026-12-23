@@ -259,7 +259,8 @@ export type PlaceAnswers = {
  * Each verb's request, as the code hands it. A run's branches are the place's to name: `make` is handed the run and the leaf of the
  * step's cut, and `inventory` the run, and the place lists that run's branches alone. `make`'s `given`, where the run copies a folder
  * into the workspace: the folder `from`, by its absolute path, written whole at `to`, a path from the workspace, on every ask, a take-up
- * included, and never part of what a hand-off commits.
+ * included, and never part of what a hand-off commits. Its `again` asks for a workspace made before and gone since: brought back on its
+ * branch as the branch stands, never on a new one.
  */
 export type PlaceRequests = {
   readonly root: { readonly dir: string };
@@ -273,6 +274,7 @@ export type PlaceRequests = {
     readonly from: string;
     readonly also: readonly string[];
     readonly given?: { readonly from: string; readonly to: string };
+    readonly again?: true;
   };
   readonly beside: { readonly workspace: string };
   readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string };
@@ -308,10 +310,13 @@ export type PlaceRequests = {
 /** A verb that gave no answer: which, the place's words on why it was not heard, and when, as an ISO time. */
 export type Unread = { readonly verb: PlaceVerb; readonly said: string; readonly at: string };
 
-/** A verb's outcome: its answer, the place's refusal in its own words, or unread. Unread is never a verdict: the verb is asked again. */
+/**
+ * A verb's outcome: its answer, the place's refusal in its own words, or unread. Unread is never a verdict: the verb is asked again. A
+ * refusal says `sourceGone` where what it was to make its answer from is no longer there, so asking again changes nothing until it is back.
+ */
 export type PlaceOutcome<V extends PlaceVerb> =
   | { readonly answer: PlaceAnswers[V] }
-  | { readonly refused: string }
+  | { readonly refused: string; readonly sourceGone?: true }
   | { readonly unread: Unread };
 
 /** The keys of a place's `say`: the sentences the code prints that name a place's own commands, as templates with `{name}` holes. */

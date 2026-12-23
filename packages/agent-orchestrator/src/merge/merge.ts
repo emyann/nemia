@@ -23,7 +23,7 @@ import { waitFiled, isWaitNode } from '../wait-node/index.ts';
 import type { FollowerHold } from '../../contracts/merge-follower.contract.ts';
 import type { MergeTaken } from '../../contracts/merge-taken.contract.ts';
 import { capOf, loopOf, roundOf, roundWord, tryCommand, type MergeOf, type Round, type RoundAsk } from '../status/status.ts';
-import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
+import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
 import { sayFilled, type PlaceSay } from '../place/place.ts';
 
 /**
@@ -361,7 +361,7 @@ function mergeOpen(steps: readonly StepSpec[], run: Run, name: string | undefine
       `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a merge would never be honoured. Start a new run for the work with nemia start.`,
       'RunCancelled',
     );
-  const pruned = prunedRefusal(run, 'a merge');
+  const pruned = filesGoneRefusal(run, 'a merge');
   if (pruned) return no(pruned, 'RunPruned');
   const holding = heldRefusal(run, 'a merge');
   if (holding) return no(holding, 'RunHeld');

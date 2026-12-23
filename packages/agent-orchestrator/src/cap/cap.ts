@@ -24,6 +24,7 @@ export type RunSlot = { inFlight: number; cap: number };
  * started and nobody called off, something the pass files (a step ready, a check, try or round due) or the checkout holds back
  * (`Assessment.held`) or the store's pause does (`Assessment.paused`): a run between two steps is still in flight, and one whose ending
  * waits on another run's in one directory, or on the lift, waits on no person, and would otherwise free the very slot it is queued for. A
+ * step its setup holds (`Assessment.waitingOnSetup`) is not counted as due: nothing of it is at work until its worktree is made. A
  * cancelled run counts while the engine is still stopping what it had in flight; one that waits on a person, or has finished, does not.
  *
  * `wants`: it has nothing filed, nobody called it off, the runs it waits on have succeeded or been released (`runReady`), and a root is
@@ -42,17 +43,19 @@ export type RunSlot = { inFlight: number; cap: number };
 export function slotNeed(
   run: Run,
   phaseOf: (taskId: string) => TaskPhase,
-  a: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round' | 'waitingOnPause' | 'dueOnNeeds'>,
+  a: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round' | 'waitingOnPause' | 'dueOnNeeds' | 'waitingOnSetup'>,
   released: (runId: string) => boolean,
   steps: readonly Pick<StepSpec, 'slot'>[] = [],
 ) {
   if (takesNoSlot(steps)) return { inFlight: false, wants: false };
   const started = hasStarted(run);
-  const due =
-    a.ready.length + a.check.length + a.retry.length + a.round.length + ((a.waitingOnPause ?? a.dueOnNeeds)?.steps.length ?? 0) > 0;
+  const held = new Set(a.waitingOnSetup?.map((w) => w.step));
+  const ready = a.ready.filter((name) => !held.has(name));
+  const filing = [...ready, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.target)].some((name) => !held.has(name));
+  const due = filing || ((a.waitingOnPause ?? a.dueOnNeeds)?.steps.length ?? 0) > 0;
   return {
     inFlight: inFlight(run, phaseOf).length > 0 || (started && !run.cancelledAt && due),
-    wants: !started && !run.cancelledAt && a.ready.length > 0 && runReady(run, released),
+    wants: !started && !run.cancelledAt && ready.length > 0 && runReady(run, released),
   };
 }
 

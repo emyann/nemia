@@ -406,14 +406,14 @@ describe('roundFiled: a round moves every step of the loop behind it', () => {
   });
 });
 
-test('roundOffers: a loop out of rounds is offered its round, and never on a run called off, pruned or held', () => {
+test('roundOffers: a loop out of rounds is offered its round, and never on a run called off, held or whose files are gone', () => {
   const r = inRound(3);
   const said = saidIn(3, true);
   const d = decision(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), () => false);
   assert.equal(d.kind, 'awaiting');
   assert.ok(roundOffers(LOOP, r, d).length > 0, 'the unmarked run is offered its round');
   for (const marks of [
-    { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } },
+    { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } },
     { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } },
   ] as Array<Partial<RepositoryRun>>)
     assert.deepEqual(roundOffers(LOOP, inRound(3, marks), d), [], JSON.stringify(marks));
@@ -422,13 +422,15 @@ test('roundOffers: a loop out of rounds is offered its round, and never on a run
 describe('roundAsk and acceptAsk: each refusal carries its cause and the step it is about, beside its words', () => {
   const causeOf = (a: { refusal: string; cause: string; field?: string } | object) =>
     'cause' in a && typeof a.cause === 'string' ? { cause: a.cause, field: 'field' in a ? a.field : undefined } : assert.fail('taken');
-  const pruned = { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [] } } satisfies Partial<RepositoryRun>;
+  const pruned = {
+    pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } },
+  } satisfies Partial<RepositoryRun>;
   const held = { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } } satisfies Partial<RepositoryRun>;
   const round = (r: Run, name?: string, budget?: number) =>
     roundAsk(LOOP, r, name, ALL_SUCCEEDED, saidIn(3, true), asked, [], () => undefined, budget);
   const accept = (r: Run, name: string | undefined, message: string | undefined) =>
     acceptAsk(LOOP, r, name, message, ALL_SUCCEEDED, saidIn(3, true), asked);
-  test('the run cancelled, pruned or held is said so, with no step', () => {
+  test('the run cancelled, held or whose files are gone is said so, with no step', () => {
     assert.deepEqual(causeOf(round(inRound(3, CANCELLED))), { cause: 'RunCancelled', field: undefined });
     assert.deepEqual(causeOf(round(inRound(3, pruned))), { cause: 'RunPruned', field: undefined });
     assert.deepEqual(causeOf(round(inRound(3, held))), { cause: 'RunHeld', field: undefined });

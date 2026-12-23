@@ -1,5 +1,5 @@
 /** Whether a step's task, held open, waits for a person's word on this pass (`holdsOpen`, `contracts/holds-open.contract.ts`). */
-import { endedForGood } from '../../record/record.ts';
+import { setAside } from '../../record/record.ts';
 import { hasGate, standing } from '../../status/status.ts';
 import { stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import type { HoldsOpen } from '../../../contracts/holds-open.contract.ts';
@@ -9,8 +9,8 @@ import type { HoldsOpen } from '../../../contracts/holds-open.contract.ts';
  * this pass. Pure. Open while a person's word is what moves the step, so that word reaches the session that signed as its next turn
  * (`e.answer`) rather than a new task: the step signed off `blocked`, or it is gated and the try it is on is not approved — checking, or at
  * its gate. Anything else closes it (`e.close`), which settles it as it signed: an ungated step that signed off, a gated one once approved,
- * a check that refused, a denial under `denials: fail`, a closeout short of a field. And every waiting task of a run ended for good, called
- * off or pruned, whose steps nobody will answer (`endedForGood`) — but not of a held one: a hold lifts, and the word it waits for then
+ * a check that refused, a denial under `denials: fail`, a closeout short of a field. And every waiting task of a run set aside, called
+ * off or pruned, which keeps nothing open (`setAside`) — but not of a held one: a hold lifts, and the word it waits for then
  * reaches the session that signed. A try of a closed step is filed as its own task, `-try<n>`.
  * @param step The step whose task is held open.
  * @param run The run the step is of.
@@ -22,7 +22,7 @@ import type { HoldsOpen } from '../../../contracts/holds-open.contract.ts';
  * @param verdictOf A step's check verdict, by its name, or undefined where it has none; none for any step when not given.
  */
 export const holdsOpen: HoldsOpen = (step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf = () => undefined) => {
-  if (endedForGood(run)) return false;
+  if (setAside(run)) return false;
   const { status, own } = standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf);
   if (stepMeaningOf(own).asks) return true;
   return hasGate(step, run) && (stepMeaningOf(own).atWork === 'check' || stepMeaningOf(status).atGate);

@@ -2,7 +2,7 @@
  * What a run waits on before its steps are filed: the runs it follows (`waitsOf`, `runReady`) and the holds a person put on it
  * (`holdsOf`), with their words, their advice and the refusals they give (`holdRefusal`, `afterRefusal`). Pure.
  */
-import { prunedWords, type Hold, type Run } from '../record/record.ts';
+import { pastPrune, prunedWords, type Hold, type Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
 import type { HoldLifts, HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
 import type { WaitStanding, WaitStandingOf } from '../../contracts/waited-run.contract.ts';
@@ -367,7 +367,7 @@ function stopWords(run: Run, stop: HoldStop, until: readonly string[]) {
   const id = run.id;
   if (stop === 'cancelled') return `${id} was cancelled at ${run.cancelledAt}: nothing of it is filed again, so there is nothing to hold.`;
   if (stop === 'pruned')
-    return `${id} was ${run.pruned ? prunedWords(run.pruned) : 'pruned'}: nothing of it is filed again, so there is nothing to hold.`;
+    return `${id} was ${run.pruned ? prunedWords(run.pruned) : 'pruned'}, so there is nothing to hold. ${pastPrune(run)}`;
   if (stop === 'succeeded') return `${id} has succeeded: nothing of it is left to file, so there is nothing to hold.`;
   const held = holdOf(run) ?? { at: '', until: [] };
   const all = [...new Set([...held.until, ...until])];

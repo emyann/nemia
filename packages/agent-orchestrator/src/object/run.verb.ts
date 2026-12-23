@@ -54,6 +54,7 @@ import { readOf, totalOf, usedOf } from '../resource/index.ts';
 import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } from './run.model.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { firstSentence, prunedWords } from '../record/record.ts';
+import { setupOf } from '../setup/index.ts';
 import { stepChecks } from '../step/step.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
@@ -406,6 +407,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     ...(run.cancelledBy ? { cancelledBy: run.cancelledBy } : {}),
     pruned: prunedOf(run),
     onDisk: { worktrees: false, files: false },
+    setup: [],
     holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     read: runRead(at),
     waitingOnYou: judged.waitingOnYou,
@@ -503,12 +505,14 @@ export const runObjectCore = Effect.fnUntraced(function* (
 
 /**
  * The parts of a run's object that rest on the disk and on no input the informer checks, read on every request: what `nemia prune` would
- * find (`onDisk`, which a prune, the free sweep or a hand removes with no stamp moved), each step's files in a folder run's step folder
+ * find (`onDisk`, which a prune, the free sweep or a hand removes with no stamp moved), where its setup stands (`setup`, which looks for a
+ * worktree only of a run still in play, a run that is over being read off its record), each step's files in a folder run's step folder
  * (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which a list's item leaves out), and what the workflow folder
  * as it loads now says against the run (`warning`).
  */
 export type RunDiskParts = {
   readonly onDisk: RunStatus['onDisk'];
+  readonly setup: (over: boolean) => RunStatus['setup'];
   readonly warning: RunStatus['warning'];
   readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'artifactsFolder'>;
 };
@@ -532,6 +536,7 @@ export const diskPartsHeld: Same<keyof RunDiskParts, InputsWatchedBy<'request'>>
 export const diskPartsOf = (run: Run, home: string, folder: RunReading['folder'], listed: boolean) =>
   ({
     onDisk: onDiskOf(run, home),
+    setup: (over) => setupOf(run, over ? () => true : fs.existsSync),
     warning: folder.steps ? driftOf(run, folder.steps) : folder.warning,
     files: (step) => filesOf(run, home, step, listed),
   }) satisfies RunDiskParts;
@@ -545,9 +550,11 @@ export const diskPartsOf = (run: Run, home: string, folder: RunReading['folder']
  */
 export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
   const laid = object.status.steps.map((step) => ({ step, files: parts.files(step.name) }));
+  const setup = parts.setup(object.status.state === 'finished');
   const resourceVersion = runVersion({
     core: object.metadata.resourceVersion,
     onDisk: parts.onDisk,
+    setup,
     warning: parts.warning,
     files: laid.map(({ files }) => files),
   });
@@ -557,6 +564,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
     status: {
       ...object.status,
       onDisk: parts.onDisk,
+      setup,
       warning: parts.warning,
       steps: laid.map(({ step, files }) => ({ ...step, ...files })),
     },

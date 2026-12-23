@@ -583,6 +583,14 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       },
     );
     assert.deepEqual(
+      run.status.setup.map(({ name, state, reason }) => [name, state, reason]),
+      [
+        ['worktree', 'pending', 'Removed'],
+        ['dependencies', 'pending', 'Removed'],
+      ],
+      'its worktree is on no disk here',
+    );
+    assert.deepEqual(
       { ...run.status, steps: undefined },
       {
         /** Its first filing, as its one task's view says it: the fixture's one instant, `at`, whatever the record's `createdAt`. */
@@ -590,6 +598,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         cancelledAt: null,
         pruned: null,
         onDisk: { worktrees: false, files: false },
+        setup: run.status.setup,
         waiting: null,
         holdUntil: [],
         holding: null,

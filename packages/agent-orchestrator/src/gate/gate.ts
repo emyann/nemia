@@ -8,7 +8,7 @@ import { heard, modeWord, retryable } from '../retry/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
 import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
-import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
+import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
 import { routeLine, runWords } from '../route/routed/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { ApprovalRefusal } from '../../contracts/gate.contract.ts';
@@ -103,7 +103,7 @@ export const approvalRefusal: ApprovalRefusal = (
       message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so an approval would never be honoured. Start a new run for the work with nemia start.`,
     };
   }
-  const pruned = prunedRefusal(run, 'an approval');
+  const pruned = filesGoneRefusal(run, 'an approval');
   if (pruned) return { cause: 'RunPruned', message: pruned };
   const holding = heldRefusal(run, 'an approval');
   if (holding) return { cause: 'RunHeld', message: holding };

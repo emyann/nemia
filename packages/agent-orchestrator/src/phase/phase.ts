@@ -38,10 +38,11 @@ export type { RunPhase };
 /**
  * What a step or a run waits on when the wait is a thing's, not a person's (reason `Waiting`, phase `pending`): other runs it is filed
  * `--after` or held until (`run`), the limit on runs in flight (`limit`), the base branch the run lands on, while another run lands there
- * (`base`), the store's pause (`pause`), or a person's hold that names no run, lifted by a person alone (`hold`). A field beside the
+ * (`base`), the store's pause (`pause`), a person's hold that names no run, lifted by a person alone (`hold`), or
+ * what must be ready before it starts, which is made again by itself (`setup`). A field beside the
  * reason, never part of it, so a selector names it as a key (`on=limit`).
  */
-export const WAIT_ON = ['run', 'limit', 'pause', 'hold'] as const satisfies readonly WaitOn[];
+export const WAIT_ON = ['run', 'limit', 'pause', 'hold', 'setup'] as const satisfies readonly WaitOn[];
 
 /** One of `WAIT_ON`. */
 export type { WaitOn };

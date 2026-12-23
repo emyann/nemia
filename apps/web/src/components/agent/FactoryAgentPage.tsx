@@ -404,16 +404,22 @@ function History({ reads }: { reads: ReturnType<typeof useAgentReads> }) {
 /** The skills it is given, by where each comes from, each in a tile of one height with what it is for and where it comes from. */
 function Skills({ agent, factory, reads }: { agent: Listing; factory: string; reads: ReturnType<typeof useAgentReads> }) {
   const { gives, skills, stepsRead, stepsFailed } = reads;
+  const waiting = !stepsRead || skills.isPending;
   const groups = skills.data ? skillGroupsOf(agent.given, gives, skills.data, factory) : [];
   return (
     <section aria-label="Skills" className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <SectionHead count={groups.reduce((n, group) => n + group.tiles.length, 0)} word="Skills" tone="rest" />
+        <SectionHead
+          key={waiting ? 'reading' : 'read'}
+          count={groups.reduce((n, group) => n + group.tiles.length, 0)}
+          word="Skills"
+          tone="rest"
+        />
         <Body size="small" className="text-on-surface-variant">
           {personOf(agent.name)} loads a skill when its work needs it.
         </Body>
       </div>
-      {!stepsRead || skills.isPending ? (
+      {waiting ? (
         <Waiting label="Reading its skills…" />
       ) : stepsFailed || skills.error ? (
         <ReadTrouble what="its skills" error={stepsFailed ?? skills.error} size="small" />
@@ -480,7 +486,12 @@ function ServersSection({ mcp, gives, read }: { mcp: string | null; gives: reado
   if (read && servers.length === 0) return null;
   return (
     <section aria-label="MCP servers" className="flex flex-col gap-3.5">
-      <SectionHead count={servers.length} word={servers.length === 1 ? 'MCP server' : 'MCP servers'} tone="rest" />
+      <SectionHead
+        key={read ? 'read' : 'reading'}
+        count={servers.length}
+        word={servers.length === 1 ? 'MCP server' : 'MCP servers'}
+        tone="rest"
+      />
       {read ? (
         <div className={TILES}>
           {servers.map((one) => (

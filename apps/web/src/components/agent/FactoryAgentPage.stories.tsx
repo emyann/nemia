@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -34,24 +34,48 @@ import { statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
 /** The week the page reads its stats for, as of when the story file loads. */
 const WEEK = statsSpanOf(Date.now(), 7);
 
-/** The page with its reads seeded, the runs not finished being what the story is about. */
-function Seeded({ runs, width }: { runs: OpenRuns; width?: number }) {
-  const place = { factory: FACTORY };
+/** Where the agent and the steps that hire it are read. */
+const place = { factory: FACTORY };
+
+/** The reads its skills and its servers are counted from. */
+const COUNTED: readonly (readonly [readonly unknown[], unknown])[] = [
+  [factorySkillsQuery(FACTORY).queryKey, skillPlaces],
+  [stepQuery('factory', 'build', 'review', place).queryKey, reviewStep('build')],
+  [stepQuery('factory', 'quick', 'review', place).queryKey, reviewStep('quick')],
+];
+
+/**
+ * The page with its reads seeded, the runs not finished being what the story is about; `late` brings those its counts come from one a
+ * frame, once it is drawn without them.
+ */
+function Seeded({ runs, width, late = false }: { runs: OpenRuns; width?: number; late?: boolean }) {
+  const [client] = useState(() =>
+    seeded([
+      [agentQuery('factory', AGENT, place).queryKey, reviewer],
+      [keyFormQuery.queryKey, keyForm],
+      [modelsQuery.queryKey, models],
+      [openRunsQuery(FACTORY).queryKey, runs],
+      [finishedRunsQuery(FACTORY, [], 'workflow in (build,quick)').queryKey, finished],
+      ...(late ? [] : COUNTED),
+      [agentMarksQuery(AGENT, FACTORY).queryKey, marks],
+      [statsViewQuery('agents', FACTORY, WEEK, { agent: AGENT }).queryKey, statsAgentsWeek],
+    ]),
+  );
+  useEffect(() => {
+    if (!late) return undefined;
+    let frame = 0;
+    const bring = (at: number) => {
+      if (at === COUNTED.length) return;
+      frame = requestAnimationFrame(() => {
+        client.setQueryData(COUNTED[at][0], COUNTED[at][1]);
+        bring(at + 1);
+      });
+    };
+    bring(0);
+    return () => cancelAnimationFrame(frame);
+  }, [client, late]);
   const page = (
-    <QueryClientProvider
-      client={seeded([
-        [agentQuery('factory', AGENT, place).queryKey, reviewer],
-        [keyFormQuery.queryKey, keyForm],
-        [modelsQuery.queryKey, models],
-        [openRunsQuery(FACTORY).queryKey, runs],
-        [finishedRunsQuery(FACTORY, [], 'workflow in (build,quick)').queryKey, finished],
-        [stepQuery('factory', 'build', 'review', place).queryKey, reviewStep('build')],
-        [stepQuery('factory', 'quick', 'review', place).queryKey, reviewStep('quick')],
-        [factorySkillsQuery(FACTORY).queryKey, skillPlaces],
-        [agentMarksQuery(AGENT, FACTORY).queryKey, marks],
-        [statsViewQuery('agents', FACTORY, WEEK, { agent: AGENT }).queryKey, statsAgentsWeek],
-      ])}
-    >
+    <QueryClientProvider client={client}>
       <AsksHer>
         <Suspense>
           <FactoryAgentPage name={AGENT} factory={FACTORY} range={7} />
@@ -208,5 +232,13 @@ export const Stacked: Story = {
     await within(canvasElement).findByText('Harness');
     const [left, right] = ['left', 'right'].map((side) => canvasElement.querySelector(`[data-column="${side}"]`)?.getBoundingClientRect());
     await expect(left?.bottom ?? Infinity).toBeLessThanOrEqual(right?.top ?? 0);
+  },
+};
+
+/** The page as it is opened, its steps and its skills still to read: they are drawn as they come, and no count rolls up from nothing. */
+export const FirstRead: Story = {
+  args: { late: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-skill-tile]')).not.toBeNull());
   },
 };

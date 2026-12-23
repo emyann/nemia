@@ -110,10 +110,11 @@ function FactoryLine({ factory }: { factory: Pick<Factory, 'error' | 'worksOn' |
 /** Each factory the sidebar lists, in the api's order: its mark, its name, what it holds, its runs in flight, and its two places. */
 function FactoriesFrame() {
   const { lines } = useFactoryLines(undefined);
-  const factories = useQuery(factoriesQuery).data ?? [];
+  const { data: read } = useQuery(factoriesQuery);
+  const factories = read ?? [];
   return (
     <section aria-label="Factories" className="flex flex-col gap-3">
-      <SectionHead count={lines.length} word="Factories" tone="rest" />
+      <SectionHead key={read ? 'read' : 'reading'} count={lines.length} word="Factories" tone="rest" />
       <CutFrame>
         <ul data-home-factories className="m-0 list-none p-0">
           {lines.map(({ factory, signs, names }) => {

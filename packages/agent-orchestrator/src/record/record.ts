@@ -301,7 +301,8 @@ export const taskTryOf = (run: Run, step: string) => {
  * again (`condition`). Pure.
  * @param cause Why the try was moved behind.
  */
-export const checkAlone = (cause: TryCause | undefined) => cause === 'recheck' || cause === 'condition';
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- inferred, it is a predicate, a cast tsverify does not take
+export const checkAlone = (cause: TryCause | undefined): boolean => cause === 'recheck' || cause === 'condition';
 
 /**
  * The try the current turn of a step's task was given, from 1: the try it is on, less each recheck behind it, since a recheck replaces the

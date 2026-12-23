@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Body, Button, Radio, RadioGroup } from '@/components/ui/ds';
-import { Pending } from '@/components/look';
+import { Body, Radio, RadioGroup } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
 import { resendCard, type InboxEntry } from '@/lib/api/inbox';
 import type { CardResent } from 'objects';
 
@@ -53,9 +53,9 @@ export function ResendCard({
         ))}
         <Radio value={NONE}>None — its factory&apos;s card triggers take it</Radio>
       </RadioGroup>
-      <Button icon={send.isPending ? Pending : undefined} variant="outlined" isDisabled={send.isPending} onPress={() => send.mutate()}>
+      <PendingButton pending={send.isPending} variant="outlined" onPress={() => send.mutate()}>
         {send.isPending ? 'Sending on…' : 'Send on'}
-      </Button>
+      </PendingButton>
       {answer && <Resent answer={answer} />}
     </div>
   );

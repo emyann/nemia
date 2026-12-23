@@ -5,8 +5,8 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pending } from '@/components/look';
-import { Button, Select, SelectItem } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
+import { Select, SelectItem } from '@/components/ui/ds';
 import { fireAgent, hireAgent } from '../../lib/api/factories.ts';
 import { stepQuery, type PagePlace, type WorkflowStepPage } from '../../lib/api/workflows.ts';
 import { invalidateHires } from '../../lib/agentWrites';
@@ -51,16 +51,15 @@ function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
           <span className="text-on-surface-variant">
             {factory} hires <AgentLink from={page.from} name={hired} place={place} className="text-on-surface" /> into this step.
           </span>
-          <Button
+          <PendingButton
+            pending={write.isPending}
             variant="outlined"
             size="xsmall"
-            icon={write.isPending ? Pending : undefined}
             data-fire={hired}
-            isDisabled={write.isPending}
             onPress={() => send({ kind: 'fire' })}
           >
             Fire
-          </Button>
+          </PendingButton>
         </p>
       ) : hiring.refused !== null ? (
         <p data-hire-refused className="text-body-small text-on-surface-variant">
@@ -110,16 +109,16 @@ function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: bo
           />
         ))}
       </Select>
-      <Button
+      <PendingButton
+        pending={pending}
         data-hire
         variant="outlined"
         className="mt-2"
-        icon={pending ? Pending : undefined}
-        isDisabled={pending || picked === null}
+        isDisabled={picked === null}
         onPress={() => picked !== null && onHire(picked)}
       >
         Hire
-      </Button>
+      </PendingButton>
     </div>
   );
 }

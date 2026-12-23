@@ -13,8 +13,8 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Button, Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
-import { CutBubble, CutTag, Pending, TEXT_LINK } from '@/components/look';
+import { Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
+import { CutBubble, CutTag, TEXT_LINK, PendingButton } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
@@ -234,16 +234,16 @@ export function ChatAsk({
             <Options question={question} pick={pick} onPick={setPick} />
           </fieldset>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <PendingButton
+              pending={out}
               data-chat-answer
               variant="outlined"
               size="xsmall"
-              icon={out ? Pending : undefined}
-              isDisabled={!askAnswered(pick) || out}
+              isDisabled={!askAnswered(pick)}
               onPress={() => onAnswer(ask.call, [pick])}
             >
               Answer
-            </Button>
+            </PendingButton>
             <AskLinks text={ask.text} />
           </div>
           {answering?.write.kind === 'refused' && <Refusal error={answering.write.error} not="Not answered" />}

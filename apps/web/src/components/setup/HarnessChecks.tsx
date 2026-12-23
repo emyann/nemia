@@ -1,7 +1,6 @@
 import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-react';
 import type { HarnessCheck, HarnessCheckState, ReadinessPiece } from 'objects';
-import { CutPress, Pending } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { CutPress, Pending, PendingButton } from '@/components/look';
 import { cn } from '@/components/ui/ds/utils';
 import { container, dashed, ringed } from '@/lib/meaning';
 import { dollars } from '@/lib/money';
@@ -72,16 +71,9 @@ function CheckRow({
           </CutPress>
         )}
         {turn !== undefined && check.name === 'turn' && check.state === 'passed' && (
-          <Button
-            variant="outlined"
-            size="xsmall"
-            data-harness-turn
-            icon={turn.pending === true ? Pending : undefined}
-            isDisabled={turn.pending === true}
-            onPress={turn.onRun}
-          >
+          <PendingButton pending={turn.pending === true} variant="outlined" size="xsmall" data-harness-turn onPress={turn.onRun}>
             {turnWord(check, turn.pending === true)}
-          </Button>
+          </PendingButton>
         )}
       </div>
       {check.state === 'failed' && <PieceFixes piece={{ ...install, state: 'missing', fixes: check.fixes }} starts={starts} />}

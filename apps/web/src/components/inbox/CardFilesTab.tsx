@@ -3,7 +3,7 @@ import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, Button, DropZone, FileTrigger } from '@/components/ui/ds';
-import { FileTree, FileView, Glyph, Pending, type FileContent, type FileTreeRow } from '@/components/look';
+import { FileTree, FileView, Glyph, type FileContent, type FileTreeRow, PendingButton } from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
@@ -65,9 +65,9 @@ function AttachZone({ pending, onAttach, refused }: { pending: boolean; onAttach
           </Body>
         </span>
         <FileTrigger allowsMultiple onSelect={(list) => onAttach([...(list ?? [])])}>
-          <Button variant="tonal" size="small" icon={pending ? Pending : undefined} isDisabled={pending}>
+          <PendingButton pending={pending} variant="tonal" size="small">
             Choose files
-          </Button>
+          </PendingButton>
         </FileTrigger>
       </DropZone>
       {refused !== null && <NotChanged message={refused} />}

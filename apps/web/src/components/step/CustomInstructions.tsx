@@ -7,7 +7,7 @@ import {
   type CustomInstructions as Words,
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
-import { Pending, Reading } from '@/components/look';
+import { Reading, PendingButton } from '@/components/look';
 import { Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -180,9 +180,9 @@ function CustomForm({
       )}
       <TextField label="Words" multiline value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button icon={pending ? Pending : undefined} variant="outlined" type="submit" isDisabled={pending || !draft.trim() || unchanged}>
+        <PendingButton pending={pending} variant="outlined" type="submit" isDisabled={!draft.trim() || unchanged}>
           {pending ? 'Writing…' : 'Save'}
-        </Button>
+        </PendingButton>
         {held && (
           <Clear
             asks={reach.clearAsks}
@@ -223,9 +223,9 @@ function Clear({
   return (
     <span data-custom-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
       {asks}
-      <Button icon={pending ? Pending : undefined} variant="outlined" color="error" onPress={onClear} isDisabled={pending}>
+      <PendingButton pending={pending} variant="outlined" color="error" onPress={onClear}>
         {pending ? 'Clearing…' : 'Clear'}
-      </Button>
+      </PendingButton>
       <Button variant="outlined" onPress={() => onAsk(false)} isDisabled={pending}>
         Keep them
       </Button>

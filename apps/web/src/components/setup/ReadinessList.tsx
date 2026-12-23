@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
 import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
-import { CutField, CutFrame, CutPress, Pending, Reading, ReadingLines } from '@/components/look';
+import { CutField, CutFrame, CutPress, Reading, ReadingLines, PendingButton } from '@/components/look';
 import { Button, Skeleton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { container, dashed, ringed } from '@/lib/meaning';
@@ -82,16 +82,16 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
         </form>
       ) : (
         <div>
-          <Button
+          <PendingButton
+            pending={pending}
             variant="outlined"
             size="xsmall"
-            icon={pending ? Pending : fix.kind === 'removes' ? Power : Play}
+            icon={fix.kind === 'removes' ? Power : Play}
             data-fix-press
-            isDisabled={pending}
             onPress={asks.length > 0 ? () => setOpen(true) : start}
           >
             {pressWord(fix, pending)}
-          </Button>
+          </PendingButton>
         </div>
       )}
       {refused !== undefined && (

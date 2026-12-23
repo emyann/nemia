@@ -15,7 +15,7 @@ import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } fr
 import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { FileView, Glyph, Pending } from '@/components/look';
+import { FileView, Glyph, PendingButton } from '@/components/look';
 import { agentFileKeys } from '@/lib/fileKeys';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
@@ -233,9 +233,9 @@ function Remove({ agent, pending, onRemove }: { agent: AgentListing; pending: bo
         </>
       )}
       ?
-      <Button icon={pending ? Pending : undefined} variant="outlined" color="error" onPress={onRemove} isDisabled={pending}>
+      <PendingButton pending={pending} variant="outlined" color="error" onPress={onRemove}>
         {pending ? 'Removing…' : 'Remove'}
-      </Button>
+      </PendingButton>
       <Button variant="outlined" onPress={() => setAsking(false)} isDisabled={pending}>
         Keep it
       </Button>

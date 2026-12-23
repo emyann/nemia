@@ -18,7 +18,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, Plate, Reading, ReadingLines } from '@/components/look';
+import { CutFrame, CutPress, CutTag, FRAMED_BOX, Plate, Reading, ReadingLines, PendingButton } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -91,15 +91,9 @@ export function ServerRow({
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
         <span className="ml-auto">
-          <Button
-            variant="outlined"
-            size="xsmall"
-            icon={removing ? Pending : undefined}
-            isDisabled={pending}
-            onPress={() => onRemove(server.name)}
-          >
+          <PendingButton pending={removing} variant="outlined" size="xsmall" isDisabled={pending} onPress={() => onRemove(server.name)}>
             Remove
-          </Button>
+          </PendingButton>
         </span>
       </div>
       <p className="font-mono text-body-small break-all text-on-surface">{server.url}</p>

@@ -12,8 +12,8 @@ import { MODES, Refusal, useAsk, useRound } from './Ask';
 import { Asks, QuestionSeries, RecommendButton } from './Questions';
 import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import type { Frozen } from '../../lib/frozen';
-import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
-import { Pending } from '@/components/look';
+import { Body, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { PendingButton } from '@/components/look';
 import { AmountField } from '../field/AmountField';
 
 /**
@@ -96,14 +96,14 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <AmountBox step={offer.step} amount={amount} onAmount={setAmount} disabled={rechecking} />
           <span title={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined} className="inline-flex">
-            <Button
-              icon={ask.isPending ? Pending : undefined}
+            <PendingButton
+              pending={ask.isPending}
               variant="outlined"
               type="submit"
-              isDisabled={ask.isPending || left.length > 0 || (asks && !offer.questions.length && !message.trim())}
+              isDisabled={left.length > 0 || (asks && !offer.questions.length && !message.trim())}
             >
               {ask.isPending ? 'Asking…' : raiseWord(offer.by, rechecking, asks)}
-            </Button>
+            </PendingButton>
           </span>
           {offer.by === 'retry' && <RaiseModes step={offer.step} name={`${field}-mode`} modes={offer.modes} mode={mode} onMode={setMode} />}
         </div>

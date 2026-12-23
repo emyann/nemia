@@ -10,8 +10,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HarnessSignIn as HarnessSignInState } from 'objects';
-import { Body, Button, TextField } from '@/components/ui/ds';
-import { CutPress, Pending, TEXT_LINK } from '@/components/look';
+import { Body, TextField } from '@/components/ui/ds';
+import { CutPress, TEXT_LINK, PendingButton } from '@/components/look';
 import { Instant } from '../time/Instant';
 import {
   cancelHarnessSignIn,
@@ -77,9 +77,9 @@ type Place = {
 /** A press of the sign-in's panel: the kit's small outlined button, drawing its wait while a request is out. */
 function Press({ label, pending, onPress }: { label: string; pending: boolean; onPress: () => void }) {
   return (
-    <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onPress}>
+    <PendingButton pending={pending} variant="outlined" size="xsmall" onPress={onPress}>
       {label}
-    </Button>
+    </PendingButton>
   );
 }
 

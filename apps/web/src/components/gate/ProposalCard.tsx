@@ -16,10 +16,21 @@ import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
 import { Instant } from '@/components/time/Instant';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, Glyph, ObjectChip, OutcomeTag, Pending, Reading, ReadingLines, TextLink, WidensMark } from '@/components/look';
+import {
+  CutFrame,
+  CutPress,
+  Glyph,
+  ObjectChip,
+  OutcomeTag,
+  Reading,
+  ReadingLines,
+  TextLink,
+  WidensMark,
+  PendingButton,
+} from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Markdown } from '@/components/markdown/Markdown';
-import { Body, Button, Label, Skeleton, Title } from '@/components/ui/ds';
+import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
 import { messageToneOf, statusBoxOf } from '@/lib/proposalStatus';
@@ -266,26 +277,27 @@ function Judge({
             </CutPress>
           )}
           {offers.decline && (
-            <Button
+            <PendingButton
+              pending={judging === 'decline'}
               data-proposal-decline
               variant="outlined"
-              icon={judging === 'decline' ? Pending : undefined}
               isDisabled={pending}
               onPress={() => onJudge('decline')}
             >
               Decline
-            </Button>
+            </PendingButton>
           )}
           {offers.undo && (
-            <Button
+            <PendingButton
+              pending={judging === 'undo'}
               data-proposal-undo
               variant="outlined"
-              icon={judging === 'undo' ? Pending : Undo2}
+              icon={Undo2}
               isDisabled={pending}
               onPress={() => onJudge('undo')}
             >
               Propose undo
-            </Button>
+            </PendingButton>
           )}
         </div>
       )}

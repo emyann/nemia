@@ -79,6 +79,31 @@ export const ReadingTheRuns: Story = {
   play: saysReading('Reading runs…'),
 };
 
+/** How often the older page was asked in `ReadingOlder`. */
+const olderAsked = fn();
+
+/** Show older pressed, its page still read: the press shows its wait and a second press asks nothing more. */
+export const ReadingOlder: Story = {
+  parameters: {
+    msw: [
+      http.get('/api/runs', ({ request }) => {
+        if (!new URL(request.url).searchParams.has('continue')) return undefined;
+        olderAsked();
+        return new Promise<never>(() => undefined);
+      }),
+      ...nothingWaits,
+    ],
+  },
+  beforeEach: () => void olderAsked.mockClear(),
+  play: async ({ canvasElement }) => {
+    const older = await within(canvasElement).findByRole('button', { name: /Show older/ });
+    await userEvent.click(older);
+    await waitFor(() => expect(older.querySelector('[data-pending]')).not.toBeNull());
+    await userEvent.click(older);
+    await expect(olderAsked).toHaveBeenCalledTimes(1);
+  },
+};
+
 /** A run picked, what it concluded still read: the shape of its section. */
 export const ReadingWhatItConcluded: Story = {
   render: () => (

@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { http } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { searchQuery, type InboxPage, type InboxSearched } from '@/lib/api/inbox';
 import { suggestedAsk } from '@/lib/searchBar';
@@ -152,5 +153,25 @@ export const NothingFound: Story = {
     await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Search the cards' }));
     await userEvent.paste('zzz');
     await panel().findByRole('option', { name: 'Search closed cards' });
+  },
+};
+
+/**
+ * Typing on past words that found cards, the next read still out: those cards stay under the thin line, with no count and no "Nothing
+ * found".
+ */
+export const TypingOn: Story = {
+  tags: ['network'],
+  parameters: { msw: [http.get('*/api/*', () => new Promise<never>(() => undefined))] },
+  play: async ({ canvasElement, userEvent }) => {
+    const bar = within(canvasElement).getByRole('combobox', { name: 'Search the cards' });
+    await userEvent.click(bar);
+    await userEvent.paste('run-c');
+    await panel().findByRole('option', { name: /Show all 2 cards/ });
+    await userEvent.paste('ore');
+    await waitFor(() => expect(document.body.querySelector('[data-progress-line]')).not.toBeNull());
+    await expect(panel().getByRole('option', { name: /Remove landing/ })).toBeVisible();
+    await expect(panel().queryByRole('option', { name: /Show all \d/ })).toBeNull();
+    await expect(panel().queryByText(/Nothing found/)).toBeNull();
   },
 };

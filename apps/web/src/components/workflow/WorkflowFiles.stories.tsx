@@ -1,9 +1,11 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { http, HttpResponse } from 'msw';
 import { expect, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 import { atRest } from '../../../.storybook/play';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { keyForm } from '../../../.storybook/fixtures/reviewer';
@@ -65,5 +67,27 @@ export const UsedTwice: Story = {
     await expect(canvasElement.querySelector('[data-file-row="check.md>check.schema.json"]')).toHaveAttribute('aria-selected', 'true');
     await expect(canvasElement.querySelector('[data-file-row="draft.md>check.schema.json"]')).not.toHaveAttribute('aria-selected', 'true');
     atRest();
+  },
+};
+
+/** The hired agent's own file, its read refused: the page says so in the file's place. */
+export const AgentUnread: Story = {
+  tags: ['network'],
+  args: { asked: { file: 'reviewer.md', agent: 'reviewer' } },
+  parameters: { msw: [http.get('*/api/*', () => HttpResponse.json(refusal(500, 'the folder could not be listed'), { status: 500 }))] },
+  render: (args) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(keyFormQuery.queryKey, keyForm);
+    return (
+      <QueryClientProvider client={client}>
+        <div className="@container/page" style={{ width: 1100 }}>
+          <WorkflowFiles {...args} />
+        </div>
+      </QueryClientProvider>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText(/could not be listed/)).toBeVisible();
+    await expect(within(canvasElement).queryByText(/^Reading/)).toBeNull();
   },
 };

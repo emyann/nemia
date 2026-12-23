@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { saysReading } from '../../../.storybook/unread';
+import { templateQuery, templatesQuery } from '@/lib/api/templates';
 import { TemplatePage } from './TemplatePage';
 
 /** A template's page in the Library, its reads seeded: `mill`, its workflows and agents, an add-on for it and a factory made from it. */
@@ -49,5 +51,30 @@ export const Blank: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-template-page="blank"]')).toBeVisible();
     await expect(within(canvasElement).queryByRole('link', { name: 'Create a factory' })).toBeNull();
+  },
+};
+
+/** Only the template read: what is read beside it holds its place. */
+const besideOut = () => {
+  const client = packagesSeeded();
+  const kept = new Set([templatesQuery.queryKey, templateQuery('mill').queryKey].map((key) => JSON.stringify(key)));
+  client.removeQueries({ predicate: (query) => !kept.has(JSON.stringify(query.queryKey)) });
+  return client;
+};
+
+/** The template read, its workflows, agents, factories and add-ons still out: each section holds the shape of its rows. */
+export const BesideReading: Story = {
+  render: (args) => (
+    <QueryClientProvider client={besideOut()}>
+      <Suspense>
+        <div style={{ width: 1100 }}>
+          <TemplatePage {...args} />
+        </div>
+      </Suspense>
+    </QueryClientProvider>
+  ),
+  play: async (context) => {
+    for (const label of ['Reading workflows…', 'Reading agents…', 'Reading factories…', 'Reading add-ons…'])
+      await saysReading(label)(context);
   },
 };

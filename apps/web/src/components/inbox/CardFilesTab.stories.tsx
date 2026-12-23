@@ -4,6 +4,7 @@ import { expect, fn, userEvent } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { saysReading } from '../../../.storybook/unread';
 import { settled } from '../../../.storybook/play';
 import { CardFilesTab } from './CardFilesTab';
 
@@ -64,4 +65,17 @@ export const PressARow: Story = {
     await expect(args.onOpen).toHaveBeenLastCalledWith('page.css');
     await settled(canvasElement);
   },
+};
+
+/** An attached file opened, its text still read: the shape of its lines in the reader. */
+export const Reading: Story = {
+  args: { open: 'page.css' },
+  render: (args) => (
+    <QueryClientProvider client={seeded([])}>
+      <div className="@container/page" style={{ width: 1040 }}>
+        <CardFilesTab {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: saysReading('Reading page.css…'),
 };

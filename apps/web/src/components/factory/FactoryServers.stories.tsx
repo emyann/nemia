@@ -4,7 +4,7 @@ import { expect } from 'storybook/test';
 import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
 import { FactoryServers, ServerForm, ServerRow, ServerState } from './FactoryServers';
 import { SignInView } from './ServerSignIn';
-import { saysReading, Unread } from '../../../.storybook/unread';
+import { saysPending, Unread } from '../../../.storybook/unread';
 
 /**
  * A factory's MCP servers: every state a chip carries, a row in each of them, and the form that records a remote one. The colour of a
@@ -90,7 +90,7 @@ export const Writing: StoryObj = {
   ),
 };
 
-/** A factory's servers while they are read: the shape of their framed rows, beside the rows drawn above. */
+/** A factory's servers while they are read: the wait's glyph and its words. */
 export const Reading: StoryObj = {
   args: {},
   render: () => (
@@ -101,7 +101,7 @@ export const Reading: StoryObj = {
     </Unread>
   ),
   play: async (context) => {
-    await saysReading('Reading servers…')(context);
+    await saysPending('Reading servers…')(context);
     await expect(context.canvasElement.querySelector('[data-plate]'), 'its head counts nothing yet').toHaveTextContent(/^MCP servers$/);
   },
 };

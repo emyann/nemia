@@ -315,7 +315,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   `landed` False with the cause and what to do. A red `ci`, once re-run, and a conflict no refresh
   mends go back to implement by themselves, twice in all for a run; the third waits on you, says what was tried, and is sent back once
   more with `nemia refresh <run> --base --message "<what to fix>"` (the board's Send back) or checked again. A `ci` left red for a head the
-  run's branch has since left is judged again by itself. This needs the daemon of the release that carries sdlc 20.2.0: install it before
+  run's branch has since left is judged again by itself. This needs the daemon of the release that carries sdlc 20.3.0: install it before
   you upgrade a factory to that version, since an older daemon refuses `--message` and leaves each red to you. Where it was the pull
   request otherwise — a head that moved past the review — the person fixes the work on the run's branch, or cancels the run; `nemia retry <run> land --recheck` then makes the step's next try, which
   reads GitHub and git again. Where it was the fast-forward that was declined, the owner's checkout holds commits `origin/main` does not: bring
@@ -401,10 +401,11 @@ each asks is `WF_MEMORY_REQUEST` (a Kubernetes quantity, `2560Mi`), else its lim
 the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs` says so in its note: `waits for memory: needs 6Gi, 2.5Gi
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
-its step's `checkMemory:` where it names one, else `WF_CHECK_MEMORY_REQUEST` (`3072Mi` from `--size auto`, the highest peak of one of its commands), else what a session asks.
+its own `memoryRequest:` where it names one (an item of `checks:`), else its step's `checkMemory:`, else `WF_CHECK_MEMORY_REQUEST` (`3072Mi` from `--size auto`, the highest peak of one of its commands), else what a session asks.
 Admission reads the slice the sessions run under (`WF_CGROUP_PARENT`) as well as the machine: a task waits for what the slice has left, too. A
 check is admitted before any newer session, and a task that waits for memory holds its need against the lower-priority tasks behind it,
-so a waiting check is never starved. Such a task's note may read `waits for memory: needs 1Gi, 0 free` while the machine shows free
+so a waiting check is never starved; less what the higher-priority tasks at work give back as they end, so a session still starts where the check
+fits once those have ended. The floor is kept off the available memory once: what is used outside the slice (the daemon itself, other services) fills it first. Such a task's note may read `waits for memory: needs 1Gi, 0 free` while the machine shows free
 memory: the room told is the room left to that task, less what is held ahead of it. A check that asks more than the room the machine has left, with nothing running to free it, waits for good, though it holds nothing back from other tasks: set `WF_CHECK_MEMORY_REQUEST` under it. A step's sessions ask its
 `memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, intake, and the step the approve-candidates add-on adds to build and quick), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, so admission counts what they use. Keep that ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. `--set lightMemoryRequest=` or `--set implementMemoryRequest=` asks the daemon's default again. Pick each number from

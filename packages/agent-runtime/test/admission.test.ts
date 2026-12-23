@@ -780,6 +780,9 @@ const underCeilingAfter = (pass: AdmissionPass, out: Admitted, pool: string) =>
 /** The kept memory still free once the kept holders' needs are counted against it. */
 const keptFreeBefore = (pass: AdmissionPass) =>
   Math.max(0, pass.kept.bytes - sumOf(pass.holders.filter((h) => h.kept).map((h) => h.needBytes)));
+/** What the floor still keeps off the available memory: less what is used outside the slice, or all of it with no slice read. */
+const floorKept = (m: MachineMemory) =>
+  m.slice === undefined ? m.reservedBytes : Math.max(0, m.reservedBytes - Math.max(0, m.totalBytes - m.availableBytes - m.slice.usedBytes));
 const roomAfter = (pass: AdmissionPass, m: MachineMemory, out: Admitted) => roomOf(m, pass.holders) - admittedNeed(pass, out);
 /**
  * The most any room could give a waiter once every holder ended: the room before the pass and their needs, within the machine's total
@@ -787,18 +790,23 @@ const roomAfter = (pass: AdmissionPass, m: MachineMemory, out: Admitted) => room
  */
 const mostRoom = (pass: AdmissionPass, m: MachineMemory) =>
   Math.min(roomOf(m, pass.holders) + promised(pass), m.totalBytes - m.reservedBytes, m.slice?.maxBytes ?? Infinity);
-/** The memory held for a waiter by the waiters before it of a higher priority that waited for memory, each a need some room could give. */
+/**
+ * The memory held for a waiter by the waiters before it of a higher priority that waited for memory, each a need some room could give,
+ * less what the holders of a higher priority than its own give back as they end.
+ */
 const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
   const at = pass.waiting.findIndex((w) => w.id === id);
   const m = pass.machine;
   if (m === null) return 0;
   const me = pass.waiting[at];
-  return sumOf(
+  const back = sumOf(pass.holders.filter((h) => h.ends && !h.kept && h.priority > (me?.priority ?? 0)).map((h) => h.needBytes));
+  const held = sumOf(
     pass.waiting
       .slice(0, at)
       .filter((w) => waitOf(out, w.id)?.for === 'memory' && w.needBytes <= mostRoom(pass, m) && w.priority > (me?.priority ?? 0))
       .map((w) => w.needBytes),
   );
+  return Math.max(0, held - back);
 };
 /** What the pass admitted before the waiter `id`, in bytes. */
 const admittedBefore = (pass: AdmissionPass, out: Admitted, id: string) =>
@@ -846,8 +854,7 @@ const PASS_LAWS: Record<string, (pass: AdmissionPass, out: Admitted) => boolean>
   requestsFitTheMachine: (pass, out) =>
     pass.machine === null || admittedNeed(pass, out) <= Math.max(0, pass.machine.totalBytes - pass.machine.reservedBytes - promised(pass)),
   availableCoversTheNewcomers: (pass, out) =>
-    pass.machine === null ||
-    admittedNeed(pass, out) <= Math.max(0, pass.machine.availableBytes - pass.machine.reservedBytes - unseen(pass)),
+    pass.machine === null || admittedNeed(pass, out) <= Math.max(0, pass.machine.availableBytes - floorKept(pass.machine) - unseen(pass)),
   theSliceHoldsWhatIsAdmitted: (pass, out) => {
     const slice = pass.machine?.slice;
     return (
@@ -939,6 +946,8 @@ const passes = (seed: number, count: number) => {
       needBytes: pick(NEEDS),
       running: n(2) === 0,
       kept: n(3) === 0,
+      priority: n(4),
+      ends: n(4) !== 0,
     }));
     const waiting: Waiter[] = Array.from({ length: n(6) }, (_, k) => ({
       id: `w${k}`,
@@ -1035,7 +1044,7 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
   });
 });
 
-describe('a slice bounds admission, and a check that waits for memory keeps its place: three 3Gi checks at priority 2 on a slice with 7Gi left admit two, the third waits, and a newer 1Gi session at priority 1 waits behind it though 1Gi is free', () => {
+describe('a slice bounds admission, and a check that waits for memory keeps its place: three 3Gi checks at priority 2 on a slice with 7Gi left admit two, the third waits, a newer 1Gi session at priority 1 takes the 1Gi the checks at work leave, and the next session waits behind the third', () => {
   let b!: { engine: import('../src/index.ts').EngineShape; sessions: Map<string, Sighting>; journal: AsyncJournal };
   const machine = { totalBytes: 16 * GI, availableBytes: 16 * GI, slice: { maxBytes: 8 * GI, usedBytes: GI } };
   beforeAll(async () => {
@@ -1043,6 +1052,7 @@ describe('a slice bounds admission, and a check that waits for memory keeps its 
     b = machineBoard('1Gi', machine);
     for (const [i, id] of ['check-1', 'check-2', 'check-3'].entries()) await fileLimited(b.journal, id, i + 1, 'checks', '3Gi', 2);
     await fileLimited(b.journal, 'session', 4, 'a', '1Gi', 1);
+    await fileLimited(b.journal, 'session-2', 5, 'a', '1Gi', 1);
     return t.end;
   });
   const s = story(test);
@@ -1052,31 +1062,37 @@ describe('a slice bounds admission, and a check that waits for memory keeps its 
     assert.equal(pass.views.find((v) => v.id === 'check-2')?.admission, 'admitted');
     assert.deepEqual(pass.views.find((v) => v.id === 'check-3')?.waits, { for: 'memory', needBytes: 3 * GI, roomBytes: GI });
   });
-  s.test('the newer session waits for memory, though 1Gi is free: the third check holds 3Gi ahead of it', async () => {
+  s.test('the newer session waits behind the third on that pass: no check is at work yet to give memory back', async () => {
     const view = await Effect.runPromise(b.engine.view('session'));
     assert.equal(view.admission, 'queued');
     assert.deepEqual(view.waits, { for: 'memory', needBytes: GI, roomBytes: 0 });
   });
-  s.test('the two checks start, and the third and the session go on waiting: nothing has ended', async () => {
+  s.test('the two checks start, and the newer session takes the 1Gi free: the third check has its 3Gi once one of them ends', async () => {
     const pass = await Effect.runPromise(b.engine.tick());
     assert.deepEqual(started(b.sessions), [nameFor('check-1', 1), nameFor('check-2', 1)]);
     assert.equal(pass.views.find((v) => v.id === 'check-3')?.admission, 'queued');
-    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'queued');
+    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'admitted');
+    assert.equal(pass.views.find((v) => v.id === 'session-2')?.admission, 'queued');
   });
-  s.test('the first check ends: the third is admitted before the newer session, which waits for what is left', async () => {
+  s.test('the first check ends: the third is admitted on that pass, before the next session, which waits for what is left', async () => {
     b.sessions.set(nameFor('check-1', 1), { ...b.sessions.get(nameFor('check-1', 1))!, state: 'completed' });
-    machine.slice = { maxBytes: 8 * GI, usedBytes: 5 * GI };
-    const pass = await Effect.runPromise(b.engine.tick());
-    assert.equal(pass.views.find((v) => v.id === 'check-3')?.admission, 'admitted');
-    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'queued');
-  });
-  s.test('the third check starts and the second ends: room is left beside the third, and the session is admitted', async () => {
-    const started3 = await Effect.runPromise(b.engine.tick());
-    assert.equal(started3.views.find((v) => v.id === 'session')?.admission, 'queued', 'the third check is not yet in what the slice shows');
-    b.sessions.set(nameFor('check-2', 1), { ...b.sessions.get(nameFor('check-2', 1))!, state: 'completed' });
     machine.slice = { maxBytes: 8 * GI, usedBytes: 4 * GI };
     const pass = await Effect.runPromise(b.engine.tick());
-    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'admitted');
+    assert.equal(pass.views.find((v) => v.id === 'check-3')?.admission, 'admitted');
+    assert.equal(pass.views.find((v) => v.id === 'session-2')?.admission, 'queued');
+  });
+  s.test('the third check starts and the second ends: room is left beside the third, and the next session is admitted', async () => {
+    machine.slice = { maxBytes: 8 * GI, usedBytes: 5 * GI };
+    const started3 = await Effect.runPromise(b.engine.tick());
+    assert.equal(
+      started3.views.find((v) => v.id === 'session-2')?.admission,
+      'queued',
+      'the third check is not yet in what the slice shows',
+    );
+    b.sessions.set(nameFor('check-2', 1), { ...b.sessions.get(nameFor('check-2', 1))!, state: 'completed' });
+    machine.slice = { maxBytes: 8 * GI, usedBytes: 2 * GI };
+    const pass = await Effect.runPromise(b.engine.tick());
+    assert.equal(pass.views.find((v) => v.id === 'session-2')?.admission, 'admitted');
   });
 });
 
@@ -1089,8 +1105,8 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
     }) satisfies MachineMemory;
   test('roomOf: the lesser of the total less the floor and every holder, and the available less the floor and the unseen', () => {
     const holders: Holder[] = [
-      { pool: 'a', needBytes: 3, running: true, kept: false },
-      { pool: 'b', needBytes: 2, running: false, kept: false },
+      { pool: 'a', needBytes: 3, running: true, kept: false, priority: 0, ends: true },
+      { pool: 'b', needBytes: 2, running: false, kept: false, priority: 0, ends: true },
     ];
     assert.equal(roomOf(machine(16, 11, 1), holders), Math.min(16 - 1 - 5, 11 - 1 - 2));
     assert.equal(roomOf(machine(16, 4, 1), holders), 4 - 1 - 2, 'the available memory the lesser');
@@ -1099,7 +1115,7 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
     assert.equal(roomOf(machine(16, 11, 1), []), 10);
   });
   test('roomOf: a slice smaller than the machine gives its own room, its ceiling less the requests and less its working set and the unseen, no floor off it', () => {
-    const holders: Holder[] = [{ pool: 'a', needBytes: 3, running: false, kept: false }];
+    const holders: Holder[] = [{ pool: 'a', needBytes: 3, running: false, kept: false, priority: 0, ends: true }];
     assert.equal(roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 8, usedBytes: 2 } }, holders), Math.min(15 - 3, 8 - 3, 8 - 2 - 3));
     assert.equal(roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 8, usedBytes: 0 } }, holders), 5);
     assert.equal(
@@ -1108,10 +1124,21 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
       'a slice larger than the machine changes nothing',
     );
   });
+  test("roomOf: what the daemon and the machine use already fills the floor, so it is kept off the available memory once: a server's reading", () => {
+    const MI = 2 ** 20;
+    const server = { ...machine(15608 * MI, 9011 * MI, 3072 * MI), slice: { maxBytes: 12536 * MI, usedBytes: 1300 * MI } };
+    const implement = { pool: 'a', needBytes: 4096 * MI, running: true, kept: false, priority: 1, ends: true };
+    const programs = { pool: 'program', needBytes: 2048 * MI, running: true, kept: false, priority: 0, ends: false };
+    assert.equal(roomOf(server, [implement, programs]), (15608 - 3072 - 6144) * MI, '5297Mi are used outside the slice: no floor is left');
+    const quiet = { ...server, availableBytes: 13308 * MI };
+    assert.equal(roomOf(quiet, []), (13308 - 3072 + 1000) * MI, '1000Mi used outside it: the rest of the floor is kept');
+    const { slice: _slice, ...bare } = server;
+    assert.equal(roomOf(bare, [implement, programs]), (9011 - 3072) * MI, 'with no slice read, the whole floor');
+  });
   test('a waiter that waits for memory holds its need against a lower priority and no other: a smaller one of its own priority passes, one of a lower priority waits, and a need no room could give holds nothing', () => {
     const base = { ceiling: 9, ceilings: {}, kept: NO_KEPT, holders: [] };
     const w = (id: string, needBytes: number, priority: number) => ({ id, pool: 'a', needBytes, kept: false, priority });
-    const running: Holder[] = [{ pool: 'a', needBytes: 2, running: true, kept: false }];
+    const running: Holder[] = [{ pool: 'a', needBytes: 2, running: true, kept: false, priority: 0, ends: true }];
     const held = admitting({
       ...base,
       holders: running,
@@ -1130,6 +1157,24 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
       waiting: [w('huge', 5, 2), w('lower', 2, 1)],
     });
     assert.deepEqual(sliced.admit, ['lower']);
+  });
+  test("a waiter of a lower priority takes the room free now where the need ahead still fits once the holders above it end, and no more; a long-lived or a kept holder's memory is not counted on", () => {
+    const w = (id: string, needBytes: number, priority: number) => ({ id, pool: 'a', needBytes, kept: false, priority });
+    const check: Holder = { pool: 'b', needBytes: 4, running: true, kept: false, priority: 2, ends: true };
+    const beside = (holder: Holder, lower: readonly number[]) =>
+      admitting({
+        ceiling: 9,
+        ceilings: {},
+        kept: NO_KEPT,
+        machine: machine(8, 8, 1),
+        holders: [holder],
+        waiting: [w('check', 4, 2), ...lower.map((need, i) => w(`lower-${i}`, need, 1))],
+      }).admit;
+    assert.deepEqual(beside(check, [2]), ['lower-0'], '3 are free and 4 come back: the 4 the check needs still fit beside 2');
+    assert.deepEqual(beside(check, [2, 2]), ['lower-0'], '1 is free then, and a second needs 2');
+    assert.deepEqual(beside({ ...check, priority: 1 }, [2]), [], "a holder of the waiter's own priority gives it nothing to count on");
+    assert.deepEqual(beside({ ...check, ends: false }, [2]), []);
+    assert.deepEqual(beside({ ...check, kept: true }, [2]), []);
   });
   test('a waiter that does not fit is passed by a smaller one behind it, and a need of nothing always fits', () => {
     const out = admitting({
@@ -1157,7 +1202,7 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
       ceilings: {},
       kept: NO_KEPT,
       machine: machine(4, 4, 1),
-      holders: [{ pool: 'a', needBytes: 6, running: true, kept: false }],
+      holders: [{ pool: 'a', needBytes: 6, running: true, kept: false, priority: 0, ends: true }],
       waiting: [
         { id: 'a-1', pool: 'a', needBytes: 1, kept: false, priority: 0 },
         { id: 'b-1', pool: 'b', needBytes: 1, kept: false, priority: 0 },

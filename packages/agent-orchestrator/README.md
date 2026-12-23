@@ -519,7 +519,8 @@ so a runaway test is killed there alone. The step's check is filed without it, a
 is set. What the check asks of the machine is the step's `checkMemory: 256Mi`, a container's `resources.requests.memory`, refused at
 load where the runtime reads no quantity off it and on a step with no `check:` (`checkMemoryOf`): the check is filed with it as its
 request alone, admitted by it, and run under the engine's default limit beside it, as a LimitRange's default limit lands on a container
-that names a request alone. A check that only waits on another service asks little, and is admitted while sessions that ask more wait.
+that names a request alone. One of several `checks:` asks its own `memoryRequest:` where it names one, in place of `checkMemory:`, so a script
+of a second is not counted at what the test suite beside it needs, and the task of a condition written asks `64Mi` whatever the step says. A check that only waits on another service asks little, and is admitted while sessions that ask more wait.
 Absent, the check asks the daemon's `WF_CHECK_MEMORY_REQUEST` (a Kubernetes quantity, refused above `WF_MEMORY_LIMIT`; `nemia service install --size auto` writes 3 GiB), else its `WF_MEMORY_REQUEST`. Every check is filed at `CHECK_PRIORITY`, above every session's filing and below a person's turn, so a check that waits for memory goes before a newer session and holds its memory against it, and its step's note says `check waits for memory`. What each session of the step asks is its `memoryRequest: 1Gi`, a container's `resources.requests.memory`, apart from its
 limit: refused at load where the runtime reads no quantity off it, above the step's own `memory:`, and on a remote agent
 (`memoryRequestOf`); each session is filed with it beside its limit, admitted by it, and given the engine's default limit where the step
@@ -2452,11 +2453,14 @@ checks:
     enabled: false
 ```
 
-- **Each entry is `{ name, run | condition, after?, enabled? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
+- **Each entry is `{ name, run | condition, after?, enabled?, memoryRequest? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
   words joined by `-`. A check with no `after:` waits on the one above it, so a plain list is a chain; `after: []` waits on nothing, and
   two such run side by side; `after: [a, b]` waits on both. `enabled: false` takes a check out and hands its waits on to the checks
   that waited on it; a workflow writes it as `enabled: "${{ settings.<name> }}"` for a boolean setting its page declares (`settings:` beside `description:` and `needs:`), which the factory's value fills as `true` or `false` when the workflow loads. A step file reads a setting as `${{ settings.<name> }}`, picks text with `case(settings.<name>, 'a', 'b')`, and keeps one passage with whole-line `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}` lines; a run keeps the values it started with, and a setting read but not declared is refused at load. Load refuses a repeated name, an `after:` naming no check or itself, a cycle, an unknown key, every check turned
   off, and `check:` beside `checks:`.
+- **A check asks its own memory**: `memoryRequest: 256Mi` on a `run:` is what it asks of the machine, a container's request, in place of the
+  step's `checkMemory:`. Give it to each light check beside a heavy one: a check that waits for memory goes before every newer session. Load
+  refuses one the runtime reads no quantity off, and one on a condition.
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 
   ```yaml

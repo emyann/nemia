@@ -5,7 +5,7 @@ metadata:
   description: Lands each change of build and quick on GitHub. A program pushes the implement step's branch and opens its pull request with gh's sign-in on the host, CI judges it, and a landing program merges it, with no session.
 spec:
   version: 2.2.0
-  needs: { template: { name: sdlc, version: ">=20.2 <21" } }
+  needs: { template: { name: sdlc, version: ">=20.3 <21" } }
   settings:
     ciCheck:
       type: string

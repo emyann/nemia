@@ -637,10 +637,18 @@ export const MOMENTUM = 1;
 export const CHECK_PRIORITY = 2;
 
 /**
+ * The priority a factory's program is filed at: above every filing of the work (`CHECK_PRIORITY` and below), since a step's wait on a
+ * condition ends only when a program writes it, so a program the waiting steps kept out would hold those steps for good; and below a
+ * person's turn (`ASKED_PRIORITY`), so it never takes the room kept for one. It holds its own small ask alone against what is below it.
+ */
+export const PROGRAM_PRIORITY = 10;
+
+/**
  * The priority of a turn a person is waiting on: the next turn after they answered a step, a try or a round they asked for (a `Retry` or
- * a `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work (`CHECK_PRIORITY` and below), below Nemia's own
- * session, so it goes before every waiting task but hers; and the threshold of the room the engine keeps for such turns (`keptRoom`,
- * `WF_KEPT_TURNS`), which nothing below it takes. Nothing running is stopped for it, and it is read at admission and nowhere else.
+ * a `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work and its programs (`PROGRAM_PRIORITY` and below),
+ * below Nemia's own session, so it goes before every waiting task but hers; and the threshold of the room the engine keeps for such turns
+ * (`keptRoom`, `WF_KEPT_TURNS`), which nothing below it takes. Nothing running is stopped for it, and it is read at admission and nowhere
+ * else.
  */
 export const ASKED_PRIORITY = 1000;
 

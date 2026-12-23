@@ -364,12 +364,31 @@ describe('a run waiting on you, read and landed: its screens, and what approving
       'packages/x/src/docs/strings.ts': 'export const title = "Docs";\n',
       'packages/x/docs/features.md': 'what is left\n',
     });
-    const read = (branch: string) => lessonLine(changesOf(stage.place().place, a.run, [branch], RADIUS));
-    assert.equal(read('wf/source-docs'), 'lesson  nothing written where the next agent reads');
-    assert.equal(read('wf/package-docs'), 'lesson  packages/x/docs/features.md +1 −0');
-    const [gone] = changesOf(stage.place().place, a.run, ['wf/never'], RADIUS);
+    const read = async (branch: string) => lessonLine(await Effect.runPromise(changesOf(stage.place().place, a.run, [branch], RADIUS)));
+    assert.equal(await read('wf/source-docs'), 'lesson  nothing written where the next agent reads');
+    assert.equal(await read('wf/package-docs'), 'lesson  packages/x/docs/features.md +1 −0');
+    const [gone] = await Effect.runPromise(changesOf(stage.place().place, a.run, ['wf/never'], RADIUS));
     assert.ok('error' in gone.radius && /wf\/never/.test(gone.radius.error), 'a branch that is gone is not read as nothing');
     assert.equal(lessonLine([gone]), 'lesson  not known — wf/never could not be read');
+  });
+  s.test('what a branch changed is asked off the loop, both times, so a decision holds no other request', async () => {
+    const { place, world } = stage.place();
+    world.branch(a.repo, 'wf/asked', { 'packages/x/test/more.test.ts': 'export {};\n' });
+    const asked: string[] = [];
+    const heard: typeof place = {
+      ...place,
+      ask: (verb, request, options) => {
+        asked.push(`ask ${verb}`);
+        return place.ask(verb, request, options);
+      },
+      askNow: (verb, request, options) => {
+        asked.push(`askNow ${verb}`);
+        return place.askNow(verb, request, options);
+      },
+    };
+    const [change] = await Effect.runPromise(changesOf(heard, a.run, ['wf/asked'], RADIUS));
+    assert.match(change?.inFull as string, /more\.test\.ts/, 'the diffs were asked too');
+    assert.deepEqual(asked, ['ask report', 'ask report']);
   });
   s.test(
     "a measured cost on both reads: the decision's beside what each step used, with the api and tool time, and the run's; `nemia get runs` beside each step's word and on the run's line — and a run nobody measured says no dollar",

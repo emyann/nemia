@@ -3,7 +3,8 @@
  * (`storeAdmission`, `storeLimits`) and a planted machine: it asks the memory a program holds at rest (`PROGRAM_RESOURCES`) and no limit,
  * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
- * runtime's host backend does on a host that makes no scope, the program starts bare. A boundary test: the engine's stand-in has no pass
+ * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
+ * for memory (`PROGRAM_PRIORITY`). A boundary test: the engine's stand-in has no pass
  * that admits.
  */
 import { secretsStandIn } from '../../test/promised.ts';
@@ -21,6 +22,7 @@ import { tokenDoorAt } from '../token/token.store.ts';
 import { asyncOps, type AsyncRunner } from '../../test/promised.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { PROGRAM_HARNESS, PROGRAM_RESOURCES } from './program.ts';
+import { CHECK_PRIORITY, MOMENTUM } from '../status/status.ts';
 import { declaredPrograms, programsBeat } from './program.verb.ts';
 
 const GI = 2 ** 30;
@@ -190,4 +192,29 @@ test('four factories’ programs are all admitted and started under a ceiling of
   assert.deepEqual(waiting[0]?.waits, { for: 'slot', pool: 'command', ceiling: 3 });
   await Effect.runPromise(e.tick());
   assert.equal(h.sessions.size, 7, 'four programs and three command tasks are running');
+});
+
+test('a program filed behind a step on a retry and a check that wait for memory is admitted before them, into the room free now', async () => {
+  const root = scratch('wf-programs-first-');
+  const env: Env = {
+    ...process.env,
+    WF_ROOT: root,
+    WF_MAX_CONCURRENT: '50',
+    WF_MEMORY_LIMIT: '8Gi',
+    WF_MEMORY_REQUEST: '1024Mi',
+    WF_MEMORY_RESERVED: '1024Mi',
+    WF_KEPT_TURNS: '0',
+  };
+  const e = engineAt(root, env, working().runner);
+  await Effect.runPromise(e.file({ brief: 'at work', cwd: '/r', harness: 'claude', priority: MOMENTUM }));
+  await Effect.runPromise(e.tick());
+  const resources = { requests: { memory: '3Gi' } };
+  const ahead = [
+    await Effect.runPromise(e.file({ brief: 'a retry', cwd: '/r', harness: 'claude', priority: MOMENTUM, resources })),
+    await Effect.runPromise(e.file({ brief: 'a check', cwd: '/r', harness: 'claude', priority: CHECK_PRIORITY, resources })),
+  ];
+  await beatOn(root, e, [listed('mill')]);
+  const { views } = await Effect.runPromise(e.tick());
+  assert.equal(views.find((v) => v.id.startsWith('program-'))?.admission, 'admitted', 'the 2Gi free now is not held from the program');
+  for (const id of ahead) assert.equal(views.find((v) => v.id === id)?.waits?.for, 'memory');
 });

@@ -144,6 +144,26 @@ test('a run at a gate says what to decide with `nemia approve <run> <step>`, the
   assert.equal(cellOf(run, 'Waits'), 'to decide: plan has signed off at its gate — nemia approve r-gate plan');
 });
 
+test('a gate whose step asks more than a yes is named once too, and another step waiting on you is still named beside it', () => {
+  const said = 'plan has signed off at its gate — nemia approve r-asking plan';
+  const waits = (more: Record<string, string>) => {
+    const words = { ...more, plan: 'approve plan · 1 wait, 1 to do, 2 to file' };
+    return cellOf(
+      runOf('r-asking', {
+        status: {
+          status: 'awaiting approval',
+          waitingOnYou: Object.keys(words),
+          waitingOnYouWords: Object.values(words),
+          toDecide: { kind: 'approve', step: 'plan', said },
+        },
+      }),
+      'Waits',
+    );
+  };
+  assert.equal(waits({}), `to decide: ${said}`);
+  assert.equal(waits({ tokens: 'tokens' }), `to decide: ${said}; waiting on you: tokens — nemia decide r-asking`);
+});
+
 test('a loop out of rounds says `rounds exhausted` in its status, and waits on you', () => {
   const run = runOf('r-rounds', {
     status: {

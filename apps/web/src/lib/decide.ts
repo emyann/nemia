@@ -2,6 +2,7 @@
  * What the board works out from a run's decision, without React: when to ask for it, a group's
  * bar, and what a line of a diff is. Pure. The words themselves are the api's, which are the CLI `decide`'s.
  */
+import type { DecideShownOf } from '../../contracts/decide-shown.contract.ts';
 import type { Decidable, Group, RunDecision, Touched } from './api/decision.ts';
 import type { RunView } from './api/judged.ts';
 import { stepState } from './status.ts';
@@ -20,6 +21,19 @@ export const decidableRun = (run: Frozen<Pick<RunView, 'status' | 'cancelledAt' 
  * @param decision The api's answer for the run, or undefined while none has come.
  */
 export const isDecidable = (decision: RunDecision | undefined): decision is Decidable => Boolean(decision && 'touched' in decision);
+
+/**
+ * What the Decide section draws, by where its read stands: there is nothing to decide only once the api has said so of the run as it is
+ * now, and a decision kept from an earlier state of the run is marked as being read again.
+ * @param read Whether the run was asked about, whether the read failed, and the answer held, null while none has come.
+ */
+export const decideShown: DecideShownOf = ({ asked, failed, answer }) => {
+  if (!asked) return 'nothing';
+  if (failed) return 'trouble';
+  if (answer === null) return 'reading';
+  if (answer.current) return answer.decision ? 'decision' : 'nothing';
+  return answer.decision ? 'rereading' : 'reading';
+};
 
 /**
  * The run's state for the decision's cache: where the run stands, who it waits on, what a hold on it says, and each step's task and

@@ -2,15 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutTag, Reading, RuleBar, TextLink } from '@/components/look';
+import { CutFrame, CutTag, Reading, RuleBar, TextLink, Rereading } from '@/components/look';
 import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
-import { statsViewQuery } from '@/lib/api/stats';
 import { definitionLink } from '@/lib/factoryAddress';
 import { dayWords } from '@/lib/instant';
 import { statsSearch } from '@/lib/routeLoads';
 import { loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { useStatsView } from '@/lib/useStatsView';
 import { SkillStats, type SkillRow } from './SkillStats';
 
 /** A figure with its unit under it, in the mono the table's numbers are drawn in. */
@@ -284,11 +284,9 @@ function SkillsReading() {
  * the rules a skill states under it, and the selected skill beside it where the page has room and under it where it has not. The selected
  * skill is the address's `row`, the first row without one. Reads only its own view for the range.
  */
-export function StatsSkills({ factory, range, span, row }: StatsTabProps) {
-  const read = useQuery({
-    ...statsViewQuery('skills', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+export function StatsSkills({ factory, row, ...asked }: StatsTabProps) {
+  const read = useStatsView('skills', factory, asked);
+  const { range, span } = read.held;
   const places = useQuery(factorySkillsQuery(factory)).data;
   if (read.isError) return <ReadTrouble what="this factory's skill stats" error={read.error} />;
   if (read.data === undefined)
@@ -304,36 +302,40 @@ export function StatsSkills({ factory, range, span, row }: StatsTabProps) {
   const selected = loaded.find((one) => one.skill === row) ?? loaded[0];
   if (rows.length === 0)
     return (
-      <Body data-stats-skills size="small" className="m-0 text-on-surface-variant">
-        No skills {RANGE_WORDS[range].now}.
-      </Body>
+      <Rereading rereading={read.rereading} label="Reading skills…">
+        <Body data-stats-skills size="small" className="m-0 text-on-surface-variant">
+          No skills {RANGE_WORDS[range].now}.
+        </Body>
+      </Rereading>
     );
   return (
-    <div data-stats-skills className="grid grid-cols-[minmax(0,1fr)] gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="@container/skills grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <Label size="medium" component="h2" className="m-0 uppercase">
-              Skills
-            </Label>
-            <Body size="small" className="m-0 text-on-surface-variant">
-              {rows.length} offered · tick: {RANGE_WORDS[range].before}
-            </Body>
+    <Rereading rereading={read.rereading} label="Reading skills…">
+      <div data-stats-skills className="grid grid-cols-[minmax(0,1fr)] gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="@container/skills grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <Label size="medium" component="h2" className="m-0 uppercase">
+                Skills
+              </Label>
+              <Body size="small" className="m-0 text-on-surface-variant">
+                {rows.length} offered · tick: {RANGE_WORDS[range].before}
+              </Body>
+            </div>
+            {selected === undefined ? (
+              <Body size="small" className="m-0 text-on-surface-variant">
+                None loaded {RANGE_WORDS[range].now}.
+              </Body>
+            ) : (
+              <SkillsTable rows={loaded} selected={selected.skill} factory={factory} range={range} froms={froms} />
+            )}
           </div>
-          {selected === undefined ? (
-            <Body size="small" className="m-0 text-on-surface-variant">
-              None loaded {RANGE_WORDS[range].now}.
-            </Body>
-          ) : (
-            <SkillsTable rows={loaded} selected={selected.skill} factory={factory} range={range} froms={froms} />
-          )}
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @3xl/skills:grid-cols-2">
+            {never.length > 0 && <NeverLoaded rows={never} range={range} />}
+            {rows.some((one) => one.rules.length > 0) && <Rules rows={rows} />}
+          </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @3xl/skills:grid-cols-2">
-          {never.length > 0 && <NeverLoaded rows={never} range={range} />}
-          {rows.some((one) => one.rules.length > 0) && <Rules rows={rows} />}
-        </div>
+        {selected !== undefined && <SkillPanel factory={factory} row={selected} marks={read.data.marks} range={range} span={span} />}
       </div>
-      {selected !== undefined && <SkillPanel factory={factory} row={selected} marks={read.data.marks} range={range} span={span} />}
-    </div>
+    </Rereading>
   );
 }

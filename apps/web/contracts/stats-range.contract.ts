@@ -81,7 +81,7 @@ const rangeOfDaysSpec = spec<(days: DaySpan) => StatsRange | null>({
     },
     noneOnlyForOtherDays: {
       description: 'It is of no range of the page exactly when it holds neither 7, 14 nor 30 days',
-      condition: ({ input: [days], output }) => (output === null) === ![7, 14, 30].includes(days.to - days.from + 1),
+      condition: ({ input: [days], output }) => (output === null) === ![7, 14, 30].some((range) => range === days.to - days.from + 1),
     },
   },
 });

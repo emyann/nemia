@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import type { StatsAgents as AgentsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutPress, Sticker } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
-import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { RANGE_WORDS, reviewAccessQuestion, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { editedOnOf } from '@/lib/statsAgents';
 import { useNow } from '@/lib/useNow';
+import { useStatsView } from '@/lib/useStatsView';
 import { StatsSection } from './StatsRange';
 
 /** One row of the view that names an agent. */
@@ -152,17 +151,15 @@ export function AgentStats({
 }
 /**
  * An agent's stats under a Stats heading, on its own page: the range buttons, a link to the Stats page's Agents tab on its row, and the
- * agent's figures for the range. Reads only the agents view, kept to this agent, and keeps the figures on screen while a new range reads.
+ * agent's figures for the range. Reads only the agents view, kept to this agent, and keeps the figures on screen, said of
+ * their own range, while a new range reads.
  * @param props.agent The agent's name.
  * @param props.factory The factory the stats are of.
  * @param props.range The range the address holds.
  */
 export function AgentStatsSection({ agent, factory, range }: { agent: string; factory: string; range: StatsRange }) {
-  const span = statsSpanOf(useNow(60_000), range);
-  const read = useQuery({
-    ...statsViewQuery('agents', factory, span, { agent }),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory && query.queryKey[6] === agent ? previous : undefined),
-  });
+  const read = useStatsView('agents', factory, { range, span: statsSpanOf(useNow(60_000), range) }, agent);
+  const { held } = read;
   const row = read.data?.agents.find((one): one is AgentRow => one.agent === agent);
   return (
     <StatsSection
@@ -172,10 +169,10 @@ export function AgentStatsSection({ agent, factory, range }: { agent: string; fa
       range={range}
       row={agent}
       read={read}
-      empty={`No try ran ${RANGE_WORDS[range].now}.`}
+      empty={`No try ran ${RANGE_WORDS[held.range].now}.`}
     >
       {row !== undefined && read.data !== undefined ? (
-        <AgentStats row={row} factory={factory} range={range} span={span} edited={editedOnOf(read.data.marks, agent)} />
+        <AgentStats row={row} factory={factory} range={held.range} span={held.span} edited={editedOnOf(read.data.marks, agent)} />
       ) : undefined}
     </StatsSection>
   );

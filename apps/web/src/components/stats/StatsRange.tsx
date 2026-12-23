@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, Reading, TextLink } from '@/components/look';
+import { CutFrame, Reading, Rereading, TextLink } from '@/components/look';
 import { Body, Label, Segment, SegmentedButton, Skeleton } from '@/components/ui/ds';
 import { RANGE_WORDS, STATS_RANGES, type StatsRange } from '@/lib/stats';
 
@@ -58,6 +58,7 @@ export function RangeButtons({ range, className }: { range: StatsRange; classNam
  * @param props.read.isError Whether the read failed.
  * @param props.read.error Why it failed.
  * @param props.read.data What it answered, undefined while it is out.
+ * @param props.read.rereading Whether what it answered is of the range before, the next one still out.
  * @param props.empty What the section says where the view holds no row.
  * @param props.children The figures, or undefined where the view holds no row.
  */
@@ -76,7 +77,7 @@ export function StatsSection({
   factory: string;
   range: StatsRange;
   row: string | undefined;
-  read: { isError: boolean; error: unknown; data: unknown };
+  read: { isError: boolean; error: unknown; data: unknown; rereading: boolean };
   empty: string;
   children: ReactNode;
 }) {
@@ -107,12 +108,16 @@ export function StatsSection({
               <Skeleton className="h-16" />
               <Skeleton className="h-32" />
             </Reading>
-          ) : children === undefined ? (
-            <Body size="small" className="m-0 text-on-surface-variant">
-              {empty}
-            </Body>
           ) : (
-            children
+            <Rereading rereading={read.rereading} label="Reading stats…" className="flex flex-col gap-5">
+              {children === undefined ? (
+                <Body size="small" className="m-0 text-on-surface-variant">
+                  {empty}
+                </Body>
+              ) : (
+                children
+              )}
+            </Rereading>
           )}
         </div>
       </CutFrame>

@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import type { StatsOverview as OverviewRead } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CompareBars, CutFrame, Reading, SplitBar } from '@/components/look';
+import { CompareBars, CutFrame, Reading, SplitBar, Rereading } from '@/components/look';
 import { Body, Headline, Label, Skeleton } from '@/components/ui/ds';
-import { statsViewQuery } from '@/lib/api/stats';
 import { dollars } from '@/lib/money';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { useStatsView } from '@/lib/useStatsView';
 import { StatsFactoryPanel } from './StatsFactoryPanel';
 import { StatsInsights } from './StatsInsights';
 import { cardsOf, NumberCard } from './StatsShared';
@@ -166,11 +165,9 @@ function OverviewReading() {
  * were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has not. Reads only
  * its own view for the range.
  */
-export function StatsOverview({ factory, range, span }: StatsTabProps) {
-  const read = useQuery({
-    ...statsViewQuery('overview', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+export function StatsOverview({ factory, ...asked }: StatsTabProps) {
+  const read = useStatsView('overview', factory, asked);
+  const { range, span } = read.held;
   if (read.isError) return <ReadTrouble what="this factory's stats" error={read.error} />;
   if (read.data === undefined)
     return (
@@ -180,28 +177,30 @@ export function StatsOverview({ factory, range, span }: StatsTabProps) {
     );
   const data = read.data;
   return (
-    <div data-stats-overview className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="@container/stats grid min-w-0 content-start gap-6">
-        <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-4">
-          {cardsOf(data, range).map((card) => (
-            <NumberCard
-              key={card.id}
-              label={card.label}
-              figure={card.figure}
-              line={card.line}
-              before={data.days.filter((day) => day.day < span.from).map(card.day)}
-              now={data.days.filter((day) => day.day >= span.from).map(card.day)}
-            />
-          ))}
+    <Rereading rereading={read.rereading} label="Reading stats…">
+      <div data-stats-overview className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="@container/stats grid min-w-0 content-start gap-6">
+          <div className="grid grid-cols-1 gap-3 @lg/stats:grid-cols-2 @3xl/stats:grid-cols-4">
+            {cardsOf(data, range).map((card) => (
+              <NumberCard
+                key={card.id}
+                label={card.label}
+                figure={card.figure}
+                line={card.line}
+                before={data.days.filter((day) => day.day < span.from).map(card.day)}
+                now={data.days.filter((day) => day.day >= span.from).map(card.day)}
+              />
+            ))}
+          </div>
+          <StepsStrip data={data} range={range} />
+          <div className="grid gap-6 @3xl/stats:grid-cols-2">
+            <Spend data={data} range={range} />
+            <Blocked data={data} range={range} />
+          </div>
+          <StatsInsights insights={data.insights} factory={factory} range={range} span={span} />
         </div>
-        <StepsStrip data={data} range={range} />
-        <div className="grid gap-6 @3xl/stats:grid-cols-2">
-          <Spend data={data} range={range} />
-          <Blocked data={data} range={range} />
-        </div>
-        <StatsInsights insights={data.insights} factory={factory} range={range} span={span} />
+        <StatsFactoryPanel factory={factory} data={data} range={range} span={span} />
       </div>
-      <StatsFactoryPanel factory={factory} data={data} range={range} span={span} />
-    </div>
+    </Rereading>
   );
 }

@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsAgents as AgentsRead } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutField, CutFrame, Reading, TextLink } from '@/components/look';
+import { CutField, CutFrame, Reading, TextLink, Rereading } from '@/components/look';
 import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from '@/components/ui/ds';
-import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { statsSearch } from '@/lib/routeLoads';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { useStatsView } from '@/lib/useStatsView';
 import { agentShownOf, editedOnOf } from '@/lib/statsAgents';
 import { AgentStats, type AgentRow } from './AgentStats';
 
@@ -197,11 +196,9 @@ function AgentsReading() {
  * whether it was edited, and the selected agent's panel beside them where the page has room and under them where it has not. The selected
  * agent is the address's `row`. Reads only its own view for the range.
  */
-export function StatsAgents({ factory, range, span, row }: StatsTabProps) {
-  const read = useQuery({
-    ...statsViewQuery('agents', factory, span),
-    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
-  });
+export function StatsAgents({ factory, row, ...asked }: StatsTabProps) {
+  const read = useStatsView('agents', factory, asked);
+  const { range, span } = read.held;
   if (read.isError) return <ReadTrouble what="this factory's agents" error={read.error} />;
   if (read.data === undefined)
     return (
@@ -220,31 +217,33 @@ export function StatsAgents({ factory, range, span, row }: StatsTabProps) {
   const open = cards.find((one) => one.agent === shown);
   const now = RANGE_WORDS[range].now;
   return (
-    <div data-stats-agents className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="@container/stats grid min-w-0 content-start gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <Label size="medium" component="h2" className="m-0 uppercase">
-            Agents
-          </Label>
-          <Body size="small" className="m-0 text-on-surface-variant">
-            {cards.length} {cards.length === 1 ? 'agent' : 'agents'} ran {now}
-          </Body>
+    <Rereading rereading={read.rereading} label="Reading agents…">
+      <div data-stats-agents className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="@container/stats grid min-w-0 content-start gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <Label size="medium" component="h2" className="m-0 uppercase">
+              Agents
+            </Label>
+            <Body size="small" className="m-0 text-on-surface-variant">
+              {cards.length} {cards.length === 1 ? 'agent' : 'agents'} ran {now}
+            </Body>
+          </div>
+          {cards.length > 0 && <AgentGrid cards={cards} shown={shown} marks={data.marks} factory={factory} range={range} />}
+          {unnamed > 0 && (
+            <Body size="small" className="m-0 text-on-surface-variant">
+              {unnamed} {unnamed === 1 ? 'try' : 'tries'} with no agent not shown.
+            </Body>
+          )}
+          {cards.length === 0 && (
+            <Body size="small" className="m-0 text-on-surface-variant">
+              No agent ran {now}.
+            </Body>
+          )}
         </div>
-        {cards.length > 0 && <AgentGrid cards={cards} shown={shown} marks={data.marks} factory={factory} range={range} />}
-        {unnamed > 0 && (
-          <Body size="small" className="m-0 text-on-surface-variant">
-            {unnamed} {unnamed === 1 ? 'try' : 'tries'} with no agent not shown.
-          </Body>
-        )}
-        {cards.length === 0 && (
-          <Body size="small" className="m-0 text-on-surface-variant">
-            No agent ran {now}.
-          </Body>
+        {open !== undefined && (
+          <AgentPanel row={open} factory={factory} range={range} span={span} edited={editedOnOf(data.marks, open.agent)} />
         )}
       </div>
-      {open !== undefined && (
-        <AgentPanel row={open} factory={factory} range={range} span={span} edited={editedOnOf(data.marks, open.agent)} />
-      )}
-    </div>
+    </Rereading>
   );
 }

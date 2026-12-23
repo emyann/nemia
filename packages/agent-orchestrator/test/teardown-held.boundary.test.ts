@@ -29,6 +29,10 @@ import { teardownOnce } from '../src/teardown/teardown.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-teardown-held-');
+
+/** The moment this file began, which every later moment a sweep is given is counted from, and an hour. */
+const STARTED = Date.now();
+const HOUR = 3_600_000;
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 
 const ENV: Env = {
@@ -226,7 +230,7 @@ test('REFUSED at shipped defaults: a landed run whose worktree holds a change, i
   git(lane(detached.id), 'add', '-A');
   git(lane(detached.id), 'commit', '-q', '-m', 'on no branch');
   const ids = [dirty.id, locked.id, detached.id];
-  const time = { now: Date.now() + 1_000 };
+  const time = { now: STARTED + HOUR };
   const logged: string[] = [];
   for (let k = 0; k < 3; k++) {
     const done = await sweep(time);
@@ -257,8 +261,8 @@ test('a run whose branch was deleted on the remote, never merged, is torn down i
   git(repo, 'push', '-q', 'origin', branch);
   git(repo, 'push', '-q', 'origin', '--delete', branch);
   const day = 24 * 60 * 60 * 1000;
-  await sweep({ now: Date.now() + 2.9 * day });
+  await sweep({ now: STARTED + 2.9 * day });
   assert.deepEqual([await found([id]), whole(id)], [['waiting NotDue'], true]);
-  assert.deepEqual([(await sweep({ now: Date.now() + 3.1 * day })).freed, gone(id)], [[id], true]);
+  assert.deepEqual([(await sweep({ now: STARTED + 3.1 * day })).freed, gone(id)], [[id], true]);
   assert.ok(git(repo, 'rev-parse', branch), 'its branch is in the repository of the server');
 });

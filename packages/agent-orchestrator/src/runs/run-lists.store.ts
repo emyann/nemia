@@ -33,9 +33,9 @@ export const teardownIn = (text: string | null) => {
 };
 
 /**
- * The runs that have ended, by their rows: the state of one that failed or was stopped is `waiting`, on the person, so its phase says it.
+ * The runs that have ended, by their rows, as SQL: the state of one that failed or was stopped is `waiting`, on the person, so its phase says it.
  */
-const ENDED = "(state = 'finished' OR phase IN ('failed', 'stopped'))";
+export const ENDED = "(state = 'finished' OR phase IN ('failed', 'stopped'))";
 
 /** The columns an ended run is read by. */
 const ENDED_COLUMNS = `name, stamp_revision AS stamp, outcome, open, hold IS NOT NULL AS held, cancelled IS NOT NULL AS cancelled,

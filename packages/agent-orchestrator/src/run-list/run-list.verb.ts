@@ -17,8 +17,7 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect } from 'effect';
-import type { RunPhase } from '../phase/phase.ts';
-import { teardownIn } from '../runs/run-lists.store.ts';
+import { ENDED, teardownIn } from '../runs/run-lists.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -71,7 +70,7 @@ type PageRow = {
   readonly state: RunState;
   readonly status: string;
   readonly finished_ms: number | null;
-  readonly phase: RunPhase;
+  readonly ended: number;
   readonly teardown: string | null;
 };
 
@@ -125,7 +124,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined) => {
       status: {
         ...servedStatus(record, asOf),
         teardown: teardownOf({
-          ended: row.state === 'finished' || row.phase === 'failed' || row.phase === 'stopped',
+          ended: row.ended === 1,
           cuts: record.spec.isolate === true,
           found: teardownIn(row.teardown),
         }),
@@ -208,7 +207,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT r.name, r.revision, r.run_namespace, r.state, r.status, r.finished_ms, r.phase, r.teardown FROM runs AS r WHERE r.namespace = '' AND r.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT r.name, r.revision, r.run_namespace, r.state, r.status, r.finished_ms, ${ENDED} AS ended, r.teardown FROM runs AS r WHERE r.namespace = '' AND r.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );

@@ -39,6 +39,10 @@ import { hold, unhold } from '../src/wait/wait.verb.ts';
 import { told } from './typed.ts';
 
 const ROOT = scratch('wf-teardown-');
+
+/** The moment this file began, which every later moment a sweep is given is counted from, and an hour. */
+const STARTED = Date.now();
+const HOUR = 3_600_000;
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 
 /** The test's store and its settings: a checkpoint that reads `WF_KEEP_WORKTREES` sets it here, for its own scope. */
@@ -155,7 +159,7 @@ const rests = (pass: Pass, id: string, status: string) => answerOf(pass, id)?.st
 const DAY = 24 * 60 * 60 * 1000;
 
 /** `days` from now, by the clock a sweep is given. */
-const inDays = (days: number) => Date.now() + days * DAY;
+const inDays = (days: number) => STARTED + days * DAY;
 
 /**
  * One sweep of the store at `at`, after the passes that let each run at rest leave the working set as the daemon's do, with what it
@@ -427,7 +431,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     const { id } = await unmerged();
     await marked(id, begun());
     assert.ok(fs.existsSync(lane(id)));
-    assert.deepEqual([(await sweep(Date.now() + 1_000)).freed, gone(id), await stands(id)], [[id], true, ['done', null]]);
+    assert.deepEqual([(await sweep(STARTED + HOUR)).freed, gone(id), await stands(id)], [[id], true, ['done', null]]);
     assert.equal(runRecord(ROOT, id).pruned?.worktrees.length, 1);
   });
   s.test('a held run, one held then cancelled, and WF_KEEP_WORKTREES each keep the worktree and say so; lifted, it goes', async (t) => {
@@ -485,7 +489,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
       fs.writeFileSync(path.join(wt, 'draft.md'), 'a draft');
       fs.writeFileSync(path.join(path.dirname(wt), 'check.log'), 'a log');
 
-      await sweep(Date.now() + 1_000);
+      await sweep(STARTED + HOUR);
       const first = ['check.log: a log', `${path.join(path.basename(wt), 'draft.md')}: a draft`];
       assert.deepEqual([gone(id), besideFiles(id)], [true, first]);
       assert.ok((await served(id))?.message?.includes(besideOf(id)), 'the run says where they are');
@@ -547,7 +551,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     assert.deepEqual(await stands(id), ['waiting', 'NotDue']);
     await stage.runWith(engine(), prune(id, { unmerged: true, yes: true }));
     assert.ok(gone(id));
-    await sweep(Date.now() + 1_000);
+    await sweep(STARTED + HOUR);
     assert.deepEqual(await stands(id), ['done', null]);
   });
   s.test('a mark of prune is no activity of the run and clears nothing, but has it looked at again', async () => {
@@ -557,7 +561,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     await marked(id, begun());
     const after = await endedRow(id);
     assert.deepEqual([after?.activeAt, after?.found, after?.stamp === before?.stamp], [before?.activeAt, before?.found, false]);
-    await sweep(Date.now() + 1_000);
+    await sweep(STARTED + HOUR);
     assert.ok(gone(id));
   });
   s.test('several due at once go a few a sweep, by one removal a repository', async () => {

@@ -4,7 +4,7 @@
  * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
 import { holdOf } from '../wait-point/wait-point.ts';
-import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
+import { fenced, pastPrune, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';

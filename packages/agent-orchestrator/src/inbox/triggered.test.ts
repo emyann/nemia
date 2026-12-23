@@ -7,6 +7,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { inboxListing, type Triggering } from './inbox.ts';
+import { matchingTriggers } from './triggered.ts';
 
 /** The card file `name`.md of the factory `factory`, its labels `labels`, its other frontmatter lines `lines`. */
 const card = (name: string, factory: string, labels: string, lines = '') => ({
@@ -90,4 +91,23 @@ describe('a card trigger queues the cards of its factory it selects', () => {
   test('with no triggering handed, nothing is queued by a trigger', () => {
     assert.deepEqual(said([card('a', 'f', 'ready: yes')], undefined), [{ name: 'a', state: 'filed' }]);
   });
+});
+
+test("a trigger's selector is parsed once for the many cards a listing asks of it, and one that does not read selects none", () => {
+  let asked = 0;
+  const counted = (selector: string) => ({
+    factory: 'f',
+    name: 'counted',
+    get selector() {
+      asked += 1;
+      return selector;
+    },
+    target: { kind: 'Workflow', name: 'door' } as const,
+  });
+  const reads = counted('kind=bug');
+  assert.deepEqual(matchingTriggers({ kind: 'bug' }, [reads]), [reads]);
+  const once = asked;
+  assert.deepEqual(matchingTriggers({ kind: 'idea' }, [reads]), []);
+  assert.equal(asked, once, 'the second card asks nothing of its text');
+  assert.deepEqual(matchingTriggers({ kind: 'bug' }, [counted('kind==bug')]), []);
 });

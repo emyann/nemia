@@ -144,30 +144,33 @@ test('a skill a step or an agent names with its folder is a row with that folder
     fs.mkdirSync(path.dirname(path.join(repo, at)), { recursive: true });
     fs.writeFileSync(path.join(repo, at), text);
   };
-  for (const name of ['lay-out', 'set-type', 'unnamed'])
+  for (const name of ['lay-out', 'set-type', 'trim', 'unnamed'])
     put(`apps/site/.claude/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`);
   put('workflows/agents/writer.md', '---\nharness: claude\nskills: apps/site:lay-out\n---\nWrite.\n');
   put(
     'workflows/dev/draft.md',
     '---\nkind: step\nplace: git\nagent: writer\nskills: [apps/site:set-type, apps/site:gone]\n---\nDraft it.\n',
   );
+  put('workflows/agents/binder.md', '---\nharness: claude\nskills: [apps/site:trim, by-its-name]\n---\nFills no step.\n');
   addFactory({ name: 'nested', volumes: [`${repo}:rw`] });
   attachWorkflow({ factory: 'nested', workflow: 'dev' });
   const uses = '/api/namespaces/nested/skilluses';
   const skills = '/api/namespaces/nested/skills';
+  const folder = 'apps/site/.claude/skills';
   const rows = (await answered<SkillUseList>(app.request(uses))).items.filter((one) => one.metadata.name.includes(':'));
   assert.deepEqual(
     rows.map(({ metadata, status }) => [metadata.name, status.state, status.storedIn, status.folder, status.gets, status.namedBy]),
     [
-      ['apps/site:gone', 'missing', null, 'apps/site', 'named', [{ by: 'step', name: 'dev/draft' }]],
-      ['apps/site:lay-out', 'listed', 'repository', 'apps/site', 'named', [{ by: 'agent', name: 'writer' }]],
-      ['apps/site:set-type', 'listed', 'repository', 'apps/site', 'named', [{ by: 'step', name: 'dev/draft' }]],
+      ['apps/site:gone', 'missing', null, folder, 'named', [{ by: 'step', name: 'dev/draft' }]],
+      ['apps/site:lay-out', 'listed', 'repository', folder, 'named', [{ by: 'agent', name: 'writer' }]],
+      ['apps/site:set-type', 'listed', 'repository', folder, 'named', [{ by: 'step', name: 'dev/draft' }]],
+      ['apps/site:trim', 'listed', 'repository', folder, 'named', [{ by: 'agent', name: 'binder' }]],
     ],
   );
   const listed = (await answered<SkillList>(app.request(skills))).items.map((one) => one.metadata.name);
   assert.deepEqual(
     listed.filter((name) => name.includes(':') || name === 'unnamed'),
-    ['apps/site:lay-out', 'apps/site:set-type'],
+    ['apps/site:lay-out', 'apps/site:set-type', 'apps/site:trim'],
   );
   const page = () => answered<Skill>(app.request(`${skills}/${encodeURIComponent('apps/site:lay-out')}?origin=repo`));
   const read = await page();

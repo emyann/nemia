@@ -16,13 +16,13 @@ import {
   skillGetsOf,
   skillListStamp,
   skillNamers,
+  skillsFolderNamed,
   skillUseRefusal,
   skillUseStateOf,
   skillUseTable,
   libraryVolumesOf,
   type SkillList,
 } from 'agent-orchestrator';
-import { givenSkillOf } from 'agent-orchestrator/workflow';
 import { API_VERSION, Api, Invalid, NotFound, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
 import { Effect } from 'effect';
 import type { Served } from '../../layer.ts';
@@ -43,14 +43,14 @@ const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || stor
 /** Where a skill a built-in workflow holds is stored: beside its agents, where its steps look before the library. */
 const WITH_WORKFLOW = { heldIn: 'builtin', volume: null, switchedOn: true } as const;
 
-/** The repository's folder a row's skill is named with (`<folder>:<name>`), or null for any other name. */
-const folderOf = (name: string) => givenSkillOf(name)?.folder ?? null;
+/** The repository's folder of skills a row's skill named with its folder (`<folder>:<name>`) is read from, or null for any other name. */
+const folderOf = (name: string) => skillsFolderNamed(name) ?? null;
 
 /** The words a missing skill says, naming the fix. */
 const missingFix = (namespace: string, name: string, { remembered, workflowOnly }: { remembered: boolean; workflowOnly: boolean }) => {
-  const given = givenSkillOf(name);
-  if (given?.folder !== undefined)
-    return `No repository of ${namespace} holds the skill ${given.name} in its folder ${given.folder}: write it among the skills of that folder, or take ${name} off what names it.`;
+  const folder = folderOf(name);
+  if (folder !== null)
+    return `No repository of ${namespace} holds ${name}: write the skill in the repository's folder ${folder}, or take ${name} off what names it.`;
   if (workflowOnly)
     return `Only the steps of Nemia's built-in workflows find ${name}: copy it into your library with nemia copy skills/${name} and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take it off what names it and forget any row with nemia skills drop ${name} --factory ${namespace}.`;
   return remembered

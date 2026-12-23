@@ -44,7 +44,7 @@ export const SkillUseStatus = Schema.Struct({
   }),
   folder: Schema.NullOr(Schema.String).annotate({
     description:
-      "The repository's folder the skill is read from, for one a step or an agent names with it (`<folder>:<name>`), which only what names it gets; null for any other.",
+      "The repository's folder of skills the skill is read from, for one a step or an agent names with its folder (`<folder>:<name>`), which only what names it gets; null for any other.",
   }),
   gets: Schema.Literals(SKILL_GETS).annotate({
     description:

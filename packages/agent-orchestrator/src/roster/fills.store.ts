@@ -13,7 +13,7 @@ import { frontmatterKey } from '../former/former.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { fillsOf, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
-import { lookupRoots, type Places } from '../skills/read.store.ts';
+import { lookupRoots, type Places, REPOSITORY_HOLDER } from '../skills/read.store.ts';
 import { foldersIn } from '../folder/lookup.store.ts';
 import { BUILTIN_WORKFLOWS } from '../folder/folder.store.ts';
 import type { FillPlace } from './roster.ts';
@@ -130,15 +130,39 @@ export const agentSkillsGiven = (file: string) => {
 };
 
 /**
- * The skills named with their folder (`folder:name`) that a step `factory` fills on `repo` names, or its agent gives, each once; none where
- * a place's folder cannot be listed.
+ * The agent files directly in the `agents/` of the folder `root`; none where it has no such folder.
+ * @param root The folder that holds an `agents/`: a factory's workflows, or a repository's.
+ */
+export function agentFilesIn(root: string) {
+  const agents = path.join(root, AGENTS_FOLDER);
+  try {
+    return stepFiles(fs.readdirSync(agents)).map((file) => path.resolve(agents, file));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The files of the agents `factory` holds itself, whether a step names one or not: its tree's, and those of each repository it works on,
+ * beside its workflows and among its own (`REPOSITORY_HOLDER`).
+ * @param factory The factory whose agents are read.
+ */
+export const ownAgentFiles = (factory: Factory) =>
+  [
+    ...(factory.tree === undefined ? [] : [path.join(factory.tree, 'workflows')]),
+    ...workedOn(factory).flatMap((repo) => [path.join(repo, 'workflows'), path.join(repo, REPOSITORY_HOLDER)]),
+  ].flatMap(agentFilesIn);
+
+/**
+ * The skills named with their folder (`folder:name`) that a step `factory` fills on `repo` names, or its agent or one the factory holds
+ * gives, each once; none where a place's folder cannot be listed.
  * @param repo The repository read, whose folders the names are of.
  * @param home The store's root.
  * @param factory The factory whose workflows are read.
  */
 export function folderSkillsNamed(repo: string, home: string, factory: Factory) {
   try {
-    const agents = new Set(stepsFilled(repo, home, factory).map(({ file }) => file));
+    const agents = new Set([...stepsFilled(repo, home, factory).map(({ file }) => file), ...ownAgentFiles(factory)]);
     const named = [...stepSkillsNamed(repo, home, factory), ...[...agents].flatMap(agentSkillsGiven)];
     return [...new Set(named.filter((name) => givenSkillOf(name)?.folder !== undefined))];
   } catch {

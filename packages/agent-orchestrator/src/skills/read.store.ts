@@ -477,16 +477,24 @@ function leavesRepository(root: string, folder: string) {
 }
 
 /**
+ * The folder of skills a skill named with its folder (`folder:name`) is read from, by its path in the repository (`folder`'s own skills,
+ * `REPOSITORY_HOLDER`); nothing for a name of another form.
+ * @param written The name, as a `skills:` line writes it.
+ */
+export function skillsFolderNamed(written: string) {
+  const folder = givenSkillOf(written)?.folder;
+  return folder === undefined ? undefined : path.join(folder, REPOSITORY_HOLDER, SKILLS_FOLDER);
+}
+
+/**
  * The folder a skill named with its folder (`folder:name`) is read from in the repository `repo`, there or not; nothing for a name of
  * another form.
  * @param repo The repository's folder.
  * @param written The name, as a `skills:` line writes it.
  */
 export function folderSkillDir(repo: string, written: string) {
-  const given = givenSkillOf(written);
-  return given?.folder === undefined
-    ? undefined
-    : path.join(path.resolve(repo), given.folder, REPOSITORY_HOLDER, SKILLS_FOLDER, given.name);
+  const [folder, name] = [skillsFolderNamed(written), givenSkillOf(written)?.name];
+  return folder === undefined || name === undefined ? undefined : path.join(path.resolve(repo), folder, name);
 }
 
 /**

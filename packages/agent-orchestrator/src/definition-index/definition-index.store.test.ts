@@ -101,7 +101,7 @@ test('a writer that names the revision it read is refused Conflict where a hand 
   assert.equal(refused._tag, 'Conflict');
 });
 
-test('a skill a step names with its folder is numbered by that name, an edit of it moves it, and one written after the sweep is found', async () => {
+test('a skill a step names with its folder is numbered by that name once its workflow is attached, an edit of it moves it, and one written after the sweep is found', async () => {
   const s = stored();
   const repo = scratch('nemia-index-repo-');
   const put = (at: string, text: string) => {
@@ -110,15 +110,19 @@ test('a skill a step names with its folder is numbered by that name, an edit of 
   };
   const skillAt = (name: string) => `apps/site/${REPOSITORY_HOLDER}/skills/${name}/SKILL.md`;
   put('workflows/dev/draft.md', '---\nkind: step\nplace: git\nskills: [apps/site:set-type, apps/site:late]\n---\nDraft it.\n');
-  for (const name of ['set-type', 'unnamed']) put(skillAt(name), `---\nname: ${name}\ndescription: Does it.\n---\nDo it.\n`);
+  for (const name of ['set-type', 'trim', 'unnamed']) put(skillAt(name), `---\nname: ${name}\ndescription: Does it.\n---\nDo it.\n`);
+  put('workflows/agents/binder.md', '---\nharness: claude\nskills: apps/site:trim\n---\nFills no step.\n');
   addFactoryAt(s.home, { name: 'nested', volumes: [`${repo}:rw`] });
-  attachWorkflowAt(s.home, { factory: 'nested', workflow: 'dev' });
   const held = (name: string) =>
     s.run(
       Effect.flatMap(keyspaceAt(keyspaceFile(s.home)), (k) =>
         k.docGet(tableKeyOf('definitions', '', definitionKey(`${REPO_SCOPE}nested`, 'skill', name))),
       ),
     );
+  await s.run(indexSweep());
+  assert.ok((await held('apps/site:trim')) !== undefined, 'one an agent names is indexed, though the agent fills no step');
+  assert.equal(await held('apps/site:set-type'), undefined, 'no attached workflow names it yet');
+  attachWorkflowAt(s.home, { factory: 'nested', workflow: 'dev' });
   await s.run(indexSweep());
   const first = await held('apps/site:set-type');
   assert.ok(first !== undefined, 'the skill the step names is indexed');

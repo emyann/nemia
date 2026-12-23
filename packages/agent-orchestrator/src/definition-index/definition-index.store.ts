@@ -292,7 +292,8 @@ const rootsPrint = (roots: readonly string[]) => {
 /**
  * What a pass derived of each store, with the print of the files it read: the next pass reads the files again only where it moved. The
  * folders of the skills the factories name with their folder (`folders`) are read from the files a pass prints, so the print of the next
- * takes them in, there or not.
+ * takes them in, there or not. The print holds each factory's attached workflows and hires too, which say whose names count and which a
+ * factory's record, no printed file, may hold.
  */
 const DERIVED = new Map<
   string,
@@ -318,10 +319,15 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
     path.join(path.resolve(home), 'workflows'),
     ...factories.flatMap((f) => [
       ...(f.tree === undefined ? [] : [f.tree]),
-      ...f.repos.flatMap((repo) => [path.join(repo, 'workflows'), path.join(repo, REPOSITORY_HOLDER, 'skills')]),
+      ...f.repos.flatMap((repo) => [
+        path.join(repo, 'workflows'),
+        path.join(repo, REPOSITORY_HOLDER, 'skills'),
+        path.join(repo, REPOSITORY_HOLDER, AGENTS_FOLDER),
+      ]),
     ]),
   ];
-  const rooted = rootsPrint(roots);
+  const filling = JSON.stringify(read.map(({ name, workflows, hires }) => [name, workflows, hires]));
+  const rooted = `${rootsPrint(roots)}/${filling}`;
   const printWith = (folders: readonly string[]) => `${rooted}/${rootsPrint(folders)}`;
   let derived = DERIVED.get(home);
   if (derived === undefined || derived.print !== printWith(derived.folders)) {
